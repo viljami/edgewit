@@ -189,6 +189,10 @@ pub(super) fn copy_to(
         shard,
         node,
     };
+    // Its segments are in a repository, which every copy reads.
+    if engine.is_searchable(uuid) {
+        return replica.claim(replica.message()?.1.term);
+    }
     match catch_up::send(&replica, engine) {
         // The replica holds everything: when it could not be reported so, the next try finds nothing to send.
         Ok(Some(claimed)) => return claimed,

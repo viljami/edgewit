@@ -376,7 +376,7 @@ impl Engine {
         if self.catalog.remote().is_some() {
             check_replication(&merged)?;
         }
-        index_from(name, &merged)
+        index_from(name, &merged)?.with_own_store()
     }
 
     /// Index `name`'s creation date (epoch milliseconds), its searchable document count and its size on disk in
@@ -467,6 +467,7 @@ mod documents;
 pub mod peers;
 pub(crate) mod remote;
 mod search_targets;
+mod searchable;
 mod segments;
 mod shards;
 pub(crate) use cluster::dir_size;

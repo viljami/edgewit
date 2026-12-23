@@ -25,7 +25,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   and replication across clusters.
 - **Shards in object storage:** a write is acknowledged once S3, Azure, Google Cloud or a shared directory holds it, and
   the shards of a lost node come back from there (vNEXT).
-- **Backups:** incremental snapshots to a directory, S3, Azure or Google Cloud, on a schedule.
+- **Backups:** incremental snapshots to a directory, S3, Azure or Google Cloud, on a schedule. Old ones can be searched
+  where they are, without restoring them (vNEXT).
 - **Security, on by default:** HTTPS, users, roles, document- and field-level security, field masking, API keys, audit
   logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.
 - **Limits that protect the node:** searches and writes that would take too much memory get OpenSearch's 429, from

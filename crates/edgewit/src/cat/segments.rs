@@ -213,7 +213,12 @@ async fn recovery(
             let restored = engine.restored_at(meta, *number).is_some_and(|at| {
                 at >= SystemTime::UNIX_EPOCH + Duration::from_millis(node.started)
             });
-            let (kind, percent) = if restored {
+            let snapshot = meta.settings.searchable.as_ref();
+            // An index searched from a snapshot has every file, and copied none.
+            let fresh = fresh && snapshot.is_none();
+            let (kind, percent) = if snapshot.is_some() {
+                ("snapshot", "100.0%")
+            } else if restored {
                 ("remote_store", "100.0%")
             } else if fresh {
                 ("empty_store", "0.0%")
@@ -236,6 +241,8 @@ async fn recovery(
                 "bytes_total" => shown(if fresh { 0 } else { bytes }),
                 "files_percent" | "bytes_percent" => percent.to_owned(),
                 "translog_ops_percent" => "100.0%".to_owned(),
+                "repository" if let Some(of) = snapshot => of.repository.clone(),
+                "snapshot" if let Some(of) = snapshot => of.snapshot.clone(),
                 _ => "n/a".to_owned(),
             })
         },

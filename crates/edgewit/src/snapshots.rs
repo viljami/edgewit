@@ -235,6 +235,7 @@ pub async fn delete_snapshot(
     let pretty = render::is_pretty(&query)?;
     blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
+        engine.check_unused(&repository, &names)?;
         for name in names.split(',') {
             layout::delete(&location, &repository, name)?;
         }

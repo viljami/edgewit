@@ -33,7 +33,7 @@ impl Load {
     #[must_use]
     pub fn new(state: &ClusterState) -> Self {
         let members = state.members.values();
-        let data = members.filter(|member| member.is_data() && state.live.contains(&member.id));
+        let data = members.filter(|member| state.is_holder(member));
         let mut load = Self {
             nodes: data.map(|member| (member.id.clone(), 0)).collect(),
             indices: BTreeMap::new(),

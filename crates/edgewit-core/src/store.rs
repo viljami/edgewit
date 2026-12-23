@@ -16,12 +16,9 @@ use serde::{Deserialize, Serialize};
 use tantivy::{
     Index, IndexReader, IndexSettings, IndexWriter, ReloadPolicy, TantivyDocument, Term,
     collector::{Count, DocSetCollector},
-    directory::MmapDirectory,
+    directory::{Directory, MmapDirectory},
     query::{BooleanQuery, Occur, Query, TermQuery},
-    schema::{
-        Field, IndexRecordOption, JsonObjectOptions, STORED, Schema, TextFieldIndexing,
-        TextOptions, Value,
-    },
+    schema::{Field, IndexRecordOption, Value},
     store::{Compressor, ZstdCompressor},
 };
 
@@ -136,53 +133,22 @@ impl Store {
 
     fn open_dir(dir: &Path, memory: usize) -> io::Result<(Self, u64)> {
         crate::atomic_file::create_dir_all(dir)?;
-        let mut schema = Schema::builder();
-        // No field norms: `_id` is matched, never scored by length (ADR 0082).
-        let id = schema.add_text_field(
-            "_id",
-            TextOptions::default()
-                .set_indexing_options(
-                    TextFieldIndexing::default()
-                        .set_tokenizer("raw")
-                        .set_fieldnorms(false)
-                        .set_index_option(IndexRecordOption::Basic),
-                )
-                .set_stored(),
-        );
-        let source = schema.add_bytes_field("_source", STORED);
-        let version = schema.add_u64_field("_version", STORED);
-        let seq_no = schema.add_u64_field("_seq_no", STORED);
-        let options = JsonObjectOptions::default()
-            .set_indexing_options(
-                TextFieldIndexing::default()
-                    .set_tokenizer("raw")
-                    .set_index_option(IndexRecordOption::Basic),
-            )
-            .set_fast("raw")
-            .set_expand_dots_enabled();
-        let fields = schema.add_json_field(FIELDS, options);
-        let text = schema.add_json_field(
-            TEXT,
-            JsonObjectOptions::default()
-                .set_indexing_options(
-                    TextFieldIndexing::default()
-                        .set_tokenizer(text::TOKENIZER)
-                        .set_index_option(IndexRecordOption::WithFreqsAndPositions),
-                )
-                .set_expand_dots_enabled(),
-        );
-        let norms = schema.add_json_field(
-            NORMS,
-            JsonObjectOptions::default()
-                .set_fast("raw")
-                .set_expand_dots_enabled(),
-        );
         let directory = MmapDirectory::open(dir).map_err(io::Error::other)?;
+        Self::over(directory.into(), memory)
+    }
+
+    /// The store of the tantivy index in `directory`, created if missing; and as [`Store::open`].
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy or I/O failure.
+    pub fn over(directory: Box<dyn Directory>, memory: usize) -> io::Result<(Self, u64)> {
+        let (schema, [id, source, version, seq_no, fields, text, norms]) = schema::fixed();
         // An index being rebuilt predates `_fields`: it opens with its own schema, and only its stored fields are read.
-        let index = if Index::exists(&directory).map_err(io::Error::other)? {
+        let index = if Index::exists(&*directory).map_err(io::Error::other)? {
             Index::open(directory)
         } else {
-            Index::create(directory, schema.build(), settings())
+            Index::create(directory, schema, settings())
         }
         .map_err(io::Error::other)?;
         text::register(&index);
@@ -493,6 +459,7 @@ mod lost;
 pub mod memory;
 mod merge;
 mod order;
+mod schema;
 mod segments;
 #[cfg(test)]
 mod tests;

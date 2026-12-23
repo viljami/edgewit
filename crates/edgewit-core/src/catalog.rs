@@ -93,7 +93,7 @@ impl Catalog {
     /// `resource_already_exists_exception` when the name exists (nothing is written), those of a new data stream when
     /// `meta` starts one, or `i_o_exception`.
     pub fn create(&self, mut meta: IndexMeta) -> Result<(), IndexError> {
-        if let Some(remote) = self.remote() {
+        if let Some(remote) = self.remote().filter(|_| meta.settings.searchable.is_none()) {
             meta.settings.keep_in(remote.clone());
         }
         let mut indices = self.lock();
@@ -216,7 +216,7 @@ impl Catalog {
     pub fn remove_aliases(&self, expr: &str, patterns: &str) -> Result<(), IndexError> {
         let mut indices = self.lock();
         let names = resolve_in(&indices, expr, Reach::Aliases)?;
-        check_blocks(&indices, &names, Level::MetadataWrite)?;
+        check_blocks(&indices, &names, Level::Placement)?;
         let mut next = indices.clone();
         let patterns: Vec<String> = patterns.split(',').map(str::to_owned).collect();
         if !actions::remove(&mut next, &names, &patterns) {
@@ -243,7 +243,7 @@ impl Catalog {
             }
         }
         let names = resolve_in(&indices, expr, Reach::Indices)?;
-        check_blocks(&indices, &names, Level::MetadataWrite)?;
+        check_blocks(&indices, &names, Level::Placement)?;
         self.check_deletable(&names)?;
         data_stream::check_deletable(&indices, &names)?;
         let mut next = indices.clone();

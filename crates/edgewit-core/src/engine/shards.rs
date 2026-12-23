@@ -105,17 +105,18 @@ impl Engine {
         if let Some(backup) = &backup {
             self.bring_back(backup, meta, number)?;
         }
+        let dir = self.shard_dir(meta, number);
+        let opened = match &meta.settings.searchable {
+            Some(of) => self.open_searchable(of, number, &dir, &meta.mappings)?,
+            None => Shard::open(&dir, self.writer_memory, &meta.mappings)?,
+        };
         let shard = Arc::new(
-            Shard::open(
-                &self.shard_dir(meta, number),
-                self.writer_memory,
-                &meta.mappings,
-            )?
-            .with_number(number)
-            .with_replication(replication)
-            .with_watch(Watch::new(&meta.name, self.watchers.clone()))
-            .with_term(&meta.uuid, self.terms.clone())
-            .with_backup(backup),
+            opened
+                .with_number(number)
+                .with_replication(replication)
+                .with_watch(Watch::new(&meta.name, self.watchers.clone()))
+                .with_term(&meta.uuid, self.terms.clone())
+                .with_backup(backup),
         );
         if meta.settings.segment_replication && !self.is_local(&meta.uuid, number) {
             shard.follow(true)?;

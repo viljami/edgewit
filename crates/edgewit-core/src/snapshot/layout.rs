@@ -18,6 +18,7 @@ use crate::{
     data_stream::Backing,
     error::{ErrorKind, IndexError},
     name::is_plain_dir,
+    searchable,
     wal::Record,
 };
 
@@ -165,6 +166,26 @@ pub fn read_shard(
         .collect()
 }
 
+/// Gives `take` the documents of shard `number` of `index` in `snapshot`, `chunks` chunks at a time.
+///
+/// # Errors
+///
+/// Those of [`read_shard`], and of `take`.
+pub fn read_in_parts(
+    location: &dyn Store,
+    (snapshot, index, number): (&str, &str, u32),
+    chunks: usize,
+    mut take: impl FnMut(Vec<Record>) -> io::Result<()>,
+) -> io::Result<()> {
+    let Some(list) = shard_list(location, snapshot, index, number)? else {
+        return take(read_shard(location, snapshot, index, number)?);
+    };
+    for part in list.blobs().chunks(chunks) {
+        take(blobs::read(location, part)?)?;
+    }
+    Ok(())
+}
+
 /// What a shard of a snapshot holds, as `_snapshot/_status` reports it: what its snapshot added to the repository,
 /// what it holds in all, and how long it took. `None` when the shard was not written.
 ///
@@ -292,10 +313,14 @@ pub fn delete(location: &dyn Store, repository: &str, snapshot: &str) -> Result<
     let Some(info) = snapshot_key(snapshot, INFO).filter(|_| exists(location, snapshot)) else {
         return Err(missing(repository, snapshot));
     };
+    let uuid = read_info(location, repository, snapshot)?.uuid;
     location.remove(&info)?;
-    match location.remove_all(snapshot) {
-        Err(err) if err.kind() == io::ErrorKind::DirectoryNotEmpty => {}
-        other => other?,
+    let segments = is_plain_dir(&uuid).then(|| format!("{}/{uuid}", searchable::DIR));
+    for dir in segments.as_deref().into_iter().chain([snapshot]) {
+        match location.remove_all(dir) {
+            Err(err) if err.kind() == io::ErrorKind::DirectoryNotEmpty => {}
+            other => other?,
+        }
     }
     blobs::collect_garbage(location, blobs::GRACE)?;
     Ok(())

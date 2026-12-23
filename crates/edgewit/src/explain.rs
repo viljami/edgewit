@@ -219,6 +219,7 @@ pub(crate) async fn alone(engine: &Arc<Engine>, node: &Node) -> Result<ClusterSt
                     name: meta.name,
                     shards: meta.settings.number_of_shards,
                     replicas: meta.settings.number_of_replicas,
+                    searchable: meta.settings.searchable.is_some(),
                     ..IndexShards::default()
                 };
                 (meta.uuid, shards)

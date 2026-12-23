@@ -72,6 +72,7 @@ pub mod rollover;
 pub mod rollups;
 pub mod search;
 mod search_routes;
+pub mod searchable;
 pub mod secret_file;
 pub mod security;
 mod serve;

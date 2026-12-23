@@ -29,6 +29,11 @@ pub fn set_up(engine: &Engine, config: &Config) -> Result<(), String> {
     let repositories = engine.repositories();
     repositories.allow(config.path.repo.clone());
     repositories.set_remote(Arc::new(edgewit_objectstore::Remote::from_env()));
+    let size = crate::searchable::cache_size(&config.node, &config.data_dir);
+    repositories.cache.limit(size);
+    if let Err(err) = repositories.cache.clean() {
+        tracing::warn!("cannot remove the segments of an unfinished restore: {err}");
+    }
     let Some(storage) = remote_store::read(&config.node.attr)? else {
         return Ok(());
     };

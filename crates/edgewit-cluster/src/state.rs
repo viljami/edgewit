@@ -41,18 +41,26 @@ pub struct Member {
 }
 
 impl Member {
-    /// Whether it holds shards.
+    fn has(&self, role: &str) -> bool {
+        self.roles.iter().any(|held| held == role)
+    }
+
+    /// Whether it holds shards: its own, or those of indices searched from a snapshot ([`searchable`]).
     #[must_use]
     pub fn is_data(&self) -> bool {
-        self.roles.iter().any(|role| role == "data")
+        self.has("data") || self.is_warm()
+    }
+
+    /// Whether it may hold shards of indices searched from a snapshot.
+    #[must_use]
+    pub fn is_warm(&self) -> bool {
+        self.has("warm")
     }
 
     /// Whether it may be elected cluster manager, and so votes.
     #[must_use]
     pub fn is_manager(&self) -> bool {
-        self.roles
-            .iter()
-            .any(|role| role == "cluster_manager" || role == "master")
+        self.has("cluster_manager") || self.has("master")
     }
 }
 
@@ -72,6 +80,9 @@ pub struct IndexShards {
     /// `index.routing.allocation.total_shards_per_node` (ADR 0141).
     #[serde(default, skip_serializing_if = "limit::PerNode::is_default")]
     pub per_node: limit::PerNode,
+    /// Whether it is searched from a snapshot (ADR 0143): its data is in a repository, not on its nodes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub searchable: bool,
 }
 
 /// OpenSearch's default `delayed_timeout`, one minute.
@@ -478,6 +489,7 @@ pub mod limit;
 pub mod load;
 pub mod reroute;
 pub mod restore;
+pub mod searchable;
 #[cfg(test)]
 mod tests;
 pub mod transient;

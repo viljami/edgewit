@@ -52,6 +52,24 @@ pub struct Node {
     /// ([`super::remote_store`]).
     #[serde(deserialize_with = "flat")]
     pub attr: BTreeMap<String, String>,
+    /// `node.search.*`.
+    pub search: Search,
+}
+
+/// `node.search.*`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Search {
+    pub cache: Cache,
+}
+
+/// `node.search.cache.*` (ADR 0143).
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Cache {
+    /// How much of its disk a node with the `warm` role uses for the snapshots it searches: a size or a percentage. A node
+    /// with no other role uses 80% by default.
+    pub size: Option<String>,
 }
 
 /// Reads attributes whose names have dots, which TOML nests: `a.b = "c"` is attribute `a.b`.
@@ -83,6 +101,7 @@ impl Default for Node {
                 .map(str::to_owned)
                 .to_vec(),
             attr: BTreeMap::new(),
+            search: Search::default(),
         }
     }
 }

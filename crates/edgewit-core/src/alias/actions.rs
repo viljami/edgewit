@@ -164,7 +164,7 @@ pub fn apply(
                 alias,
             } => {
                 let names = resolve_list(indices, targets)?;
-                check_blocks(indices, &names, Level::MetadataWrite)?;
+                check_blocks(indices, &names, Level::Placement)?;
                 for index in names {
                     if let Some(meta) = indices.get_mut(&index) {
                         for name in aliases {
@@ -180,7 +180,7 @@ pub fn apply(
                 must_exist,
             } => {
                 let names = resolve_list(indices, targets)?;
-                check_blocks(indices, &names, Level::MetadataWrite)?;
+                check_blocks(indices, &names, Level::Placement)?;
                 let removed = remove(indices, &names, aliases);
                 if !removed && *must_exist == Some(true) {
                     return Err(IndexError::aliases_not_found(&aliases.join(",")));
@@ -192,7 +192,7 @@ pub fn apply(
             }
             Action::RemoveIndex { indices: targets } => {
                 let names = resolve_list(indices, targets)?;
-                check_blocks(indices, &names, Level::MetadataWrite)?;
+                check_blocks(indices, &names, Level::Placement)?;
                 check_deletable(&names)?;
                 deleted.extend(names.iter().filter_map(|name| indices.remove(name)));
                 changed = true;

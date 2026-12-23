@@ -332,6 +332,9 @@ pub(crate) fn stats(
     if metrics.contains(&"indexing_pressure") {
         out["indexing_pressure"] = node.pressure.stats();
     }
+    if metrics.contains(&"file_cache") && node.roles.iter().any(|role| role == "warm") {
+        out["aggregate_file_cache"] = crate::searchable::file_cache(engine.cache_stats());
+    }
     if metrics.contains(&"thread_pool") {
         out["thread_pool"] = json!({"search": pool::node().stats()});
     }

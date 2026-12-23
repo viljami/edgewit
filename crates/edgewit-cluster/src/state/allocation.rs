@@ -39,13 +39,14 @@ use super::{
     disk::Level,
     enable::Copy,
     load::Load,
+    searchable,
 };
 
 /// The disk level of each live data node that has one, by node id.
 type Levels = BTreeMap<String, Level>;
 
-/// The live data nodes each index with filters may have copies on, by index uuid; an index without filters, or
-/// before every member applies them, may have them anywhere.
+/// The live data nodes an index may have copies on, by index uuid, when its filters or its kind rule one out; an index
+/// without an entry may have them anywhere.
 type Fits = BTreeMap<String, BTreeSet<String>>;
 
 /// The version that applies allocation filters (ADR 0057).
@@ -61,6 +62,8 @@ struct Rules {
     levels: Levels,
     fits: Fits,
     spread: Spread,
+    /// The indices searched from a snapshot, by uuid: their copies take no room on the disk but in its cache.
+    searchable: BTreeSet<String>,
 }
 
 impl Rules {
@@ -69,12 +72,24 @@ impl Rules {
             levels: levels(state, load.nodes().count()),
             fits: allowed(state, load),
             spread: Spread::new(state, load.nodes()),
+            searchable: state
+                .metadata
+                .indices
+                .iter()
+                .filter(|(_, index)| index.searchable)
+                .map(|(uuid, _)| uuid.clone())
+                .collect(),
         }
     }
 
     /// Whether the disk of `node` is below level `most`.
     fn below(&self, node: &String, most: Level) -> bool {
         self.levels.get(node).is_none_or(|level| *level < most)
+    }
+
+    /// Whether the disk of `node`, below level `most`, lets it hold copies of index `uuid`.
+    fn has_room(&self, uuid: &String, node: &String, most: Level) -> bool {
+        self.searchable.contains(uuid) || self.below(node, most)
     }
 
     /// Whether `node`, its disk below `most`, may take the copy of `copies`, of index `uuid`, that `placing` puts there.
@@ -85,32 +100,38 @@ impl Rules {
         node: &String,
         (most, placing): (Level, Placing<'_>),
     ) -> bool {
-        self.below(node, most)
+        self.has_room(uuid, node, most)
             && fits(&self.fits, uuid, node)
             && self.spread.allows(uuid, copies, node, placing)
     }
 }
 
-/// The nodes in `load` each index with filters may use.
+/// The nodes in `load` each index may use that may not use them all.
 fn allowed(state: &ClusterState, load: &Load) -> Fits {
     if !state.all_run(FILTERS_SINCE) {
         return Fits::new();
     }
     let cluster = &state.metadata.filters;
+    let members: Vec<_> = load
+        .nodes()
+        .filter_map(|id| state.members.get(id))
+        .collect();
     state
         .metadata
         .indices
         .iter()
-        .filter(|(_, index)| !cluster.is_empty() || !index.filters.is_empty())
+        .filter(|(_, index)| {
+            !cluster.is_empty()
+                || !index.filters.is_empty()
+                || !members.iter().all(|member| index.fits(member))
+        })
         .map(|(uuid, index)| {
-            let nodes = load
-                .nodes()
-                .filter(|node| {
-                    state.members.get(*node).is_some_and(|member| {
-                        cluster.allows(member) && index.filters.allows(member)
-                    })
+            let nodes = members
+                .iter()
+                .filter(|member| {
+                    index.fits(member) && cluster.allows(member) && index.filters.allows(member)
                 })
-                .cloned()
+                .map(|member| member.id.clone())
                 .collect();
             (uuid.clone(), nodes)
         })
@@ -157,6 +178,9 @@ pub fn allocate(state: &mut ClusterState) {
             Copies::default(),
         );
         for copies in shards.iter_mut() {
+            if index.searchable {
+                searchable::fail_over(copies, &live);
+            }
             fail_over(
                 copies,
                 &live,

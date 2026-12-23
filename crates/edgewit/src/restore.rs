@@ -28,7 +28,9 @@ use edgewit_core::{
 use regex::Regex;
 use serde_json::{Value, json};
 
-use crate::{error::OpenSearchError, indices::blocking, node::Node, params, render};
+use crate::{
+    cluster::Cluster, error::OpenSearchError, indices::blocking, node::Node, params, render,
+};
 
 /// Documents per `_bulk` request.
 const BATCH: usize = 1000;
@@ -51,6 +53,7 @@ const BATCH: usize = 1000;
 pub async fn post(
     State(engine): State<Arc<Engine>>,
     State(node): State<Arc<Node>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
     Path((repository, name)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -75,6 +78,7 @@ pub async fn post(
         })?
     };
     let rename = rename(&body)?;
+    let searched = searchable::asked(&body).map_err(OpenSearchError::from)?;
     let (restored, shards) = blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
         let info = layout::read_info(&location, &repository, &name)?;
@@ -83,6 +87,9 @@ pub async fn post(
                 ErrorKind::SnapshotRestoreException,
                 format!("[{repository}:{name}/{}] unsupported snapshot state [IN_PROGRESS]", info.uuid),
             ));
+        }
+        if searched {
+            searchable::check((&node, cluster.as_deref()), (&repository, &info), &body)?;
         }
         let plan = plan(&info, &body, rename.as_ref(), &repository)?;
         for Step { target, .. } in &plan {
@@ -114,7 +121,11 @@ pub async fn post(
         let mut shards = 0;
         for Step { source, target, .. } in &plan {
             let index_body = index_body(&info.indices[source].body, &body, include_aliases);
-            shards += restore_index(&engine, &location, &info, source, target, &index_body)?;
+            shards += if searched {
+                searchable::restore(&engine, (&repository, &info), (source, target), index_body)?
+            } else {
+                restore_index(&engine, &location, &info, source, target, &index_body)?
+            };
         }
         let restored = plan
             .iter()
@@ -409,3 +420,4 @@ fn write(
 }
 
 pub(crate) mod last;
+mod searchable;

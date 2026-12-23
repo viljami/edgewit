@@ -34,7 +34,7 @@ pub(super) fn evacuate(state: &mut ClusterState, load: &Load, rules: &Rules) -> 
     }
     let leaves = |uuid: &String, copies: &Copies, node: &String| {
         load.has(node)
-            && (!rules.below(node, Level::High)
+            && (!rules.has_room(uuid, node, Level::High)
                 || !fits(&rules.fits, uuid, node)
                 || !rules.spread.allows(uuid, copies, node, Placing::Stays)
                 || state.over_limit(load, uuid, node, false).is_some())

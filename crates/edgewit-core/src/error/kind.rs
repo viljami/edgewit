@@ -88,6 +88,8 @@ pub enum ErrorKind {
     InvalidSnapshotNameException,
     /// A restore that would overwrite an open index (500).
     SnapshotRestoreException,
+    /// The deletion of a snapshot that an index is searched from (409).
+    SnapshotInUseDeletionException,
     /// An aggregation would create more than `search.max_buckets` buckets (OpenSearch's 65535).
     TooManyBucketsException,
     /// A `bool` with more clauses than `indices.query.bool.max_clause_count` (400).
@@ -177,6 +179,7 @@ impl ErrorKind {
             Self::SnapshotMissingException => "snapshot_missing_exception",
             Self::InvalidSnapshotNameException => "invalid_snapshot_name_exception",
             Self::SnapshotRestoreException => "snapshot_restore_exception",
+            Self::SnapshotInUseDeletionException => "snapshot_in_use_deletion_exception",
             Self::TooManyBucketsException => "too_many_buckets_exception",
             Self::TaskCancelledException => "task_cancelled_exception",
             Self::TooManyClauses => "too_many_clauses",

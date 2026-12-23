@@ -15,6 +15,23 @@ pub const SINCE: (u64, u64) = (7, 9);
 
 const PREFIX: &str = "index.blocks.";
 
+/// The block of an index searched from a snapshot, which no setting turns on.
+const REMOTE: &str = "remote_snapshot";
+
+/// The settings such an index takes, and how the others it takes start.
+const PLACEMENT: [&str; 5] = [
+    "index.highlight.max_analyzed_offset",
+    "index.max_regex_length",
+    "index.max_result_window",
+    "index.max_terms_count",
+    "index.number_of_replicas",
+];
+const PLACEMENTS: [&str; 2] = ["index.routing.allocation.", "index.search.slowlog."];
+
+fn is_placement(key: &str) -> bool {
+    PLACEMENT.contains(&key) || PLACEMENTS.iter().any(|prefix| key.starts_with(prefix))
+}
+
 /// The blocks a client sets, as given; `None` for the default, off.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Blocks {
@@ -39,8 +56,11 @@ pub enum Level {
     Read,
     /// It shows settings, mappings, aliases or statistics.
     MetadataRead,
-    /// It changes settings, mappings, aliases or segments, or deletes the index.
+    /// It changes settings, mappings or segments.
     MetadataWrite,
+    /// It deletes the index, or changes its aliases, or settings that say where its copies go and how it is searched: an
+    /// index searched from a snapshot takes these alone (ADR 0143).
+    Placement,
 }
 
 /// One kind of block.
@@ -56,7 +76,14 @@ struct Kind {
 }
 
 /// Every kind, in the order OpenSearch's messages name them.
-const KINDS: [Kind; 5] = [
+const KINDS: [Kind; 6] = [
+    Kind {
+        name: REMOTE,
+        id: 13,
+        description: "remote index is read-only",
+        levels: &["metadata_write", "write"],
+        refuses: &[Level::Write, Level::Delete, Level::MetadataWrite],
+    },
     Kind {
         name: "read_only_allow_delete",
         id: 12,
@@ -69,14 +96,19 @@ const KINDS: [Kind; 5] = [
         id: 9,
         description: "index metadata (api)",
         levels: &["metadata_read", "metadata_write"],
-        refuses: &[Level::MetadataRead, Level::MetadataWrite],
+        refuses: &[Level::MetadataRead, Level::MetadataWrite, Level::Placement],
     },
     Kind {
         name: "read_only",
         id: 5,
         description: "index read-only (api)",
         levels: &["metadata_write", "write"],
-        refuses: &[Level::Write, Level::Delete, Level::MetadataWrite],
+        refuses: &[
+            Level::Write,
+            Level::Delete,
+            Level::MetadataWrite,
+            Level::Placement,
+        ],
     },
     Kind {
         name: "write",
@@ -110,6 +142,7 @@ impl Update {
     pub fn level(&self) -> Option<Level> {
         match self.entries() {
             [(key, _)] if lifts(key) => None,
+            all if all.iter().all(|(key, _)| is_placement(key)) => Some(Level::Placement),
             _ => Some(Level::MetadataWrite),
         }
     }
@@ -137,7 +170,7 @@ impl Update {
                 "read_only_allow_delete block is for internal use only",
             ));
         }
-        if KINDS.iter().all(|kind| kind.name != name) {
+        if name == REMOTE || KINDS.iter().all(|kind| kind.name != name) {
             return Err(IndexError::illegal_argument(format!(
                 "No block found with name {name}"
             )));
@@ -179,7 +212,11 @@ impl Blocks {
 
 impl IndexSettings {
     fn has(&self, kind: &Kind) -> bool {
-        self.blocks.get(kind.name) == Some(true) || (kind.id == 12 && self.read_only_allow_delete)
+        match kind.id {
+            12 => self.read_only_allow_delete,
+            13 => self.searchable.is_some(),
+            _ => self.blocks.get(kind.name) == Some(true),
+        }
     }
 
     /// Refuses what `level` says a request does to index `name` while a block is on that refuses it.

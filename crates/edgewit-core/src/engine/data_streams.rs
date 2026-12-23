@@ -172,6 +172,7 @@ fn new_backing(
             timestamp_field,
         }),
         ..super::index_from(&data_stream::backing_name(stream, generation), &body)?
+            .with_own_store()?
     })
 }
 
