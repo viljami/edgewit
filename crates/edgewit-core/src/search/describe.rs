@@ -91,6 +91,13 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             };
             format!("({}){tie}", shown.join(" | "))
         }
+        Query::Blended(query) => {
+            let fields = query.fields.iter();
+            let shown: Vec<String> = fields
+                .map(|(field, boost)| boosted(format!("{field}:{}", query.word), *boost))
+                .collect();
+            format!("({})", shown.join(" | "))
+        }
         Query::MultiMatch(_) => "multi_match".to_owned(),
         Query::QueryString(query) => format!("query_string({})", query.query),
         Query::PhrasePrefix(query) => format!("{}:\"{}*\"", query.field, query.query),

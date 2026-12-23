@@ -7,6 +7,7 @@ use tantivy::query::EmptyQuery;
 
 use super::{
     compile::{Compiled, Context},
+    cross_fields,
     dis_max::DisMax,
     full_text::{Match, MatchPhrase, Operator, no_null, operator, slop, text, zero_terms},
     fuzzy,
@@ -35,6 +36,8 @@ pub enum Type {
     PhrasePrefix,
     /// `match_bool_prefix` per field, combined as `most_fields`.
     BoolPrefix,
+    /// The fields searched as if they were one (see [`cross_fields`]).
+    CrossFields,
 }
 
 impl Type {
@@ -47,6 +50,7 @@ impl Type {
             Self::Phrase => "phrase",
             Self::PhrasePrefix => "phrase_prefix",
             Self::BoolPrefix => "bool_prefix",
+            Self::CrossFields => "cross_fields",
         }
     }
 
@@ -117,7 +121,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         match param.name.as_str() {
             "query" => parsed.query = value.to_value(),
             "fields" => parsed.fields = field_list(value)?,
-            "type" => parsed.kind = kind("multi_match", value)?,
+            "type" => parsed.kind = kind(value)?,
             "tie_breaker" => parsed.tie_breaker = Some(number(value)?),
             "operator" => parsed.operator = operator(value)?,
             "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),
@@ -146,7 +150,11 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     parsed.max_expansions = fuzzy.max_expansions();
     parsed.fuzzy = fuzzy.finish("multi_match")?;
     let refused = match unfit {
-        _ if parsed.fuzzy.is_some() && parsed.kind.is_phrase() => "Fuzziness",
+        _ if parsed.fuzzy.is_some()
+            && (parsed.kind.is_phrase() || parsed.kind == Type::CrossFields) =>
+        {
+            "Fuzziness"
+        }
         Some("slop") if parsed.kind == Type::BoolPrefix => "[slop]",
         Some(_) if parsed.kind == Type::BoolPrefix => "[cutoff_frequency]",
         _ => return Ok(Query::MultiMatch(parsed)),
@@ -179,8 +187,8 @@ pub(super) fn field_list(node: &Node) -> Result<Vec<(String, f32)>, IndexError> 
     Ok(fields)
 }
 
-/// The `type` of the query `query`.
-pub(super) fn kind(query: &str, node: &Node) -> Result<Type, IndexError> {
+/// The `type` of a query.
+pub(super) fn kind(node: &Node) -> Result<Type, IndexError> {
     let name = text(node);
     match name.as_str() {
         "best_fields" => Ok(Type::BestFields),
@@ -188,10 +196,7 @@ pub(super) fn kind(query: &str, node: &Node) -> Result<Type, IndexError> {
         "phrase" => Ok(Type::Phrase),
         "phrase_prefix" => Ok(Type::PhrasePrefix),
         "bool_prefix" => Ok(Type::BoolPrefix),
-        "cross_fields" => Err(IndexError::parsing(
-            format!("[{query}] query type [{name}] is not supported by Edgewit"),
-            node.pos,
-        )),
+        "cross_fields" => Ok(Type::CrossFields),
         _ => Err(IndexError::parse(format!(
             "failed to parse [multi_match] query type [{name}]. unknown type."
         ))),
@@ -243,14 +248,14 @@ pub(super) fn expand(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(St
 }
 
 /// Whether `query` is lenient: as given, or when its fields include `*`.
-fn lenient(query: &MultiMatch) -> bool {
+pub(super) fn lenient(query: &MultiMatch) -> bool {
     query
         .lenient
         .unwrap_or(query.fields.is_empty() || query.fields.iter().any(|(name, _)| name == "*"))
 }
 
 /// The `match` that `query` runs on `field`, boosted by the field's boost.
-fn field_match(query: &MultiMatch, field: &str, weight: f32) -> Match {
+pub(super) fn field_match(query: &MultiMatch, field: &str, weight: f32) -> Match {
     Match {
         operator: query.operator,
         minimum_should_match: query.minimum_should_match.clone(),
@@ -286,10 +291,12 @@ fn field_query(query: &MultiMatch, field: &str, boost: f32) -> Query {
             lenient: lenient(query),
             boost,
         }),
-        Type::BestFields | Type::MostFields | Type::BoolPrefix => Query::Match(Match {
-            boost,
-            ..field_match(query, field, 1.0)
-        }),
+        Type::BestFields | Type::MostFields | Type::BoolPrefix | Type::CrossFields => {
+            Query::Match(Match {
+                boost,
+                ..field_match(query, field, 1.0)
+            })
+        }
     }
 }
 
@@ -299,7 +306,7 @@ fn field_query(query: &MultiMatch, field: &str, boost: f32) -> Query {
 #[must_use]
 pub fn as_bool(ctx: &Context<'_>, query: &MultiMatch) -> Option<Bool> {
     let tie_breaker = query.tie_breaker.unwrap_or(query.kind.tie_breaker());
-    let summed = tie_breaker.to_bits() == 1.0_f32.to_bits();
+    let summed = tie_breaker.to_bits() == 1.0_f32.to_bits() && query.kind != Type::CrossFields;
     let fields = resolve(ctx.mappings, query);
     (summed && fields.len() > 1).then(|| Bool {
         should: fields
@@ -311,8 +318,11 @@ pub fn as_bool(ctx: &Context<'_>, query: &MultiMatch) -> Option<Bool> {
     })
 }
 
-/// The queries `query` takes the best of, one per resolved field.
+/// The queries `query` takes the best of, one per resolved field, or one for all of `cross_fields`.
 pub(super) fn queries(mappings: &Mappings, query: &MultiMatch) -> Vec<Query> {
+    if query.kind == Type::CrossFields {
+        return vec![cross_fields::rewrite(mappings, query)];
+    }
     resolve(mappings, query)
         .iter()
         .map(|(field, weight)| field_query(query, field, query.boost * weight))
@@ -325,6 +335,9 @@ pub(super) fn queries(mappings: &Mappings, query: &MultiMatch) -> Vec<Query> {
 ///
 /// Those of `match` and `match_phrase` on each field.
 pub fn compile(ctx: &Context<'_>, query: &MultiMatch) -> Result<Compiled, IndexError> {
+    if let Some(name) = &query.analyzer {
+        super::text::named_analyzer(ctx, "multi_match", name)?;
+    }
     if let Some(summed) = as_bool(ctx, query) {
         return super::boolean::boolean(ctx, &summed);
     }
@@ -345,7 +358,7 @@ pub fn compile(ctx: &Context<'_>, query: &MultiMatch) -> Result<Compiled, IndexE
 /// Lucene does.
 #[must_use]
 pub fn single_match(ctx: &Context<'_>, query: &MultiMatch) -> Option<Match> {
-    if query.kind.is_phrase() {
+    if query.kind.is_phrase() || query.kind == Type::CrossFields {
         return None;
     }
     match resolve(ctx.mappings, query).as_slice() {

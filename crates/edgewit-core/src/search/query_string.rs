@@ -110,7 +110,7 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
                 parsed.allow_leading_wildcard = value.to_value() != Value::Bool(false);
             }
             "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),
-            "type" => parsed.kind = multi_match::kind("query_string", value)?,
+            "type" => parsed.kind = multi_match::kind(value)?,
             "tie_breaker" => parsed.tie_breaker = text(value).parse().ok(),
             "phrase_slop" => parsed.phrase_slop = super::full_text::slop("query_string", value)?,
             "boost" => parsed.boost = boost("query_string", value)?,

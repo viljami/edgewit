@@ -14,6 +14,7 @@ use tantivy::{
 use super::{
     bm25::f32_of,
     compile::{Compiled, Context, compile},
+    multi_match::Type,
     nested::candidates,
     query::{Bool, Query},
 };
@@ -133,6 +134,9 @@ fn pure_disjunction(query: &Query, ctx: &Context<'_>) -> Result<Option<Vec<Compi
             },
             None => super::text::disjunction_parts(ctx, inner),
         },
+        Query::MultiMatch(inner) if inner.kind == Type::CrossFields => {
+            pure_disjunction(&super::cross_fields::rewrite(ctx.mappings, inner), ctx)
+        }
         Query::MultiMatch(inner) => {
             if let Some(summed) = super::multi_match::as_bool(ctx, inner) {
                 return pure_disjunction(&Query::Bool(summed), ctx);
