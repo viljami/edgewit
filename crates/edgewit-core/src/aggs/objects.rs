@@ -10,7 +10,7 @@ use std::sync::{
 use tantivy::{DocAddress, DocId, Searcher, SegmentOrdinal, SegmentReader};
 
 use super::{
-    block,
+    block, filter,
     nested::is_nested,
     plan::Plan,
     reader::Reader,
@@ -22,7 +22,7 @@ use crate::{
     error::IndexError,
     search::{
         compile::Context,
-        nested::{Nesting, levels, objects::Objects},
+        nested::{Nesting, candidates, levels, objects::Objects},
     },
     store::SchemaFields,
 };
@@ -55,7 +55,10 @@ impl Source {
     fn context<'a>(&'a self, level: &'a Level) -> Context<'a> {
         Context {
             mappings: &self.meta.mappings,
-            searcher: &self.searcher,
+            searcher: level
+                .inside
+                .as_ref()
+                .map_or(&self.searcher, |inside| &inside.searcher),
             schema: self.schema,
             now: self.now,
             shard: self.shard,
@@ -84,6 +87,8 @@ pub struct Level {
 
 struct Inside {
     objects: Objects,
+    /// The index of the objects.
+    searcher: Searcher,
     /// The document of `outer` each object is in, in order.
     parents: Vec<DocId>,
     outer: Arc<Level>,
@@ -106,7 +111,7 @@ impl Level {
         source: &Source,
         outer: &Arc<Self>,
         path: &str,
-        fields: Vec<&str>,
+        fields: Option<Vec<&str>>,
         docs: &[DocId],
     ) -> Result<Self, IndexError> {
         let segment = if outer.inside.is_some() {
@@ -127,6 +132,7 @@ impl Level {
             inside: Some(Inside {
                 parents: objects.parents().collect(),
                 objects,
+                searcher,
                 outer: Arc::clone(outer),
             }),
         })
@@ -205,8 +211,7 @@ pub fn prepare(
                 if path != target && !leads_to(&plan.subs, path) {
                     continue;
                 }
-                let mut fields = Vec::new();
-                read_by(&plan.subs, &mut fields);
+                let fields = read_by(&agg.subs, &plan.subs);
                 at = Arc::new(Level::read(source, &at, path, fields, &docs)?);
                 docs = at.all();
                 reader.steps.push(Step::Down(Arc::clone(&at)));
@@ -226,6 +231,10 @@ pub fn prepare(
             let lasting = at.inside.is_none();
             reader.subs = Reader::open(&agg.subs, &plan.subs, segment, at.ordinal, lasting)
                 .map_err(std::io::Error::other)?;
+            let weights = filter::compile(&agg.subs, &source.context(&at))?;
+            filter::open(&agg.subs, &mut reader.subs, &mut weights.iter(), segment)
+                .map_err(std::io::Error::other)?;
+            filter::mark(&agg.subs, &mut reader.subs, &docs);
             prepare(&agg.subs, &plan.subs, &mut reader.subs, source, &at, &docs)?;
         }
     }
@@ -251,14 +260,19 @@ fn leads_to(plans: &[Plan], path: &str) -> bool {
         .any(|plan| plan.target.as_deref() == Some(path) || leads_to(&plan.subs, path))
 }
 
-/// Adds the fields that `plans` read, at any depth.
-fn read_by<'a>(plans: &'a [Plan], out: &mut Vec<&'a str>) {
-    for plan in plans {
+/// The fields that `aggs` read, at any depth, or `None` when a query of theirs may read any.
+fn read_by<'a>(aggs: &'a [Agg], plans: &'a [Plan]) -> Option<Vec<&'a str>> {
+    let mut fields = Vec::new();
+    for (agg, plan) in aggs.iter().zip(plans) {
         if !plan.path.is_empty() {
-            out.push(&plan.path);
+            fields.push(plan.path.as_str());
         }
-        read_by(&plan.subs, out);
+        for query in filter::queries(agg) {
+            fields.extend(candidates::reads(query)?);
+        }
+        fields.extend(read_by(&agg.subs, &plan.subs)?);
     }
+    Some(fields)
 }
 
 /// Adds `docs` to the bucket of a `nested` or `reverse_nested`; false for another aggregation.

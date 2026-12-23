@@ -72,6 +72,7 @@ pub fn collect(
             State::Stats { .. } => stats_block(plan, reader, state, docs, &mut shared),
             _ => {
                 super::objects::collect(agg, plan, reader, state, docs)
+                    || super::filter::collect(agg, plan, reader, state, docs)
                     || reader.gathers && gathered(agg, plan, reader, state, docs)
             }
         };

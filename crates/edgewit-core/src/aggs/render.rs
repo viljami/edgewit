@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 
 use self::{fill::fill, ranges::range};
 use super::{
-    calendar,
+    calendar, composite,
     plan::Plan,
     request::{Agg, AggKind, Metric, Order},
     state::{Bucket, State, metric_value},
@@ -27,9 +27,10 @@ use crate::{
 pub fn render(
     aggs: &[Agg],
     plans: &[Plan],
-    states: Vec<State>,
+    mut states: Vec<State>,
     charge: &Charge,
 ) -> Result<Map<String, Value>, IndexError> {
+    composite::page::cut(aggs, plans, &mut states);
     aggs.iter()
         .zip(plans)
         .zip(states)
@@ -97,16 +98,14 @@ fn one(agg: &Agg, plan: &Plan, state: State, charge: &Charge) -> Result<Value, I
             },
             State::Ranges(buckets),
         ) => range(agg, plan, ranges, buckets, *keyed, dates.as_ref(), charge)?,
-        (AggKind::Nested(_) | AggKind::ReverseNested(_), State::Ranges(mut buckets)) => {
-            let Some(bucket) = buckets.pop() else {
-                return Ok(Value::Null);
-            };
-            let mut out = Map::new();
-            out.insert("doc_count".into(), bucket.count.into());
-            out.extend(render(&agg.subs, &plan.subs, bucket.subs, charge)?);
-            breaker::grew(breaker::bucket(&out));
-            Value::Object(out)
+        (AggKind::Composite(_), State::Ranges(found)) => composite::page::noted(&found),
+        (AggKind::Filters(filters), State::Ranges(found)) => {
+            buckets::filters(agg, plan, filters, found, charge)?
         }
+        (kind, State::Ranges(mut found)) if kind.is_single() => match found.pop() {
+            Some(one) => buckets::bucket(agg, plan, one, charge)?,
+            None => Value::Null,
+        },
         (_, State::Buckets(buckets)) => bucketed(agg, plan, buckets.into_sorted(), charge)?,
         _ => Value::Null,
     })
@@ -124,7 +123,18 @@ fn bucketed(
             size,
             min_doc_count,
             order,
-        } => terms(agg, plan, buckets, (*size, *min_doc_count), order, charge),
+            options,
+        } => {
+            let mut shown = terms(agg, plan, buckets, (*size, *min_doc_count), order, charge)?;
+            if let (true, Some(Value::Array(buckets))) =
+                (options.shows_error, shown.get_mut("buckets"))
+            {
+                for bucket in buckets.iter_mut().filter_map(Value::as_object_mut) {
+                    bucket.insert("doc_count_error_upper_bound".into(), 0.into());
+                }
+            }
+            Ok(shown)
+        }
         AggKind::Histogram {
             interval,
             offset,
@@ -441,6 +451,7 @@ pub fn java_double(value: f64) -> String {
     format!("{mantissa}E{exponent}")
 }
 
+mod buckets;
 pub mod fill;
 mod ranges;
 

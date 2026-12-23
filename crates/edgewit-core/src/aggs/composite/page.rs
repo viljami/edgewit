@@ -3,7 +3,7 @@
 
 use std::cmp::Ordering;
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::{CHAIN, Composite, SOURCE_BUCKETS, SourceSpec, value_order};
 use crate::aggs::{
@@ -17,11 +17,10 @@ use crate::aggs::{
 };
 use crate::breaker;
 
-/// Leaves, in the chain of each `composite` and `multi_terms` of `aggs`, the buckets that [`super::collapse`] shows. Gives
-/// the documents in the other buckets of each `multi_terms`, by its name.
-pub fn cut(aggs: &[Agg], plans: &[Plan], states: &mut [State]) -> Vec<(String, u64)> {
-    let mut others = Vec::new();
-    for agg in aggs {
+/// Leaves, in the chain of each `composite` and `multi_terms` of `aggs`, the buckets that [`super::collapse`] shows. The
+/// state of a `multi_terms` becomes the documents in its other buckets, which [`noted`] shows for [`other`].
+pub fn cut(aggs: &[Agg], plans: &[Plan], states: &mut [State]) {
+    for (own, agg) in aggs.iter().enumerate() {
         let AggKind::Composite(composite) = &agg.kind else {
             continue;
         };
@@ -34,19 +33,18 @@ pub fn cut(aggs: &[Agg], plans: &[Plan], states: &mut [State]) -> Vec<(String, u
             continue;
         };
         let levels = Levels::new(composite, plan);
-        let rows = if let Some(multi) = &composite.multi {
-            largest(&levels, multi, &aggs[place], chain).map(|(rows, other)| {
-                others.push((agg.name.clone(), other));
-                rows
-            })
-        } else {
-            first(&levels, composite, chain)
+        let (rows, other) = match &composite.multi {
+            Some(multi) => largest(&levels, multi, &aggs[place], chain).unzip(),
+            None => (first(&levels, composite, chain), None),
         };
         if let Some(rows) = rows {
             keep(chain, rows);
         }
+        if let Some(count) = other {
+            let subs = Vec::new();
+            states[own] = State::Ranges(vec![Bucket { count, subs }]);
+        }
     }
-    others
 }
 
 /// The sources of a chain, each with its plan.
@@ -363,11 +361,11 @@ pub fn other(rendered: Option<&Value>) -> u64 {
     other.and_then(Value::as_u64).unwrap_or(0)
 }
 
-/// Keeps `others` in `rendered` for [`other`].
-pub fn note(others: Vec<(String, u64)>, rendered: &mut Map<String, Value>) {
-    for (name, other) in others {
-        rendered.insert(name, serde_json::json!({OTHER: other}));
-    }
+/// What [`cut`] left in the state of a `multi_terms`, for [`other`].
+#[must_use]
+pub fn noted(left: &[Bucket]) -> Value {
+    let count: u64 = left.iter().map(|bucket| bucket.count).sum();
+    serde_json::json!({OTHER: count})
 }
 
 const OTHER: &str = "sum_other_doc_count";

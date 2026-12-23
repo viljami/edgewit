@@ -145,7 +145,8 @@ pub fn each(
     }
 }
 
-/// Every object at `path` of `parents`, documents or objects of `ctx`, with the values of `fields`, and the index of them.
+/// Every object at `path` of `parents`, documents or objects of `ctx`, with the values of `fields` or of all, and
+/// the index of them.
 ///
 /// # Errors
 ///
@@ -153,10 +154,10 @@ pub fn each(
 pub fn of(
     ctx: &Context<'_>,
     path: &str,
-    fields: Vec<&str>,
+    fields: Option<Vec<&str>>,
     parents: &[DocAddress],
 ) -> Result<(Searcher, Objects), IndexError> {
-    let mut batch = Batch::new(ctx, path, Some(fields), (true, false))?;
+    let mut batch = Batch::new(ctx, path, fields, (true, false))?;
     batch.fill(parents, usize::MAX)?;
     batch.finish()
 }

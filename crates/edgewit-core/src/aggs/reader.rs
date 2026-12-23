@@ -1,7 +1,6 @@
 //! One aggregation's view of one segment: the columns it reads, opened once, buffers reused from document to
 //! document, and for bucket aggregations the rule that maps a value to its slot (see [`super::keyed`]).
 
-use num_traits::AsPrimitive;
 use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
 use tantivy::{
@@ -10,67 +9,20 @@ use tantivy::{
 };
 
 use super::{
-    calendar::{DAY, HOUR, MINUTE},
-    keyed::MAX_SLOTS,
+    filter::Matching,
+    include::Accept,
     objects::Step,
     plan::Plan,
-    request::{Agg, AggKind, Calendar, Interval},
+    request::Agg,
     state::bucket_key,
-    values::{Key, Typed, Val, to_f64},
+    values::{Key, Val},
 };
+use slotting::{Rule, Slotting, slotting};
+
 use crate::search::column::{
     Columns,
     spans::{self, FINE, Span},
 };
-
-/// How a number maps to its bucket's index, before the segment's smallest is taken away.
-#[derive(Debug, Clone, Copy)]
-enum Rule {
-    /// `terms`: each value its own bucket.
-    Identity,
-    /// Buckets `width` wide, starting at `phase`.
-    Width { phase: i64, width: i64 },
-    /// A `histogram`'s floating-point buckets.
-    Histogram { interval: f64, offset: f64 },
-}
-
-impl Rule {
-    fn index(self, x: i64) -> i64 {
-        match self {
-            Self::Identity => x,
-            Self::Width { phase, width } => x.saturating_sub(phase).div_euclid(width),
-            Self::Histogram { interval, offset } => ((to_f64(x) - offset) / interval).floor().as_(),
-        }
-    }
-
-    /// The smallest and largest values with bucket index `index`, when they are cheap to know.
-    fn span(self, index: i64) -> Option<(i64, i64)> {
-        match self {
-            Self::Identity => Some((index, index)),
-            Self::Width { phase, width } => {
-                let low = index.checked_mul(width)?.checked_add(phase)?;
-                Some((low, low.checked_add(width - 1)?))
-            }
-            Self::Histogram { .. } => None,
-        }
-    }
-}
-
-/// How a document's values map to slots in this segment.
-#[derive(Debug, Clone, Copy)]
-enum Slotting {
-    None,
-    /// A keyword column's ordinals.
-    Ordinals {
-        count: usize,
-    },
-    /// A whole-number column's values through `rule`, less `base`.
-    Numbers {
-        rule: Rule,
-        base: i64,
-        count: usize,
-    },
-}
 
 /// One aggregation's columns in a segment, and those of the aggregations nested in it.
 pub struct Reader {
@@ -96,6 +48,12 @@ pub struct Reader {
     spans: Option<Arc<Vec<Span>>>,
     /// Whether a `reverse_nested` is inside, which must see all of a document's objects in a bucket at once.
     pub gathers: bool,
+    /// The queries of a `filter` or `filters` (`filter::open`).
+    pub matching: Vec<Matching>,
+    /// Whether only some values get a bucket (`include`, `exclude`).
+    picks: bool,
+    /// Whether each ordinal gets one, once known.
+    picked: Vec<Option<bool>>,
     /// The way to the documents of `subs`, for `nested` and `reverse_nested`.
     pub steps: Vec<Step>,
     /// Empty for `nested` and `reverse_nested` until their objects are read (`objects::prepare`).
@@ -149,6 +107,9 @@ impl Reader {
                     ords: Vec::new(),
                     texts: RefCell::default(),
                     gathers: super::nested::has_reverse(&agg.subs),
+                    matching: Vec::new(),
+                    picks: plan.accept.is_some(),
+                    picked: Vec::new(),
                     steps: Vec::new(),
                     subs: if super::nested::is_nested(&agg.kind) {
                         Vec::new()
@@ -167,7 +128,7 @@ impl Reader {
 
     /// Fills `slots` with the distinct slots of `doc`, in order. False when this reader has no slots, `doc` has no
     /// values, or a value falls outside the segment's slots: then the values must be read instead.
-    pub fn read_slots(&mut self, doc: DocId) -> bool {
+    pub fn read_slots(&mut self, plan: &Plan, doc: DocId) -> bool {
         self.slots.clear();
         match self.slotting {
             Slotting::None => return false,
@@ -198,7 +159,29 @@ impl Reader {
             self.slots.sort_unstable_by_key(|(slot, _)| *slot);
             self.slots.dedup_by_key(|(slot, _)| *slot);
         }
-        !self.slots.is_empty()
+        let has_values = !self.slots.is_empty();
+        if let Some(accept) = &plan.accept {
+            let mut slots = std::mem::take(&mut self.slots);
+            slots.retain(|&(slot, raw)| self.picks(accept, slot, raw));
+            self.slots = slots;
+        }
+        has_values
+    }
+
+    /// Whether the value or ordinal `raw`, in `slot`, gets a bucket.
+    fn picks(&mut self, accept: &Accept, slot: usize, raw: i64) -> bool {
+        if !matches!(self.slotting, Slotting::Ordinals { .. }) {
+            return accept.takes(&Key::Long(raw));
+        }
+        if self.picked.is_empty() {
+            self.picked.resize(self.slot_count(), None);
+        }
+        if let Some(known) = self.picked[slot] {
+            return known;
+        }
+        let takes = accept.takes(&Key::Text(self.text(raw)));
+        self.picked[slot] = Some(takes);
+        takes
     }
 
     /// Fills `slots` with the slot of each of `docs`, in order, reading the column a block at a time. False when
@@ -206,6 +189,9 @@ impl Reader {
     /// one outside the segment's slots: then each document must be read alone.
     pub fn block_slots(&mut self, docs: &[DocId]) -> bool {
         self.slots.clear();
+        if self.picks {
+            return false;
+        }
         match self.slotting {
             Slotting::None => false,
             Slotting::Ordinals { .. } => {
@@ -269,6 +255,9 @@ impl Reader {
     /// counted: then the documents must be read another way.
     pub fn tally_block(&mut self, docs: &[DocId]) -> bool {
         self.touched.clear();
+        if self.picks {
+            return false;
+        }
         let Slotting::Numbers { rule, base, count } = self.slotting else {
             return false;
         };
@@ -333,6 +322,9 @@ impl Reader {
         else {
             return None;
         };
+        if self.picks {
+            return None;
+        }
         let (&first, &last) = (docs.first()?, docs.last()?);
         // Sorted, so every one of `docs` lies in the spans from the first's to the last's; spans exist only for
         // columns with a value in every document.
@@ -404,69 +396,7 @@ fn single<T: PartialOrd + Copy + std::fmt::Debug + Send + Sync + 'static>(
     column.get_cardinality() != Cardinality::Multivalued
 }
 
-/// The slots of `agg` over `columns`: only for a keyword column alone, whose ordinals are few enough as they are, or a whole-number column alone with a rule
-/// that keeps the slots few.
-fn slotting(agg: &Agg, typed: &Typed, columns: &Columns) -> Slotting {
-    let rule = match (&agg.kind, typed) {
-        (AggKind::Terms { .. }, Typed::Keyword | Typed::Ip) => {
-            return columns.only_text().map_or(Slotting::None, |column| {
-                let count = column.num_terms();
-                Slotting::Ordinals { count }
-            });
-        }
-        (AggKind::Terms { .. }, Typed::Integer | Typed::Date(_)) => Rule::Identity,
-        (
-            AggKind::Histogram {
-                interval, offset, ..
-            },
-            Typed::Integer | Typed::Date(_),
-        ) => Rule::Histogram {
-            interval: *interval,
-            offset: *offset,
-        },
-        (
-            AggKind::DateHistogram {
-                interval: Some(interval),
-                zone: super::zone::Zone::UTC,
-                ..
-            },
-            Typed::Integer | Typed::Date(_),
-        ) => match width(*interval) {
-            Some((phase, width)) => Rule::Width { phase, width },
-            None => return Slotting::None,
-        },
-        _ => return Slotting::None,
-    };
-    let Some(column) = columns.only_i64() else {
-        return Slotting::None;
-    };
-    let (low, high) = (
-        rule.index(column.min_value()),
-        rule.index(column.max_value()),
-    );
-    high.checked_sub(low)
-        .and_then(|span| usize::try_from(span).ok())
-        .map(|span| span + 1)
-        .filter(|count| *count <= MAX_SLOTS)
-        .map_or(Slotting::None, |count| Slotting::Numbers {
-            rule,
-            base: low,
-            count,
-        })
-}
-
-/// The phase and width of an interval whose buckets all have the same length in UTC.
-fn width(interval: Interval) -> Option<(i64, i64)> {
-    match interval {
-        Interval::Fixed(span) if span > 0 => Some((0, span)),
-        Interval::Calendar(Calendar::Minute) => Some((0, MINUTE)),
-        Interval::Calendar(Calendar::Hour) => Some((0, HOUR)),
-        Interval::Calendar(Calendar::Day) => Some((0, DAY)),
-        // Weeks start on Monday, and 1970-01-01 was a Thursday.
-        Interval::Calendar(Calendar::Week) => Some((-3 * DAY, 7 * DAY)),
-        _ => None,
-    }
-}
+mod slotting;
 
 #[cfg(test)]
 mod tests;
