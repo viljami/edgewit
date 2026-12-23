@@ -329,7 +329,7 @@ goes on:
 
 | What is limited | Default | Past it | Change it with |
 |---|---|---|---|
-| Memory of the running searches | 60% of the node's memory | 429 `circuit_breaking_exception` | `indices.breaker.request.limit` (cluster) |
+| Memory of the running searches, and of the answers that `_msearch` and `_mget` put together | 60% of the node's memory | 429 `circuit_breaking_exception` | `indices.breaker.request.limit` (cluster) |
 | Bodies of the document writes in flight | 10% of the node's memory | 429 `rejected_execution_exception` | `indexing_pressure.memory.limit` (config, at start) |
 | Searches running, and waiting | 1.5 per core plus 1, and 1000 | 429 `search_phase_execution_exception` | `thread_pool.search.size` (config), `thread_pool.search.queue_size` (cluster) |
 | Clauses in one query, all its `bool`s together | 1024 | 400 `too_many_clauses` or `too_many_nested_clauses` | `indices.query.bool.max_clause_count` (cluster) |
