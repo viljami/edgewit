@@ -194,9 +194,11 @@ impl Node {
     /// Every call on the data directory so far; the directory itself has the empty path.
     pub fn calls(&self) -> Vec<Call> {
         let data = self.dir.path().join("data");
+        // The node's own threads go on: a line it is writing has no end yet, and would name half a path.
         fs::read_to_string(self.dir.path().join("calls"))
             .expect("calls")
-            .lines()
+            .split_inclusive('\n')
+            .filter_map(|line| line.strip_suffix('\n'))
             .filter_map(|line| {
                 let (kind, path) = line.split_once(' ')?;
                 let below = Path::new(path).strip_prefix(&data).ok()?;
