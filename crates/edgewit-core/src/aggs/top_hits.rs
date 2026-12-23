@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 
 use super::{
     calendar,
+    filters::Filters,
     request::{Agg, AggKind},
 };
 use crate::{
@@ -68,31 +69,39 @@ pub fn parse(node: &Node) -> Result<AggKind, IndexError> {
     Ok(AggKind::TopHits(Box::new(request)))
 }
 
-/// Whether the aggregation runs as searches once the buckets above it are known: `top_hits` and `filters`.
 fn is_deferred(agg: &Agg) -> bool {
-    matches!(agg.kind, AggKind::TopHits(_) | AggKind::Filters(_))
+    matches!(agg.kind, AggKind::TopHits(_))
 }
 
-/// Whether any of `aggs`, at any depth, is a `top_hits` or `filters`.
+/// Whether any of `aggs`, at any depth, is a `top_hits`.
 #[must_use]
 pub fn has_deferred(aggs: &[Agg]) -> bool {
     aggs.iter()
         .any(|agg| is_deferred(agg) || has_deferred(&agg.subs))
 }
 
-/// `aggs` without their `top_hits` and `filters`, for the aggregation engine.
+/// `aggs` without their `top_hits`, for the aggregation engine. The `global` ones come last, for it to collect apart,
+/// and `filters` after the others: a node of a release that ran `filters` as searches (7.6 and before) reads the
+/// states of the first and leaves the rest.
 #[must_use]
 pub fn strip(aggs: &[Agg]) -> Vec<Agg> {
-    aggs.iter()
+    let mut aggs: Vec<Agg> = aggs
+        .iter()
         .filter(|agg| !is_deferred(agg))
         .map(|agg| Agg {
             subs: strip(&agg.subs),
             ..agg.clone()
         })
-        .collect()
+        .collect();
+    aggs.sort_by_key(|agg| match agg.kind {
+        AggKind::Global => 2,
+        AggKind::Filters(_) => 1,
+        _ => 0,
+    });
+    aggs
 }
 
-/// Adds each `top_hits` and `filters` of `aggs` to `rendered` (the `aggregations` object), bucket by bucket, searching `targets`
+/// Adds each `top_hits` of `aggs` to `rendered` (the `aggregations` object), bucket by bucket, searching `targets`
 /// with `base`'s query and filters.
 ///
 /// # Errors
@@ -127,14 +136,28 @@ fn fill_level(
             rendered.insert(agg.name.clone(), shown);
             continue;
         }
-        if let AggKind::Filters(spec) = &agg.kind {
-            let shown = super::filters::run(targets, base, filters, agg, spec)?;
-            breaker::grew(breaker::size_of(&shown));
-            charge.check(&agg.name)?;
-            rendered.insert(agg.name.clone(), shown);
+        if !has_deferred(&agg.subs) {
             continue;
         }
-        if !has_deferred(&agg.subs) {
+        if let AggKind::Global = agg.kind {
+            let every = SearchRequest {
+                query: Query::MatchAll { boost: 1.0 },
+                filters: base.filters.clone(),
+                ..SearchRequest::default()
+            };
+            if let Some(Value::Object(bucket)) = rendered.get_mut(&agg.name) {
+                fill_level(targets, &every, &[], &agg.subs, bucket, charge)?;
+            }
+            continue;
+        }
+        if agg.kind.is_single() {
+            if let (Some(condition), Some(Value::Object(bucket))) =
+                (condition(agg, 0, &Value::Null), rendered.get_mut(&agg.name))
+            {
+                let mut inner = filters.to_vec();
+                inner.push(condition);
+                fill_level(targets, base, &inner, &agg.subs, bucket, charge)?;
+            }
             continue;
         }
         let buckets = match rendered
@@ -142,16 +165,19 @@ fn fill_level(
             .and_then(|value| value.get_mut("buckets"))
         {
             Some(Value::Array(buckets)) => buckets.iter_mut().collect::<Vec<_>>(),
-            Some(Value::Object(buckets)) => buckets.values_mut().collect(),
+            Some(Value::Object(buckets)) => match &agg.kind {
+                AggKind::Filters(spec) => in_order(spec, buckets),
+                _ => buckets.values_mut().collect(),
+            },
             _ => Vec::new(),
         };
         let mut filled = 0;
-        for bucket in buckets {
+        for (place, bucket) in buckets.into_iter().enumerate() {
             if stop::shown() {
                 break;
             }
             filled += 1;
-            let Some(condition) = condition(agg, bucket) else {
+            let Some(condition) = condition(agg, place, bucket) else {
                 continue;
             };
             let mut inner = filters.to_vec();
@@ -180,18 +206,40 @@ pub fn keep_first(shown: Option<&mut Value>, count: usize) {
     }
 }
 
-/// The query that selects a bucket's documents, from its rendered key.
-fn condition(agg: &Agg, bucket: &Value) -> Option<Query> {
+/// The buckets of a `filters` in the order of its queries, whatever the order they show in.
+pub fn in_order<'a>(filters: &Filters, buckets: &'a mut Map<String, Value>) -> Vec<&'a mut Value> {
+    let mut placed: Vec<_> = buckets
+        .iter_mut()
+        .map(|(key, bucket)| (filters.place(key), bucket))
+        .collect();
+    placed.sort_by_key(|(place, _)| *place);
+    placed.into_iter().map(|(_, bucket)| bucket).collect()
+}
+
+/// The query that selects the documents of the bucket at `place`, from what made it or from its rendered key.
+fn condition(agg: &Agg, place: usize, bucket: &Value) -> Option<Query> {
+    match &agg.kind {
+        AggKind::Filter(query) => return Some((**query).clone()),
+        AggKind::Filters(filters) => return Some(filters.query(place)),
+        _ => {}
+    }
     let dsl = condition_dsl(agg, bucket)?;
     let node = json_tree::parse(&dsl.to_string()).ok()?;
     search::query::parse(&node).ok()
 }
 
 /// The query, as query DSL, that selects a bucket's documents, from its rendered key: a `term` for a `terms`
-/// bucket, a `range` for a histogram or range bucket.
+/// bucket, a `range` for a histogram or range bucket, no value for a `missing`.
 #[must_use]
 pub fn condition_dsl(agg: &Agg, bucket: &Value) -> Option<Value> {
     let field = agg.source.field.as_deref()?;
+    if matches!(agg.kind, AggKind::Missing) {
+        return Some(if agg.source.missing.is_some() {
+            json!({"match_none": {}})
+        } else {
+            json!({"bool": {"must_not": [{"exists": {"field": field}}]}})
+        });
+    }
     let key = bucket.get("key");
     let range = |gte: Option<Value>, lt: Option<Value>, format: Option<&str>| {
         let mut bounds = Map::new();
@@ -258,7 +306,7 @@ fn run(
 }
 
 /// `base`'s query, limited to the documents that match every one of `filters`.
-pub(super) fn scoped(base: &SearchRequest, filters: &[Query]) -> Query {
+fn scoped(base: &SearchRequest, filters: &[Query]) -> Query {
     if filters.is_empty() {
         base.query.clone()
     } else {

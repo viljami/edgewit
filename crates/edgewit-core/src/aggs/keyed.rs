@@ -137,6 +137,22 @@ impl Keyed {
         })
     }
 
+    /// Every bucket.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Bucket> {
+        self.buckets.iter_mut()
+    }
+
+    /// How many buckets there are.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.index.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.index.is_empty()
+    }
+
     /// Leaves the buckets that `keep` says yes to.
     pub fn retain(&mut self, mut keep: impl FnMut(&Key, &mut Bucket) -> bool) {
         let buckets = &mut self.buckets;

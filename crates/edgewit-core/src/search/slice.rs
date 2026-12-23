@@ -338,7 +338,7 @@ fn mix(value: i64) -> i32 {
 }
 
 /// Lucene's `StringHelper.murmurhash3_x86_32`.
-pub(super) fn murmur3(data: &[u8], seed: u32) -> i32 {
+pub(crate) fn murmur3(data: &[u8], seed: u32) -> i32 {
     const C1: u32 = 0xcc9e_2d51;
     const C2: u32 = 0x1b87_3593;
     let mix_k = |k: u32| k.wrapping_mul(C1).rotate_left(15).wrapping_mul(C2);
