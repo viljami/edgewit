@@ -93,6 +93,7 @@ pub fn fixture_with_tokens(
     let authc = authc::read(config_dir.path(), &|_| None).expect("sign-in domains");
     let mut layer = Layer::new(security, Arc::clone(&engine), store, &settings)
         .with_authc(authc)
+        .expect("identity providers")
         .with_tokens(tokens);
     if let Some(auditor) = audit(audit_config) {
         layer = layer.with_auditor(auditor);

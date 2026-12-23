@@ -113,6 +113,11 @@ release = false
 git_only = false
 
 [[package]]
+name = "edgewit-testkit-saml"
+release = false
+git_only = false
+
+[[package]]
 name = "edgewit-testkit-ports"
 release = false
 git_only = false

@@ -25,7 +25,6 @@ This comes beside the list above:
 
 ## Later, if you need it
 
-- Single sign-on with OpenID Connect, LDAP and SAML. [JSON Web Tokens](../../guides/single-sign-on/) work today.
 
 - SQL and PPL in a cluster.
 
