@@ -36,7 +36,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Tools:** Grafana's OpenSearch data source and OpenSearch Dashboards work, and CI tests both. Prometheus reads
   `/_prometheus/metrics`.
 - **A change feed:** `GET /_edgewit/{index}/_changes` lists every change since a cursor, so another system can keep a copy
-  of an index.
+  of an index. A read can wait for the next change, and document- and field-level security apply (vNEXT).
 - **Moving from OpenSearch:** `_reindex` with `source.remote` copies indices from a running OpenSearch over HTTP (6.2.0),
   and OpenSearch's own `_reindex` copies them back (7.4.0).
 - **Edge to OpenSearch:** a rule, `PUT /_edgewit/_forward/{name}`, copies an index to a central OpenSearch: every create,

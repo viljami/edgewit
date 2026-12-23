@@ -1,4 +1,4 @@
-//! The disk budget of a policy (ADR 0158): two transition conditions of Edgewit's own. `max_total_size` lets the oldest
+//! The disk budget of a policy (ADR 0165): two transition conditions of Edgewit's own. `max_total_size` lets the oldest
 //! indices of a policy go on, usually to be deleted, while all of them together take more than a size;
 //! `min_free_disk` does while a disk has too little space left. The index that is written to never goes.
 
