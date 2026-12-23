@@ -21,6 +21,7 @@ mod kv;
 mod list;
 mod set;
 mod text;
+mod user_agent;
 
 use std::{fmt::Debug, sync::Arc};
 
@@ -318,6 +319,7 @@ fn step(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
         "fingerprint" => fingerprint::parse(config)?,
         "community_id" => community::parse(config)?,
         "date_index_name" => date_index::parse(config)?,
+        "user_agent" => user_agent::parse(config)?,
         "script" => {
             return Err(config.error(
                 None,
@@ -350,7 +352,6 @@ const SUPPORTED_ELSEWHERE: &[&str] = &[
     "text_chunking",
     "text_embedding",
     "text_image_embedding",
-    "user_agent",
 ];
 
 #[cfg(test)]

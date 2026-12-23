@@ -190,7 +190,7 @@ fn line(c: char, flags: Flags) -> &'static str {
 }
 
 /// `$` and `\Z`: the end, or before the line end there.
-const LAST_LINE_END: &str = "(?=(?:\\r\\n|(?<!\\r)\\n|[\\r\\x{85}\\x{2028}\\x{2029}])?\\z)";
+pub const LAST_LINE_END: &str = "(?=(?:\\r\\n|(?<!\\r)\\n|[\\r\\x{85}\\x{2028}\\x{2029}])?\\z)";
 
 fn line_ends(flags: Flags) -> &'static [char] {
     if flags.has(Flag::Unix) {
@@ -287,5 +287,6 @@ fn escape<'a>(rest: &'a str, in_class: bool, out: &mut String) -> &'a str {
     after
 }
 
-const WORD_BOUNDARY: &str =
+/// `\\b`.
+pub const WORD_BOUNDARY: &str =
     "(?:(?<=[0-9A-Za-z_])(?![0-9A-Za-z_])|(?<![0-9A-Za-z_])(?=[0-9A-Za-z_]))";
