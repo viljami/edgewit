@@ -97,6 +97,7 @@ mod ql_functions;
 mod query_limits;
 mod query_string;
 mod refresh;
+mod refresh_interval;
 mod regexp;
 mod reindex;
 mod rollover;

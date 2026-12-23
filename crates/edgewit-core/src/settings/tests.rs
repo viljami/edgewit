@@ -15,6 +15,7 @@ use super::IndexSettings;
 #[case(Some("1d"), Some(Duration::from_hours(24)))]
 #[case(Some("10micros"), Some(Duration::from_micros(10)))]
 #[case(Some("10nanos"), Some(Duration::from_nanos(10)))]
+#[case(Some("5 S"), Some(Duration::from_secs(5)))]
 #[case(Some("5"), Some(Duration::from_secs(1)))]
 #[case(Some("soon"), Some(Duration::from_secs(1)))]
 fn refresh_every_reads_time_values(
