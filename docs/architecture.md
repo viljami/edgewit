@@ -146,7 +146,7 @@ about exposure and cleartext passwords. `edgewit-core::definitions` reads `index
 
 `edgewit-core::analysis` tokenizes text as Lucene's analyzers do. `analysis::registry` builds an index's own analyzers from
 `analysis::definitions` (`index.analysis`, ADR 0140): each is a `chain` of char filters (`offsets` keeps the places in the
-original text), a `tokenizer` and `filter`s. `analysis::normalizer` changes the values of `keyword` fields and the queries on them (`search::normalized`, ADR 0155). `mapping::malformed` decides which fields skip a value that does not fit them, and `store::ignored` reads the names back as `_ignored` (ADR 0162). `java_regex` translates Java's regular expressions. `mapping::text` holds a `text` field's analyzers
+original text), a `tokenizer` and `filter`s. `analysis::normalizer` changes the values of `keyword` fields and the queries on them (`search::normalized`, ADR 0155). `mapping::malformed` decides which fields skip a value that does not fit them, and `store::ignored` reads the names back as `_ignored` (ADR 0162); `fields::Conflicts` finds the fields that `ignore_conflicts` leaves out (ADR 0163). `java_regex` translates Java's regular expressions. `mapping::text` holds a `text` field's analyzers
 and multi-fields. `store::text` writes analyzed tokens with positions to the `_text` JSON field and lengths to
 `_norms`, through a tokenizer that reads the tokens back. `search::full_text` parses `match` and `match_phrase`, `search::multi_match`
 parses and compiles `multi_match` (with `dis_max`, and `cross_fields` for that type), `search::term_pattern` does `prefix` and `wildcard`;
