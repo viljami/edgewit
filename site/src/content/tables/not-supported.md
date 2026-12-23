@@ -27,4 +27,6 @@
 
 | Security | LDAP, OIDC, SAML and client certificates; `api/securityconfig`, `allowlist`, `nodesdn`, `ssl`, `cache`; aggregations and sorts on a masked field (403); the `COMPLIANCE_EXTERNAL_CONFIG` event |
 
-| Other plugins | alerting, notifications, anomaly detection, k-NN, ML Commons, transforms, asynchronous search |
+| Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
+
+| Other plugins | alerting, anomaly detection, k-NN, ML Commons, transforms, asynchronous search |

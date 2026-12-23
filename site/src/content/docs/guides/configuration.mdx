@@ -113,6 +113,9 @@ edgewit --config edgewit.toml
 | `ingest.geoip.database_path` | `EDGEWIT_INGEST__GEOIP__DATABASE_PATH` or `ingest.geoip.database_path` | `<data_dir>/ingest-geoip` | Directory of the [`geoip` processor](../ingestion/#places-of-ip-addresses)'s MaxMind databases |
 | `path.repo` | `EDGEWIT_PATH__REPO` (comma list) or `path.repo` | empty | Directories `fs` snapshot repositories may live in; none until set |
 | `forward.targets.<name>.url`, `.username`, `.password`, `.password_file`, `.ca_file` | `EDGEWIT_FORWARD__TARGETS__<NAME>__URL`, … | none | The OpenSearch clusters that [forwarding rules](../forwarding/) may send to (6.1.0) |
+| `notifications.email.<name>.username`, `.password`, `.password_file` | `EDGEWIT_NOTIFICATIONS__EMAIL__<NAME>__USERNAME`, … | none | The login at a mail server that sends [notifications](../notifications/) (vNEXT) |
+| `notifications.host_deny_list` | `EDGEWIT_NOTIFICATIONS__HOST_DENY_LIST` (comma list) or `opensearch.notifications.core.http.host_deny_list` | empty | Hosts, addresses and networks that get no notification (vNEXT) |
+| `notifications.ca_file` | `EDGEWIT_NOTIFICATIONS__CA_FILE` | none | PEM file of authorities that notifications trust besides the system's (vNEXT) |
 | `reindex.remote.allowlist` | `EDGEWIT_REINDEX__REMOTE__ALLOWLIST` | none | The clusters `_reindex` may [copy from](../moving-from-opensearch/): `host:port` patterns with `*`, separated by commas in the variable (6.2.0) |
 | `reindex.ssl.certificate_authorities` | `EDGEWIT_REINDEX__SSL__CERTIFICATE_AUTHORITIES` | the system's | PEM files with the authorities that sign those clusters' certificates (6.2.0) |
 | `plugins.sidecars` | `EDGEWIT_PLUGINS__SIDECARS` (comma list) | empty | `<name>=http://<host>:<port>` per [sidecar plugin](../plugins/) |
