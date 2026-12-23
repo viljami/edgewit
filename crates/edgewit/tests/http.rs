@@ -86,6 +86,8 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_prometheus/metrics",
             "/_otlp/v1/metrics",
             "/{index}/_otlp/v1/metrics",
+            "/_prometheus/api/v1/write",
+            "/{index}/_prometheus/api/v1/write",
             "/{index}",
             "/{index}/_mapping",
             "/{index}/_settings",

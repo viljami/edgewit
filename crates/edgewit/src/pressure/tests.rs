@@ -184,6 +184,8 @@ async fn other_requests_are_not_counted() {
 #[case(Method::POST, "/i/_update/1", true)]
 #[case(Method::POST, "/_otlp/v1/metrics", true)]
 #[case(Method::POST, "/i/_otlp/v1/metrics", true)]
+#[case(Method::POST, "/_prometheus/api/v1/write", true)]
+#[case(Method::POST, "/i/_prometheus/api/v1/write", true)]
 #[case(Method::POST, "/_otlp/v1/logs", false)]
 #[case(Method::GET, "/i/_doc/1", false)]
 #[case(Method::DELETE, "/i/_doc/1", false)]

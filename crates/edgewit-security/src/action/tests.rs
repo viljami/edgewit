@@ -274,6 +274,8 @@ fn path_segments_are_percent_decoded(#[case] segment: &str, #[case] decoded: &st
 #[rstest]
 #[case::otlp("/_otlp/v1/metrics", "metrics-otel-v1")]
 #[case::otlp_into("/logs/_otlp/v1/metrics", "logs")]
+#[case::prometheus("/_prometheus/api/v1/write", "metrics-otel-v1")]
+#[case::prometheus_into("/logs/_prometheus/api/v1/write", "logs")]
 fn metrics_need_the_permissions_of_a_bulk(#[case] path: &str, #[case] target: &str) {
     assert_eq!(
         classify("POST", path),

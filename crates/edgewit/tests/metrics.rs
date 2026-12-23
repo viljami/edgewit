@@ -4,6 +4,10 @@ use std::{io::Write, sync::Arc};
 
 use axum::http::StatusCode;
 use axum_test::{TestResponse, TestServer};
+use edgewit::{
+    node::Node,
+    pressure::{self, Pressure},
+};
 use edgewit_core::{catalog::Catalog, engine::Engine};
 use flate2::{Compression, write::GzEncoder};
 use rstest::rstest;
@@ -327,4 +331,39 @@ async fn no_index_is_created_against_the_settings() {
     assert_eq!(answer["partialSuccess"]["rejectedDataPoints"], "6");
     let templates: Value = server.get("/_index_template").await.json();
     assert_eq!(templates["index_templates"], json!([]));
+}
+
+/// `indexing_pressure.memory.limit` counts the bytes a body is read into: once, whether they came compressed or not.
+#[rstest]
+#[case::compressed(true, 100_000, StatusCode::TOO_MANY_REQUESTS)]
+#[case::compressed_but_small(true, 60_000, StatusCode::OK)]
+#[case::plain(false, 60_000, StatusCode::OK)]
+#[tokio::test]
+async fn an_unpacked_body_counts_as_memory(
+    #[case] compressed: bool,
+    #[case] size: usize,
+    #[case] status: StatusCode,
+) {
+    let data = tempfile::tempdir().unwrap();
+    let catalog = Arc::new(Catalog::open(data.path()).unwrap());
+    let engine = Engine::new(catalog, data.path(), 15 << 20);
+    engine.recover().unwrap();
+    let limited = Arc::new(Pressure::new("100000b"));
+    let node = Node {
+        pressure: Arc::clone(&limited),
+        ..Node::default()
+    };
+    let app = edgewit::app_with(Arc::new(engine), Arc::new(node));
+    let server = TestServer::new(pressure::layer(app, limited));
+    let mut body = b"{}".to_vec();
+    body.resize(size, b' ');
+    let mut request = server.post(OTLP).content_type(AS_JSON);
+    if compressed {
+        let mut gzip = GzEncoder::new(Vec::new(), Compression::default());
+        gzip.write_all(&body).unwrap();
+        body = gzip.finish().unwrap();
+        request = request.add_header("content-encoding", "gzip");
+    }
+
+    request.bytes(body.into()).await.assert_status(status);
 }
