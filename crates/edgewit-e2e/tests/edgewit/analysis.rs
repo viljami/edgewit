@@ -1,6 +1,6 @@
 //! Custom analyzers where Edgewit has an answer of its own: what it refuses, and what a restart keeps.
 
-use reqwest::Method;
+use reqwest::{Method, StatusCode};
 use rstest::rstest;
 use serde_json::{Value, json};
 
@@ -42,6 +42,12 @@ async fn definitions_that_edgewit_refuses(#[case] analysis: Value, #[case] reaso
     assert_eq!(refusal.reason, reason);
 }
 
+async fn index(node: &Node, id: &str, document: &Value) {
+    let path = format!("/a/_doc/{id}?refresh=true");
+    let (status, answer) = node.send(Method::PUT, &path, Some(document)).await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
+}
+
 /// Analyzers, and an `ngram` tokenizer wider than the present `index.max_ngram_diff`.
 #[tokio::test]
 async fn analyzers_survive_a_restart() {
@@ -66,15 +72,13 @@ async fn analyzers_survive_a_restart() {
     let limit = json!({"index.max_ngram_diff": 1});
     node.ok(Method::PUT, "/a/_settings", Some(&limit)).await;
     let document = json!({"code": "ABCDEF", "page": "<b>jumping</b>"});
-    node.ok(Method::PUT, "/a/_doc/1?refresh=true", Some(&document))
-        .await;
+    index(&node, "1", &document).await;
     let before = node.ok(Method::GET, "/a", None).await;
 
     node.restart(true).await;
 
     assert_eq!(node.ok(Method::GET, "/a", None).await, before);
-    node.ok(Method::PUT, "/a/_doc/2?refresh=true", Some(&document))
-        .await;
+    index(&node, "2", &document).await;
     for query in [json!({"code": "bcde"}), json!({"page": "jumps"})] {
         let search = json!({"query": {"match": query}});
         let found = node.ok(Method::POST, "/a/_search", Some(&search)).await;
