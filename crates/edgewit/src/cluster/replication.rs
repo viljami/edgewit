@@ -300,7 +300,7 @@ pub async fn refresh(
     let refreshed = tokio::task::spawn_blocking(move || {
         let (uuid, shard) = (message.uuid.as_str(), message.shard);
         if engine.follows(uuid, shard) {
-            super::segments::fetch(&cluster, &engine, uuid, shard)
+            super::segments::follow(&cluster, &engine, uuid, shard)
         } else {
             engine.refresh_copy(uuid, shard).map_err(|err| err.reason)
         }

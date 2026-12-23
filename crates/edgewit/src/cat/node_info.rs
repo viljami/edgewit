@@ -134,11 +134,12 @@ pub async fn pending_tasks(
         &[PARAMS, crate::pending_tasks::ALLOWED, &["time"]].concat(),
     )?;
     let tasks = crate::pending_tasks::pending(cluster.as_ref());
+    let times = super::times(&query);
     answer(&query, "pending_tasks", &PENDING, &tasks, |task, column| {
         Some(match column {
             "insertOrder" => task.insert_order.to_string(),
             "timeInQueue" => {
-                duration_text(u64::try_from(task.time_in_queue.as_millis()).unwrap_or(u64::MAX))
+                times(u64::try_from(task.time_in_queue.as_millis()).unwrap_or(u64::MAX))
             }
             "priority" => task.priority.as_str().to_owned(),
             "source" => task.source.clone(),

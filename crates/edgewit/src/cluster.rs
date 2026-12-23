@@ -92,6 +92,8 @@ pub struct Cluster {
     contact: reach::Contact,
     /// The peer recoveries this node took as a replica (ADR 0053).
     pub recoveries: recovery::log::Recoveries,
+    /// How far this node's replicas are behind with segment replication.
+    pub lags: segments::lag::Lags,
     /// The tasks waiting for this node to apply them as the manager (ADR 0061).
     pub tasks: tasks::Tasks,
     /// What the auto-follow rules did while this node was the manager (ADR 0089).
@@ -192,6 +194,7 @@ impl Cluster {
             metadata: Mutex::new(()),
             contact: reach::Contact::default(),
             recoveries: recovery::log::Recoveries::default(),
+            lags: segments::lag::Lags::default(),
             tasks,
             autofollow: crate::ccr::watch::Stats::default(),
             replication: crate::ccr::stats::Stats::default(),

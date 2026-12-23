@@ -31,6 +31,14 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::GET], routes!(cat::plugins::plugins)))
         .routes(documented(
             &[Method::GET],
+            routes!(cat::segment_replication::all),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::segment_replication::some),
+        ))
+        .routes(documented(
+            &[Method::GET],
             routes!(cat::attributes::nodeattrs),
         ))
         .routes(documented(

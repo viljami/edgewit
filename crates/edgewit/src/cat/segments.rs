@@ -194,6 +194,7 @@ async fn recovery(
     let found = blocking(move || shards(&engine, &expr)).await?;
     let ip = node.publish_address().ip().to_string();
     let shown = super::bytes(query);
+    let times = super::times(query);
     answer(
         query,
         "recovery",
@@ -212,7 +213,7 @@ async fn recovery(
             Some(match column {
                 "index" => meta.name.clone(),
                 "shard" => number.to_string(),
-                "time" => "0s".to_owned(),
+                "time" => times(0),
                 "type" => kind.to_owned(),
                 "stage" => "done".to_owned(),
                 "target_host" => ip.clone(),
