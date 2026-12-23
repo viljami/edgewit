@@ -31,9 +31,6 @@ pub fn body(name: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
             _ => rest.push(field),
         }
     }
-    if let Some(kind) = super::pipeline::parse(name, &rest)? {
-        return Ok((kind, source));
-    }
     let kind = match name {
         "missing" => {
             only(name, &rest, &[])?;

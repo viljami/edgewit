@@ -333,6 +333,8 @@ fn status(error: &IndexError) -> StatusCode {
         | ErrorKind::SocketTimeoutException
         | ErrorKind::SslException
         | ErrorKind::IllegalStateException
+        | ErrorKind::ClassCastException
+        | ErrorKind::NullPointerException
         | ErrorKind::TaskCancelledException
         | ErrorKind::AggregationExecutionException
         | ErrorKind::AggregationInitializationException
@@ -349,6 +351,8 @@ fn status(error: &IndexError) -> StatusCode {
         | ErrorKind::ResourceAlreadyExistsException
         | ErrorKind::IndexClosedException
         | ErrorKind::IllegalArgumentException
+        | ErrorKind::ArithmeticException
+        | ErrorKind::ScriptException
         | ErrorKind::RoutingMissingException
         | ErrorKind::RefusedStatusException
         | ErrorKind::RefusedException

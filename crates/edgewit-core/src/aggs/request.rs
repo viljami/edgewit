@@ -105,8 +105,8 @@ pub enum AggKind {
     Nested(String),
     /// Back from objects to the ones at a path that hold them, or to their documents.
     ReverseNested(Option<String>),
-    /// `derivative`, `cumulative_sum` or `moving_avg` over the buckets of the parent histogram.
-    Pipeline(super::pipeline::Pipeline),
+    /// One that works on the results of others, once they are there.
+    Pipeline(Box<super::pipeline::Pipeline>),
 }
 
 impl AggKind {
@@ -278,6 +278,8 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
                     )
                 } else if let Some(kind) = super::filter::parse(name, &entry.name, &part.value)? {
                     (kind, Source::default())
+                } else if let Some(kind) = super::pipeline::parse(name, &entry.name, &part.value)? {
+                    (kind, Source::default())
                 } else if let Some(kind) = super::nested::parse(name, &entry.name, &part.value)? {
                     (kind, Source::default())
                 } else {
@@ -293,6 +295,12 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
             entry.value.pos,
         ));
     };
+    if matches!(kind, AggKind::Pipeline(_)) && !subs.is_empty() {
+        return Err(IndexError::illegal_argument(format!(
+            "Aggregation [{}] cannot define sub-aggregations",
+            entry.name
+        )));
+    }
     if !kind.has_buckets() && !subs.is_empty() {
         return Err(IndexError::of(
             ErrorKind::AggregationInitializationException,

@@ -1,0 +1,58 @@
+//! The Java classes OpenSearch names in the errors of pipeline aggregations.
+
+use serde_json::Value;
+
+use crate::aggs::request::{Agg, AggKind, Metric};
+
+/// The class that builds `kind`, below `org.opensearch.search.aggregations.`.
+pub(super) fn builder(kind: &AggKind) -> &'static str {
+    match kind {
+        AggKind::Metric(Metric::Avg) => "metrics.AvgAggregationBuilder",
+        AggKind::Metric(Metric::Min) => "metrics.MinAggregationBuilder",
+        AggKind::Metric(Metric::Max) => "metrics.MaxAggregationBuilder",
+        AggKind::Metric(Metric::Sum) => "metrics.SumAggregationBuilder",
+        AggKind::Metric(Metric::Stats) => "metrics.StatsAggregationBuilder",
+        AggKind::Metric(Metric::ExtendedStats) => "metrics.ExtendedStatsAggregationBuilder",
+        AggKind::Metric(Metric::ValueCount) => "metrics.ValueCountAggregationBuilder",
+        AggKind::Percentiles { .. } => "metrics.PercentilesAggregationBuilder",
+        AggKind::Cardinality { .. } => "metrics.CardinalityAggregationBuilder",
+        AggKind::TopHits(_) => "metrics.TopHitsAggregationBuilder",
+        AggKind::Filter(_) => "bucket.filter.FilterAggregationBuilder",
+        AggKind::Missing => "bucket.missing.MissingAggregationBuilder",
+        AggKind::Global => "bucket.global.GlobalAggregationBuilder",
+        AggKind::Nested(_) => "bucket.nested.NestedAggregationBuilder",
+        AggKind::ReverseNested(_) => "bucket.nested.ReverseNestedAggregationBuilder",
+        AggKind::Composite(_) => "bucket.composite.CompositeAggregationBuilder",
+        _ => "AggregationBuilder",
+    }
+}
+
+/// The class of `result`, the result of `agg`, which has buckets or hits.
+pub(super) fn result(agg: &Agg, result: &Value) -> &'static str {
+    match &agg.kind {
+        AggKind::Terms { .. } => match first_key(result) {
+            Some(Value::Number(key)) if key.is_f64() => "DoubleTerms",
+            Some(Value::Number(_)) => "LongTerms",
+            Some(_) => "StringTerms",
+            None => "UnmappedTerms",
+        },
+        AggKind::Histogram { .. } => "InternalHistogram",
+        AggKind::DateHistogram { .. } => "InternalDateHistogram",
+        AggKind::Range { dates: None, .. } => "InternalRange",
+        AggKind::Range { .. } => "InternalDateRange",
+        AggKind::Filters(_) => "InternalFilters",
+        AggKind::Filter(_) => "InternalFilter",
+        AggKind::Missing => "InternalMissing",
+        AggKind::Global => "InternalGlobal",
+        AggKind::Nested(_) => "InternalNested",
+        AggKind::ReverseNested(_) => "InternalReverseNested",
+        AggKind::Composite(composite) if composite.multi.is_some() => "InternalMultiTerms",
+        AggKind::Composite(_) => "InternalComposite",
+        AggKind::TopHits(_) => "InternalTopHits",
+        _ => "InternalAggregation",
+    }
+}
+
+fn first_key(result: &Value) -> Option<&Value> {
+    result.get("buckets")?.get(0)?.get("key")
+}

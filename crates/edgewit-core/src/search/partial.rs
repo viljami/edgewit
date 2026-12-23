@@ -312,6 +312,10 @@ fn reduced(
         aggs::composite::collapse(aggs, rendered).map_err(|err| err.on_shard(first))?;
         charge.check("composite")?;
         aggs::limit::check(aggs, rendered)?;
+        // Pipelines run last: with a `top_hits` once its searches are done.
+        if !aggs::top_hits::has_deferred(aggs) {
+            aggs::pipeline::run(aggs, rendered)?;
+        }
     }
     Ok(SearchResult {
         total: request.shown_total(total),
