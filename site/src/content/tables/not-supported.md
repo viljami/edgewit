@@ -9,7 +9,7 @@
 
 | Metric aggregations | `scripted_metric`; `hdr` in `percentiles` and `percentile_ranks`; `script` in `weighted_avg`; the `holt` models of `moving_avg` |
 
-| Field types | `geo_shape`, `flat_object`, `binary`, `match_only_text`, `wildcard`, `knn_vector` |
+| Field types | `geo_shape`, `knn_vector` |
 
 | Analysis | the filters `condition`, `predicate_token_filter`, `min_hash`, `delimited_payload`, `delimited_term_freq`, `type_as_payload`, `concatenate_graph`, `dictionary_decompounder`, `hyphenation_decompounder`, `hunspell`, `dutch_stem`, `french_stem`, `german_stem`, `russian_stem`; the `light_` and `minimal_` stemmers of most languages, `kstem`; the tokenizers `classic` and `uax_url_email`; the `snowball` analyzer; word lists from files (`*_path`) |
 

@@ -9,8 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **The remaining field types.** `binary`, `match_only_text`, `wildcard`, `flat_object` and
-   `geo_shape`, so that more templates and saved mappings work unchanged.
+1. **Shapes on the map.** The `geo_shape` field, with the `geo_shape` and `geo_polygon` queries: which
+   vehicles are inside this area?
 
 ## Clustering
 
