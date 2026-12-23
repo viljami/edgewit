@@ -321,7 +321,7 @@ pub(crate) fn written_response(
     get: Option<Value>,
 ) -> Response {
     let noop = written.outcome == Outcome::Noop;
-    let copies = 1 + u64::from(meta.settings.number_of_replicas);
+    let copies = meta.settings.copies();
     let (total, successful) = if noop {
         (0, 0)
     } else {

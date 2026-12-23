@@ -82,6 +82,7 @@ fn unanswered(
                 state.copies(&meta.uuid, *shard).is_some_and(|copies| {
                     copies.primary.as_ref() == Some(&member.id)
                         || copies.in_sync.contains(&member.id)
+                        || copies.search.started.contains(&member.id)
                 })
             })
             .collect();

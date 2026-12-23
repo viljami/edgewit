@@ -109,6 +109,7 @@ impl IndexSettings {
             self.analysis.set(key, value);
         }
         self.expand_replicas();
+        self.check_search_replicas()?;
         self.check_mappings(mappings)
     }
 }

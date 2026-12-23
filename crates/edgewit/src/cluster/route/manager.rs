@@ -108,7 +108,7 @@ pub(super) async fn forwarded(context: &Context, request: Request) -> Response {
 /// Carries out `request` as the manager.
 async fn as_manager(context: &Context, request: Request) -> Response {
     let (method, path) = (request.method().clone(), request.uri().path().to_owned());
-    if classify(&method, &path) != Kind::Metadata {
+    if !matches!(classify(&method, &path), Kind::Metadata | Kind::Scale) {
         return run_here(context, request).await;
     }
     let (cluster, engine, node) = (&context.cluster, &context.engine, &context.node);

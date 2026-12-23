@@ -18,6 +18,8 @@ use crate::{
 
 use super::{Inner, Shard};
 
+mod mirror;
+
 impl Shard {
     /// Makes this copy take its primary's segments (`true`, a replica of an index with segment replication) or index
     /// every write itself (`false`, a primary or a replica with document replication). A copy that stops following

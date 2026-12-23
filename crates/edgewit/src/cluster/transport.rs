@@ -92,6 +92,7 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
             crate::remote_store::stats::PATH,
             post(crate::remote_store::stats::endpoint),
         )
+        .route(super::scale::UPLOAD, post(super::scale::upload))
         .route(super::segments::FILE, post(super::segments::file))
         .route(
             super::replication::PROPOSE,

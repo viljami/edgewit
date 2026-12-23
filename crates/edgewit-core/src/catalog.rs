@@ -102,6 +102,7 @@ impl Catalog {
         if let Some(remote) = self.remote().filter(|_| meta.settings.searchable.is_none()) {
             meta.settings.keep_in(remote.clone());
         }
+        meta.settings.check_search_replicas()?;
         let mut indices = self.lock();
         data_stream::check_new(&indices, &meta)?;
         check_free(&indices, &meta.name)?;

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use edgewit_cluster::{
     ClusterState, Member,
     state::{
-        Copies,
+        Copies, Kind,
         explain::{Ask, Decider, Deciders},
         load::Load,
     },
@@ -32,7 +32,7 @@ pub fn explanation(
     let mut body = Map::new();
     body.insert("index".to_owned(), json!(index.name));
     body.insert("shard".to_owned(), json!(target.shard));
-    body.insert("primary".to_owned(), json!(target.primary));
+    body.insert("primary".to_owned(), json!(target.kind == Kind::Primary));
     let explainer = Explainer {
         state,
         target,
@@ -51,7 +51,11 @@ pub fn explanation(
         return Value::Object(body);
     };
     let moving = copies.moving.as_ref();
-    let initializing = !target.primary && !copies.in_sync.contains(node);
+    let initializing = match target.kind {
+        Kind::Primary => false,
+        Kind::Replica => !copies.in_sync.contains(node),
+        Kind::Search => !copies.search.started.contains(node),
+    };
     let relocating = moving.filter(|moving| moving.from == *node);
     let current = if relocating.is_some() {
         "relocating"
@@ -220,8 +224,12 @@ impl Explainer<'_> {
             info.insert("reason".to_owned(), json!("INDEX_CREATED"));
             info.insert("at".to_owned(), json!(time(created)));
         }
-        let primary = self.target.primary;
-        let (nodes, any) = self.nodes(Ask::Allocate { primary }, None, &|_| true);
+        let primary = self.target.kind == Kind::Primary;
+        let ask = match self.target.kind {
+            Kind::Search => Ask::Search,
+            _ => Ask::Allocate { primary },
+        };
+        let (nodes, any) = self.nodes(ask, None, &|_| true);
         let delayed_ms = state.metadata.indices[&self.target.uuid].delayed_ms;
         let remaining = left
             .filter(|_| !primary)
@@ -295,7 +303,9 @@ impl Explainer<'_> {
             return;
         }
         let load = Load::new(self.state);
-        let improves = |other: &String| load.improves(&self.target.uuid, node, other);
+        // A copy that only searches is not moved to balance the nodes (ADR 0144).
+        let balanced = self.target.kind != Kind::Search;
+        let improves = |other: &String| balanced && load.improves(&self.target.uuid, node, other);
         let (nodes, any) = self.nodes(ask, Some(node), &improves);
         let unsettled = unsettled(self.state);
         let settled = unsettled.is_none();
@@ -347,7 +357,11 @@ impl Explainer<'_> {
 fn unsettled(state: &ClusterState) -> Option<&'static str> {
     let mut inactive = false;
     for (uuid, shards) in &state.allocation {
-        let wanted = state.metadata.indices.get(uuid).map_or(0, |index| {
+        let index = state.metadata.indices.get(uuid);
+        if index.is_some_and(|index| index.search.only) {
+            continue;
+        }
+        let wanted = index.map_or(0, |index| {
             usize::try_from(index.replicas).unwrap_or(usize::MAX)
         });
         for copies in shards {

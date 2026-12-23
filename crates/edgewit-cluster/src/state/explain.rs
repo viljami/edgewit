@@ -9,6 +9,7 @@ use super::{
     disk::{Level, Watermark},
     enable::Copy,
     load::Load,
+    search,
 };
 
 /// The version that applies allocation filters (ADR 0057).
@@ -45,6 +46,8 @@ impl Decider {
 pub enum Ask<'a> {
     /// May it take the copy, unassigned now: a primary or a replica.
     Allocate { primary: bool },
+    /// May it take a copy that only searches (ADR 0144).
+    Search,
     /// May the copy stay on it.
     Remain,
     /// May it take the copy now on `from`.
@@ -122,13 +125,21 @@ impl<'a> Deciders<'a> {
         }
         if let Some(copy) = placed(copies, ask) {
             deciders.push(self.enable(copy));
+        }
+        if !matches!(ask, Ask::Remain) {
             deciders.push(self.same_shard(uuid, shard, copies, node));
         }
-        deciders.extend(self.pool(uuid, node));
+        let search = match ask {
+            Ask::Allocate { .. } => false,
+            Ask::Search => true,
+            Ask::Remain => copies.search.nodes.contains(node),
+            Ask::Move { from } => copies.search.nodes.contains(from),
+        };
+        deciders.extend(self.pool(uuid, node, search));
         deciders.push(self.filter(uuid, node));
         deciders.push(self.disk(uuid, node, ask));
         let placing = match ask {
-            Ask::Allocate { .. } => Placing::New,
+            Ask::Allocate { .. } | Ask::Search => Placing::New,
             Ask::Remain => Placing::Stays,
             Ask::Move { from } => Placing::From(from),
         };
@@ -170,6 +181,8 @@ impl<'a> Deciders<'a> {
             Some("P")
         } else if copies.replicas.contains(node) {
             Some("R")
+        } else if copies.search.nodes.contains(node) {
+            Some("S")
         } else {
             None
         };
@@ -177,7 +190,9 @@ impl<'a> Deciders<'a> {
             "same_shard",
             held.map(|kind| {
                 let state = if self.state.live.contains(node)
-                    && (kind == "P" || copies.in_sync.contains(node))
+                    && (kind == "P"
+                        || copies.in_sync.contains(node)
+                        || copies.search.started.contains(node))
                 {
                     "STARTED"
                 } else {
@@ -192,11 +207,15 @@ impl<'a> Deciders<'a> {
         )
     }
 
-    /// The refusal of a node without the role for the index.
-    fn pool(&self, uuid: &str, node: &str) -> Option<Decider> {
-        let index = self.state.metadata.indices.get(uuid)?;
-        let refusal = index.misfit(self.state.members.get(node)?)?;
-        Some(Decider::new("target_pool", Some(refusal), ""))
+    /// The refusal of a node without the role for the copy, one that only searches or another of the index.
+    fn pool(&self, uuid: &str, node: &str, search: bool) -> Option<Decider> {
+        let member = self.state.members.get(node)?;
+        let (name, refusal) = if search {
+            search::misfit(member)?
+        } else {
+            self.state.metadata.indices.get(uuid)?.misfit(member)?
+        };
+        Some(Decider::new(name, Some(refusal), ""))
     }
 
     fn filter(&self, uuid: &String, node: &String) -> Decider {
@@ -326,7 +345,7 @@ impl<'a> Deciders<'a> {
 /// Which kind of copy `ask` would put on the node; none when it only stays there.
 fn placed(copies: &Copies, ask: Ask<'_>) -> Option<Copy> {
     let primary = match ask {
-        Ask::Remain => return None,
+        Ask::Remain | Ask::Search => return None,
         Ask::Allocate { primary: true } if copies.term == 0 => return Some(Copy::NewPrimary),
         Ask::Allocate { primary } => primary,
         Ask::Move { from } => copies.primary.as_ref() == Some(from),

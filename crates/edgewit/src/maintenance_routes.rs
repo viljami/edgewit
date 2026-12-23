@@ -4,7 +4,7 @@ use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    component_templates, documented, index_blocks, ingest, maintenance, open_close, resize,
+    component_templates, documented, index_blocks, ingest, maintenance, open_close, resize, scale,
     state::AppState, synonyms,
 };
 
@@ -39,6 +39,7 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::POST], routes!(open_close::close)))
         .routes(documented(&[Method::POST], routes!(open_close::open)))
         .routes(documented(&[Method::PUT], routes!(index_blocks::put)))
+        .routes(documented(&[Method::POST], routes!(scale::post)))
         .routes(documented(
             &[Method::POST, Method::PUT],
             routes!(resize::clone),

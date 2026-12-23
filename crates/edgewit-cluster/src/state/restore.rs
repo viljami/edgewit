@@ -33,6 +33,7 @@ impl ClusterState {
                     term: if node.is_some() { next } else { copies.term },
                     primary: node,
                     restored: Some(next),
+                    search: std::mem::take(&mut copies.search),
                     ..Copies::default()
                 };
             }

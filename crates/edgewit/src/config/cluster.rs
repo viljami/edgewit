@@ -238,6 +238,10 @@ pub(super) fn check(
             ),
         ));
     }
+    if node.roles.len() > 1 && node.roles.iter().any(|role| role == "search") {
+        let reason = "search role cannot be combined with any other role on a node";
+        return Some(("node.roles", reason.to_owned()));
+    }
     match discovery.kind.as_str() {
         "single-node" => check_single(cluster, node, discovery),
         "zen" => check_cluster(cluster, node, discovery),
