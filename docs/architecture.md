@@ -197,6 +197,10 @@ gathers the queries with a `_name` while `search::query` parses the body, and `s
 `matched_queries` and `_explanation` to the hits that are answered. `search::limits` checks the windows of a search
 against the settings of its index.
 
+`search::suggest` finds other spellings (ADR 0164). `suggest::words` reads the words of a field, `suggest::spelling`
+finds those near a word, and `suggest::phrase` puts them together to texts. Each shard's entries travel with its
+aggregation states, and `suggest::reduce` makes one answer of them.
+
 ## Node and cluster APIs (ADR 0019)
 
 `crates/edgewit::node` is the node's identity (config names plus ids from `<data_dir>/node.json`, which `node::claim` checks and stamps with this version before anything else opens `data_dir`, ADR 0134) and holds the

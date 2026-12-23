@@ -89,6 +89,7 @@ field's values, hashed or rewritten, instead of hiding them.
   masked field, and scripts (`script_fields`, `runtime_mappings`, script sorts and aggregation scripts) for a user with
   masks on the index, because they read the indexed values, which Edgewit does not mask. SQL and PPL queries that
   group or sort on a masked field are refused the same way.
+- **Suggestions are refused where documents are hidden** (ADR 0164): `suggest` reads the words of all documents.
 
 ## Consequences
 
