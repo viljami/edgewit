@@ -169,7 +169,7 @@ pub(crate) fn adopt_streams<'a>(
 }
 
 /// Restores the snapshot index `source` as `target`: creates it from `body` unless it exists, then writes every
-/// document of the snapshot into it, so running it again after a failure completes it. Returns the shards written.
+/// document of the snapshot into it and turns its blocks on, so running it again after a failure completes it. Returns the shards written.
 ///
 /// # Errors
 ///
@@ -182,10 +182,18 @@ pub(crate) fn restore_index(
     target: &str,
     body: &Value,
 ) -> Result<u64, IndexError> {
-    if engine.catalog().get(target).is_none() {
-        let mut body = body.clone();
-        raise_limits(&mut body)?;
-        create(engine, target, &body)?;
+    let mut body = body.clone();
+    let blocks = blocks::take(&mut body);
+    match engine.catalog().get(target) {
+        // The blocks come last, so the documents are in already.
+        Some(done) if done.settings.blocks.any() => {
+            return Ok(u64::from(info.indices[source].shards));
+        }
+        Some(_) => {}
+        None => {
+            raise_limits(&mut body)?;
+            create(engine, target, &body)?;
+        }
     }
     let mut shards = 0;
     for number in 0..info.indices[source].shards {
@@ -197,6 +205,9 @@ pub(crate) fn restore_index(
             )?;
             shards += 1;
         }
+    }
+    if let Some(blocks) = blocks {
+        blocks::put(engine, target, &blocks)?;
     }
     Ok(shards)
 }
@@ -384,3 +395,5 @@ fn write(
     }
     Ok(())
 }
+
+mod blocks;

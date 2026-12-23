@@ -71,6 +71,13 @@ pub trait Peers: Send + Sync + Debug {
     /// no manager or the cluster did not commit it, so the client tries again.
     fn put_mapping(&self, name: &str, body: Vec<u8>) -> Result<(), IndexError>;
 
+    /// Changes the settings of index `name` by the `PUT /{index}/_settings` body `body`, as [`Peers::put_mapping`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Peers::put_mapping`].
+    fn put_settings(&self, name: &str, body: Vec<u8>) -> Result<(), IndexError>;
+
     /// Has the cluster manager write the metadata files `files` (name and content) and publish them, and waits until
     /// every node has them: a restore's global state (ADR 0067).
     ///

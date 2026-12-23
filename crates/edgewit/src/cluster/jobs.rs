@@ -37,6 +37,17 @@ impl std::fmt::Debug for Gateway {
     }
 }
 
+impl Gateway {
+    /// Sends `PUT path` with `body` through the manager's metadata path, and waits until this node has the change.
+    fn put(&self, path: &str, body: &[u8]) -> Result<(), IndexError> {
+        let mut request = request(path, String::from_utf8_lossy(body).into_owned());
+        *request.method_mut() = Method::PUT;
+        block_on(outcome(super::route::metadata_now(&self.context, request)))
+            .map(|_| ())
+            .map_err(Failure::of_a_write)
+    }
+}
+
 impl Peers for Gateway {
     fn stats(&self, meta: &IndexMeta) -> Result<(u64, u64), IndexError> {
         let context = &self.context;
@@ -119,14 +130,11 @@ impl Peers for Gateway {
     }
 
     fn put_mapping(&self, name: &str, body: Vec<u8>) -> Result<(), IndexError> {
-        let mut request = request(
-            &format!("/{name}/_mapping"),
-            String::from_utf8_lossy(&body).into_owned(),
-        );
-        *request.method_mut() = Method::PUT;
-        block_on(outcome(super::route::metadata_now(&self.context, request)))
-            .map(|_| ())
-            .map_err(Failure::of_a_write)
+        self.put(&format!("/{name}/_mapping"), &body)
+    }
+
+    fn put_settings(&self, name: &str, body: Vec<u8>) -> Result<(), IndexError> {
+        self.put(&format!("/{name}/_settings"), &body)
     }
 
     fn put_files(&self, files: &[(String, String)]) -> Result<(), String> {
