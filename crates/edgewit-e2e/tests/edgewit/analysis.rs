@@ -4,7 +4,10 @@ use reqwest::{Method, StatusCode};
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use crate::{node::Node, rejection::refused_create};
+use crate::{
+    node::Node,
+    rejection::{refused_create, refused_create_root_cause},
+};
 
 /// Each definition OpenSearch takes and Edgewit does not is refused by name, never accepted and ignored.
 #[rstest]
@@ -61,12 +64,12 @@ async fn a_field_with_a_gap_below_0_is_refused() {
     let field = json!({"type": "text", "position_increment_gap": -5});
     let body = json!({"mappings": {"properties": {"t": field}}}).to_string();
 
-    let refusal = refused_create("analysis-refused", &body).await;
+    let refusal = refused_create_root_cause("analysis-refused", &body).await;
 
     assert_eq!(refusal.error_type, "mapper_parsing_exception");
     assert_eq!(
         refusal.reason,
-        "Failed to parse mapping [_doc]: [position_increment_gap] on field [t] must be 0 or more in Edgewit, got [-5]"
+        "[position_increment_gap] on field [t] must be 0 or more in Edgewit, got [-5]"
     );
 }
 

@@ -381,5 +381,12 @@
 [{"multi_match": {"query": "apple big apple pie new york", "fields": ["k"], "type": "cross_fields", "analyzer": "graph"}}, ""],
 [{"match": {"t": {"query": "fast"}}}, "0:0.6506 <fast> train to ny; 8:0.7209 ny the <fast>", "t:fast"],
 [{"query_string": {"query": "the AND \"fast\"", "fields": ["t"], "analyzer": "standard", "default_operator": "and", "type": "phrase"}}, "8:1.2668 ny <the> <fast>"],
-[{"match_phrase_prefix": {"t": {"query": "quick fast"}}}, "", "t:\"quick fast*\""]
+[{"match_phrase_prefix": {"t": {"query": "quick fast"}}}, "", "t:\"quick fast*\""],
+[{"match_phrase_prefix": {"t": {"query": "new york t", "analyzer": "pairs"}}}, "5:2.7414 new york <new> <york> <to> ny", "t:\"(new new york) (york york t) t*\""],
+[{"query_string": {"query": "(new york big) big apple pie", "fields": ["t"], "analyzer": "flat", "quote_analyzer": "graph_stop", "auto_generate_synonyms_phrase_query": false}}, "0:0.4927 fast train to <ny>; 1:0.6272 the quick train to <new> <york>; 2:0.7495 <new> trains in <york>; 3:2.1779 <big> <apple> <pie> and quick coffee; 4:1.6334 wi fi in the <big> <apple>; 5:1.3130 <new> <york> <new> <york> to <ny>; 6:0.8304 <york> is <new>; 7:0.9195 <pie>; 8:0.5459 <ny> the fast"],
+[{"multi_match": {"query": "ny", "fields": ["u", "q^2", "u^3"], "type": "cross_fields", "analyzer": "graph", "operator": "and", "tie_breaker": 0.5}}, "0:0.9854; 1:3.1288; 3:6.3076; 5:5.9319; 8:1.0918"],
+[{"bool": {"must_not": [{"simple_query_string": {"query": "\"coffee ny\"", "fields": ["k"], "analyzer": "graph_stop"}}, {"multi_match": {"query": "fast new york", "fields": ["u", "t", "q^2"], "type": "bool_prefix"}}], "filter": [{"match": {"q": {"query": "new york in new york fast", "analyzer": "standard"}}}]}}, "4:0.0000"],
+[{"multi_match": {"query": "ny the", "fields": ["p", "u"], "type": "phrase", "analyzer": "graph", "boost": 2, "tie_breaker": 0.5}}, "8:9.5093"],
+[{"match_phrase_prefix": {"t": {"query": "fast", "analyzer": "flat", "max_expansions": 1}}}, "0:0.6506 <fast> train to ny; 1:0.5445 the <quick> train to new york; 3:0.5445 big apple pie and <quick> coffee; 8:0.7209 ny the <fast>", "t:\"(fast* quick*)\""],
+[{"multi_match": {"query": "big apple pie big apple pie new york", "fields": ["k", "t"], "type": "cross_fields", "analyzer": "pairs", "boost": 2, "tie_breaker": 0.5}}, "1:1.2545 the quick train to <new> <york>; 2:1.4990 <new> trains in <york>; 3:6.5336 <big> <apple> <pie> and quick coffee; 4:4.3557 wi fi in the <big> <apple>; 5:1.8014 <new> <york> <new> <york> to ny; 6:1.6609 <york> is <new>; 7:5.8390 <pie>"]
 ]
