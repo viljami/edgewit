@@ -181,6 +181,11 @@ the ones in force.
 | `routing_partition_size` | `1` | no | Over how many routing shards the documents of one `routing` are spread (7.9.0). Needs `"_routing": {"required": true}` in the mappings |
 | `max_terms_count` | `65536` | yes | The most values in one `terms` query |
 | `max_regex_length` | `1000` | yes | The longest regular expression in a query |
+| `max_result_window` | `10000` | yes | The most hits one search or scroll page may reach: `from` + `size` (vNEXT; fixed before) |
+| `max_rescore_window` | as `max_result_window` | yes | The largest `window_size` of a `rescore` (vNEXT) |
+| `max_inner_result_window` | `100` | yes | `from` + `size` of `inner_hits` and `top_hits` (vNEXT) |
+| `max_docvalue_fields_search` | `100` | yes | The most `docvalue_fields` in one search (vNEXT) |
+| `max_slices_per_scroll`, `max_slices_per_pit` | `1024` | yes | The largest `max` of a `slice` (vNEXT) |
 | `mapping.total_fields.limit`, `mapping.depth.limit`, `mapping.nested_fields.limit`, `mapping.nested_objects.limit`, `mapping.field_name_length.limit` | `1000`, `20`, `50`, `10000`, `50000` | yes | [Mapping limits](../mappings/) |
 | `plugins.index_state_management.rollover_alias` | none | yes | The alias an ISM `rollover` action rolls over; a data stream needs none |
 | `data.retention` | none | yes | Deletes documents older than this many days, 1 to 3650. Edgewit's own; open-source OpenSearch has no such setting |
@@ -319,6 +324,7 @@ goes on:
 | Clauses in one query, all its `bool`s together | 1024 | 400 `too_many_clauses` or `too_many_nested_clauses` | `indices.query.bool.max_clause_count` (cluster) |
 | Values in one `terms` query | 65,536 | 400 | `index.max_terms_count` (index) |
 | Characters in a regular expression | 1000 | 400 | `index.max_regex_length` (index) |
+| Hits a search may reach, `from` + `size` | 10,000 | 400 | `index.max_result_window` (index) |
 | Buckets in an answer | 65,535 | 503 `too_many_buckets_exception` inside | `search.max_buckets` (cluster) |
 | Size of a request body | 100 MiB | 413 | `limits.max_body_bytes` (config) |
 | Time of a search | none | 200 with `"timed_out": true` and what was found | `timeout` in the request, `search.default_search_timeout` (cluster) |
