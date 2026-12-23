@@ -1,0 +1,83 @@
+---
+source: crates/edgewit-e2e/tests/compat/refused_values.rs
+expression: refused
+---
+[
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [long] in document with id '1'. Preview of field's value: 'x'",
+      "illegal_argument_exception: For input string: \"x\""
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "x"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [long] in document with id '1'. Preview of field's value: '1.5x'",
+      "illegal_argument_exception: For input string: \"1.5x\""
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "1.5x"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [long] in document with id '1'. Preview of field's value: '10.0.0.256'",
+      "illegal_argument_exception: For input string: \"10.0.0.256\""
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "10.0.0.256"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [long] in document with id '1'. Preview of field's value: 'true'",
+      "input_coercion_exception: Current token (VALUE_TRUE) not numeric, cannot use numeric value accessors"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": true
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [long] in document with id '1'. Preview of field's value: '{a=1}'",
+      "input_coercion_exception: Current token (START_OBJECT) not numeric, cannot use numeric value accessors"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [long] in document with id '1'. Preview of field's value: 'x'",
+      "illegal_argument_exception: For input string: \"x\""
+    ],
+    "root": "mapper_parsing_exception",
+    "value": [
+      1,
+      "x"
+    ]
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [long] in document with id '1'. Preview of field's value: '1e400'",
+      "illegal_argument_exception: Value [1e400] is out of range for a long"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "1e400"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [long] in document with id '1'. Preview of field's value: '99999999999999999999'",
+      "illegal_argument_exception: Value [99999999999999999999] is out of range for a long"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "99999999999999999999"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [long] in document with id '1'. Preview of field's value: '2020-13-01'",
+      "illegal_argument_exception: For input string: \"2020-13-01\""
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "2020-13-01"
+  }
+]

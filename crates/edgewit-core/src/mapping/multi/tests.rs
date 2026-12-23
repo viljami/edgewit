@@ -10,6 +10,27 @@ fn mappings(field: &Value) -> Mappings {
     Mappings::parse(&json!({"properties": {"f": field}})).unwrap()
 }
 
+/// Two numbers are not the coordinates of a point: each is one value, and no point.
+#[test]
+fn a_multi_field_reads_one_item_at_a_time() {
+    let field =
+        json!({"type": "long", "fields": {"p": {"type": "geo_point", "ignore_malformed": true}}});
+    let paths = |value: Value| -> Vec<String> {
+        let source = json!({ "f": value }).to_string();
+        let found = fields::extract(&mappings(&field), &source).into_iter();
+        found.map(|(path, _)| path).collect()
+    };
+    assert_eq!(paths(json!([1, 2])), ["f", "f"]);
+    assert_eq!(paths(json!(["1", 2])), ["f", "f", "f.p"]);
+}
+
+#[test]
+fn an_empty_list_is_no_fields() {
+    let plain = json!({"type": "long"});
+    let field = json!({"type": "long", "fields": []});
+    assert_eq!(mappings(&field), mappings(&plain));
+}
+
 /// The keywords that `{"f": value}` has, by path.
 fn words(field: &Value, value: &Value) -> Vec<(String, String)> {
     let source = json!({ "f": value }).to_string();

@@ -1,0 +1,139 @@
+---
+source: crates/edgewit-e2e/tests/compat/refused_values.rs
+expression: refused
+---
+[
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: 'x'",
+      "illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "x"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '1.5x'",
+      "illegal_argument_exception: Failed to parse value [1.5x] as only [true] or [false] are allowed."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "1.5x"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '10.0.0.256'",
+      "illegal_argument_exception: Failed to parse value [10.0.0.256] as only [true] or [false] are allowed."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "10.0.0.256"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '{a=1}'",
+      "input_coercion_exception: Current token (START_OBJECT) not of boolean type"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '1'",
+      "input_coercion_exception: Current token (VALUE_NUMBER_INT) not of boolean type"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": [
+      1,
+      "x"
+    ]
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '1e400'",
+      "illegal_argument_exception: Failed to parse value [1e400] as only [true] or [false] are allowed."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "1e400"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '99999999999999999999'",
+      "illegal_argument_exception: Failed to parse value [99999999999999999999] as only [true] or [false] are allowed."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "99999999999999999999"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '70000'",
+      "illegal_argument_exception: Failed to parse value [70000] as only [true] or [false] are allowed."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "70000"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '300'",
+      "illegal_argument_exception: Failed to parse value [300] as only [true] or [false] are allowed."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "300"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '3000000000000'",
+      "input_coercion_exception: Current token (VALUE_NUMBER_INT) not of boolean type"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": 3000000000000
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '70000'",
+      "input_coercion_exception: Current token (VALUE_NUMBER_INT) not of boolean type"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": 70000
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '300'",
+      "input_coercion_exception: Current token (VALUE_NUMBER_INT) not of boolean type"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": 300
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '-1'",
+      "input_coercion_exception: Current token (VALUE_NUMBER_INT) not of boolean type"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": -1
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '-1'",
+      "illegal_argument_exception: Failed to parse value [-1] as only [true] or [false] are allowed."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "-1"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '1.5'",
+      "input_coercion_exception: Current token (VALUE_NUMBER_FLOAT) not of boolean type"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": 1.5
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [boolean] in document with id '1'. Preview of field's value: '2020-13-01'",
+      "illegal_argument_exception: Failed to parse value [2020-13-01] as only [true] or [false] are allowed."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "2020-13-01"
+  }
+]

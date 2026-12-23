@@ -170,7 +170,7 @@ fn lenient(skips: bool) -> Mappings {
 #[case::point_as_an_object(json!({"g": {"a": 1}}), &["g"])]
 #[case::fits(json!({"n": 1, "p": "1.5", "at": 0, "ip": "::1", "g": [1, 2]}), &[])]
 #[case::null(json!({"n": null, "g": null, "at": [null]}), &[])]
-#[case::null_among_points(json!({"g": [null, {"lat": 1, "lon": 2}]}), &[])]
+#[case::null_among_points(json!({"g": [null, {"lat": 1, "lon": 2}]}), &["g"])]
 #[case::no_number(json!({"n": "", "p": ""}), &[])]
 #[case::no_date(json!({"at": "", "ip": ""}), &["at", "ip"])]
 #[case::objects(json!({"n": {"a": 1}, "at": {"a": 1}, "ip": {"a": 1}}), &[])]

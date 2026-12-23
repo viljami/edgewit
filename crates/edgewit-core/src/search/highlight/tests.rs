@@ -251,3 +251,16 @@ fn array_values_and_nested_objects_are_marked_by_dotted_path() {
         Some(json!({"http.msg": ["<em>slow</em>"], "tags": ["<em>slow</em>"]}))
     );
 }
+
+/// `long` has no words to mark, and its `text` has.
+#[test]
+fn a_multi_field_has_the_words_of_its_field() {
+    let mappings = Mappings::parse(&json!({"properties": {
+        "code": {"type": "long", "fields": {"text": {"type": "text"}}},
+    }}))
+    .unwrap();
+    let fields = r#"{"fields": {"code*": {}}}"#;
+    let query = r#"{"match": {"code.text": "20"}}"#;
+    let hit = hit_in(&mappings, fields, query, &json!({"code": [10, 20]}));
+    assert_eq!(hit["highlight"], json!({"code.text": ["<em>20</em>"]}));
+}

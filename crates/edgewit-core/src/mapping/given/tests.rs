@@ -14,6 +14,7 @@ fn refused(field: &Value) -> String {
 #[case::text_words(json!({"type": "text", "index_options": "docs"}), "[index_options] of [docs] on field [f] is not supported by Edgewit")]
 #[case::text_counts(json!({"type": "text", "index_options": "freqs"}), "[index_options] of [freqs] on field [f] is not supported by Edgewit")]
 #[case::keyword_counts(json!({"type": "keyword", "index_options": "freqs"}), "[index_options] of [freqs] on field [f] is not supported by Edgewit")]
+#[case::altitude(json!({"type": "geo_point", "ignore_z_value": false}), "[ignore_z_value] of [false] on field [f] is not supported by Edgewit")]
 #[case::boost(json!({"type": "date", "boost": 2}), "[boost] of [2] on field [f] is not supported by Edgewit")]
 fn what_only_opensearch_has(#[case] field: Value, #[case] reason: &str) {
     assert_eq!(refused(&field), reason);
@@ -66,6 +67,7 @@ fn meta_takes_texts(#[case] value: Value, #[case] shown: &str) {
 #[case::null_flag(json!({"type": "boolean", "null_value": "true"}), json!({"type": "boolean", "null_value": true}))]
 #[case::null_point(json!({"type": "geo_point", "null_value": "1,2"}), json!({"type": "geo_point", "null_value": {"lat": 1.0, "lon": 2.0}}))]
 #[case::null_date(json!({"type": "date", "null_value": 5}), json!({"type": "date", "null_value": "5"}))]
+#[case::altitude(json!({"type": "geo_point", "ignore_z_value": "true"}), json!({"type": "geo_point", "ignore_z_value": true}))]
 #[case::no_meta(json!({"type": "ip", "meta": {}}), json!({"type": "ip"}))]
 #[case::meta(json!({"type": "ip", "meta": {"a": "b"}}), json!({"type": "ip", "meta": {"a": "b"}}))]
 fn what_is_shown(#[case] field: Value, #[case] shown: Value) {

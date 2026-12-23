@@ -1,0 +1,346 @@
+---
+source: crates/edgewit-e2e/tests/compat/refused_values.rs
+expression: shown
+---
+[
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": "1,2"
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": " 1 , 2 "
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": "1,2,3"
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": "1,2,3,4"
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": "a,b"
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": "1,b"
+  },
+  {
+    "has": [
+      "88.99999997578561, -178.00000003539026"
+    ],
+    "ignored": null,
+    "value": "91,2"
+  },
+  {
+    "has": [
+      "0.9999999823048711, -179.00000005960464"
+    ],
+    "ignored": null,
+    "value": "1,181"
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": "POINT(2 1)"
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": "point (2 1 3)"
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": "POINT(2)"
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": "POINT(2 91)"
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": "POINT(a b)"
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": "LINESTRING(1 2,3 4)"
+  },
+  {
+    "has": [
+      "50.625, 0.0"
+    ],
+    "ignored": null,
+    "value": "u10"
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": "U10"
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": "u1a"
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": "uä"
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": ""
+  },
+  {
+    "has": [
+      "0.9999999403953552, 1.9999998807907104"
+    ],
+    "ignored": null,
+    "value": "s01mtw037ms0"
+  },
+  {
+    "has": [
+      "0.9999999403953552, 1.9999998807907104"
+    ],
+    "ignored": null,
+    "value": "s01mtw037ms0abc"
+  },
+  {
+    "has": [
+      "1.9999999646097422, 0.9999999403953552"
+    ],
+    "ignored": null,
+    "value": [
+      1,
+      2
+    ]
+  },
+  {
+    "has": [
+      "1.9999999646097422, 0.9999999403953552"
+    ],
+    "ignored": null,
+    "value": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": [
+      null
+    ]
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": [
+      [
+        1,
+        2
+      ],
+      null
+    ]
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422",
+      "50.625, 0.0"
+    ],
+    "ignored": null,
+    "value": [
+      "u10",
+      "1,2"
+    ]
+  },
+  {
+    "has": [
+      "50.625, 0.0"
+    ],
+    "ignored": null,
+    "value": {
+      "geohash": "u10"
+    }
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": {
+      "geohash": "U10"
+    }
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": {
+      "geohash": 5
+    }
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": {
+      "lat": 1,
+      "lon": 2
+    }
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": {
+      "lat": 1
+    }
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": {
+      "lat": 1,
+      "lon": null
+    }
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": {
+      "lat": "x",
+      "lon": 1
+    }
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": {
+      "lat": 1,
+      "lon": 2,
+      "z": 3
+    }
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": {
+      "coordinates": [
+        2,
+        1,
+        5
+      ],
+      "type": "Point"
+    }
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": {
+      "coordinates": [
+        2
+      ],
+      "type": "Point"
+    }
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": {
+      "type": "Point"
+    }
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": {
+      "coordinates": [
+        2,
+        1
+      ],
+      "type": "LineString"
+    }
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": true
+  },
+  {
+    "has": null,
+    "ignored": [
+      "f"
+    ],
+    "value": 5
+  }
+]
