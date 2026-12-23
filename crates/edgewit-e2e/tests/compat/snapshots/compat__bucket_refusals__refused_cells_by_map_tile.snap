@@ -1,0 +1,19 @@
+---
+source: crates/edgewit-e2e/tests/compat/bucket_refusals.rs
+expression: "refused_cells(\"geotile_grid\").await"
+---
+{
+  "a format": "400 x_content_parse_exception: [1:44] [geotile_grid] unknown field [format]",
+  "a list for a precision": "400 x_content_parse_exception: [1:56] [geotile_grid] precision doesn't support values of type: START_ARRAY",
+  "a number": "400 illegal_argument_exception: Field [n] of type [long] is not supported for aggregation [geotile_grid]",
+  "a size that is no number": "400 x_content_parse_exception: [1:57] [geotile_grid] failed to parse field [shard_size]",
+  "a text for a box": "400 x_content_parse_exception: [1:40] [geotile_grid] bounds doesn't support values of type: VALUE_STRING",
+  "an unknown corner": "400 parse_exception: failed to parse bounding box. unexpected field [foo]",
+  "an unknown option": "400 x_content_parse_exception: [1:44] [geotile_grid] unknown field [foo]",
+  "no buckets": "400 x_content_parse_exception: [1:51] [geotile_grid] failed to parse field [size]",
+  "no buckets of a shard": "400 x_content_parse_exception: [1:57] [geotile_grid] failed to parse field [shard_size]",
+  "no field": "400 illegal_argument_exception: Required one of fields [field], but none were specified. ",
+  "no precision": "400 x_content_parse_exception: [1:56] [geotile_grid] failed to parse field [precision]",
+  "too coarse": "400 x_content_parse_exception: [1:56] [geotile_grid] failed to parse field [precision]",
+  "too fine": "400 x_content_parse_exception: [1:56] [geotile_grid] failed to parse field [precision]"
+}

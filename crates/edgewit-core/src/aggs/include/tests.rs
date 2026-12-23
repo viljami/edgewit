@@ -9,7 +9,7 @@ fn read(body: &Value) -> Result<IncludeExclude, IndexError> {
     let node = json_tree::parse(&body.to_string()).unwrap();
     let mut given = None;
     for field in node.fields().unwrap() {
-        given = parse(given, field)?;
+        given = parse("terms", given, field)?;
     }
     Ok(given.unwrap())
 }

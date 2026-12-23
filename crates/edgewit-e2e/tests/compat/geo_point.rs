@@ -209,3 +209,46 @@ async fn an_object_that_names_its_form(#[case] point: Value) {
     assert_eq!(ids(&answer), ["1"]);
     delete_index_quietly(&name).await;
 }
+
+/// A geohash stands for the south-west corner of its cell, and as a corner of a box for that corner.
+#[tokio::test]
+async fn a_geohash_is_a_corner_of_its_cell() {
+    let name = unique_name("geo");
+    let body = json!({"mappings": {"properties": {"loc": {"type": "geo_point"}}}});
+    assert_eq!(put_index(&name, Some(&body)).await.status(), StatusCode::OK);
+    let (south, west) = (60.161_132_812_5, 24.916_992_187_5);
+    let points = [
+        ("text", json!("ud9wr")),
+        ("object", json!({"geohash": "ud9wr"})),
+        ("corner", json!([west, south])),
+        ("inside", json!([24.93, 60.17])),
+        ("outside", json!([24.9, 60.17])),
+    ];
+    for (id, point) in points {
+        let doc = json!({"loc": point}).to_string();
+        let (status, answer) = call(
+            "PUT",
+            &format!("/{name}/_doc/{id}?refresh=true"),
+            Some(&doc),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{answer}");
+    }
+    let near = |point: Value| json!({"geo_distance": {"distance": "10m", "loc": point}});
+    let within = |one: &str, other: &str| json!({"geo_bounding_box": {"loc": {one: "ud9wr", other: "ud9wr"}}});
+    let at_corner = ["corner", "object", "text"].as_slice();
+    let in_cell = ["corner", "inside", "object", "text"].as_slice();
+
+    for (query, expected) in [
+        (near(json!([west, south])), at_corner),
+        (near(json!("ud9wr")), at_corner),
+        (near(json!({"geohash": "ud9wr"})), at_corner),
+        (within("top_left", "bottom_right"), in_cell),
+        (within("top_right", "bottom_left"), in_cell),
+    ] {
+        let body = json!({"query": query}).to_string();
+        let answer = ok("POST", &format!("/{name}/_search"), Some(&body)).await;
+        assert_eq!(ids(&answer), expected, "{query}: {answer}");
+    }
+    delete_index_quietly(&name).await;
+}

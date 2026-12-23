@@ -32,6 +32,8 @@ mod analyze_languages;
 mod analyze_thai;
 mod analyzed;
 mod auto_create;
+mod bucket_aggs;
+mod bucket_refusals;
 mod bulk;
 mod cardinality;
 mod cat;

@@ -1,0 +1,16 @@
+---
+source: crates/edgewit-e2e/tests/compat/bucket_refusals.rs
+expression: shown
+---
+{
+  "a flag that is a text": "400 x_content_parse_exception: [1:93] [adjacency_matrix] failed to parse field [show_only_intersecting]",
+  "a list": "400 x_content_parse_exception: [1:45] [adjacency_matrix] failed to parse field [filters]",
+  "a number for the separator": "400 x_content_parse_exception: [1:80] [adjacency_matrix] separator doesn't support values of type: VALUE_NUMBER",
+  "a text": "400 x_content_parse_exception: [1:45] [adjacency_matrix] filters doesn't support values of type: VALUE_STRING",
+  "a text for a filter": "400 parsing_exception: [_na] query malformed, must start with start_object",
+  "an unknown option": "400 x_content_parse_exception: [1:68] [adjacency_matrix] unknown field [foo]",
+  "an unknown query": "400 parsing_exception: unknown query [foo]",
+  "empty filters": "500 illegal_state_exception: [x] is missing : filters parameter",
+  "no filters": "500 illegal_state_exception: [x] is missing : filters parameter",
+  "too many": "400 illegal_argument_exception: Number of filters is too large, must be less than or equal to: [100] but was [101].This limit can be set by changing the [index.max_adjacency_matrix_filters] index level setting."
+}

@@ -21,6 +21,12 @@ fn buckets() -> Vec<(&'static str, Value)> {
         .map(|n| (format!("f{n}"), json!({"range": {"n": {"gte": n * 1000}}})))
         .collect();
     let ranges: Vec<Value> = (0..100).map(|n| json!({"from": n * 1000})).collect();
+    let networks: Vec<Value> = (0..100)
+        .map(|n| json!({"from": format!("10.0.{n}.0")}))
+        .collect();
+    let rings: Vec<Value> = (0..100).map(|n| json!({"from": n * 100})).collect();
+    // The matrix has at most 100 filters, and a bucket for each pair of them.
+    let overlapping = parts.clone();
     vec![
         ("terms", json!({"terms": {"field": "k", "size": DOCUMENTS}})),
         (
@@ -57,6 +63,30 @@ fn buckets() -> Vec<(&'static str, Value)> {
         ("missing", json!({"missing": {"field": "none"}})),
         ("global", json!({"global": {}})),
         ("nested", json!({"nested": {"path": "o"}})),
+        (
+            "ip_range",
+            json!({"ip_range": {"field": "ip", "ranges": networks}}),
+        ),
+        (
+            "geo_distance",
+            json!({"geo_distance": {"field": "point", "origin": "0,0", "unit": "km", "ranges": rings}}),
+        ),
+        (
+            "geohash_grid",
+            json!({"geohash_grid": {"field": "point", "precision": 12, "size": DOCUMENTS}}),
+        ),
+        (
+            "geotile_grid",
+            json!({"geotile_grid": {"field": "point", "precision": 29, "size": DOCUMENTS}}),
+        ),
+        (
+            "rare_terms",
+            json!({"rare_terms": {"field": "k", "max_doc_count": 100}}),
+        ),
+        (
+            "adjacency_matrix",
+            json!({"adjacency_matrix": {"filters": overlapping}}),
+        ),
     ]
 }
 

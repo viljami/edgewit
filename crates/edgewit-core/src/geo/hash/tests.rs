@@ -1,6 +1,7 @@
 use rstest::rstest;
+use serde_json::{Value, json};
 
-use super::{Point, centre, length_for, neighbours, of};
+use super::{Point, corner, far_corner, length_for, neighbours, of};
 
 #[rstest]
 #[case::jutland(57.64911, 10.40744, 11, "u4pruydqqvj")]
@@ -21,10 +22,20 @@ fn a_point_is_in_a_cell(
 }
 
 #[test]
-fn the_centre_of_a_cell_is_in_it() {
+fn a_geohash_names_the_cell_of_its_corner() {
     for hash in ["u4pruydqqvj", "ezs42", "7zz", "c", "h0p2"] {
-        assert_eq!(of(centre(hash).unwrap(), hash.len()), hash);
+        assert_eq!(of(corner(hash).unwrap(), hash.len()), hash);
     }
+}
+
+#[rstest]
+#[case::text(json!("s0"), Some(Point { lat: 5.625, lon: 11.25 }))]
+#[case::object(json!({"geohash": "s0"}), Some(Point { lat: 5.625, lon: 11.25 }))]
+#[case::coordinates(json!("60.1,24.9"), None)]
+#[case::numbers(json!([24.9, 60.1]), None)]
+fn the_far_corner_of_a_cell(#[case] value: Value, #[case] expected: Option<Point>) {
+    assert_eq!(far_corner(&value), expected);
+    assert_eq!(corner("s0"), Ok(Point { lat: 0.0, lon: 0.0 }));
 }
 
 #[rstest]
