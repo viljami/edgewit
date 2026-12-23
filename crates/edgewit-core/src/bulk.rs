@@ -345,6 +345,14 @@ fn decider(meta: Arc<IndexMeta>, id: String, action: Action, payload: Payload) -
     })
 }
 
+/// The document `source` as a line of a `_bulk` body. A document is stored as it was sent, and a line break in it would
+/// end the line: the rest would be read as the next action, on any index. JSON has line breaks only between its tokens,
+/// never within one.
+#[must_use]
+pub fn source_line(source: &str) -> String {
+    source.replace(['\n', '\r'], " ") + "\n"
+}
+
 mod line;
 mod parser;
 #[cfg(test)]

@@ -16,7 +16,7 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
-    bulk::{self, Operation, Payload},
+    bulk::{self, Operation, Payload, source_line},
     engine::{Engine, peers::Peers},
     error::{ErrorKind, IndexError},
     reindex::{self, Applied, Failure, Reindexed},
@@ -215,9 +215,7 @@ fn ndjson(operations: &[Operation]) -> String {
         lines.push_str(&action.to_string());
         lines.push('\n');
         if let Payload::Source(source) = &operation.payload {
-            // JSON has line breaks only between its tokens, never within one.
-            lines.push_str(&source.replace(['\n', '\r'], " "));
-            lines.push('\n');
+            lines.push_str(&source_line(source));
         }
     }
     lines

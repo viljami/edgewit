@@ -10,7 +10,7 @@ use axum::{
     extract::Request,
     http::{HeaderValue, Method, StatusCode, header},
 };
-use edgewit_core::changes::MAX_SIZE;
+use edgewit_core::{bulk::source_line, changes::MAX_SIZE};
 use serde_json::{Value, json};
 
 use super::{
@@ -167,8 +167,7 @@ async fn replay(context: &Arc<Context>, name: &str, changes: &[Change]) -> Resul
         lines.push_str(&json!({action: metadata}).to_string());
         lines.push('\n');
         if let Some(source) = &change.source {
-            lines.push_str(source);
-            lines.push('\n');
+            lines.push_str(&source_line(source));
         }
     }
     let mut request = Request::new(Body::from(lines));
