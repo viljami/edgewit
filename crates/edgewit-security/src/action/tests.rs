@@ -70,6 +70,10 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
     "/logs/_recovery",
     index("indices:monitor/recovery", "logs", false)
 )]
+#[case::cluster_stats("GET", "/_cluster/stats/os/nodes/n1", cluster(&["cluster:monitor/stats"]))]
+#[case::cat_nodeattrs("GET", "/_cat/nodeattrs", cluster(&["cluster:monitor/state", "cluster:monitor/nodes/info"]))]
+#[case::cat_fielddata("GET", "/_cat/fielddata/a", cluster(&["cluster:monitor/nodes/stats"]))]
+#[case::cat_allocation("GET", "/_cat/allocation/n1", cluster(&["cluster:monitor/state", "cluster:monitor/nodes/stats"]))]
 #[case::cluster_state("GET", "/_cluster/state/metadata/logs", cluster(&["cluster:monitor/state"]))]
 #[case::cat_snapshots("GET", "/_cat/snapshots/r1", cluster(&["cluster:admin/snapshot/get"]))]
 #[case::cluster_settings("PUT", "/_cluster/settings", cluster(&["cluster:admin/settings/update"]))]
@@ -225,7 +229,7 @@ fn security_endpoints_go_to_the_security_layer(#[case] path: &str, #[case] rest:
 #[case::unknown_system("GET", "/_no_such_api")]
 #[case::unknown_endpoint("GET", "/logs/_termvectors")]
 #[case::trailing_slash("GET", "/logs/_search/")]
-#[case::unknown_cat("GET", "/_cat/fielddata")]
+#[case::unknown_cat("GET", "/_cat/tasks")]
 fn an_endpoint_missing_from_the_table_is_closed(#[case] method: &str, #[case] path: &str) {
     assert_eq!(classify(method, path), cluster(&[UNCLASSIFIED]));
 }

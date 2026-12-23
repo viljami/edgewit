@@ -56,3 +56,31 @@ async fn a_missing_index_is_red_until_the_timeout() {
     assert_eq!(health["timed_out"], true, "{health}");
     assert_eq!(health["active_primary_shards"], 0, "{health}");
 }
+
+#[tokio::test]
+async fn level_shards_adds_every_shard_of_every_index() {
+    let name = unique_name("health-of-shards");
+    let body = json!({"settings": {"number_of_shards": 1, "number_of_replicas": 1}});
+    assert_eq!(put_index(&name, Some(&body)).await.status(), StatusCode::OK);
+
+    let health = ok(
+        "GET",
+        &format!("/_cluster/health/{name}?wait_for_status=yellow&timeout=10s&level=shards"),
+        None,
+    )
+    .await;
+
+    delete_index_quietly(&name).await;
+    assert_eq!(
+        health["indices"][&name]["shards"],
+        json!({"0": {
+            "status": "yellow",
+            "primary_active": true,
+            "active_shards": 1,
+            "relocating_shards": 0,
+            "initializing_shards": 0,
+            "unassigned_shards": 1,
+        }}),
+        "{health}"
+    );
+}
