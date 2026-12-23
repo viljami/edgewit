@@ -8,7 +8,7 @@ use http::{Method, StatusCode};
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::Cluster;
+use super::{Cluster, transport::post};
 
 /// `logs` with one shard on every data node: a primary and two replicas.
 pub(super) const DOCUMENTS: &str = r#"{"settings":{"number_of_shards":1,"number_of_replicas":2,
@@ -343,13 +343,10 @@ async fn after_a_failover_the_other_copies_get_only_the_writes_they_lack(#[case]
     }
 }
 
-/// The first part of a whole copy that was sent for an earlier repair and arrives once the replica is in sync.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_late_part_of_a_repair_does_not_replace_a_copy_in_sync() {
-    let cluster = Cluster::start().await;
-    let coordinator = cluster.logs(DOCUMENTS).await;
-    let primary = holders(&cluster, coordinator, "p").await.remove(0);
-    let replica = cluster.node(&holders(&cluster, coordinator, "r").await[0]);
+/// The node of the replica of shard 0 of `logs`, and a message to it without records from the shard's primary.
+pub async fn message_to_replica(cluster: &Cluster, coordinator: usize) -> (usize, Value) {
+    let primary = holders(cluster, coordinator, "p").await.remove(0);
+    let replica = cluster.node(&holders(cluster, coordinator, "r").await[0]);
     let nodes = cluster.get(coordinator, "/_nodes").await;
     let primary_id = nodes["nodes"]
         .as_object()
@@ -361,28 +358,26 @@ async fn a_late_part_of_a_repair_does_not_replace_a_copy_in_sync() {
     let index = cluster
         .get(coordinator, "/_cat/indices/logs?format=json")
         .await;
-    let part = json!({"uuid": index[0]["uuid"], "shard": 0, "term": 1, "primary": primary_id,
+    let message = json!({"uuid": index[0]["uuid"], "shard": 0, "term": 1, "primary": primary_id,
         "state_version": 0, "records": [], "next_seq_no": 0});
-    let mut headers = http::HeaderMap::new();
-    headers.insert(
-        http::header::CONTENT_TYPE,
-        http::HeaderValue::from_static("application/json"),
-    );
+    (replica, message)
+}
 
-    let answer = cluster
-        .client
-        .send(
-            &format!("127.0.0.1:{}", cluster.nodes[replica].transport),
-            Method::POST,
-            "/_cluster_internal/recover",
-            &headers,
-            part.to_string().into(),
-            super::SETTLE,
+/// The first part of a whole copy that was sent for an earlier repair and arrives once the replica is in sync.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_part_of_a_repair_does_not_replace_a_copy_in_sync() {
+    let cluster = Cluster::start().await;
+    let coordinator = cluster.logs(DOCUMENTS).await;
+    let (replica, part) = message_to_replica(&cluster, coordinator).await;
+
+    let (status, text) = post(&cluster, replica, "/_cluster_internal/recover", None, &part).await;
+
+    assert_eq!(
+        (status, text.as_str()),
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "the replica here is in sync"
         )
-        .await
-        .expect("an answer");
-
-    assert_eq!(answer.status, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(&answer.body[..], b"the replica here is in sync");
+    );
     assert_eq!(searched(&cluster, replica).await, Some(10));
 }
