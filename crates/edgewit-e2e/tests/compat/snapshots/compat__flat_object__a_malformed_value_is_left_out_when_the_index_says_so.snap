@@ -1,0 +1,44 @@
+---
+source: crates/edgewit-e2e/tests/compat/flat_object.rs
+expression: shown
+---
+[
+  [
+    "x",
+    {}
+  ],
+  [
+    [
+      {
+        "a": "p"
+      },
+      5
+    ],
+    {
+      "1": [
+        1.0,
+        {
+          "f": [
+            "{a=p}",
+            "5"
+          ]
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "a": "p"
+    },
+    {
+      "1": [
+        1.0,
+        {
+          "f": [
+            "{a=p}"
+          ]
+        }
+      ]
+    }
+  ]
+]

@@ -1,0 +1,50 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_shape_query.rs
+expression: shown
+---
+[
+  [
+    "{\"geo_shape\":{\"s\":{\"indexed_shape\":{\"id\":\"area_over\",\"index\":\"{index}\",\"path\":\"s\"},\"relation\":\"within\"}}}",
+    "area box line line_through list point"
+  ],
+  [
+    "{\"bool\":{\"filter\":[{\"geo_shape\":{\"s\":{\"indexed_shape\":{\"id\":\"area_over\",\"index\":\"{index}\",\"path\":\"s\"},\"relation\":\"within\"}}},{\"geo_shape\":{\"s\":{\"indexed_shape\":{\"id\":\"box\",\"index\":\"{index}\",\"path\":\"s\"},\"relation\":\"within\"}}}]}}",
+    ""
+  ],
+  [
+    "{\"geo_shape\":{\"p\":{\"indexed_shape\":{\"id\":\"area\",\"index\":\"{index}\",\"path\":\"s\"}}}}",
+    "p_both"
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"indexed_shape\":{\"id\":\"none\",\"index\":\"{index}\",\"path\":\"s\"},\"relation\":\"within\",\"shape\":\"BBOX (0, 5, 5, 0)\"}}}",
+    "area point"
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"indexed_shape\":{\"id\":\"none\",\"index\":\"{index}\",\"path\":\"s\"},\"relation\":\"within\"}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"Shape with ID [none] not found\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"indexed_shape\":{\"id\":\"area_over\",\"index\":\"{index}\",\"path\":\"none\"},\"relation\":\"within\"}}}",
+    "500 Internal Server Error \"illegal_state_exception\": \"Shape with name [area_over] found but missing none field\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"indexed_shape\":{\"id\":\"area_over\",\"index\":\"no-such-index\",\"path\":\"s\"},\"relation\":\"within\"}}}",
+    "404 Not Found \"index_not_found_exception\": \"no such index [no-such-index]\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"indexed_shape\":{\"id\":\"empty\",\"index\":\"{index}\",\"path\":\"s\"},\"relation\":\"within\"}}}",
+    "500 Internal Server Error \"illegal_state_exception\": \"Shape with name [empty] found but missing s field\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"indexed_shape\":{\"index\":\"{index}\"}}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"either shape or indexedShapeId is required\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"indexed_shape\":{\"index\":[\"{index}\"]}}}}",
+    "400 Bad Request \"parsing_exception\": \"unknown token [START_ARRAY] after [index]\""
+  ],
+  [
+    "{\"geo_shape\":{\"s\":{\"indexed_shape\":{\"id\":\"area_over\"}}}}",
+    "404 Not Found \"index_not_found_exception\": \"no such index [shapes]\""
+  ]
+]

@@ -68,15 +68,62 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_analyze?pretty' -H 'content-t
 | Char filters | `html_strip`, `mapping`, `pattern_replace` |
 | Tokenizers | `standard`, `whitespace`, `letter`, `lowercase`, `keyword`, `pattern`, `simple_pattern`, `simple_pattern_split`, `char_group`, `ngram`, `edge_ngram`, `path_hierarchy`, `thai` (9.0.0) |
 | Filters on letters | `lowercase` (also `greek`, `irish`, `turkish`), `uppercase`, `asciifolding`, `scandinavian_folding`, `decimal_digit`, `cjk_width`, `trim`, `truncate`, `reverse`, `pattern_replace`, `elision`, `apostrophe`, `classic`, and the `*_normalization` of 9 languages |
-| Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, `cjk_bigram` |
-| Filters that add tokens (7.10.0) | `synonym_graph`, `synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter_graph`, `word_delimiter`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, with `flatten_graph` and `remove_duplicates` to tidy up after them |
-| Stemmers | `stemmer` and `snowball`, `porter_stem`, `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, with `keyword_marker` and `stemmer_override` for the words they get wrong |
+| Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, `cjk_bigram` (`ignored_scripts` and `output_unigrams` in vNEXT) |
+| Filters that add tokens (7.10.0) | `synonym_graph`, `synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter_graph`, `word_delimiter`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, [`dictionary_decompounder`](#compound-words) (vNEXT), with `flatten_graph` and `remove_duplicates` to tidy up after them |
+| Stemmers | `stemmer` with every language of OpenSearch (all since vNEXT), `snowball`, `porter_stem`, `kstem` (vNEXT), `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, and `dutch_stem`, `french_stem`, `german_stem`, `russian_stem` (vNEXT), with `keyword_marker` and `stemmer_override` for the words they get wrong |
 | Built-in analyzers with settings | `standard`, `stop`, `pattern`, `fingerprint`, and the 35 languages with `stopwords` and `stem_exclusion` |
 
 `stopwords` takes your own words, and lists by name such as `_finnish_`.
 
 Not there yet: word lists from files (`stopwords_path`, `synonyms_path`), and the filters under Analysis in [what is not supported](../../reference/compatibility/). Edgewit refuses each with a 400 when
 you create the index.
+
+## Which stemmer
+
+A light stemmer takes off fewer endings, so it confuses fewer words. For English, from the strongest to the weakest:
+
+| `language` | `organization` | `jumping` | `boxes` |
+|---|---|---|---|
+| `english` | `organ` | `jump` | `box` |
+| `light_english`, the same as the filter `kstem` | `organization` | `jump` | `box` |
+| `plural_english` | `organization` | `jumping` | `box` |
+
+`light_finnish`, `light_german`, `light_swedish` and others do the same for their languages. Try your own words with
+`_analyze` before you index:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_analyze -H 'content-type: application/json' -d '{
+  "tokenizer": "standard",
+  "filter": ["lowercase", {"type": "stemmer", "language": "light_finnish"}],
+  "text": "Talossa on ikkunoita"
+}'
+```
+
+## Compound words
+
+Since vNEXT. German, Finnish and Swedish write `Dampfschiff` as one word, and a search for `Schiff` misses it. Give
+`dictionary_decompounder` the words to look for, and leave it out of the queries:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/fleet -H 'content-type: application/json' -d '{
+  "settings": {"analysis": {
+    "filter": {"parts": {"type": "dictionary_decompounder", "word_list": ["dampf", "schiff", "fahrt"]}},
+    "analyzer": {
+      "with_parts": {"tokenizer": "standard", "filter": ["lowercase", "parts"]},
+      "whole": {"tokenizer": "standard", "filter": ["lowercase"]}
+    }
+  }},
+  "mappings": {"properties": {"name": {"type": "text", "analyzer": "with_parts", "search_analyzer": "whole"}}}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT 'localhost:9200/fleet/_doc/1?refresh=true' -H 'content-type: application/json' \
+  -d '{"name": "Dampfschiff Hohentwiel"}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/fleet/_search -H 'content-type: application/json' \
+  -d '{"query": {"match": {"name": "Schiff"}}}'
+```
+
+With the parts in the queries too, a search for `Dampfschiff` finds every `Schiff`, because each part stands at the place of
+the whole word. The list decides what is found: `"only_longest_match": true` keeps the short words inside long ones out,
+and `min_subword_size` (2) and `max_subword_size` (15) bound the parts.
 
 ## Synonyms
 

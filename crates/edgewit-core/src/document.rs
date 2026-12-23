@@ -1,7 +1,10 @@
 //! What a document must be to be indexed (spec §4, ADR 0006): a JSON object whose fields the mapping allows, with
 //! values of the mapped types. Errors are OpenSearch's, as the oracle records them.
 
-use std::cell::Cell;
+use std::{
+    cell::{Cell, RefCell},
+    collections::BTreeSet,
+};
 
 use serde_json::{Map, Value};
 
@@ -14,7 +17,7 @@ use crate::{
     error::IndexError,
     fields::{self, Conflicts},
     java_number,
-    mapping::{DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties, alias},
+    mapping::{DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties, alias, binary, flat},
 };
 
 /// The body of an index request as a JSON object.
@@ -81,6 +84,7 @@ pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Resu
         rules,
         id,
         nested: Cell::new(0),
+        shapes: RefCell::default(),
     };
     walk.object(&rules.mappings.properties, "", Level::default(), document)?;
     fields::check_contexts(rules.mappings, document)?;
@@ -98,6 +102,8 @@ struct Walk<'a> {
     id: &'a str,
     /// The objects seen in `nested` fields.
     nested: Cell<u64>,
+    /// The `geo_shape` fields with a shape, in the object of the nearest `nested` field.
+    shapes: RefCell<BTreeSet<String>>,
 }
 
 impl Walk<'_> {
@@ -174,7 +180,13 @@ impl Walk<'_> {
         match value {
             Value::Null => Ok(()),
             Value::Object(object) => {
-                self.object(properties, full, self.enter_object(full, at)?, object)
+                let at = self.enter_object(full, at)?;
+                let check = || self.object(properties, full, at, object);
+                if self.mappings.is_nested(full) {
+                    self.apart(check)
+                } else {
+                    check()
+                }
             }
             Value::Array(items) => {
                 let at = self.enter_array(at)?;
@@ -215,6 +227,7 @@ impl Walk<'_> {
                     .iter()
                     .try_for_each(|item| self.leaf(field, full, at, item))
             }
+            _ if let FieldType::GeoShape(field) = field => self.shape(field, full, value),
             Value::String(text) if text.is_empty() && fields::is_number(field) => Ok(()),
             _ if fits(field, value) => match field {
                 FieldType::Text(text) => {
@@ -233,6 +246,13 @@ impl Walk<'_> {
                 }
                 _ => Ok(()),
             },
+            Value::Object(_) if matches!(field, FieldType::Binary(false)) => Err(
+                IndexError::mapper_parsing("failed to parse").with_caused_by(
+                    IndexError::illegal_argument(
+                        "Malformed content, found extra data after parsing: END_OBJECT",
+                    ),
+                ),
+            ),
             // OpenSearch's `scaled_float` skips a bad number, and refuses an object all the same.
             Value::Object(_)
                 if matches!(field, FieldType::ScaledFloat(_))
@@ -241,6 +261,9 @@ impl Walk<'_> {
                 Err(IndexError::mapper_parsing("failed to parse"))
             }
             _ if self.mappings.skips_malformed(full) => Ok(()),
+            _ if matches!(field, FieldType::FlatObject) => Err(self
+                .refusal(full, field.name(), value)
+                .rooted_in(flat::not_an_object(full, value))),
             _ => Err(self.refusal(full, field.name(), value)),
         }
     }
@@ -330,7 +353,7 @@ fn geo_point(full: &str, value: &Value) -> Result<(), IndexError> {
 /// strings, fractions truncated for integer types.
 pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
     match field {
-        FieldType::Keyword | FieldType::Text(_) => !value.is_object(),
+        FieldType::Keyword | FieldType::Text(_) | FieldType::Binary(false) => !value.is_object(),
         FieldType::Long => integer(value, i64::MIN.into(), i64::MAX.into()),
         FieldType::Integer => integer(value, i32::MIN.into(), i32::MAX.into()),
         FieldType::Short => integer(value, i16::MIN.into(), i16::MAX.into()),
@@ -348,7 +371,12 @@ pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
         }
         FieldType::Ip => value.as_str().and_then(crate::ip::encode).is_some(),
         FieldType::GeoPoint => crate::geo::parse(value, "").is_ok(),
-        FieldType::Object(_) | FieldType::Completion(_) | FieldType::Alias(_) => false,
+        FieldType::Binary(true) => value.as_str().and_then(binary::decode).is_some(),
+        FieldType::FlatObject => value.is_object(),
+        FieldType::Object(_)
+        | FieldType::Completion(_)
+        | FieldType::Alias(_)
+        | FieldType::GeoShape(_) => false,
     }
 }
 
@@ -416,6 +444,7 @@ pub(crate) fn preview(value: &Value) -> String {
 }
 
 mod level;
+mod shapes;
 mod too_long;
 
 use level::Level;

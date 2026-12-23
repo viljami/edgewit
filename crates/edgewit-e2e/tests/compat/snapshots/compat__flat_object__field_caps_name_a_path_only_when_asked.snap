@@ -1,0 +1,90 @@
+---
+source: crates/edgewit-e2e/tests/compat/flat_object.rs
+expression: shown
+---
+[
+  [
+    "f",
+    {
+      "f": {
+        "flat_object": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "flat_object"
+        }
+      }
+    }
+  ],
+  [
+    "f.a",
+    {
+      "f.a": {
+        "flat_object": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "flat_object"
+        }
+      }
+    }
+  ],
+  [
+    "f*",
+    {
+      "f": {
+        "flat_object": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "flat_object"
+        }
+      }
+    }
+  ],
+  [
+    "n",
+    {
+      "n": {
+        "flat_object": {
+          "aggregatable": false,
+          "searchable": false,
+          "type": "flat_object"
+        }
+      }
+    }
+  ],
+  [
+    "n.a",
+    {
+      "n.a": {
+        "flat_object": {
+          "aggregatable": false,
+          "searchable": false,
+          "type": "flat_object"
+        }
+      }
+    }
+  ],
+  [
+    "whole",
+    {
+      "whole": {
+        "flat_object": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "flat_object"
+        }
+      }
+    }
+  ],
+  [
+    "whole.a",
+    {
+      "whole.a": {
+        "flat_object": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "flat_object"
+        }
+      }
+    }
+  ]
+]

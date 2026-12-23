@@ -89,6 +89,11 @@ pub fn relaxed(ctx: &Context<'_>, query: &Query) -> Result<Query, IndexError> {
         Query::AllFields(query) => Query::AllFields(Box::new(relaxed(&ctx.all_fields(), query)?)),
         Query::Nested(nested) => relaxed(ctx, &nested.query)?,
         Query::QueryString(query) => relaxed(ctx, &query_string::expand(ctx, query)?)?,
+        // One object may lie otherwise than all of them do.
+        Query::Shape(query) => Query::Exists {
+            field: query.field.clone(),
+            boost: query.boost,
+        },
         leaf => leaf.clone(),
     })
 }
@@ -140,6 +145,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::Exists { .. }
         | Query::Ids { .. }
         | Query::Geo { .. }
+        | Query::Shape(_)
         | Query::TermPattern(_)
         | Query::ConstantScore { .. }
         | Query::AllFields(_)
@@ -181,6 +187,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         | Query::Exists { field, .. }
         | Query::Geo { field, .. } => vec![field],
         Query::Range(range) => vec![&range.field],
+        Query::Shape(query) => vec![&query.field],
         Query::Match(query) => vec![&query.field],
         Query::MatchPhrase(query) => vec![&query.field],
         Query::PhrasePrefix(query) => vec![&query.field],

@@ -11,6 +11,7 @@ use super::{
     chain::{Chain, Component},
     char_filter::CharFilter,
     filter::defined::Defined,
+    offsets::unit_of_byte,
     params::{Params, not_supported, text as setting},
     refusal::Refusal,
     registry::Analyzers,
@@ -145,11 +146,12 @@ fn render(
     let mut offset_base = 0;
     for text in texts {
         let tokens = &text.stages[stage];
+        let units = unit_of_byte(tokens.text);
         for token in &tokens.list {
             let mut fields = Map::new();
             fields.insert("token".to_owned(), token.text.clone().into());
-            let start = offset_base + utf16_len(&tokens.text[..token.start]);
-            let end = offset_base + utf16_len(&tokens.text[..token.end]);
+            let start = offset_base + units[token.start];
+            let end = offset_base + units[token.end];
             fields.insert("start_offset".to_owned(), start.into());
             fields.insert("end_offset".to_owned(), end.into());
             fields.insert("type".to_owned(), token.kind.into());
@@ -167,7 +169,7 @@ fn render(
             out.push(Value::Object(fields));
         }
         position_base += i64::from(tokens.end) + i64::from(analysis.gap);
-        offset_base += utf16_len(&tokens.text[..tokens.end_offset]) + 1;
+        offset_base += units[tokens.end_offset] + 1;
     }
     out
 }
@@ -195,10 +197,6 @@ fn extras(
     if frequency && shown("termFrequency") {
         fields.insert("termFrequency".to_owned(), 1.into());
     }
-}
-
-fn utf16_len(text: &str) -> usize {
-    text.chars().map(char::len_utf16).sum()
 }
 
 fn analysis(request: &Request, mappings: Option<&Mappings>) -> Result<Analysis, IndexError> {
@@ -240,7 +238,7 @@ fn analysis(request: &Request, mappings: Option<&Mappings>) -> Result<Analysis, 
             Ok(of(name, &text.index_analyzer(), true))
         }
         Some(FieldType::Keyword)
-            if let Some(normalizer) = mappings.normalizer(mappings.target(field)) =>
+            if let Some(normalizer) = mappings.normalizer(&mappings.target(field)) =>
         {
             Ok(of(normalizer.whole().name(), normalizer.whole(), true))
         }

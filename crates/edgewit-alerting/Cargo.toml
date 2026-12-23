@@ -1,0 +1,22 @@
+[package]
+name = "edgewit-alerting"
+description = "Monitors, triggers and alerts as OpenSearch's alerting plugin models them: their schedules, conditions, messages and the life of an alert, without HTTP, searches or a clock (library)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Cron expressions, and the scripts of conditions.
+edgewit-core = { path = "../edgewit-core" }
+# Time zones of cron schedules. Already in the tree through edgewit-core.
+jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+[dev-dependencies]
+rstest = "0.26"

@@ -120,13 +120,14 @@ pub fn compile(ctx: &Context<'_>, query: &Places) -> Result<Compiled, IndexError
             vec![phrase]
         }
     };
-    Ok(Box::new(TextQuery {
+    let found = TextQuery {
         field: ctx.schema.text,
         path: path.to_owned(),
         clauses,
         minimum: 1,
         stats,
-    }))
+    };
+    Ok(super::text::scored(ctx, found, query.boost))
 }
 
 /// The indexed words of `path` that start with one of `starts`, those of the first one first and in the order of the

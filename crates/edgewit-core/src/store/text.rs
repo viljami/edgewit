@@ -10,7 +10,7 @@ use tantivy::{
     tokenizer::{Token, TokenStream, Tokenizer, TokenizerManager},
 };
 
-use crate::{analysis::Analyzer, fields::Indexed};
+use crate::{analysis::Analyzer, fields::Indexed, geo::shape::pieces::Indexable};
 
 /// The JSON field of analyzed `text` tokens.
 pub const TEXT: &str = "_text";
@@ -18,6 +18,8 @@ pub const TEXT: &str = "_text";
 pub const NORMS: &str = "_norms";
 /// Ends the name in [`NORMS`] of how many tokens of a path share the position of the one before.
 pub const SHARED: char = '\u{1E}';
+/// End the names in [`NORMS`] of the west, east, south and north of a path's shapes, whose pieces are under the path itself.
+pub const SIDES: [&str; 4] = ["\u{1E}w", "\u{1E}e", "\u{1E}s", "\u{1E}n"];
 /// The tokenizer of [`TEXT`].
 pub const TOKENIZER: &str = "edgewit_positioned";
 
@@ -39,7 +41,7 @@ pub fn register(index: &Index) {
     index.tokenizers().register(TOKENIZER, Positioned);
 }
 
-/// The `_text` and `_norms` values for the text values in `values`, or `None` when there are none.
+/// The `_text` and `_norms` values for the text values and shapes in `values`, or `None` when there are none.
 #[must_use]
 pub fn json_objects(values: &[(String, Indexed)]) -> Option<(OwnedValue, OwnedValue)> {
     // The values of a path are of one field, so they have one analyzer.
@@ -64,10 +66,33 @@ pub fn json_objects(values: &[(String, Indexed)]) -> Option<(OwnedValue, OwnedVa
             ));
         }
     }
-    if texts.is_empty() {
+    shapes(values, &mut norms);
+    if norms.is_empty() {
         return None;
     }
     Some((OwnedValue::Object(texts), OwnedValue::Object(norms)))
+}
+
+/// Adds the shapes in `values` to `norms`.
+fn shapes(values: &[(String, Indexed)], norms: &mut Vec<(String, OwnedValue)>) {
+    let mut by_path: BTreeMap<&str, Vec<&Indexable>> = BTreeMap::new();
+    for (path, value) in values {
+        if let Indexed::Shape(shape) = value {
+            by_path.entry(path).or_default().push(shape);
+        }
+    }
+    for (path, shapes) in by_path {
+        let codes = shapes
+            .iter()
+            .map(|shape| OwnedValue::Str(shape.code.clone()));
+        norms.push((path.to_owned(), OwnedValue::Array(codes.collect())));
+        for (index, side) in SIDES.iter().enumerate() {
+            let steps = shapes
+                .iter()
+                .map(|shape| OwnedValue::I64(shape.bounds[index].into()));
+            norms.push((format!("{path}{side}"), OwnedValue::Array(steps.collect())));
+        }
+    }
 }
 
 /// One path's values as positioned tokens, and its length: how many positions have tokens, and how many tokens share the

@@ -84,6 +84,8 @@
 
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_component_template/{name}` | Component templates |
 
+| `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_template/{name}`, `GET /_template` | [Legacy index templates](../../guides/clients/#legacy-templates), for an index that no composable one matches (vNEXT) |
+
 | `PUT`, `GET`, `DELETE /_synonyms/{set}` and `/_synonyms/{set}/{rule}`, `GET /_synonyms` | [Synonyms](../../guides/custom-analyzers/#change-synonyms-with-a-request) that change without closing an index (8.0.0); OpenSearch does not have them |
 
 | `PUT`, `GET`, `DELETE /_data_stream/{name}`, `GET /_data_stream` | Data streams: created here or by the first write to a name whose template has `data_stream`, over hidden indices `.ds-<name>-000001` (6.1.0) |
@@ -142,8 +144,11 @@
 
 | `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions; `read_only`, `read_write`, `force_merge`, `replica_count`, `index_priority`, `close` and `open` (7.11.0); the conditions `max_total_size` and `min_free_disk` (7.14.0) |
 
+| `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (vNEXT) |
+| `/_plugins/_notifications/…` | [Notification channels](../../guides/notifications/): Slack, Microsoft Teams, Amazon Chime, webhooks and email, with test messages (vNEXT) |
+
 | `/_plugins/_sm/policies/…` | Snapshot management policies: snapshots on a cron schedule or interval, deleted by `max_age`, `max_count` and `min_count` |
 
 | `/_plugins/<name>/…` | Forwarded to a [sidecar plugin](../../guides/plugins/) configured under that name |
 
-| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `api/audit`; `GET api/tenancy/config`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |
+| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `POST api/authtoken`, which gives a token for the answer of a SAML provider; `api/audit`; `GET api/tenancy/config`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |

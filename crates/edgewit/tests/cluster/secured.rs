@@ -35,6 +35,8 @@ moves:
   index_permissions:
     - index_patterns: ["inbox", "open-*"]
       allowed_actions: [crud, create_index]
+watches:
+  cluster_permissions: ["cluster:admin/opendistro/alerting/*"]
 forwards:
   cluster_permissions: ["cluster:admin/edgewit/forward/*"]
   index_permissions:
@@ -42,7 +44,7 @@ forwards:
       allowed_actions: [read]
 "#;
 
-const MAPPING: &str = "all_access:\n  backend_roles: [admin]\nown_documents:\n  users: [kirk]\nforwards:\n  users: [kirk, uhura]\nmoves:\n  users: [uhura]\n";
+const MAPPING: &str = "all_access:\n  backend_roles: [admin]\nown_documents:\n  users: [kirk]\nforwards:\n  users: [kirk, uhura]\nwatches:\n  users: [kirk, uhura]\nmoves:\n  users: [uhura]\n";
 
 pub fn login(user: &str) -> HeaderValue {
     let encoded = STANDARD.encode(format!("{user}:test-password"));
@@ -77,7 +79,7 @@ pub fn secured(dir: &Path) -> Vec<(String, String)> {
 }
 
 /// `people`, three shards: documents 1..6, the odd ones kirk's, each with an `ssn` and a `note`.
-async fn people(cluster: &Cluster, at: usize) {
+pub async fn people(cluster: &Cluster, at: usize) {
     let index = json!({
         "settings": {"number_of_shards": 3, "number_of_replicas": 0},
         "mappings": {"properties": {

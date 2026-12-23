@@ -8,7 +8,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{engine::Engine, template::IndexTemplate};
+use edgewit_core::{engine::Engine, error::IndexError};
 
 use super::{columns::TEMPLATES, table::Cell};
 use crate::indices::blocking;
@@ -60,21 +60,52 @@ async fn templates(
     if let Some(help) = TEMPLATES.check(uri, query, &[])? {
         return Ok(help);
     }
-    let mut rows: Vec<(String, IndexTemplate)> =
-        blocking(move || engine.templates().get(None)).await?;
-    rows.retain(|(name, _)| {
-        pattern
-            .as_deref()
-            .is_none_or(|pattern| edgewit_core::catalog::glob_matches(pattern, name))
-    });
-    rows.sort_by(|a, b| a.0.cmp(&b.0));
-    TEMPLATES.answer(query, &rows, |(name, template), column| {
+    let rows = blocking(move || rows(&engine)).await?;
+    let rows: Vec<Row> = rows
+        .into_iter()
+        .filter(|row| {
+            pattern
+                .as_deref()
+                .is_none_or(|pattern| edgewit_core::catalog::glob_matches(pattern, &row.name))
+        })
+        .collect();
+    TEMPLATES.answer(query, &rows, |row, column| {
         Some(match column {
-            "name" => name.as_str().into(),
-            "index_patterns" => format!("[{}]", template.index_patterns.join(", ")).into(),
-            "order" => Cell::Number(template.priority.unwrap_or(0)),
-            "version" => Cell::Number(template.version?),
-            _ => "[]".into(),
+            "name" => row.name.as_str().into(),
+            "index_patterns" => format!("[{}]", row.index_patterns.join(", ")).into(),
+            "order" => Cell::Signed(row.order),
+            "version" => Cell::Signed(row.version?),
+            _ => row.composed_of.into(),
         })
     })
+}
+
+struct Row {
+    name: String,
+    index_patterns: Vec<String>,
+    order: i64,
+    version: Option<i64>,
+    composed_of: &'static str,
+}
+
+/// The legacy templates, and then the composable ones.
+fn rows(engine: &Engine) -> Result<Vec<Row>, IndexError> {
+    let legacy = engine.legacy_templates().get(None)?.into_iter();
+    let legacy = legacy.map(|(name, template)| Row {
+        name,
+        index_patterns: template.parts.index_patterns,
+        order: template.order.into(),
+        version: template.version.map(Into::into),
+        composed_of: "",
+    });
+    let signed = |number: u64| i64::try_from(number).unwrap_or(i64::MAX);
+    let composable = engine.templates().get(None)?.into_iter();
+    let composable = composable.map(|(name, template)| Row {
+        name,
+        index_patterns: template.index_patterns,
+        order: template.priority.map_or(0, signed),
+        version: template.version.map(signed),
+        composed_of: "[]",
+    });
+    Ok(legacy.chain(composable).collect())
 }

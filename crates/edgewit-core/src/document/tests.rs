@@ -253,3 +253,44 @@ fn an_alias_takes_no_value(#[case] value: Value, #[case] reason: Option<&str>) {
     let cause = error.map(|error| error.detail.unwrap().caused_by.unwrap().reason);
     assert_eq!(cause.as_deref(), reason);
 }
+
+#[rstest]
+#[case::text(json!({"f": "x"}), "[f] unexpected token [VALUE_STRING] in flat_object field value")]
+#[case::number(json!({"f": [{"a": 1}, 5]}), "[f] unexpected token [VALUE_NUMBER] in flat_object field value")]
+#[case::boolean(json!({"f": true}), "[f] unexpected token [VALUE_BOOLEAN] in flat_object field value")]
+#[case::object_for_bytes(json!({"b": {"x": 1}}), "Malformed content, found extra data after parsing: END_OBJECT")]
+fn a_flat_object_and_bytes_name_the_cause(#[case] document: Value, #[case] cause: &str) {
+    let error = check_new_types(&document).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::MapperParsingException);
+    assert_eq!(error.detail.unwrap().caused_by.unwrap().reason, cause);
+}
+
+#[rstest]
+#[case::flat(json!({"f": {"a": [1, {"b": null}]}}))]
+#[case::flat_list(json!({"f": [{"a": 1}, null, []]}))]
+#[case::bytes_that_are_only_kept(json!({"b": ["not Base64", 5]}))]
+#[case::checked_bytes(json!({"kept": "AQ=="}))]
+fn a_flat_object_and_bytes_are_accepted(#[case] document: Value) {
+    check_new_types(&document).unwrap();
+}
+
+#[test]
+fn stored_bytes_are_checked() {
+    let error = check_new_types(&json!({"kept": "AQ"})).unwrap_err();
+    assert_eq!(
+        error.reason,
+        "failed to parse field [kept] of type [binary] in document with id '1'. Preview of field's value: 'AQ'"
+    );
+    assert_eq!(error.detail, None);
+}
+
+fn check_new_types(document: &Value) -> Result<(), IndexError> {
+    let mut meta = IndexMeta::new("items").unwrap();
+    meta.mappings = Mappings::parse(&json!({"properties": {
+        "f": {"type": "flat_object"},
+        "b": {"type": "binary"},
+        "kept": {"type": "binary", "store": true},
+    }}))
+    .unwrap();
+    check(&Rules::of(&meta), "1", document.as_object().unwrap())
+}

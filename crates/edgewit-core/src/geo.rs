@@ -6,11 +6,16 @@
 
 pub mod hash;
 mod object;
+pub mod shape;
+
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 
+use shape::area::Area;
+
 /// The Earth's mean radius in metres, as OpenSearch's `GeoUtils.EARTH_MEAN_RADIUS`.
-const EARTH_RADIUS: f64 = 6_371_008.771_4;
+pub(crate) const EARTH_RADIUS: f64 = 6_371_008.771_4;
 
 /// A point in degrees.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -38,7 +43,7 @@ impl Point {
 
     /// The same place with coordinates in range, as OpenSearch's `GeoUtils.normalizePoint` has it: past a pole the point
     /// comes down on the other side.
-    fn wrapped(self) -> Self {
+    pub(crate) fn wrapped(self) -> Self {
         let Self { mut lat, mut lon } = self;
         if lat.abs() > 90.0 {
             lat = around(lat);
@@ -100,7 +105,15 @@ pub enum Refusal {
 ///
 /// [`Refusal`] for a value that is no point, or one with a coordinate out of range.
 pub fn parse(value: &Value, field: &str) -> Result<Point, Refusal> {
-    let point = parse_any(value)?;
+    checked(parse_any(value)?, field)
+}
+
+/// `point`, whose coordinates must be in range.
+///
+/// # Errors
+///
+/// [`Refusal::OutOfRange`], which names the `field`.
+pub(crate) fn checked(point: Point, field: &str) -> Result<Point, Refusal> {
     if !(-90.0..=90.0).contains(&point.lat) {
         return Err(Refusal::OutOfRange(format!(
             "illegal latitude value [{:?}] for {field}",
@@ -195,7 +208,7 @@ fn text_point(text: &str) -> Result<Point, Refusal> {
 }
 
 /// The area a geo query matches.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Shape {
     /// A box, edges included; it crosses the antimeridian when `left` is east of `right`.
     Box {
@@ -206,12 +219,14 @@ pub enum Shape {
     },
     /// The points within `metres` of `centre`.
     Circle { centre: Point, metres: f64 },
+    /// The points in one of these, a point being where the index has it.
+    Areas(Arc<[Area]>),
 }
 
 impl Shape {
     #[must_use]
     pub fn contains(&self, point: &Point) -> bool {
-        match *self {
+        match self {
             Self::Box {
                 top,
                 left,
@@ -219,13 +234,17 @@ impl Shape {
                 right,
             } => {
                 let lon = if left <= right {
-                    (left..=right).contains(&point.lon)
+                    (*left..=*right).contains(&point.lon)
                 } else {
-                    point.lon >= left || point.lon <= right
+                    point.lon >= *left || point.lon <= *right
                 };
-                (bottom..=top).contains(&point.lat) && lon
+                (*bottom..=*top).contains(&point.lat) && lon
             }
-            Self::Circle { centre, metres } => centre.distance(point) <= metres,
+            Self::Circle { centre, metres } => centre.distance(point) <= *metres,
+            Self::Areas(areas) => {
+                let Point { lat, lon } = point.stored();
+                areas.iter().any(|area| area.contains([lon, lat]))
+            }
         }
     }
 }

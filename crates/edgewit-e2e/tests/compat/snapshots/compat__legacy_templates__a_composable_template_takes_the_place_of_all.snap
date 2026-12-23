@@ -1,0 +1,134 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "aliases": {
+        "P-all": {},
+        "{index}-q": {
+          "filter": {
+            "term": {
+              "x": "1"
+            }
+          },
+          "routing": "1"
+        }
+      },
+      "index_patterns": [
+        "P-*"
+      ],
+      "mappings": {
+        "_meta": {
+          "a": [
+            1,
+            null
+          ]
+        },
+        "properties": {
+          "x": {
+            "type": "keyword"
+          },
+          "y": {
+            "type": "long"
+          }
+        }
+      },
+      "order": 1,
+      "settings": {
+        "index": {
+          "refresh_interval": "5s"
+        },
+        "number_of_replicas": 0
+      },
+      "version": 3
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /_index_template/P-c",
+    {
+      "index_patterns": [
+        "P-1*"
+      ],
+      "priority": 900,
+      "template": {
+        "mappings": {
+          "properties": {
+            "c": {
+              "type": "ip"
+            }
+          }
+        }
+      }
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /P-1",
+    null,
+    [
+      200,
+      {
+        "acknowledged": true,
+        "index": "P-1",
+        "shards_acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /P-1?SHOWN",
+    null,
+    [
+      200,
+      {
+        "P-1": {
+          "aliases": {},
+          "mappings": {
+            "properties": {
+              "c": {
+                "type": "ip"
+              }
+            }
+          },
+          "settings": {
+            "index": {
+              "number_of_replicas": "1"
+            }
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "GET /_cat/templates/P-*?h=name,order,composed_of&s=name&format=json",
+    null,
+    [
+      200,
+      [
+        {
+          "composed_of": "",
+          "name": "P-a",
+          "order": "1"
+        },
+        {
+          "composed_of": "[]",
+          "name": "P-c",
+          "order": "900"
+        }
+      ]
+    ]
+  ]
+]

@@ -3,7 +3,7 @@
 //! `+` finds the documents with `a` and those without `b`. What an operator cannot join is ignored.
 
 use super::{
-    super::query_string::ast::{Node, Occur, Operator},
+    super::query_string::ast::{IsGone, Node, Occur, Operator},
     flags::Flags,
 };
 
@@ -23,7 +23,15 @@ pub struct TooDeep;
 /// # Errors
 ///
 /// [`TooDeep`]; any other text parses.
-pub fn parse(text: &str, operator: Operator, flags: Flags) -> Result<Vec<(Occur, Node)>, TooDeep> {
+pub fn parse(
+    text: &str,
+    operator: Operator,
+    flags: Flags,
+    is_gone: IsGone<'_>,
+) -> Result<Vec<(Occur, Node)>, TooDeep> {
+    if text.trim() == "*" {
+        return Ok(vec![(Occur::Should, Node::All)]);
+    }
     let chars: Vec<char> = text.chars().collect();
     let parser = Parser {
         closing: closing(&chars, flags),
@@ -33,6 +41,7 @@ pub fn parse(text: &str, operator: Operator, flags: Flags) -> Result<Vec<(Occur,
             Operator::And => Occur::Must,
         },
         flags,
+        is_gone,
     };
     Ok(match parser.group(0, chars.len(), 0)? {
         None => Vec::new(),
@@ -75,6 +84,7 @@ struct Parser<'a> {
     closing: Vec<Option<usize>>,
     operator: Occur,
     flags: Flags,
+    is_gone: IsGone<'a>,
 }
 
 /// What is read of a group so far.
@@ -187,6 +197,13 @@ impl Parser<'_> {
         Ok(state.top)
     }
 
+    /// Joins `node`; an operator before one that is gone is for the next.
+    fn add(&self, state: &mut State, node: Node) {
+        if !(self.is_gone)(None, &node) {
+            state.add(Tree { node, depth: 0 }, self.operator);
+        }
+    }
+
     /// A group; a `(` that nothing closes is ignored.
     fn parentheses(&self, state: &mut State, end: usize, depth: usize) -> Result<(), TooDeep> {
         let start = state.at + 1;
@@ -236,7 +253,7 @@ impl Parser<'_> {
             slop,
             boost: None,
         };
-        state.add(Tree { node, depth: 0 }, self.operator);
+        self.add(state, node);
     }
 
     /// The number after the `~` that is next, up to the end of the word: 2 if there is nothing, 0 if it is no number.
@@ -296,7 +313,7 @@ impl Parser<'_> {
         } else {
             Node::Term { field, text, boost }
         };
-        state.add(Tree { node, depth: 0 }, self.operator);
+        self.add(state, node);
     }
 }
 

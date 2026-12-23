@@ -9,6 +9,7 @@ use crate::{json_tree, mapping::Mappings, search::query};
 fn shown(body: &Value) -> String {
     let mappings = Mappings::parse(&json!({"properties": {
         "t": {"type": "text"},
+        "m": {"type": "match_only_text"},
         "k": {"type": "keyword"},
         "n": {"type": "long"},
         "low": {"type": "keyword", "normalizer": "lowercase"},
@@ -25,6 +26,9 @@ fn shown(body: &Value) -> String {
     "(ApproximateScoreQuery(originalQuery=*:*, approximationQuery=Approximate(*:*)))^2.0")]
 #[case(json!({"term": {"k": "a"}}), "ConstantScore(k:a)")]
 #[case(json!({"term": {"t": "Quick"}}), "t:Quick")]
+#[case(json!({"term": {"m": "Quick"}}), "ConstantScore(m:Quick)")]
+#[case(json!({"match": {"m": "quick fox"}}), "ConstantScore(m:quick) ConstantScore(m:fox)")]
+#[case(json!({"match_phrase": {"m": "quick fox"}}), "ConstantScore(m:\"quick fox\")")]
 #[case(json!({"term": {"n": 5}}), "IndexOrDocValuesQuery(indexQuery=n:[5 TO 5], dvQuery=n:[5 TO 5])")]
 #[case(json!({"term": {"k": {"value": "a", "boost": 2}}}), "(ConstantScore(k:a))^2.0")]
 #[case(json!({"terms": {"k": ["a", "b"]}}), "k:(a b)")]

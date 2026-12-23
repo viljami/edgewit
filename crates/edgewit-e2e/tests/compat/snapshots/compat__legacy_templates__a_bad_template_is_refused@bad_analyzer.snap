@@ -1,0 +1,25 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "index_patterns": [
+        "P-*"
+      ],
+      "settings": {
+        "analysis": {
+          "analyzer": {
+            "m": {
+              "tokenizer": "nope",
+              "type": "custom"
+            }
+          }
+        }
+      }
+    },
+    "400 Bad Request illegal_argument_exception: Failed to build analyzers: [m]"
+  ]
+]

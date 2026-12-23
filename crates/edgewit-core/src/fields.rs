@@ -9,7 +9,8 @@ use crate::{
     analysis::Analyzer,
     completion::contexts::Contexts,
     error::IndexError,
-    mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties},
+    geo::shape::pieces::Indexable,
+    mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties, flat},
 };
 
 /// One indexed value.
@@ -28,6 +29,8 @@ pub enum Indexed {
     Nanos(i64),
     /// A `text` value and the analyzer that indexes it.
     Text(String, Analyzer),
+    /// A shape, cut into the pieces that a query looks at.
+    Shape(Box<Indexable>),
 }
 
 /// The metadata field that holds a document's custom routing (ADR 0097), in every index: a keyword without doc values.
@@ -67,7 +70,7 @@ pub fn metadata(path: &str) -> Option<&'static str> {
 }
 
 /// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`] that
-/// the user may read. An alias is the field it stands for.
+/// the user may read. An alias is the field it stands for, and a `flat_object`, or any path inside one, a `keyword`.
 #[must_use]
 pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
     if let Some(name) = metadata(path) {
@@ -75,13 +78,19 @@ pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
         let hidden = name == IGNORED && mappings.hides_fields();
         return (!hidden).then_some(&FieldType::Keyword);
     }
-    match lookup_in(&mappings.properties, path)? {
-        FieldType::Alias(target) => lookup_in(&mappings.properties, target),
-        field => Some(field),
-    }
+    let field = match lookup_in(&mappings.properties, path) {
+        Some(FieldType::Alias(_)) | None => {
+            lookup_in(&mappings.properties, &mappings.target(path))?
+        }
+        Some(field) => field,
+    };
+    Some(match field {
+        FieldType::FlatObject => &FieldType::Keyword,
+        field => field,
+    })
 }
 
-/// The field at a dotted `path` under `properties`.
+/// The field at a dotted `path` under `properties`; the `flat_object` for a path inside one.
 #[must_use]
 pub fn lookup_in<'a>(mut properties: &'a Properties, path: &str) -> Option<&'a FieldType> {
     let mut parts = path.split('.').peekable();
@@ -93,6 +102,7 @@ pub fn lookup_in<'a>(mut properties: &'a Properties, path: &str) -> Option<&'a F
         properties = match field {
             FieldType::Object(inner) => inner,
             FieldType::Text(text) => &text.fields,
+            FieldType::FlatObject => return Some(field),
             _ => return None,
         };
     }
@@ -130,6 +140,12 @@ pub fn leaves_of(properties: &Properties) -> Vec<String> {
     out
 }
 
+/// Whether the field at `path` is a `match_only_text`.
+#[must_use]
+pub fn is_match_only(mappings: &Mappings, path: &str) -> bool {
+    matches!(lookup(mappings, path), Some(FieldType::Text(text)) if text.match_only)
+}
+
 /// OpenSearch's error for sorting or aggregating on a `text` field, which has no per-document values.
 #[must_use]
 pub fn fielddata_disabled(path: &str) -> IndexError {
@@ -158,7 +174,12 @@ pub fn with_doc_values<'a>(
     if let Some(name) = metadata(path) {
         return Err(no_fielddata(name, name));
     }
-    let path = mappings.target(path);
+    let path = &*mappings.target(path);
+    if mappings.flat(path) == Some(path) {
+        return Err(IndexError::illegal_argument(format!(
+            "Field [{path}] of type [flat_object] does not support doc_value in root field"
+        )));
+    }
     match lookup(mappings, path) {
         Some(FieldType::Text(_)) => Err(fielddata_disabled(path)),
         Some(field @ FieldType::Completion(_)) => Err(no_fielddata(path, field.name())),
@@ -166,7 +187,7 @@ pub fn with_doc_values<'a>(
             Err(IndexError::illegal_argument(format!(
                 "Can't load fielddata on [{path}] because fielddata is unsupported on fields of type [{}]. Use doc \
                  values instead.",
-                field.name()
+                mappings.type_name(path, field)
             )))
         }
         field => Ok(field),
@@ -395,6 +416,15 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found) {
                 out.waiting.push((path.to_owned(), value.clone()));
             }
         }
+        Value::Object(_) if matches!(field, FieldType::FlatObject) => {
+            flat::walk(path, value, &mut |of, text| {
+                out.values
+                    .push((of.to_owned(), Indexed::Keyword(text.clone())));
+                if of != path {
+                    out.values.push((path.to_owned(), Indexed::Keyword(text)));
+                }
+            });
+        }
         // One bad point leaves out all of the field's points, as in OpenSearch.
         _ if matches!(field, FieldType::GeoPoint) => {
             let mut points = Vec::new();
@@ -410,17 +440,20 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found) {
                 values(field, path, item, out);
             }
         }
-        _ => {
-            match coerce(field, value) {
-                Some(indexed) => out.values.push((path.to_owned(), indexed)),
-                None if is_malformed(field, value) => out.malformed.push(path.to_owned()),
-                None => {}
-            }
-            if let FieldType::Text(text) = field {
-                for (name, sub) in &text.fields {
-                    values(sub, &format!("{path}.{name}"), value, out);
-                }
-            }
+        _ => scalar(field, path, value, out),
+    }
+}
+
+/// Adds what `field` indexes of `value`, which is no array, and the multi-fields of `text`.
+fn scalar(field: &FieldType, path: &str, value: &Value, out: &mut Found) {
+    match coerce(field, value) {
+        Some(indexed) => out.values.push((path.to_owned(), indexed)),
+        None if is_malformed(field, value) => out.malformed.push(path.to_owned()),
+        None => {}
+    }
+    if let FieldType::Text(text) = field {
+        for (name, sub) in &text.fields {
+            values(sub, &format!("{path}.{name}"), value, out);
         }
     }
 }
@@ -441,6 +474,7 @@ fn read_points(field: &FieldType, value: &Value, out: &mut Vec<Indexed>) -> bool
 fn is_malformed(field: &FieldType, value: &Value) -> bool {
     match field {
         FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Ip => !value.is_object(),
+        FieldType::GeoShape(_) => true,
         FieldType::ScaledFloat(_) => false,
         FieldType::UnsignedLong if value.is_number() => false,
         _ => is_number(field) && !value.is_object() && value != "",

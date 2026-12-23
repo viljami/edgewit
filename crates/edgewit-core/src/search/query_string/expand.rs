@@ -6,6 +6,7 @@ use super::{
     QueryString,
     ast::with_boost,
     comparison,
+    gone::Gone,
     syntax::{Node, Occur, Operator},
 };
 use crate::{
@@ -61,9 +62,11 @@ impl Expander<'_> {
                     if self.counts_words(field)
                         && self.comparison(field, &words.join(" "), 1.0).is_none() =>
                 {
+                    let gone = Gone::new(self);
                     words
                         .iter()
                         .enumerate()
+                        .filter(|(_, word)| !gone.is_gone_word(field, word))
                         .map(|(at, word)| {
                             // Only the last word is the start of one.
                             let kind = match self.query.kind {
@@ -220,6 +223,11 @@ impl Expander<'_> {
         Some(self.range(&range, field))
     }
 
+    /// Whether `text` stands for a range.
+    pub fn is_comparison(&self, field: Option<&str>, text: &str) -> bool {
+        self.comparison(field, text, 1.0).is_some()
+    }
+
     /// A range, a [`Node::Range`], on each field it may reach.
     fn range(&self, node: &Node, field: Option<&str>) -> Query {
         let Node::Range {
@@ -367,7 +375,9 @@ impl Expander<'_> {
     /// it is lenient.
     fn terms(&self, field: Option<&str>, kind: PatternKind, pattern: &str, boost: f32) -> Query {
         let patterns = self
-            .weighted(field, |kind| !matches!(kind, FieldType::GeoPoint))
+            .weighted(field, |kind| {
+                !matches!(kind, FieldType::GeoPoint | FieldType::GeoShape(_))
+            })
             .into_iter()
             .map(|(name, weight)| {
                 let value = match fields::lookup(self.mappings, &name) {
@@ -424,7 +434,7 @@ impl Expander<'_> {
 
     /// The mapped fields `field` (or the default fields) reaches whose type `keep` accepts, with their boosts. A field
     /// named outright is kept whatever its type, so its own error shows.
-    fn weighted(
+    pub fn weighted(
         &self,
         field: Option<&str>,
         keep: impl Fn(&FieldType) -> bool,

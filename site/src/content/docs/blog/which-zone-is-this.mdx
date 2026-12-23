@@ -1,0 +1,74 @@
+---
+title: 'Which zone is this address in?'
+description: 'Edgewit now has geo_shape: areas, lines and points in a field, and queries for what is in them. On places with random coordinates, 4,400 of 4,400 queries found the same documents as OpenSearch.'
+date: 2026-12-23T21:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Three delivery zones, one of them with an island where nobody delivers. geo_shape stores the zones and finds the one an address is in, or the vans that are in a zone.'
+---
+
+A courier in Helsinki has three delivery zones. Two overlap, and the harbour has a hole: an island without a bridge.
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/zones -H 'content-type: application/json' -d '{
+  "mappings": {"properties": {"area": {"type": "geo_shape"}}}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/zones/_bulk?refresh=true' -H 'content-type: application/x-ndjson' --data-binary '{"index":{"_id":"centre"}}
+{"area":"POLYGON ((24.930 60.163, 24.960 60.163, 24.960 60.180, 24.930 60.180, 24.930 60.163))"}
+{"index":{"_id":"harbour"}}
+{"area":"POLYGON ((24.945 60.150, 24.985 60.150, 24.985 60.170, 24.945 60.170, 24.945 60.150), (24.970 60.160, 24.970 60.166, 24.980 60.166, 24.980 60.160, 24.970 60.160))"}
+{"index":{"_id":"east"}}
+{"area":"POLYGON ((24.990 60.180, 25.100 60.180, 25.100 60.230, 24.990 60.230, 24.990 60.180))"}
+'
+```
+
+The areas are texts here (WKT). GeoJSON objects work as well.
+
+## From an address to its zones
+
+```json
+{"query": {"geo_shape": {"area": {"shape": {"type": "point", "coordinates": [24.955, 60.167]}}}}}
+```
+
+| Address | Zones |
+|---|---|
+| 24.955, 60.167 | `centre`, `harbour` |
+| 24.975, 60.163, on the island | none |
+| 25.040, 60.200 | `east` |
+
+## From a road to its zones
+
+The shape in the query can be a line or an area, too, and `relation` says how a zone must lie to it. This road starts in the centre
+and ends in the harbour:
+
+```json
+{"query": {"geo_shape": {"area": {
+  "shape": {"type": "linestring", "coordinates": [[24.935, 60.175], [24.955, 60.165], [24.965, 60.155]]},
+  "relation": "disjoint"
+}}}}
+```
+
+`disjoint` finds `east`, the zone that the road closure does not touch. `intersects`, the default, finds the other two. `within` finds
+the zones that are all inside a shape, and `contains` those that have all of it.
+
+## From a zone to its vans
+
+The vans report a `geo_point`. To find those in the harbour, name the zone's document and let Edgewit read the area:
+
+```json
+GET /vans/_search
+{"query": {"geo_shape": {"place": {"indexed_shape": {"index": "zones", "id": "harbour", "path": "area"}}}}}
+```
+
+Redraw the zone, and the next search follows. Edgewit reads the document with the caller's own rights: a user who may not read
+`zones` gets a 403, not the vans.
+
+## Checked against OpenSearch
+
+Edgewit cuts areas into triangles and rounds places to the same steps as OpenSearch, about a centimetre apart. We sent
+OpenSearch 3.10.1 and Edgewit the same random shapes and queries. With random coordinates, all 4,400 queries found the same documents.
+With coordinates in whole degrees, where many shapes only touch, 7,015 of 7,040 did.
+
+An area whose sides cross is a 400 in Edgewit, also where OpenSearch takes it; `ignore_malformed` indexes the rest of the document.
+`geo_polygon`, for points, came along, and `geo_distance` and `geo_bounding_box` find shapes. The parameters are in
+[Mappings](../../guides/mappings/#shapes-on-the-map), and what differs in [Compatibility](../../reference/compatibility/).

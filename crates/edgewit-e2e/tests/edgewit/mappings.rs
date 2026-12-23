@@ -33,17 +33,17 @@ async fn create_keeps_dynamic_on_object_field() {
 }
 
 #[rstest]
-#[case::binary(
-    r#"{"mappings":{"properties":{"addr":{"type":"binary"}}}}"#,
-    "type [binary] on field [addr] is not supported by Edgewit"
+#[case::knn_vector(
+    r#"{"mappings":{"properties":{"addr":{"type":"knn_vector"}}}}"#,
+    "type [knn_vector] on field [addr] is not supported by Edgewit"
 )]
-#[case::geo_shape(
-    r#"{"mappings":{"properties":{"addr":{"type":"geo_shape"}}}}"#,
-    "type [geo_shape] on field [addr] is not supported by Edgewit"
+#[case::percolator(
+    r#"{"mappings":{"properties":{"addr":{"type":"percolator"}}}}"#,
+    "type [percolator] on field [addr] is not supported by Edgewit"
 )]
-#[case::wildcard(
-    r#"{"mappings":{"properties":{"addr":{"type":"wildcard"}}}}"#,
-    "type [wildcard] on field [addr] is not supported by Edgewit"
+#[case::xy_shape(
+    r#"{"mappings":{"properties":{"addr":{"type":"xy_shape"}}}}"#,
+    "type [xy_shape] on field [addr] is not supported by Edgewit"
 )]
 #[case::opensearch_only_analyzer(
     r#"{"mappings":{"properties":{"t":{"type":"text","analyzer":"snowball"}}}}"#,
@@ -118,8 +118,8 @@ async fn put_mapping_rejects_unsupported_mapping() {
             "Edgewit supports [dynamic] [strict], [false], [true], [strict_allow_templates] or [false_allow_templates], got [runtime]",
         ),
         (
-            json!({"properties": {"m": {"type": "binary"}}}),
-            "type [binary] on field [m] is not supported by Edgewit",
+            json!({"properties": {"m": {"type": "percolator"}}}),
+            "type [percolator] on field [m] is not supported by Edgewit",
         ),
         (
             json!({"properties": {"q": {"type": "keyword", "copy_to": "z"}}}),

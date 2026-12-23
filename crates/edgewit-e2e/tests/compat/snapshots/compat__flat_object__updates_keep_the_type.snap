@@ -1,0 +1,102 @@
+---
+source: crates/edgewit-e2e/tests/compat/flat_object.rs
+expression: shown
+---
+[
+  [
+    {
+      "f": {
+        "type": "flat_object"
+      }
+    },
+    true,
+    null,
+    null
+  ],
+  [
+    {
+      "n": {
+        "index": false,
+        "type": "flat_object"
+      }
+    },
+    true,
+    null,
+    null
+  ],
+  [
+    {
+      "f": {
+        "index": false,
+        "type": "flat_object"
+      }
+    },
+    null,
+    "illegal_argument_exception",
+    "Mapper for [f] conflicts with existing mapping:\n[mapper [f] has different [index] values, mapper [f] has different [index_options] values]"
+  ],
+  [
+    {
+      "n": {
+        "type": "flat_object"
+      }
+    },
+    null,
+    "illegal_argument_exception",
+    "Mapper for [n] conflicts with existing mapping:\n[mapper [n] has different [index] values, mapper [n] has different [index_options] values]"
+  ],
+  [
+    {
+      "f": {
+        "type": "keyword"
+      }
+    },
+    null,
+    "illegal_argument_exception",
+    "mapper [f] cannot be changed from type [flat_object] to [keyword]"
+  ],
+  [
+    {
+      "k": {
+        "type": "flat_object"
+      }
+    },
+    null,
+    "illegal_argument_exception",
+    "mapper [k] cannot be changed from type [keyword] to [flat_object]"
+  ],
+  [
+    {
+      "f": {
+        "properties": {
+          "a": {
+            "type": "keyword"
+          }
+        }
+      }
+    },
+    null,
+    "illegal_argument_exception",
+    "can't merge a non object mapping [f] with an object mapping"
+  ],
+  [
+    {
+      "f.a": {
+        "type": "keyword"
+      }
+    },
+    null,
+    "illegal_argument_exception",
+    "can't merge a non object mapping [f] with an object mapping"
+  ],
+  [
+    {
+      "o": {
+        "type": "flat_object"
+      }
+    },
+    null,
+    "illegal_argument_exception",
+    "can't merge a non object mapping [o] with an object mapping"
+  ]
+]

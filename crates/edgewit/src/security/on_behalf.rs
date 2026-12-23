@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use edgewit_security::{action::Required, user::User};
+use edgewit_security::{Subject, action::Required, user::User};
 
 use super::{Layer, restrictions};
 use crate::{cluster::ccs::RemoteUser, error::OpenSearchError};
@@ -27,14 +27,29 @@ pub(crate) fn check(
         attributes: BTreeMap::new(),
         security_roles: Vec::new(),
     };
+    let subject = allowed(layer, user, action, index)?;
+    if subject.privileges.restricts() {
+        return Err(restrictions::unsupported(what, None));
+    }
+    Ok(())
+}
+
+/// The `user` with the roles it has now, which have to allow `action` on `index`.
+///
+/// # Errors
+///
+/// 403 for missing permissions.
+pub(crate) fn allowed(
+    layer: &Layer,
+    user: User,
+    action: &'static str,
+    index: &str,
+) -> Result<Subject, OpenSearchError> {
     let subject = layer.security.subject(&layer.security.config(), user, None);
     let required = Required {
         indices: vec![(action, index.to_owned())],
         ..Required::default()
     };
     layer.check(&subject, &required)?;
-    if subject.privileges.restricts() {
-        return Err(restrictions::unsupported(what, None));
-    }
-    Ok(())
+    Ok(subject)
 }

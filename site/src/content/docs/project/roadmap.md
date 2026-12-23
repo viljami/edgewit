@@ -9,8 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **The remaining field types.** `binary`, `match_only_text`, `wildcard`, `flat_object` and
-   `geo_shape`, so that more templates and saved mappings work unchanged.
+1. **The last analysis parts.** `hunspell`, the tokenizers `classic` and `uax_url_email`, `min_hash`, and filters with a
+   condition.
 
 ## Clustering
 
@@ -25,7 +25,6 @@ This comes beside the list above:
 
 ## Later, if you need it
 
-- Single sign-on with OpenID Connect, LDAP and SAML. [JSON Web Tokens](../../guides/single-sign-on/) work today.
 
 - SQL and PPL in a cluster.
 

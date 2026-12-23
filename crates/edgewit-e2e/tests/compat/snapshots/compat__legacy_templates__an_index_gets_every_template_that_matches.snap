@@ -1,0 +1,300 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "aliases": {
+        "P-all": {},
+        "{index}-q": {
+          "filter": {
+            "term": {
+              "x": "1"
+            }
+          },
+          "routing": "1"
+        }
+      },
+      "index_patterns": [
+        "P-*"
+      ],
+      "mappings": {
+        "_meta": {
+          "a": [
+            1,
+            null
+          ]
+        },
+        "properties": {
+          "x": {
+            "type": "keyword"
+          },
+          "y": {
+            "type": "long"
+          }
+        }
+      },
+      "order": 1,
+      "settings": {
+        "index": {
+          "refresh_interval": "5s"
+        },
+        "number_of_replicas": 0
+      },
+      "version": 3
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /_template/P-b",
+    {
+      "index_patterns": [
+        "zz",
+        "P-*"
+      ],
+      "mappings": {
+        "properties": {
+          "x": {
+            "type": "text"
+          }
+        }
+      },
+      "order": 2,
+      "settings": {
+        "number_of_replicas": 2
+      }
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /P-1",
+    null,
+    [
+      200,
+      {
+        "acknowledged": true,
+        "index": "P-1",
+        "shards_acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /P-1?SHOWN",
+    null,
+    [
+      200,
+      {
+        "P-1": {
+          "aliases": {
+            "P-1-q": {
+              "filter": {
+                "term": {
+                  "x": "1"
+                }
+              },
+              "index_routing": "1",
+              "search_routing": "1"
+            },
+            "P-all": {}
+          },
+          "mappings": {
+            "_meta": {
+              "a": [
+                1,
+                null
+              ]
+            },
+            "properties": {
+              "x": {
+                "type": "text"
+              },
+              "y": {
+                "type": "long"
+              }
+            }
+          },
+          "settings": {
+            "index": {
+              "number_of_replicas": "2",
+              "refresh_interval": "5s"
+            }
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "DELETE /P-1",
+    null,
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /P-1",
+    {
+      "aliases": {
+        "P-all": {
+          "is_write_index": true
+        }
+      },
+      "mappings": {
+        "properties": {
+          "y": {
+            "type": "date"
+          },
+          "z": {
+            "type": "ip"
+          }
+        }
+      },
+      "settings": {
+        "number_of_replicas": 1
+      }
+    },
+    [
+      200,
+      {
+        "acknowledged": true,
+        "index": "P-1",
+        "shards_acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /P-1?SHOWN",
+    null,
+    [
+      200,
+      {
+        "P-1": {
+          "aliases": {
+            "P-1-q": {
+              "filter": {
+                "term": {
+                  "x": "1"
+                }
+              },
+              "index_routing": "1",
+              "search_routing": "1"
+            },
+            "P-all": {
+              "is_write_index": true
+            }
+          },
+          "mappings": {
+            "_meta": {
+              "a": [
+                1,
+                null
+              ]
+            },
+            "properties": {
+              "x": {
+                "type": "text"
+              },
+              "y": {
+                "type": "date"
+              },
+              "z": {
+                "type": "ip"
+              }
+            }
+          },
+          "settings": {
+            "index": {
+              "number_of_replicas": "1",
+              "refresh_interval": "5s"
+            }
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "DELETE /P-1",
+    null,
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /P-1/_doc/1?refresh=true&filter_path=result",
+    {
+      "new": 1,
+      "x": "a"
+    },
+    [
+      201,
+      {
+        "result": "created"
+      }
+    ]
+  ],
+  [
+    "GET /P-1?SHOWN",
+    null,
+    [
+      200,
+      {
+        "P-1": {
+          "aliases": {
+            "P-1-q": {
+              "filter": {
+                "term": {
+                  "x": "1"
+                }
+              },
+              "index_routing": "1",
+              "search_routing": "1"
+            },
+            "P-all": {}
+          },
+          "mappings": {
+            "_meta": {
+              "a": [
+                1,
+                null
+              ]
+            },
+            "properties": {
+              "new": {
+                "type": "long"
+              },
+              "x": {
+                "type": "text"
+              },
+              "y": {
+                "type": "long"
+              }
+            }
+          },
+          "settings": {
+            "index": {
+              "number_of_replicas": "2",
+              "refresh_interval": "5s"
+            }
+          }
+        }
+      }
+    ]
+  ]
+]

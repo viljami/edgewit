@@ -1,0 +1,248 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "index_patterns": [
+        "P-*"
+      ],
+      "order": "5"
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_template/P-a",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "aliases": {},
+          "index_patterns": [
+            "P-*"
+          ],
+          "mappings": {},
+          "order": 5,
+          "settings": {}
+        }
+      }
+    ]
+  ],
+  [
+    "PUT /_template/P-a",
+    {
+      "index_patterns": [
+        "P-*"
+      ],
+      "order": null
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_template/P-a",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "aliases": {},
+          "index_patterns": [
+            "P-*"
+          ],
+          "mappings": {},
+          "order": 0,
+          "settings": {}
+        }
+      }
+    ]
+  ],
+  [
+    "PUT /_template/P-a",
+    {
+      "index_patterns": [
+        "P-*"
+      ],
+      "order": -3,
+      "version": -1
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_template/P-a",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "aliases": {},
+          "index_patterns": [
+            "P-*"
+          ],
+          "mappings": {},
+          "order": -3,
+          "settings": {},
+          "version": -1
+        }
+      }
+    ]
+  ],
+  [
+    "PUT /_template/P-a?order=5",
+    {
+      "index_patterns": [
+        "P-*",
+        5
+      ],
+      "order": 3
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_template/P-a",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "aliases": {},
+          "index_patterns": [
+            "P-*",
+            "5"
+          ],
+          "mappings": {},
+          "order": 3,
+          "settings": {}
+        }
+      }
+    ]
+  ],
+  [
+    "PUT /_template/P-a",
+    {
+      "template": "P-x*"
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_template/P-a",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "aliases": {},
+          "index_patterns": [
+            "P-x*"
+          ],
+          "mappings": {},
+          "order": 0,
+          "settings": {}
+        }
+      }
+    ]
+  ],
+  [
+    "PUT /_template/P-a",
+    {
+      "index_patterns": [
+        "P-y*"
+      ],
+      "template": "P-x*"
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_template/P-a",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "aliases": {},
+          "index_patterns": [
+            "P-y*"
+          ],
+          "mappings": {},
+          "order": 0,
+          "settings": {}
+        }
+      }
+    ]
+  ],
+  [
+    "PUT /_template/P-a",
+    {
+      "aliases": {
+        "P-q": {
+          "is_write_index": true,
+          "routing": "1"
+        }
+      },
+      "index_patterns": [
+        "P-*"
+      ]
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_template/P-a",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "aliases": {
+            "P-q": {
+              "index_routing": "1",
+              "search_routing": "1"
+            }
+          },
+          "index_patterns": [
+            "P-*"
+          ],
+          "mappings": {},
+          "order": 0,
+          "settings": {}
+        }
+      }
+    ]
+  ]
+]

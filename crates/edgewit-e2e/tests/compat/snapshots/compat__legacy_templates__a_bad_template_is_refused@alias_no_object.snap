@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "aliases": {
+        "P-x": 5
+      },
+      "index_patterns": [
+        "P-*"
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: No alias is specified"
+  ]
+]

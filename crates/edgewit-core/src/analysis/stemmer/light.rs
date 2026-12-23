@@ -3,7 +3,7 @@
 //!
 //! Each is a list of endings. An ending is replaced only in a word of more letters than its rule gives.
 
-use super::rules::{Rule, apply, without};
+use super::rules::{Rule, apply, is_letter, without};
 
 const GERMAN: [&[Rule]; 2] = [
     &[
@@ -202,7 +202,7 @@ pub fn french(word: &str) -> String {
         for c in &mut word {
             *c = without_french_accent(*c);
         }
-        word.dedup_by(|a, b| a == b && a.is_alphabetic());
+        word.dedup_by(|a, b| a == b && is_letter(*a));
     }
     apply(&mut word, &[(4, "ie", "")]);
     if word.len() > 4 {
@@ -211,7 +211,7 @@ pub fn french(word: &str) -> String {
         word.pop_if(|c| *c == 'e');
         if let [.., before, last] = word[..]
             && before == last
-            && last.is_alphabetic()
+            && is_letter(last)
         {
             word.pop();
         }

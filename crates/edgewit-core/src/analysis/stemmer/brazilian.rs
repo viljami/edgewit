@@ -1,5 +1,7 @@
 //! Brazilian Portuguese, after Lucene 10.6: under the Apache licence 2.0, copyright The Apache Software Foundation.
 
+use super::rules::is_letter;
+
 /// Where an ending must stand.
 #[derive(Clone, Copy)]
 enum Region {
@@ -77,10 +79,7 @@ pub fn stem(word: &str) -> String {
     if !(3..30).contains(&plain.encode_utf16().count()) {
         return word.to_owned();
     }
-    if !plain
-        .chars()
-        .all(|c| c.is_alphabetic() && c.len_utf16() == 1)
-    {
+    if !plain.chars().all(|c| is_letter(c) && c.len_utf16() == 1) {
         return plain;
     }
     let letters: Vec<char> = plain.chars().collect();

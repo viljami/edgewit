@@ -1,0 +1,16 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "index_patterns": [
+        "P#b",
+        "c,d"
+      ]
+    },
+    "400 Bad Request invalid_index_template_exception: index_template [P-a] invalid, cause [Validation Failed: 1: index_pattern [P#b] must not contain a '#';2: index_pattern [c,d] must not contain a ',';3: index_pattern [c,d] must not contain the following characters [ , \\, *, \\\\, <, |, ,, >, /, ?];]"
+  ]
+]

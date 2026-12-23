@@ -51,6 +51,7 @@ impl Engine {
         self.catalog.reload()?;
         self.templates.reload();
         self.components.reload();
+        self.legacy_templates.reload();
         self.ism.reload();
         self.rollups.reload()?;
         self.sm.reload()?;

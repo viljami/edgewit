@@ -1,0 +1,253 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "index_patterns": [
+        "P-*"
+      ],
+      "mappings": {
+        "dynamic": "strict",
+        "dynamic_date_formats": [
+          "yyyy",
+          "dd"
+        ],
+        "dynamic_templates": [
+          {
+            "t0": {
+              "mapping": {
+                "type": "keyword"
+              },
+              "match": "z*"
+            }
+          },
+          {
+            "t1": {
+              "mapping": {
+                "ignore_above": 5,
+                "type": "keyword"
+              },
+              "match": "a*",
+              "match_mapping_type": "string"
+            }
+          }
+        ],
+        "properties": {
+          "k": {
+            "ignore_above": 3,
+            "type": "keyword"
+          },
+          "o": {
+            "properties": {
+              "x": {
+                "type": "ip"
+              }
+            }
+          },
+          "y": {
+            "analyzer": "simple",
+            "type": "text"
+          }
+        }
+      },
+      "order": 1
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /_template/P-b",
+    {
+      "aliases": {
+        "P-q": {
+          "routing": "1"
+        }
+      },
+      "index_patterns": [
+        "P-*"
+      ],
+      "mappings": {
+        "dynamic": true,
+        "dynamic_date_formats": [
+          "MM",
+          "yyyy"
+        ],
+        "dynamic_templates": [
+          {
+            "t2": {
+              "mapping": {
+                "type": "long"
+              },
+              "match": "c*"
+            }
+          },
+          {
+            "t1": {
+              "mapping": {
+                "type": "keyword"
+              },
+              "match": "b*"
+            }
+          }
+        ],
+        "properties": {
+          "k": {
+            "type": "keyword"
+          },
+          "o": {
+            "properties": {
+              "z": {
+                "type": "ip"
+              }
+            }
+          }
+        }
+      },
+      "order": 2
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /P-1",
+    {
+      "aliases": {
+        "P-q": {
+          "filter": {
+            "term": {
+              "y": "1"
+            }
+          }
+        }
+      },
+      "mappings": {
+        "dynamic_templates": [
+          {
+            "t3": {
+              "mapping": {
+                "type": "long"
+              },
+              "match": "d*"
+            }
+          },
+          {
+            "t0": {
+              "mapping": {
+                "type": "long"
+              },
+              "match": "y*"
+            }
+          }
+        ]
+      }
+    },
+    [
+      200,
+      {
+        "acknowledged": true,
+        "index": "P-1",
+        "shards_acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /P-1?SHOWN",
+    null,
+    [
+      200,
+      {
+        "P-1": {
+          "aliases": {
+            "P-q": {
+              "filter": {
+                "term": {
+                  "y": "1"
+                }
+              }
+            }
+          },
+          "mappings": {
+            "dynamic": "true",
+            "dynamic_date_formats": [
+              "yyyy",
+              "dd",
+              "MM"
+            ],
+            "dynamic_templates": [
+              {
+                "t3": {
+                  "mapping": {
+                    "type": "long"
+                  },
+                  "match": "d*"
+                }
+              },
+              {
+                "t0": {
+                  "mapping": {
+                    "type": "long"
+                  },
+                  "match": "y*"
+                }
+              },
+              {
+                "t2": {
+                  "mapping": {
+                    "type": "long"
+                  },
+                  "match": "c*"
+                }
+              },
+              {
+                "t1": {
+                  "mapping": {
+                    "ignore_above": 5,
+                    "type": "keyword"
+                  },
+                  "match": "b*",
+                  "match_mapping_type": "string"
+                }
+              }
+            ],
+            "properties": {
+              "k": {
+                "ignore_above": 3,
+                "type": "keyword"
+              },
+              "o": {
+                "properties": {
+                  "x": {
+                    "type": "ip"
+                  },
+                  "z": {
+                    "type": "ip"
+                  }
+                }
+              },
+              "y": {
+                "analyzer": "simple",
+                "type": "text"
+              }
+            }
+          },
+          "settings": {
+            "index": {
+              "number_of_replicas": "1"
+            }
+          }
+        }
+      }
+    ]
+  ]
+]

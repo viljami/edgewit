@@ -1,0 +1,350 @@
+---
+source: crates/edgewit-e2e/tests/compat/binary_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "exists": {
+        "field": "stored"
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        [
+          "1",
+          1.0,
+          null
+        ],
+        [
+          "2",
+          1.0,
+          null
+        ]
+      ]
+    }
+  ],
+  [
+    {
+      "term": {
+        "stored": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "terms": {
+        "stored": [
+          "YQ=="
+        ]
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "match": {
+        "stored": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "match_phrase": {
+        "stored": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "match_phrase_prefix": {
+        "stored": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [stored] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "match_bool_prefix": {
+        "stored": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "stored"
+        ],
+        "query": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "*"
+        ],
+        "query": "YQ=="
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": []
+    }
+  ],
+  [
+    {
+      "query_string": {
+        "query": "YQ"
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": []
+    }
+  ],
+  [
+    {
+      "range": {
+        "stored": {
+          "gte": "a"
+        }
+      }
+    },
+    [
+      "query_shard_exception",
+      "failed to create query: Field [stored] of type [binary] does not support range queries"
+    ]
+  ],
+  [
+    {
+      "prefix": {
+        "stored": "Y"
+      }
+    },
+    [
+      "query_shard_exception",
+      "Can only use prefix queries on keyword and text fields - not on [stored] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "wildcard": {
+        "stored": "Y*"
+      }
+    },
+    [
+      "query_shard_exception",
+      "Can only use wildcard queries on keyword and text fields - not on [stored] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "regexp": {
+        "stored": "Y.*"
+      }
+    },
+    [
+      "query_shard_exception",
+      "Can only use regexp queries on keyword and text fields - not on [stored] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "fuzzy": {
+        "stored": "YQ"
+      }
+    },
+    [
+      "query_shard_exception",
+      "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [stored] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "fields": [
+        "stored"
+      ]
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        [
+          "1",
+          1.0,
+          {
+            "stored": [
+              "U29tZSBi"
+            ]
+          }
+        ],
+        [
+          "2",
+          1.0,
+          {
+            "stored": [
+              "+w==",
+              "YQ==",
+              "YQ=="
+            ]
+          }
+        ],
+        [
+          "3",
+          1.0,
+          null
+        ]
+      ]
+    }
+  ],
+  [
+    {
+      "fields": [
+        {
+          "field": "stored",
+          "format": "x"
+        }
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Field [stored] doesn't support formats."
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "stored"
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [stored] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        {
+          "field": "stored",
+          "format": "x"
+        }
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [stored] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ],
+  [
+    {
+      "sort": [
+        "stored"
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [stored] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ],
+  [
+    {
+      "collapse": {
+        "field": "stored"
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "unknown type for collapse field `stored`, only keywords and numbers are accepted"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "a": {
+          "value_count": {
+            "field": "stored"
+          }
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [stored] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "a": {
+          "cardinality": {
+            "field": "stored"
+          }
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [stored] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "a": {
+          "missing": {
+            "field": "stored"
+          }
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [stored] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "a": {
+          "max": {
+            "field": "stored"
+          }
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [stored] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ]
+]

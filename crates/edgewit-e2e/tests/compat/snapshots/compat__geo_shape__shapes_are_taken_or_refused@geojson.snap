@@ -1,0 +1,43 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_shape.rs
+expression: "json!({\"written\": shown, \"exists\": exists})"
+---
+{
+  "exists": "area^1 beyond^1 box^1 box_across^1 far_point^1 high^1 hole^1 line^1 more^1 point^1 several^1 still_line^1 turned^1",
+  "written": [
+    "point: 201 Created ",
+    "high: 201 Created ",
+    "far_point: 201 Created ",
+    "no_points: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- x_content_parse_exception: Failed to build [geojson] after last required field arrived <- illegal_argument_exception: the list of shapes cannot be null or empty",
+    "line: 201 Created ",
+    "short_line: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- x_content_parse_exception: Failed to build [geojson] after last required field arrived <- exception: not enough points to build a line",
+    "still_line: 201 Created ",
+    "area: 201 Created ",
+    "hole: 201 Created ",
+    "turned: 201 Created ",
+    "open: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- x_content_parse_exception: Failed to build [geojson] after last required field arrived <- illegal_argument_exception: first and last points of the linear ring must be the same (it must close itself): x[0]=0.0 x[2]=10.0 y[0]=0.0 y[2]=10.0",
+    "few: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- x_content_parse_exception: Failed to build [geojson] after last required field arrived <- illegal_argument_exception: at least 4 polygon points required",
+    "flat: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- invalid_shape_exception: Cannot determine orientation: edges adjacent to (0.0,0.0) coincide",
+    "bow: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: Unable to Tessellate shape. Possible malformed shape detected.",
+    "hole_outside: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- invalid_shape_exception: Invalid shape: Hole is not within polygon",
+    "hole_across: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: Unable to Tessellate shape. Possible malformed shape detected.",
+    "spike: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- invalid_shape_exception: Self-intersection at or near point [10.0,0.0]",
+    "beyond: 201 Created ",
+    "box: 201 Created ",
+    "box_upside: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- x_content_parse_exception: Failed to build [geojson] after last required field arrived <- illegal_argument_exception: max y cannot be less than min x",
+    "box_across: 201 Created ",
+    "box_corner: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- x_content_parse_exception: Failed to build [geojson] after last required field arrived <- parse_exception: invalid number of points [1] provided for geo_shape [ENVELOPE] when expecting an array of 2 coordinates",
+    "circle: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- unsupported_operation_exception: circle geometry is not supported",
+    "several: 201 Created ",
+    "none_of: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- x_content_parse_exception: Failed to build [geojson] after last required field arrived <- parse_exception: geometries not included",
+    "radius: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- x_content_parse_exception: Failed to build [geojson] after last required field arrived <- parse_exception: parameter radius is not supported for type point",
+    "no_type: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: Required [type]",
+    "no_kind: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- x_content_parse_exception: Failed to build [geojson] after last required field arrived <- illegal_argument_exception: No enum constant org.opensearch.geometry.ShapeType.FOO",
+    "no_places: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- x_content_parse_exception: Failed to build [geojson] after last required field arrived <- parse_exception: coordinates not included",
+    "more: 201 Created ",
+    "null: 201 Created ",
+    "number: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- parse_exception: shape must be an object consisting of type and coordinates",
+    "list: 400 Bad Request illegal_argument_exception: DocValuesField \\s\\ appears more than once in this document (only one value is allowed per field)",
+    "empty: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: Required [type]"
+  ]
+}

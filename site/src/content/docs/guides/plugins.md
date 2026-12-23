@@ -16,7 +16,7 @@ List each sidecar as `<name>=http://<host>:<port>` in `plugins.sidecars`:
 
 ```toml
 [plugins]
-sidecars = ["_alerting=http://alerting:9300"]
+sidecars = ["_anomaly_detection=http://anomalies:9300"]
 timeout_secs = 60
 ```
 
@@ -27,12 +27,12 @@ services:
   edgewit:
     image: ghcr.io/viljami/edgewit:latest
     environment:
-      EDGEWIT_PLUGINS__SIDECARS: _alerting=http://alerting:9300
-  alerting:
-    image: example/alerting-sidecar:latest   # your sidecar
+      EDGEWIT_PLUGINS__SIDECARS: _anomaly_detection=http://anomalies:9300
+  anomalies:
+    image: example/anomaly-sidecar:latest   # your sidecar
 ```
 
-Every request to `/_plugins/_alerting` or a path under it now goes to the sidecar. Other paths, including other
+Every request to `/_plugins/_anomaly_detection` or a path under it now goes to the sidecar. Other paths, including other
 `/_plugins/...` paths, stay with Edgewit.
 
 A name is `_` followed by lowercase letters, digits, `_` or `-`. The names Edgewit serves itself (`_security`,
@@ -51,9 +51,9 @@ With security on (the default), a caller needs a cluster permission for each sid
 `all_access` grants both for every sidecar. To let a role read from one sidecar only:
 
 ```yaml
-alerting_reader:
+anomaly_reader:
   cluster_permissions:
-    - "cluster:admin/edgewit/plugins/_alerting/read"
+    - "cluster:admin/edgewit/plugins/_anomaly_detection/read"
 ```
 
 A caller without the permission gets OpenSearch's 403 `security_exception`, and the sidecar never sees the request.
@@ -81,7 +81,7 @@ limit what it can read and write. When it acts for a user, it is trusted to appl
 
 | Situation | Answer |
 | --- | --- |
-| The sidecar cannot be reached | 502 `plugin_unavailable_exception`, "sidecar plugin [_alerting] is unavailable"; the cause is logged |
+| The sidecar cannot be reached | 502 `plugin_unavailable_exception`, "sidecar plugin [_anomaly_detection] is unavailable"; the cause is logged |
 | No answer started within `plugins.timeout_secs` | 504 `timeout_exception` |
 
 OpenSearch has neither answer, since its plugins run inside the node.
@@ -104,6 +104,6 @@ runtime too, but the runtime itself is compiled into Edgewit, so it would be a b
 | --- | --- | --- |
 | Runs | In its own process | Inside Edgewit, sandboxed |
 | Called | Once per request to `/_plugins/<name>` | Per document, token or bucket |
-| Good for | Alerting, notifications, anomaly detection, ML, bridges to other systems | Ingest processors, scripts, analyzers |
+| Good for | Anomaly detection, ML, bridges to other systems | Ingest processors, scripts, analyzers |
 | Language | Any | Any that compiles to WebAssembly |
 | Cost in Edgewit | A forwarding layer, already in every image | A runtime of about 2 MB or more, as a build option |

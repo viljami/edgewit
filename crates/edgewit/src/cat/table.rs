@@ -75,6 +75,7 @@ impl Column {
 pub(super) enum Cell {
     Text(String),
     Number(u64),
+    Signed(i64),
     Bytes(u64),
     Millis(u64),
 }
@@ -89,6 +90,7 @@ impl Cell {
     /// As OpenSearch compares two cells: figures by value, anything else by its text.
     fn compare(&self, other: &Self) -> Ordering {
         match (self, other) {
+            (Self::Signed(one), Self::Signed(other)) => one.cmp(other),
             (Self::Number(one), Self::Number(other))
             | (Self::Bytes(one), Self::Bytes(other))
             | (Self::Millis(one), Self::Millis(other)) => one.cmp(other),
@@ -101,6 +103,7 @@ impl Cell {
         match self {
             Self::Text(text) => text.clone(),
             Self::Number(number) => number.to_string(),
+            Self::Signed(number) => number.to_string(),
             Self::Bytes(size) => size_text(*size, bytes),
             Self::Millis(ms) => time_text(*ms, time),
         }

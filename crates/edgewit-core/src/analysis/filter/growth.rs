@@ -84,6 +84,13 @@ impl Filter {
                     ..tokens
                 }))
             }
+            // Each letter, of at least two bytes, alone and with the next.
+            Self::CjkBigram(bigrams) if bigrams.stacks() => spent(Size {
+                count: tokens.count.saturating_add(tokens.bytes),
+                bytes: tokens.bytes.saturating_mul(3),
+                longest: tokens.longest.saturating_mul(2),
+            }),
+            Self::Compound(compound) => spent(compound.most(tokens)),
             Self::Grams(grams) => spent(grams.most(tokens)),
             Self::Shingles(shingles) => spent(shingles.most(tokens)),
             Self::Captures { patterns, .. } => {

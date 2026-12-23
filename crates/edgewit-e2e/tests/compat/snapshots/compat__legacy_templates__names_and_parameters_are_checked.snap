@@ -1,0 +1,120 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P%20b",
+    {
+      "index_patterns": [
+        "P-*"
+      ]
+    },
+    "400 Bad Request invalid_index_template_exception: index_template [P b] invalid, cause [Validation Failed: 1: name must not contain a space;]"
+  ],
+  [
+    "PUT /_template/P%2Cb",
+    {
+      "index_patterns": [
+        "P-*"
+      ]
+    },
+    "400 Bad Request invalid_index_template_exception: index_template [P,b] invalid, cause [Validation Failed: 1: name must not contain a ',';]"
+  ],
+  [
+    "PUT /_template/P%23b",
+    {
+      "index_patterns": [
+        "P-*"
+      ]
+    },
+    "400 Bad Request invalid_index_template_exception: index_template [P#b] invalid, cause [Validation Failed: 1: name must not contain a '#';]"
+  ],
+  [
+    "PUT /_template/P*b",
+    {
+      "index_patterns": [
+        "P-*"
+      ]
+    },
+    "400 Bad Request invalid_index_template_exception: index_template [P*b] invalid, cause [Validation Failed: 1: name must not contain a '*';]"
+  ],
+  [
+    "PUT /_template/_P",
+    {
+      "index_patterns": [
+        "P-*"
+      ]
+    },
+    "400 Bad Request invalid_index_template_exception: index_template [_P] invalid, cause [Validation Failed: 1: name must not start with '_';]"
+  ],
+  [
+    "PUT /_template/P-B%20",
+    {
+      "index_patterns": [
+        "P-*"
+      ]
+    },
+    "400 Bad Request invalid_index_template_exception: index_template [P-B ] invalid, cause [Validation Failed: 1: name must not contain a space;2: name must be lower cased;]"
+  ],
+  [
+    "PUT /_template/P-a",
+    null,
+    "400 Bad Request parse_exception: request body is required"
+  ],
+  [
+    "PUT /_template/P-a?order=a",
+    {
+      "index_patterns": [
+        "P-*"
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Failed to parse int parameter [order] with value [a] <- number_format_exception: For input string: \\a\\"
+  ],
+  [
+    "PUT /_template/P-a?create=maybe",
+    {
+      "index_patterns": [
+        "P-*"
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Failed to parse value [maybe] as only [true] or [false] are allowed."
+  ],
+  [
+    "PUT /_template/P-a?timeout=1s",
+    {
+      "index_patterns": [
+        "P-*"
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: request [/_template/P-a] contains unrecognized parameter: [timeout]"
+  ],
+  [
+    "GET /_template/P-a?foo=1",
+    null,
+    "400 Bad Request illegal_argument_exception: request [/_template/P-a] contains unrecognized parameter: [foo]"
+  ],
+  [
+    "GET /_template?foo=1",
+    null,
+    "400 Bad Request illegal_argument_exception: request [/_template] contains unrecognized parameter: [foo]"
+  ],
+  [
+    "HEAD /_template/P-a?foo=1",
+    null,
+    [
+      400,
+      null
+    ]
+  ],
+  [
+    "DELETE /_template/P-a?timeout=1s",
+    null,
+    "400 Bad Request illegal_argument_exception: request [/_template/P-a] contains unrecognized parameter: [timeout]"
+  ],
+  [
+    "DELETE /_template/P-a",
+    null,
+    "404 Not Found index_template_missing_exception: index_template [P-a] missing"
+  ]
+]

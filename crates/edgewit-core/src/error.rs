@@ -43,7 +43,7 @@ pub struct Detail {
 
 impl IndexError {
     /// An error OpenSearch reports without an index name, such as a refused create body (T-52).
-    fn of_kind(kind: ErrorKind, reason: impl Into<String>) -> Self {
+    pub(crate) fn of_kind(kind: ErrorKind, reason: impl Into<String>) -> Self {
         Self {
             kind,
             reason: reason.into(),
@@ -77,17 +77,20 @@ impl IndexError {
     #[must_use]
     pub fn wrapped(self, prefix: &str) -> Self {
         let reason = format!("{prefix}{}", self.reason);
-        if matches!(
+        let is_plain = matches!(
             self.kind,
             ErrorKind::IllegalArgumentException | ErrorKind::NumberFormatException
-        ) {
-            return Self::mapper_parsing(reason);
+        );
+        let mut error = Self::mapper_parsing(reason);
+        if !is_plain {
+            error.kind = self.kind;
+            error.root_cause = Some(
+                self.root_cause
+                    .clone()
+                    .unwrap_or_else(|| self.reason.clone()),
+            );
         }
-        Self {
-            root_cause: Some(self.root_cause.unwrap_or(self.reason)),
-            reason,
-            ..self
-        }
+        error.with_caused_by(self)
     }
 
     #[must_use]

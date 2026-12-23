@@ -10,7 +10,7 @@ use super::{
     bm25::{Scored, f32_of},
     boolean::{align, scores},
     compile::{self, Compiled, Context},
-    query::{Query, float, object, one_of, unsupported},
+    query::{self, Query, float, object, one_of, unsupported},
 };
 use crate::{
     error::IndexError,
@@ -42,7 +42,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             "positive" => positive = one_of(&param.value)?,
             "negative" => negative = one_of(&param.value)?,
             "negative_boost" => negative_boost = float(NAME, param)?,
-            "boost" => boost = float(NAME, param)?,
+            "boost" => boost = query::boost(NAME, &param.value)?,
             "_name" => {}
             _ => return Err(unsupported(NAME, param)),
         }

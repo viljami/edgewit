@@ -1,7 +1,7 @@
 //! The objects of a `nested` field as an index of their own, in memory: one document each, with the values the
 //! mappings give it, so that any query runs on it as on a shard.
 
-use std::sync::Arc;
+use std::{borrow::Cow, sync::Arc};
 
 use serde_json::Value;
 use tantivy::{DocAddress, DocId, Searcher, TantivyDocument, schema::Value as _};
@@ -36,8 +36,8 @@ pub struct Reading<'a> {
 
 impl<'a> Reading<'a> {
     /// The fields the inner query and the order of the shown objects read, or `None` for every field.
-    fn fields(&self, mappings: &'a Mappings) -> Option<Vec<&'a str>> {
-        let mut fields = candidates::reads(&self.query.query)?;
+    fn fields(&self, mappings: &'a Mappings) -> Option<Vec<Cow<'a, str>>> {
+        let mut fields = borrowed(candidates::reads(&self.query.query)?);
         let sort = self.shown.iter().flat_map(|shown| &shown.sort);
         fields.extend(sort.map(|spec| mappings.target(&spec.field)));
         Some(fields)
@@ -174,9 +174,14 @@ pub fn of(
     fields: Option<Vec<&str>>,
     parents: &[DocAddress],
 ) -> Result<(Searcher, Objects), IndexError> {
-    let mut batch = Batch::new(ctx, path, fields, (true, false))?;
+    let mut batch = Batch::new(ctx, path, fields.map(borrowed), (true, false))?;
     batch.fill(parents, usize::MAX)?;
     batch.finish()
+}
+
+/// `fields` as [`Mappings::target`] gives them.
+fn borrowed(fields: Vec<&str>) -> Vec<Cow<'_, str>> {
+    fields.into_iter().map(Cow::from).collect()
 }
 
 /// Every document of `ctx`.
@@ -198,7 +203,7 @@ struct Batch<'a> {
     /// The `nested` fields inside the objects, whose objects are not theirs.
     deeper: Vec<String>,
     /// The fields to index, or every field.
-    fields: Option<Vec<&'a str>>,
+    fields: Option<Vec<Cow<'a, str>>>,
     objects: Vec<Object>,
     index: Memory,
     charge: Charge,
@@ -208,7 +213,7 @@ impl<'a> Batch<'a> {
     fn new(
         ctx: &'a Context<'a>,
         path: &'a str,
-        fields: Option<Vec<&'a str>>,
+        fields: Option<Vec<Cow<'a, str>>>,
         (unscored, kept): (bool, bool),
     ) -> Result<Self, IndexError> {
         let deeper = nested_in(ctx.mappings, path);
@@ -330,10 +335,10 @@ impl<'a> Batch<'a> {
         let mut named = Some(&*of.id);
         if let Some(fields) = &self.fields {
             values.retain(|(path, _)| {
-                let read = |field: &&str| *field == path || is_under(path, field);
+                let read = |field: &Cow<'_, str>| field == path || is_under(path, field);
                 fields.iter().any(read)
             });
-            named = named.filter(|_| fields.contains(&candidates::ID));
+            named = named.filter(|_| fields.iter().any(|field| field == candidates::ID));
         }
         self.index.add(named, &values)?;
         breaker::grew(2 * breaker::size_of(object) + size_of::<Object>());

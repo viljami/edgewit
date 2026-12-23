@@ -1,0 +1,294 @@
+---
+source: crates/edgewit-e2e/tests/compat/wildcard_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "docvalue_fields": [
+        "w",
+        "low",
+        "short",
+        "t.w"
+      ],
+      "sort": [
+        "w"
+      ]
+    },
+    [
+      [
+        "10",
+        [
+          "/var/log/x.log"
+        ],
+        {
+          "low": [
+            "/var/log/x.log"
+          ],
+          "t.w": [
+            "/var/log/x.log"
+          ],
+          "w": [
+            "/var/log/x.log"
+          ]
+        }
+      ],
+      [
+        "03",
+        [
+          "5"
+        ],
+        {
+          "low": [
+            "5"
+          ],
+          "short": [
+            "5"
+          ],
+          "t.w": [
+            "5"
+          ],
+          "w": [
+            "5"
+          ]
+        }
+      ],
+      [
+        "01",
+        [
+          "Quick"
+        ],
+        {
+          "low": [
+            "quick"
+          ],
+          "short": [
+            "Quick"
+          ],
+          "t.w": [
+            "Quick"
+          ],
+          "w": [
+            "Quick"
+          ]
+        }
+      ],
+      [
+        "02",
+        [
+          "a"
+        ],
+        {
+          "low": [
+            "a",
+            "b"
+          ],
+          "short": [
+            "a",
+            "b"
+          ],
+          "t.w": [
+            "a",
+            "b"
+          ],
+          "w": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      [
+        "06",
+        [
+          "a*b"
+        ],
+        {
+          "low": [
+            "a*b"
+          ],
+          "short": [
+            "a*b"
+          ],
+          "t.w": [
+            "a*b"
+          ],
+          "w": [
+            "a*b"
+          ]
+        }
+      ],
+      [
+        "07",
+        [
+          "a\\b"
+        ],
+        {
+          "low": [
+            "a\\b"
+          ],
+          "short": [
+            "a\\b"
+          ],
+          "t.w": [
+            "a\\b"
+          ],
+          "w": [
+            "a\\b"
+          ]
+        }
+      ],
+      [
+        "08",
+        [
+          "ab"
+        ],
+        {
+          "low": [
+            "ab"
+          ],
+          "short": [
+            "ab"
+          ],
+          "t.w": [
+            "ab"
+          ],
+          "w": [
+            "ab"
+          ]
+        }
+      ],
+      [
+        "09",
+        [
+          "abc"
+        ],
+        {
+          "low": [
+            "abc"
+          ],
+          "short": [
+            "abc"
+          ],
+          "t.w": [
+            "abc"
+          ],
+          "w": [
+            "abc"
+          ]
+        }
+      ],
+      [
+        "00",
+        [
+          "quick brown fox"
+        ],
+        {
+          "low": [
+            "quick brown fox"
+          ],
+          "t.w": [
+            "quick brown fox"
+          ],
+          "w": [
+            "quick brown fox"
+          ]
+        }
+      ],
+      [
+        "04",
+        [
+          "true"
+        ],
+        {
+          "low": [
+            "true"
+          ],
+          "short": [
+            "true"
+          ],
+          "t.w": [
+            "true"
+          ],
+          "w": [
+            "true"
+          ]
+        }
+      ]
+    ],
+    null,
+    null
+  ],
+  [
+    {
+      "sort": [
+        "bare"
+      ]
+    },
+    [],
+    null,
+    "Can't load fielddata on [bare] because fielddata is unsupported on fields of type [wildcard]. Use doc values instead."
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "bare"
+      ]
+    },
+    [],
+    null,
+    "Can't load fielddata on [bare] because fielddata is unsupported on fields of type [wildcard]. Use doc values instead."
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "value_count": {
+            "field": "w"
+          }
+        }
+      },
+      "size": 0
+    },
+    [],
+    {
+      "x": {
+        "value": 12
+      }
+    },
+    null
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "missing": {
+            "field": "short"
+          }
+        }
+      },
+      "size": 0
+    },
+    [],
+    {
+      "x": {
+        "doc_count": 3
+      }
+    },
+    null
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "terms": {
+            "field": "bare"
+          }
+        }
+      },
+      "size": 0
+    },
+    [],
+    null,
+    "Can't load fielddata on [bare] because fielddata is unsupported on fields of type [wildcard]. Use doc values instead."
+  ]
+]

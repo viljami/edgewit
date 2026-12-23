@@ -203,3 +203,11 @@ fn other_script_bodies_are_refused(#[case] body: serde_json::Value) {
     let err = script(&body).unwrap_err();
     assert!(err.reason.contains("is not supported by Edgewit"));
 }
+
+#[test]
+fn a_script_without_a_body_is_painless() {
+    let script = Script::painless("params.a / 2 > 1").expect("a script");
+    let vars = vec![("a".to_owned(), Val::Num(3.0))];
+    assert_eq!(script.run(vars, &[]), Ok(Val::Bool(true)));
+    assert_eq!(Script::painless("new Date()"), None);
+}

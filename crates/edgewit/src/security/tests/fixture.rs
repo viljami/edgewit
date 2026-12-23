@@ -93,11 +93,13 @@ pub fn fixture_with_tokens(
     let authc = authc::read(config_dir.path(), &|_| None).expect("sign-in domains");
     let mut layer = Layer::new(security, Arc::clone(&engine), store, &settings)
         .with_authc(authc)
+        .expect("identity providers")
         .with_tokens(tokens);
     if let Some(auditor) = audit(audit_config) {
         layer = layer.with_auditor(auditor);
     }
     let protected = protect(crate::app(engine), Arc::new(layer));
+    let protected = crate::indexed_shapes::layer(protected);
     let server = TestServer::new(crate::wildcards::layer(
         protected.layer(middleware::map_request(connected)),
     ));

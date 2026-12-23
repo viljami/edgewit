@@ -1,0 +1,76 @@
+---
+title: 'It watches so you do not have to'
+description: 'Alerting comes to Edgewit: monitors search on a schedule and send messages to Slack, Teams, a webhook or email, with the API of OpenSearch.'
+date: 2026-12-23T21:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A freezer that warms up at night leaves a perfect record of it. Nobody reads the record until the morning.'
+---
+
+A freezer that warms up at night leaves a perfect record of it. Nobody reads the record until the morning.
+
+Edgewit vNEXT reads it for you. A *monitor* searches on a schedule. When what it finds is bad enough, it opens an *alert* and
+sends a message, and when the trouble is over, it closes the alert.
+
+## One message for all warm freezers
+
+```json
+{
+  "name": "Warm freezers",
+  "monitor_type": "bucket_level_monitor",
+  "enabled": true,
+  "schedule": {"period": {"interval": 1, "unit": "MINUTES"}},
+  "inputs": [{"search": {"indices": ["sensors"], "query": {
+    "size": 0,
+    "query": {"range": {"@timestamp": {"gte": "{{period_end}}||-10m", "lte": "{{period_end}}", "format": "epoch_millis"}}},
+    "aggs": {"freezers": {
+      "composite": {"sources": [{"freezer": {"terms": {"field": "freezer"}}}]},
+      "aggs": {"coldest": {"min": {"field": "celsius"}}}
+    }}
+  }}}],
+  "triggers": [{"bucket_level_trigger": {
+    "name": "above -15 for ten minutes",
+    "severity": "1",
+    "condition": {
+      "buckets_path": {"coldest": "coldest"},
+      "parent_bucket_path": "freezers",
+      "script": {"source": "params.coldest > -15"}
+    },
+    "actions": [{
+      "name": "tell",
+      "destination_id": "ops-slack",
+      "message_template": {"source": "Warm: {{#ctx.newAlerts}}{{bucket_keys}} {{/ctx.newAlerts}}"},
+      "action_execution_policy": {"action_execution_scope": {"per_execution": {}}}
+    }]
+  }}]
+}
+```
+
+The lowest temperature of ten minutes is above -15 °C, so a door that was open for a moment wakes nobody. Each freezer has
+its own alert. Somebody acknowledges the alert of the one they are walking to, and the others can still call.
+
+## Where the message goes
+
+`ops-slack` is a notification channel: Slack, Microsoft Teams, Amazon Chime, any webhook, or email through your own mail
+server. One request tests it, so you find the typing error in the address today and not on the night it matters.
+
+A node connects where a channel says, so you can name the hosts and networks that are off limits. The addresses where clouds
+hand out their machines' credentials always are.
+
+## Refused today, not silent tomorrow
+
+OpenSearch writes conditions in Painless, a whole programming language. Edgewit runs the part that conditions use:
+comparisons, arithmetic, variables, `if`. A script that needs more is refused when you save the monitor. The other choice
+was to accept it and fail at each run, and a watcher that fails quietly is worse than none.
+
+A monitor sees what its author sees. It searches with the roles of the user who last wrote it, so hidden fields and
+documents stay hidden, and a role you take away tonight is gone from the next run.
+
+## Bring your own
+
+The API, the alert states and the names of the alert indices are OpenSearch's, taken from OpenSearch 3.10.1 request by
+request. Query, bucket and cluster metrics monitors can be copied. Document-level and composite monitors are refused with
+a message that says so.
+
+The [alerting guide](../../guides/alerting/) starts with a monitor you can paste, and the
+[notifications guide](../../guides/notifications/) with a channel.

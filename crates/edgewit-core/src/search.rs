@@ -46,6 +46,7 @@ pub mod query_string;
 mod render_hit;
 pub mod request;
 pub mod rescore;
+pub mod shape_query;
 pub mod simple_query_string;
 pub mod slice;
 pub mod sloppy;

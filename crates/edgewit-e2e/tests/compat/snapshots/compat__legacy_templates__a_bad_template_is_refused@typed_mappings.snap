@@ -1,0 +1,20 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "index_patterns": [
+        "P-*"
+      ],
+      "mappings": {
+        "_doc": {
+          "properties": {}
+        }
+      }
+    },
+    "400 Bad Request illegal_argument_exception: The mapping definition cannot be nested under a type"
+  ]
+]

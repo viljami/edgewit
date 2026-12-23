@@ -39,17 +39,7 @@ pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
             "Validation Failed: 1: name must be lower cased;".into(),
         ));
     }
-    let mut template = IndexTemplate {
-        index_patterns: Vec::new(),
-        settings: None,
-        mappings: None,
-        aliases: None,
-        priority: None,
-        version: None,
-        meta: None,
-        composed_of: Vec::new(),
-        data_stream: None,
-    };
+    let mut template = IndexTemplate::default();
     for field in node.fields().unwrap_or_default() {
         let value = field.value.to_value();
         match field.name.as_str() {
@@ -162,7 +152,7 @@ pub(super) fn check_analyzers(composed: &IndexTemplate) -> Result<(), IndexError
 
 /// The create body that `template` alone makes.
 pub(super) fn own_body(template: &IndexTemplate) -> Vec<u8> {
-    serde_json::to_vec(&create_body(template, &Map::new())).unwrap_or_default()
+    serde_json::to_vec(&create_body(template, &Map::new(), over)).unwrap_or_default()
 }
 
 /// Settings as flat `index.`-prefixed keys with string values, as OpenSearch normalizes them.
@@ -222,7 +212,7 @@ pub fn nest(settings: &BTreeMap<String, Value>) -> Value {
 }
 
 /// The create body for a new index: `template`'s settings, mappings and aliases under `body`'s own, which win.
-fn create_body(template: &IndexTemplate, body: &Map<String, Value>) -> Value {
+fn create_body(template: &IndexTemplate, body: &Map<String, Value>, over: Over) -> Value {
     let mut settings: BTreeMap<String, Value> = template.settings.clone().unwrap_or_default();
     if let Some(own) = body.get("settings") {
         settings.extend(flatten(own));
@@ -235,10 +225,8 @@ fn create_body(template: &IndexTemplate, body: &Map<String, Value>) -> Value {
         );
     }
     if let Some(mappings) = &template.mappings {
-        let mut mappings = mappings.clone();
-        if let Some(own) = body.get("mappings") {
-            deep_merge(&mut mappings, own);
-        }
+        let own = body.get("mappings");
+        let mappings = own.map_or_else(|| mappings.clone(), |own| over(mappings, own));
         merged.insert("mappings".into(), mappings);
     }
     if let Some(aliases) = &template.aliases {
@@ -249,6 +237,16 @@ fn create_body(template: &IndexTemplate, body: &Map<String, Value>) -> Value {
         merged.insert("aliases".into(), Value::Object(aliases));
     }
     Value::Object(merged)
+}
+
+/// How the mappings of a create body go over those of a template.
+type Over = fn(&Value, &Value) -> Value;
+
+/// Those of a composable template.
+fn over(under: &Value, own: &Value) -> Value {
+    let mut out = under.clone();
+    deep_merge(&mut out, own);
+    out
 }
 
 /// `over` merged into `base`: objects key by key, `dynamic_templates` by name, anything else replaced.
@@ -296,6 +294,11 @@ fn merge_named(base: &mut Vec<Value>, over: &[Value]) {
 /// returned as it is, so the create body's own error reports it.
 #[must_use]
 pub fn merge(template: &IndexTemplate, body: &[u8]) -> Vec<u8> {
+    merge_with(template, body, over)
+}
+
+/// [`merge`], with mappings joined as `over` does.
+pub(super) fn merge_with(template: &IndexTemplate, body: &[u8], over: Over) -> Vec<u8> {
     let own = if body.iter().all(u8::is_ascii_whitespace) {
         Map::new()
     } else {
@@ -304,5 +307,5 @@ pub fn merge(template: &IndexTemplate, body: &[u8]) -> Vec<u8> {
             _ => return body.to_vec(),
         }
     };
-    serde_json::to_vec(&create_body(template, &own)).unwrap_or_else(|_| body.to_vec())
+    serde_json::to_vec(&create_body(template, &own, over)).unwrap_or_else(|_| body.to_vec())
 }

@@ -36,6 +36,7 @@ pub const FILES: &[&str] = &[
     "catalog.json",
     "templates.json",
     edgewit_core::template::COMPONENT_FILE,
+    edgewit_core::template::legacy::FILE,
     "cluster_settings.json",
     "ism.json",
     "rollups.json",
@@ -46,6 +47,8 @@ pub const FILES: &[&str] = &[
     crate::ccr::store::FILE,
     crate::ccr::rules::FILE,
     crate::forward::store::FILE,
+    crate::notifications::store::FILE,
+    crate::alerting::store::FILE,
 ];
 
 /// The metadata files and the stored security files.

@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use super::{
     ENGLISH_STOP_WORDS, Filter, Lowercase,
+    cjk::Bigrams,
+    compound::Compound,
     grams::Grams,
     normalization::Normalization,
     parts::Parts,
@@ -23,21 +25,15 @@ use crate::{
 };
 
 /// OpenSearch's token filters that Edgewit does not have.
-const OPENSEARCH_ONLY: [&str; 15] = [
+const OPENSEARCH_ONLY: [&str; 9] = [
     "concatenate_graph",
     "condition",
     "delimited_payload",
     "delimited_term_freq",
-    "dictionary_decompounder",
-    "dutch_stem",
-    "french_stem",
-    "german_stem",
     "hunspell",
     "hyphenation_decompounder",
-    "kstem",
     "min_hash",
     "predicate_token_filter",
-    "russian_stem",
     "type_as_payload",
 ];
 
@@ -146,10 +142,8 @@ impl Filter {
             "elision" => Self::Elision(articles(params)?),
             "apostrophe" => Self::Apostrophe,
             "cjk_width" => Self::CjkWidth,
-            "cjk_bigram" => {
-                params.refuse(&["ignored_scripts", "output_unigrams"])?;
-                Self::CjkBigram
-            }
+            "cjk_bigram" => Self::CjkBigram(Bigrams::define(params)?),
+            "dictionary_decompounder" => Self::Compound(Compound::define(name, params)?),
             "ngram" | "nGram" => Self::Grams(Grams::define(params, Some(differences.ngrams()))?),
             "edge_ngram" => Self::Grams(Grams::define(params, None)?),
             // OpenSearch's words, though it is a filter.
@@ -187,6 +181,11 @@ impl Filter {
             "brazilian_stem" => Self::Stem(Stemmer::Brazilian),
             "czech_stem" => Self::Stem(Stemmer::Czech),
             "persian_stem" => Self::Stem(Stemmer::Persian),
+            "kstem" => Self::Stem(Stemmer::Krovetz),
+            "russian_stem" => Self::Stem(named::of_snowball("russian")?),
+            "dutch_stem" => with_exclusion(named::of_snowball("dutch")?, params)?,
+            "french_stem" => with_exclusion(named::of_snowball("french")?, params)?,
+            "german_stem" => with_exclusion(Stemmer::Caumanns, params)?,
             _ if OPENSEARCH_ONLY.contains(&kind) => {
                 return Err(not_supported(
                     &format!("filter [{kind}]"),
@@ -416,6 +415,17 @@ fn overrides(params: &Params) -> Result<BTreeMap<String, String>, Refusal> {
         }
     }
     Ok(stems)
+}
+
+/// `stemmer`, which leaves the words of `stem_exclusion` as they are.
+fn with_exclusion(stemmer: Stemmer, params: &Params) -> Result<Filter, Refusal> {
+    params.refuse(&["stem_exclusion_path"])?;
+    let mut kept = params.list("stem_exclusion").unwrap_or_default();
+    kept.retain(|word| word != "_none_");
+    Ok(Filter::StemOthers {
+        stemmer,
+        kept: Words::new(kept, false),
+    })
 }
 
 fn stemmer(params: &Params) -> Result<Filter, Refusal> {

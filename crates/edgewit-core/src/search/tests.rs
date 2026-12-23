@@ -9,7 +9,10 @@ mod annotated;
 mod decimals;
 mod nanos;
 mod narrowing;
+mod new_types;
+mod shapes;
 mod sorting;
+mod stop_words;
 mod stopping;
 mod unsigned;
 

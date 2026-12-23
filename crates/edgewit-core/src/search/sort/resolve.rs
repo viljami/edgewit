@@ -28,7 +28,7 @@ impl On<'_> {
         let (kind, dates) = self.kind(spec)?;
         Ok(SortField {
             spec: SortSpec {
-                field: self.mappings.target(&spec.field).to_owned(),
+                field: self.mappings.target(&spec.field).into_owned(),
                 ..spec.clone()
             },
             missing: missing(spec, kind)?,
@@ -61,9 +61,14 @@ impl On<'_> {
         let kind = kind_of(field);
         self.check(spec, field.name(), kind)?;
         let kind = kind.ok_or_else(|| {
-            IndexError::illegal_argument(
-                "can't sort on geo_point field without using specific sorting feature, like geo_distance",
-            )
+            IndexError::illegal_argument(if let FieldType::Binary(_) = field {
+                "can't sort on binary field".to_owned()
+            } else {
+                format!(
+                    "can't sort on {} field without using specific sorting feature, like geo_distance",
+                    field.name()
+                )
+            })
         })?;
         let stored = Unit::of(field);
         let wanted = match spec.numeric_type {
@@ -150,9 +155,12 @@ fn kind_of(field: &FieldType) -> Option<SortKind> {
         FieldType::Double | FieldType::ScaledFloat(_) => SortKind::Double,
         FieldType::Float | FieldType::HalfFloat => SortKind::Float,
         FieldType::GeoPoint
+        | FieldType::GeoShape(_)
         | FieldType::Text(_)
         | FieldType::Object(_)
         | FieldType::Completion(_)
+        | FieldType::Binary(_)
+        | FieldType::FlatObject
         | FieldType::Alias(_) => {
             return None;
         }

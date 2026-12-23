@@ -134,7 +134,7 @@ matched words of each hit's `_source` (`highlight::terms` finds what the query l
 `highlight::phrase` the words that stand together as a phrase, `highlight::marker` cuts the fragments); `search::{simple_query_string, phrase_prefix,
 constant_score}` parse the queries Dashboards sends; `aggs::zone` gives `date_histogram` its `time_zone`
 and `aggs::meta` shows each aggregation's `meta`. `crates/edgewit` adds `filter_path` (a layer over every route),
-`resolve` (`_resolve/index`), `cat::{templates, plugins}`, `GET /_mapping`, `GET /_aliases`, `GET /_template`, and
+`resolve` (`_resolve/index`), `cat::{templates, plugins}`, `GET /_mapping`, `GET /_aliases`, and
 the `_search` URL options in `search::options`.
 
 ## Index definitions (M7, ADR 0010)

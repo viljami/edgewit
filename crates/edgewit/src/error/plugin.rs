@@ -1,0 +1,54 @@
+//! The errors of plugins: refusals of those whose logic lives in a crate of its own, and sidecars that do not answer.
+
+use axum::http::StatusCode;
+use edgewit_notifications::Refusal;
+
+use super::{Detail, OpenSearchError};
+
+impl OpenSearchError {
+    /// A 502 for a sidecar plugin that did not answer (ADR 0051). OpenSearch has no such answer: its plugins run inside
+    /// the node.
+    #[must_use]
+    pub fn plugin_unavailable(reason: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::BAD_GATEWAY,
+            kind: "plugin_unavailable_exception",
+            reason: reason.into(),
+            index: None,
+            index_uuid: None,
+            resource_type: None,
+            shard: false,
+            detail: None,
+        }
+    }
+}
+
+impl From<Refusal> for OpenSearchError {
+    fn from(refusal: Refusal) -> Self {
+        Self {
+            status: StatusCode::from_u16(refusal.status)
+                .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            kind: refusal.kind,
+            ..Self::illegal_argument(refusal.reason)
+        }
+    }
+}
+
+impl From<edgewit_alerting::Refusal> for OpenSearchError {
+    fn from(refusal: edgewit_alerting::Refusal) -> Self {
+        let cause = Self {
+            kind: "exception",
+            ..Self::illegal_argument(format!("{}: {}", refusal.cause, refusal.reason))
+        };
+        Self {
+            status: StatusCode::from_u16(refusal.status)
+                .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            kind: "alerting_exception",
+            detail: Some(Box::new(Detail {
+                caused_by: Some(cause),
+                ..Detail::default()
+            })),
+            ..Self::illegal_argument(refusal.reason)
+        }
+    }
+}

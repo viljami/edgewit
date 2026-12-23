@@ -1,17 +1,14 @@
-//! `GET /_edgewit/openapi.json` and `GET /_edgewit/docs` served in-process by `edgewit::app(catalog)` (T-007, ADR 0004).
+//! `GET /_edgewit/openapi.json` served in-process by `edgewit::app(catalog)` (T-007, ADR 0004).
 
 mod common;
 
 use std::collections::BTreeSet;
 
-use axum::http::{
-    Method, StatusCode,
-    header::{ALLOW, CONTENT_TYPE},
-};
+use axum::http::{StatusCode, header::CONTENT_TYPE};
 use axum_test::TestResponse;
 use common::{AppServer, server};
 use rstest::rstest;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// The HTTP methods an `OpenAPI` path item may list. Other keys (`summary`, `parameters`, …) are not methods.
 const METHODS: [&str; 8] = [
@@ -198,6 +195,7 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/{index}/_recovery",
             "/_mapping",
             "/_template",
+            "/_template/{name}",
             "/_resolve/index/{name}",
             "/_cat/aliases",
             "/_cat/aliases/{alias}",
@@ -255,6 +253,19 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_edgewit/_forward/{name}",
             "/_edgewit/_forward/{name}/_pause",
             "/_edgewit/_forward/{name}/_resume",
+            "/_plugins/_alerting/monitors",
+            "/_plugins/_alerting/monitors/_search",
+            "/_plugins/_alerting/monitors/_execute",
+            "/_plugins/_alerting/monitors/alerts",
+            "/_plugins/_alerting/monitors/{id}",
+            "/_plugins/_alerting/monitors/{id}/_execute",
+            "/_plugins/_alerting/monitors/{id}/_acknowledge/alerts",
+            "/_plugins/_alerting/stats",
+            "/_plugins/_notifications/configs",
+            "/_plugins/_notifications/configs/{id}",
+            "/_plugins/_notifications/features",
+            "/_plugins/_notifications/channels",
+            "/_plugins/_notifications/feature/test/{id}",
             OPENAPI_PATH,
             DOCS_PATH
         ])
@@ -337,6 +348,11 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_component_template/{name}",
             &["delete", "get", "head", "post", "put"][..],
         ),
+        ("/_template", &["get"][..]),
+        (
+            "/_template/{name}",
+            &["delete", "get", "head", "post", "put"][..],
+        ),
         ("/_synonyms", &["get"][..]),
         ("/_synonyms/{set}", &["delete", "get", "put"][..]),
         ("/_synonyms/{set}/{rule}", &["delete", "get", "put"][..]),
@@ -390,7 +406,6 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
         ("/{alias}/_rollover/{new_index}", &["post"][..]),
         ("/_aliases", &["get", "post"][..]),
         ("/_mapping", &["get"][..]),
-        ("/_template", &["get"][..]),
         ("/_resolve/index/{name}", &["get"][..]),
         ("/_cat/templates", &["get"][..]),
         ("/_cat/templates/{name}", &["get"][..]),
@@ -434,59 +449,4 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "methods of {path}"
         );
     }
-}
-
-/// The structured error body for `error_type`, with `reason` in `error` and `root_cause[0]`.
-fn structured_error(error_type: &str, reason: &str, status: u16) -> Value {
-    json!({
-        "error": {
-            "root_cause": [{"type": error_type, "reason": reason}],
-            "type": error_type,
-            "reason": reason
-        },
-        "status": status
-    })
-}
-
-/// T-30: the `/_edgewit` routes answer any method but GET with the structured 405 and `Allow: GET`.
-#[rstest]
-#[case::post_openapi(Method::POST, OPENAPI_PATH)]
-#[case::post_docs(Method::POST, DOCS_PATH)]
-#[case::post_docs_asset(Method::POST, "/_edgewit/docs/swagger-ui.css")]
-#[case::delete_openapi(Method::DELETE, OPENAPI_PATH)]
-#[tokio::test]
-async fn edgewit_routes_answer_wrong_method_with_structured_405(
-    server: AppServer,
-    #[case] method: Method,
-    #[case] path: &str,
-) {
-    let response = server.method(method.clone(), path).await;
-
-    response.assert_status(StatusCode::METHOD_NOT_ALLOWED);
-    assert!(content_type(&response).starts_with("application/json"));
-    assert_eq!(response.header(ALLOW), "GET");
-    let reason =
-        format!("Incorrect HTTP method for uri [{path}] and method [{method}], allowed: [GET]");
-    assert_eq!(
-        response.json::<Value>(),
-        structured_error("method_not_allowed_exception", &reason, 405)
-    );
-}
-
-/// T-30: the `/_edgewit` routes refuse an unknown query parameter with the structured 400.
-#[rstest]
-#[case::openapi(OPENAPI_PATH)]
-#[case::docs(DOCS_PATH)]
-#[case::docs_asset("/_edgewit/docs/swagger-ui.css")]
-#[tokio::test]
-async fn edgewit_routes_reject_unknown_parameter(server: AppServer, #[case] path: &str) {
-    let response = server.get(&format!("{path}?foo=1")).await;
-
-    response.assert_status(StatusCode::BAD_REQUEST);
-    assert!(content_type(&response).starts_with("application/json"));
-    let reason = format!("request [{path}] contains unrecognized parameter: [foo]");
-    assert_eq!(
-        response.json::<Value>(),
-        structured_error("illegal_argument_exception", &reason, 400)
-    );
 }

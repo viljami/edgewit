@@ -45,7 +45,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             ("boost_mode", _) => scored.boost_mode = BoostMode::parse(&word(param))?,
             ("max_boost", _) => scored.max_boost = float(NAME, param)?,
             ("min_score", _) => scored.min_score = Some(float(NAME, param)?),
-            ("boost", _) => scored.boost = float(NAME, param)?,
+            ("boost", _) => scored.boost = query::boost(NAME, &param.value)?,
             ("_name", _) => {}
             _ => read.weight(param)?,
         }

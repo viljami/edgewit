@@ -25,6 +25,8 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::put_alias(Method::PUT, "/logs/_alias/all", Kind::Metadata)]
 #[case::aliases(Method::POST, "/_aliases", Kind::Metadata)]
 #[case::template(Method::PUT, "/_index_template/t", Kind::Metadata)]
+#[case::legacy_template(Method::DELETE, "/_template/t", Kind::Metadata)]
+#[case::get_legacy_template(Method::GET, "/_template/t", Kind::Local)]
 #[case::cluster_settings(Method::PUT, "/_cluster/settings", Kind::Metadata)]
 #[case::rollover(Method::POST, "/logs/_rollover", Kind::Metadata)]
 #[case::get_index(Method::GET, "/logs", Kind::Local)]

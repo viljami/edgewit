@@ -1,7 +1,7 @@
 //! The configured targets (ADR 0129) and the requests to them: over HTTP or HTTPS, with Basic authentication, no
 //! redirect followed.
 
-use std::{collections::BTreeMap, path::PathBuf, time::Duration};
+use std::{collections::BTreeMap, time::Duration};
 
 use axum::{
     body::Bytes,
@@ -16,20 +16,13 @@ use super::{
     store::Failure,
 };
 use crate::{
-    config::{audit::Secret, forward::Forward},
+    config::forward::Forward,
+    secret_file::password::Password,
     security::audit::sink::tls::{self, Verify},
 };
 
 /// How long a target has to answer a `_bulk`.
 const TIMEOUT: Duration = Duration::from_secs(60);
-
-/// Where a target's password comes from.
-#[derive(Debug)]
-enum Password {
-    Value(Secret),
-    /// Read for every request, so a changed one is used at once.
-    File(PathBuf),
-}
 
 /// One target and the client that reaches it.
 #[derive(Debug)]
@@ -70,17 +63,11 @@ impl Targets {
                     "forward.targets.{name}: the password is sent unencrypted; use an https:// url"
                 );
             }
-            let password = match (&target.password, &target.password_file) {
-                (Some(password), _) => Some(Password::Value(password.clone())),
-                (None, Some(file)) => {
-                    let key = format!("forward.targets.{name}.password_file");
-                    if let Some(warning) = crate::secret_file::exposure_warning(file, &key) {
-                        tracing::warn!("{warning}");
-                    }
-                    Some(Password::File(file.clone()))
-                }
-                (None, None) => None,
-            };
+            let password = Password::of(
+                target.password.as_ref(),
+                target.password_file.as_deref(),
+                &format!("forward.targets.{name}.password_file"),
+            );
             let target = Target {
                 client: Client::with_tls(None, tls),
                 address,
@@ -141,12 +128,7 @@ impl Target {
             return Ok(None);
         };
         let unusable = |reason: String| retry("password_exception", reason);
-        let password = match password {
-            Password::Value(secret) => secret.0.clone(),
-            Password::File(file) => std::fs::read_to_string(file)
-                .map(|text| text.trim_end_matches(['\r', '\n']).to_owned())
-                .map_err(|err| unusable(format!("cannot read password_file: {err}")))?,
-        };
+        let password = password.read().map_err(unusable)?;
         basic(user, &password)
             .map(Some)
             .ok_or_else(|| unusable("the password cannot be sent".to_owned()))

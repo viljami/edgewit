@@ -1,0 +1,36 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_shape.rs
+expression: "json!({\"written\": shown, \"exists\": exists})"
+---
+{
+  "exists": "area^1 areas^1 behind^1 box^1 far^1 high^1 line^1 lines^1 nothing^1 point^1 points^1 several^1 small^1",
+  "written": [
+    "point: 201 Created ",
+    "small: 201 Created ",
+    "high: 201 Created ",
+    "nothing: 201 Created ",
+    "one: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- parse_exception: expected number but found: ')'",
+    "bare: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- parse_exception: expected EMPTY or ( but found: 1",
+    "unknown: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: Unknown geometry type: foo",
+    "behind: 201 Created ",
+    "words: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- parse_exception: invalid number found: a",
+    "cut: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- parse_exception: expected word but found: END-OF-STREAM",
+    "line: 201 Created ",
+    "short: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: at least two points in the line is required",
+    "area: 201 Created ",
+    "open: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: first and last points of the linear ring must be the same (it must close itself): x[0]=0.0 x[2]=10.0 y[0]=0.0 y[2]=10.0",
+    "ring: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: Unknown geometry type: linearring",
+    "points: 201 Created ",
+    "points_each: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- parse_exception: expected number but found: '('",
+    "lines: 201 Created ",
+    "areas: 201 Created ",
+    "box: 201 Created ",
+    "envelope: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: Unknown geometry type: envelope",
+    "several: 201 Created ",
+    "circle: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- unsupported_operation_exception: circle geometry is not supported",
+    "comma: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- parse_exception: expected number but found: ','",
+    "far: 201 Created ",
+    "not_wkt: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: Unknown geometry type: 1",
+    "empty_text: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- parse_exception: expected word but found: END-OF-STREAM"
+  ]
+}

@@ -35,7 +35,7 @@ const SEQ_NO: &str = "_seq_no";
 pub const FIELDS: &str = "_fields";
 
 pub use segments::CommitPoint;
-pub use text::{NORMS, SHARED, TEXT};
+pub use text::{NORMS, SHARED, SIDES, TEXT};
 pub use view::View;
 
 /// The schema's fields that searches read.

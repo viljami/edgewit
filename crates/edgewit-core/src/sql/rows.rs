@@ -52,7 +52,7 @@ impl Column {
     pub fn of_field(name: String, mappings: &Mappings) -> Option<Self> {
         let kind = fields::lookup(mappings, &name)?.clone();
         Some(Self {
-            path: mappings.target(&name).to_owned(),
+            path: mappings.target(&name).into_owned(),
             ..Self::plain(name, kind)
         })
     }
@@ -91,7 +91,7 @@ pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<Column>, SqlE
                     Ok(Column {
                         name: column.item.name().to_owned(),
                         alias: column.alias.clone(),
-                        path: mappings.target(column.item.name()).to_owned(),
+                        path: mappings.target(column.item.name()).into_owned(),
                         kind: kind_of(&column.item, mappings)?,
                         computed: computed(&column.item, mappings),
                     })
@@ -246,12 +246,16 @@ pub fn cell(kind: &FieldType, value: &Value) -> Value {
             Value::Null,
             |point| json!({"lat": point.lat, "lon": point.lon}),
         ),
-        FieldType::Keyword | FieldType::Text(_) | FieldType::Ip => match value {
-            Value::String(_) | Value::Null | Value::Object(_) => value.clone(),
-            other => other.to_string().into(),
-        },
+        FieldType::Keyword | FieldType::Text(_) | FieldType::Ip | FieldType::Binary(_) => {
+            match value {
+                Value::String(_) | Value::Null | Value::Object(_) => value.clone(),
+                other => other.to_string().into(),
+            }
+        }
         FieldType::Boolean
         | FieldType::Object(_)
+        | FieldType::FlatObject
+        | FieldType::GeoShape(_)
         | FieldType::Completion(_)
         | FieldType::Alias(_) => value.clone(),
     }

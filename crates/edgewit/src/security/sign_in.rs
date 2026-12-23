@@ -14,41 +14,62 @@ use axum::{
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use edgewit_security::{
-    Subject, apitoken,
-    authc::{Authc, Method},
+    Security, Subject, apitoken,
+    authc::{Authc, Domain, Jwt, Method},
+    jwt::{self, Token},
     lockout::Lockout,
+    user::User,
 };
 
-use super::{Layer, audit};
+use super::{Layer, audit, directory::Away, saml::Exchange};
 
-/// The challenges OpenSearch's security plugin sends with a 401.
-const BASIC: &str = r#"Basic realm="OpenSearch Security""#;
-const BEARER: &str = r#"Bearer realm="OpenSearch Security""#;
+/// What OpenSearch's security plugin asks for with a 401.
+enum Challenge {
+    Basic,
+    Bearer,
+    /// To sign in at a SAML identity provider: the whole header.
+    Saml(String),
+}
+
+/// What credentials are good for.
+pub enum SignedIn {
+    /// The request runs as this user.
+    Subject(Arc<Subject>),
+    /// The request asked for this token, by which the user signs in from now on.
+    Token(String),
+}
 
 /// Where a request may carry credentials: its headers and URL query as they came.
 pub struct Credentials {
     headers: HeaderMap,
     query: Option<String>,
+    /// The answer of a SAML identity provider, to exchange for a token.
+    exchange: Option<Exchange>,
     /// Whether it carries any.
     any: bool,
 }
 
 /// Why a request is not signed in, and what the 401 asks the client for.
 pub struct Refusal {
-    challenge: Option<&'static str>,
-    /// Whether it carries a JSON Web Token. Nobody can guess a signature, so such a request does not count as a failed
+    challenge: Option<Challenge>,
+    /// Whether it carries a JSON Web Token, or a SAML answer. Nobody can guess a signature, so such a request does not count as a failed
     /// login: the tokens of many users may expire behind the one address of Dashboards.
     is_token: bool,
+    /// Whether a directory that may know the user did not answer. The password may be right, so this does not count
+    /// either, unless it is that of an internal user.
+    is_away: bool,
 }
 
 impl Credentials {
     /// The credentials of `request`. A token in the URL, or in a header of its own, is taken out of the request: no
     /// handler, log or sidecar plugin sees it.
-    pub fn take(authc: &Authc, request: &mut Request) -> Self {
+    pub async fn take(authc: &Authc, request: &mut Request) -> Self {
+        let exchange = Exchange::take(authc, request).await;
         let mut taken = Self {
             headers: HeaderMap::new(),
             query: request.uri().query().map(str::to_owned),
-            any: false,
+            any: exchange.is_some(),
+            exchange,
         };
         let authorization = request.headers().get(header::AUTHORIZATION);
         if let Some(value) = authorization {
@@ -108,17 +129,22 @@ impl Layer {
         &self,
         credentials: &Credentials,
         host: Option<IpAddr>,
-    ) -> Result<Arc<Subject>, Refusal> {
+    ) -> Result<SignedIn, Refusal> {
         let authorization = credentials.header("authorization");
         if let Some(token) = authorization.and_then(apitoken::from_header) {
             let subject = self.tokens.sign_in(self, token).map(Arc::new);
+            let subject = subject.map(SignedIn::Subject);
             return subject.ok_or(refusal(&self.authc));
         }
-        let mut is_token = false;
+        let (mut is_token, mut is_away) = (false, false);
         for domain in &self.authc.domains {
             let (found, subject) = match &domain.method {
-                Method::Internal => match authorization.and_then(basic) {
-                    Some((name, password)) => (true, self.internal(name, password, host).await),
+                Method::Internal | Method::Ldap(_) => match authorization.and_then(basic) {
+                    Some(credentials) => {
+                        let subject = self.password(domain, credentials, host).await;
+                        is_away |= subject.is_err();
+                        (true, subject.unwrap_or_default())
+                    }
                     None => (false, None),
                 },
                 Method::Jwt(jwt) => {
@@ -126,74 +152,140 @@ impl Layer {
                         |name| credentials.header(name),
                         credentials.query.as_deref(),
                     );
-                    let user = token.map(|token| jwt.user(token, now()));
+                    let user = match token {
+                        Some(token) => Some(self.token_user(&domain.name, jwt, token).await),
+                        None => None,
+                    };
                     if let Some(Err(why)) = &user {
                         tracing::debug!("{}: the token is refused: {why}", domain.name);
                     }
-                    let subject = user.and_then(Result::ok).map(|user| {
-                        let config = self.security.config();
-                        Arc::new(self.security.subject(&config, user, host))
-                    });
+                    let subject = match user {
+                        Some(Ok(user)) => Some(self.admit_token(user, host).await),
+                        _ => None,
+                    };
                     is_token |= token.is_some();
                     (token.is_some(), subject)
                 }
+                Method::Saml(saml) => {
+                    if let Some(exchange) = &credentials.exchange {
+                        is_token = true;
+                        if let Some(token) = self.saml_token(domain, saml, exchange).await {
+                            return Ok(SignedIn::Token(token));
+                        }
+                    }
+                    let token = authorization.and_then(jwt::bearer);
+                    is_token |= token.is_some();
+                    let user = token.and_then(|token| saml.user(token, now()).ok());
+                    let subject = match user {
+                        Some(user) => Some(self.admit_token(user, host).await),
+                        None => None,
+                    };
+                    // As with the plugin, credentials that this domain does not take are none.
+                    (false, subject)
+                }
             };
             if let Some(subject) = subject {
-                return Ok(subject);
+                return Ok(SignedIn::Subject(subject));
             }
             if !found && domain.challenge {
-                return Err(Refusal {
-                    challenge: Some(challenge(&domain.method)),
-                    is_token,
-                });
+                let challenge = match &domain.method {
+                    Method::Saml(saml) => {
+                        self.saml_challenge(domain, saml).await.map(Challenge::Saml)
+                    }
+                    method => challenge(method),
+                };
+                if challenge.is_some() {
+                    return Err(Refusal {
+                        challenge,
+                        is_token,
+                        is_away,
+                    });
+                }
             }
         }
         Err(Refusal {
             is_token,
+            is_away,
             ..refusal(&self.authc)
         })
     }
 
-    /// The internal user `name`, if `password` is right.
-    async fn internal(
+    /// What `user`, who came with a token, may do.
+    async fn admit_token(&self, user: User, host: Option<IpAddr>) -> Arc<Subject> {
+        let user = self.directories.with_roles(user, None).await;
+        let config = self.security.config();
+        Arc::new(self.security.subject(&config, user, host))
+    }
+
+    /// The user that `token` signs in through the domain `domain`.
+    async fn token_user(&self, domain: &str, jwt: &Jwt, token: &str) -> Result<User, jwt::Refusal> {
+        let token = Token::read(token)?;
+        let keys = self.providers.keys(domain, &token).await;
+        jwt.user(&token, &keys, now())
+    }
+
+    /// The user that a name and a password sign in through `domain`, `None` when they are wrong.
+    async fn password(
         &self,
-        name: String,
-        password: String,
+        domain: &Domain,
+        (name, password): (String, String),
         host: Option<IpAddr>,
-    ) -> Option<Arc<Subject>> {
+    ) -> Result<Option<Arc<Subject>>, Away> {
         if let Some(subject) = self.security.cached(&name, &password, host) {
-            return Some(subject);
+            return Ok(Some(subject));
         }
-        let _permit = self.checks.acquire().await.ok()?;
-        let security = Arc::clone(&self.security);
-        tokio::task::spawn_blocking(move || security.authenticate(&name, &password, host))
-            .await
-            .ok()
-            .flatten()
+        let config = self.security.config();
+        let (user, entry) = if let Method::Ldap(_) = &domain.method {
+            match self
+                .directories
+                .sign_in(&domain.name, &name, &password)
+                .await?
+            {
+                Some((user, entry)) => (user, Some(entry)),
+                None => return Ok(None),
+            }
+        } else {
+            let (config, name, password) = (Arc::clone(&config), name.clone(), password.clone());
+            let Ok(_permit) = self.checks.acquire().await else {
+                return Ok(None);
+            };
+            let check = move || Security::verify(&config, &name, &password);
+            match tokio::task::spawn_blocking(check).await {
+                Ok(Some(user)) => (user, None),
+                _ => return Ok(None),
+            }
+        };
+        let user = self.directories.with_roles(user, entry).await;
+        let credentials = (name.as_str(), password.as_str());
+        Ok(Some(self.security.admit(&config, credentials, user, host)))
     }
 }
 
 /// Seconds since 1970.
-fn now() -> i64 {
+pub(super) fn now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |since| {
         i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
     })
 }
 
-fn challenge(method: &Method) -> &'static str {
+/// What a domain asks for. A SAML provider must be asked first, so a client that is not to keep this node busy is not
+/// sent there.
+fn challenge(method: &Method) -> Option<Challenge> {
     match method {
-        Method::Internal => BASIC,
-        Method::Jwt(_) => BEARER,
+        Method::Internal | Method::Ldap(_) => Some(Challenge::Basic),
+        Method::Jwt(_) => Some(Challenge::Bearer),
+        Method::Saml(_) => None,
     }
 }
 
 /// The refusal of credentials that no domain took: it asks for those of the first domain that asks at all.
 fn refusal(authc: &Authc) -> Refusal {
-    let asking = authc.domains.iter().find(|domain| domain.challenge);
+    let mut asking = authc.domains.iter().filter(|domain| domain.challenge);
     Refusal {
-        challenge: asking.map(|domain| challenge(&domain.method)),
+        challenge: asking.find_map(|domain| challenge(&domain.method)),
         is_token: false,
+        is_away: false,
     }
 }
 
@@ -206,18 +298,22 @@ pub fn refuse_unchecked(authc: &Authc) -> Response {
 impl IntoResponse for Refusal {
     /// OpenSearch's 401: its body depends on what it asks for.
     fn into_response(self) -> Response {
-        let body = match self.challenge {
-            Some(BASIC) => "Unauthorized",
-            Some(_) => "",
-            None => "Authentication finally failed",
+        let (body, challenge) = match self.challenge {
+            None => ("Authentication finally failed", None),
+            Some(Challenge::Basic) => (
+                "Unauthorized",
+                Some(r#"Basic realm="OpenSearch Security""#.to_owned()),
+            ),
+            Some(Challenge::Bearer) => {
+                ("", Some(r#"Bearer realm="OpenSearch Security""#.to_owned()))
+            }
+            Some(Challenge::Saml(header)) => ("", Some(header)),
         };
         let mut response = (StatusCode::UNAUTHORIZED, body).into_response();
-        if let Some(challenge) = self.challenge {
-            let headers = response.headers_mut();
-            headers.insert(
-                header::WWW_AUTHENTICATE,
-                HeaderValue::from_static(challenge),
-            );
+        if let Some(Ok(challenge)) = challenge.map(HeaderValue::try_from) {
+            response
+                .headers_mut()
+                .insert(header::WWW_AUTHENTICATE, challenge);
         }
         response
     }
@@ -242,11 +338,18 @@ pub async fn failed(
             None if authorization.and_then(apitoken::from_header).is_some() => {
                 "with an unknown, expired or revoked API key".to_owned()
             }
-            None if refusal.is_token => "with a token that is not valid".to_owned(),
+            None if refusal.is_token => {
+                "with a token or a SAML answer that is not valid".to_owned()
+            }
             None => "with a malformed Authorization header".to_owned(),
         };
         tracing::warn!("failed login {what} from {address}");
-        if let Some(peer) = peer.filter(|_| name.is_some() || !refusal.is_token) {
+        let is_internal = |name: &String| layer.security.config().internal_users.contains_key(name);
+        let counts = match &name {
+            Some(name) => !refusal.is_away || is_internal(name),
+            None => !refusal.is_token,
+        };
+        if let Some(peer) = peer.filter(|_| counts) {
             count_failure(&layer.lockout, peer.ip());
             if let Some(context) = layer.cluster.get() {
                 crate::cluster::logins::tell(context, peer.ip());

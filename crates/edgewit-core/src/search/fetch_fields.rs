@@ -6,15 +6,18 @@
 
 use std::collections::BTreeMap;
 
+use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use serde_json::{Map, Value};
 
 use crate::{
     catalog::glob_matches,
     date_render, decimal,
+    document::preview,
     error::IndexError,
     fields::{self, Indexed},
+    geo::shape,
     json_tree::{Field, Kind},
-    mapping::{FieldType, Mappings},
+    mapping::{FieldType, Mappings, ShapeField},
     moment::{Moment, Unit},
     search::column::Num,
     sql::rows::value_at,
@@ -109,12 +112,32 @@ pub fn render(
     // As OpenSearch fetches them: doc values first, then `fields`, which replaces a field both name.
     for (docvalues, chosen) in [(true, sorted), (false, wanted)] {
         for (path, (field, format)) in chosen {
-            let target = mappings.target(&path);
+            let target = &*mappings.target(&path);
             if !docvalues && skipped.iter().any(|skipped| skipped == target) {
                 continue;
             }
-            if let FieldType::Completion(_) = field {
+            if mappings.flat(target) == Some(target) {
+                let shown: Vec<Value> = as_given(mappings, source, target)
+                    .iter()
+                    .filter(|value| !value.is_null())
+                    .map(|value| preview(value).into())
+                    .collect();
+                if !shown.is_empty() {
+                    out.insert(path, Value::Array(shown));
+                }
+                continue;
+            }
+            if matches!(field, FieldType::Completion(_))
+                || matches!(field, FieldType::Binary(_)) && !docvalues
+            {
                 let shown = as_given(mappings, source, &path);
+                if !shown.is_empty() {
+                    out.insert(path, Value::Array(shown));
+                }
+                continue;
+            }
+            if let FieldType::GeoShape(field) = field {
+                let shown = shapes(mappings, source, target, (field, format.as_deref()))?;
                 if !shown.is_empty() {
                     out.insert(path, Value::Array(shown));
                 }
@@ -130,7 +153,13 @@ pub fn render(
                         .partial_cmp(&key(b))
                         .unwrap_or(std::cmp::Ordering::Equal)
                 });
-                if matches!(field, FieldType::Keyword | FieldType::Ip) {
+                if let FieldType::Binary(_) = field {
+                    found.sort_by_cached_key(bytes);
+                }
+                if matches!(
+                    field,
+                    FieldType::Keyword | FieldType::Ip | FieldType::Binary(_)
+                ) {
                     found.dedup();
                 }
             }
@@ -153,7 +182,15 @@ pub fn render(
     Ok(out)
 }
 
-/// The values of the `completion` field at `path` as the document has them, those of the field that it is a multi-field of
+/// The bytes of a `binary` field's value, whose order is not that of their Base64.
+fn bytes(value: &Indexed) -> Option<Vec<u8>> {
+    match value {
+        Indexed::Keyword(text) => STANDARD_NO_PAD.decode(text).ok(),
+        _ => None,
+    }
+}
+
+/// The values of the `completion` or `binary` field at `path` as the document has them, those of the field that it is a multi-field of
 /// included.
 fn as_given(mappings: &Mappings, source: &str, path: &str) -> Vec<Value> {
     let whole = path.rsplit_once('.').and_then(|(outer, _)| {
@@ -166,6 +203,20 @@ fn as_given(mappings: &Mappings, source: &str, path: &str) -> Vec<Value> {
         Some(Value::Array(items)) => items.clone(),
         Some(value) => vec![value.clone()],
     }
+}
+
+/// The shapes of the field at `path`, in the format asked for.
+fn shapes(
+    mappings: &Mappings,
+    source: &str,
+    path: &str,
+    (field, format): (&ShapeField, Option<&str>),
+) -> Result<Vec<Value>, IndexError> {
+    let given = as_given(mappings, source, path);
+    let given = given.iter().filter(|value| !value.is_null());
+    given
+        .map(|value| shape::shown(value, format, field.reading()))
+        .collect()
 }
 
 type Chosen<'a> = BTreeMap<String, (&'a FieldType, Option<String>)>;
@@ -192,7 +243,12 @@ fn resolve<'a>(
             }
         }
     }
-    for leaf in fields::leaves(mappings) {
+    // A path inside a `flat_object` is in no mapping: only its name asks for it.
+    let inside = specs
+        .iter()
+        .map(|spec| spec.field.clone())
+        .filter(|path| mappings.flat(&mappings.target(path)).is_some());
+    for leaf in fields::leaves(mappings).into_iter().chain(inside) {
         let Some(spec) = specs.iter().find(|spec| glob_matches(&spec.field, &leaf)) else {
             continue;
         };
@@ -204,7 +260,26 @@ fn resolve<'a>(
         let Some(field) = found else {
             continue;
         };
-        if spec.format.is_some() && Unit::of(field).is_none() {
+        if spec.format.is_some() && mappings.flat(&mappings.target(&leaf)).is_some() {
+            return Err(IndexError::illegal_argument(format!(
+                "Field [{leaf}] of type [flat_object] doesn't support formats."
+            )));
+        }
+        if let FieldType::GeoShape(_) = field {
+            if docvalues {
+                return Err(IndexError::illegal_argument(format!(
+                    "Field [{leaf}] of type [geo_shape] is not supported in [docvalue_fields] by Edgewit"
+                )));
+            }
+        } else if spec.format.is_some()
+            && let FieldType::Binary(_) = field
+        {
+            if !docvalues {
+                return Err(IndexError::illegal_argument(format!(
+                    "Field [{leaf}] doesn't support formats."
+                )));
+            }
+        } else if spec.format.is_some() && Unit::of(field).is_none() {
             return Err(IndexError::illegal_argument(format!(
                 "Field [{leaf}] of type [{}] does not support custom formats in Edgewit",
                 field.name()
@@ -231,6 +306,7 @@ fn key(value: &Indexed) -> (f64, String) {
         Indexed::Half(number) => (f64::from(*number), String::new()),
         Indexed::Bool(flag) => (if *flag { 1.0 } else { 0.0 }, String::new()),
         Indexed::Keyword(text) | Indexed::Text(text, _) => (0.0, text.clone()),
+        Indexed::Shape(_) => (0.0, String::new()),
     }
 }
 
@@ -255,6 +331,8 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
         Indexed::Keyword(text) if matches!(field, FieldType::Ip) => {
             crate::ip::decode(text).map_or(Value::Null, Value::String)
         }
+        // Shown as given, before this.
+        Indexed::Shape(_) => Value::Null,
         Indexed::Keyword(text) | Indexed::Text(text, _) => Value::String(text.clone()),
         Indexed::Long(number) => Value::from(*number),
         Indexed::Unsigned(number) => Value::from(*number),

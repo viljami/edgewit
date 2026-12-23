@@ -34,6 +34,42 @@ fn lists_leaves_multi_fields_and_their_objects() {
 }
 
 #[test]
+fn a_path_in_a_flat_object_is_listed_by_its_name() {
+    let pods = index(
+        "pods",
+        &json!({"properties": {
+            "f": {"type": "flat_object"},
+            "n": {"type": "flat_object", "index": false},
+            "w": {"type": "wildcard"},
+            "b": {"type": "binary", "doc_values": true},
+            "s": {"type": "binary", "store": true},
+            "bare": {"type": "long", "doc_values": false},
+        }}),
+    );
+    let caps = |kind: &str, searchable: bool, aggregatable: bool| {
+        let shown = json!({"type": kind, "searchable": searchable, "aggregatable": aggregatable});
+        json!({ kind: shown })
+    };
+    let body = render(
+        &[pods],
+        &["*b*", "f", "f.a", "f.*", "n.a", "s", "w", "w.x"],
+        false,
+    );
+    assert_eq!(
+        body["fields"],
+        json!({
+            "b": caps("binary", false, true),
+            "bare": caps("long", true, false),
+            "f": caps("flat_object", true, false),
+            "f.a": caps("flat_object", true, false),
+            "n.a": caps("flat_object", false, false),
+            "s": caps("binary", false, false),
+            "w": caps("wildcard", true, true),
+        })
+    );
+}
+
+#[test]
 fn conflicting_types_and_unmapped_indices_name_their_indices() {
     let a = index("a", &json!({"properties": {"n": {"type": "long"}}}));
     let b = index("b", &json!({"properties": {"n": {"type": "keyword"}}}));

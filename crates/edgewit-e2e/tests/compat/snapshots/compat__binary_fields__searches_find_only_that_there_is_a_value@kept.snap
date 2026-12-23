@@ -1,0 +1,339 @@
+---
+source: crates/edgewit-e2e/tests/compat/binary_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "exists": {
+        "field": "kept"
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": []
+    }
+  ],
+  [
+    {
+      "term": {
+        "kept": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "terms": {
+        "kept": [
+          "YQ=="
+        ]
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "match": {
+        "kept": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "match_phrase": {
+        "kept": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "match_phrase_prefix": {
+        "kept": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [kept] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "match_bool_prefix": {
+        "kept": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "kept"
+        ],
+        "query": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "*"
+        ],
+        "query": "YQ=="
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": []
+    }
+  ],
+  [
+    {
+      "query_string": {
+        "query": "YQ"
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": []
+    }
+  ],
+  [
+    {
+      "range": {
+        "kept": {
+          "gte": "a"
+        }
+      }
+    },
+    [
+      "query_shard_exception",
+      "failed to create query: Field [kept] of type [binary] does not support range queries"
+    ]
+  ],
+  [
+    {
+      "prefix": {
+        "kept": "Y"
+      }
+    },
+    [
+      "query_shard_exception",
+      "Can only use prefix queries on keyword and text fields - not on [kept] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "wildcard": {
+        "kept": "Y*"
+      }
+    },
+    [
+      "query_shard_exception",
+      "Can only use wildcard queries on keyword and text fields - not on [kept] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "regexp": {
+        "kept": "Y.*"
+      }
+    },
+    [
+      "query_shard_exception",
+      "Can only use regexp queries on keyword and text fields - not on [kept] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "fuzzy": {
+        "kept": "YQ"
+      }
+    },
+    [
+      "query_shard_exception",
+      "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [kept] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "fields": [
+        "kept"
+      ]
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        [
+          "1",
+          1.0,
+          {
+            "kept": [
+              "U29tZSBi"
+            ]
+          }
+        ],
+        [
+          "2",
+          1.0,
+          {
+            "kept": [
+              "+w==",
+              "YQ==",
+              "YQ=="
+            ]
+          }
+        ],
+        [
+          "3",
+          1.0,
+          null
+        ]
+      ]
+    }
+  ],
+  [
+    {
+      "fields": [
+        {
+          "field": "kept",
+          "format": "x"
+        }
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Field [kept] doesn't support formats."
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "kept"
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [kept] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        {
+          "field": "kept",
+          "format": "x"
+        }
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [kept] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ],
+  [
+    {
+      "sort": [
+        "kept"
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [kept] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ],
+  [
+    {
+      "collapse": {
+        "field": "kept"
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "unknown type for collapse field `kept`, only keywords and numbers are accepted"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "a": {
+          "value_count": {
+            "field": "kept"
+          }
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [kept] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "a": {
+          "cardinality": {
+            "field": "kept"
+          }
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [kept] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "a": {
+          "missing": {
+            "field": "kept"
+          }
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [kept] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "a": {
+          "max": {
+            "field": "kept"
+          }
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Can't load fielddata on [kept] because fielddata is unsupported on fields of type [binary]. Use doc values instead."
+    ]
+  ]
+]

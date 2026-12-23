@@ -1,27 +1,28 @@
 //! The field types by name: those Edgewit has, and OpenSearch's others.
 
-use super::{CompletionField, FieldType, Properties, TextField};
+use super::{
+    CompletionField, FieldType, Properties, TextField,
+    flat::FLAT,
+    match_only::MATCH_ONLY,
+    shape::{SHAPE, ShapeField},
+    wildcard::WILDCARD,
+};
 use crate::{decimal::Factor, error::IndexError};
 
 /// OpenSearch 3.10's field types that Edgewit does not support.
 /// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
 pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
-    "binary",
     "constant_keyword",
     "date_range",
     "derived",
     "double_range",
-    "flat_object",
     "float_range",
-    "geo_point",
-    "geo_shape",
     "integer_range",
     "ip",
     "ip_range",
     "join",
     "knn_vector",
     "long_range",
-    "match_only_text",
     "percolator",
     "rank_feature",
     "rank_features",
@@ -30,7 +31,6 @@ pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
     "sparse_vector",
     "star_tree",
     "token_count",
-    "wildcard",
     "xy_point",
     "xy_shape",
 ];
@@ -41,7 +41,7 @@ impl FieldType {
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
         Some(match name {
-            "keyword" => Self::Keyword,
+            "keyword" | WILDCARD => Self::Keyword,
             "long" => Self::Long,
             "integer" => Self::Integer,
             "short" => Self::Short,
@@ -57,7 +57,11 @@ impl FieldType {
             "ip" => Self::Ip,
             "geo_point" => Self::GeoPoint,
             "text" => Self::Text(TextField::default()),
+            MATCH_ONLY => Self::Text(TextField::of_match_only()),
             "completion" => Self::Completion(CompletionField::default()),
+            "binary" => Self::Binary(false),
+            FLAT => Self::FlatObject,
+            SHAPE => Self::GeoShape(ShapeField::default()),
             "object" => Self::Object(Properties::new()),
             _ => return None,
         })
@@ -82,9 +86,12 @@ impl FieldType {
             Self::DateNanos(_) => "date_nanos",
             Self::Ip => "ip",
             Self::GeoPoint => "geo_point",
-            Self::Text(_) => "text",
+            Self::Text(text) => text.type_name(),
             Self::Completion(_) => "completion",
             Self::Object(_) => "object",
+            Self::Binary(_) => "binary",
+            Self::FlatObject => FLAT,
+            Self::GeoShape(_) => SHAPE,
             Self::Alias(_) => super::alias::ALIAS,
         }
     }

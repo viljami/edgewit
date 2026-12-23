@@ -5,6 +5,8 @@ pub const INTEGER: u8 = 0x02;
 pub const BIT_STRING: u8 = 0x03;
 pub const OBJECT_ID: u8 = 0x06;
 pub const SEQUENCE: u8 = 0x30;
+/// What is there only when it differs from its default, `[0]`.
+pub const CONTEXT_0: u8 = 0xa0;
 
 /// Values one after the other, read from the front.
 #[derive(Debug, Clone, Copy)]

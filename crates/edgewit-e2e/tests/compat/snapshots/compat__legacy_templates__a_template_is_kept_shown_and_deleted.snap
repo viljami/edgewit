@@ -1,0 +1,322 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "GET /_template/P-a",
+    null,
+    [
+      404,
+      {}
+    ]
+  ],
+  [
+    "HEAD /_template/P-a",
+    null,
+    [
+      404,
+      null
+    ]
+  ],
+  [
+    "PUT /_template/P-a",
+    {
+      "aliases": {
+        "P-all": {},
+        "{index}-q": {
+          "filter": {
+            "term": {
+              "x": "1"
+            }
+          },
+          "routing": "1"
+        }
+      },
+      "index_patterns": [
+        "P-*"
+      ],
+      "mappings": {
+        "_meta": {
+          "a": [
+            1,
+            null
+          ]
+        },
+        "properties": {
+          "x": {
+            "type": "keyword"
+          },
+          "y": {
+            "type": "long"
+          }
+        }
+      },
+      "order": 1,
+      "settings": {
+        "index": {
+          "refresh_interval": "5s"
+        },
+        "number_of_replicas": 0
+      },
+      "version": 3
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /_template/P-a?create=true",
+    {
+      "aliases": {
+        "P-all": {},
+        "{index}-q": {
+          "filter": {
+            "term": {
+              "x": "1"
+            }
+          },
+          "routing": "1"
+        }
+      },
+      "index_patterns": [
+        "P-*"
+      ],
+      "mappings": {
+        "_meta": {
+          "a": [
+            1,
+            null
+          ]
+        },
+        "properties": {
+          "x": {
+            "type": "keyword"
+          },
+          "y": {
+            "type": "long"
+          }
+        }
+      },
+      "order": 1,
+      "settings": {
+        "index": {
+          "refresh_interval": "5s"
+        },
+        "number_of_replicas": 0
+      },
+      "version": 3
+    },
+    "400 Bad Request illegal_argument_exception: index_template [P-a] already exists"
+  ],
+  [
+    "POST /_template/P-b?order=7&cause=c",
+    {
+      "index_patterns": "P-*"
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_template/P-a",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "aliases": {
+            "P-all": {},
+            "{index}-q": {
+              "filter": {
+                "term": {
+                  "x": "1"
+                }
+              },
+              "index_routing": "1",
+              "search_routing": "1"
+            }
+          },
+          "index_patterns": [
+            "P-*"
+          ],
+          "mappings": {
+            "_meta": {
+              "a": [
+                1,
+                null
+              ]
+            },
+            "properties": {
+              "x": {
+                "type": "keyword"
+              },
+              "y": {
+                "type": "long"
+              }
+            }
+          },
+          "order": 1,
+          "settings": {
+            "index": {
+              "number_of_replicas": "0",
+              "refresh_interval": "5s"
+            }
+          },
+          "version": 3
+        }
+      }
+    ]
+  ],
+  [
+    "GET /_template/P-a?flat_settings=true&filter_path=*.settings",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "settings": {
+            "index.number_of_replicas": "0",
+            "index.refresh_interval": "5s"
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "GET /_template/P-*,zz?filter_path=*.order",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "order": 1
+        },
+        "P-b": {
+          "order": 7
+        }
+      }
+    ]
+  ],
+  [
+    "HEAD /_template/P-a",
+    null,
+    [
+      200,
+      null
+    ]
+  ],
+  [
+    "GET /_cat/templates/P-*?h=name,index_patterns,order,version,composed_of&s=name&format=json",
+    null,
+    [
+      200,
+      [
+        {
+          "composed_of": "",
+          "index_patterns": "[P-*]",
+          "name": "P-a",
+          "order": "1",
+          "version": "3"
+        },
+        {
+          "composed_of": "",
+          "index_patterns": "[P-*]",
+          "name": "P-b",
+          "order": "7",
+          "version": null
+        }
+      ]
+    ]
+  ],
+  [
+    "GET /_cluster/state/metadata?filter_path=metadata.templates.P-a",
+    null,
+    [
+      200,
+      {
+        "metadata": {
+          "templates": {
+            "P-a": {
+              "aliases": {
+                "P-all": {},
+                "{index}-q": {
+                  "filter": {
+                    "term": {
+                      "x": "1"
+                    }
+                  },
+                  "index_routing": "1",
+                  "search_routing": "1"
+                }
+              },
+              "index_patterns": [
+                "P-*"
+              ],
+              "mappings": {
+                "_doc": {
+                  "_meta": {
+                    "a": [
+                      1,
+                      null
+                    ]
+                  },
+                  "properties": {
+                    "x": {
+                      "type": "keyword"
+                    },
+                    "y": {
+                      "type": "long"
+                    }
+                  }
+                }
+              },
+              "order": 1,
+              "settings": {
+                "index": {
+                  "number_of_replicas": "0",
+                  "refresh_interval": "5s"
+                }
+              },
+              "version": 3
+            }
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "DELETE /_template/P-a,P-b",
+    null,
+    "404 Not Found index_template_missing_exception: index_template [P-a,P-b] missing"
+  ],
+  [
+    "DELETE /_template/P-*",
+    null,
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "DELETE /_template/P-*",
+    null,
+    "404 Not Found index_template_missing_exception: index_template [P-*] missing"
+  ],
+  [
+    "GET /_template/P-*",
+    null,
+    [
+      404,
+      {}
+    ]
+  ]
+]
