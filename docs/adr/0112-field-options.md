@@ -38,8 +38,11 @@ Measured on OpenSearch 3.10.1:
 - An index created after the upgrade, by a request, a rollover, a reindex, a restored snapshot or a follower, answers as
   OpenSearch does. A search for a string of more than 256 characters on a dynamic `keyword` subfield no longer finds it
   there; map the field with a higher `ignore_above`, or none, to keep it.
-- A `text` field with `index: false` takes no space in the index. Other fields without an index and doc values still
-  do: Edgewit reads the columns itself, for data retention for example.
+- A `text` field with `index: false` takes no space in the index, and neither does a `keyword`, `ip` or `geo_point`
+  field without an index and doc values. Writing such large keywords as terms made the next commit slow: 2,000 values of
+  10 KB took 2.7 s, and take 0.02 s without. Numbers, dates and booleans keep their columns: Edgewit reads them itself,
+  for data retention for example.
+- A `keyword` with `index: false` alone still writes its terms next to its column (issue #428).
 - **Documented divergences:** `store` and `norms` still change nothing. `ignore_above` on a type other than `keyword` is
   accepted, where OpenSearch refuses the parameter, so that snapshots of such indices can still be restored. When a
   query over several fields meets more than one that cannot be searched, OpenSearch names one in hash order, Edgewit
