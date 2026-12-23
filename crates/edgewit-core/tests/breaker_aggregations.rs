@@ -102,13 +102,15 @@ fn every_aggregation_counts_what_it_keeps() {
             100 * 32,
         ),
         ("filter", json!({"filter": {"match_all": {}}}), 32),
-        ("geo_bounds", json!({"geo_bounds": {"field": "point"}}), 87),
-        ("percentiles", json!({"percentiles": {"field": "n"}}), 199),
-        ("terms", json!({"terms": {"field": "k"}}), 707),
+        // With 8 for each of the field's 180 points, which are read once for all buckets.
+        ("geo_bounds", json!({"geo_bounds": {"field": "point"}}), 92),
+        ("percentiles", json!({"percentiles": {"field": "n"}}), 200),
+        // With 20 for each of the field's 300 texts, which are read once for all buckets.
+        ("terms", json!({"terms": {"field": "k"}}), 728),
         (
             "nested",
             json!({"nested": {"path": "o"}, "aggs": {"c": {"terms": {"field": "o.v"}}}}),
-            1176,
+            1156,
         ),
     ] {
         let grown = collected(inner) - least_of_all;
@@ -121,7 +123,7 @@ fn every_aggregation_counts_what_it_keeps() {
     let grown = shown(many) - shown(few.clone());
     assert_eq!(grown / documents, 11_808);
     let grown = shown(few) - shown(small);
-    assert_eq!(grown / documents, 919);
+    assert_eq!(grown / documents, 920);
 
     // A search that is past the limit stops: these buckets would take 100 MB and more.
     let inner = json!({"range": {"field": "n", "ranges": ranges}, "aggs": {"c": {"range": {"field": "n", "ranges": ranges}}}});
