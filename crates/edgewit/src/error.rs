@@ -12,6 +12,8 @@ use serde_json::{Map, Value, json};
 
 use crate::render;
 
+mod plugin;
+
 /// The one kind whose `reason` is null.
 const NO_CLUSTER_MANAGER: &str = "cluster_manager_not_discovered_exception";
 
@@ -119,22 +121,6 @@ impl OpenSearchError {
             status: StatusCode::SERVICE_UNAVAILABLE,
             kind: NO_CLUSTER_MANAGER,
             reason: String::new(),
-            index: None,
-            index_uuid: None,
-            resource_type: None,
-            shard: false,
-            detail: None,
-        }
-    }
-
-    /// A 502 for a sidecar plugin that did not answer (ADR 0051). OpenSearch has no such answer: its plugins run inside
-    /// the node.
-    #[must_use]
-    pub fn plugin_unavailable(reason: impl Into<String>) -> Self {
-        Self {
-            status: StatusCode::BAD_GATEWAY,
-            kind: "plugin_unavailable_exception",
-            reason: reason.into(),
             index: None,
             index_uuid: None,
             resource_type: None,
@@ -304,7 +290,7 @@ impl IntoResponse for OpenSearchError {
 }
 
 /// The rarely set parts of an [`OpenSearchError`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Detail {
     /// `root_cause[0].reason` when it differs from `reason`.
     root_cause: Option<String>,

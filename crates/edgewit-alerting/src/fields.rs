@@ -1,0 +1,73 @@
+//! Reading the fields of a request's objects, with the plugin's words for what is wrong.
+
+use serde_json::{Map, Value};
+
+use crate::Refusal;
+
+pub type Fields = Map<String, Value>;
+
+/// `value` as an object; `what` names it in the refusal.
+pub fn object<'a>(value: &'a Value, what: &str) -> Result<&'a Fields, Refusal> {
+    value
+        .as_object()
+        .ok_or_else(|| Refusal::bad(format!("[{what}] must be an object")))
+}
+
+/// The entries of the list `name`; none without it.
+pub fn list<'a>(fields: &'a Fields, name: &str) -> Result<&'a [Value], Refusal> {
+    match fields.get(name) {
+        None | Some(Value::Null) => Ok(&[]),
+        Some(Value::Array(values)) => Ok(values),
+        Some(_) => Err(Refusal::bad(format!("[{name}] must be a list"))),
+    }
+}
+
+/// The text `name`; a number or a boolean counts as its text, as in OpenSearch.
+pub fn text(fields: &Fields, name: &str) -> Result<Option<String>, Refusal> {
+    match fields.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(text)) => Ok(Some(text.clone())),
+        Some(value @ (Value::Number(_) | Value::Bool(_))) => Ok(Some(value.to_string())),
+        Some(_) => Err(Refusal::bad(format!("[{name}] must be a text"))),
+    }
+}
+
+/// The text `name`, which has to be there.
+pub fn needed(fields: &Fields, name: &str) -> Result<String, Refusal> {
+    text(fields, name)?.ok_or_else(|| Refusal::bad(format!("[{name}] is missing")))
+}
+
+pub fn flag(fields: &Fields, name: &str) -> Result<Option<bool>, Refusal> {
+    match fields.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(value)) => Ok(Some(*value)),
+        Some(value) => match value.as_str() {
+            Some("true") => Ok(Some(true)),
+            Some("false") => Ok(Some(false)),
+            text => Err(Refusal::bad(format!(
+                "Failed to parse value [{}] as only [true] or [false] are allowed.",
+                text.map_or_else(|| value.to_string(), str::to_owned)
+            ))),
+        },
+    }
+}
+
+/// The script `name`: `{"source": …, "lang": …}` in the language `lang`.
+pub fn script(fields: &Fields, name: &str, lang: &str) -> Result<Option<String>, Refusal> {
+    let Some(value) = fields.get(name).filter(|value| !value.is_null()) else {
+        return Ok(None);
+    };
+    let script = object(value, name)?;
+    let params = script.get("params").and_then(Value::as_object);
+    if params.is_some_and(|params| !params.is_empty()) {
+        return Err(Refusal::bad(
+            "[params] of a script is not supported by Edgewit",
+        ));
+    }
+    if text(script, "lang")?.is_some_and(|written| written != lang) {
+        return Err(Refusal::bad(format!(
+            "Invalid script language. Allowed languages are [{lang}]"
+        )));
+    }
+    needed(script, "source").map(Some)
+}

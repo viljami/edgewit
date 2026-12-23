@@ -23,6 +23,7 @@ const LIST_KEYS: &[&str] = &[
     "discovery.seed_hosts",
     "cluster.initial_cluster_manager_nodes",
     "path.repo",
+    "notifications.host_deny_list",
     "reindex.remote.allowlist",
     "reindex.ssl.certificate_authorities",
     "security.restapi_roles_enabled",
@@ -64,6 +65,10 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
     ),
     ("encryption.decrypt", "encryption.decrypt"),
     ("ingest.geoip.database_path", "ingest.geoip.database_path"),
+    (
+        "opensearch.notifications.core.http.host_deny_list",
+        "notifications.host_deny_list",
+    ),
     ("reindex.remote.allowlist", "reindex.remote.allowlist"),
     (
         "reindex.ssl.certificate_authorities",
@@ -213,6 +218,7 @@ pub(super) fn apply(
             .find(|key| var_name(key) == *name)
             .map(|key| (*key).to_owned())
             .or_else(|| super::forward::key(name))
+            .or_else(|| super::notifications::key(name))
             .ok_or_else(|| ConfigError(format!("unknown environment variable: {name}")))?;
         if raw.is_empty() {
             return Err(ConfigError(format!("{name} is set but empty")));

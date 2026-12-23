@@ -69,6 +69,10 @@ pub fn initial_admin_password(var: impl Fn(&str) -> Option<String>) -> Option<St
 #[derive(Clone)]
 pub struct Caller(pub Arc<Subject>);
 
+/// On a request of the node itself: the user it is for, who is not asked to sign in. A client cannot send it.
+#[derive(Clone)]
+pub(crate) struct RunAs(pub Arc<Subject>);
+
 /// The name of the signed-in user, when security is on.
 #[must_use]
 pub fn user_name(caller: Option<&Caller>) -> Option<String> {
@@ -272,6 +276,9 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
         .map(|info| info.0);
+    if let Some(RunAs(subject)) = request.extensions_mut().remove() {
+        return authorize(&layer, subject, peer, access, request, next).await;
+    }
     let client = peer.map(|peer| peer.ip());
     // A blocked client's password is not even checked, so it cannot keep the bcrypt checks busy either.
     if client.is_some_and(|client| layer.lockout.is_blocked(client, Instant::now())) {

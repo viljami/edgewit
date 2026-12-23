@@ -1,6 +1,7 @@
 //! Edgewit HTTP server: the axum router shared by the binary and the integration tests (ADR 0001).
 
 pub mod active_shards;
+pub mod alerting;
 pub mod aliases;
 pub mod analyze;
 pub mod auto_create;
@@ -34,6 +35,7 @@ pub mod indexed_shapes;
 pub mod indices;
 pub mod info;
 pub mod ingest;
+mod internal;
 pub mod ism;
 pub mod legacy_templates;
 pub mod limits;
@@ -48,6 +50,7 @@ pub mod msearch;
 pub mod node;
 pub mod nodes;
 pub mod nodes_stats;
+pub mod notifications;
 pub mod open_close;
 pub mod openapi;
 pub mod params;
@@ -341,80 +344,82 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    cat::routes::routes(forward::routes(ccr::routes(router)))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(explain::explain, explain::explain_post),
-        ))
-        .routes(documented(&[Method::POST], routes!(reroute::reroute)))
-        .routes(documented(
-            &[Method::POST],
-            routes!(remote_store::restore::restore),
-        ))
-        .routes(documented(
-            &[Method::GET],
-            routes!(remote_store::stats::index),
-        ))
-        .routes(documented(
-            &[Method::GET],
-            routes!(remote_store::stats::shard),
-        ))
-        .routes(documented(&[Method::GET], routes!(prometheus::metrics)))
-        .routes(documented(
-            &[Method::GET],
-            routes!(pending_tasks::pending_tasks),
-        ))
-        .routes(documented(&[Method::GET], routes!(remote::info)))
-        .routes(documented(
-            &[Method::GET, Method::PUT],
-            routes!(cluster_settings::get, cluster_settings::put),
-        ))
-        .routes(documented(&[Method::GET], routes!(cluster_stats::all)))
-        .routes(documented(
-            &[Method::GET],
-            routes!(cluster_stats::some_nodes),
-        ))
-        .routes(documented(&[Method::GET], routes!(cluster_stats::metric)))
-        .routes(documented(
-            &[Method::GET],
-            routes!(cluster_stats::index_metric),
-        ))
-        .routes(documented(&[Method::GET], routes!(cluster_state::all)))
-        .routes(documented(&[Method::GET], routes!(cluster_state::metric)))
-        .routes(documented(
-            &[Method::GET],
-            routes!(cluster_state::metric_index),
-        ))
-        .routes(documented(
-            &[Method::POST, Method::DELETE],
-            routes!(voting::add, voting::clear),
-        ))
-        .routes(documented(&[Method::GET], routes!(nodes::all)))
-        .routes(documented(&[Method::GET], routes!(nodes::one)))
-        .routes(documented(&[Method::GET], routes!(nodes::with_metrics)))
-        .routes(documented(&[Method::GET], routes!(nodes_stats::all)))
-        .routes(documented(&[Method::GET], routes!(nodes_stats::metric)))
-        .routes(documented(
-            &[Method::GET],
-            routes!(nodes_stats::index_metric),
-        ))
-        .routes(documented(&[Method::GET], routes!(nodes_stats::node)))
-        .routes(documented(
-            &[Method::GET],
-            routes!(nodes_stats::node_metric),
-        ))
-        .routes(documented(
-            &[Method::GET],
-            routes!(nodes_stats::node_index_metric),
-        ))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(mget::get_all, mget::post_all),
-        ))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(mget::get, mget::post),
-        ))
+    cat::routes::routes(alerting::routes(notifications::routes(forward::routes(
+        ccr::routes(router),
+    ))))
+    .routes(documented(
+        &[Method::GET, Method::POST],
+        routes!(explain::explain, explain::explain_post),
+    ))
+    .routes(documented(&[Method::POST], routes!(reroute::reroute)))
+    .routes(documented(
+        &[Method::POST],
+        routes!(remote_store::restore::restore),
+    ))
+    .routes(documented(
+        &[Method::GET],
+        routes!(remote_store::stats::index),
+    ))
+    .routes(documented(
+        &[Method::GET],
+        routes!(remote_store::stats::shard),
+    ))
+    .routes(documented(&[Method::GET], routes!(prometheus::metrics)))
+    .routes(documented(
+        &[Method::GET],
+        routes!(pending_tasks::pending_tasks),
+    ))
+    .routes(documented(&[Method::GET], routes!(remote::info)))
+    .routes(documented(
+        &[Method::GET, Method::PUT],
+        routes!(cluster_settings::get, cluster_settings::put),
+    ))
+    .routes(documented(&[Method::GET], routes!(cluster_stats::all)))
+    .routes(documented(
+        &[Method::GET],
+        routes!(cluster_stats::some_nodes),
+    ))
+    .routes(documented(&[Method::GET], routes!(cluster_stats::metric)))
+    .routes(documented(
+        &[Method::GET],
+        routes!(cluster_stats::index_metric),
+    ))
+    .routes(documented(&[Method::GET], routes!(cluster_state::all)))
+    .routes(documented(&[Method::GET], routes!(cluster_state::metric)))
+    .routes(documented(
+        &[Method::GET],
+        routes!(cluster_state::metric_index),
+    ))
+    .routes(documented(
+        &[Method::POST, Method::DELETE],
+        routes!(voting::add, voting::clear),
+    ))
+    .routes(documented(&[Method::GET], routes!(nodes::all)))
+    .routes(documented(&[Method::GET], routes!(nodes::one)))
+    .routes(documented(&[Method::GET], routes!(nodes::with_metrics)))
+    .routes(documented(&[Method::GET], routes!(nodes_stats::all)))
+    .routes(documented(&[Method::GET], routes!(nodes_stats::metric)))
+    .routes(documented(
+        &[Method::GET],
+        routes!(nodes_stats::index_metric),
+    ))
+    .routes(documented(&[Method::GET], routes!(nodes_stats::node)))
+    .routes(documented(
+        &[Method::GET],
+        routes!(nodes_stats::node_metric),
+    ))
+    .routes(documented(
+        &[Method::GET],
+        routes!(nodes_stats::node_index_metric),
+    ))
+    .routes(documented(
+        &[Method::GET, Method::POST],
+        routes!(mget::get_all, mget::post_all),
+    ))
+    .routes(documented(
+        &[Method::GET, Method::POST],
+        routes!(mget::get, mget::post),
+    ))
 }
 
 /// The template (T-149), rollover (T-150) and alias routes (T-147), and the plugin routes (`_plugins/…`).

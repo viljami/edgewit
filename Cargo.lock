@@ -823,9 +823,11 @@ dependencies = [
  "axum-test",
  "base64 0.22.1",
  "chrono",
+ "edgewit-alerting",
  "edgewit-cluster",
  "edgewit-core",
  "edgewit-crypto",
+ "edgewit-notifications",
  "edgewit-objectstore",
  "edgewit-security",
  "edgewit-testkit-ports",
@@ -866,6 +868,17 @@ dependencies = [
  "utoipa",
  "utoipa-axum",
  "utoipa-swagger-ui",
+]
+
+[[package]]
+name = "edgewit-alerting"
+version = "9.0.1"
+dependencies = [
+ "edgewit-core",
+ "jiff",
+ "rstest",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -954,6 +967,18 @@ dependencies = [
  "rstest",
  "serde_json",
  "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "edgewit-notifications"
+version = "9.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "http",
+ "rstest",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 

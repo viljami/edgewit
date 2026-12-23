@@ -1,0 +1,192 @@
+//! The API of the alerts, and what the job says about itself.
+
+use std::sync::PoisonError;
+
+use axum::{
+    body::Bytes,
+    extract::{Path, Query, State},
+    http::Uri,
+    response::Response,
+};
+use edgewit_alerting::{Refusal, alert::Alert, find};
+use serde_json::{Map, Value, json};
+
+use super::{Params, kept, parse, store};
+use crate::{
+    error::OpenSearchError, indices::blocking, internal::Failed, params, render,
+    security::audit::now_millis, state::AppState,
+};
+
+const PARAMS: &[&str] = &[
+    "monitorId",
+    "alertState",
+    "severityLevel",
+    "searchString",
+    "size",
+    "startIndex",
+    "sortString",
+    "sortOrder",
+    "missing",
+];
+
+/// Handles `GET /_plugins/_alerting/monitors/alerts`: the alerts that the parameters ask for, open ones and those that
+/// are over.
+///
+/// # Errors
+///
+/// 400 for a parameter that cannot be used.
+#[utoipa::path(
+    get,
+    path = "/_plugins/_alerting/monitors/alerts",
+    params(
+        ("monitorId" = Option<String>, Query, description = "Only of this monitor."),
+        ("alertState" = Option<String>, Query, description = "`ACTIVE`, `ACKNOWLEDGED`, `ERROR`, `COMPLETED`, `DELETED` or `ALL`."),
+        ("severityLevel" = Option<String>, Query, description = "`1` to `5`, or `ALL`."),
+        ("searchString" = Option<String>, Query, description = "Words in the names of the monitor and the trigger."),
+        ("sortString" = Option<String>, Query, description = "The field to sort by."),
+        ("sortOrder" = Option<String>, Query, description = "`asc` or `desc`."),
+        ("size" = Option<usize>, Query, description = "How many, 20 by default."),
+        ("startIndex" = Option<usize>, Query, description = "The first.")
+    ),
+    responses((status = 200, description = "`alerts` and `totalAlerts`."))
+)]
+pub async fn list(
+    State(state): State<AppState>,
+    uri: Uri,
+    Query(query): Query<Params>,
+) -> Result<Response, Response> {
+    params::check(&uri, &query, PARAMS)?;
+    let pretty = render::is_pretty(&query)?;
+    let body = find::alerts(&query).map_err(OpenSearchError::from)?;
+    let api = state.node.alerting.api()?;
+    let found = kept::find(&api, &body).await.map_err(refused)?;
+    let hits = found["hits"]["hits"].as_array().into_iter().flatten();
+    let alerts = hits.map(|hit| {
+        let mut alert = hit["_source"].clone();
+        alert["version"] = hit["_version"].clone();
+        alert
+    });
+    let alerts: Vec<Value> = alerts.collect();
+    let total = found["hits"]["total"]["value"].as_u64().unwrap_or(0);
+    let answer = json!({"alerts": alerts, "totalAlerts": total});
+    Ok(render::json(&answer, pretty))
+}
+
+/// Handles `POST /_plugins/_alerting/monitors/{id}/_acknowledge/alerts`: somebody takes care of the alerts, so nothing
+/// more is sent about them until they are over.
+///
+/// # Errors
+///
+/// 400 without an alert.
+#[utoipa::path(
+    post,
+    path = "/_plugins/_alerting/monitors/{id}/_acknowledge/alerts",
+    params(("id" = String, Path, description = "The monitor.")),
+    responses(
+        (status = 200, description = "The ids of the alerts under `success` and `failed`."),
+        (status = 400, description = "No alert is named.")
+    )
+)]
+pub async fn acknowledge(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    uri: Uri,
+    Query(query): Query<Params>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    params::check(&uri, &query, &["refresh"])?;
+    let pretty = render::is_pretty(&query)?;
+    let body = parse(&body)?;
+    let named = body["alerts"].as_array().into_iter().flatten();
+    let mut named: Vec<&str> = named.filter_map(Value::as_str).collect();
+    named.sort_unstable();
+    named.dedup();
+    if named.is_empty() {
+        let reason = "You must provide at least one alert id.";
+        return Err(OpenSearchError::illegal_argument(reason).into());
+    }
+    let api = state.node.alerting.api()?;
+    let busy = state.node.alerting.busy(&id);
+    let _busy = busy.lock().await;
+    let before = kept::open(&api, &id).await.map_err(refused)?;
+    let now = now_millis();
+    let (after, answer) = acknowledged(&before, &named, now);
+    let saved = kept::save(&api, &state.engine, (&before, &after), now).await;
+    saved.map_err(refused)?;
+    Ok(render::json(&answer, pretty))
+}
+
+/// `alerts` after somebody acknowledged those `named`, and the answer that says which were.
+fn acknowledged(alerts: &[Alert], named: &[&str], now: i64) -> (Vec<Alert>, Value) {
+    let mut after = alerts.to_vec();
+    let mut success = Vec::new();
+    let mut failed = Vec::new();
+    for id in named {
+        let done = match after.iter_mut().find(|alert| alert.id == *id) {
+            Some(alert) => alert.acknowledge(now).map_err(str::to_owned),
+            None => Err(format!(
+                "Alert: {id} does not exist (it may have already completed)."
+            )),
+        };
+        match done {
+            Ok(()) => success.push(*id),
+            Err(reason) => failed.push(json!({*id: {"failed_reason": reason}})),
+        }
+    }
+    (after, json!({"success": success, "failed": failed}))
+}
+
+/// Handles `GET /_plugins/_alerting/stats`: when the node that runs the monitors last ran each.
+///
+/// # Errors
+///
+/// 400 for an unknown parameter.
+#[utoipa::path(
+    get,
+    path = "/_plugins/_alerting/stats",
+    responses((status = 200, description = "The node that runs the monitors, with `jobs_info`."))
+)]
+pub async fn stats(
+    State(state): State<AppState>,
+    uri: Uri,
+    Query(query): Query<Params>,
+) -> Result<Response, Response> {
+    params::check(&uri, &query, &[])?;
+    let pretty = render::is_pretty(&query)?;
+    let node = std::sync::Arc::clone(&state.node);
+    let stored = blocking(move || Ok(store::load(&node.data_dir)?)).await?;
+    let node = &state.node;
+    let jobs: Map<String, Value> = {
+        let ran = node.alerting.ran.lock();
+        let ran = ran.unwrap_or_else(PoisonError::into_inner);
+        let shown = ran.iter().map(|(id, at)| {
+            (
+                id.clone(),
+                json!({"last_execution_time": at, "running_on_time": true}),
+            )
+        });
+        shown.collect()
+    };
+    let answer = json!({
+        "_nodes": {"total": 1, "successful": 1, "failed": 0},
+        "cluster_name": node.cluster_name,
+        "plugins.scheduled_jobs.enabled": true,
+        "scheduled_job_index_exists": stored.next > 0,
+        "nodes_on_schedule": 1,
+        "nodes_not_on_schedule": 0,
+        "nodes": {&node.id: {
+            "name": node.name,
+            "schedule_status": "green",
+            "roles": node.sorted_roles(),
+            "jobs_info": jobs,
+        }},
+    });
+    Ok(render::json(&answer, pretty))
+}
+
+fn refused(failed: Failed) -> OpenSearchError {
+    Refusal::status(failed.status, failed.reason).into()
+}
+
+#[cfg(test)]
+mod tests;

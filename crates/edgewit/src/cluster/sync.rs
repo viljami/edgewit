@@ -47,6 +47,8 @@ pub const FILES: &[&str] = &[
     crate::ccr::store::FILE,
     crate::ccr::rules::FILE,
     crate::forward::store::FILE,
+    crate::notifications::store::FILE,
+    crate::alerting::store::FILE,
 ];
 
 /// The metadata files and the stored security files.

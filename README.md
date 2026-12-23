@@ -30,6 +30,10 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   where they are, without restoring them (7.13.0).
 - **Security, on by default:** HTTPS, users, roles, sign-in with OpenID Connect, SAML, JSON Web Tokens, LDAP or Active Directory, document- and field-level security,
   field masking, API keys, audit logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.
+- **[Alerting](https://viljami.github.io/edgewit/guides/alerting/):** monitors that search on a schedule and tell you when something is wrong, with the API of
+  OpenSearch's plugin (vNEXT).
+- **[Notifications](https://viljami.github.io/edgewit/guides/notifications/):** messages to Slack, Microsoft Teams, Amazon Chime, webhooks and email, with the API
+  of OpenSearch's plugin (vNEXT).
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing
   (7.14.0). A second key encrypts snapshots, which come back on any device that has it (8.2.0).
 - **Limits that protect the node:** searches and writes that would take too much memory get OpenSearch's 429, from

@@ -78,6 +78,16 @@ name = "edgewit-crypto"
 version_group = "edgewit"
 
 [[package]]
+name = "edgewit-alerting"
+release = false
+git_only = false
+
+[[package]]
+name = "edgewit-notifications"
+release = false
+git_only = false
+
+[[package]]
 name = "edgewit-objectstore"
 version_group = "edgewit"
 

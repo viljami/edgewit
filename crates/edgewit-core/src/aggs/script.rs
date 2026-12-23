@@ -1,12 +1,15 @@
 //! The scripts of `bucket_script`, `bucket_selector` and `moving_fn` (M11, ADR 0148). Edgewit has no Painless: it runs
 //! the expressions that dashboards send over `params`, with `if` and `return`, and refuses anything else when the
 //! request is parsed.
+//! A monitor's [`Condition`] (ADR 0195) is such a script over `ctx`, with texts and variables too.
 //! <https://docs.opensearch.org/3.10/aggregations/pipeline/bucket-script/>
 
 use std::collections::HashMap;
 
+pub use condition::Condition;
 pub use eval::{Failure, Val};
 use parse::Parser;
+use path::Step;
 
 use crate::{
     error::IndexError,
@@ -43,6 +46,8 @@ impl Lang {
 pub enum Expr {
     Literal(Val),
     Param(String),
+    /// A place in `ctx`.
+    Ctx(Vec<Step>),
     /// `values`: the window of a `moving_fn`.
     Values,
     Not(Box<Expr>),
@@ -125,6 +130,18 @@ fn refused(agg: &str, what: &str) -> IndexError {
 }
 
 impl Script {
+    /// The painless script `source` without params of its own; `None` when it is outside what Edgewit runs.
+    #[must_use]
+    pub fn painless(source: &str) -> Option<Self> {
+        let lang = Lang::Painless;
+        Some(Self {
+            source: source.to_owned(),
+            lang,
+            params: HashMap::new(),
+            expr: Parser::new(source, lang).script()?,
+        })
+    }
+
     /// The script's value with `vars` added to its params, and the `moving_fn` window `values`.
     ///
     /// # Errors
@@ -137,13 +154,16 @@ impl Script {
             params: &params,
             values,
             lang: self.lang,
+            ctx: &serde_json::Value::Null,
         }
         .eval(&self.expr)
     }
 }
 
+mod condition;
 mod eval;
 mod parse;
+mod path;
 
 #[cfg(test)]
 mod tests;
