@@ -4,6 +4,7 @@
 //! unreadable and the next start goes on.
 
 use std::{
+    collections::HashSet,
     ffi::OsStr,
     fs::{self, File},
     io::{self, Read, Write as _},
@@ -61,25 +62,38 @@ pub fn foreign(dir: &Path, except: &[PathBuf]) -> io::Result<Vec<String>> {
     Ok(found)
 }
 
-/// Calls `visit` with every file under `dir` that is to be sealed: not those in `except`, none that Edgewit did not
-/// make, and no empty ones, such as tantivy's locks.
+/// Calls `visit` once with every file under `dir`, which has no links in its path, that is to be sealed: not those in
+/// `except`, none that Edgewit did not make, and no empty ones, such as tantivy's locks. A link, such as from `indices` to
+/// another disk, stands for what it names: Edgewit writes there too.
 fn walk(
     dir: &Path,
     except: &[PathBuf],
     visit: &mut impl FnMut(&Path) -> io::Result<()>,
 ) -> io::Result<()> {
     let mut pending = vec![dir.to_owned()];
+    let mut seen = HashSet::new();
     while let Some(at) = pending.pop() {
         for entry in fs::read_dir(&at)? {
-            let path = entry?.path();
-            if except.contains(&path) {
+            let entry = entry?;
+            let named = entry.path();
+            let path = if entry.file_type()?.is_symlink() {
+                match named.canonicalize() {
+                    Ok(path) => path,
+                    // It leads nowhere.
+                    Err(err) if err.kind() == io::ErrorKind::NotFound => continue,
+                    Err(err) => return Err(err),
+                }
+            } else {
+                named.clone()
+            };
+            if except.contains(&named) || except.iter().any(|dir| path.starts_with(dir)) {
                 continue;
             }
             let metadata = fs::symlink_metadata(&path)?;
             let keeps = at == dir
-                && (PLAIN.iter().any(|name| path.ends_with(name))
-                    || !is_own(&path, metadata.is_dir()));
-            if keeps {
+                && (PLAIN.iter().any(|name| named.ends_with(name))
+                    || !is_own(&named, metadata.is_dir()));
+            if keeps || !seen.insert(path.clone()) {
                 continue;
             }
             if metadata.is_dir() {

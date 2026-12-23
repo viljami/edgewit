@@ -183,7 +183,7 @@ pub fn stats(engine: &Engine, expr: &str, metrics: &[&str]) -> Result<Value, Ind
         let meta = &target.0;
         let section = Value::Object(of_shard(target, metrics));
         add(&mut all, &section);
-        shards += 1 + u64::from(meta.settings.number_of_replicas);
+        shards += meta.settings.copies();
         let entry = indices
             .entry(meta.name.clone())
             .or_insert_with(|| json!({"uuid": meta.uuid, "primaries": {}, "total": {}}));

@@ -160,18 +160,21 @@ impl Engine {
             .contains(&(uuid.to_owned(), number))
     }
 
+    /// The index with `uuid`.
+    pub(super) fn index_of(&self, uuid: &str) -> Result<IndexMeta, IndexError> {
+        let mut indices = self.catalog.list().into_iter();
+        indices
+            .find(|meta| meta.uuid == uuid)
+            .ok_or_else(|| IndexError::not_found(uuid))
+    }
+
     /// Shard `number` of the index with `uuid`, when this node holds a copy of it, primary or replica.
     pub(super) fn copy_of(
         &self,
         uuid: &str,
         number: u32,
     ) -> Result<(IndexMeta, Arc<Shard>), IndexError> {
-        let meta = self
-            .catalog
-            .list()
-            .into_iter()
-            .find(|meta| meta.uuid == uuid)
-            .ok_or_else(|| IndexError::not_found(uuid))?;
+        let meta = self.index_of(uuid)?;
         let shard = self.open_held(&meta, number, |engine| {
             engine.is_replica(uuid, number) || engine.is_local(uuid, number)
         })?;

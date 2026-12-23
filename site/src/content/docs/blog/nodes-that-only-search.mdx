@@ -1,0 +1,77 @@
+---
+title: 'Nodes that only search'
+description: 'Search replicas in Edgewit: copies on nodes of their own read a shard from object storage, searches go there, and an index that gets no more writes can live on them alone.'
+date: 2026-12-23T21:00:00+02:00
+authors: edgewit
+tags: [release, clustering]
+excerpt: '200 aggregations over 500,000 documents cost the nodes that write 0.25 seconds of CPU instead of 10.7.'
+---
+
+A dashboard with a year of aggregations and a stream of new documents do not belong on one CPU. Replicas do not separate
+them: a replica takes every write too. Search replicas do. They live on nodes with one role, `search`, and take nothing but
+finished segments, from the object store that [the primaries upload to](../disks-you-can-lose/).
+
+```sh
+curl -X PUT localhost:9200/logs/_settings -H 'content-type: application/json' \
+  -d '{"index.number_of_search_replicas": 1}'
+```
+
+```text
+shard prirep state   docs   store  node
+0     p      STARTED 249678 18.6mb data-2
+0     r      STARTED 249678 18.6mb data-3
+0     s      STARTED 249678 18.6mb search-1
+1     p      STARTED 250322 18.7mb data-1
+1     r      STARTED 250322 18.7mb data-2
+1     s      STARTED 250322 18.7mb search-2
+```
+
+The copies of these 500,000 documents were ready within a second. From then on every search without a `preference` goes to
+an `s`.
+
+## Who does the work
+
+We sent 200 aggregations, by level and by month over all documents, four at a time, and read the CPU time of each node:
+
+| | Three data nodes | Two search nodes |
+|---|---|---|
+| Searches read the search replicas (default) | 0.25 s | 10.6 s |
+| `preference=_primary` | 10.7 s | 0.02 s |
+
+What is left on the data nodes is one of them receiving the requests and merging the answers.
+
+## What it costs
+
+**Freshness.** A search replica sees a write after the refresh, the upload and the download. On one machine, with a
+directory as the store, that took 0.1 to 0.2 seconds after the write had answered. A store across a network adds its own time.
+`?refresh=true` does not wait for it, as in OpenSearch.
+
+**A strict rule.** When a shard has no search replica left, searches fail instead of falling back on the nodes you wanted to
+protect. `cluster.routing.search_replica.strict: false` allows the fallback.
+
+## Last month's index needs no primary
+
+```sh
+curl -X POST localhost:9200/logs/_scale -H 'content-type: application/json' -d '{"search_only": true}'
+```
+
+```text
+shard prirep state   docs   store  node
+0     s      STARTED 249681 18.6mb search-1
+1     s      STARTED 250329 18.7mb search-2
+```
+
+The data nodes went from two copies of the index to none of it, and writes answer 403. If one does arrive that you want, send
+`{"search_only": false}`: the primaries came back from the store and took a write 0.2 seconds later, and the replicas
+were complete after 15 seconds.
+
+## What to choose
+
+| You have | Use |
+|---|---|
+| Searches that slow writes down | Search replicas |
+| An index without writes, searched every day | Search replicas and `_scale` |
+| An index without writes, searched twice a year | [A searchable snapshot](../search-the-backup/) |
+
+[Nodes that only search](../../guides/clustering/#nodes-that-only-search) is the guide. The release is vNEXT. It is a major
+version, because a node with `search` beside another role no longer starts, as in OpenSearch.

@@ -2,7 +2,7 @@
 //! to the nodes with the `data` role. No copy holds data of its own, so a shard whose node is gone starts again on any
 //! other warm node.
 
-use super::{ClusterState, Copies, IndexShards, Member};
+use super::{ClusterState, Copies, IndexShards, Member, search};
 
 /// The version that applies this.
 pub const SINCE: (u64, u64) = (7, 13);
@@ -12,7 +12,9 @@ impl ClusterState {
     /// node without the `data` role holds none.
     #[must_use]
     pub(super) fn is_holder(&self, member: &Member) -> bool {
-        (member.has("data") || member.is_warm() && self.all_have(SINCE))
+        (member.has("data")
+            || member.is_warm() && self.all_have(SINCE)
+            || member.is_search() && self.has_search_copies())
             && self.live.contains(&member.id)
     }
 
@@ -34,15 +36,19 @@ impl IndexShards {
         }
     }
 
-    /// Why `member` may not hold copies of this index, in OpenSearch's words.
-    pub(super) fn misfit(&self, member: &Member) -> Option<String> {
+    /// The decider that keeps the ordinary copies of this index off `member`, and why, in OpenSearch's words.
+    pub(super) fn misfit(&self, member: &Member) -> Option<(&'static str, String)> {
+        if member.is_search() && !self.fits(member) {
+            return Some(search::incompatible(member));
+        }
         let pool = |warm: bool| if warm { "REMOTE_CAPABLE" } else { "LOCAL_ONLY" };
         (!self.fits(member)).then(|| {
-            format!(
+            let why = format!(
                 "Routing pools are incompatible. Shard pool: [{}], node pool: [{}]",
                 pool(self.searchable),
                 pool(member.is_warm())
-            )
+            );
+            ("target_pool", why)
         })
     }
 }

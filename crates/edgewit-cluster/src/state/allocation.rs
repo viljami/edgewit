@@ -27,6 +27,7 @@
 //!   more than its share of a shard's copies; a copy past its value's share moves off (ADR 0058).
 //! - A node gets no copy past `total_shards_per_node`, the cluster's or the index's, and one past it has copies moved
 //!   off (ADR 0141).
+//! - The copies that only search are allocated apart ([`super::search`]).
 //! - `cluster.routing.allocation.enable` says which copies may be put on a node at all, and
 //!   `cluster.routing.rebalance.enable` which may move only to even out counts (ADR 0133). While no replica may be
 //!   allocated, one on a node that left waits for it however long it is away: no other node could take it.
@@ -39,7 +40,7 @@ use super::{
     disk::Level,
     enable::Copy,
     load::Load,
-    searchable,
+    search, searchable,
 };
 
 /// The disk level of each live data node that has one, by node id.
@@ -58,7 +59,7 @@ fn fits(allowed: &Fits, uuid: &String, node: &String) -> bool {
 }
 
 /// Which live data nodes may take which copies: by their disks, the allocation filters and awareness.
-struct Rules {
+pub(super) struct Rules {
     levels: Levels,
     fits: Fits,
     spread: Spread,
@@ -83,7 +84,7 @@ impl Rules {
     }
 
     /// Whether the disk of `node` is below level `most`.
-    fn below(&self, node: &String, most: Level) -> bool {
+    pub(super) fn below(&self, node: &String, most: Level) -> bool {
         self.levels.get(node).is_none_or(|level| *level < most)
     }
 
@@ -146,12 +147,13 @@ impl ClusterState {
             let wanted = index.map_or(0, |index| {
                 usize::try_from(index.replicas).unwrap_or(usize::MAX)
             });
-            shards.iter().all(|copies| {
-                copies.moving.is_none()
-                    && copies.primary.is_some()
-                    && copies.replicas.len() == wanted
-                    && copies.in_sync.len() == copies.replicas.len()
-            })
+            index.is_some_and(|index| index.search.only)
+                || shards.iter().all(|copies| {
+                    copies.moving.is_none()
+                        && copies.primary.is_some()
+                        && copies.replicas.len() == wanted
+                        && copies.in_sync.len() == copies.replicas.len()
+                })
         })
     }
 }
@@ -181,6 +183,10 @@ pub fn allocate(state: &mut ClusterState) {
             if index.searchable {
                 searchable::fail_over(copies, &live);
             }
+            if index.search.only {
+                search::only_search(copies);
+                continue;
+            }
             fail_over(
                 copies,
                 &live,
@@ -204,7 +210,7 @@ pub fn allocate(state: &mut ClusterState) {
                     && state.over_limit(load, uuid, node, true).is_none()
             })
         };
-        for copies in shards.iter_mut() {
+        for copies in shards.iter_mut().filter(|_| !index.search.only) {
             if copies.primary.is_none()
                 && enable.allocates(new_or_lost(copies))
                 && let Some(node) = target(&load, copies, Level::High)
@@ -236,6 +242,7 @@ pub fn allocate(state: &mut ClusterState) {
             }
         }
     }
+    search::allocate(state, &mut allocation, (&mut load, &rules));
     state.allocation = allocation;
     let load = Load::new(state);
     if evacuate::evacuate(state, &load, &rules) {

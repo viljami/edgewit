@@ -23,6 +23,9 @@ pub fn index(meta: &IndexMeta) -> Value {
     if let Some(size) = meta.settings.routing_partition_size {
         settings["routing_partition_size"] = size.to_string().into();
     }
+    if let Some(copies) = meta.settings.search_replicas {
+        settings["number_of_search_replicas"] = copies.to_string().into();
+    }
     if let Some(remote) = &meta.settings.remote_store {
         settings["remote_store"] = json!({
             "enabled": "true",

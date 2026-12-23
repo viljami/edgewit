@@ -9,7 +9,9 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::{Member, state::ShardState};
-use edgewit_core::{alias::routing::of_document, error::IndexError, if_match::IfMatch};
+use edgewit_core::{
+    alias::routing::of_document, error::IndexError, if_match::IfMatch, settings::Level,
+};
 use serde_json::Value;
 use tokio::time::Instant;
 
@@ -77,6 +79,11 @@ async fn routed(context: &Arc<Context>, request: Request, index: &str, id: &str)
         Ok(waits) => waits,
         Err(refused) => return refused.into_response(),
     };
+    if waits.is_some()
+        && let Err(refused) = scaled(context, &name)
+    {
+        return OpenSearchError::from(refused).into_response();
+    }
     let deadline = Instant::now()
         + waits
             .as_ref()
@@ -113,6 +120,18 @@ async fn routed(context: &Arc<Context>, request: Request, index: &str, id: &str)
         }
         // Sent again to the same place too: the node asked may have been the one behind.
         place = newer.unwrap_or(place);
+    }
+}
+
+/// Refuses a write to index `name` when it has only its search copies (ADR 0144): it has no primary to wait for.
+fn scaled(context: &Context, name: &str) -> Result<(), IndexError> {
+    let catalog = context.engine.catalog();
+    let index = catalog.write_index(name).ok();
+    match index.and_then(|index| catalog.get(&index)) {
+        Some(meta) if meta.settings.blocks.is_search_only() => {
+            meta.settings.allow(&meta.name, Level::Write)
+        }
+        _ => Ok(()),
     }
 }
 

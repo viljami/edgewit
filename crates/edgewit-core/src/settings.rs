@@ -61,6 +61,9 @@ pub struct IndexSettings {
     /// Stored and reported. A single node cannot hold a copy of its own shards, so replicas stay unassigned and
     /// health is `yellow` when this is above 0, as on a one-node OpenSearch (ADR 0019).
     pub number_of_replicas: u32,
+    /// `index.number_of_search_replicas`, as given: copies on nodes that only search (ADR 0144).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_replicas: Option<u32>,
     /// Stored as given; it takes effect with documents (M3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh_interval: Option<String>,
@@ -138,6 +141,7 @@ impl Default for IndexSettings {
             routing_shards: None,
             routing_partition_size: None,
             number_of_replicas: 1,
+            search_replicas: None,
             refresh_interval: None,
             retention_days: None,
             timestamp_field: None,
@@ -272,6 +276,10 @@ impl IndexSettings {
             }
             (REPLICAS, None) => self.number_of_replicas = default.number_of_replicas,
             (REPLICAS, Some(value)) => self.number_of_replicas = at_least(REPLICAS, value, 0)?,
+            (search::REPLICAS, value) => {
+                let copies = value.map(|value| at_least(search::REPLICAS, value, 0));
+                self.search_replicas = copies.transpose()?;
+            }
             (REFRESH_INTERVAL, value) => {
                 if let Some(value) = value {
                     refresh_interval(REFRESH_INTERVAL, value)?;
@@ -474,6 +482,7 @@ mod limits;
 pub mod placement;
 pub mod remote_store;
 mod replicas;
+pub mod search;
 pub mod searchable;
 mod time;
 mod update;

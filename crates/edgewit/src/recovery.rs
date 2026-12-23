@@ -229,7 +229,7 @@ pub fn alone(meta: &IndexMeta, target: &Member, started: u64) -> Vec<Entry> {
 }
 
 /// Every assigned copy of `meta` in `state`: a copy with a record in `peers` recovered from its peer, a primary
-/// without one from its store, and a replica without one (its node restarted since) from its primary, at once.
+/// or a search copy without one from its store, and a replica without one (its node restarted since) from its primary, at once.
 #[must_use]
 pub fn in_cluster(
     meta: &IndexMeta,
@@ -243,7 +243,9 @@ pub fn in_cluster(
             continue;
         };
         let primary = copies.primary.iter().map(|id| (id, true));
-        for (id, is_primary) in primary.chain(copies.replicas.iter().map(|id| (id, false))) {
+        let others = copies.holders().skip(copies.primary.iter().count());
+        for (id, is_primary) in primary.chain(others.map(|id| (id, false))) {
+            let searches = copies.search.nodes.contains(id);
             let Some(target) = state.members.get(id) else {
                 continue;
             };
@@ -256,7 +258,7 @@ pub fn in_cluster(
                 (None, _) if is_primary && copies.restored == Some(copies.term) => {
                     (Source::RemoteStore, at, at)
                 }
-                (None, _) if is_primary => (store(meta, started), at, at),
+                (None, _) if is_primary || searches => (store(meta, started), at, at),
                 (None, Some(from)) => (Source::Peer(at_once(meta, shard, from, id)), at, at),
                 (None, None) => continue,
             };

@@ -1,12 +1,14 @@
 //! Audit logging as OpenSearch's security plugin has it (ADR 0076): the configuration of `audit.yml` and the audit
 //! REST API ([`config`]), which events it lets through ([`rules`]), and the events themselves with the plugin's field
-//! names ([`event`]), and the compliance events of watched documents ([`compliance`]). No I/O: the server decides where events go (`security.audit.type`).
+//! names ([`event`]), the compliance events of watched documents ([`compliance`]), and what the event of the node's own
+//! configuration shows ([`external`]). No I/O: the server decides where events go (`security.audit.type`).
 //! <https://docs.opensearch.org/latest/security/audit-logs/index/>
 
 pub mod compliance;
 pub mod config;
 pub mod diff;
 pub mod event;
+pub mod external;
 pub mod internal;
 pub mod json;
 pub mod request_type;

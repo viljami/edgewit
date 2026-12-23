@@ -77,6 +77,8 @@ fn only_the_parts_a_range_touches_are_read() {
     let start = usize::try_from(2 * PART).unwrap();
     file.read_bytes(start..start + 1).unwrap();
     assert_eq!(remote.cache.stats().used, 5);
+    file.read_bytes(start - 1..start).unwrap();
+    assert_eq!(remote.cache.stats().used, 5 + PART);
 }
 
 #[test]

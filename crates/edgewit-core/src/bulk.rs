@@ -91,7 +91,7 @@ pub struct Item {
     pub action: Action,
     pub index: String,
     pub id: String,
-    /// The index's shard copies (`1 + number_of_replicas`) for `_shards.total`; 0 when the index is missing.
+    /// The index's shard copies for `_shards.total`; 0 when the index is missing.
     pub copies: u64,
     pub result: Result<Written, IndexError>,
 }
@@ -155,7 +155,7 @@ pub fn execute(
         };
         match routed {
             Ok((meta, shard)) => {
-                let copies = 1 + u64::from(meta.settings.number_of_replicas);
+                let copies = meta.settings.copies();
                 let payload = std::mem::replace(&mut operation.payload, Payload::None);
                 let decide = decider(Arc::clone(&meta), id.clone(), operation.action, payload);
                 let decide = operation

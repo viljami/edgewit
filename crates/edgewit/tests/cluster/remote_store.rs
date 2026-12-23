@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::{Cluster, LOGS, REPLICATED};
 
 /// What every node gets to keep its indices in two repositories under `dir`.
-fn storage(dir: &Path) -> Vec<(String, String)> {
+pub(super) fn storage(dir: &Path) -> Vec<(String, String)> {
     let repo = dir.join("repo");
     let mut env = vec![("path.repo".to_owned(), repo.display().to_string())];
     let mut set = |name: &str, value: &str| {

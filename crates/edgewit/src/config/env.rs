@@ -52,6 +52,18 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
     ("transport.host", "transport.host"),
     ("transport.publish_host", "transport.publish_host"),
     ("path.repo", "path.repo"),
+    // Edgewit's own: whoever writes them as the others would think that the files are encrypted.
+    ("encryption.key_file", "encryption.key_file"),
+    ("encryption.old_key_file", "encryption.old_key_file"),
+    (
+        "encryption.repository_key_file",
+        "encryption.repository_key_file",
+    ),
+    (
+        "encryption.repository_read_key_file",
+        "encryption.repository_read_key_file",
+    ),
+    ("encryption.decrypt", "encryption.decrypt"),
     ("ingest.geoip.database_path", "ingest.geoip.database_path"),
     (
         "opensearch.notifications.core.http.host_deny_list",
@@ -299,3 +311,6 @@ fn set(table: &mut Table, key: &str, value: Value) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

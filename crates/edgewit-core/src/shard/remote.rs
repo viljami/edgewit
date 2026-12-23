@@ -222,27 +222,44 @@ impl Shard {
     /// # Errors
     ///
     /// The upload failed.
-    pub fn back_up(&self) -> io::Result<()> {
+    pub fn back_up(&self) -> io::Result<bool> {
         let Some(backup) = &self.remote else {
-            return Ok(());
+            return Ok(false);
         };
         let Ok(term) = self.leads() else {
-            return Ok(());
+            return Ok(false);
         };
         let Ok(mut turn) = backup.turn.try_lock() else {
-            return Ok(());
+            return Ok(false);
         };
         if self.follows()
             || backup.ended.load(Ordering::Acquire)
             || turn.not_before.is_some_and(|at| Instant::now() < at)
         {
-            return Ok(());
+            return Ok(false);
         }
         self.upload(backup, &mut turn, term)
     }
 
-    /// Uploads the last commit as the primary of `term`, unless `turn` says it is uploaded.
-    fn upload(&self, backup: &Backup, turn: &mut Turn, term: u64) -> io::Result<()> {
+    /// Commits what this primary holds and uploads it, after the upload that may be under way: its repository then
+    /// holds every write as segments.
+    ///
+    /// # Errors
+    ///
+    /// This is not the primary of a remote-backed index, or the commit or the upload failed.
+    pub fn back_up_all(&self) -> io::Result<()> {
+        let backup = self
+            .remote
+            .as_ref()
+            .ok_or_else(|| io::Error::other("the index is not remote-backed"))?;
+        let term = self.leads().map_err(|err| io::Error::other(err.reason))?;
+        let mut turn = lock(&backup.turn);
+        self.lock_kept()?.commit()?;
+        self.upload(backup, &mut turn, term).map(drop)
+    }
+
+    /// Uploads the last commit as the primary of `term`, unless `turn` says it is uploaded. Returns whether it did.
+    fn upload(&self, backup: &Backup, turn: &mut Turn, term: u64) -> io::Result<bool> {
         backup.check()?;
         if turn.uploaded.is_none_or(|(uploaded, _)| uploaded != term) {
             self.lock_kept()?.commit()?;
@@ -254,7 +271,7 @@ impl Shard {
         );
         let seen = (term, generation);
         if turn.uploaded == Some(seen) {
-            return Ok(());
+            return Ok(false);
         }
         let planned = self.lag(backup)?.bytes;
         let started = Instant::now();
@@ -284,7 +301,7 @@ impl Shard {
                 if let Err(err) = backup.log.trim(&manifest) {
                     tracing::warn!("cannot remove uploaded records that a commit holds: {err}");
                 }
-                Ok(())
+                Ok(true)
             }
             Err(err) => {
                 let wait = Duration::from_secs(1 << stats.failed_in_a_row.min(5)).min(MAX_WAIT);

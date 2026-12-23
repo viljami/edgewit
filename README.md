@@ -22,7 +22,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Ingest:** streamed `_bulk`, dynamic mappings and templates, pipelines with 34 processors such as `grok`, and one that
   splits a document into many.
 - **Index management:** aliases, also of data streams (8.1.0), templates, data streams (6.1.0), rollover, Index State Management with a disk budget, rollups and data retention.
-- **Clusters:** an elected manager (Raft), replicas with failover, disk watermarks, zones, rolling upgrades, and search
+- **Clusters:** an elected manager (Raft), replicas with failover, nodes that only search, disk watermarks, zones, rolling upgrades, and search
   and replication across clusters.
 - **Shards in object storage:** a write is acknowledged once S3, Azure, Google Cloud or a shared directory holds it, and
   the shards of a lost node come back from there (7.13.0).

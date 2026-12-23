@@ -290,7 +290,7 @@ fn protect(
         return Ok(api);
     }
     let layer = security_layer(config, engine, plugins, |audit| {
-        edgewit::security::audit::start(&config.security.audit, audit, node, &inner)
+        edgewit::security::audit::start(config, audit, node, &inner)
     })?;
     let _ = node.forwarder.security.set(Arc::clone(&layer));
     if let Some(context) = cluster {

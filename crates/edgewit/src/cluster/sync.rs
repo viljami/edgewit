@@ -22,6 +22,7 @@ use edgewit_cluster::{
         filter::Filters,
         limit::{self, PerNode},
         load,
+        search::Wanted,
         transient::Transient,
     },
 };
@@ -92,6 +93,10 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
                     ),
                     per_node: PerNode(meta.settings.shards_per_node.unwrap_or(-1)),
                     searchable: meta.settings.searchable.is_some(),
+                    search: Wanted {
+                        copies: meta.settings.number_of_search_replicas(),
+                        only: meta.settings.blocks.is_search_only(),
+                    },
                 },
             )
         })
@@ -154,6 +159,11 @@ pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<
     let diff = MetadataDiff::between(&state.metadata, &metadata);
     if diff.is_empty() {
         return Ok(state.version);
+    }
+    let mut searched = metadata.indices.values();
+    if searched.any(|index| !index.search.is_none()) && !state.has_search_copies() {
+        restore(cluster, engine, node, &state);
+        return Err("a node of the cluster does not know copies that only search".to_owned());
     }
     let created = |uuid: &str| !state.metadata.indices.contains_key(uuid);
     let mut indices = engine.catalog().list().into_iter();
@@ -269,18 +279,22 @@ pub fn apply(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterSta
         engine.forget_indices(&deleted);
     }
     let local: HashSet<(String, u32)> = state.shards_of(&cluster.local.id).into_iter().collect();
-    engine.set_replica_shards(state.replicas_of(&cluster.local.id).into_iter().collect());
+    let followed = state.replicas_of(&cluster.local.id).into_iter();
+    let searched = state.search_copies_of(&cluster.local.id);
+    engine.set_replica_shards(followed.chain(searched).collect());
     engine.close_replaced();
     engine.set_local_shards(Some(local));
     // A copy the cluster moved elsewhere (a returning node whose primary another node took over) is stale here.
     for meta in engine.catalog().list() {
         for number in 0..meta.settings.number_of_shards {
-            let elsewhere = state.copies(&meta.uuid, number).is_some_and(|copies| {
-                copies
-                    .primary
-                    .as_ref()
-                    .is_some_and(|node| *node != cluster.local.id)
-            });
+            // One of a search-only index is in its repository.
+            let elsewhere = meta.settings.blocks.is_search_only()
+                || state.copies(&meta.uuid, number).is_some_and(|copies| {
+                    copies
+                        .primary
+                        .as_ref()
+                        .is_some_and(|node| *node != cluster.local.id)
+                });
             if elsewhere
                 && !engine.is_local(&meta.uuid, number)
                 && !engine.is_replica(&meta.uuid, number)

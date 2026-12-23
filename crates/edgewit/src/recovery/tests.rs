@@ -1,6 +1,9 @@
 use std::collections::BTreeSet;
 
-use edgewit_cluster::{ClusterState, Member, state::Copies};
+use edgewit_cluster::{
+    ClusterState, Member,
+    state::{Copies, search::SearchCopies},
+};
 use edgewit_core::{catalog::IndexMeta, settings::IndexSettings};
 use rstest::rstest;
 
@@ -57,6 +60,7 @@ fn cluster(synced: bool) -> ClusterState {
             in_sync,
             moving: None,
             restored: None,
+            search: SearchCopies::default(),
         }],
     );
     state

@@ -9,13 +9,17 @@
 //! - `debug`: one JSON line per event on standard output;
 //! - `log4j`: one JSON line per event in the server log, target `audit`, at `info`.
 //!
+//! `internal_opensearch` waits for a cluster that takes no writes yet, as when the nodes have just started.
 //! Events that cannot be written go to the server log instead, as the plugin's fallback sink takes them.
 
 pub mod external;
 pub(crate) mod tls;
 pub mod webhook;
 
-use std::collections::{BTreeMap, HashSet};
+use std::{
+    collections::{BTreeMap, HashSet},
+    time::Duration,
+};
 
 use axum::{
     Router,
@@ -38,6 +42,10 @@ const INDEX_SETTINGS: &str =
 
 /// Events written at once.
 const BATCH: usize = 500;
+
+/// How often, and how many times, events wait for a cluster that answers 503.
+const WAIT: Duration = Duration::from_secs(1);
+const WAITS: usize = 60;
 
 /// One queued event and when it happened, in epoch milliseconds.
 pub struct Record {
@@ -84,7 +92,7 @@ async fn run(target: Target, mut receive: mpsc::Receiver<Record>) {
             Target::Log4j => records.into_iter().for_each(log),
             Target::Index { pattern, api } => {
                 for (index, events) in by_index(pattern, records) {
-                    let written = write(api, &mut created, &index, &events).await;
+                    let written = write_waiting(api, &mut created, &index, &events).await;
                     fall_back(written, &index, events);
                 }
             }
@@ -193,13 +201,57 @@ pub fn index_name(pattern: &str, millis: i64) -> String {
     date_render::render(&java, millis)
 }
 
+/// [`write`], again each [`WAIT`] while the cluster answers 503: it has no manager, or its state is not recovered.
+async fn write_waiting(
+    api: &Router,
+    created: &mut HashSet<String>,
+    index: &str,
+    events: &[Value],
+) -> Result<(), String> {
+    for _ in 0..WAITS {
+        match write(api, created, index, events).await {
+            Err(Failure::Unavailable(_)) => tokio::time::sleep(WAIT).await,
+            written => return written.map_err(Failure::reason),
+        }
+    }
+    write(api, created, index, events)
+        .await
+        .map_err(Failure::reason)
+}
+
+/// Why events were not written.
+enum Failure {
+    /// The whole request was refused with 503, so nothing was written.
+    Unavailable(String),
+    Other(String),
+}
+
+impl Failure {
+    fn of(status: StatusCode, answer: &Value) -> Self {
+        let reason = answer["error"]["reason"]
+            .as_str()
+            .map_or_else(|| answer.to_string(), str::to_owned);
+        if status == StatusCode::SERVICE_UNAVAILABLE {
+            Self::Unavailable(reason)
+        } else {
+            Self::Other(reason)
+        }
+    }
+
+    fn reason(self) -> String {
+        match self {
+            Self::Unavailable(reason) | Self::Other(reason) => reason,
+        }
+    }
+}
+
 /// Indexes `events` into `index`, creating it first, once per process, with the plugin's settings.
 async fn write(
     api: &Router,
     created: &mut HashSet<String>,
     index: &str,
     events: &[Value],
-) -> Result<(), String> {
+) -> Result<(), Failure> {
     if !created.contains(index) {
         let settings = INDEX_SETTINGS;
         let (status, answer) = call(
@@ -209,19 +261,22 @@ async fn write(
             settings.to_string(),
             "application/json",
         )
-        .await?;
+        .await
+        .map_err(Failure::Other)?;
         let exists = answer["error"]["type"] == "resource_already_exists_exception";
         if !status.is_success() && !exists {
-            return Err(reason(&answer));
+            return Err(Failure::of(status, &answer));
         }
         created.insert(index.to_owned());
     }
     let body = bulk_body(index, events);
-    let (status, answer) = call(api, Method::POST, "/_bulk", body, "application/x-ndjson").await?;
+    let (status, answer) = call(api, Method::POST, "/_bulk", body, "application/x-ndjson")
+        .await
+        .map_err(Failure::Other)?;
     if !status.is_success() {
-        return Err(reason(&answer));
+        return Err(Failure::of(status, &answer));
     }
-    bulk_error(&answer).map_or(Ok(()), Err)
+    bulk_error(&answer).map_or(Ok(()), |reason| Err(Failure::Other(reason)))
 }
 
 async fn call(
@@ -250,12 +305,6 @@ async fn call(
         status,
         serde_json::from_slice(&bytes).unwrap_or(Value::Null),
     ))
-}
-
-fn reason(answer: &Value) -> String {
-    answer["error"]["reason"]
-        .as_str()
-        .map_or_else(|| answer.to_string(), str::to_owned)
 }
 
 #[cfg(test)]
