@@ -46,6 +46,16 @@ async fn a_segment_replica_searches_what_its_primary_refreshed() {
         .await;
     assert_eq!(count(&on_replica), (&json!(15), &json!(0)), "{on_replica}");
 
+    // An index whose replica indexes for itself is not listed.
+    let documents = r#"{"settings":{"number_of_shards":1,"number_of_replicas":1}}"#;
+    let (status, created) = cluster
+        .call(coordinator, Method::PUT, "/documents", Some(documents))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{created}");
+    let green = "/_cluster/health/documents?wait_for_status=green";
+    let health = cluster.get(coordinator, green).await;
+    assert_eq!(health["status"], "green", "{health}");
+
     // As a two-node OpenSearch 3.10.1 lists a replica that has caught up.
     let mut stats = cluster
         .get(coordinator, "/_cat/segment_replication?format=json&time=ms")
