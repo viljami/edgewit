@@ -48,7 +48,8 @@ surface. Edgewit therefore picks its own transport and consensus, and keeps ever
   stays there; without replicas its data exists only on that node. A primary whose node is not live is unassigned.
   A node opens only the shards allocated to it.
 - **Coordination.** Every node serves the whole API. Single-document requests go to the node of the document's shard
-  (a `POST /{index}/_doc` gets its id on the coordinating node first); `_bulk` splits by node and merges the items in
+  (a `POST /{index}/_doc` gets its id on the coordinating node first); `_bulk` is
+  read and checked whole, so a malformed one writes nothing on any node, then splits by node and merges the items in
   request order; `_refresh` and `_delete_by_query` run on every data node (counts summed); `_search`, `_count`,
   `_msearch` and `_cat/count` send the shard phase to each node holding a searched shard and reduce the partial
   results on the coordinating node, exactly as one node reduces its own shards (top hits by the sort keys, every
