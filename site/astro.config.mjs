@@ -63,6 +63,7 @@ export default defineConfig({
 						{ label: 'Audit logs', slug: 'guides/audit-logs' },
 						{ label: 'Mappings', slug: 'guides/mappings' },
 						{ label: 'Custom analyzers', slug: 'guides/custom-analyzers' },
+						{ label: 'Search as you type', slug: 'guides/search-as-you-type' },
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
 						{ label: 'Streaming data in', slug: 'guides/ingestion' },
 						{ label: 'Following an index', slug: 'guides/change-feed' },
