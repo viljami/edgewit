@@ -1,9 +1,13 @@
 use std::collections::BTreeSet;
 
-use edgewit_cluster::{Command, state::CopyOf};
+use edgewit_cluster::{
+    Command,
+    openraft::errors::{ClientWriteError, ForwardToLeader},
+    state::CopyOf,
+};
 use rstest::rstest;
 
-use super::{Priority, Tasks, of_command, of_request};
+use super::{NOT_THE_MANAGER, Priority, Tasks, of_command, of_request, why};
 
 #[rstest]
 #[case::create_index("PUT", "/logs", Priority::Urgent, "create-index [logs], cause [api]")]
@@ -88,4 +92,14 @@ fn running_tasks_come_first_then_by_priority_and_arrival() {
     assert_eq!(left, ["c"]);
     drop(high);
     assert!(tasks.pending().is_empty());
+}
+
+#[rstest]
+#[case::refused(ClientWriteError::ForwardToLeader(ForwardToLeader::empty()), true)]
+#[case::written_down_first(ClientWriteError::LogEntryDiscarded(ForwardToLeader::empty()), false)]
+fn only_a_command_raft_never_wrote_down_may_be_sent_again(
+    #[case] err: ClientWriteError<edgewit_cluster::TypeConfig>,
+    #[case] again: bool,
+) {
+    assert_eq!(why(&err) == NOT_THE_MANAGER, again);
 }
