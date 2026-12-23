@@ -382,7 +382,7 @@ With security on (the default), these endpoints need credentials like every othe
   | Disk | `crates/edgewit/tests/disk` | the binary with its disk calls watched and its writes failed (ADR 0132) |
   | Upgrade | in Edgewit e2e | a loaded three-node cluster of the last release, moved to the image node by node (ADR 0107) |
   | Cluster faults | in Edgewit e2e | three nodes under load: the manager cut off, a slow disk, nodes killed during bulks, wrong clocks (ADR 0108) |
-  | Mutation | `cargo mutants --in-diff` | changed code (reviewer step) |
+  | Mutation | `make mutants`, `.github/workflows/mutants.yml` | changed code and code whose tests change; every night the last day's code and 1/28 of all of it |
 
 - Prefer the simplest design that passes the acceptance tests. Before writing something new, reuse tantivy features (aggregations, query parsing).
 
