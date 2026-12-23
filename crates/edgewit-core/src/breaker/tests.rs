@@ -17,6 +17,20 @@ fn a_search_inside_another_counts_on_its_own() {
 }
 
 #[test]
+fn what_a_search_keeps_leaves_the_one_around_it_counting() {
+    let outer = Charge::new();
+    grew(100);
+    let inner = Charge::new();
+    grew(10);
+    assert_eq!(inner.check("inner"), Ok(()));
+    let kept = inner.keep();
+    grew(1000);
+    drop(kept);
+    assert_eq!(outer.check("outer"), Ok(()));
+    assert_eq!(outer.held(), 1100);
+}
+
+#[test]
 fn growth_outside_a_search_is_not_counted() {
     grew(100);
     let charge = Charge::new();
