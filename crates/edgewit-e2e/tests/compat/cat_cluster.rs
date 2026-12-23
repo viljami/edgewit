@@ -243,6 +243,41 @@ async fn bytes_shows_sizes_in_one_unit(#[case] path: &str) {
     assert_eq!(shown[3], 0, "{shown:?}");
 }
 
+/// One node holds no replica, so there is no row.
+#[tokio::test]
+async fn cat_segment_replication_lists_replicas_alone() {
+    let name = unique_name("cat-segrep");
+    let body = json!({"settings": {
+        "number_of_shards": 1,
+        "number_of_replicas": 1,
+        "replication.type": "SEGMENT",
+    }});
+    assert_eq!(put_index(&name, Some(&body)).await.status(), StatusCode::OK);
+
+    let rows = ok("GET", &format!("/_cat/segment_replication/{name}?v"), None).await;
+    let missing = refused("GET", "/_cat/segment_replication/cat-segrep-none", None).await;
+
+    delete_index_quietly(&name).await;
+    let header: Vec<&str> = rows.as_str().unwrap().split_whitespace().collect();
+    assert_eq!(
+        header,
+        [
+            "shardId",
+            "target_node",
+            "target_host",
+            "checkpoints_behind",
+            "bytes_behind",
+            "current_lag",
+            "last_completed_lag",
+            "rejected_requests"
+        ]
+    );
+    assert_eq!(
+        (missing.0, missing.1.as_str()),
+        (404, "index_not_found_exception")
+    );
+}
+
 #[tokio::test]
 async fn cat_nodeattrs_and_fielddata_show_their_columns() {
     let attributes = ok("GET", "/_cat/nodeattrs?v", None).await;

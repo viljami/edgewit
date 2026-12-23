@@ -46,6 +46,34 @@ async fn a_segment_replica_searches_what_its_primary_refreshed() {
         .await;
     assert_eq!(count(&on_replica), (&json!(15), &json!(0)), "{on_replica}");
 
+    // As a two-node OpenSearch 3.10.1 lists a replica that has caught up.
+    let mut stats = cluster
+        .get(coordinator, "/_cat/segment_replication?format=json&time=ms")
+        .await;
+    let row = stats[0].as_object_mut().expect("one replica");
+    let took = row.remove("last_completed_lag").expect("the last copy");
+    assert!(
+        took.as_str().is_some_and(|ms| ms.parse::<u64>().is_ok()),
+        "{took}"
+    );
+    assert!(row["target_node"].as_str().unwrap().starts_with('n'));
+    row.remove("target_node");
+    assert_eq!(
+        stats,
+        json!([{
+            "shardId": "[logs][0]",
+            "target_host": "127.0.0.1",
+            "checkpoints_behind": "0",
+            "bytes_behind": "0b",
+            "current_lag": "0",
+            "rejected_requests": "0",
+        }])
+    );
+    for none in ["?active_only=true", "?shards=1"] {
+        let path = format!("/_cat/segment_replication/logs{none}&format=json");
+        assert_eq!(cluster.get(coordinator, &path).await, json!([]), "{none}");
+    }
+
     write(&cluster, coordinator, (15, 20), "").await;
     cluster
         .wait(coordinator, "/_cat/shards/logs?format=json", |rows| {
