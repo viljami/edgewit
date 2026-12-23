@@ -1,5 +1,6 @@
-//! Sealing the files a directory already holds (ADR 0160), when encryption is turned on for a node that has data. Each
-//! file is replaced whole by its sealed copy, and a file is read by how it starts, so a stop in between leaves nothing
+//! Sealing the files a directory already holds (ADR 0160), when encryption is turned on for a node that has data, and
+//! opening them again when it is turned off. Each
+//! file is replaced whole by its copy, and a file is read by how it starts, so a stop in between leaves nothing
 //! unreadable and the next start goes on.
 
 use std::{
@@ -11,9 +12,14 @@ use std::{
 
 use super::{
     Vault,
-    format::{HEADER, Header, Kind, Sealer},
+    format::{
+        CHUNK, HEADER, Header, Kind, SEALED_CHUNK, Sealer, content_len, damaged, open_chunks,
+    },
 };
-use crate::atomic_file::sync_dir;
+use crate::{atomic_file::sync_dir, wal};
+
+/// How many chunks of a file are opened at once.
+const AT_ONCE: usize = 256;
 
 /// The files that stay plain: an older release reads its version in `node.json` and stops (ADR 0134), and
 /// `encryption.json` holds the keys.
@@ -119,7 +125,51 @@ pub fn find_sealed(dir: &Path, except: &[PathBuf]) -> io::Result<Option<PathBuf>
 ///
 /// A file cannot be read or written, such as on a full disk: the largest file needs its size once more.
 pub fn seal_all(dir: &Path, except: &[PathBuf], vault: &Vault) -> io::Result<u64> {
-    let mut plain = Vec::new();
+    replace_all(dir, except, false, |plain, _, out| {
+        let (header, key) = vault.create(Kind::File)?;
+        let mut sealer = Sealer::new(out, &header, key)?;
+        io::copy(plain, &mut sealer)?;
+        sealer.finish().map(|_| ())
+    })
+}
+
+/// Opens every file under `dir` that is sealed with `vault`, the opposite of [`seal_all`]. Returns how many.
+///
+/// # Errors
+///
+/// Those of [`seal_all`], or a file is damaged.
+pub fn open_all(dir: &Path, except: &[PathBuf], vault: &Vault) -> io::Result<u64> {
+    replace_all(dir, except, true, |sealed, path, out| {
+        let mut bytes = Vec::new();
+        Read::by_ref(sealed)
+            .take(HEADER as u64)
+            .read_to_end(&mut bytes)?;
+        let header = Header::read(&bytes)?.ok_or_else(|| damaged("its header changed"))?;
+        if header.kind == Kind::Log {
+            sealed.read_to_end(&mut bytes)?;
+            return out.write_all(&wal::sealed::unseal(path, vault, &header, &bytes)?);
+        }
+        let key = vault.open(&header)?;
+        let len = content_len(sealed.metadata()?.len())?;
+        for first in (0..=len / CHUNK as u64).step_by(AT_ONCE) {
+            bytes.clear();
+            let part = (AT_ONCE * SEALED_CHUNK) as u64;
+            Read::by_ref(sealed).take(part).read_to_end(&mut bytes)?;
+            out.write_all(&open_chunks(&key, &bytes, first, len)?)?;
+        }
+        Ok(())
+    })
+}
+
+/// Replaces every file under `dir` that is sealed, or every one that is not, with what `write` makes of it: from the open
+/// file, its path and the new one. Returns how many.
+fn replace_all(
+    dir: &Path,
+    except: &[PathBuf],
+    sealed: bool,
+    write: impl Fn(&mut File, &Path, &mut dyn io::Write) -> io::Result<()>,
+) -> io::Result<u64> {
+    let mut found = Vec::new();
     walk(dir, except, &mut |path| {
         if path
             .as_os_str()
@@ -128,30 +178,30 @@ pub fn seal_all(dir: &Path, except: &[PathBuf], vault: &Vault) -> io::Result<u64
         {
             // The copy of a conversion that was stopped.
             fs::remove_file(path)?;
-        } else if !is_sealed(path)? {
-            plain.push(path.to_owned());
+        } else if is_sealed(path)? == sealed {
+            found.push(path.to_owned());
         }
         Ok(())
     })?;
-    for path in &plain {
-        seal(path, vault)
+    for path in &found {
+        replace(path, &write)
             .map_err(|err| io::Error::new(err.kind(), format!("{}: {err}", path.display())))?;
     }
-    Ok(plain.len() as u64)
+    Ok(found.len() as u64)
 }
 
-/// Replaces the file at `path` with its sealed copy.
-fn seal(path: &Path, vault: &Vault) -> io::Result<()> {
+/// Replaces the file at `path` with what `write` makes of it.
+fn replace(
+    path: &Path,
+    write: impl Fn(&mut File, &Path, &mut dyn io::Write) -> io::Result<()>,
+) -> io::Result<()> {
     let mut name = path.as_os_str().to_owned();
     name.push(COPY);
     let copy = PathBuf::from(name);
-    let mut plain = File::open(path)?;
-    let out = io::BufWriter::new(File::create(&copy)?);
-    fs::set_permissions(&copy, plain.metadata()?.permissions())?;
-    let (header, key) = vault.create(Kind::File)?;
-    let mut sealer = Sealer::new(out, &header, key)?;
-    io::copy(&mut plain, &mut sealer)?;
-    let out = sealer.finish()?;
+    let mut file = File::open(path)?;
+    let mut out = io::BufWriter::new(File::create(&copy)?);
+    fs::set_permissions(&copy, file.metadata()?.permissions())?;
+    write(&mut file, path, &mut out)?;
     out.flush()?;
     out.get_ref().sync_all()?;
     fs::rename(&copy, path)?;

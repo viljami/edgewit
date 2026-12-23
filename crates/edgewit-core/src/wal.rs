@@ -340,6 +340,6 @@ fn create_segment(dir: &Path, generation: u64) -> io::Result<File> {
     Ok(file)
 }
 
-mod sealed;
+pub(crate) mod sealed;
 #[cfg(test)]
 mod tests;

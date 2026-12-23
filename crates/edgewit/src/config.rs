@@ -25,7 +25,10 @@ const KEYS: &[&str] = &[
     "index_definitions_dir",
     "writer_memory_mb",
     "encryption.key_file",
+    "encryption.old_key_file",
     "encryption.repository_key_file",
+    "encryption.repository_read_key_file",
+    "encryption.decrypt",
     "limits.max_body_bytes",
     "limits.max_concurrent_streams",
     "limits.max_connections",
@@ -383,6 +386,7 @@ pub fn load(
         .or_else(|| audit::check(&config.security.audit))
         .or_else(|| config.indexing_pressure.check())
         .or_else(|| config.thread_pool.check())
+        .or_else(|| config.encryption.check())
     {
         return Err(invalid(&table, &sources, key, reason));
     }

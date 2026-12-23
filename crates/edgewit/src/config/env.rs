@@ -150,6 +150,7 @@ const TOML_TYPED_KEYS: &[&str] = &[
     "limits.max_connections",
     "thread_pool.search.size",
     "thread_pool.search.queue_size",
+    "encryption.decrypt",
     "security.enabled",
     "security.password_min_length",
     "security.api_tokens.enabled",
