@@ -4,8 +4,8 @@
 //! request that is refused writes nothing on any node.
 //!
 //! An operation whose node no longer holds its primary (the primary moved, or this node routed with an older cluster
-//! state) is sent again once a newer state arrives, for up to [`RETRY_FOR`], as OpenSearch retries a write on its
-//! primary's new node. A node that is working on as many bytes of writes as it takes refuses its operations: a client
+//! state) is sent again once a newer state arrives, for up to the request's `timeout`, as OpenSearch retries a write on
+//! its primary's new node. A node that is working on as many bytes of writes as it takes refuses its operations: a client
 //! gets a 429 for each of them, and Edgewit's own writes, which no client sends again, are sent again here (ADR 0131).
 
 use std::{
@@ -26,10 +26,7 @@ use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
 use super::route::{Context, forward, metadata, percent_decode, routing, run_here, unavailable};
-use crate::{auto_create::wanted, pressure::FromClient, render};
-
-/// How long operations whose primary moved are sent again: OpenSearch's default bulk `timeout`.
-const RETRY_FOR: Duration = Duration::from_secs(60);
+use crate::{active_shards::WriteTimeout, auto_create::wanted, pressure::FromClient, render};
 
 /// How long to wait for a newer cluster state before sending such operations again anyway.
 const RETRY_PAUSE: Duration = Duration::from_secs(1);
@@ -108,7 +105,11 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let (mut operations, pretty) = match parsed(context, &parts, &body) {
+    let Parsed {
+        mut operations,
+        pretty,
+        timeout,
+    } = match parsed(context, &parts, &body) {
         Ok(parsed) => parsed,
         Err(refused) => return refused,
     };
@@ -134,7 +135,7 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
     drop(body);
     let from_client = parts.extensions.get::<FromClient>().is_some();
     let again = |item: &Value| moved(item) || !from_client && refused(item);
-    let deadline = Instant::now() + RETRY_FOR;
+    let deadline = Instant::now() + timeout.limit;
     let mut items: Vec<Value> = vec![Value::Null; operations.len()];
     let mut pending: Vec<usize> = (0..operations.len()).collect();
     let mut took = 0;
@@ -166,6 +167,9 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
             operation.shard = shard_of(&context.engine, &operation.target);
         }
     }
+    for item in items.iter_mut().filter(|item| moved(item)) {
+        say_timeout(item, &timeout);
+    }
     let errors = items.iter().any(|item| {
         item.as_object()
             .and_then(|item| item.values().next())
@@ -175,16 +179,21 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
     render::json(&body, pretty)
 }
 
-/// The operations of a request, and whether its answer is `pretty`.
+/// A `_bulk` request.
+struct Parsed {
+    operations: Vec<Operation>,
+    /// Whether its answer is.
+    pretty: bool,
+    /// How long it waits for the shards it writes to.
+    timeout: WriteTimeout,
+}
+
+/// The request `parts` and `body` make.
 ///
 /// # Errors
 ///
 /// The answer of a single node to a request that it refuses as a whole.
-fn parsed(
-    context: &Context,
-    parts: &Parts,
-    body: &Bytes,
-) -> Result<(Vec<Operation>, bool), Response> {
+fn parsed(context: &Context, parts: &Parts, body: &Bytes) -> Result<Parsed, Response> {
     let index = parts
         .uri
         .path()
@@ -196,7 +205,11 @@ fn parsed(
     crate::bulk::check(&parts.method, index.as_deref(), &parts.uri, &query)?;
     let pretty = render::is_pretty(&query)?;
     let parser = Parser::new(index).with_routing(routing(&parts.uri));
-    Ok((split::split(context, body, parser)?, pretty))
+    Ok(Parsed {
+        operations: split::split(context, body, parser)?,
+        pretty,
+        timeout: WriteTimeout::parse(&query)?,
+    })
 }
 
 /// The cluster state once it says where the shards of index `uuid` are and this node has applied it. The manager has a
@@ -402,6 +415,16 @@ fn moved(item: &Value) -> bool {
         return false;
     };
     not_primary(error)
+}
+
+/// Adds to the error of `item`, which found no active primary, how long that took.
+fn say_timeout(item: &mut Value, timeout: &WriteTimeout) {
+    let error = item
+        .as_object_mut()
+        .and_then(|item| item.values_mut().next()?.get_mut("error"));
+    if let Some(Value::String(reason)) = error.and_then(|error| error.get_mut("reason")) {
+        *reason = format!("{reason} Timeout: [{}]", timeout.shown);
+    }
 }
 
 /// Whether `error` says that a node refused a write because it does not hold the shard's primary.

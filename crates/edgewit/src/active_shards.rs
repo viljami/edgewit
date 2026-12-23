@@ -18,13 +18,33 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 /// How often a waiting write looks again.
 const POLL: Duration = Duration::from_millis(50);
 
+/// How long a write waits for its shard: its `timeout` parameter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct WriteTimeout {
+    pub limit: Duration,
+    /// The parameter as given, for the error.
+    pub shown: String,
+}
+
+impl WriteTimeout {
+    /// The last `timeout` parameter; `-1` does not wait, as in OpenSearch.
+    pub(crate) fn parse(query: &[(String, String)]) -> Result<Self, OpenSearchError> {
+        params::time_value(query, "timeout")?;
+        let given = params::last(query, "timeout");
+        Ok(Self {
+            limit: given.map_or(DEFAULT_TIMEOUT, |given| {
+                params::duration(given).unwrap_or_default()
+            }),
+            shown: given.unwrap_or("1m").to_owned(),
+        })
+    }
+}
+
 /// The copies a write waits for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ActiveShards {
     wanted: Wanted,
-    timeout: Duration,
-    /// The `timeout` as given, for the error.
-    shown: String,
+    timeout: WriteTimeout,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,7 +56,7 @@ enum Wanted {
 impl ActiveShards {
     /// The last `wait_for_active_shards` and `timeout` parameters, with OpenSearch's errors for bad values.
     pub(crate) fn parse(query: &[(String, String)]) -> Result<Self, OpenSearchError> {
-        params::time_value(query, "timeout")?;
+        let timeout = WriteTimeout::parse(query)?;
         let wanted = match params::last(query, "wait_for_active_shards") {
             None | Some("index-setting") => Wanted::Count(1),
             Some(value) if value.eq_ignore_ascii_case("all") => Wanted::All,
@@ -54,12 +74,7 @@ impl ActiveShards {
                 }
             },
         };
-        let given = params::last(query, "timeout");
-        Ok(Self {
-            wanted,
-            timeout: given.and_then(params::duration).unwrap_or(DEFAULT_TIMEOUT),
-            shown: given.unwrap_or("1m").to_owned(),
-        })
+        Ok(Self { wanted, timeout })
     }
 
     /// Waits until enough copies of `shard` of `meta` are active.
@@ -81,13 +96,13 @@ impl ActiveShards {
             if have >= needed {
                 return Ok(());
             }
-            if started.elapsed() >= self.timeout {
+            if started.elapsed() >= self.timeout.limit {
                 let number = shard.number();
                 return Err(IndexError {
                     reason: format!(
                         "[{}][{number}] Not enough active copies to meet shard count of [{shown}] (have {have}, \
                          needed {needed}). Timeout: [{}]",
-                        meta.name, self.shown
+                        meta.name, self.timeout.shown
                     ),
                     ..IndexError::shard_unavailable(&meta.name, number)
                 });
