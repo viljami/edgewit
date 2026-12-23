@@ -6,6 +6,7 @@
 use std::{
     ops::Range,
     sync::{Arc, Mutex, PoisonError},
+    time::Instant,
 };
 
 use tantivy::{
@@ -17,6 +18,7 @@ use tantivy::{
 use super::{
     Agg,
     block::{self, BLOCK},
+    clocks::{COLLECT, Clocks, OPEN},
     filter, nested,
     objects::{self, Level, Source},
     plan::Plan,
@@ -46,6 +48,8 @@ pub struct Aggregating {
     weights: Arc<Weights>,
     /// The aggregations that take part: those of the search's matches, or the `global` ones, which come last.
     part: Range<usize>,
+    /// With `profile`, what times each aggregation.
+    clocks: Option<Arc<Clocks>>,
 }
 
 type Weights = Vec<Vec<Box<dyn Weight>>>;
@@ -62,7 +66,15 @@ impl Aggregating {
             source: None,
             weights: Arc::default(),
             part: 0..globals_at(aggs),
+            clocks: None,
         }
+    }
+
+    /// With `clocks` on the aggregations, which then run one after the other and share no work.
+    #[must_use]
+    pub fn timed(mut self, clocks: Option<&Arc<Clocks>>) -> Self {
+        self.clocks = clocks.cloned();
+        self
     }
 
     /// For aggregations that may have queries or read the objects of the shard of `ctx`, an index of `meta`.
@@ -125,6 +137,7 @@ pub struct SegmentAggregating {
     states: Shared,
     charge: Arc<Charge>,
     part: Range<usize>,
+    clocks: Option<Arc<Clocks>>,
     /// Those of `part`.
     readers: Vec<Reader>,
     /// The segment, and its shard, for the aggregations that read objects.
@@ -177,31 +190,62 @@ impl SegmentAggregating {
             return;
         }
         let mut shared = self.states.lock().unwrap_or_else(PoisonError::into_inner);
-        let (aggs, plans) = (
-            &self.aggs[self.part.clone()],
-            &self.plans[self.part.clone()],
-        );
         if let Ok(states) = &mut *shared {
-            filter::mark(aggs, &mut self.readers, &self.docs);
-            let read = self.objects.as_ref().map_or(Ok(()), |(source, level)| {
-                objects::prepare(aggs, plans, &mut self.readers, source, level, &self.docs)
-            });
-            if read.is_ok() {
-                block::collect(
-                    aggs,
-                    plans,
-                    &mut self.readers,
-                    &mut states[self.part.clone()],
-                    &self.docs,
-                );
-            }
-            objects::forget(&mut self.readers);
+            let read = match &self.clocks {
+                None => Block {
+                    aggs: &self.aggs[self.part.clone()],
+                    plans: &self.plans[self.part.clone()],
+                    objects: self.objects.as_ref(),
+                    docs: &self.docs,
+                }
+                .collect(&mut self.readers, &mut states[self.part.clone()]),
+                Some(clocks) => {
+                    let mut readers = self.readers.iter_mut();
+                    self.part.clone().try_for_each(|agg| {
+                        let reader = readers.next().map_or(&mut [][..], std::slice::from_mut);
+                        let block = Block {
+                            aggs: &self.aggs[agg..=agg],
+                            plans: &self.plans[agg..=agg],
+                            objects: self.objects.as_ref(),
+                            docs: &self.docs,
+                        };
+                        let started = Instant::now();
+                        let read = block.collect(reader, &mut states[agg..=agg]);
+                        let docs = u64::try_from(self.docs.len()).unwrap_or(u64::MAX);
+                        clocks.on(agg).add(COLLECT, started.elapsed(), docs);
+                        read
+                    })
+                }
+            };
             if let Err(error) = read.and_then(|()| self.charge.check("aggregations")) {
                 // Nobody reads the states any more: this gives their memory back at once.
                 *shared = Err(error);
             }
         }
         self.docs.clear();
+    }
+}
+
+/// Matches of one segment, for some of its aggregations.
+struct Block<'a> {
+    aggs: &'a [Agg],
+    plans: &'a [Plan],
+    objects: Option<&'a (Arc<Source>, Arc<Level>)>,
+    docs: &'a [DocId],
+}
+
+impl Block<'_> {
+    fn collect(&self, readers: &mut [Reader], states: &mut [State]) -> Result<(), IndexError> {
+        let (aggs, plans, docs) = (self.aggs, self.plans, self.docs);
+        filter::mark(aggs, readers, docs);
+        let read = self.objects.map_or(Ok(()), |(source, level)| {
+            objects::prepare(aggs, plans, readers, source, level, docs)
+        });
+        if read.is_ok() {
+            block::collect(aggs, plans, readers, states, docs);
+        }
+        objects::forget(readers);
+        read
     }
 }
 
@@ -215,19 +259,29 @@ impl Collector for Aggregating {
         segment: SegmentOrdinal,
         reader: &SegmentReader,
     ) -> tantivy::Result<SegmentAggregating> {
-        let (aggs, plans) = (
-            &self.aggs[self.part.clone()],
-            &self.plans[self.part.clone()],
-        );
-        let mut readers = Reader::open(aggs, plans, reader, segment, true)?;
-        let weights = self.weights.iter().skip(self.part.start).take(aggs.len());
-        filter::open(aggs, &mut readers, &mut weights.flatten(), reader)?;
+        let open = |part: Range<usize>| {
+            let (aggs, plans) = (&self.aggs[part.clone()], &self.plans[part.clone()]);
+            let mut readers = Reader::open(aggs, plans, reader, segment, true)?;
+            let weights = self.weights.iter().skip(part.start).take(aggs.len());
+            filter::open(aggs, &mut readers, &mut weights.flatten(), reader)?;
+            Ok::<_, tantivy::TantivyError>(readers)
+        };
+        let readers = match &self.clocks {
+            None => open(self.part.clone())?,
+            Some(clocks) => {
+                let each = self.part.clone();
+                let each = each.map(|agg| clocks.on(agg).time(OPEN, || open(agg..agg + 1)));
+                let each: Vec<Vec<Reader>> = each.collect::<tantivy::Result<_>>()?;
+                each.into_iter().flatten().collect()
+            }
+        };
         Ok(SegmentAggregating {
             aggs: Arc::clone(&self.aggs),
             plans: Arc::clone(&self.plans),
             states: Arc::clone(&self.states),
             charge: Arc::clone(&self.charge),
             part: self.part.clone(),
+            clocks: self.clocks.clone(),
             readers,
             objects: self
                 .source

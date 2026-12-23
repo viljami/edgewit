@@ -298,9 +298,15 @@ pub fn refuse_unsafe<'a>(
     }
     let body: Value = serde_json::from_slice(raw).unwrap_or(Value::Null);
     for meta in restricted {
-        if meta.hidden_documents && body.get("suggest").is_some() {
+        // What `profile` counts and shows has the query that hides documents in it.
+        let shows_all = ["suggest", "profile"];
+        let shows_all = shows_all.iter().find(|name| {
+            body.get(**name)
+                .is_some_and(|value| *value != false && *value != "false")
+        });
+        if let (true, Some(name)) = (meta.hidden_documents, shows_all) {
             return Err(IndexError::security(format!(
-                "[suggest] is not supported by Edgewit yet for a user whose roles hide documents (dls) on [{}]",
+                "[{name}] is not supported by Edgewit yet for a user whose roles hide documents (dls) on [{}]",
                 meta.name
             )));
         }
