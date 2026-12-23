@@ -21,6 +21,7 @@ const DOCUMENTS: [&str; 5] = ["the quick fox", "quick", "a fox and the dog", "th
 #[case::phrase(json!({"query_string": {"query": "fox AND \"the a\"", "fields": ["e"]}}), "0:0.277 2:0.277")]
 #[case::group(json!({"query_string": {"query": "fox AND (the OR a)", "fields": ["e"]}}), "0:0.277 2:0.277")]
 #[case::field_of_a_group(json!({"query_string": {"query": "t:fox AND e:(the a)", "fields": ["e"]}}), "0:0.346 2:0.262")]
+#[case::negated_group(json!({"query_string": {"query": "fox -(the a) dog -(the OR a)", "fields": ["e"], "default_operator": "and"}}), "2:0.555")]
 #[case::left_in_a_group(json!({"query_string": {"query": "fox AND (the AND dog)", "fields": ["e"]}}), "2:0.555")]
 #[case::alone(json!({"query_string": {"query": "the", "fields": ["e"]}}), "")]
 #[case::negated_alone(json!({"query_string": {"query": "NOT the", "fields": ["e"]}}), "")]
