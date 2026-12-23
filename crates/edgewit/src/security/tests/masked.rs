@@ -128,6 +128,11 @@ async fn get_and_mget_show_masked_values() {
 
 #[rstest]
 #[case::terms_aggregation(json!({"aggs": {"x": {"terms": {"field": "ssn"}}}}), "an aggregation on masked field [ssn]")]
+#[case::rare_terms(json!({"aggs": {"x": {"rare_terms": {"field": "ssn"}}}}), "an aggregation on masked field [ssn]")]
+#[case::inside_a_matrix(
+    json!({"aggs": {"x": {"adjacency_matrix": {"filters": {"every": {"match_all": {}}}}, "aggs": {"y": {"terms": {"field": "ssn"}}}}}}),
+    "an aggregation on masked field [ssn]"
+)]
 #[case::keyword_subfield(json!({"aggs": {"x": {"cardinality": {"field": "name.keyword"}}}}), "an aggregation on masked field [name.keyword]")]
 #[case::missing_in_a_filter(json!({"aggs": {"x": {"filter": {"match_all": {}}, "aggs": {"y": {"missing": {"field": "ssn"}}}}}}), "an aggregation on masked field [ssn]")]
 #[case::sort(json!({"sort": [{"phone": "asc"}]}), "a sort on masked field [phone]")]

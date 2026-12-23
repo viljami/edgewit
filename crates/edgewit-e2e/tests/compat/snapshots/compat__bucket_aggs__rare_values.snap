@@ -1,0 +1,503 @@
+---
+source: crates/edgewit-e2e/tests/compat/bucket_aggs.rs
+expression: shown
+---
+{
+  "a coarser filter": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 70
+        }
+      ]
+    }
+  },
+  "a missing value": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 10,
+          "key": "10.9.9.9"
+        }
+      ]
+    }
+  },
+  "a pattern and what it leaves out": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 3,
+          "key": "u1"
+        },
+        {
+          "doc_count": 3,
+          "key": "u3"
+        }
+      ]
+    }
+  },
+  "addresses": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": "2001:db8::1"
+        }
+      ]
+    }
+  },
+  "booleans": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 27,
+          "key": 1,
+          "key_as_string": "true"
+        }
+      ]
+    }
+  },
+  "dates": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 4,
+          "key": 1768003200000,
+          "key_as_string": "2026-01-10"
+        },
+        {
+          "doc_count": 4,
+          "key": 1768176000000,
+          "key_as_string": "2026-01-12"
+        },
+        {
+          "doc_count": 4,
+          "key": 1768348800000,
+          "key_as_string": "2026-01-14"
+        },
+        {
+          "doc_count": 4,
+          "key": 1768521600000,
+          "key_as_string": "2026-01-16"
+        },
+        {
+          "doc_count": 4,
+          "key": 1768694400000,
+          "key_as_string": "2026-01-18"
+        },
+        {
+          "doc_count": 4,
+          "key": 1770768000000,
+          "key_as_string": "2026-02-11"
+        },
+        {
+          "doc_count": 4,
+          "key": 1770940800000,
+          "key_as_string": "2026-02-13"
+        },
+        {
+          "doc_count": 4,
+          "key": 1771113600000,
+          "key_as_string": "2026-02-15"
+        },
+        {
+          "doc_count": 4,
+          "key": 1771286400000,
+          "key_as_string": "2026-02-17"
+        },
+        {
+          "doc_count": 4,
+          "key": 1771459200000,
+          "key_as_string": "2026-02-19"
+        },
+        {
+          "doc_count": 4,
+          "key": 1773100800000,
+          "key_as_string": "2026-03-10"
+        },
+        {
+          "doc_count": 4,
+          "key": 1773273600000,
+          "key_as_string": "2026-03-12"
+        },
+        {
+          "doc_count": 4,
+          "key": 1773446400000,
+          "key_as_string": "2026-03-14"
+        },
+        {
+          "doc_count": 4,
+          "key": 1773619200000,
+          "key_as_string": "2026-03-16"
+        },
+        {
+          "doc_count": 4,
+          "key": 1773792000000,
+          "key_as_string": "2026-03-18"
+        },
+        {
+          "doc_count": 4,
+          "key": 1775865600000,
+          "key_as_string": "2026-04-11"
+        },
+        {
+          "doc_count": 4,
+          "key": 1776038400000,
+          "key_as_string": "2026-04-13"
+        },
+        {
+          "doc_count": 4,
+          "key": 1776211200000,
+          "key_as_string": "2026-04-15"
+        },
+        {
+          "doc_count": 4,
+          "key": 1776384000000,
+          "key_as_string": "2026-04-17"
+        },
+        {
+          "doc_count": 4,
+          "key": 1776556800000,
+          "key_as_string": "2026-04-19"
+        }
+      ]
+    }
+  },
+  "in a path": {
+    "top": {
+      "keys": [
+        "71"
+      ],
+      "value": 17.75
+    },
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 70,
+          "m": {
+            "value": 17.5
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 71,
+          "m": {
+            "value": 17.75
+          }
+        }
+      ]
+    }
+  },
+  "no such field": {
+    "x": {
+      "buckets": []
+    }
+  },
+  "numbers in a format": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 70,
+          "key_as_string": "070"
+        },
+        {
+          "doc_count": 1,
+          "key": 71,
+          "key_as_string": "071"
+        }
+      ]
+    }
+  },
+  "seen once": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 60
+        },
+        {
+          "doc_count": 1,
+          "key": 61
+        },
+        {
+          "doc_count": 1,
+          "key": 62
+        },
+        {
+          "doc_count": 1,
+          "key": 63
+        },
+        {
+          "doc_count": 1,
+          "key": 64
+        },
+        {
+          "doc_count": 1,
+          "key": 65
+        },
+        {
+          "doc_count": 1,
+          "key": 66
+        },
+        {
+          "doc_count": 1,
+          "key": 67
+        },
+        {
+          "doc_count": 1,
+          "key": 68
+        },
+        {
+          "doc_count": 1,
+          "key": 69
+        },
+        {
+          "doc_count": 1,
+          "key": 70
+        },
+        {
+          "doc_count": 1,
+          "key": 71
+        },
+        {
+          "doc_count": 1,
+          "key": 72
+        },
+        {
+          "doc_count": 1,
+          "key": 73
+        },
+        {
+          "doc_count": 1,
+          "key": 74
+        },
+        {
+          "doc_count": 1,
+          "key": 75
+        },
+        {
+          "doc_count": 1,
+          "key": 76
+        },
+        {
+          "doc_count": 1,
+          "key": 77
+        },
+        {
+          "doc_count": 1,
+          "key": 78
+        },
+        {
+          "doc_count": 1,
+          "key": 79
+        }
+      ]
+    }
+  },
+  "seen twice at most": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": "u20",
+          "most": {
+            "value": 6.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u21",
+          "most": {
+            "value": 2.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u22",
+          "most": {
+            "value": 3.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u23",
+          "most": {
+            "value": 60.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u24",
+          "most": {
+            "value": 61.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u25",
+          "most": {
+            "value": 62.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u26",
+          "most": {
+            "value": 63.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u27",
+          "most": {
+            "value": 64.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u28",
+          "most": {
+            "value": 65.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u29",
+          "most": {
+            "value": 66.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u30",
+          "most": {
+            "value": 67.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u31",
+          "most": {
+            "value": 68.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u32",
+          "most": {
+            "value": 69.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u33",
+          "most": {
+            "value": 70.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u34",
+          "most": {
+            "value": 71.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u35",
+          "most": {
+            "value": 72.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u36",
+          "most": {
+            "value": 73.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u6",
+          "most": {
+            "value": 6.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u7",
+          "most": {
+            "value": 2.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u8",
+          "most": {
+            "value": 3.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": "u9",
+          "most": {
+            "value": 4.0
+          }
+        }
+      ]
+    }
+  },
+  "with their visit": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "70",
+                  "_score": 1.0,
+                  "_source": {
+                    "x": 17.5
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "key": 70
+        },
+        {
+          "doc_count": 1,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "71",
+                  "_score": 1.0,
+                  "_source": {
+                    "x": 17.75
+                  }
+                }
+              ],
+              "max_score": 1.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "key": 71
+        }
+      ]
+    }
+  }
+}

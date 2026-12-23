@@ -1,0 +1,20 @@
+---
+source: crates/edgewit-e2e/tests/compat/bucket_refusals.rs
+expression: "[refused, too_few]"
+---
+[
+  "400 illegal_argument_exception: Number of filters is too large, must be less than or equal to: [2] but was [3].This limit can be set by changing the [index.max_adjacency_matrix_filters] index level setting.",
+  {
+    "error": {
+      "reason": "Failed to parse value [1] for setting [index.max_adjacency_matrix_filters] must be >= 2",
+      "root_cause": [
+        {
+          "reason": "Failed to parse value [1] for setting [index.max_adjacency_matrix_filters] must be >= 2",
+          "type": "illegal_argument_exception"
+        }
+      ],
+      "type": "illegal_argument_exception"
+    },
+    "status": 400
+  }
+]
