@@ -247,24 +247,39 @@ async fn bootstrap(cluster: &Cluster, hellos: &[Hello]) -> Result<(), String> {
         .map_err(|err| err.to_string())
 }
 
-/// Asks the manager at `leader` to admit this node.
+/// Asks the manager at `leader` to admit this node, and gives up once `leader` goes silent: another node may name a
+/// manager that is already gone, and this node may be elected in its place meanwhile (issue 530).
 async fn join(cluster: &Cluster, leader: &str) -> Result<(), String> {
     let request = Join {
         cluster_name: cluster.name.clone(),
         member: cluster.local.clone(),
     };
-    cluster
-        .client
-        .post_json::<_, ()>(
-            leader,
-            "/_cluster_internal/join",
-            &request,
-            Duration::from_secs(30),
-        )
-        .await
-        .map_err(|err| err.to_string())?;
+    let admitted = cluster.client.post_json::<_, ()>(
+        leader,
+        "/_cluster_internal/join",
+        &request,
+        Duration::from_secs(30),
+    );
+    tokio::select! {
+        admitted = admitted => admitted.map_err(|err| err.to_string())?,
+        () = silent(cluster, leader) => {
+            return Err(format!("the cluster manager at [{leader}] went silent"));
+        }
+    }
     tracing::info!("joined cluster [{}] through {leader}", cluster.name);
     Ok(())
+}
+
+/// Waits until the node at `addr` leaves a probe without an answer.
+async fn silent(cluster: &Cluster, addr: &str) {
+    while cluster
+        .client
+        .post_json::<_, Hello>(addr, "/_cluster_internal/hello", &(), PROBE)
+        .await
+        .is_ok()
+    {
+        tokio::time::sleep(PROBE).await;
+    }
 }
 
 /// The manager's duties: the cluster uuid, its own membership, and the live nodes once it has led long enough to
