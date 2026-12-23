@@ -4,9 +4,10 @@
 
 use serde_json::{Map, Value};
 
+use self::completions::completes;
 use crate::{
     analysis::Analyzer,
-    completion,
+    completion::contexts::Contexts,
     error::IndexError,
     mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties},
 };
@@ -65,12 +66,14 @@ pub fn metadata(path: &str) -> Option<&'static str> {
     METADATA.into_iter().find(|name| *name == path)
 }
 
-/// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`]. An alias
-/// is the field it stands for.
+/// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`] that
+/// the user may read. An alias is the field it stands for.
 #[must_use]
 pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
-    if metadata(path).is_some() {
-        return Some(&FieldType::Keyword);
+    if let Some(name) = metadata(path) {
+        // It names fields, also those that the user may not see.
+        let hidden = name == IGNORED && mappings.hides_fields();
+        return (!hidden).then_some(&FieldType::Keyword);
     }
     match lookup_in(&mappings.properties, path)? {
         FieldType::Alias(target) => lookup_in(&mappings.properties, target),
@@ -215,6 +218,8 @@ struct Found {
     malformed: Vec<String>,
     /// The paths of the `completion` fields with a blank text.
     blank: Vec<String>,
+    /// The values of `completion` fields with contexts, which may be those of other fields.
+    waiting: Vec<(String, Value)>,
     /// The fields that conflict with the mapping.
     conflicts: Conflicts,
 }
@@ -223,10 +228,18 @@ impl Found {
     fn read(mappings: &Mappings, source: &str) -> Self {
         let mut found = Self::default();
         if let Ok(Value::Object(document)) = serde_json::from_str::<Value>(source) {
-            object(&mappings.properties, "", &document, &mut found);
-            found.conflicts = Conflicts::of(mappings, &document);
-            found.leave_out_conflicts();
+            found = Self::of(mappings, &document);
+            found.complete(mappings);
         }
+        found
+    }
+
+    /// What `document` has, but for the texts to complete in a context.
+    fn of(mappings: &Mappings, document: &Map<String, Value>) -> Self {
+        let mut found = Self::default();
+        object(&mappings.properties, "", document, &mut found);
+        found.conflicts = Conflicts::of(mappings, document);
+        found.leave_out_conflicts();
         found
     }
 
@@ -235,6 +248,7 @@ impl Found {
         self.values.retain(|(path, _)| !conflicts.cover(path));
         self.malformed.retain(|path| !conflicts.cover(path));
         self.blank.retain(|path| !conflicts.cover(path));
+        self.waiting.retain(|(path, _)| !conflicts.cover(path));
     }
 
     /// The values that `mappings` keep, as they are indexed.
@@ -265,16 +279,6 @@ pub fn ignored(mappings: &Mappings, source: &str) -> Vec<String> {
     } else {
         Vec::new()
     }
-}
-
-/// Whether one of `properties`, at any depth, is a `completion` field.
-fn completes(properties: &Properties) -> bool {
-    properties.values().any(|field| match field {
-        FieldType::Completion(_) => true,
-        FieldType::Object(inner) => completes(inner),
-        FieldType::Text(text) => completes(&text.fields),
-        _ => false,
-    })
 }
 
 /// Every mapped value of a document `source` that passed [`crate::document::check`], with its dotted path.
@@ -335,6 +339,7 @@ pub fn of_object(
     if let Some(FieldType::Object(properties)) = lookup(mappings, path) {
         objects(properties, path, value, &mut found);
     }
+    found.complete(mappings);
     let is_left_out = |path: &str| {
         without.iter().any(|field| {
             path.strip_prefix(field.as_str())
@@ -384,10 +389,11 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found) {
     match value {
         Value::Null => {}
         _ if let FieldType::Completion(field) = field => {
-            let (terms, blank) = completion::terms(field, value);
-            let terms = terms.into_iter().map(Indexed::Keyword);
-            out.values.extend(terms.map(|term| (path.to_owned(), term)));
-            out.blank.extend(blank.then(|| path.to_owned()));
+            if field.contexts.is_empty() {
+                out.complete_with(field, path, value, &Contexts::new());
+            } else {
+                out.waiting.push((path.to_owned(), value.clone()));
+            }
         }
         // One bad point leaves out all of the field's points, as in OpenSearch.
         _ if matches!(field, FieldType::GeoPoint) => {
@@ -442,9 +448,11 @@ fn is_malformed(field: &FieldType, value: &Value) -> bool {
 }
 
 mod coerce;
+mod completions;
 mod conflicts;
 
 pub use coerce::coerce;
+pub use completions::{check_contexts, completions};
 pub use conflicts::Conflicts;
 
 #[cfg(test)]

@@ -33,7 +33,5 @@ These come beside the list above, one at a time:
 
 - SQL and PPL in a cluster.
 
-- Limits on memory, image size and latency that CI enforces.
-
 - WebAssembly plugins. [Sidecar plugins](../../guides/plugins/) cover whole features today; WebAssembly would add
   custom code per document, such as an ingest processor.

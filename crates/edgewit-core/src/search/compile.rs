@@ -40,6 +40,18 @@ pub(super) type Compiled = Box<dyn TantivyQuery>;
 /// OpenSearch's shard-level errors: `query_shard_exception` for a value its field cannot hold, `parse_exception`
 /// for a date that does not parse.
 pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError> {
+    match ctx.profile {
+        Some(profile) => profile.compile(query, ctx),
+        None => untimed(query, ctx),
+    }
+}
+
+/// [`compile`] without a clock on `query` itself.
+///
+/// # Errors
+///
+/// Those of [`compile`].
+pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError> {
     Ok(match query {
         Query::MatchAll { boost } => constant(Box::new(AllQuery), *boost),
         Query::Term {
@@ -67,6 +79,7 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::ConstantScore { filter, boost } => {
             constant(compile(filter, &ctx.unscored())?, *boost)
         }
+        Query::AllFields(query) => compile(query, &ctx.all_fields())?,
         Query::DisMax {
             queries,
             tie_breaker,

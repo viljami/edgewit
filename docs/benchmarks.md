@@ -18,7 +18,8 @@ cargo run --release -p edgewit-bench -- chart bench/memory.csv
 
 These numbers were measured on a 4-core amd64 cloud container with the default `writer_memory_mb` (50). The arm64
 chart appears once the benchmark runs on an arm64 machine or in CI. Idle RSS after the last commit, at 1M documents:
-335 MiB on amd64. There is no gate on it.
+335 MiB on amd64. The benchmark has no gate; CI limits memory and search times in a test of its own
+([ADR 0174](adr/0174-memory-of-every-aggregation.md)).
 
 ### amd64
 

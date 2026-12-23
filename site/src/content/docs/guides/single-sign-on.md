@@ -4,7 +4,7 @@ description: Let users of your identity provider sign in to Edgewit with JSON We
 ---
 
 Users can sign in with an identity you already manage, instead of a password kept in Edgewit. The configuration is
-OpenSearch's own `config.yml`, so a file you have works here too (vNEXT).
+OpenSearch's own `config.yml`, so a file you have works here too (9.0.0).
 
 | Way to sign in | `http_authenticator` | `authentication_backend` |
 |---|---|---|

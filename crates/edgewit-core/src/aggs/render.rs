@@ -41,6 +41,8 @@ pub fn render(
 
 fn one(agg: &Agg, plan: &Plan, mut state: State, charge: &Charge) -> Result<Value, IndexError> {
     if let Some(shown) = metrics::shown(agg, plan, &mut state) {
+        // The bucket around counts the rest ([`breaker::bucket`]).
+        breaker::grew(breaker::size_of(&shown) - breaker::shallow(&shown));
         return Ok(shown);
     }
     Ok(match (&agg.kind, state) {

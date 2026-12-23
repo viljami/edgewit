@@ -118,7 +118,7 @@ impl Typed {
         };
         match self {
             Self::Unmapped | Self::Keyword => Some(Val::Text(text)),
-            Self::GeoPoint => geo::corner(&text)
+            Self::GeoPoint => geo::hash::corner(&text)
                 .or_else(|| geo::parse(&text.into(), "missing").ok())
                 .map(Val::Point),
             Self::Ip => crate::ip::encode(&text).map(Val::Text),

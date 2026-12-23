@@ -190,3 +190,22 @@ async fn a_bad_point_is_refused(#[case] document: &str, #[case] root: &str, #[ca
         )
     );
 }
+
+#[rstest]
+#[case::geohash(json!({"geohash": "u6sce"}))]
+#[case::geojson(json!({"type": "Point", "coordinates": [18.07, 59.33]}))]
+#[tokio::test]
+async fn an_object_that_names_its_form(#[case] point: Value) {
+    let name = unique_name("geo");
+    let body = json!({"mappings": {"properties": {"loc": {"type": "geo_point"}}}});
+    assert_eq!(put_index(&name, Some(&body)).await.status(), StatusCode::OK);
+    let doc = json!({"loc": point}).to_string();
+    let (status, answer) = call("PUT", &format!("/{name}/_doc/1?refresh=true"), Some(&doc)).await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
+    let near = json!({"query": {"geo_distance": {"distance": "5km", "loc": "59.33,18.07"}}});
+
+    let answer = ok("POST", &format!("/{name}/_search"), Some(&near.to_string())).await;
+
+    assert_eq!(ids(&answer), ["1"]);
+    delete_index_quietly(&name).await;
+}

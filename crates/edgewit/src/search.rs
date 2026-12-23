@@ -381,6 +381,9 @@ pub(crate) fn render_result(result: search::SearchResult) -> Value {
     if let Some(suggest) = result.suggest {
         body["suggest"] = Value::Object(suggest);
     }
+    if let Some(shards) = result.profile {
+        body["profile"] = json!({"shards": shards});
+    }
     body
 }
 

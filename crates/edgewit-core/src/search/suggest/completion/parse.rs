@@ -40,7 +40,9 @@ pub fn parse(params: &[Field]) -> Result<(Shape, Completion), IndexError> {
                 })?;
             }
             ("skip_duplicates", _) => completion.skip_duplicates = on.flag(field)?,
-            ("contexts" | "context", Kind::Object(_)) => completion.contexts = true,
+            ("contexts" | "context", Kind::Object(_)) => {
+                completion.contexts = Some(field.value.to_text());
+            }
             (
                 "field" | "analyzer" | "size" | "shard_size" | "fuzzy" | "regex" | "contexts"
                 | "context",
@@ -94,7 +96,7 @@ fn read_regex(flags: &mut Option<u32>, field: &Field) -> Result<(), IndexError> 
 }
 
 /// One of OpenSearch's parsers, by the name that its errors have.
-struct Parser(&'static str);
+pub struct Parser(pub &'static str);
 
 impl Parser {
     /// Reads each of `params`, the value of `field`. An error is where the option that does not parse has its value.
@@ -112,7 +114,7 @@ impl Parser {
         })
     }
 
-    fn flag(&self, field: &Field) -> Result<bool, IndexError> {
+    pub fn flag(&self, field: &Field) -> Result<bool, IndexError> {
         match &field.value.kind {
             Kind::Bool(flag) => Ok(*flag),
             Kind::String(text) => text.parse().map_err(|_| {
@@ -125,7 +127,7 @@ impl Parser {
         }
     }
 
-    fn whole(&self, field: &Field) -> Result<i64, IndexError> {
+    pub fn whole(&self, field: &Field) -> Result<i64, IndexError> {
         if !matches!(field.value.kind, Kind::Number(_) | Kind::String(_)) {
             return Err(self.other_kind(field));
         }
@@ -153,12 +155,12 @@ impl Parser {
         Err(self.failed(field, IndexError::illegal_argument(reason)))
     }
 
-    fn unknown(&self, field: &Field) -> IndexError {
+    pub fn unknown(&self, field: &Field) -> IndexError {
         let what = format!("unknown field [{}]", field.name);
         IndexError::x_content(field.pos, self.0, &what, None)
     }
 
-    fn other_kind(&self, field: &Field) -> IndexError {
+    pub fn other_kind(&self, field: &Field) -> IndexError {
         let (name, token) = (&field.name, field.value.token());
         let what = format!("{name} doesn't support values of type: {token}");
         IndexError::x_content(field.value.pos, self.0, &what, None)
@@ -169,7 +171,7 @@ impl Parser {
         IndexError::x_content(field.value.pos, self.0, &what, None)
     }
 
-    fn failed(&self, field: &Field, cause: IndexError) -> IndexError {
+    pub fn failed(&self, field: &Field, cause: IndexError) -> IndexError {
         let what = format!("failed to parse field [{}]", field.name);
         IndexError::x_content(field.value.pos, self.0, &what, Some(cause))
     }

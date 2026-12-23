@@ -8,20 +8,34 @@ use super::{Point, Refusal, Shape, metres, parse, parse_wrapped};
 #[case::text(json!("60.4518,22.2666"), 60.4518, 22.2666)]
 #[case::array(json!([18.0686, 59.3293]), 59.3293, 18.0686)]
 #[case::wkt(json!("POINT (10.7522 59.9139)"), 59.9139, 10.7522)]
+#[case::geojson(json!({"type": "point", "coordinates": [2.5, 1.5, 9]}), 1.5, 2.5)]
 #[case::strings(json!({"lat": "1.5", "lon": "2.5"}), 1.5, 2.5)]
 fn a_point_reads_in_every_form(#[case] value: Value, #[case] lat: f64, #[case] lon: f64) {
     assert_eq!(parse(&value, "loc"), Ok(Point { lat, lon }));
 }
 
-#[test]
-fn a_geohash_reads_as_its_cell_centre() {
-    let point = parse(&json!("u6sce"), "loc").unwrap();
+#[rstest]
+#[case::text(json!("u6sce"))]
+#[case::object(json!({"geohash": "u6sce"}))]
+fn a_geohash_reads_as_its_cell_centre(#[case] value: Value) {
+    let point = parse(&value, "loc").unwrap();
     assert!((point.lat - 59.33).abs() < 0.03, "{point:?}");
     assert!((point.lon - 18.07).abs() < 0.03, "{point:?}");
 }
 
 #[rstest]
 #[case::bad_geohash(json!("nope"), Refusal::Malformed("unsupported symbol [o] in geohash [nope]".into()))]
+#[case::empty(json!({}), Refusal::Malformed("token [END_OBJECT] not allowed".into()))]
+#[case::no_longitude(json!({"lat": 1}), Refusal::Malformed("field [lon] missing".into()))]
+#[case::no_latitude(json!({"lon": 1}), Refusal::Malformed("field [lat] missing".into()))]
+#[case::null(json!({"lat": null, "lon": 1}), Refusal::Malformed("lat must be a number".into()))]
+#[case::letters(json!({"lat": 1, "lon": "a"}), Refusal::Malformed("[lon] and [lat] must be valid double values".into()))]
+#[case::too_much(json!({"lat": 1, "lon": 2, "x": 1}), Refusal::Malformed("field must be either [lon|lat], [type|coordinates], or [geohash]".into()))]
+#[case::number(json!({"geohash": 5}), Refusal::Malformed("geohash must be a string".into()))]
+#[case::no_coordinates(json!({"type": "Point"}), Refusal::Malformed("field [coordinates] missing".into()))]
+#[case::no_type(json!({"coordinates": [1, 2]}), Refusal::Malformed("field [type] missing".into()))]
+#[case::other_type(json!({"type": "Polygon", "coordinates": [1, 2]}), Refusal::Malformed("type must be Point".into()))]
+#[case::text_coordinates(json!({"type": "Point", "coordinates": ["1", "2"]}), Refusal::Malformed("numeric value expected".into()))]
 #[case::latitude(json!({"lat": 95, "lon": 0}), Refusal::OutOfRange("illegal latitude value [95.0] for loc".into()))]
 #[case::longitude(json!([181, 0]), Refusal::OutOfRange("illegal longitude value [181.0] for loc".into()))]
 fn a_bad_point_is_refused(#[case] value: Value, #[case] refusal: Refusal) {

@@ -26,6 +26,20 @@ pub const SOURCE_BUCKETS: usize = 65_535;
 /// The name of each aggregation of the chain below the first.
 const CHAIN: &str = "\u{1}composite";
 
+/// The name of the chain beside the `composite` called `name`.
+#[must_use]
+pub fn chain_of(name: &str) -> String {
+    format!("{name}{CHAIN}")
+}
+
+impl Agg {
+    /// Whether the request does not have it: a part of another one.
+    #[must_use]
+    pub fn is_internal(&self) -> bool {
+        self.name.ends_with(CHAIN)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Composite {
     pub sources: Vec<SourceSpec>,
@@ -180,7 +194,7 @@ pub fn expand(aggs: Vec<Agg>) -> Vec<Agg> {
         let mut subs = std::mem::take(&mut agg.subs);
         for (depth, spec) in composite.sources.iter().enumerate().rev() {
             let name = if depth == 0 {
-                format!("{}{CHAIN}", agg.name)
+                chain_of(&agg.name)
             } else {
                 CHAIN.to_owned()
             };

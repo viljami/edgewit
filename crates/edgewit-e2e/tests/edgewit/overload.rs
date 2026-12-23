@@ -4,100 +4,16 @@
 
 use std::{fmt::Write as _, sync::Arc, time::Duration};
 
-use edgewit_e2e::{edgewit_image, opensearch_version};
-use reqwest::{Client, Method, StatusCode};
+use edgewit_e2e::edgewit_image;
+use reqwest::{Method, StatusCode};
 use rstest::rstest;
 use serde_json::{Value, json};
 use tokio::task::JoinSet;
 
 use crate::{
     cluster::nodes::{Cluster, NAMES},
-    container::Container,
+    single::Server,
 };
-
-/// How long a real OpenSearch may take to start.
-const OPENSEARCH_STARTUP: Duration = Duration::from_mins(3);
-
-/// One container and how to reach it.
-struct Server {
-    container: Container,
-    client: Client,
-    base: String,
-}
-
-impl Server {
-    async fn start(image: &str, args: &[&str]) -> Self {
-        let args = [
-            &[
-                "-e",
-                "DISABLE_SECURITY_PLUGIN=true",
-                "-p",
-                "127.0.0.1::9200",
-            ],
-            args,
-        ]
-        .concat();
-        let container = Container::of(image, &args, &[]).await;
-        container
-            .wait_for_root_within(9200, OPENSEARCH_STARTUP)
-            .await;
-        let base = format!("http://127.0.0.1:{}", container.host_port(9200).await);
-        let client = Client::builder()
-            .timeout(Duration::from_mins(5))
-            .build()
-            .expect("a client");
-        Self {
-            container,
-            client,
-            base,
-        }
-    }
-
-    /// A single real OpenSearch with `settings`.
-    async fn opensearch(settings: &[&str]) -> Self {
-        let image = format!("opensearchproject/opensearch:{}", opensearch_version());
-        let java = [
-            "-e",
-            "discovery.type=single-node",
-            "-e",
-            "DISABLE_INSTALL_DEMO_CONFIG=true",
-            "-e",
-            "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m",
-        ];
-        Self::start(&image, &[settings, &java].concat()).await
-    }
-
-    async fn send(&self, method: Method, path: &str, body: String) -> (StatusCode, Value) {
-        let request = self
-            .client
-            .request(method.clone(), format!("{}{path}", self.base))
-            .header("content-type", "application/json")
-            .body(body);
-        let answer = async {
-            let response = request.send().await?;
-            let status = response.status();
-            Ok::<_, reqwest::Error>((status, response.text().await?))
-        };
-        match answer.await {
-            Ok((status, text)) => (status, serde_json::from_str(&text).unwrap_or(Value::Null)),
-            Err(err) => panic!(
-                "{method} {path}: {err:?}; logs:\n{}",
-                self.container.logs().await
-            ),
-        }
-    }
-
-    async fn ok(&self, method: Method, path: &str, body: Value) -> Value {
-        let body = if body.is_null() {
-            String::new()
-        } else {
-            body.to_string()
-        };
-        let (status, answer) = self.send(method, path, body).await;
-        assert!(status.is_success(), "{path}: {status} {answer}");
-        answer
-    }
-}
 
 /// `text` without the number after each `label`.
 fn without_number(text: &str, label: &str, radix: u32) -> String {

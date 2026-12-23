@@ -29,6 +29,9 @@ const SEEN: usize = 16;
 /// of buckets, which grows by doubling.
 const BUCKET: usize = 96 + 2 * size_of::<Bucket>();
 
+/// What the first bucket takes besides: the index makes room for eleven keys and the list for four buckets.
+const FIRST: usize = 11 * size_of::<(Key, u32)>() + 4 * size_of::<Bucket>();
+
 const UNKNOWN: u32 = u32::MAX;
 
 /// Buckets in the order they were created, found by key or, within a segment, by slot.
@@ -124,7 +127,8 @@ impl Keyed {
         };
         let position = *self.index.entry(key).or_insert(next);
         if position == next {
-            breaker::grew(BUCKET + text);
+            let first = if next == 0 { FIRST } else { 0 };
+            breaker::grew(first + BUCKET + text);
             self.buckets.push(make());
         }
         usize::try_from(position).unwrap_or(usize::MAX)

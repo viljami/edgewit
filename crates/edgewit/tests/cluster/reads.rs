@@ -466,3 +466,31 @@ async fn completions_come_from_every_node() {
     let words = found["suggest"]["t"][0]["options"].as_array();
     assert_eq!(words.map(Vec::len), Some(3), "{found}");
 }
+
+/// Each shard says what its part took, on whatever node it is.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_has_every_shard() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(LOGS).await;
+    let suggest = json!({"s": {"text": "t9", "term": {"field": "tag"}}});
+    let by_tag = json!({"field": "tag"});
+    for body in [
+        json!({"profile": true, "suggest": suggest, "aggs": {"tags": {"terms": by_tag}}}),
+        json!({"profile": true, "collapse": by_tag}),
+    ] {
+        let (status, found) = cluster
+            .call(at, Method::POST, "/logs/_search", Some(&body.to_string()))
+            .await;
+
+        assert_eq!(status, StatusCode::OK, "{found}");
+        let shards = found["profile"]["shards"].as_array().expect("shards");
+        let ids: Vec<Value> = shards.iter().map(|shard| shard["id"].clone()).collect();
+        let count = found["_shards"]["total"].as_u64().expect("shards");
+        let all: Vec<String> = (0..count)
+            .map(|n| format!("[edgewit][logs][{n}]"))
+            .collect();
+        assert_eq!(ids, all, "{found}");
+        let query = &shards[0]["searches"][0]["query"][0];
+        assert!(query["time_in_nanos"].as_u64() > Some(0), "{query}");
+    }
+}

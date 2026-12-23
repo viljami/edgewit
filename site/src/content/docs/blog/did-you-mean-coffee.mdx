@@ -1,0 +1,79 @@
+---
+title: 'Did you mean: coffee'
+description: 'Edgewit now corrects words, corrects whole texts and completes what is being typed, in a category or near a place, with the scores OpenSearch gives.'
+date: 2026-12-23T23:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A search for "expresso cofee" finds nothing. Three suggesters, five cafés, and the same answers as OpenSearch.'
+---
+
+Someone types `expresso cofee` into the search box of a café guide. Both words are wrong, and the page is empty.
+OpenSearch has three suggesters for this. Edgewit had none in 8.0. Now it has all three.
+
+## The words
+
+The `term` suggester (8.1.0) looks at each word and offers those that the index has:
+
+```json
+POST /cafes/_search
+{"size": 0, "suggest": {"fix": {"text": "expresso cofee", "term": {"field": "review"}}}}
+```
+
+It answers `espresso` for `expresso` and `coffee` for `cofee`.
+
+## The text
+
+`phrase` (8.1.0) corrects the text as a whole. It prefers words that stand next to each other in your documents, and can
+mark what it changed:
+
+```json
+{"text": "good cofee", "phrase": {"field": "review", "highlight": {"pre_tag": "<em>", "post_tag": "</em>"}}}
+```
+
+```json
+{"text": "good coffee", "highlighted": "good <em>coffee</em>", "score": 0.14503773}
+```
+
+## The next letters
+
+`completion` (8.3.0) answers while the person types. A field of that type keeps whole texts with a weight, and finds them
+by how they start:
+
+```json
+POST /cafes/_search
+{"suggest": {"box": {"prefix": "ka", "completion": {"field": "seek", "contexts": {
+  "near": {"lat": 60.165, "lon": 24.94}
+}}}}}
+```
+
+| Text | Weight |
+|---|---|
+| Kaffa Roastery | 90 |
+| Kahvila Suomi | 60 |
+| Kaffecentralen | 50 |
+
+Kahiwa Coffee weighs 95 and is not there. It is in Turku, 150 km away, and the box asked near the centre of Helsinki. That
+is a `context` (9.0.0): a place or a category that each text is kept for. With `"fuzzy": {}`, `kahf` still finds
+Kaffa and Kahvila.
+
+On 500,000 texts, on the same machine:
+
+| Typed | Edgewit | OpenSearch 3.10.1 |
+|---|---|---|
+| One letter | 44 ms | 6.9 ms |
+| Three letters | 1.7 ms | 5.2 ms |
+| A word | 0.9 ms | 3.6 ms |
+| Index on disk | 68 MB | 136 MB |
+
+OpenSearch keeps the best text for every prefix ready. Edgewit reads all that start with it, so the first letter costs
+the most. Ask from the third.
+
+## The same answers
+
+The compatibility tests ask OpenSearch 3.10.1 and Edgewit the same questions and compare texts, scores and errors. For
+contexts we also sent 5,000 random requests to both. One had two texts of equal weight in the other order. In some,
+OpenSearch named fewer of the contexts that a text was found by.
+
+One thing is missing: `collate`, which drops corrections that no document matches, waits for search templates.
+
+[Search as you type](../../guides/search-as-you-type/) builds the box step by step.

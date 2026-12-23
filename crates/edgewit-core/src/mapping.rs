@@ -8,12 +8,12 @@ use serde_json::{Map, Value, json};
 
 use crate::{analysis::registry::Analyzers, decimal::Factor, error::IndexError};
 
-pub use completion::CompletionField;
+pub use completion::{CompletionField, ContextField, ContextKind};
 pub use malformed::Skips;
 pub use options::Options;
 use render::render_properties;
 pub(super) use root::parse_dynamic;
-pub use root::{Detection, Dynamic};
+pub use root::{Detection, Dynamic, Restricted};
 pub use templates::DynamicTemplate;
 pub use text::{Seeks, TextField};
 
@@ -54,24 +54,9 @@ pub struct Mappings {
     /// What the index leaves out of a document instead of refusing it, which its settings keep.
     #[serde(skip)]
     pub skips: Skips,
-}
-
-impl Default for Mappings {
-    /// No fields, and OpenSearch's default `dynamic` without having been given it.
-    fn default() -> Self {
-        Self {
-            dynamic: Dynamic::default(),
-            dynamic_set: false,
-            properties: Properties::new(),
-            meta: None,
-            options: Options::new(),
-            detection: Detection::default(),
-            routing_required: false,
-            follows_options: true,
-            analyzers: Analyzers::builtin(),
-            skips: Skips::default(),
-        }
-    }
+    /// What a search of a restricted user leaves out of them. Never stored.
+    #[serde(skip)]
+    pub restricted: Option<Restricted>,
 }
 
 fn given() -> bool {
@@ -211,6 +196,7 @@ impl Mappings {
             follows_options: true,
             analyzers: Analyzers::builtin(),
             skips: Skips::default(),
+            restricted: None,
         })
     }
 

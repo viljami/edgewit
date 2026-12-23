@@ -44,8 +44,12 @@ impl Rules {
     }
 
     /// Gives `add` each phrase, one that stands for it, and whether the phrase itself stays. `None` when a rule cannot be
-    /// read.
-    pub fn read(&self, chain: &Chain, mut add: impl FnMut(&Phrase, &Phrase, bool)) -> Option<()> {
+    /// read, or `add` takes no more.
+    pub fn read(
+        &self,
+        chain: &Chain,
+        mut add: impl FnMut(&Phrase, &Phrase, bool) -> Option<()>,
+    ) -> Option<()> {
         if self.wordnet {
             return self.read_wordnet(chain, &mut add);
         }
@@ -56,13 +60,13 @@ impl Rules {
             match split(line, "=>").as_slice() {
                 [] | [_] => {
                     let all = self.phrases(chain, line)?;
-                    self.add_equal(&all, &mut add);
+                    self.add_equal(&all, &mut add)?;
                 }
                 [from, to] => {
                     let (from, to) = (self.phrases(chain, from)?, self.phrases(chain, to)?);
                     for from in &from {
                         for to in &to {
-                            Self::add(from, to, false, &mut add);
+                            Self::add(from, to, false, &mut add)?;
                         }
                     }
                 }
@@ -76,44 +80,54 @@ impl Rules {
     fn read_wordnet(
         &self,
         chain: &Chain,
-        add: &mut impl FnMut(&Phrase, &Phrase, bool),
+        add: &mut impl FnMut(&Phrase, &Phrase, bool) -> Option<()>,
     ) -> Option<()> {
         let mut last = "";
         let mut equal: Vec<Phrase> = Vec::new();
         for line in &self.lines {
             let number = line.get(2..11)?;
             if number != last {
-                self.add_equal(&std::mem::take(&mut equal), add);
+                self.add_equal(&std::mem::take(&mut equal), add)?;
             }
             let start = line.find('\'').map_or(0, |at| at + 1);
             let word = line.get(start..line.rfind('\'')?)?.replace("''", "'");
             equal.push(self.phrase(chain, &word)?);
             last = number;
         }
-        self.add_equal(&equal, add);
-        Some(())
+        self.add_equal(&equal, add)
     }
 
-    fn add_equal(&self, phrases: &[Phrase], add: &mut impl FnMut(&Phrase, &Phrase, bool)) {
+    fn add_equal(
+        &self,
+        phrases: &[Phrase],
+        add: &mut impl FnMut(&Phrase, &Phrase, bool) -> Option<()>,
+    ) -> Option<()> {
         if self.wordnet && phrases.len() < 2 {
-            return;
+            return Some(());
         }
         for (at, from) in phrases.iter().enumerate() {
             if self.expand {
                 for (_, to) in phrases.iter().enumerate().filter(|(other, _)| *other != at) {
-                    Self::add(from, to, true, add);
+                    Self::add(from, to, true, add)?;
                 }
             } else {
-                Self::add(from, &phrases[0], false, add);
+                Self::add(from, &phrases[0], false, add)?;
             }
         }
+        Some(())
     }
 
-    fn add(from: &Phrase, to: &Phrase, keeps: bool, add: &mut impl FnMut(&Phrase, &Phrase, bool)) {
+    fn add(
+        from: &Phrase,
+        to: &Phrase,
+        keeps: bool,
+        add: &mut impl FnMut(&Phrase, &Phrase, bool) -> Option<()>,
+    ) -> Option<()> {
         // Empty ones are those that a lenient filter left out.
-        if !from.is_empty() && !to.is_empty() {
-            add(from, to, keeps);
+        if from.is_empty() || to.is_empty() {
+            return Some(());
         }
+        add(from, to, keeps)
     }
 
     /// The phrases between the commas of `text`.
@@ -134,7 +148,7 @@ impl Rules {
         if fits {
             Some(steps.into_iter().map(|(_, token)| token.text).collect())
         } else {
-            self.lenient.then(Phrase::new)
+            self.lenient.then(Phrase::default)
         }
     }
 }

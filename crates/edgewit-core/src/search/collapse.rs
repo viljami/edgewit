@@ -123,6 +123,7 @@ fn sub(request: &SearchRequest, query: Query) -> SearchRequest {
         collapse: None,
         aggs: None,
         suggest: None,
+        profile: super::profile::Profile::No,
         ..request.clone()
     };
     // Its `post_filter` is in the query already, and the groups alone stop at its `terminate_after`.

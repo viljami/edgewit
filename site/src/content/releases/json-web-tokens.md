@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 9.0.0
 ---
 
 Users of your identity provider [sign in with JSON Web Tokens](../../guides/single-sign-on/), configured in OpenSearch's own

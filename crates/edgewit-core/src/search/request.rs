@@ -8,6 +8,7 @@ use serde_json::Value;
 use super::{
     annotate::Explain,
     named::NamedQueries,
+    profile::Profile,
     query::{self, Query},
     source::SourceFilter,
 };
@@ -59,6 +60,8 @@ pub struct SearchRequest {
     pub rescore: Vec<super::rescore::Rescore>,
     /// `suggest` (ADR 0164).
     pub suggest: Option<super::suggest::Suggest>,
+    /// `profile`: say what each part of the search took.
+    pub profile: Profile,
     /// `highlight`.
     pub highlight: Option<super::highlight::Highlight>,
     /// `slice`, for a scroll or point in time (ADR 0096).
@@ -115,6 +118,7 @@ impl Default for SearchRequest {
             explain: Explain::No,
             rescore: Vec::new(),
             suggest: None,
+            profile: Profile::No,
             highlight: None,
             slice: None,
             timeout: None,
@@ -236,19 +240,14 @@ pub fn search(
                 request.rescore = request.named.parsing(|| super::rescore::parse(field))?;
             }
             "suggest" => request.suggest = Some(super::suggest::parse(field)?),
+            "profile" => request.profile = Profile::parse(field)?,
             "slice" => request.slice = Some(super::slice::parse(field)?),
             "version" => request.hit_meta.version = matches!(field.value.kind, Kind::Bool(true)),
             "seq_no_primary_term" => {
                 request.hit_meta.seq_no_primary_term = matches!(field.value.kind, Kind::Bool(true));
             }
             "timeout" => request.timeout = Some(timeout(field)?),
-            "explain" => {
-                request.explain = if flag(field)? {
-                    Explain::Own
-                } else {
-                    Explain::No
-                };
-            }
+            "explain" => request.explain = Explain::parse(field)?,
             "include_named_queries_score" => request.named.scored = flag(field)?,
             _ => {
                 let narrow = &mut request.narrow;

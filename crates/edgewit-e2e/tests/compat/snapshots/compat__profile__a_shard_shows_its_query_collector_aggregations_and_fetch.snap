@@ -1,0 +1,70 @@
+---
+source: crates/edgewit-e2e/tests/compat/profile.rs
+expression: "json!({\n    \"shard\": keys(shard), \"search\": keys(search), \"query\":\n    [query[\"type\"], query[\"description\"], keys(&query[\"breakdown\"])],\n    \"aggregation\":\n    [agg[\"type\"], agg[\"description\"], keys(&agg[\"breakdown\"]),\n    agg[\"breakdown\"][\"collect_count\"]], \"fetch\":\n    [shard[\"fetch\"][0][\"type\"], shard[\"fetch\"][0][\"description\"]],\n    \"collector\":\n    [search[\"collector\"][0][\"reason\"],\n    search[\"collector\"][0][\"children\"][1][\"reason\"]],\n})"
+---
+{
+  "aggregation": [
+    "MinAggregator",
+    "m",
+    [
+      "build_aggregation",
+      "build_aggregation_count",
+      "build_leaf_collector",
+      "build_leaf_collector_count",
+      "collect",
+      "collect_count",
+      "initialize",
+      "initialize_count",
+      "post_collection",
+      "post_collection_count",
+      "reduce",
+      "reduce_count"
+    ],
+    6
+  ],
+  "collector": [
+    "search_multi",
+    "aggregation"
+  ],
+  "fetch": [
+    "fetch",
+    "fetch"
+  ],
+  "query": [
+    "TermQuery",
+    "t:fox",
+    [
+      "advance",
+      "advance_count",
+      "build_scorer",
+      "build_scorer_count",
+      "compute_max_score",
+      "compute_max_score_count",
+      "create_weight",
+      "create_weight_count",
+      "match",
+      "match_count",
+      "next_doc",
+      "next_doc_count",
+      "score",
+      "score_count",
+      "set_min_competitive_score",
+      "set_min_competitive_score_count",
+      "shallow_advance",
+      "shallow_advance_count"
+    ]
+  ],
+  "search": [
+    "collector",
+    "query",
+    "rewrite_time"
+  ],
+  "shard": [
+    "aggregations",
+    "fetch",
+    "id",
+    "inbound_network_time_in_millis",
+    "outbound_network_time_in_millis",
+    "searches"
+  ]
+}

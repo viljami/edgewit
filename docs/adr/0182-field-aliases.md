@@ -19,7 +19,8 @@ Dashboards and queries written for one set of field names (`source.ip`) meet ind
 - **Answers use the name that was asked for** in `fields`, `docvalue_fields`, `highlight` and `collapse`. Errors, `_validate` and
   `_explain` name the target, as in OpenSearch. `_source` never has an alias.
 - **Security:** an alias of a field that a role hides or masks is not in the mappings that role sees. A masked field is refused by its
-  name in sorts and aggregations, and an alias would have been a way around.
+  name in sorts and aggregations, and an alias would have been a way around. The role's own `dls` query still
+  reads such an alias: a role may leave documents out by it (ADR 0040).
 
 ## Checked
 

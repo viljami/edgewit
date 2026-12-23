@@ -14,7 +14,7 @@ use crate::{
 
 /// `query` on an index with `mappings`.
 pub fn query<'a>(query: &'a Query, mappings: &Mappings) -> Cow<'a, Query> {
-    if !mappings.has_aliases() {
+    if !mappings.all_fields().has_aliases() {
         return Cow::Borrowed(query);
     }
     let mut query = query.clone();
@@ -95,6 +95,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings) {
         }
         Query::ConstantScore { filter, .. } => return rename(filter, mappings),
         Query::Nested(query) => return rename(&mut query.query, mappings),
+        Query::AllFields(query) => return rename(query, mappings.all_fields()),
         Query::Boosting(query) => {
             rename(&mut query.positive, mappings);
             return rename(&mut query.negative, mappings);
