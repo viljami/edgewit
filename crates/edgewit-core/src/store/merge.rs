@@ -2,6 +2,8 @@
 
 use std::io;
 
+use tantivy::index::SegmentMeta;
+
 use super::Store;
 
 impl Store {
@@ -16,23 +18,32 @@ impl Store {
     }
 
     /// Merges the committed segments into at most `max_segments` (at least one), each new segment from neighbouring
-    /// old ones, then commits with `next_seq_no`, as the last commit recorded. Answers the segments left.
+    /// old ones, then commits with `next_seq_no`, as the last commit recorded. Merging into one segment also gives back
+    /// the space of deleted documents, even when there is only one already. Answers the segments left.
     ///
     /// # Errors
     ///
     /// Any tantivy failure.
     pub fn force_merge(&mut self, max_segments: usize, next_seq_no: u64) -> io::Result<usize> {
-        let ids = self
+        let segments = self
             .index
-            .searchable_segment_ids()
+            .searchable_segment_metas()
             .map_err(io::Error::other)?;
         let max_segments = max_segments.max(1);
-        if ids.len() <= max_segments {
-            return Ok(ids.len());
+        let has_deletes = segments.iter().any(SegmentMeta::has_deletes);
+        let rewrite = max_segments == 1 && has_deletes;
+        if segments.len() <= max_segments && !rewrite {
+            return Ok(segments.len());
         }
+        let ids: Vec<_> = segments.iter().map(SegmentMeta::id).collect();
+        // Their files are kept for as long as these are.
+        drop(segments);
         let per_group = ids.len().div_ceil(max_segments);
         let writer = self.writer()?;
-        for group in ids.chunks(per_group).filter(|group| group.len() > 1) {
+        for group in ids
+            .chunks(per_group)
+            .filter(|group| group.len() > 1 || rewrite)
+        {
             writer.merge(group).wait().map_err(io::Error::other)?;
         }
         self.commit_anyway(next_seq_no)?;
