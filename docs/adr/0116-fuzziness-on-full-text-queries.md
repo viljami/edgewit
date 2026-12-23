@@ -36,4 +36,18 @@ with two edits takes about 7 ms and ten of them 67 ms; the `fuzzy` query went fr
 - **Documented divergences.** When two words of a query find the same term at different distances, OpenSearch adds
   both boosts to one clause and scores it with the document frequency of either word, by the order of a hash that
   changes when it restarts. Edgewit scores each with its own. `fuzzy_rewrite` takes what `rewrite` takes in ADR 0080.
-- `multi_match` of type `bool_prefix`, `phrase_prefix` and `cross_fields` stay refused.
+- `multi_match` of type `bool_prefix`, `phrase_prefix` and `cross_fields` stayed refused; the next section adds the first
+  two.
+
+## `phrase_prefix` and `bool_prefix` in `multi_match` and `query_string`
+
+- **Each field runs the query it already had:** `match_phrase_prefix`, and `match_bool_prefix` through `search::by_word`.
+  `bool_prefix` sums the fields unless `tie_breaker` says otherwise, `phrase_prefix` takes the best.
+- **A phrase whose last word is the start of one is one clause.** `match_phrase_prefix` ran a phrase for each word the
+  start stood for and summed their scores. Lucene's `MultiPhraseQuery` counts the phrase once, with any of those words
+  in its last place, and weighs it by the idf of all of them. `bm25::places` reads such a place. The same documents
+  matched before; the scores were lower.
+- **An `analyzer` splits the text for a `keyword` too,** as in OpenSearch: each word is a term of its own.
+- 7,623 of 7,632 queries of the four types gave OpenSearch 3.10.1's hits and scores. The other 9 look for a phrase, or for
+  no word at all, on a field without positions with an `analyzer` given: OpenSearch refuses the first and Edgewit finds
+  nothing.
