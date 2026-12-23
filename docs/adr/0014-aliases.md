@@ -29,8 +29,8 @@ on each index's metadata; the 3.10.1 oracle is the reference for every answer (`
 
 ## Divergences
 
-- `routing`, `index_routing`, `search_routing` and `is_hidden` are refused with 400 "alias setting [x] is not
-  supported by Edgewit": one shard has nothing to route, and hidden indices do not exist. OpenSearch's create body
+- `is_hidden` is refused with 400 "alias setting [is_hidden] is not supported by Edgewit". `routing`,
+  `index_routing` and `search_routing` were refused too, until ADR 0097 brought them. OpenSearch's create body
   accepts unknown alias keys silently; Edgewit refuses them (spec §4: rejected, never ignored).
 - A malformed `POST /_aliases` action is a 400 `illegal_argument_exception` with the cause's reason, not Jackson's
   positioned `x_content_parse_exception` (ADR 0006).
