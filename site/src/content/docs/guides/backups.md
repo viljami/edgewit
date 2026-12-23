@@ -46,7 +46,7 @@ no secret enters the cluster state.
 `POST /_snapshot/offsite/_verify` checks that every node can use the repository.
 
 A cluster that [keeps its shards in object storage](../clustering/#keep-shards-in-object-storage) lists those
-repositories too (vNEXT). They hold the latest state of each index, not its past: a deleted document or index is gone
+repositories too (7.13.0). They hold the latest state of each index, not its past: a deleted document or index is gone
 there as well, so take snapshots too.
 
 ## Take and restore a snapshot
@@ -72,7 +72,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST \
 
 ## Search a snapshot without restoring it
 
-An old index can stay in the repository and still answer searches (vNEXT). The nodes with the `warm` role read the parts
+An old index can stay in the repository and still answer searches (7.13.0). The nodes with the `warm` role read the parts
 of its files a search needs, and keep those on their disk in a cache of the size you set.
 
 Give one node or more the role:

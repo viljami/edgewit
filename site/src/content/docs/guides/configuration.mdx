@@ -97,9 +97,9 @@ edgewit --config edgewit.toml
 | `cluster.name` | `EDGEWIT_CLUSTER__NAME` or `cluster.name` | `edgewit` | Reported by `GET /`, `_cluster/health` and the node APIs. Not empty, no `:` |
 | `node.name` | `EDGEWIT_NODE__NAME` or `node.name` | `edgewit` | The node's name in `GET /` and the node APIs |
 | `node.roles` | `EDGEWIT_NODE__ROLES` or `node.roles` | `cluster_manager`, `data`, `ingest`, `remote_cluster_client` | OpenSearch's roles; one node must hold `data` and `cluster_manager`. Comma-separated in a variable |
-| `node.search.cache.size` | `EDGEWIT_NODE__SEARCH__CACHE__SIZE` or `node.search.cache.size` | `80%` on a node with the role `warm` alone, else none | The disk a `warm` node may use for the [snapshots it searches](../backups/#search-a-snapshot-without-restoring-it), such as `50%` or `100gb` (vNEXT) |
+| `node.search.cache.size` | `EDGEWIT_NODE__SEARCH__CACHE__SIZE` or `node.search.cache.size` | `80%` on a node with the role `warm` alone, else none | The disk a `warm` node may use for the [snapshots it searches](../backups/#search-a-snapshot-without-restoring-it), such as `50%` or `100gb` (7.13.0) |
 | `node.attr.*` | `node.attr.<name>` | none | Free-form attributes, reported by `_nodes` and matched by allocation filters and awareness (such as `node.attr.zone`) |
-| `node.attr.remote_store.*` | `node.attr.remote_store.<name>` | none | The repositories that [keep every new index's shards](../clustering/#keep-shards-in-object-storage) (vNEXT) |
+| `node.attr.remote_store.*` | `node.attr.remote_store.<name>` | none | The repositories that [keep every new index's shards](../clustering/#keep-shards-in-object-storage) (7.13.0) |
 | `discovery.type` | `EDGEWIT_DISCOVERY__TYPE` or `discovery.type` | `single-node`; `zen` when seed hosts or initial cluster managers are set | `single-node` or `zen` (a cluster). See [Running a cluster](../clustering/) |
 | `discovery.seed_hosts` | the same pattern | empty | `host` or `host:port` (port 9300) of nodes of the cluster |
 | `cluster.initial_cluster_manager_nodes` | the same pattern | empty | The `node.name`s that bootstrap a new cluster |
@@ -181,11 +181,11 @@ the ones in force.
 | `routing_partition_size` | `1` | no | Over how many routing shards the documents of one `routing` are spread (7.9.0). Needs `"_routing": {"required": true}` in the mappings |
 | `max_terms_count` | `65536` | yes | The most values in one `terms` query |
 | `max_regex_length` | `1000` | yes | The longest regular expression in a query |
-| `max_result_window` | `10000` | yes | The most hits one search or scroll page may reach: `from` + `size` (vNEXT; fixed before) |
-| `max_rescore_window` | as `max_result_window` | yes | The largest `window_size` of a `rescore` (vNEXT) |
-| `max_inner_result_window` | `100` | yes | `from` + `size` of `inner_hits` and `top_hits` (vNEXT) |
-| `max_docvalue_fields_search` | `100` | yes | The most `docvalue_fields` in one search (vNEXT) |
-| `max_slices_per_scroll`, `max_slices_per_pit` | `1024` | yes | The largest `max` of a `slice` (vNEXT) |
+| `max_result_window` | `10000` | yes | The most hits one search or scroll page may reach: `from` + `size` (7.13.0; fixed before) |
+| `max_rescore_window` | as `max_result_window` | yes | The largest `window_size` of a `rescore` (7.13.0) |
+| `max_inner_result_window` | `100` | yes | `from` + `size` of `inner_hits` and `top_hits` (7.13.0) |
+| `max_docvalue_fields_search` | `100` | yes | The most `docvalue_fields` in one search (7.13.0) |
+| `max_slices_per_scroll`, `max_slices_per_pit` | `1024` | yes | The largest `max` of a `slice` (7.13.0) |
 | `mapping.total_fields.limit`, `mapping.depth.limit`, `mapping.nested_fields.limit`, `mapping.nested_objects.limit`, `mapping.field_name_length.limit` | `1000`, `20`, `50`, `10000`, `50000` | yes | [Mapping limits](../mappings/) |
 | `plugins.index_state_management.rollover_alias` | none | yes | The alias an ISM `rollover` action rolls over; a data stream needs none |
 | `data.retention` | none | yes | Deletes documents older than this many days, 1 to 3650. Edgewit's own; open-source OpenSearch has no such setting |

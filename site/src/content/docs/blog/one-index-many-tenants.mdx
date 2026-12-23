@@ -60,7 +60,7 @@ curl -X PUT 'localhost:9200/orders' -H 'content-type: application/json' -d '{
 |---|---|
 | `_delete_by_query`, `_update_by_query` | `?routing=tenant-7` reads and changes only that tenant's shards |
 | `_reindex` | `dest.routing` keeps, drops or replaces the routing of each copy |
-| An ingest pipeline | reads, sets and removes `_routing`; in a cluster what it sets counts since vNEXT |
+| An ingest pipeline | reads, sets and removes `_routing`; in a cluster what it sets counts since 7.13.0 |
 | A query | `{"term": {"_routing": "tenant-7"}}` finds the documents routed there |
 
 ## Checked against OpenSearch

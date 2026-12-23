@@ -36,7 +36,7 @@ whole API; see [Running a cluster](../../guides/clustering/). A node that leaves
 `index.unassigned.node_left.delayed_timeout`, and a replica that falls behind gets only the operations it missed, after
 a failover too (5.2.0).
 With `index.replication.type: SEGMENT`, replicas copy their primary's segments instead of indexing (3.46.0). With
-`node.attr.remote_store.*`, indices are kept in a repository too (vNEXT).
+`node.attr.remote_store.*`, indices are kept in a repository too (7.13.0).
 Allocation follows OpenSearch's disk watermarks, allocation filters and awareness attributes. A node that starts with a single node's data brings it
 into the cluster it joins. `cluster.name`,
 `node.name`, `node.roles`, `node.attr.*`, `discovery.*`, `cluster.initial_cluster_manager_nodes`, `transport.*` and
@@ -74,21 +74,21 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
   `fields` and `docvalue_fields` (with a date `format`), `track_total_hits`, `collapse` with `inner_hits` (in a cluster too, across nodes, 3.45.0), and `post_filter`, `min_score`,
   `terminate_after` and `indices_boost` (7.6.0).
 - **Ranking and reasons:** `rescore` scores the best hits of each shard again with a second query, `_name` lists a query
-  in the `matched_queries` of its hits, and `explain` shows how each hit got its score (vNEXT).
+  in the `matched_queries` of its hits, and `explain` shows how each hit got its score (7.13.0).
 
 ## Aggregations
 
 Bucket: `terms`, `histogram`, `date_histogram` (with `fixed_interval`, `calendar_interval` or the older
-`interval`), `range`, `date_range`, `filters`, `filter`, `global` and `missing` (vNEXT), `composite` (`terms`, `histogram` and
-`date_histogram` sources, paged with `after`; also under `filter` and `nested`, vNEXT), `multi_terms` (at any level,
-vNEXT), `nested` and `reverse_nested` (5.0.0; without `top_hits` inside). `terms` takes `include` and `exclude` as a
-regular expression, a list or a partition (vNEXT). Metric: `avg`, `min`, `max`, `sum`, `stats`, `extended_stats`, `value_count`,
-`percentiles`, `cardinality` (with `precision_threshold`), `top_hits`; since vNEXT also `percentile_ranks`,
+`interval`), `range`, `date_range`, `filters`, `filter`, `global` and `missing` (7.13.0), `composite` (`terms`, `histogram` and
+`date_histogram` sources, paged with `after`; also under `filter` and `nested`, 7.13.0), `multi_terms` (at any level,
+7.13.0), `nested` and `reverse_nested` (5.0.0; without `top_hits` inside). `terms` takes `include` and `exclude` as a
+regular expression, a list or a partition (7.13.0). Metric: `avg`, `min`, `max`, `sum`, `stats`, `extended_stats`, `value_count`,
+`percentiles`, `cardinality` (with `precision_threshold`), `top_hits`; since 7.13.0 also `percentile_ranks`,
 `median_absolute_deviation`, `weighted_avg`, `geo_bounds` and `geo_centroid`. A `format` such as `#,##0.00` shows a
-number as text, in metrics and in the keys of `terms`, `histogram` and `range` (vNEXT). Buckets can be ordered by any
-number of a metric, such as `s.max` or `f>p.99` (vNEXT). `top_hits` works in a cluster
+number as text, in metrics and in the keys of `terms`, `histogram` and `range` (7.13.0). Buckets can be ordered by any
+number of a metric, such as `s.max` or `f>p.99` (7.13.0). `top_hits` works in a cluster
 too, across nodes (3.45.0). Pipeline: `derivative` (with `unit`),
-`cumulative_sum`, `moving_avg` (`simple`, `linear` and `ewma` models), `moving_fn` and `bucket_script`; since vNEXT also
+`cumulative_sum`, `moving_avg` (`simple`, `linear` and `ewma` models), `moving_fn` and `bucket_script`; since 7.13.0 also
 `bucket_sort`, `bucket_selector`, `serial_diff`, `min_bucket`, `max_bucket`, `avg_bucket`, `sum_bucket`,
 `stats_bucket`, `extended_stats_bucket` and `percentiles_bucket`, with `format`. Buckets can
 hold sub-aggregations, and buckets inside buckets, `composite` and `multi_terms` are

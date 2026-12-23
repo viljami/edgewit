@@ -12,19 +12,19 @@
 | Custom analyzers | `index.analysis` with 3 char filters, 15 tokenizers and over 50 token filters | the same (7.7.0), errors included, for the char filters, 12 tokenizers and the token filters (see [Custom analyzers](../../guides/custom-analyzers/)), those that add words since 7.10.0; the rest is refused with a 400 when the index is created. Synonyms stay in the index settings: `synonyms_path` and `updateable: true` are refused. A `position_increment_gap` below 0, and a replacement that names a group its expression does not have, are refused with the definition; OpenSearch refuses the documents. An emoji cut in half is `�`. A text whose analysis takes more than 256 MB is a 400 |
 | Normalizers | `normalizer` and `split_queries_on_whitespace` on `keyword` fields | the same (7.12.0), errors included (see [Normalizers](../../guides/custom-analyzers/#normalizers)). `collapse` leaves groups out when a normalizer changes its own output again, such as `a => aa` |
 
-| `sort` | `missing`, `mode`, `unmapped_type`, `numeric_type`, `nested`; `_geo_distance` and `_script` | `missing`, `mode`, `unmapped_type` and `numeric_type` do the same (vNEXT), errors included; `nested`, `_geo_distance`, `_script` and `numeric_type: date_nanos` are refused; a field that one of the indices lacks fails the search unless `unmapped_type` gives its type, where OpenSearch answers with the other indices' hits |
+| `sort` | `missing`, `mode`, `unmapped_type`, `numeric_type`, `nested`; `_geo_distance` and `_script` | `missing`, `mode`, `unmapped_type` and `numeric_type` do the same (7.13.0), errors included; `nested`, `_geo_distance`, `_script` and `numeric_type: date_nanos` are refused; a field that one of the indices lacks fails the search unless `unmapped_type` gives its type, where OpenSearch answers with the other indices' hits |
 
 | Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same words of a `text` value, those of a phrase only inside the phrase (7.0.0), and a `keyword` value as a whole (6.0.1), but cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
 
 | `terminate_after` with `top_hits` or `collapse` | all of them see the documents before the stop | the counts do; the best hit is that of the whole bucket or group |
 
-| `explain` in a search | `_shard`, `_node` and `_explanation` in each hit | the same scores and steps (vNEXT); `_node` is `edgewit`, and the filter of an alias and the step for `indices_boost` are left out. Accepted without effect before |
+| `explain` in a search | `_shard`, `_node` and `_explanation` in each hit | the same scores and steps (7.13.0); `_node` is `edgewit`, and the filter of an alias and the step for `indices_boost` are left out. Accepted without effect before |
 
-| `rescore` | scores the best hits of each shard again | the same scores, limits and errors (vNEXT); a negative `window_size` is a 400 instead of a 500 |
+| `rescore` | scores the best hits of each shard again | the same scores, limits and errors (7.13.0); a negative `window_size` is a 400 instead of a 500 |
 
-| Named queries | `matched_queries` in each hit, with scores for `?include_named_queries_score` | the same (vNEXT); the body takes `include_named_queries_score` too, where OpenSearch ignores it. Accepted without effect before |
+| Named queries | `matched_queries` in each hit, with scores for `?include_named_queries_score` | the same (7.13.0); the body takes `include_named_queries_score` too, where OpenSearch ignores it. Accepted without effect before |
 
-| Search windows | `index.max_result_window` and five more settings limit how much one search may ask for | the same limits, settings and errors (vNEXT); a pattern in `docvalue_fields` counts as one field, and `_reindex` and the by-query APIs are not limited |
+| Search windows | `index.max_result_window` and five more settings limit how much one search may ask for | the same limits, settings and errors (7.13.0); a pattern in `docvalue_fields` counts as one field, and `_reindex` and the by-query APIs are not limited |
 
 | `script_fields` | Painless | only an empty `script_fields` is accepted |
 
@@ -59,7 +59,7 @@
 
 | `fuzziness` | each word finds the terms near it, scored with the largest document frequency among them | the same terms and scores (3.55.0); a term that two words of one query find at different distances scores with each word's own frequency, where OpenSearch's choice changes when it restarts; `fuzzy_rewrite` has no `scoring_boolean`, `top_terms_N` or `top_terms_boost_N` |
 
-| Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error (3.51.0; `terms` vNEXT) |
+| Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error (3.51.0; `terms` 7.13.0) |
 
 | Mapping limits | 1000 fields, 20 levels, 50 `nested` fields, 10,000 `nested` objects per document (`index.mapping.*.limit`) | the same limits, settings and errors (3.52.0); an index from an older release that is over a limit keeps working and refuses only new fields; restored indices and followers get limits that fit them; no `ignore_dynamic_beyond_limit` |
 
@@ -109,11 +109,11 @@
 
 | `_cat` text tables | numbers right-aligned | every column left-aligned; JVM gauges in `_cat/nodes` are `-` |
 
-| Scripts in pipeline aggregations | Painless | numbers, `params.name`, `+ - * / %`, comparisons, `&&`, `\|\|`, `!`, `?:`, `if`, `return`, `Math` and `MovingFunctions` (vNEXT); anything else is a 400 |
+| Scripts in pipeline aggregations | Painless | numbers, `params.name`, `+ - * / %`, comparisons, `&&`, `\|\|`, `!`, `?:`, `if`, `return`, `Math` and `MovingFunctions` (7.13.0); anything else is a 400 |
 
-| `bucket_sort` in a keyed aggregation | the buckets of the JSON object in the order of the sort | in the order of their keys; `from` and `size` cut as in OpenSearch (vNEXT) |
+| `bucket_sort` in a keyed aggregation | the buckets of the JSON object in the order of the sort | in the order of their keys; `from` and `size` cut as in OpenSearch (7.13.0) |
 
-| `min_doc_count: 0` in `terms` | shows every value of the field, also through an alias with a filter | through such an alias, and for a user whose role filters documents, only the values of the documents they can see (vNEXT) |
+| `min_doc_count: 0` in `terms` | shows every value of the field, also through an alias with a filter | through such an alias, and for a user whose role filters documents, only the values of the documents they can see (7.13.0) |
 
 | `fields` | shows unmapped fields with `include_unmapped`; `format` on numbers | mapped fields only; a `format` on a field that is not a date is a 400 |
 
