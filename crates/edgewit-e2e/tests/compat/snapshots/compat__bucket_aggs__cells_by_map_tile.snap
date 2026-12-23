@@ -1,0 +1,356 @@
+---
+source: crates/edgewit-e2e/tests/compat/bucket_aggs.rs
+expression: "cells(\"geotile_grid\", 29).await"
+---
+{
+  "a fraction": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 62,
+          "key": "3/4/2"
+        },
+        {
+          "doc_count": 2,
+          "key": "3/2/5"
+        },
+        {
+          "doc_count": 1,
+          "key": "3/3/4"
+        },
+        {
+          "doc_count": 1,
+          "key": "3/1/2"
+        },
+        {
+          "doc_count": 1,
+          "key": "3/0/3"
+        }
+      ]
+    }
+  },
+  "a missing place": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 76,
+          "key": "1/1/0"
+        },
+        {
+          "doc_count": 3,
+          "key": "1/0/1"
+        },
+        {
+          "doc_count": 2,
+          "key": "1/0/0"
+        }
+      ]
+    }
+  },
+  "a precision as text": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 62,
+          "key": "3/4/2"
+        },
+        {
+          "doc_count": 2,
+          "key": "3/2/5"
+        },
+        {
+          "doc_count": 1,
+          "key": "3/3/4"
+        },
+        {
+          "doc_count": 1,
+          "key": "3/1/2"
+        },
+        {
+          "doc_count": 1,
+          "key": "3/0/3"
+        }
+      ]
+    }
+  },
+  "coarse": {
+    "x": {
+      "buckets": [
+        {
+          "centre": {
+            "count": 68,
+            "location": {
+              "lat": 58.51941174348159,
+              "lon": 23.41014701325227
+            }
+          },
+          "doc_count": 62,
+          "key": "2/2/1",
+          "most": {
+            "value": 79.0
+          }
+        },
+        {
+          "centre": {
+            "count": 4,
+            "location": {
+              "lat": -15.680000027641654,
+              "lon": -44.312500020023435
+            }
+          },
+          "doc_count": 3,
+          "key": "2/1/2",
+          "most": {
+            "value": 63.0
+          }
+        },
+        {
+          "centre": {
+            "count": 2,
+            "location": {
+              "lat": 41.999999969266355,
+              "lon": -137.00000000651926
+            }
+          },
+          "doc_count": 2,
+          "key": "2/0/1",
+          "most": {
+            "value": 6.0
+          }
+        }
+      ]
+    }
+  },
+  "fine": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": "29/305643592/155488667"
+        },
+        {
+          "doc_count": 2,
+          "key": "29/305643592/155368782"
+        },
+        {
+          "doc_count": 2,
+          "key": "29/305643592/155308785"
+        },
+        {
+          "doc_count": 2,
+          "key": "29/149130808/367059788"
+        },
+        {
+          "doc_count": 1,
+          "key": "29/305941854/155608406"
+        }
+      ]
+    }
+  },
+  "in a box": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 39,
+          "key": "6/36/18"
+        }
+      ]
+    }
+  },
+  "in a box across the date line": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": "2/0/1"
+        }
+      ]
+    }
+  },
+  "in a box as text": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 26,
+          "key": "7/72/37"
+        },
+        {
+          "doc_count": 17,
+          "key": "7/72/36"
+        }
+      ]
+    }
+  },
+  "in a box by its sides": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 13,
+          "key": "7/72/36"
+        },
+        {
+          "doc_count": 9,
+          "key": "7/72/37"
+        }
+      ]
+    }
+  },
+  "in half a box": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 62,
+          "key": "1/1/0"
+        },
+        {
+          "doc_count": 3,
+          "key": "1/0/1"
+        },
+        {
+          "doc_count": 2,
+          "key": "1/0/0"
+        }
+      ]
+    }
+  },
+  "no such field": {
+    "x": {
+      "buckets": []
+    }
+  },
+  "no such field but a place": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 80,
+          "key": "7/72/37"
+        }
+      ]
+    }
+  },
+  "the default precision": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 38,
+          "key": "7/72/37"
+        },
+        {
+          "doc_count": 28,
+          "key": "7/72/36"
+        },
+        {
+          "doc_count": 2,
+          "key": "7/35/87"
+        },
+        {
+          "doc_count": 1,
+          "key": "7/49/68"
+        },
+        {
+          "doc_count": 1,
+          "key": "7/22/34"
+        },
+        {
+          "doc_count": 1,
+          "key": "7/8/56"
+        }
+      ]
+    }
+  },
+  "the largest": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 38,
+          "key": "7/72/37"
+        },
+        {
+          "doc_count": 28,
+          "key": "7/72/36"
+        }
+      ]
+    }
+  },
+  "with the first visit": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 62,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_score": null,
+                  "_source": {
+                    "x": 0.25
+                  },
+                  "sort": [
+                    0.25
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 62
+              }
+            }
+          },
+          "key": "4/9/4"
+        },
+        {
+          "doc_count": 2,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "44",
+                  "_score": null,
+                  "_source": {
+                    "x": 11.0
+                  },
+                  "sort": [
+                    11.0
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          },
+          "key": "4/4/10"
+        },
+        {
+          "doc_count": 1,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "63",
+                  "_score": null,
+                  "_source": {
+                    "x": 15.75
+                  },
+                  "sort": [
+                    15.75
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "key": "4/6/8"
+        }
+      ]
+    }
+  }
+}

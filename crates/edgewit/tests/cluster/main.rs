@@ -5,6 +5,7 @@ mod apis;
 mod auto_create;
 mod awareness;
 mod balance;
+mod buckets;
 mod bulk_refusals;
 mod busy;
 mod by_query;

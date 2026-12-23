@@ -1,0 +1,20 @@
+---
+source: crates/edgewit-e2e/tests/compat/bucket_refusals.rs
+expression: shown
+---
+{
+  "a bound that is no number": "400 x_content_parse_exception: [1:91] [geo_distance] failed to parse field [ranges]",
+  "a format": "400 x_content_parse_exception: [1:44] [geo_distance] unknown field [format]",
+  "a list for a bound": "400 parsing_exception: Failed to parse object: unexpected token [START_ARRAY] found",
+  "a number": "400 illegal_argument_exception: Field [n] of type [long] is not supported for aggregation [geo_distance]",
+  "a number for a place": "400 x_content_parse_exception: [1:53] [geo_distance] origin doesn't support values of type: VALUE_NUMBER",
+  "a place in three dimensions": "400 parsing_exception: malformed [origin]: a geo point array must be of the form [lon, lat]",
+  "a text that is no place": "400 parse_exception: unsupported symbol [ ] in geohash [x y]",
+  "an unknown bound": "400 parsing_exception: Failed to parse object: unknown field [fro] found",
+  "an unknown unit": "400 x_content_parse_exception: [1:80] [geo_distance] failed to parse field [unit]",
+  "an unknown way to measure": "400 x_content_parse_exception: [1:47] [geo_distance] failed to parse field [distance_type]",
+  "half a place": "400 parsing_exception: malformed [lat] geo point object. either [lat] or [lon] (or both) are missing",
+  "no field": "400 illegal_argument_exception: Required one of fields [field, script], but none were specified. ",
+  "no origin": "400 illegal_argument_exception: Aggregation [x] must define an [origin].",
+  "no ranges": "400 illegal_argument_exception: No [ranges] specified for the [x] aggregation"
+}
