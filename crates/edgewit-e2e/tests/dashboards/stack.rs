@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use edgewit_e2e::{base_url, free_port};
+use edgewit_e2e::base_url;
 use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
 use tokio::{process::Command, time::sleep};
@@ -22,7 +22,11 @@ impl Dashboards {
     /// Starts Dashboards on a free port without the security plugin, and waits until it reports green: its
     /// saved-objects migrations ran on Edgewit.
     pub async fn start() -> Self {
-        let port = free_port();
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
         let image = std::env::var("DASHBOARDS_IMAGE").unwrap_or_else(|_| IMAGE.to_owned());
         let output = Command::new("docker")
             .args(["run", "-d", "--network", "host"])
