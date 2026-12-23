@@ -129,7 +129,8 @@ impl JavaRegex {
     }
 
     /// Whether a group can hold text that the match does not, as in `(?=(.*))`.
-    fn looks_around(&self) -> bool {
+    #[must_use]
+    pub fn looks_around(&self) -> bool {
         ["(?=", "(?<="]
             .iter()
             .any(|group| self.source.contains(group))

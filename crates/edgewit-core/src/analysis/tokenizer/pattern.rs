@@ -3,7 +3,7 @@
 
 use super::{Span, WORD};
 use crate::{
-    analysis::{params::Params, refusal::Refusal},
+    analysis::{budget::Budget, params::Params, refusal::Refusal},
     error::IndexError,
     java_regex::JavaRegex,
     search::lucene_regex::{ALL, Finder, Regex},
@@ -43,16 +43,24 @@ impl Pattern {
         Ok(Self { regex, group })
     }
 
-    pub(super) fn spans(&self, text: &str) -> Vec<Span> {
+    /// Whether tokens can share text, as those of the group in `(?=(.*)).` do.
+    pub(super) fn overlaps(&self) -> bool {
+        self.group.is_some() && self.regex.looks_around()
+    }
+
+    pub(super) fn spans(&self, text: &str, budget: &mut Budget) -> Vec<Span> {
         let mut spans = Vec::new();
         let mut last = 0;
+        let overlaps = self.overlaps();
         for captures in self.regex.captures(text) {
             if let Some(group) = self.group {
-                spans.extend(
-                    captures
-                        .get(group)
-                        .map(|found| (found.start(), found.end(), WORD)),
-                );
+                let Some(found) = captures.get(group) else {
+                    continue;
+                };
+                if overlaps && !budget.spend(found.as_str().len()) {
+                    break;
+                }
+                spans.push((found.start(), found.end(), WORD));
             } else if let Some(found) = captures.get(0) {
                 spans.push((last, found.start(), WORD));
                 last = found.end();
