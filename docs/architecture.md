@@ -172,8 +172,9 @@ one `Catalog::transact`. `crates/edgewit` adds `aliases`, `templates` and `rollo
 ## Index State Management (ADR 0016)
 
 `edgewit-core::ism` parses policies, keeps them and the managed indices in `<data_dir>/ism.json` and steps each
-managed index once per `ism.job_interval_secs`, with `rollover` (of an alias or a data stream), `delete` and `snapshot` (ADR 0073) as the actions. `crates/edgewit::ism`
-serves `_plugins/_ism`.
+managed index once per `ism.job_interval_secs`, with `rollover` (of an alias or a data stream), `delete`, `snapshot` (ADR 0073), `force_merge` and those that
+change the index in one step (`ism::actions`, ADR 0152) as the actions. `crates/edgewit::sm_jobs` gives it the node's
+own API for snapshots and force merges. `crates/edgewit::ism` serves `_plugins/_ism`.
 
 ## More search and document APIs (ADR 0017)
 
