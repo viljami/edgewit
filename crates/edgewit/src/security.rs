@@ -92,7 +92,7 @@ pub struct Layer {
     providers: provider::Providers,
     /// The directories among them (ADR 0192).
     directories: directory::Directories,
-    /// The SAML identity providers among them (ADR 0176).
+    /// The SAML identity providers among them (ADR 0193).
     services: saml::Services,
     checks: Semaphore,
     /// Failed logins per client address, those the other nodes of a cluster saw included (ADR 0170).

@@ -1,4 +1,4 @@
-//! Signing in at a SAML identity provider (ADR 0176): the request that a user without credentials is sent away with, the
+//! Signing in at a SAML identity provider (ADR 0193): the request that a user without credentials is sent away with, the
 //! exchange of the provider's answer for a token (`POST /_plugins/_security/api/authtoken`), and the way to sign out.
 
 use std::{collections::HashMap, sync::Arc};

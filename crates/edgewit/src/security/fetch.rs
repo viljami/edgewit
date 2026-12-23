@@ -1,4 +1,4 @@
-//! What identity providers publish, their keys (ADR 0173) and their metadata (ADR 0176): asked for when it is first
+//! What identity providers publish, their keys (ADR 0173) and their metadata (ADR 0193): asked for when it is first
 //! needed, and kept. While a provider is away, what it said last counts.
 
 use std::{

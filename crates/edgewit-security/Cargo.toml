@@ -24,7 +24,7 @@ regex = "1.13.2"
 # SHA-256 keys for the authentication cache. Already in the tree through rustls.
 ring = "0.17.14"
 # Reads the messages of SAML identity providers: a tree that borrows its text, with the place of each name in it, which
-# canonical XML needs. No DTD, so no entities that grow (ADR 0176).
+# canonical XML needs. No DTD, so no entities that grow (ADR 0193).
 roxmltree = "0.21.3"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"

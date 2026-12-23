@@ -39,7 +39,7 @@ pub fn health(method: &Method) -> Response {
     })
 }
 
-/// The answer to `POST /_plugins/_security/api/authtoken`: the token that signs the user in from now on (ADR 0176).
+/// The answer to `POST /_plugins/_security/api/authtoken`: the token that signs the user in from now on (ADR 0193).
 #[must_use]
 pub fn token(token: &str) -> Response {
     reply(&Reply {

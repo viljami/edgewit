@@ -1,4 +1,4 @@
-//! A domain whose users sign in at a SAML 2.0 identity provider (ADR 0176). The browser and `OpenSearch` Dashboards carry
+//! A domain whose users sign in at a SAML 2.0 identity provider (ADR 0193). The browser and `OpenSearch` Dashboards carry
 //! the messages; this side writes the request, checks the answer, and gives a token of its own for it, which signs the
 //! user in from then on. <https://docs.opensearch.org/latest/security/authentication-backends/saml/>
 
