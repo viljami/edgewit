@@ -159,6 +159,7 @@ fn refresh_resolves_expressions() {
     let names: Vec<String> = engine
         .refresh("logs-*")
         .unwrap()
+        .indices
         .into_iter()
         .map(|meta| meta.name)
         .collect();
