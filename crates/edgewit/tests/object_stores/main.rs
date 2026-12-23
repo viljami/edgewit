@@ -3,6 +3,7 @@
 
 mod azure;
 mod gcs;
+mod remote_store;
 mod s3;
 mod url;
 

@@ -34,6 +34,7 @@ mod pressure;
 mod reads;
 mod refresh_failures;
 mod remote;
+mod remote_store;
 mod replicas;
 mod reroute;
 mod resize;

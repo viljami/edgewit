@@ -298,6 +298,7 @@ fn a_primary_moves_when_its_node_holds_no_replica_to_move() {
 #[test]
 fn a_handed_over_primary_has_its_other_replicas_copied_again() {
     let mut copies = Copies {
+        restored: None,
         primary: Some("a".to_owned()),
         term: 3,
         replicas: vec!["b".to_owned(), "d".to_owned()],

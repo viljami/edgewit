@@ -5,7 +5,7 @@ mod fake;
 use edgewit_objectstore::Remote;
 use serde_json::json;
 
-use crate::{node, refused, round_trip};
+use crate::{node, refused, remote_store, round_trip};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_snapshot_in_an_s3_bucket_restores() {
@@ -16,6 +16,17 @@ async fn a_snapshot_in_an_s3_bucket_restores() {
     }});
     let stored = || s3.objects.lock().unwrap().keys().cloned().collect();
     round_trip(&server, &repository, stored, "backups/edgewit").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lost_shard_comes_back_from_an_s3_bucket() {
+    let s3 = fake::start().await;
+    let repository = json!({"type": "s3", "settings": {
+        "bucket": "shards", "base_path": "edgewit", "endpoint": s3.endpoint, "path_style_access": "true",
+    }});
+    let stored = || s3.objects.lock().unwrap().keys().cloned().collect();
+    let remote = Remote::default().with_s3(fake::credentials());
+    remote_store::round_trip(remote, &repository, stored).await;
 }
 
 #[tokio::test]

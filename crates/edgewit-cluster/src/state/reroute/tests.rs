@@ -41,6 +41,7 @@ fn state() -> ClusterState {
             replicas: vec!["b".to_owned()],
             in_sync: BTreeSet::from(["b".to_owned()]),
             moving: None,
+            restored: None,
         }],
     )]);
     state

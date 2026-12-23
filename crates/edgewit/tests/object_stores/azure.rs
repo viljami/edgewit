@@ -5,7 +5,7 @@ mod fake;
 use edgewit_objectstore::Remote;
 use serde_json::json;
 
-use crate::{node, refused, round_trip};
+use crate::{node, refused, remote_store, round_trip};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_snapshot_in_an_azure_container_restores() {
@@ -16,6 +16,17 @@ async fn a_snapshot_in_an_azure_container_restores() {
     }});
     let stored = || azure.blobs.lock().unwrap().keys().cloned().collect();
     round_trip(&server, &repository, stored, "backups/edgewit").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lost_shard_comes_back_from_an_azure_container() {
+    let azure = fake::start().await;
+    let repository = json!({"type": "azure", "settings": {
+        "container": "shards", "base_path": "edgewit", "endpoint": azure.endpoint,
+    }});
+    let stored = || azure.blobs.lock().unwrap().keys().cloned().collect();
+    let remote = Remote::default().with_azure(fake::credentials());
+    remote_store::round_trip(remote, &repository, stored).await;
 }
 
 #[tokio::test]
