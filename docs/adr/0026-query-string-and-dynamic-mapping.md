@@ -81,3 +81,15 @@ documents into an index they never mapped, relying on OpenSearch's default `dyna
   to its upper one, as `prefix` does.
 - 309 of 361 queries of every shape gave OpenSearch 3.10.1's hits and scores. 51 of the others have a `type` that
   Edgewit refuses, and one has a `time_zone` in a `range`, which Edgewit does not take.
+
+## `time_zone`
+
+- **One reader for every date bound.** `date_math::resolve` takes the zone, so `range`, `query_string` and `date_range`
+  read dates alike. A date without an offset is a local time, and so are epoch milliseconds: OpenSearch reads the text
+  first and then puts the zone on what it read. `+1d` and `/d` work on local days, `+1h` on the clock.
+- **A time that clocks skip moves on by what they skip,** and of a time that they repeat the one whose offset is 0
+  counts, or else the first: `java.time` does so. A `date_histogram` rounds by its own rule (`Zone::to_utc`).
+- **`2026-03` ends with March 1st.** OpenSearch fills a missing month and day with 1 at both ends and only the time of
+  day with its last value. Edgewit used the last day of the month or year.
+- **`query_string` turns a word on one date field into a range** when it has a `time_zone`, but not a word on `fields`.
+- 367 of 379 queries with a `time_zone` gave OpenSearch 3.10.1's hits. The other 12 name no zone or one Java refuses.
