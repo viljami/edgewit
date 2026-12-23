@@ -1,6 +1,6 @@
 //! The cluster settings Edgewit accepts, their defaults and the values they take.
 
-use edgewit_cluster::state::{disk::Watermark, enable};
+use edgewit_cluster::state::{disk::Watermark, enable, limit};
 use edgewit_core::{error::IndexError, units};
 
 use super::lookup::MAX_SHARDS;
@@ -75,6 +75,7 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
         Kind::OneOf(&["all", "primaries", "replicas", "none"]),
         "all",
     ),
+    (limit::CLUSTER, Kind::Int(-1), "-1"),
     (REQUEST_LIMIT, Kind::Memory, "60%"),
     (MAX_CLAUSES, Kind::Int(1), "1024"),
     (timeout::DEFAULT, Kind::Time, "-1"),

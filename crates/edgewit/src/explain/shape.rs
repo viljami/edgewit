@@ -8,6 +8,7 @@ use edgewit_cluster::{
     state::{
         Copies,
         explain::{Ask, Decider, Deciders},
+        load::Load,
     },
 };
 use serde_json::{Map, Value, json};
@@ -37,7 +38,7 @@ pub fn explanation(
         target,
         copies: &copies,
         deciders: Deciders::new(state),
-        ranks: ranks(state),
+        ranks: ranks(state, &target.uuid),
         include_yes,
     };
     let live = target
@@ -95,30 +96,12 @@ pub fn explanation(
     Value::Object(body)
 }
 
-/// The rank of each live data node by how many copies it holds, fewest first, from 1.
-fn ranks(state: &ClusterState) -> BTreeMap<String, usize> {
-    let mut load: BTreeMap<&String, usize> = state
-        .members
-        .values()
-        .filter(|member| member.is_data() && state.live.contains(&member.id))
-        .map(|member| (&member.id, 0))
-        .collect();
-    for node in state
-        .allocation
-        .values()
-        .flatten()
-        .flat_map(|copies| copies.primary.iter().chain(&copies.replicas))
-    {
-        if let Some(count) = load.get_mut(node) {
-            *count += 1;
-        }
-    }
-    let mut order: Vec<(&String, usize)> = load.into_iter().collect();
-    order.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(b.0)));
+/// The rank of each live data node by what it weighs for index `uuid`, lightest first, from 1.
+fn ranks(state: &ClusterState, uuid: &str) -> BTreeMap<String, usize> {
+    let load = Load::new(state);
+    let order = load.lightest(uuid).into_iter().zip(1..);
     order
-        .into_iter()
-        .zip(1..)
-        .map(|((node, _), rank)| (node.clone(), rank))
+        .map(|((_, node), rank)| (node.clone(), rank))
         .collect()
 }
 
@@ -311,17 +294,8 @@ impl Explainer<'_> {
             body.insert("node_allocation_decisions".to_owned(), nodes);
             return;
         }
-        let load = |id: &String| {
-            self.state
-                .allocation
-                .values()
-                .flatten()
-                .flat_map(|copies| copies.primary.iter().chain(&copies.replicas))
-                .filter(|held| *held == id)
-                .count()
-        };
-        let here = load(node);
-        let improves = |other: &String| load(other) + 2 <= here;
+        let load = Load::new(self.state);
+        let improves = |other: &String| load.improves(&self.target.uuid, node, other);
         let (nodes, any) = self.nodes(ask, Some(node), &improves);
         let unsettled = unsettled(self.state);
         let settled = unsettled.is_none();

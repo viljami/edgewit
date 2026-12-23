@@ -69,6 +69,9 @@ pub struct IndexShards {
     /// The index's allocation filters, `index.routing.allocation.{require,include,exclude}.*` (ADR 0057).
     #[serde(default, skip_serializing_if = "filter::Filters::is_empty")]
     pub filters: filter::Filters,
+    /// `index.routing.allocation.total_shards_per_node` (ADR 0141).
+    #[serde(default, skip_serializing_if = "limit::PerNode::is_default")]
+    pub per_node: limit::PerNode,
 }
 
 /// OpenSearch's default `delayed_timeout`, one minute.
@@ -94,6 +97,9 @@ pub struct Metadata {
     /// Which copies the cluster settings allow to be allocated and rebalanced (ADR 0133).
     #[serde(default, skip_serializing_if = "enable::Enable::is_default")]
     pub enable: enable::Enable,
+    /// `cluster.routing.allocation.total_shards_per_node` (ADR 0141).
+    #[serde(default, skip_serializing_if = "limit::PerNode::is_default")]
+    pub per_node: limit::PerNode,
     /// The transient cluster settings (ADR 0133): the persistent ones are in a file.
     #[serde(default, skip_serializing_if = "transient::Transient::is_unpublished")]
     pub transient: transient::Transient,
@@ -461,6 +467,8 @@ pub mod disk;
 pub mod enable;
 pub mod explain;
 pub mod filter;
+pub mod limit;
+pub mod load;
 pub mod reroute;
 #[cfg(test)]
 mod tests;

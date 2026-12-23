@@ -7,11 +7,12 @@
 //!   (ADR 0051); a primary there hands over to an in-sync replica and waits as a replica too. When the node is back
 //!   in time its copy is caught up; once the timeout passes, or when the node is removed, the copy is dropped and
 //!   allocated to another node.
-//! - Each missing copy goes to the live data node holding the fewest copies (the lowest id among equals) that holds no
-//!   copy of that shard yet, as OpenSearch's balanced allocator spreads a new index. A new replica is not in sync
+//! - Each missing copy goes to the lightest live data node (the lowest id among equals) that holds no copy of that
+//!   shard yet, as OpenSearch's balanced allocator spreads a new index: a node weighs by the copies it holds, and by
+//!   those of the same index (ADR 0141). A new replica is not in sync
 //!   until its primary has copied every document to it.
-//! - Once every shard has all its copies in sync, a node that holds at least two copies more than another moves one
-//!   to it (ADR 0024), a replica before a primary, one move in the whole cluster at a time, as OpenSearch's balanced
+//! - Once every shard has all its copies in sync, a node that weighs more than another by the threshold moves a copy
+//!   to it (ADR 0024, ADR 0141), a replica before a primary, one move in the whole cluster at a time, as OpenSearch's balanced
 //!   allocator evens out a node that joins later. The new copy is copied like a replica; once in sync it takes the
 //!   old one's place. A moved primary hands over with a new primary term, and its other replicas are copied again
 //!   from the new primary, so none keeps a write the new primary never had.
@@ -24,6 +25,8 @@
 //!   that no longer does, as a copy on a full disk does (ADR 0057).
 //! - With awareness attributes set, a copy goes only to a node that has them, and no value of an attribute holds
 //!   more than its share of a shard's copies; a copy past its value's share moves off (ADR 0058).
+//! - A node gets no copy past `total_shards_per_node`, the cluster's or the index's, and one past it has copies moved
+//!   off (ADR 0141).
 //! - `cluster.routing.allocation.enable` says which copies may be put on a node at all, and
 //!   `cluster.routing.rebalance.enable` which may move only to even out counts (ADR 0133). While no replica may be
 //!   allocated, one on a node that left waits for it however long it is away: no other node could take it.
@@ -34,7 +37,8 @@ use super::{
     ClusterState, Copies, Move,
     awareness::{Placing, Spread},
     disk::Level,
-    enable::{Copy, Enable},
+    enable::Copy,
+    load::Load,
 };
 
 /// The disk level of each live data node that has one, by node id.
@@ -52,8 +56,43 @@ fn fits(allowed: &Fits, uuid: &String, node: &String) -> bool {
     allowed.get(uuid).is_none_or(|nodes| nodes.contains(node))
 }
 
+/// Which live data nodes may take which copies: by their disks, the allocation filters and awareness.
+struct Rules {
+    levels: Levels,
+    fits: Fits,
+    spread: Spread,
+}
+
+impl Rules {
+    fn new(state: &ClusterState, load: &Load) -> Self {
+        Self {
+            levels: levels(state, load.nodes().count()),
+            fits: allowed(state, load),
+            spread: Spread::new(state, load.nodes()),
+        }
+    }
+
+    /// Whether the disk of `node` is below level `most`.
+    fn below(&self, node: &String, most: Level) -> bool {
+        self.levels.get(node).is_none_or(|level| *level < most)
+    }
+
+    /// Whether `node`, its disk below `most`, may take the copy of `copies`, of index `uuid`, that `placing` puts there.
+    fn allow(
+        &self,
+        uuid: &String,
+        copies: &Copies,
+        node: &String,
+        (most, placing): (Level, Placing<'_>),
+    ) -> bool {
+        self.below(node, most)
+            && fits(&self.fits, uuid, node)
+            && self.spread.allows(uuid, copies, node, placing)
+    }
+}
+
 /// The nodes in `load` each index with filters may use.
-fn allowed(state: &ClusterState, load: &BTreeMap<String, usize>) -> Fits {
+fn allowed(state: &ClusterState, load: &Load) -> Fits {
     if !state.all_run(FILTERS_SINCE) {
         return Fits::new();
     }
@@ -65,7 +104,7 @@ fn allowed(state: &ClusterState, load: &BTreeMap<String, usize>) -> Fits {
         .filter(|(_, index)| !cluster.is_empty() || !index.filters.is_empty())
         .map(|(uuid, index)| {
             let nodes = load
-                .keys()
+                .nodes()
                 .filter(|node| {
                     state.members.get(*node).is_some_and(|member| {
                         cluster.allows(member) && index.filters.allows(member)
@@ -78,6 +117,24 @@ fn allowed(state: &ClusterState, load: &BTreeMap<String, usize>) -> Fits {
         .collect()
 }
 
+impl ClusterState {
+    /// Whether every shard has all its copies in sync and none is moving.
+    fn is_settled(&self) -> bool {
+        self.allocation.iter().all(|(uuid, shards)| {
+            let index = self.metadata.indices.get(uuid);
+            let wanted = index.map_or(0, |index| {
+                usize::try_from(index.replicas).unwrap_or(usize::MAX)
+            });
+            shards.iter().all(|copies| {
+                copies.moving.is_none()
+                    && copies.primary.is_some()
+                    && copies.replicas.len() == wanted
+                    && copies.in_sync.len() == copies.replicas.len()
+            })
+        })
+    }
+}
+
 /// Brings the allocation in line with the members, the live set and the metadata.
 pub fn allocate(state: &mut ClusterState) {
     let enable = state.enable();
@@ -87,12 +144,6 @@ pub fn allocate(state: &mut ClusterState) {
         .retain(|uuid, _| indices.contains_key(uuid));
     let live = |node: &String| state.live.contains(node) && state.members.contains_key(node);
     let (left, clock, members) = (&state.left, state.clock, &state.members);
-    let mut load: BTreeMap<String, usize> = state
-        .members
-        .values()
-        .filter(|member| member.is_data() && state.live.contains(&member.id))
-        .map(|member| (member.id.clone(), 0))
-        .collect();
     for (uuid, index) in indices {
         let waits = |node: &String| {
             members.contains_key(node)
@@ -115,41 +166,26 @@ pub fn allocate(state: &mut ClusterState) {
             settle(copies);
         }
     }
-    for node in state
-        .allocation
-        .values()
-        .flatten()
-        .flat_map(|copies| copies.primary.iter().chain(&copies.replicas))
-    {
-        if let Some(count) = load.get_mut(node) {
-            *count += 1;
-        }
-    }
-    let levels = levels(state, load.len());
-    let fit = allowed(state, &load);
-    let spread = Spread::new(state, load.keys());
-    let below = |most: Level| {
-        let levels = &levels;
-        move |node: &String| levels.get(node).is_none_or(|level| *level < most)
-    };
-    for (uuid, index) in indices {
+    let mut load = Load::new(state);
+    let rules = Rules::new(state, &load);
+    let mut allocation = std::mem::take(&mut state.allocation);
+    for (uuid, index) in &state.metadata.indices {
         let wanted = usize::try_from(index.replicas).unwrap_or(usize::MAX);
-        let Some(shards) = state.allocation.get_mut(uuid) else {
+        let Some(shards) = allocation.get_mut(uuid) else {
             continue;
         };
-        let takes = |most: Level| {
-            let (below, fit, spread) = (below(most), &fit, &spread);
-            move |copies: &Copies, node: &String| {
-                below(node)
-                    && fits(fit, uuid, node)
-                    && spread.allows(uuid, copies, node, Placing::New)
-            }
+        let target = |load: &Load, copies: &Copies, most: Level| {
+            load.target(uuid, copies, |node| {
+                rules.allow(uuid, copies, node, (most, Placing::New))
+                    && state.over_limit(load, uuid, node, true).is_none()
+            })
         };
         for copies in shards.iter_mut() {
             if copies.primary.is_none()
                 && enable.allocates(new_or_lost(copies))
-                && let Some(node) = least_loaded(&mut load, copies, takes(Level::High))
+                && let Some(node) = target(&load, copies, Level::High)
             {
+                load.add(uuid, &node);
                 copies.primary = Some(node);
                 copies.term += 1;
             }
@@ -168,15 +204,23 @@ pub fn allocate(state: &mut ClusterState) {
                 copies.in_sync.remove(&node);
             }
             while copies.replicas.len() < wanted && enable.allocates(Copy::Replica) {
-                let Some(node) = least_loaded(&mut load, copies, takes(Level::Low)) else {
+                let Some(node) = target(&load, copies, Level::Low) else {
                     break;
                 };
+                load.add(uuid, &node);
                 copies.replicas.push(node);
             }
         }
     }
-    if !evacuate::evacuate(state, &load, &levels, &fit, &spread) {
-        rebalance(state, &load, &below(Level::Low), &fit, &spread, enable);
+    state.allocation = allocation;
+    let load = Load::new(state);
+    if evacuate::evacuate(state, &load, &rules) {
+        return;
+    }
+    if load.by_index() {
+        balance::balance(state, &load, &rules, enable);
+    } else {
+        by_count::rebalance(state, &load, &rules, enable);
     }
 }
 
@@ -227,98 +271,6 @@ fn settle(copies: &mut Copies) {
     copies.moving = None;
 }
 
-/// Starts one move from a node with the most copies to the one with the fewest, when they differ by two or more
-/// and no shard is moving or missing a copy: a replica when such a node holds one, else a primary.
-fn rebalance(
-    state: &mut ClusterState,
-    load: &BTreeMap<String, usize>,
-    takes: &impl Fn(&String) -> bool,
-    allowed: &Fits,
-    spread: &Spread,
-    enable: Enable,
-) {
-    let indices = &state.metadata.indices;
-    let settled = state.allocation.iter().all(|(uuid, shards)| {
-        let wanted = indices.get(uuid).map_or(0, |index| {
-            usize::try_from(index.replicas).unwrap_or(usize::MAX)
-        });
-        shards.iter().all(|copies| {
-            copies.moving.is_none()
-                && copies.primary.is_some()
-                && copies.replicas.len() == wanted
-                && copies.in_sync.len() == copies.replicas.len()
-        })
-    });
-    if !settled {
-        return;
-    }
-    let mut load: BTreeMap<&String, usize> = load.keys().map(|node| (node, 0)).collect();
-    for node in state
-        .allocation
-        .values()
-        .flatten()
-        .flat_map(|copies| copies.primary.iter().chain(&copies.replicas))
-    {
-        if let Some(count) = load.get_mut(node) {
-            *count += 1;
-        }
-    }
-    let Some(most) = load.values().max().copied() else {
-        return;
-    };
-    let Some((to, fewest)) = load
-        .iter()
-        .filter(|(node, _)| takes(node))
-        .min_by(|a, b| a.1.cmp(b.1).then_with(|| a.0.cmp(b.0)))
-    else {
-        return;
-    };
-    if most - fewest < 2 {
-        return;
-    }
-    let to: &String = to;
-    let heavy: Vec<&String> = load
-        .iter()
-        .filter(|(_, count)| **count == most)
-        .map(|(node, _)| *node)
-        .collect();
-    let free = |uuid: &String, copies: &Copies| {
-        copies.primary.as_ref() != Some(to)
-            && !copies.replicas.contains(to)
-            && fits(allowed, uuid, to)
-    };
-    let find = |on: &dyn Fn(&Copies, &String) -> bool| {
-        heavy.iter().find_map(|from| {
-            let position = state
-                .allocation
-                .iter()
-                .flat_map(|(uuid, shards)| shards.iter().map(move |copies| (uuid, copies)))
-                .position(|(uuid, copies)| {
-                    free(uuid, copies)
-                        && on(copies, from)
-                        && spread.allows(uuid, copies, to, Placing::From(from))
-                })?;
-            Some((position, *from))
-        })
-    };
-    let Some((position, from)) =
-        find(&|copies, from| enable.rebalances(false) && copies.replicas.contains(from)).or_else(
-            || {
-                find(&|copies, from| {
-                    enable.rebalances(true) && copies.primary.as_ref() == Some(from)
-                })
-            },
-        )
-    else {
-        return;
-    };
-    let (from, to) = (from.clone(), to.clone());
-    if let Some(copies) = state.allocation.values_mut().flatten().nth(position) {
-        copies.replicas.push(to.clone());
-        copies.moving = Some(Move { from, to });
-    }
-}
-
 /// Promotes an in-sync replica when the primary's node is gone, and drops the replicas whose node is gone and no
 /// longer `waits` for. A copy on a node that is not live is never in sync: it misses the writes made while away.
 fn fail_over(
@@ -349,25 +301,8 @@ fn fail_over(
     }
 }
 
-/// The live data node with the fewest copies that holds none of `copies` and `takes` one of them, counted as taking
-/// one more.
-fn least_loaded(
-    load: &mut BTreeMap<String, usize>,
-    copies: &Copies,
-    takes: impl Fn(&Copies, &String) -> bool,
-) -> Option<String> {
-    let (node, count) = load
-        .iter_mut()
-        .filter(|(node, _)| {
-            copies.primary.as_ref() != Some(*node)
-                && !copies.replicas.contains(node)
-                && takes(copies, node)
-        })
-        .min_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(b.0)))?;
-    *count += 1;
-    Some(node.clone())
-}
-
+mod balance;
+mod by_count;
 mod evacuate;
 
 #[cfg(test)]

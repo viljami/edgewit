@@ -35,6 +35,8 @@ pub const FOLLOWER_OF: &str = "index.plugins.replication.follower.leader_index";
 pub const ROUTING_ALLOCATION: &str = "index.routing.allocation.";
 /// Amazon OpenSearch Serverless's retention and timestamp settings (ADR 0012).
 const RETENTION: &str = "index.data.retention";
+/// The most copies of the index one node may hold (ADR 0141).
+const SHARDS_PER_NODE: &str = "index.routing.allocation.total_shards_per_node";
 const TIMESTAMP_FIELD: &str = "index.timestamp_field";
 /// The alias the ISM rollover action rolls over (ADR 0016).
 const ROLLOVER_ALIAS: &str = "index.plugins.index_state_management.rollover_alias";
@@ -87,6 +89,9 @@ pub struct IndexSettings {
     /// (ADR 0057).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub routing_allocation: std::collections::BTreeMap<String, String>,
+    /// [`SHARDS_PER_NODE`], as given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shards_per_node: Option<i32>,
     /// [`FOLLOWER_OF`]: the leader index of a follower index, which only replication writes to (ADR 0087).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follower_of: Option<String>,
@@ -121,6 +126,7 @@ impl Default for IndexSettings {
             delayed_timeout: None,
             read_only_allow_delete: false,
             routing_allocation: std::collections::BTreeMap::new(),
+            shards_per_node: None,
             follower_of: None,
             segment_replication: false,
             limits: Limits::default(),
@@ -262,6 +268,10 @@ impl IndexSettings {
                     auto_expand_bounds(value)?;
                 }
                 self.auto_expand_replicas = value.map(str::to_owned);
+            }
+            (SHARDS_PER_NODE, value) => {
+                let limit = value.map(|value| whole::<i32, i32>(SHARDS_PER_NODE, value, -1));
+                self.shards_per_node = limit.transpose()?;
             }
             (key, value) if allocation_filter(key).is_some() => {
                 let filter = allocation_filter(key).unwrap_or_default().to_owned();

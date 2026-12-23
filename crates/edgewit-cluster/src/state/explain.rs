@@ -8,6 +8,7 @@ use super::{
     awareness::{Placing, Spread},
     disk::{Level, Watermark},
     enable::Copy,
+    load::Load,
 };
 
 /// The version that applies allocation filters (ADR 0057).
@@ -56,6 +57,7 @@ pub struct Deciders<'a> {
     levels: BTreeMap<String, Level>,
     data: usize,
     spread: Spread,
+    load: Load,
     manual: bool,
 }
 
@@ -82,6 +84,7 @@ impl<'a> Deciders<'a> {
             levels,
             data: data.len(),
             spread,
+            load: Load::new(state),
             manual: false,
         }
     }
@@ -128,6 +131,12 @@ impl<'a> Deciders<'a> {
             Ask::Remain => Placing::Stays,
             Ask::Move { from } => Placing::From(from),
         };
+        let adding = !matches!(ask, Ask::Remain);
+        deciders.push(Decider::new(
+            "shards_limit",
+            self.state.over_limit(&self.load, uuid, node, adding),
+            self.state.within_limit(&self.load, uuid, node),
+        ));
         deciders.push(self.awareness(uuid, copies, node, placing));
         deciders
     }
