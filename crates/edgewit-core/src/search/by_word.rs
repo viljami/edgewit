@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::{
     compile::text,
     full_text::{Match, Operator},
-    fuzzy::Fuzzy,
+    fuzzy::{Fuzzy, Letters},
     query::{Bool, Query},
     term_pattern::{Kind, TermPattern},
 };
@@ -84,7 +84,7 @@ fn word(query: &Match, text: String, boost: f32) -> Query {
             fields: vec![(query.field.clone(), 1.0)],
             value: text,
             options,
-            normalize: false,
+            letters: Letters::AsGiven,
             lenient: query.lenient,
             tie_breaker: 0.0,
             boost,

@@ -14,12 +14,12 @@ use tantivy::{
 use super::{
     bm25::f32_of,
     compile::{Compiled, Context, compile},
-    multi_match::Type,
     nested::candidates,
     query::{Bool, Query},
 };
 use crate::error::IndexError;
 use crate::stop::Pace;
+use inline::{lone_clause, pure_disjunction};
 
 /// Compiles a `bool` query.
 ///
@@ -40,6 +40,7 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
         clauses
             .iter()
             .map(|clause| {
+                let clause = lone_clause(clause, true);
                 let parts = pure_disjunction(clause, ctx)?;
                 let whole = match (clause, &parts) {
                     (Query::Bool(_), Some(_)) => None,
@@ -52,12 +53,12 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
     let filter = query
         .filter
         .iter()
-        .map(|clause| compile(clause, unscored))
+        .map(|clause| compile(lone_clause(clause, false), unscored))
         .collect::<Result<Vec<_>, _>>()?;
     let must_not = query
         .must_not
         .iter()
-        .map(|clause| compile(clause, unscored))
+        .map(|clause| compile(lone_clause(clause, false), unscored))
         .collect::<Result<Vec<_>, _>>()?;
     let should_count = query.should.len();
     // Lucene's rewrite works with `minimumNumberShouldMatch`, which is 0 without `minimum_should_match`.
@@ -80,7 +81,7 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
         minimum,
     } = clauses;
     let mut must: Vec<Compiled> = must.into_iter().map(rewrite::Item::into_whole).collect();
-    let should: Vec<Compiled> = should.into_iter().map(rewrite::Item::into_whole).collect();
+    let mut should: Vec<Compiled> = should.into_iter().map(rewrite::Item::into_whole).collect();
     let required = !must.is_empty() || !filter.is_empty();
     let minimum = if query.minimum_should_match.is_some() || required {
         minimum
@@ -92,6 +93,15 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
         let score = if query.must_not.is_empty() { 1.0 } else { 0.0 };
         must.push(Box::new(ConstScoreQuery::new(Box::new(AllQuery), score)));
     }
+    let boosted = query.boost.to_bits() != 1.0_f32.to_bits();
+    if filter.is_empty() && must_not.is_empty() && !boosted && minimum <= 1 {
+        // One clause is left: Lucene replaces the `bool` by it.
+        match (must.len(), should.len()) {
+            (1, 0) if minimum == 0 => return Ok(must.remove(0)),
+            (0, 1) => return Ok(should.remove(0)),
+            _ => {}
+        }
+    }
     Ok(Box::new(SumBool {
         must,
         filter,
@@ -100,54 +110,6 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
         minimum,
         boost: query.boost,
     }))
-}
-
-/// The clauses Lucene's rewrite inlines into a parent's `should` when `query` is a pure disjunction: a `bool` of only
-/// `should` clauses with at most one required and no boost, or a `match` that is one on its text field.
-fn pure_disjunction(query: &Query, ctx: &Context<'_>) -> Result<Option<Vec<Compiled>>, IndexError> {
-    match query {
-        Query::Bool(inner)
-            if inner.must.is_empty()
-                && inner.filter.is_empty()
-                && inner.must_not.is_empty()
-                && !inner.should.is_empty()
-                && inner.boost.to_bits() == 1.0_f32.to_bits()
-                && inner
-                    .minimum_should_match
-                    .as_deref()
-                    .is_none_or(|spec| minimum_should_match(spec, inner.should.len()) <= 1) =>
-        {
-            super::limits::check_clauses(ctx, inner.should.len())?;
-            let mut parts = Vec::new();
-            for clause in &inner.should {
-                match pure_disjunction(clause, ctx)? {
-                    Some(nested) => parts.extend(nested),
-                    None => parts.push(compile(clause, ctx)?),
-                }
-            }
-            Ok(Some(parts))
-        }
-        Query::Match(inner) => match super::by_word::by_word(ctx.mappings, inner) {
-            Some(words) => match pure_disjunction(&words, ctx) {
-                Err(_) if inner.lenient => Ok(None),
-                parts => parts,
-            },
-            None => super::text::disjunction_parts(ctx, inner),
-        },
-        Query::MultiMatch(inner) if inner.kind == Type::CrossFields => {
-            pure_disjunction(&super::cross_fields::rewrite(ctx.mappings, inner), ctx)
-        }
-        Query::MultiMatch(inner) => {
-            if let Some(summed) = super::multi_match::as_bool(ctx, inner) {
-                return pure_disjunction(&Query::Bool(summed), ctx);
-            }
-            match super::multi_match::single_match(ctx, inner) {
-                Some(single) => pure_disjunction(&Query::Match(single), ctx),
-                None => Ok(None),
-            }
-        }
-        _ => Ok(None),
-    }
 }
 
 /// How many `should` clauses of `count` must match: a whole number, or a percentage, negative counting down from all.
@@ -484,6 +446,7 @@ impl SumBoolWeight {
     }
 }
 
+mod inline;
 mod rewrite;
 #[cfg(test)]
 mod tests;

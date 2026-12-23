@@ -16,7 +16,13 @@ use super::{
     query::{Query, boost, unsupported},
     text::{doc_freq, stats_of},
 };
-use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
+use crate::{
+    analysis::Analyzer,
+    error::IndexError,
+    fields,
+    json_tree::Node,
+    mapping::{FieldType, TextField},
+};
 
 mod automaton;
 mod keyword;
@@ -35,12 +41,33 @@ pub struct Fuzzy {
     pub fields: Vec<(String, f32)>,
     pub value: String,
     pub options: Options,
-    /// From `query_string`: the term is normalized by the analyzer of a `text` field, and
-    /// fields of other types are skipped when `lenient`.
-    pub normalize: bool,
+    /// How the term is written for a `text` field.
+    pub letters: Letters,
+    /// Fields that cannot be searched for the term are skipped.
     pub lenient: bool,
     pub tie_breaker: f32,
     pub boost: f32,
+}
+
+/// The letters a fuzzy term is written in, to be compared with the tokens of a `text` field.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Letters {
+    /// As the request has it.
+    AsGiven,
+    /// Those of the field's analyzer: a term of `query_string`.
+    Field,
+    /// Those of the analyzer that a `query_string` names.
+    Of(Analyzer),
+}
+
+impl Letters {
+    pub(super) fn write(self, term: &str, field: &TextField) -> String {
+        match self {
+            Self::AsGiven => term.to_owned(),
+            Self::Field => field.search_analyzer().normalize(term),
+            Self::Of(analyzer) => analyzer.normalize(term),
+        }
+    }
 }
 
 /// Parses `{"fuzzy": {"field": "value"}}` and its long form.
@@ -55,7 +82,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         fields: vec![(field.name.clone(), 1.0)],
         value: String::new(),
         options: Options::default(),
-        normalize: false,
+        letters: Letters::AsGiven,
         lenient: false,
         tie_breaker: 0.0,
         boost: 1.0,
@@ -136,9 +163,7 @@ fn targets<'q>(
             // Lucene scans the doc values of a field without an index, and scores every match the same.
             size: size.filter(|_| ctx.mappings.is_indexed(path)),
             value: match fields::lookup(ctx.mappings, path) {
-                Some(FieldType::Text(text)) if query.normalize => {
-                    text.search_analyzer().normalize(&query.value)
-                }
+                Some(FieldType::Text(text)) => query.letters.write(&query.value, text),
                 _ => query.value.clone(),
             },
             boost: query.boost * weight,

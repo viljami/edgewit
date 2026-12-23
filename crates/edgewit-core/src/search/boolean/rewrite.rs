@@ -135,10 +135,6 @@ impl Clauses {
                 && inner.minimum == 0
                 && inner.boost.to_bits() == 1.0_f32.to_bits()
                 && !inner.must.is_empty()
-                && inner
-                    .must
-                    .iter()
-                    .all(|query| query.downcast_ref::<TextQuery>().is_some())
             {
                 must.extend(
                     inner
@@ -159,8 +155,8 @@ impl Clauses {
         any
     }
 
-    /// As [`Clauses::inline_conjunctions`] for `filter` clauses, whose boosts do not count, and whose inner `must`
-    /// clauses become `filter` clauses.
+    /// As [`Clauses::inline_conjunctions`] for `filter` clauses, whose boosts do not count, whose inner `must`
+    /// clauses become `filter` clauses, and whose `should` clauses only score.
     fn inline_filter_conjunctions(&mut self) -> bool {
         let mut any = false;
         let mut filter = Vec::new();
@@ -169,13 +165,8 @@ impl Clauses {
                 filter.extend(terms);
                 any = true;
             } else if let Some(inner) = query.downcast_ref::<SumBool>()
-                && inner.should.is_empty()
                 && inner.minimum == 0
-                && !inner.must.is_empty()
-                && inner
-                    .must
-                    .iter()
-                    .all(|query| query.downcast_ref::<TextQuery>().is_some())
+                && !(inner.must.is_empty() && inner.filter.is_empty())
             {
                 filter.extend(
                     inner

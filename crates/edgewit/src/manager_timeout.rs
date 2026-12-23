@@ -2,14 +2,15 @@
 //! the elected cluster manager can carry out waits for one (ADR 0111).
 //!
 //! The layer takes the parameter off the request, so it means the same on every such route, and a coordinating node
-//! finds the wait in the request's extensions. A single node is its own manager and has nothing to wait for.
+//! finds the wait in the request's extensions. A single node is its own manager and has nothing to wait for. Neither has
+//! a read of the cluster state, which any node answers from its own copy: there the parameter is only checked.
 
 use std::time::Duration;
 
 use axum::{
     Router,
     extract::{Query, Request},
-    http::Uri,
+    http::{Method, Uri},
     middleware::{self, Next},
     response::{IntoResponse, Response},
 };
@@ -41,8 +42,9 @@ pub fn layer<S: Clone + Send + Sync + 'static>(router: Router<S>) -> Router<S> {
 }
 
 async fn take(mut request: Request, next: Next) -> Response {
-    let kind = classify(request.method(), request.uri().path());
-    if matches!(kind, Kind::Metadata | Kind::Manager) {
+    let path = request.uri().path();
+    let kind = classify(request.method(), path);
+    if matches!(kind, Kind::Metadata | Kind::Manager) || reads_state(request.method(), path) {
         match timeout_of(request.uri()) {
             Ok(Some(timeout)) => {
                 if common(request.uri())
@@ -57,6 +59,51 @@ async fn take(mut request: Request, next: Next) -> Response {
         }
     }
     next.run(request).await
+}
+
+/// Whether the request reads the cluster state in OpenSearch, which asks the cluster manager for it.
+fn reads_state(method: &Method, path: &str) -> bool {
+    if !matches!(*method, Method::GET | Method::HEAD) {
+        return false;
+    }
+    let segments: Vec<&str> = path.trim_matches('/').split('/').collect();
+    match segments.as_slice() {
+        ["_cluster", "health" | "settings" | "state", ..]
+        | ["_ingest", "pipeline", ..]
+        | [
+            "_mapping"
+            | "_mappings"
+            | "_settings"
+            | "_alias"
+            | "_aliases"
+            | "_index_template"
+            | "_component_template"
+            | "_template"
+            | "_snapshot",
+            ..,
+        ] => true,
+        ["_cat", table, ..] => matches!(
+            *table,
+            "allocation"
+                | "cluster_manager"
+                | "indices"
+                | "master"
+                | "nodeattrs"
+                | "nodes"
+                | "plugins"
+                | "repositories"
+                | "segments"
+                | "shards"
+                | "snapshots"
+                | "templates"
+                | "thread_pool"
+        ),
+        [name] => !name.is_empty() && !name.starts_with('_'),
+        [name, "_mapping" | "_mappings"] | [name, "_settings" | "_alias" | "_aliases", ..] => {
+            !name.starts_with('_')
+        }
+        _ => false,
+    }
 }
 
 /// The wait `uri` asks for. `-1` does not wait at all, as in OpenSearch.
