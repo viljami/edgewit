@@ -5,13 +5,17 @@
 
 mod common;
 
+use std::sync::Arc;
+
 use axum::http::Method;
+use axum_test::TestServer;
 use common::{AppServer, server};
+use edgewit_core::{catalog::Catalog, engine::Engine};
 use rstest::rstest;
 use serde_json::{Value, json};
 
 /// Sends the request and answers its status and its error's reason; an empty one without an error.
-async fn send(server: &AppServer, method: &str, path: &str, body: &Value) -> (u16, String) {
+async fn send(server: &TestServer, method: &str, path: &str, body: &Value) -> (u16, String) {
     let method = Method::from_bytes(method.as_bytes()).unwrap();
     let mut request = server.method(method, path);
     if !body.is_null() {
@@ -24,7 +28,7 @@ async fn send(server: &AppServer, method: &str, path: &str, body: &Value) -> (u1
 }
 
 /// `server` with `logs`, its alias `al` and document `1`, and `other`; `logs` has the block.
-async fn block(server: &AppServer) {
+async fn block(server: &TestServer) {
     let logs = json!({
         "mappings": {"properties": {"n": {"type": "integer"}}},
         "aliases": {"al": {}},
@@ -147,4 +151,50 @@ async fn the_block_api_adds_the_block(server: AppServer) {
     let lift = json!({"index.blocks.metadata": null});
     assert_eq!(send(&server, "PUT", "/logs/_settings", &lift).await.0, 200);
     assert_eq!(send(&server, "GET", "/logs", &Value::Null).await.0, 200);
+}
+
+/// A restored index has its documents and the blocks it had, or those the request gives it.
+#[tokio::test]
+async fn a_restore_brings_the_documents_and_the_blocks_back() {
+    let (data, repo) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let catalog = Arc::new(Catalog::open(data.path()).unwrap());
+    let engine = Engine::new(catalog, data.path(), 15 << 20);
+    engine.recover().unwrap();
+    engine.repositories().allow(vec![repo.path().to_owned()]);
+    let server = TestServer::new(edgewit::app(Arc::new(engine)));
+    let created = json!({"settings": {"index.blocks.write": null}});
+    let repository = json!({"type": "fs", "settings": {"location": "nightly"}});
+    let restored = json!({
+        "rename_pattern": "logs",
+        "rename_replacement": "copy",
+        "index_settings": {"index.blocks.metadata": true},
+    });
+    let wait = "wait_for_completion=true";
+    for (method, path, body) in [
+        ("PUT", "/logs", created),
+        ("PUT", "/logs/_doc/1?refresh=true", json!({"n": 1})),
+        ("PUT", "/logs/_block/write", Value::Null),
+        ("PUT", "/_snapshot/nightly", repository),
+        ("PUT", &format!("/_snapshot/nightly/s?{wait}"), Value::Null),
+        (
+            "POST",
+            &format!("/_snapshot/nightly/s/_restore?{wait}"),
+            restored,
+        ),
+    ] {
+        let (status, reason) = send(&server, method, path, &body).await;
+        assert!(status < 300, "{path}: {status} {reason}");
+    }
+    let count: Value = server.get("/copy/_count").await.json();
+    assert_eq!(count["count"], 1, "{count}");
+    let (_, write) = send(&server, "PUT", "/copy/_doc/2", &json!({"n": 2})).await;
+    let (_, read) = send(&server, "GET", "/copy", &Value::Null).await;
+    assert_eq!(
+        write,
+        "index [copy] blocked by: [FORBIDDEN/8/index write (api)];"
+    );
+    assert_eq!(
+        read,
+        "index [copy] blocked by: [FORBIDDEN/9/index metadata (api)];"
+    );
 }

@@ -48,6 +48,10 @@ impl Peers for Oldest {
         unreachable!()
     }
 
+    fn put_settings(&self, _: &str, _: Vec<u8>) -> Result<(), IndexError> {
+        unreachable!()
+    }
+
     fn put_files(&self, _: &[(String, String)]) -> Result<(), String> {
         unreachable!()
     }
