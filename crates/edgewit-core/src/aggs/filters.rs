@@ -1,20 +1,13 @@
 //! The `filters` aggregation (M11): one bucket per named query, and an optional bucket for the documents none of
-//! them match. Like `top_hits`, the aggregation engine never sees it ([`super::top_hits::strip`]): once the
-//! buckets above it are known, each of its buckets runs as a search of the bucket's documents, the bucket's
-//! query added, with its sub-aggregations.
+//! them match. [`super::filter`] collects them.
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/filters/>
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
-use super::request::Agg;
 use crate::{
     error::IndexError,
     json_tree::{Kind, Node},
-    search::{
-        self, Target,
-        query::{self, Bool, Query},
-        request::SearchRequest,
-    },
+    search::query::{self, Bool, Query},
 };
 
 /// OpenSearch's key for the other bucket when `other_bucket_key` is not set.
@@ -86,72 +79,46 @@ pub fn parse(name: &str, node: &Node) -> Result<super::request::AggKind, IndexEr
     }))
 }
 
-/// The rendered aggregation: each bucket counted and aggregated by a search of `targets` with `base`'s query, the
-/// `conditions` of the buckets above, and the bucket's own query.
-///
-/// # Errors
-///
-/// Those of the searches.
-pub fn run(
-    targets: &[Target],
-    base: &SearchRequest,
-    conditions: &[Query],
-    agg: &Agg,
-    filters: &Filters,
-) -> Result<Value, IndexError> {
-    let mut buckets: Vec<(String, Value)> = Vec::new();
-    for (key, query) in &filters.filters {
-        buckets.push((
-            key.clone(),
-            bucket(targets, base, conditions, query.clone(), agg)?,
-        ));
+impl Filters {
+    /// The keys of the buckets, in order.
+    pub fn keys(&self) -> impl Iterator<Item = &str> {
+        let named = self.filters.iter().map(|(key, _)| key.as_str());
+        named.chain(self.other.as_deref())
     }
-    if let Some(key) = &filters.other {
-        let none = Query::Bool(Bool {
-            must_not: filters
-                .filters
-                .iter()
-                .map(|(_, query)| query.clone())
-                .collect(),
-            boost: 1.0,
-            ..Bool::default()
-        });
-        buckets.push((key.clone(), bucket(targets, base, conditions, none, agg)?));
-    }
-    let shown = if filters.keyed {
-        Value::Object(buckets.into_iter().collect())
-    } else {
-        Value::Array(buckets.into_iter().map(|(_, bucket)| bucket).collect())
-    };
-    let mut out = Map::new();
-    out.insert("buckets".to_owned(), shown);
-    Ok(Value::Object(out))
-}
 
-fn bucket(
-    targets: &[Target],
-    base: &SearchRequest,
-    conditions: &[Query],
-    query: Query,
-    agg: &Agg,
-) -> Result<Value, IndexError> {
-    let mut inner = conditions.to_vec();
-    inner.push(query);
-    let request = SearchRequest {
-        query: super::top_hits::scoped(base, &inner),
-        filters: base.filters.clone(),
-        narrow: base.narrow.of_bucket(),
-        size: 0,
-        track_total_hits: Some(u64::MAX),
-        aggs: (!agg.subs.is_empty()).then(|| agg.subs.clone()),
-        ..SearchRequest::default()
-    };
-    let result = search::search(targets, &request)?;
-    let (count, _) = result.total.unwrap_or_default();
-    let mut out = Map::new();
-    out.insert("doc_count".to_owned(), Value::from(count));
-    out.extend(result.aggregations.unwrap_or_default());
-    Ok(Value::Object(out))
+    /// The place of the bucket `key` names.
+    #[must_use]
+    pub fn place(&self, key: &str) -> Option<usize> {
+        self.keys().position(|known| known == key)
+    }
+
+    /// The query of the documents in the bucket at `place`.
+    #[must_use]
+    pub fn query(&self, place: usize) -> Query {
+        match self.filters.get(place) {
+            Some((_, query)) => query.clone(),
+            None => Query::Bool(Bool {
+                must_not: self
+                    .filters
+                    .iter()
+                    .map(|(_, query)| query.clone())
+                    .collect(),
+                boost: 1.0,
+                ..Bool::default()
+            }),
+        }
+    }
+
+    /// The aggregation as the response shows it, `buckets` being the buckets in order.
+    #[must_use]
+    pub fn shown(&self, buckets: impl Iterator<Item = Value>) -> Value {
+        if self.keyed {
+            let keys = self.keys().map(str::to_owned);
+            json!({"buckets": keys.zip(buckets).collect::<Map<_, _>>()})
+        } else {
+            json!({"buckets": buckets.collect::<Vec<_>>()})
+        }
+    }
 }
 
 #[cfg(test)]

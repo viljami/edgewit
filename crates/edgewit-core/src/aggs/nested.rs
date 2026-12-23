@@ -73,14 +73,14 @@ pub fn parse(kind: &str, name: &str, node: &Node) -> Result<Option<AggKind>, Ind
 pub fn check_subs(kind: &AggKind, subs: &[Agg]) -> Result<(), IndexError> {
     if is_nested(kind) && top_hits::has_deferred(subs) {
         return Err(IndexError::illegal_argument(format!(
-            "[top_hits] and [filters] under [{}] are not supported by Edgewit",
+            "[top_hits] under [{}] is not supported by Edgewit",
             kind.name()
         )));
     }
     Ok(())
 }
 
-/// Whether the aggregation has one bucket, of other documents than those it gets.
+/// Whether the documents of the bucket are others than those the aggregation gets.
 #[must_use]
 pub fn is_nested(kind: &AggKind) -> bool {
     matches!(kind, AggKind::Nested(_) | AggKind::ReverseNested(_))
@@ -145,16 +145,26 @@ pub fn target<'a>(
     Ok((Some(path.clone()), path))
 }
 
-/// What `path` names in the one bucket of a `nested` or `reverse_nested` of `aggs`: `name` or `name>_count` for its
-/// documents, or `name>` and a path inside it. `None` for a path of another aggregation.
+/// What `path` names in a bucket of an aggregation of `aggs` that has one ([`AggKind::is_single`]), or in the bucket of
+/// a `filters` that `name['key']` names: `name`, `name.doc_count` or `name>_count` for its documents, or `name>` and a
+/// path inside it. `None` for a path of another aggregation.
 #[must_use]
 pub fn value(aggs: &[Agg], states: &[State], path: &str) -> Option<f64> {
-    let (name, rest) = path.split_once('>').unwrap_or((path, "_count"));
+    let (step, rest) = path.split_once('>').unwrap_or((path, "_count"));
+    let (name, key) = match step.split_once("['") {
+        Some((name, key)) => (name, Some(key.strip_suffix("']")?)),
+        None => (step.strip_suffix(".doc_count").unwrap_or(step), None),
+    };
     let place = aggs.iter().position(|agg| agg.name == name)?;
     let State::Ranges(buckets) = &states[place] else {
         return None;
     };
-    let bucket = buckets.first().filter(|_| is_nested(&aggs[place].kind))?;
+    let at = match (&aggs[place].kind, key) {
+        (AggKind::Filters(filters), Some(key)) => filters.place(key)?,
+        (kind, None) if kind.is_single() => 0,
+        _ => return None,
+    };
+    let bucket = buckets.get(at)?;
     Some(if rest == "_count" {
         to_f64(i64::try_from(bucket.count).unwrap_or(i64::MAX))
     } else {

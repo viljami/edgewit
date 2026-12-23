@@ -2,16 +2,19 @@
 //! and OpenSearch's shard-time errors (a field type an aggregation cannot use, a bad order path, a missing
 //! interval or range list).
 
+use std::sync::Arc;
+
 use serde_json::Value;
 use tantivy::DocId;
 
 use super::{
-    request::{Agg, AggKind, Order},
+    include::Accept,
+    request::{Agg, AggKind},
     values::{Typed, Val},
 };
 use crate::{
     date_format::{self, Fill},
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     fields,
     mapping::{FieldType, Mappings},
     search::column::Columns,
@@ -32,6 +35,8 @@ pub struct Plan {
     /// The path of the objects a `nested` or `reverse_nested` leads to, empty for the documents; none when the shard has
     /// no such field.
     pub target: Option<String>,
+    /// Which values get a bucket, when only some do (`include`, `exclude`).
+    pub accept: Option<Arc<Accept>>,
     pub subs: Vec<Plan>,
 }
 
@@ -43,6 +48,9 @@ impl Plan {
             && let Some(missing) = &self.missing
         {
             values.push(missing.clone());
+        }
+        if let Some(accept) = &self.accept {
+            values.retain(|value| accept.takes(&value.key()));
         }
     }
 }
@@ -65,25 +73,7 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
     let path = agg.source.field.clone().unwrap_or_default();
     let field = fields::with_doc_values(mappings, &path)?;
     let typed = Typed::of(field, agg.source.format.as_deref());
-    let numeric = !matches!(
-        agg.kind,
-        AggKind::Cardinality { .. }
-            | AggKind::Terms { .. }
-            | AggKind::Metric(super::request::Metric::ValueCount)
-    );
-    let counted = matches!(
-        agg.kind,
-        AggKind::Metric(super::request::Metric::ValueCount)
-    );
-    if numeric && matches!(typed, Typed::Keyword | Typed::Ip)
-        || typed == Typed::GeoPoint && !counted
-    {
-        let kind = field.map_or("keyword", FieldType::name);
-        return Err(IndexError::illegal_argument(format!(
-            "Field [{path}] of type [{kind}] is not supported for aggregation [{}]",
-            agg.kind.name()
-        )));
-    }
+    check_type(agg, &path, field, &typed)?;
     let date_format = match field {
         Some(field @ FieldType::Date(_)) => Some(fields::date_format(field).to_owned()),
         _ => None,
@@ -91,6 +81,7 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
     let number = |value: &Value| bound(value, date_format.as_deref());
     let mut ranges = Vec::new();
     let mut bounds = None;
+    let mut accept = None;
     match &agg.kind {
         AggKind::Histogram { interval, .. } if *interval <= 0.0 => {
             return Err(IndexError::illegal_argument(format!(
@@ -126,7 +117,11 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
                 ));
             }
         }
-        AggKind::Terms { order, .. } => check_order(agg, order)?,
+        AggKind::Terms { order, options, .. } => {
+            order::check(agg, order)?;
+            let picks = options.picks.as_ref();
+            accept = picks.map(|picks| picks.on(&agg.name, &typed)).transpose()?;
+        }
         _ => {}
     }
     if let AggKind::Histogram {
@@ -159,8 +154,39 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         ranges,
         bounds,
         target,
+        accept: accept.map(Arc::new),
         subs: resolve_in(&agg.subs, mappings, scope)?,
     })
+}
+
+/// Refuses a field whose type the aggregation cannot use.
+fn check_type(
+    agg: &Agg,
+    path: &str,
+    field: Option<&FieldType>,
+    typed: &Typed,
+) -> Result<(), IndexError> {
+    let numeric = !matches!(
+        agg.kind,
+        AggKind::Cardinality { .. }
+            | AggKind::Terms { .. }
+            | AggKind::Missing
+            | AggKind::Metric(super::request::Metric::ValueCount)
+    );
+    let counted = matches!(
+        agg.kind,
+        AggKind::Missing | AggKind::Metric(super::request::Metric::ValueCount)
+    );
+    if numeric && matches!(typed, Typed::Keyword | Typed::Ip)
+        || *typed == Typed::GeoPoint && !counted
+    {
+        let kind = field.map_or("keyword", FieldType::name);
+        return Err(IndexError::illegal_argument(format!(
+            "Field [{path}] of type [{kind}] is not supported for aggregation [{}]",
+            agg.kind.name()
+        )));
+    }
+    Ok(())
 }
 
 /// A `date_range` bound: epoch milliseconds as a number, or a date in `format` with date math (`now-1d/d`,
@@ -195,21 +221,4 @@ fn bound(value: &Value, date_format: Option<&str>) -> Option<f64> {
     }
 }
 
-/// OpenSearch's error for an order on an aggregation that does not exist.
-fn check_order(agg: &Agg, order: &[Order]) -> Result<(), IndexError> {
-    for entry in order {
-        if let Order::Metric { path, .. } = entry {
-            let name = path.split(['.', '>', '[']).next().unwrap_or_default();
-            if !agg.subs.iter().any(|sub| sub.name == name) {
-                return Err(IndexError::of(
-                    ErrorKind::AggregationExecutionException,
-                    format!(
-                        "Invalid aggregation order path [{path}]. The provided aggregation [{name}] either does not \
-                         exist, or is a pipeline aggregation and cannot be used to sort the buckets."
-                    ),
-                ));
-            }
-        }
-    }
-    Ok(())
-}
+mod order;

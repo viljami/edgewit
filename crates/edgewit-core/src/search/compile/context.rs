@@ -26,7 +26,7 @@ pub struct Context<'a> {
 
 impl Context<'_> {
     /// For a query nobody reads the scores of.
-    pub(in crate::search) fn unscored(&self) -> Context<'_> {
+    pub(crate) fn unscored(&self) -> Context<'_> {
         Context {
             nesting: self.nesting.unscored(),
             ..*self

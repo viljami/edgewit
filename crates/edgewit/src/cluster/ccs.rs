@@ -185,7 +185,7 @@ pub async fn search(
     let split = split(&request.index, &aliases);
     if edgewit_core::search::partial::needs_one_node(&parsed) {
         return Err(OpenSearchError::illegal_argument(
-            "collapse, top_hits and filters are not supported in a search across clusters (ADR 0086)",
+            "collapse and top_hits are not supported in a search across clusters (ADR 0086)",
         )
         .into());
     }

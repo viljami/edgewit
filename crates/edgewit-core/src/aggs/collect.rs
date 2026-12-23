@@ -3,7 +3,10 @@
 //! first. A search over millions of documents keeps one block in memory instead of four bytes per match, and the
 //! states see the same documents in the same blocks and order as before, so sums and digests come out the same.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::{
+    ops::Range,
+    sync::{Arc, Mutex, PoisonError},
+};
 
 use tantivy::{
     COLLECT_BLOCK_BUFFER_LEN, DocId, DocSet, Score, SegmentOrdinal, SegmentReader,
@@ -14,10 +17,11 @@ use tantivy::{
 use super::{
     Agg,
     block::{self, BLOCK},
-    nested,
+    filter, nested,
     objects::{self, Level, Source},
     plan::Plan,
     reader::Reader,
+    request::AggKind,
     state::State,
 };
 use crate::{
@@ -37,7 +41,13 @@ pub struct Aggregating {
     every: bool,
     /// The shard, when an aggregation reads objects of it.
     source: Option<Arc<Source>>,
+    /// The queries of each aggregation and of those inside it.
+    weights: Arc<Weights>,
+    /// The aggregations that take part: those of the search's matches, or the `global` ones, which come last.
+    part: Range<usize>,
 }
+
+type Weights = Vec<Vec<Box<dyn Weight>>>;
 
 impl Aggregating {
     #[must_use]
@@ -49,14 +59,33 @@ impl Aggregating {
             charge: Arc::clone(charge),
             every: false,
             source: None,
+            weights: Arc::default(),
+            part: 0..globals_at(aggs),
         }
     }
 
-    /// For aggregations that may read the objects of the shard of `ctx`, an index of `meta`.
-    #[must_use]
-    pub fn on(mut self, meta: &IndexMeta, ctx: &Context<'_>) -> Self {
+    /// For aggregations that may have queries or read the objects of the shard of `ctx`, an index of `meta`.
+    ///
+    /// # Errors
+    ///
+    /// Those of the queries.
+    pub fn on(mut self, meta: &IndexMeta, ctx: &Context<'_>) -> Result<Self, IndexError> {
         self.source = nested::is_in(&self.aggs).then(|| Arc::new(Source::new(meta, ctx)));
-        self
+        let weights = self.aggs.iter();
+        let weights = weights.map(|agg| filter::compile(std::slice::from_ref(agg), ctx));
+        self.weights = Arc::new(weights.collect::<Result<_, _>>()?);
+        Ok(self)
+    }
+
+    /// The `global` aggregations, which collect every document in a search of their own; `None` without any.
+    #[must_use]
+    pub fn globals(&self) -> Option<Self> {
+        let part = globals_at(&self.aggs)..self.aggs.len();
+        (!part.is_empty()).then(|| Self {
+            part,
+            every: false,
+            ..self.clone()
+        })
     }
 
     /// For a query that matches every document: each segment's documents are then taken a block at a time by
@@ -80,12 +109,20 @@ impl Aggregating {
     }
 }
 
+/// Where the `global` aggregations of `aggs` start (`top_hits::strip`).
+fn globals_at(aggs: &[Agg]) -> usize {
+    let is_global = |agg: &Agg| matches!(agg.kind, AggKind::Global);
+    aggs.iter().position(is_global).unwrap_or(aggs.len())
+}
+
 /// One segment's aggregation: its column readers and the block of matches not yet added.
 pub struct SegmentAggregating {
     aggs: Arc<[Agg]>,
     plans: Arc<[Plan]>,
     states: Shared,
     charge: Arc<Charge>,
+    part: Range<usize>,
+    /// Those of `part`.
     readers: Vec<Reader>,
     /// The segment, and its shard, for the aggregations that read objects.
     objects: Option<(Arc<Source>, Arc<Level>)>,
@@ -137,23 +174,21 @@ impl SegmentAggregating {
             return;
         }
         let mut shared = self.states.lock().unwrap_or_else(PoisonError::into_inner);
+        let (aggs, plans) = (
+            &self.aggs[self.part.clone()],
+            &self.plans[self.part.clone()],
+        );
         if let Ok(states) = &mut *shared {
+            filter::mark(aggs, &mut self.readers, &self.docs);
             let read = self.objects.as_ref().map_or(Ok(()), |(source, level)| {
-                objects::prepare(
-                    &self.aggs,
-                    &self.plans,
-                    &mut self.readers,
-                    source,
-                    level,
-                    &self.docs,
-                )
+                objects::prepare(aggs, plans, &mut self.readers, source, level, &self.docs)
             });
             if read.is_ok() {
                 block::collect(
-                    &self.aggs,
-                    &self.plans,
+                    aggs,
+                    plans,
                     &mut self.readers,
-                    states,
+                    &mut states[self.part.clone()],
                     &self.docs,
                 );
             }
@@ -177,12 +212,20 @@ impl Collector for Aggregating {
         segment: SegmentOrdinal,
         reader: &SegmentReader,
     ) -> tantivy::Result<SegmentAggregating> {
+        let (aggs, plans) = (
+            &self.aggs[self.part.clone()],
+            &self.plans[self.part.clone()],
+        );
+        let mut readers = Reader::open(aggs, plans, reader, segment, true)?;
+        let weights = self.weights.iter().skip(self.part.start).take(aggs.len());
+        filter::open(aggs, &mut readers, &mut weights.flatten(), reader)?;
         Ok(SegmentAggregating {
             aggs: Arc::clone(&self.aggs),
             plans: Arc::clone(&self.plans),
             states: Arc::clone(&self.states),
             charge: Arc::clone(&self.charge),
-            readers: Reader::open(&self.aggs, &self.plans, reader, segment, true)?,
+            part: self.part.clone(),
+            readers,
             objects: self
                 .source
                 .as_ref()

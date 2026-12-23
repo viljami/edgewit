@@ -35,9 +35,13 @@ pub fn body(name: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
         return Ok((kind, source));
     }
     let kind = match name {
+        "missing" => {
+            only(name, &rest, &[])?;
+            AggKind::Missing
+        }
         "percentiles" => percentiles(&rest)?,
         "cardinality" => cardinality(&rest)?,
-        "terms" => terms(&rest)?,
+        "terms" => super::terms::parse(&rest)?,
         "histogram" => histogram(&rest)?,
         "date_histogram" => date_histogram(&rest)?,
         "range" => range("range", &rest)?,
@@ -137,7 +141,7 @@ pub(super) fn whole(agg: &str, field: &Field, min: u64) -> Result<u64, IndexErro
         .ok_or_else(|| invalid(agg, field))
 }
 
-fn flag(agg: &str, field: &Field) -> Result<bool, IndexError> {
+pub(super) fn flag(agg: &str, field: &Field) -> Result<bool, IndexError> {
     match &field.value.kind {
         Kind::Bool(value) => Ok(*value),
         Kind::String(text) if text == "true" || text == "false" => Ok(text == "true"),
@@ -191,26 +195,6 @@ fn percentiles(fields: &[&Field]) -> Result<AggKind, IndexError> {
         }
     }
     Ok(AggKind::Percentiles { percents, keyed })
-}
-
-fn terms(fields: &[&Field]) -> Result<AggKind, IndexError> {
-    let mut size = 10;
-    let mut min_doc_count = 1;
-    let mut order = vec![Order::Count { ascending: false }];
-    for field in fields {
-        match field.name.as_str() {
-            "size" => size = usize::try_from(whole("terms", field, 1)?).unwrap_or(usize::MAX),
-            "min_doc_count" => min_doc_count = whole("terms", field, 0)?,
-            "order" => order = orders(field)?,
-            "shard_size" => {}
-            _ => return Err(unknown("terms", field)),
-        }
-    }
-    Ok(AggKind::Terms {
-        size,
-        min_doc_count,
-        order,
-    })
 }
 
 /// The `order` of a `terms` or `multi_terms`: one entry, or an array of them.
