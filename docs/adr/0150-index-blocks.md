@@ -25,7 +25,7 @@ and had no `PUT /{index}/_block/{block}`. `_shrink`, `_split`, `_clone` and ISM'
   `rollover` of a `read_only` index fails with the block's error and is tried again.
 - **A restored index gets its blocks last.** A restore writes documents as a client does, so it creates the index without
   the blocks and turns them on once every document is in. Moving a single node's indices into a cluster does the same.
-- **Every node must run 7.8.** An older primary does not know the setting and would go on writing, so turning a block on
+- **Every node must run 7.9.** An older primary does not know the setting and would go on writing, so turning a block on
   is refused until the last node is upgraded. Lifting one always works.
 
 ## Consequences
