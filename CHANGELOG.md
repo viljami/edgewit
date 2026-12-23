@@ -8,10 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [8.4.0](https://github.com/viljami/edgewit/compare/v8.3.0...v8.4.0) - 2026-12-23
+## [9.0.0](https://github.com/viljami/edgewit/compare/v8.3.0...v9.0.0) - 2026-12-23
 
 ### Added
 
+- split_document makes many documents of one while ingesting
+- [**breaking**] sign in with JSON Web Tokens, configured in OpenSearch's config.yml
 - field aliases
 - all 83 built-in date formats and date_nanos
 - half_float, scaled_float and unsigned_long
