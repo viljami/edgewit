@@ -137,6 +137,28 @@ async fn a_search_refuses_what_opensearch_refuses(#[case] body: &str, #[case] ca
     );
 }
 
+/// A box needs an inside; one whose left side is east of its right one goes around the antimeridian.
+#[rstest]
+#[case::flat(json!({"top": 2, "bottom": 2, "left": 1, "right": 3}), "top cannot be the same as bottom: 2.0 == 2.0")]
+#[case::thin(json!({"top_left": [2, 3.5], "bottom_right": [2, 1]}), "left cannot be the same as right: 2.0 == 2.0")]
+#[case::a_point(json!({"top_left": [2, 2], "bottom_right": [2, 2]}), "top cannot be the same as bottom: 2.0 == 2.0")]
+#[case::upside_down(json!({"top_left": [1, 1], "bottom_right": [3, 2.5]}), "top is below bottom corner: 1.0 vs. 2.5")]
+#[tokio::test]
+async fn a_box_without_an_inside_is_refused(#[case] sides: Value, #[case] reason: &str) {
+    let name = cities().await;
+    let body = json!({"query": {"geo_bounding_box": {"loc": sides}}}).to_string();
+
+    let answer = refused("POST", &format!("/{name}/_search"), Some(&body)).await;
+
+    delete_index_quietly(&name).await;
+    let expected = (
+        400,
+        "illegal_argument_exception".to_owned(),
+        reason.to_owned(),
+    );
+    assert_eq!(answer, expected);
+}
+
 #[tokio::test]
 async fn an_unknown_parameter_is_refused() {
     let name = cities().await;
