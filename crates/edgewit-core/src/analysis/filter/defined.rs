@@ -53,9 +53,11 @@ impl Defined {
         differences: &Differences,
     ) -> Result<Option<Self>, Refusal> {
         Ok(Some(match kind {
-            "synonym" | "synonym_graph" => {
-                Self::Synonyms(Unread::define(params, kind == "synonym_graph")?)
-            }
+            "synonym" | "synonym_graph" => Self::Synonyms(Unread::define(
+                params,
+                kind == "synonym_graph",
+                differences.synonyms(),
+            )?),
             "multiplexer" => Self::Multiplexer {
                 filters: params.list("filters").unwrap_or_default(),
                 original: params.flag("preserve_original", true)?,

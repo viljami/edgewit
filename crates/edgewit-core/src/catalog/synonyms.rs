@@ -193,7 +193,7 @@ fn read(
     if let Some(same) = shared.iter().find(|shared| shared.fits(meta)) {
         return meta.mappings.bind(&same.analyzers);
     }
-    meta.rebuild_analyzers()?;
+    meta.read_synonyms()?;
     shared.push(Shared::of(meta));
     Ok(())
 }
