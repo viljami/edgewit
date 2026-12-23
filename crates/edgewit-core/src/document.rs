@@ -83,6 +83,7 @@ pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Resu
         nested: Cell::new(0),
     };
     walk.object(&rules.mappings.properties, "", Level::default(), document)?;
+    fields::check_contexts(rules.mappings, document)?;
     match rules.data_stream {
         Some(backing) => check_timestamp(&backing.timestamp_field, rules.mappings, document),
         None => Ok(()),
