@@ -145,9 +145,9 @@ fn blocks_need_every_node(#[case] version: (u64, u64), #[case] refused: bool) {
 
 /// An older node could not read a policy with an action it does not know, and with it none of the others.
 #[rstest]
-#[case::a_new_action((7, 9), "close", Some("the ISM action [close] needs every node of the cluster to run Edgewit 7.10 or later"))]
-#[case::an_old_action((7, 9), "delete", None)]
-#[case::new_nodes_only((7, 10), "close", None)]
+#[case::a_new_action((7, 10), "close", Some("the ISM action [close] needs every node of the cluster to run Edgewit 7.11 or later"))]
+#[case::an_old_action((7, 10), "delete", None)]
+#[case::new_nodes_only((7, 11), "close", None)]
 fn new_ism_actions_need_every_node(
     #[case] version: (u64, u64),
     #[case] action: &str,
