@@ -100,3 +100,27 @@ fn a_document_is_not_endless() {
     assert!(read(&many(40_000)).is_ok());
     assert!(read(&many(60_000)).is_err());
 }
+
+/// Anyone may send a document, and what comes next takes stack and time for these.
+#[rstest]
+#[case::deep(&"<a>".repeat(DEEPEST), &"</a>".repeat(DEEPEST), true)]
+#[case::too_deep(&"<a>".repeat(DEEPEST + 1), &"</a>".repeat(DEEPEST + 1), false)]
+#[case::far_too_deep(&"<a>".repeat(30_000), &"</a>".repeat(30_000), false)]
+#[case::many_namespaces(&format!("<a{}>", declared(NAMESPACES, "")), "</a>", true)]
+#[case::too_many_namespaces(&format!("<a{}>", declared(NAMESPACES + 1, "")), "</a>", false)]
+#[case::in_values_with_the_other_quote(&format!("<a{}>", declared(NAMESPACES + 1, "\"")), "</a>", false)]
+#[case::the_same_again(&"<a xmlns:b='c'/>".repeat(1000).replacen("/>", ">", 1), "</a>", true)]
+fn a_document_that_is_slow_to_write_is_refused(
+    #[case] start: &str,
+    #[case] end: &str,
+    #[case] is_read: bool,
+) {
+    let text = format!("{start}{end}");
+    assert_eq!(read(&text).map(|_| ()).is_ok(), is_read);
+}
+
+/// `count` namespaces, each with `more` at the start of its name.
+fn declared(count: usize, more: &str) -> String {
+    let all = (0..count).map(|n| format!(" xmlns:p{n}='{more}{n}'"));
+    all.collect()
+}
