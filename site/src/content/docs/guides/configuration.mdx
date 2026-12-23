@@ -170,12 +170,12 @@ the ones in force.
 | `refresh_interval` | `1s` | yes | How soon a write shows up in searches |
 | `default_pipeline`, `final_pipeline` | `_none` | yes | The [ingest pipelines](../ingestion/#ingest-pipelines) of its writes |
 | `hidden` | `false` | yes | Wildcards such as `logs-*` skip the index |
-| `blocks.write`, `blocks.read`, `blocks.read_only`, `blocks.metadata` | `false` | yes | [Blocks](#block-an-index) that freeze an index (vNEXT) |
+| `blocks.write`, `blocks.read`, `blocks.read_only`, `blocks.metadata` | `false` | yes | [Blocks](#block-an-index) that freeze an index (7.9.0) |
 | `blocks.read_only_allow_delete` | `false` | yes | Refuses writes with a 429 and lets deletes through. Set by the flood-stage disk watermark |
 | `unassigned.node_left.delayed_timeout` | `1m` | yes | How long a cluster waits for a node that left before it copies the node's replicas elsewhere |
 | `routing.allocation.require.*`, `include.*`, `exclude.*` | none | yes | Which nodes may hold the index, by name, address or attribute |
-| `number_of_routing_shards` | the shards times a power of two, up to `1024` | no | With `number_of_shards`, which shard a document goes to, as in OpenSearch (vNEXT; accepted without effect before) |
-| `routing_partition_size` | `1` | no | Over how many routing shards the documents of one `routing` are spread (vNEXT). Needs `"_routing": {"required": true}` in the mappings |
+| `number_of_routing_shards` | the shards times a power of two, up to `1024` | no | With `number_of_shards`, which shard a document goes to, as in OpenSearch (7.9.0; accepted without effect before) |
+| `routing_partition_size` | `1` | no | Over how many routing shards the documents of one `routing` are spread (7.9.0). Needs `"_routing": {"required": true}` in the mappings |
 | `max_terms_count` | `65536` | yes | The most values in one `terms` query |
 | `max_regex_length` | `1000` | yes | The longest regular expression in a query |
 | `mapping.total_fields.limit`, `mapping.depth.limit`, `mapping.nested_fields.limit`, `mapping.nested_objects.limit`, `mapping.field_name_length.limit` | `1000`, `20`, `50`, `10000`, `50000` | yes | [Mapping limits](../mappings/) |
@@ -209,12 +209,12 @@ Lift a block with its setting: `PUT /logs-2026-11/_settings` with `{"index.block
 
 - While one index has the `metadata` block, requests that list every index, such as `GET /_cat/indices`, are refused too.
 - `data.retention` waits while a block refuses deletes.
-- In a cluster, every node must run vNEXT or later before a block can be turned on.
+- In a cluster, every node must run 7.9.0 or later before a block can be turned on.
 
 ### Change the number of shards
 
 `number_of_shards` is fixed when an index is created. A new index can have another number. Once the old one takes no
-writes, `_shrink` copies it into fewer shards, `_split` into more and `_clone` into as many (vNEXT):
+writes, `_shrink` copies it into fewer shards, `_split` into more and `_clone` into as many (7.9.0):
 
 ```sh
 curl -X PUT localhost:9200/logs-2026-11/_block/write
@@ -257,7 +257,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.info.update.interval` | `30s` | How often disks are measured |
 | `cluster.routing.allocation.require.*`, `include.*`, `exclude.*` | none | Which nodes may hold copies; `exclude` drains a node |
 | `cluster.routing.allocation.awareness.*` | none | Spreads copies over zones |
-| `cluster.routing.allocation.total_shards_per_node` | `-1` | The most shard copies one node of a cluster holds; `-1` is no limit (vNEXT) |
+| `cluster.routing.allocation.total_shards_per_node` | `-1` | The most shard copies one node of a cluster holds; `-1` is no limit (7.9.0) |
 | `cluster.routing.allocation.enable` | `all` | Which copies may be put on a node: `all`, `primaries`, `new_primaries` or `none`. See [Restarting a node](../clustering/#restarting-a-node) |
 | `cluster.routing.rebalance.enable` | `all` | Which copies may move only to even out the nodes: `all`, `primaries`, `replicas` or `none` |
 | `cluster.blocks.read_only` | `false` | [Refuses every change](#protect-a-node-from-its-clients) |

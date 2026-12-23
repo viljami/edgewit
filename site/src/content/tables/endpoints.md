@@ -49,8 +49,8 @@
 
 | `POST /{index}/_close`, `POST /{index}/_open` | Close and open indices |
 
-| `PUT /{index}/_block/{block}` | Turn on a [block](../../guides/configuration/#block-an-index): `write`, `read`, `read_only` or `metadata` (vNEXT) |
-| `POST`, `PUT /{index}/_clone/{target}`, `/_split/{target}`, `/_shrink/{target}` | [A new index of a finished one](../../guides/configuration/#change-the-number-of-shards), with as many, more or fewer shards (vNEXT) |
+| `PUT /{index}/_block/{block}` | Turn on a [block](../../guides/configuration/#block-an-index): `write`, `read`, `read_only` or `metadata` (7.9.0) |
+| `POST`, `PUT /{index}/_clone/{target}`, `/_split/{target}`, `/_shrink/{target}` | [A new index of a finished one](../../guides/configuration/#change-the-number-of-shards), with as many, more or fewer shards (7.9.0) |
 
 | `POST [/{index}]/_flush`, `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear cache (Edgewit keeps none) |
 
@@ -74,7 +74,7 @@
 
 | `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics |
 
-| `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases, with a filter, a write index or a `routing` (vNEXT); `is_hidden` is a 400 |
+| `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases, with a filter, a write index or a `routing` (7.9.0); `is_hidden` is a 400 |
 
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_index_template/{name}` | Composable index templates, with `composed_of` |
 

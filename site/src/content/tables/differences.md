@@ -25,7 +25,7 @@
 
 | A refresh that fails on a copy | in `_shards.failed`, with the failure's status; a failed primary counts its replicas as failed too | the same (7.2.1), but each copy is counted by its own result; copies on a node that does not answer fail with a 503 |
 
-| Shard balance | copies weighed in all and per index, with settings for the weights | the same weights at OpenSearch's defaults (vNEXT), one move at a time; `total_shards_per_node` limits what a node takes (vNEXT) but not a single node outside a cluster; no limits on primaries alone |
+| Shard balance | copies weighed in all and per index, with settings for the weights | the same weights at OpenSearch's defaults (7.9.0), one move at a time; `total_shards_per_node` limits what a node takes (7.9.0) but not a single node outside a cluster; no limits on primaries alone |
 
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
 
@@ -35,12 +35,12 @@
 
 | Snapshots | incremental copies of Lucene segment files; restored documents keep their versions | incremental copies of the documents in chunks shared between snapshots, restored through indexing, so `_version` starts again at 1; OpenSearch's snapshots cannot be restored into Edgewit, nor Edgewit's into OpenSearch; ISM policies and rollup jobs are not part of the global state; repository credentials come from environment variables, not from client settings or a keystore; in a cluster an `fs` repository must be a directory every node sees at the same path |
 
-| Routing | `_id` or a custom `routing` value | the same, with `_routing.required` (3.45.0); scroll and point in time follow `routing` and `preference` (7.1.0); `_delete_by_query`, `_update_by_query`, `dest.routing` in `_reindex` and, on a single node, pipelines take it (7.6.0); `routing_partition_size` and `number_of_routing_shards` (vNEXT); queries on `_routing` and alias routing (vNEXT). A query on `_routing` scores 1.0, where OpenSearch uses BM25, and finds documents written before vNEXT once they are written again |
+| Routing | `_id` or a custom `routing` value | the same, with `_routing.required` (3.45.0); scroll and point in time follow `routing` and `preference` (7.1.0); `_delete_by_query`, `_update_by_query`, `dest.routing` in `_reindex` and, on a single node, pipelines take it (7.6.0); `routing_partition_size` and `number_of_routing_shards` (7.9.0); queries on `_routing` and alias routing (7.9.0). A query on `_routing` scores 1.0, where OpenSearch uses BM25, and finds documents written before 7.9.0 once they are written again |
 
 | Cluster settings | change the cluster's behavior | a [common subset](../../guides/configuration/#cluster-settings) works, `cluster.blocks.*`, `action.destructive_requires_name`, `cluster.max_shards_per_node` and the two `cluster.routing.*.enable` settings since 6.0.0; any other is refused, `indices.recovery.max_bytes_per_sec` too. In a cluster, transient settings outlive a restart of all nodes; a restore past the shard limit there answers `i_o_exception`; and `POST /_aliases` on a read-only cluster answers without the indices' names |
 
-| Index blocks | `index.blocks.*`; a write block makes `_delete_by_query` and `_update_by_query` list each document under `failures` | the same blocks and errors (vNEXT), but these two requests answer with one error; the flood-stage block `read_only_allow_delete` also lets deletes of documents and changes of metadata through |
-| `_clone`, `_split`, `_shrink` | link the source's files into the new index; to shrink, one node needs a copy of every shard | copy the documents (vNEXT), so `_version` starts at 1 and there are no `index.resize.source.*` settings; the shards may be on any node; a source with a `read` block is refused, and a missing one is a 404 instead of a 500 |
+| Index blocks | `index.blocks.*`; a write block makes `_delete_by_query` and `_update_by_query` list each document under `failures` | the same blocks and errors (7.9.0), but these two requests answer with one error; the flood-stage block `read_only_allow_delete` also lets deletes of documents and changes of metadata through |
+| `_clone`, `_split`, `_shrink` | link the source's files into the new index; to shrink, one node needs a copy of every shard | copy the documents (7.9.0), so `_version` starts at 1 and there are no `index.resize.source.*` settings; the shards may be on any node; a source with a `read` block is refused, and a missing one is a 404 instead of a 500 |
 
 | Hidden indices | `index.hidden` makes wildcards skip an index; `expand_wildcards` picks open, closed and hidden indices | the same (3.56.0), except that `closed`, `hidden` or `none` without `open` match what `open` does |
 
