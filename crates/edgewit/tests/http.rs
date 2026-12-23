@@ -174,6 +174,8 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_cat/snapshots/{repository}",
             "/_cat/segments",
             "/_cat/segments/{index}",
+            "/_cat/segment_replication",
+            "/_cat/segment_replication/{index}",
             "/_cat/recovery",
             "/_cat/recovery/{index}",
             "/_recovery",

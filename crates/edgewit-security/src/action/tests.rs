@@ -63,6 +63,11 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
     "/_cat/segments/logs",
     index("indices:monitor/segments", "logs", false)
 )]
+#[case::cat_segment_replication(
+    "GET",
+    "/_cat/segment_replication/logs",
+    index("indices:monitor/segment_replication", "logs", false)
+)]
 #[case::cat_recovery("GET", "/_cat/recovery", index("indices:monitor/recovery", "*", false))]
 #[case::recovery("GET", "/_recovery", index("indices:monitor/recovery", "*", false))]
 #[case::index_recovery(
