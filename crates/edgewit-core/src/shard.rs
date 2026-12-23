@@ -3,6 +3,7 @@
 //!
 //! A write holds the shard lock from reading the current version to applying the change, so writes to one index are
 //! serialized and each takes the next `_seq_no`. It is acknowledged only after its WAL record is fsynced (D1).
+//! Searches read the last commit through a [`View`] and never take that lock.
 
 mod batch;
 pub mod counters;
@@ -11,6 +12,7 @@ mod history;
 mod lost;
 pub mod maintenance;
 mod outcome;
+mod reading;
 mod repair;
 pub mod replica;
 mod segments;
@@ -28,7 +30,7 @@ use std::{
     collections::HashMap,
     io,
     path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard},
+    sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant},
 };
 
@@ -38,7 +40,7 @@ use crate::{
     error::IndexError,
     fields,
     mapping::Mappings,
-    store::{Store, StoredDoc},
+    store::{Store, StoredDoc, View},
     wal::{Op, Record, Wal},
 };
 
@@ -54,6 +56,10 @@ const MAX_WAL_BYTES: u64 = 64 << 20;
 #[derive(Debug)]
 pub struct Shard {
     inner: Mutex<Inner>,
+    /// What searches read, outside the lock.
+    view: View,
+    /// The index's mappings as they are now, outside the lock too: every search brings them ([`Shard::use_mappings`]).
+    mappings: Mutex<Arc<Mappings>>,
     /// What `_stats` reports (T-154).
     pub counters: counters::Counters,
     /// The shard's number in its index, from 0 (ADR 0019).
@@ -71,8 +77,8 @@ pub struct Shard {
 
 #[derive(Debug)]
 struct Inner {
-    /// The mappings new writes are indexed with.
-    mappings: Mappings,
+    /// The mappings new writes are indexed with: the shard's when the lock was taken.
+    mappings: Arc<Mappings>,
     store: Store,
     wal: Wal,
     /// Every document written since the last commit; `None` for a delete.
@@ -103,8 +109,9 @@ impl Shard {
     pub fn open(dir: &Path, writer_memory: usize, mappings: &Mappings) -> io::Result<Self> {
         let (store, committed) = Store::open(&dir.join("tantivy"), writer_memory, mappings)?;
         let (wal, records) = Wal::open(&dir.join(WAL_DIR))?;
+        let mappings = Arc::new(mappings.clone());
         let mut inner = Inner {
-            mappings: mappings.clone(),
+            mappings: Arc::clone(&mappings),
             store,
             wal,
             live: HashMap::new(),
@@ -138,12 +145,15 @@ impl Shard {
             inner.apply(&record)?;
         }
         inner.commit()?;
+        let view = inner.store.view();
         if any_records {
             // Records the last commit already covered: a crash came between that commit and the WAL truncation.
             inner.wal.truncate()?;
         }
         Ok(Self {
             inner: Mutex::new(inner),
+            view,
+            mappings: Mutex::new(mappings),
             counters: counters::Counters::default(),
             number: 0,
             dir: dir.to_path_buf(),
@@ -367,47 +377,13 @@ impl Shard {
         Ok(())
     }
 
-    /// Indexes the next writes with `mappings`, the index's mappings as they are now (`PUT /{index}/_mapping` adds
-    /// fields; documents written before keep only the fields mapped then, as in OpenSearch).
-    pub fn use_mappings(&self, mappings: &Mappings) {
-        let mut inner = self.lock();
-        if inner.mappings != *mappings {
-            inner.mappings = mappings.clone();
-        }
-    }
-
-    /// A searcher on the last refresh (D6: search sees refreshed writes only), or the one a scroll or point in time
-    /// pinned when the search runs in one ([`crate::search::pinned`]).
-    #[must_use]
-    pub fn searcher(&self) -> tantivy::Searcher {
-        crate::search::pinned::get(&self.dir).unwrap_or_else(|| self.lock().store.searcher())
-    }
-
-    /// This shard's searcher on the last refresh, to pin for a scroll or point in time, by its directory.
-    #[must_use]
-    pub fn pin(&self) -> (std::path::PathBuf, tantivy::Searcher) {
-        (self.dir.clone(), self.lock().store.searcher())
-    }
-
-    /// Each segment's first global doc id in `searcher`, with the segments in the order they were written (#134).
-    ///
-    /// # Errors
-    ///
-    /// When a segment's first document cannot be read.
-    pub fn bases(&self, searcher: &tantivy::Searcher) -> std::io::Result<Vec<u64>> {
-        self.lock().store.bases(searcher)
-    }
-
-    /// The fields of the shard's schema that searches read.
-    #[must_use]
-    pub fn schema_fields(&self) -> crate::store::SchemaFields {
-        self.lock().store.schema_fields()
-    }
-
     fn lock(&self) -> MutexGuard<'_, Inner> {
-        self.inner
+        let mut inner = self
+            .inner
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        inner.mappings = Arc::clone(&self.current_mappings());
+        inner
     }
 }
 

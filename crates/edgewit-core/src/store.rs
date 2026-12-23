@@ -36,6 +36,7 @@ pub const FIELDS: &str = "_fields";
 
 pub use segments::CommitPoint;
 pub use text::{NORMS, TEXT};
+pub use view::View;
 
 /// The schema's fields that searches read.
 #[derive(Debug, Clone, Copy)]
@@ -80,8 +81,6 @@ pub struct Store {
     fields: Field,
     text: Field,
     norms: Field,
-    /// The `_seq_no` of each segment's first document, read once per segment (#134).
-    first_seq_nos: HashMap<tantivy::index::SegmentId, u64>,
     /// The highest `_seq_no` in each segment [`Store::docs_since`] read.
     newest_seq_nos: HashMap<tantivy::index::SegmentId, u64>,
     /// The next `_seq_no` the last commit recorded: the searcher holds every operation below it (ADR 0074).
@@ -216,7 +215,6 @@ impl Store {
             fields,
             text,
             norms,
-            first_seq_nos: HashMap::new(),
             newest_seq_nos: HashMap::new(),
             committed: next_seq_no,
             lost: false,
@@ -494,3 +492,4 @@ mod segments;
 #[cfg(test)]
 mod tests;
 mod text;
+mod view;
