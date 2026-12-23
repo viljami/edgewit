@@ -167,6 +167,11 @@ async fn a_point_in_time_searches_every_node_as_it_was() {
     let after = json!({"search_after": first["hits"]["hits"][3]["sort"]});
     let second = in_pit(&cluster, cluster.node("n2"), &pit, &after).await;
     assert_eq!(ids(&second), ["5", "4", "3", "2"]);
+    let high = json!([{"range": {"n": {"gte": 7}}}]);
+    let split = json!({"aggs": {"split": {"filters": {"filters": high, "other_bucket": true}}}});
+    let counted = in_pit(&cluster, cluster.node("n2"), &pit, &split).await;
+    let buckets = json!([{"doc_count": 3}, {"doc_count": 7}]);
+    assert_eq!(counted["aggregations"]["split"]["buckets"], buckets);
 
     let (status, listed) = cluster
         .call(

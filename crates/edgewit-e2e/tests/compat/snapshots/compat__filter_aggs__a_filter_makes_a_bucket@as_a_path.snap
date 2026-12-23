@@ -1,0 +1,88 @@
+---
+source: crates/edgewit-e2e/tests/compat/filter_aggs.rs
+expression: result
+---
+{
+  "h": {
+    "buckets": [
+      {
+        "b": {
+          "value": -3.0
+        },
+        "c": {
+          "value": -3.0
+        },
+        "doc_count": 1,
+        "f": {
+          "doc_count": 1,
+          "s": {
+            "value": -4.0
+          }
+        },
+        "fs": {
+          "buckets": {
+            "r": {
+              "doc_count": 1,
+              "s": {
+                "value": -4.0
+              }
+            }
+          }
+        },
+        "key": -5.0
+      },
+      {
+        "b": {
+          "value": 2.0
+        },
+        "c": {
+          "value": 2.0
+        },
+        "doc_count": 3,
+        "f": {
+          "doc_count": 1,
+          "s": {
+            "value": 1.0
+          }
+        },
+        "fs": {
+          "buckets": {
+            "r": {
+              "doc_count": 1,
+              "s": {
+                "value": 1.0
+              }
+            }
+          }
+        },
+        "key": 0.0
+      },
+      {
+        "b": {
+          "value": 0.0
+        },
+        "c": {
+          "value": 0.0
+        },
+        "doc_count": 1,
+        "f": {
+          "doc_count": 0,
+          "s": {
+            "value": 0.0
+          }
+        },
+        "fs": {
+          "buckets": {
+            "r": {
+              "doc_count": 0,
+              "s": {
+                "value": 0.0
+              }
+            }
+          }
+        },
+        "key": 5.0
+      }
+    ]
+  }
+}

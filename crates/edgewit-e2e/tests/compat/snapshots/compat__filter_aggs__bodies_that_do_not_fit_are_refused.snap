@@ -1,0 +1,90 @@
+---
+source: crates/edgewit-e2e/tests/compat/filter_aggs.rs
+expression: shown
+---
+[
+  {
+    "agg": "{\"filter\":[]}",
+    "error": "400 parsing_exception: Expected [START_OBJECT] under [filter], but got a [START_ARRAY] in [a]"
+  },
+  {
+    "agg": "{\"filter\":\"x\"}",
+    "error": "400 parsing_exception: Expected [START_OBJECT] under [filter], but got a [VALUE_STRING] in [a]"
+  },
+  {
+    "agg": "{\"filter\":{\"nope\":{}}}",
+    "error": "400 parsing_exception: unknown query [nope]"
+  },
+  {
+    "agg": "{\"filter\":{\"range\":{\"n\":{}},\"term\":{\"k\":\"a\"}}}",
+    "error": "400 parsing_exception: [range] malformed query, expected [END_OBJECT] but found [FIELD_NAME]"
+  },
+  {
+    "agg": "{\"global\":null}",
+    "error": "400 parsing_exception: Expected [START_OBJECT] under [global], but got a [VALUE_NULL] in [a]"
+  },
+  {
+    "agg": "{\"global\":[]}",
+    "error": "400 parsing_exception: Expected [START_OBJECT] under [global], but got a [START_ARRAY] in [a]"
+  },
+  {
+    "agg": "{\"global\":{\"x\":1}}",
+    "error": "400 parsing_exception: Expected [FIELD_NAME] under a [START_OBJECT], but got a [VALUE_NUMBER] in [a]"
+  },
+  {
+    "agg": "{\"global\":{\"x\":{}}}",
+    "error": "400 parsing_exception: Expected [FIELD_NAME] under a [START_OBJECT], but got a [START_OBJECT] in [a]"
+  },
+  {
+    "agg": "{\"aggs\":{\"g\":{\"global\":{}}},\"terms\":{\"field\":\"k\"}}",
+    "error": "500 aggregation_execution_exception: Aggregation [a] cannot have a global sub-aggregation [g]. Global aggregations can only be defined as top level aggregations"
+  },
+  {
+    "agg": "{\"aggs\":{\"g\":{\"global\":{}}},\"filter\":{\"match_all\":{}}}",
+    "error": "500 aggregation_execution_exception: Aggregation [a] cannot have a global sub-aggregation [g]. Global aggregations can only be defined as top level aggregations"
+  },
+  {
+    "agg": "{\"missing\":{}}",
+    "error": "400 illegal_argument_exception: Required one of fields [field, script], but none were specified. "
+  },
+  {
+    "agg": "{\"missing\":{\"field\":\"n\",\"x\":1}}",
+    "error": "400 x_content_parse_exception: [1:38] [missing] unknown field [x]"
+  },
+  {
+    "agg": "{\"missing\":{\"field\":\"t\"}}",
+    "error": "400 illegal_argument_exception: Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [t] in order to load field data by uninverting the inverted index. Note that this can use significant memory."
+  },
+  {
+    "agg": "{\"aggs\":{\"f\":{\"filters\":{\"filters\":{\"r\":{\"match\":{\"t\":\"red\"}}}}}},\"terms\":{\"field\":\"k\",\"order\":{\"f\":\"desc\"}}}",
+    "error": "500 aggregation_execution_exception: Invalid aggregation order path [f]. Buckets can only be sorted on a sub-aggregator path that is built out of zero or more single-bucket aggregations within the path and a final single-bucket or a metrics aggregation at the path end."
+  },
+  {
+    "agg": "{\"aggs\":{\"f\":{\"filters\":{\"filters\":{\"r\":{\"match\":{\"t\":\"red\"}}}}}},\"terms\":{\"field\":\"k\",\"order\":{\"f>r\":\"desc\"}}}",
+    "error": "500 aggregation_execution_exception: Invalid aggregation order path [f>r]. Buckets can only be sorted on a sub-aggregator path that is built out of zero or more single-bucket aggregations within the path and a final single-bucket or a metrics aggregation at the path end. [f] is not single-bucket."
+  },
+  {
+    "agg": "{\"aggs\":{\"f\":{\"filters\":{\"filters\":{\"r\":{\"match\":{\"t\":\"red\"}}}}}},\"terms\":{\"field\":\"k\",\"order\":{\"x\":\"desc\"}}}",
+    "error": "500 aggregation_execution_exception: Invalid aggregation order path [x]. The provided aggregation [x] either does not exist, or is a pipeline aggregation and cannot be used to sort the buckets."
+  },
+  {
+    "agg": "{\"aggs\":{\"c\":{\"composite\":{\"sources\":[{\"k\":{\"terms\":{\"field\":\"k\"}}}]}}},\"global\":{}}",
+    "error": "400 illegal_argument_exception: [composite] aggregation cannot be used with a parent aggregation of type: [GlobalAggregatorFactory]"
+  },
+  {
+    "agg": "{\"aggs\":{\"c\":{\"composite\":{\"sources\":[{\"k\":{\"terms\":{\"field\":\"k\"}}}]}}},\"missing\":{\"field\":\"d\"}}",
+    "error": "400 illegal_argument_exception: [composite] aggregation cannot be used with a parent aggregation of type: [MissingAggregatorFactory]"
+  },
+  {
+    "agg": "{\"aggs\":{\"c\":{\"composite\":{\"sources\":[{\"k\":{\"terms\":{\"field\":\"k\"}}}]}}},\"filters\":{\"filters\":[{\"match\":{\"t\":\"red\"}}]}}",
+    "error": "400 illegal_argument_exception: [composite] aggregation cannot be used with a parent aggregation of type: [FiltersAggregatorFactory]"
+  },
+  {
+    "agg": "{\"aggs\":{\"f\":{\"aggs\":{\"c\":{\"composite\":{\"sources\":[{\"k\":{\"terms\":{\"field\":\"k\"}}}]}}},\"filter\":{\"match_all\":{}}}},\"terms\":{\"field\":\"k\"}}",
+    "error": "400 illegal_argument_exception: [composite] aggregation cannot be used with a parent aggregation of type: [TermsAggregatorFactory]"
+  },
+  {
+    "agg": "{\"aggs\":{\"c\":{\"composite\":{\"sources\":[{\"k\":{\"terms\":{\"field\":\"k\"}}}]}}},\"multi_terms\":{\"terms\":[{\"field\":\"k\"},{\"field\":\"n\"}]}}",
+    "error": "400 illegal_argument_exception: [composite] aggregation cannot be used with a parent aggregation of type: [MultiTermsAggregationFactory]"
+  }
+]
