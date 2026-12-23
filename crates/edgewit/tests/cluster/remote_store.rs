@@ -28,7 +28,7 @@ fn storage(dir: &Path) -> Vec<(String, String)> {
     env
 }
 
-/// [`storage`], a key each node encrypts its disk with (ADR 0160) and one for the repositories (ADR 0161).
+/// [`storage`], a key each node encrypts its disk with (ADR 0160) and one for the repositories (ADR 0167).
 fn encrypted_storage(dir: &Path) -> Vec<(String, String)> {
     let mut env = storage(dir);
     let (setting, key) = super::encryption::key_file(dir);

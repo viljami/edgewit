@@ -141,3 +141,12 @@ fn an_old_shared_key_opens_and_a_new_one_seals() {
     };
     assert_eq!(names(both), [names(keys(8)), names(keys(7))].concat());
 }
+
+/// Taken for a missing one, it would be replaced by new keys, and the data would be lost.
+#[test]
+fn a_file_that_cannot_be_read_is_not_a_missing_one() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join(FILE)).unwrap();
+    let err = Keyring::load(dir.path(), &master(7)).err().unwrap();
+    assert_ne!(err.kind(), std::io::ErrorKind::NotFound);
+}
