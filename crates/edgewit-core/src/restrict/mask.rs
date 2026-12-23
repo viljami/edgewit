@@ -3,7 +3,8 @@
 //! from it. What the security layer masks with is behind [`Mask`], so this crate needs no hashing.
 //!
 //! Aggregations, sorts, collapsing and suggestions read a field's indexed values, which are not masked: a search that
-//! uses a masked field in them, or a script, which could read any field, is refused ([`in_use`]).
+//! uses a masked field in them, or a script, which could read any field, is refused ([`in_use`]). So is `explain`, which
+//! names the words that a query found.
 
 use std::{fmt, sync::Arc};
 
@@ -22,6 +23,9 @@ pub trait Mask: fmt::Debug + Send + Sync {
     /// The masked form of `value`, a string of the field at `path`, or `None` when the field is not masked.
     fn mask(&self, path: &str, value: &str) -> Option<String>;
 }
+
+/// How a refusal names `explain`.
+const EXPLAIN: &str = "[explain]";
 
 /// A shared [`Mask`], compared by identity, so an [`crate::catalog::IndexMeta`] that holds one stays comparable.
 #[derive(Debug, Clone)]
@@ -118,6 +122,12 @@ pub fn in_use(mask: &dyn Mask, body: &Value) -> Option<String> {
     if let Some(found) = body.get("sort").and_then(|sort| sorted_in(mask, sort)) {
         return Some(format!("a sort on {found}"));
     }
+    if is_on(body.get("explain")) {
+        return Some(EXPLAIN.to_owned());
+    }
+    if let Some(found) = shown_in(mask, body) {
+        return Some(found);
+    }
     if let Some(found) = body
         .get("collapse")
         .and_then(|collapse| fields_in(mask, collapse))
@@ -142,6 +152,31 @@ pub fn in_use(mask: &dyn Mask, body: &Value) -> Option<String> {
         }
     }
     None
+}
+
+/// Whether a search asks for what `flag` says.
+fn is_on(flag: Option<&Value>) -> bool {
+    flag.is_some_and(|flag| *flag != false && *flag != "false")
+}
+
+/// The first of the hits that aggregations and `nested` queries list anywhere in `value` that are sorted on a masked field,
+/// which shows its values, or explained.
+fn shown_in(mask: &dyn Mask, value: &Value) -> Option<String> {
+    match value {
+        Value::Object(map) => map.iter().find_map(|(key, inner)| {
+            if ["top_hits", "top_metrics", "inner_hits"].contains(&key.as_str()) {
+                if let Some(found) = inner.get("sort").and_then(|sort| sorted_in(mask, sort)) {
+                    return Some(format!("a sort of [{key}] on {found}"));
+                }
+                if is_on(inner.get("explain")) {
+                    return Some(EXPLAIN.to_owned());
+                }
+            }
+            shown_in(mask, inner)
+        }),
+        Value::Array(items) => items.iter().find_map(|item| shown_in(mask, item)),
+        _ => None,
+    }
 }
 
 /// The first masked field a `field` key names in `value`, or a script anywhere in it.
