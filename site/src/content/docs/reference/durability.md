@@ -28,7 +28,7 @@ Edgewit keeps what OpenSearch keeps with its default `index.translog.durability:
 - **Clean shutdown replays nothing.** On `SIGTERM` or `SIGINT`, Edgewit stops accepting connections, lets requests in
   flight finish for up to five seconds, commits every changed index and deletes the WAL segments the commit covers.
 - **In a cluster,** a write is acknowledged once the primary and every in-sync replica have it in their logs.
-- **With [shards in object storage](../../guides/clustering/#keep-shards-in-object-storage)** (vNEXT), a write is
+- **With [shards in object storage](../../guides/clustering/#keep-shards-in-object-storage)** (7.13.0), a write is
   acknowledged once the repository holds it too, so it outlives the disks of every node. While the repository cannot be
   reached, writes fail.
 - **Index metadata is durable too.** An acknowledged create, delete or mapping change survives a crash, and an

@@ -93,7 +93,7 @@ and a node with no roles (`node.roles: ""`) is coordinating only: it holds nothi
 others, which makes it a good place to point clients and load balancers.
 
 A node with `warm` holds the indices that are
-[searched from a snapshot](../backups/#search-a-snapshot-without-restoring-it), and no others (vNEXT).
+[searched from a snapshot](../backups/#search-a-snapshot-without-restoring-it), and no others (7.13.0).
 
 ## Replicas and failover
 
@@ -177,7 +177,7 @@ curl -s 'localhost:9200/_cat/segment_replication/logs?v'
 
 ## Keep shards in object storage
 
-Without replicas, the documents of a lost disk are lost. With remote-backed storage (vNEXT), every shard is in a
+Without replicas, the documents of a lost disk are lost. With remote-backed storage (7.13.0), every shard is in a
 repository too: a write is acknowledged once the repository holds it, and another node can start the shard from there.
 Give every node the same attributes, which are OpenSearch's:
 

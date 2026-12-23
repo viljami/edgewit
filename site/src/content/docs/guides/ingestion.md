@@ -231,7 +231,7 @@ With security on, a pipeline moves a document only to an index its user may writ
 
 A pipeline may set `_index`, `_id` and `_routing`, which `date_index_name` does for daily indices. In a cluster the node you
 write to runs the pipelines and then sends the document to its shard, so spread your writes over the nodes. This needs
-vNEXT on every node: with an older one in the cluster, a pipeline that sets `_index` or `_id` is a 400.
+7.13.0 on every node: with an older one in the cluster, a pipeline that sets `_index` or `_id` is a 400.
 
 ### Parsing log lines
 
@@ -256,7 +256,7 @@ differently.
 
 ### Browsers, systems and devices
 
-`user_agent` (vNEXT) reads a browser's user agent string with the 1,103 expressions OpenSearch 3.10.1 ships:
+`user_agent` (7.13.0) reads a browser's user agent string with the 1,103 expressions OpenSearch 3.10.1 ships:
 
 ```sh
 curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_ingest/pipeline/_simulate -H 'content-type: application/json' -d '{
@@ -282,7 +282,7 @@ document that needs the expressions makes the node load them, which takes 22 MB 
 
 ### Places of IP addresses
 
-`geoip` (vNEXT) adds the country, region, city and coordinates of an address, or the network it belongs to, from a
+`geoip` (7.13.0) adds the country, region, city and coordinates of an address, or the network it belongs to, from a
 MaxMind database. OpenSearch ships GeoLite2 files. Edgewit doesn't, because MaxMind's licence wants old copies replaced
 within 30 days, so bring your own:
 

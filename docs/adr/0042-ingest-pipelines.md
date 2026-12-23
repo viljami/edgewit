@@ -36,12 +36,12 @@ Milestone 1 (3.3.0) delivers a usable subset; milestone 2 adds the parsing proce
   what was asked.
 - **Permissions:** `cluster:admin/ingest/pipeline/get`, `put`, `delete` and `simulate`, as in OpenSearch. A document that a
   pipeline moves needs `indices:data/write/bulk[s]` on its new index, and `indices:admin/create` when that is missing, as
-  OpenSearch checks each write again after its pipelines. Until vNEXT only the index of the request was checked.
+  OpenSearch checks each write again after its pipelines. Until 7.13.0 only the index of the request was checked.
 
 ## Consequences
 
 - **Documented divergences.** No scripts and no `if`. In a cluster a pipeline could not change `_index`, `_id` or
-  `_routing` before vNEXT (ADR 0157). `dest.pipeline` in `_reindex` is not supported yet. Mustache sections are refused.
+  `_routing` before 7.13.0 (ADR 0157). `dest.pipeline` in `_reindex` is not supported yet. Mustache sections are refused.
 - **Milestone 2:** `grok` (with `_ingest/processor/grok`), `dissect`, `kv`, `csv`, `html_strip`, `date_index_name`,
   `fingerprint`, `community_id`, `dest.pipeline` in `_reindex`. A cluster pipeline that moves a document: ADR 0157.
 - Shippers such as Fluent Bit and Vector can still transform before sending; pipelines let clients that expect

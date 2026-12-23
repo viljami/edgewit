@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 7.13.0
 ---
 
 `sort` follows `missing` with a value, `mode`, `unmapped_type` and `numeric_type`, which it used to accept and ignore. An
