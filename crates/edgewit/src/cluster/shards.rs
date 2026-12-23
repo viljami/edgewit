@@ -9,7 +9,7 @@ use axum::{
     extract::State,
     response::{IntoResponse, Response},
 };
-use edgewit_core::engine::Engine;
+use edgewit_core::{engine::Engine, shard::Shard};
 use serde::{Deserialize, Serialize};
 
 use super::{Cluster, route::Context};
@@ -21,8 +21,41 @@ pub const PATH: &str = "/_cluster_internal/shards";
 /// How long a node may take to report its shards.
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Documents and bytes by index uuid, shard number and node id.
-pub type Stats = HashMap<(String, u32, String), (u64, u64)>;
+/// What a shard copy holds.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Figures {
+    pub docs: u64,
+    /// Deleted documents still on disk. A node older than the field leaves it out.
+    #[serde(default)]
+    pub deleted: u64,
+    pub bytes: u64,
+}
+
+impl Figures {
+    #[must_use]
+    pub fn of(shard: &Shard) -> Self {
+        let searcher = shard.searcher();
+        let segments = searcher.segment_readers().iter();
+        Self {
+            docs: searcher.num_docs(),
+            deleted: segments.map(|s| u64::from(s.num_deleted_docs())).sum(),
+            bytes: shard.size_on_disk(),
+        }
+    }
+}
+
+impl std::iter::Sum for Figures {
+    fn sum<I: Iterator<Item = Self>>(all: I) -> Self {
+        all.fold(Self::default(), |sum, one| Self {
+            docs: sum.docs + one.docs,
+            deleted: sum.deleted + one.deleted,
+            bytes: sum.bytes + one.bytes,
+        })
+    }
+}
+
+/// The figures by index uuid, shard number and node id.
+pub type Stats = HashMap<(String, u32, String), Figures>;
 
 /// One shard copy on one node.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -30,8 +63,8 @@ pub struct ShardStat {
     pub node: String,
     pub uuid: String,
     pub shard: u32,
-    pub docs: u64,
-    pub bytes: u64,
+    #[serde(flatten)]
+    pub figures: Figures,
 }
 
 /// The shard copies this node (`node`, its id) holds.
@@ -50,13 +83,12 @@ pub fn local(
             node: node.to_owned(),
             uuid: meta.uuid,
             shard: shard.number(),
-            docs: shard.searcher().num_docs(),
-            bytes: shard.size_on_disk(),
+            figures: Figures::of(&shard),
         })
         .collect())
 }
 
-/// The documents and bytes of every shard copy the live data nodes report, by index uuid, shard number and node id.
+/// The figures of every shard copy the live data nodes report, by index uuid, shard number and node id.
 /// A node that does not answer leaves its copies out.
 ///
 /// # Errors
@@ -89,7 +121,7 @@ pub async fn gather(cluster: &Cluster, engine: Arc<Engine>) -> Result<Stats, Res
     }
     Ok(stats
         .into_iter()
-        .map(|stat| ((stat.uuid, stat.shard, stat.node), (stat.docs, stat.bytes)))
+        .map(|stat| ((stat.uuid, stat.shard, stat.node), stat.figures))
         .collect())
 }
 

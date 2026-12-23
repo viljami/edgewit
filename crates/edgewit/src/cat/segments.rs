@@ -14,7 +14,6 @@ use edgewit_core::{
     catalog::IndexMeta,
     engine::Engine,
     shard::maintenance::{Segment, segment_version},
-    units::bytes_text,
 };
 
 use super::{PARAMS, answer};
@@ -113,6 +112,7 @@ async fn segments(
         })
         .collect();
     let ip = node.publish_address().ip().to_string();
+    let bytes = super::bytes(query);
     let version = segment_version();
     answer(
         query,
@@ -129,7 +129,7 @@ async fn segments(
                 "generation" => at.to_string(),
                 "docs.count" => segment.docs.to_string(),
                 "docs.deleted" => segment.deleted.to_string(),
-                "size" => bytes_text(segment.bytes),
+                "size" => bytes(segment.bytes),
                 "size.memory" => "0".to_owned(),
                 "committed" | "searchable" => "true".to_owned(),
                 "version" => version.clone(),
@@ -193,6 +193,7 @@ async fn recovery(
     params::check(uri, query, &[PARAMS, &accepted].concat())?;
     let found = blocking(move || shards(&engine, &expr)).await?;
     let ip = node.publish_address().ip().to_string();
+    let shown = super::bytes(query);
     answer(
         query,
         "recovery",
@@ -220,8 +221,8 @@ async fn recovery(
                     "0".to_owned()
                 }
                 "files_total" => if fresh { 0 } else { segments.len() }.to_string(),
-                "bytes" | "bytes_recovered" => "0b".to_owned(),
-                "bytes_total" => bytes_text(if fresh { 0 } else { bytes }),
+                "bytes" | "bytes_recovered" => shown(0),
+                "bytes_total" => shown(if fresh { 0 } else { bytes }),
                 "files_percent" | "bytes_percent" => percent.to_owned(),
                 "translog_ops_percent" => "100.0%".to_owned(),
                 _ => "n/a".to_owned(),

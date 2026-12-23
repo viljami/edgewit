@@ -11,6 +11,7 @@ pub mod changes;
 pub mod cluster;
 pub mod cluster_settings;
 pub mod cluster_state;
+pub mod cluster_stats;
 pub mod component_templates;
 pub mod config;
 pub mod contexts;
@@ -343,6 +344,16 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(documented(
             &[Method::GET, Method::PUT],
             routes!(cluster_settings::get, cluster_settings::put),
+        ))
+        .routes(documented(&[Method::GET], routes!(cluster_stats::all)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cluster_stats::some_nodes),
+        ))
+        .routes(documented(&[Method::GET], routes!(cluster_stats::metric)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cluster_stats::index_metric),
         ))
         .routes(documented(&[Method::GET], routes!(cluster_state::all)))
         .routes(documented(&[Method::GET], routes!(cluster_state::metric)))

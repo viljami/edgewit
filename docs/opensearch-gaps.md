@@ -25,14 +25,13 @@ move a document in a cluster (so `date_index_name` there), and the processors th
 
 Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`, component templates and
 `composed_of`, `_cat/{master,cluster_manager,pending_tasks,thread_pool,allocation,repositories,snapshots,segments,recovery}`,
-`_cluster/state` and `_cluster/health/{index}` with `level=indices`. Still missing:
+`_cluster/state` and `_cluster/health/{index}` with `level=indices` and `level=shards`, `_cluster/stats`, `_cat/{nodeattrs,fielddata}`. Still missing:
 
 | Missing | Note |
 |---|---|
 | `POST /{index}/_shrink`, `_split`, `_clone` | Rare at the edge |
-| `GET /_cluster/stats`, `level=shards` in health | Monitoring (`_cluster/allocation/explain` and `_cluster/reroute` done in 3.20.0 and 3.21.0) |
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
-| `GET /{index}/_termvectors`, `/_search_shards`, `/_segments`, `/_source/{id}`, `_cat/fielddata`, `_cat/nodeattrs`, legacy `_template`, `_rank_eval` | Occasional |
+| `GET /{index}/_termvectors`, `/_search_shards`, `/_segments`, `/_source/{id}`, legacy `_template`, `_rank_eval` | Occasional |
 | `POST /_search/template`, `_render/template`, `_msearch/template` | Mustache templates |
 | ISM actions other than `rollover`, `delete` and `snapshot` (`close`, `open`, `force_merge`, `read_only`, `replica_count`, `shrink`, `notification`) and the change-policy API | Follows the index operations above; `snapshot` done in 3.34.0 (ADR 0073) |
 

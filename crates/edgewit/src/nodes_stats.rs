@@ -352,7 +352,7 @@ fn request_breaker() -> Value {
 }
 
 /// `[a], [b]`: names as OpenSearch lists them in an error, sorted.
-fn bracketed(mut names: Vec<&str>) -> String {
+pub(crate) fn bracketed(mut names: Vec<&str>) -> String {
     names.sort_unstable();
     names.dedup();
     names

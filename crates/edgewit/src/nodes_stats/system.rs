@@ -112,6 +112,21 @@ pub fn virtual_bytes(text: &str) -> Option<u64> {
     Some(line.split_whitespace().nth(1)?.parse::<u64>().ok()? * 1024)
 }
 
+/// The operating system's `PRETTY_NAME` in `/etc/os-release`'s text.
+#[must_use]
+pub fn pretty_name(text: &str) -> Option<String> {
+    let name = text
+        .lines()
+        .find_map(|line| line.strip_prefix("PRETTY_NAME="))?;
+    Some(name.trim_matches('"').to_owned())
+}
+
+/// The operating system this node runs on; `None` when it does not say.
+#[must_use]
+pub fn release() -> Option<String> {
+    pretty_name(&read("/etc/os-release")?)
+}
+
 /// `part` of `whole` in whole percent, rounded; 0 for an empty whole.
 #[must_use]
 pub fn percent(part: u64, whole: u64) -> u64 {
