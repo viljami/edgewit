@@ -77,7 +77,8 @@ impl Engine {
 
     /// The primary term in which shard `number` of `meta` was last brought back here.
     fn restored(&self, meta: &IndexMeta, number: u32) -> Option<u64> {
-        let term = fs::read_to_string(self.shard_dir(meta, number).join(RESTORED)).ok()?;
+        let marker = self.shard_dir(meta, number).join(RESTORED);
+        let term = atomic_file::read_to_string(&marker).ok()?;
         term.parse().ok()
     }
 

@@ -60,4 +60,5 @@ pub mod suggest;
 pub mod template;
 pub mod units;
 pub mod update;
+pub mod vault;
 pub mod wal;

@@ -59,7 +59,7 @@ fn all_files() -> impl Iterator<Item = &'static &'static str> {
 pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
     let mut files = BTreeMap::new();
     for name in all_files() {
-        match std::fs::read_to_string(node.data_dir.join(name)) {
+        match edgewit_core::atomic_file::read_to_string(&node.data_dir.join(name)) {
             Ok(text) => {
                 files.insert((*name).to_owned(), text);
             }
@@ -270,7 +270,7 @@ fn write_files(data_dir: &Path, metadata: &Metadata) -> io::Result<Vec<&'static 
         let Some(known) = all_files().find(|known| **known == name.as_str()) else {
             continue;
         };
-        let on_disk = std::fs::read_to_string(data_dir.join(name)).ok();
+        let on_disk = edgewit_core::atomic_file::read_to_string(&data_dir.join(name)).ok();
         if on_disk.is_some_and(|disk| same(&disk, text)) {
             continue;
         }

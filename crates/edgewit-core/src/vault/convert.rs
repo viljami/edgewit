@@ -1,0 +1,162 @@
+//! Sealing the files a directory already holds (ADR 0160), when encryption is turned on for a node that has data. Each
+//! file is replaced whole by its sealed copy, and a file is read by how it starts, so a stop in between leaves nothing
+//! unreadable and the next start goes on.
+
+use std::{
+    ffi::OsStr,
+    fs::{self, File},
+    io::{self, Read, Write as _},
+    path::{Path, PathBuf},
+};
+
+use super::{
+    Vault,
+    format::{HEADER, Header, Kind, Sealer},
+};
+use crate::atomic_file::sync_dir;
+
+/// The files that stay plain: an older release reads its version in `node.json` and stops (ADR 0134), and
+/// `encryption.json` holds the keys.
+pub const PLAIN: &[&str] = &["node.json", super::keyring::FILE];
+
+/// The directories Edgewit makes at the top of `data_dir`. Beside them it keeps `.json` files there, and nothing else.
+const OWN: &[&str] = &["_security", "cluster", "import", "indices"];
+
+/// The end of the name of a sealed copy that has not replaced its file yet.
+const COPY: &str = ".sealing";
+
+/// Whether the entry at the top of `data_dir` is one Edgewit made. What people keep there, such as a certificate, and
+/// the `lost+found` of a disk are not.
+fn is_own(path: &Path, is_dir: bool) -> bool {
+    let Some(name) = path.file_name().and_then(OsStr::to_str) else {
+        return false;
+    };
+    if is_dir {
+        return OWN.contains(&name);
+    }
+    // Also `a.json.tmp`, which a crash leaves behind.
+    name.split('.').skip(1).any(|part| part == "json")
+}
+
+/// What the top of `dir` holds that Edgewit did not make, and so does not seal, by name.
+///
+/// # Errors
+///
+/// `dir` cannot be read.
+pub fn foreign(dir: &Path, except: &[PathBuf]) -> io::Result<Vec<String>> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        if !except.contains(&path) && !is_own(&path, path.is_dir()) {
+            found.extend(path.file_name().map(|name| name.display().to_string()));
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
+/// Calls `visit` with every file under `dir` that is to be sealed: not those in `except`, none that Edgewit did not
+/// make, and no empty ones, such as tantivy's locks.
+fn walk(
+    dir: &Path,
+    except: &[PathBuf],
+    visit: &mut impl FnMut(&Path) -> io::Result<()>,
+) -> io::Result<()> {
+    let mut pending = vec![dir.to_owned()];
+    while let Some(at) = pending.pop() {
+        for entry in fs::read_dir(&at)? {
+            let path = entry?.path();
+            if except.contains(&path) {
+                continue;
+            }
+            let metadata = fs::symlink_metadata(&path)?;
+            let keeps = at == dir
+                && (PLAIN.iter().any(|name| path.ends_with(name))
+                    || !is_own(&path, metadata.is_dir()));
+            if keeps {
+                continue;
+            }
+            if metadata.is_dir() {
+                pending.push(path);
+            } else if metadata.is_file() && metadata.len() > 0 {
+                visit(&path)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether the file at `path` is sealed.
+fn is_sealed(path: &Path) -> io::Result<bool> {
+    let mut start = Vec::with_capacity(HEADER);
+    File::open(path)?
+        .take(HEADER as u64)
+        .read_to_end(&mut start)?;
+    Header::read(&start)
+        .map(|header| header.is_some())
+        .map_err(|err| io::Error::new(err.kind(), format!("{}: {err}", path.display())))
+}
+
+/// A file under `dir` that is sealed already, if there is one.
+///
+/// # Errors
+///
+/// A file cannot be read.
+pub fn find_sealed(dir: &Path, except: &[PathBuf]) -> io::Result<Option<PathBuf>> {
+    let mut found = None;
+    walk(dir, except, &mut |path| {
+        if found.is_none() && is_sealed(path)? {
+            found = Some(path.to_owned());
+        }
+        Ok(())
+    })?;
+    Ok(found)
+}
+
+/// Seals every plain file under `dir` with `vault`. Returns how many.
+///
+/// # Errors
+///
+/// A file cannot be read or written, such as on a full disk: the largest file needs its size once more.
+pub fn seal_all(dir: &Path, except: &[PathBuf], vault: &Vault) -> io::Result<u64> {
+    let mut plain = Vec::new();
+    walk(dir, except, &mut |path| {
+        if path
+            .as_os_str()
+            .as_encoded_bytes()
+            .ends_with(COPY.as_bytes())
+        {
+            // The copy of a conversion that was stopped.
+            fs::remove_file(path)?;
+        } else if !is_sealed(path)? {
+            plain.push(path.to_owned());
+        }
+        Ok(())
+    })?;
+    for path in &plain {
+        seal(path, vault)
+            .map_err(|err| io::Error::new(err.kind(), format!("{}: {err}", path.display())))?;
+    }
+    Ok(plain.len() as u64)
+}
+
+/// Replaces the file at `path` with its sealed copy.
+fn seal(path: &Path, vault: &Vault) -> io::Result<()> {
+    let mut name = path.as_os_str().to_owned();
+    name.push(COPY);
+    let copy = PathBuf::from(name);
+    let mut plain = File::open(path)?;
+    let out = io::BufWriter::new(File::create(&copy)?);
+    fs::set_permissions(&copy, plain.metadata()?.permissions())?;
+    let (header, key) = vault.create(Kind::File)?;
+    let mut sealer = Sealer::new(out, &header, key)?;
+    io::copy(&mut plain, &mut sealer)?;
+    let out = sealer.finish()?;
+    out.flush()?;
+    out.get_ref().sync_all()?;
+    fs::rename(&copy, path)?;
+    path.parent().map_or(Ok(()), sync_dir)
+}
+
+#[cfg(test)]
+mod tests;

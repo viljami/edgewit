@@ -404,7 +404,7 @@ pub fn glob_matches(pattern: &str, name: &str) -> bool {
 }
 
 fn load(path: &Path) -> io::Result<Indices> {
-    let file: CatalogFile = match fs::read(path) {
+    let file: CatalogFile = match atomic_file::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes)?,
         Err(err) if err.kind() == io::ErrorKind::NotFound => CatalogFile::default(),
         Err(err) => return Err(err),

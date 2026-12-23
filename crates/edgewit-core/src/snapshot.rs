@@ -97,7 +97,7 @@ impl Repositories {
     ///
     /// The registry cannot be read or parsed.
     pub fn all(&self) -> io::Result<BTreeMap<String, Repository>> {
-        let mut all: BTreeMap<_, _> = match std::fs::read(self.dir.join(FILE)) {
+        let mut all: BTreeMap<_, _> = match crate::atomic_file::read(&self.dir.join(FILE)) {
             Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
             Err(err) if err.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
             Err(err) => return Err(err),

@@ -82,7 +82,7 @@ pub type Followers = BTreeMap<String, Follower>;
 ///
 /// The file exists but cannot be read or parsed.
 pub fn load(data_dir: &Path) -> io::Result<Followers> {
-    match std::fs::read(data_dir.join(FILE)) {
+    match edgewit_core::atomic_file::read(&data_dir.join(FILE)) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Followers::new()),
         Err(err) => Err(err),

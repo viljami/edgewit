@@ -3,7 +3,7 @@
 //! (ADR 0128). Documents need no history: the index holds each one with the `_seq_no` of its last write. Kept in
 //! `history.json` beside the WAL, saved at each commit.
 
-use std::{fs, io, ops::Range, path::Path, path::PathBuf};
+use std::{io, ops::Range, path::Path, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -61,7 +61,7 @@ impl History {
     ///
     /// The file exists but cannot be read.
     pub fn load(dir: &Path, next_seq_no: u64) -> io::Result<Self> {
-        let stored = match fs::read(dir.join(FILE)) {
+        let stored = match crate::atomic_file::read(&dir.join(FILE)) {
             Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|_| Stored {
                 from: next_seq_no,
                 ..Stored::default()

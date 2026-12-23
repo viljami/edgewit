@@ -181,7 +181,7 @@ pub fn claim(dir: &Path) -> io::Result<()> {
 }
 
 /// The ids in `dir/node.json`, generated when the file does not exist yet. The file is written durably when it does
-/// not name this version.
+/// not name this version, and never encrypted, so an older release reads it (ADR 0160).
 fn ids(dir: &Path) -> io::Result<Ids> {
     let mut ids = match std::fs::read(dir.join(NODE_FILE)) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
@@ -199,7 +199,7 @@ fn ids(dir: &Path) -> io::Result<Ids> {
         ids.version = Some(edgewit_core::VERSION.to_owned());
         std::fs::create_dir_all(dir)?;
         let bytes = serde_json::to_vec_pretty(&ids).map_err(io::Error::other)?;
-        edgewit_core::atomic_file::write(dir, NODE_FILE, &bytes)?;
+        edgewit_core::atomic_file::write_plain(dir, NODE_FILE, &bytes)?;
     }
     Ok(ids)
 }

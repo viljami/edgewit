@@ -161,13 +161,16 @@ impl Pipelines {
         guard: &'a mut MutexGuard<'_, Option<BTreeMap<String, Stored>>>,
     ) -> Result<&'a BTreeMap<String, Stored>, IndexError> {
         if guard.is_none() {
-            let bodies: BTreeMap<String, Value> =
-                match self.dir.as_ref().map(|dir| std::fs::read(dir.join(FILE))) {
-                    None => BTreeMap::new(),
-                    Some(Ok(bytes)) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
-                    Some(Err(err)) if err.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
-                    Some(Err(err)) => return Err(err.into()),
-                };
+            let bodies: BTreeMap<String, Value> = match self
+                .dir
+                .as_ref()
+                .map(|dir| crate::atomic_file::read(&dir.join(FILE)))
+            {
+                None => BTreeMap::new(),
+                Some(Ok(bytes)) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
+                Some(Err(err)) if err.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
+                Some(Err(err)) => return Err(err.into()),
+            };
             let mut map = BTreeMap::new();
             for (id, body) in bodies {
                 // One that is refused now, such as for a database that is gone, stays: its documents say why they fail.

@@ -7,16 +7,22 @@
 //! Reading stops at the first short or corrupt record. Without a later append behind it, it is the end of one that
 //! never returned: [`Wal::open`] truncates the segment there and logs it. With one behind it, the disk damaged
 //! acknowledged records, and [`Wal::open`] fails (ADR 0135).
+//!
+//! Under an unlocked `data_dir` each append is encrypted as one ([`sealed`], ADR 0160).
 
 use std::{
     fs::{self, File, OpenOptions},
-    io::{self, Read, Seek, SeekFrom, Write},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
 };
 
 use serde::{Deserialize, Serialize};
 
-use crate::atomic_file::{self, create_dir_all, sync_dir};
+use crate::{
+    atomic_file::{self, create_dir_all, sync_dir},
+    vault::{self, Vault},
+};
+use sealed::Log;
 
 const SUFFIX: &str = ".wal";
 const HEADER: usize = 8;
@@ -58,6 +64,8 @@ pub struct Wal {
     torn: bool,
     /// Bytes in every segment, the current one included.
     total: u64,
+    /// What the current segment is encrypted with, if it is.
+    log: Option<Log>,
 }
 
 impl Wal {
@@ -71,11 +79,12 @@ impl Wal {
     pub fn open(dir: &Path) -> io::Result<(Self, Vec<Record>)> {
         create_dir_all(dir)?;
         let generations = generations(dir)?;
+        let vault = vault::of(dir);
         let mut records = Vec::new();
         let mut total = 0;
         for &generation in &generations {
             let path = segment_path(dir, generation);
-            total += read_segment(&path, &mut records)?;
+            total += read_segment(&path, vault.as_deref(), &mut records)?;
         }
         let next = generations.last().map_or(0, |last| last + 1);
         let file = create_segment(dir, next)?;
@@ -86,6 +95,7 @@ impl Wal {
             len: 0,
             torn: false,
             total,
+            log: vault.as_deref().map(Log::new).transpose()?,
         };
         Ok((wal, records))
     }
@@ -98,7 +108,10 @@ impl Wal {
     /// off again, at the latest by the next append, which fails when it cannot: reading stops at a torn record, so
     /// nothing may be acknowledged after one.
     pub fn append(&mut self, records: &[Record]) -> io::Result<()> {
-        let bytes = encode(records)?;
+        let mut bytes = encode(records)?;
+        if let Some(log) = &mut self.log {
+            bytes = log.append(&bytes, self.len == 0)?;
+        }
         if self.torn {
             self.cut()?;
         }
@@ -154,10 +167,14 @@ impl Wal {
     /// When the new segment cannot be written, such as on a full disk: the old ones then stay in use. Or when an old
     /// one cannot be removed.
     pub fn keep_only(&mut self, records: &[Record]) -> io::Result<()> {
-        let bytes = encode(records)?;
+        let mut bytes = encode(records)?;
         let next = self.generation + 1;
+        let mut log = vault::of(&self.dir).as_deref().map(Log::new).transpose()?;
+        if let Some(log) = log.as_mut().filter(|_| !bytes.is_empty()) {
+            bytes = log.append(&bytes, true)?;
+        }
         if !bytes.is_empty() {
-            let written = atomic_file::write(&self.dir, &segment_name(next), &bytes);
+            let written = atomic_file::write_plain(&self.dir, &segment_name(next), &bytes);
             if written.is_err() {
                 // Were it left, its records would be replayed after the newer ones appended to the old segment.
                 let _ = fs::remove_file(segment_path(&self.dir, next));
@@ -166,6 +183,7 @@ impl Wal {
         }
         self.file = create_segment(&self.dir, next)?;
         self.generation = next;
+        self.log = log;
         self.len = bytes.len() as u64;
         self.torn = false;
         for generation in generations(&self.dir)? {
@@ -213,10 +231,13 @@ fn encode(records: &[Record]) -> io::Result<Vec<u8>> {
 
 /// Reads the records of one segment into `records` and returns the length kept. A short or corrupt record ends the
 /// segment: the file is truncated there, unless a later append stands behind it.
-fn read_segment(path: &Path, records: &mut Vec<Record>) -> io::Result<u64> {
+fn read_segment(path: &Path, vault: Option<&Vault>, records: &mut Vec<Record>) -> io::Result<u64> {
     let mut file = OpenOptions::new().read(true).write(true).open(path)?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
+    if sealed::is_sealed(&bytes, vault) {
+        return sealed::read(path, vault, &file, bytes, records);
+    }
     let mut offset = 0;
     while let Some((record, len)) = decode(&bytes[offset..])? {
         records.push(record);
@@ -224,26 +245,34 @@ fn read_segment(path: &Path, records: &mut Vec<Record>) -> io::Result<u64> {
     }
     if offset < bytes.len() {
         if let Some(later) = later_append(&bytes, offset) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "the write-ahead log {} is damaged at offset {offset}, before acknowledged writes at offset \
-                     {later}. Move the file away to start without the writes in it; a snapshot or another copy may \
-                     still have them",
-                    path.display()
-                ),
-            ));
+            return Err(damaged(path, offset, later));
         }
-        tracing::warn!(
-            "discarding a torn WAL tail: {} bytes at offset {offset} of {}",
-            bytes.len() - offset,
-            path.display()
-        );
-        file.set_len(offset as u64)?;
-        file.seek(SeekFrom::End(0))?;
-        file.sync_all()?;
+        cut_tail(path, &file, offset, bytes.len())?;
     }
     Ok(offset as u64)
+}
+
+/// The error for a segment damaged at `offset`, with an append behind it at `later`.
+fn damaged(path: &Path, offset: usize, later: usize) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!(
+            "the write-ahead log {} is damaged at offset {offset}, before acknowledged writes at offset {later}. Move \
+             the file away to start without the writes in it; a snapshot or another copy may still have them",
+            path.display()
+        ),
+    )
+}
+
+/// Cuts the segment `file` at `offset`, off an append that never returned.
+fn cut_tail(path: &Path, file: &File, offset: usize, len: usize) -> io::Result<()> {
+    tracing::warn!(
+        "discarding a torn WAL tail: {} bytes at offset {offset} of {}",
+        len - offset,
+        path.display()
+    );
+    file.set_len(offset as u64)?;
+    file.sync_all()
 }
 
 /// Where an append after the damaged record at `damaged` starts, if one does: it began only once the append before it
@@ -311,5 +340,6 @@ fn create_segment(dir: &Path, generation: u64) -> io::Result<File> {
     Ok(file)
 }
 
+mod sealed;
 #[cfg(test)]
 mod tests;

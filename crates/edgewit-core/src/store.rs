@@ -16,7 +16,6 @@ use serde::{Deserialize, Serialize};
 use tantivy::{
     Index, IndexReader, IndexSettings, IndexWriter, ReloadPolicy, TantivyDocument, Term,
     collector::{Count, DocSetCollector},
-    directory::MmapDirectory,
     query::{BooleanQuery, Occur, Query, TermQuery},
     schema::{
         Field, IndexRecordOption, JsonObjectOptions, STORED, Schema, TextFieldIndexing,
@@ -123,8 +122,8 @@ impl Store {
 
     /// Whether the tantivy index in `dir` has the `_fields`, `_text` and `_norms` fields.
     fn has_fields(dir: &Path) -> io::Result<bool> {
-        let directory = MmapDirectory::open(dir).map_err(io::Error::other)?;
-        if !Index::exists(&directory).map_err(io::Error::other)? {
+        let directory = sealed::open(dir)?;
+        if !Index::exists(directory.as_ref()).map_err(io::Error::other)? {
             return Ok(true);
         }
         let index = Index::open(directory).map_err(io::Error::other)?;
@@ -177,9 +176,9 @@ impl Store {
                 .set_fast("raw")
                 .set_expand_dots_enabled(),
         );
-        let directory = MmapDirectory::open(dir).map_err(io::Error::other)?;
+        let directory = sealed::open(dir)?;
         // An index being rebuilt predates `_fields`: it opens with its own schema, and only its stored fields are read.
-        let index = if Index::exists(&directory).map_err(io::Error::other)? {
+        let index = if Index::exists(directory.as_ref()).map_err(io::Error::other)? {
             Index::open(directory)
         } else {
             Index::create(directory, schema.build(), settings())
@@ -493,6 +492,7 @@ mod lost;
 pub mod memory;
 mod merge;
 mod order;
+mod sealed;
 mod segments;
 #[cfg(test)]
 mod tests;

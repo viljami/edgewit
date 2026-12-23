@@ -1,18 +1,73 @@
 //! Durable whole-file replacement (ADR 0005): write `<name>.tmp`, fsync it, rename it over `<name>`, fsync the
-//! directory. A crash leaves the old or the new file, and the rename is durable only once the directory is synced.
+//! directory. Under an unlocked `data_dir` the files are sealed (`crate::vault`), so they are read here too. A crash leaves the old or the new file, and the rename is durable only once the directory is synced.
 
 use std::{
     fs::{self, File},
-    io::{self, Write},
+    io::{self, Read, Write},
     path::Path,
 };
 
-/// Replaces `dir/name` with `bytes` atomically and durably.
+use crate::vault::{
+    self,
+    format::{HEADER, Header},
+};
+
+/// Replaces `dir/name` with `bytes` atomically and durably, sealed when `dir` is.
 ///
 /// # Errors
 ///
 /// Any I/O failure; the old file is then still whole.
 pub fn write(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
+    match vault::of(&dir.join(name)) {
+        Some(vault) => write_plain(dir, name, &vault.seal(bytes)?),
+        None => write_plain(dir, name, bytes),
+    }
+}
+
+/// The content of the file at `path` that [`write`] wrote.
+///
+/// # Errors
+///
+/// Any I/O failure, or a sealed file that cannot be opened.
+pub fn read(path: &Path) -> io::Result<Vec<u8>> {
+    let bytes = fs::read(path)?;
+    vault::content(vault::of(path).as_deref(), bytes)
+        .map_err(|err| io::Error::new(err.kind(), format!("{}: {err}", path.display())))
+}
+
+/// The bytes of content of the file at `path` that [`write`] wrote.
+///
+/// # Errors
+///
+/// Any I/O failure, or a sealed file that was cut.
+pub fn content_len(path: &Path) -> io::Result<u64> {
+    let mut file = File::open(path)?;
+    let len = file.metadata()?.len();
+    let mut start = Vec::with_capacity(HEADER);
+    Read::by_ref(&mut file)
+        .take(HEADER as u64)
+        .read_to_end(&mut start)?;
+    match Header::read(&start)? {
+        Some(_) => vault::format::content_len(len),
+        None => Ok(len),
+    }
+}
+
+/// [`read`], as text.
+///
+/// # Errors
+///
+/// Those of [`read`], or the content is not UTF-8.
+pub fn read_to_string(path: &Path) -> io::Result<String> {
+    String::from_utf8(read(path)?).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
+}
+
+/// [`write`] of `bytes` as they are, for a file that is read before the vault is open or that seals its own content.
+///
+/// # Errors
+///
+/// Any I/O failure; the old file is then still whole.
+pub fn write_plain(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
     let tmp = dir.join(format!("{name}.tmp"));
     let mut out = File::create(&tmp)?;
     out.write_all(bytes)?;
@@ -51,3 +106,6 @@ pub fn create_dir_all(dir: &Path) -> io::Result<()> {
     }
     parent.map_or(Ok(()), sync_dir)
 }
+
+#[cfg(test)]
+mod tests;

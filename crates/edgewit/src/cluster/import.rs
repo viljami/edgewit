@@ -165,5 +165,6 @@ fn write_entries(dir: &Path, entries: &[Entry]) -> io::Result<()> {
 }
 
 fn read_plan(dir: &Path) -> io::Result<Vec<Entry>> {
-    serde_json::from_slice(&std::fs::read(dir.join(PLAN))?).map_err(io::Error::other)
+    serde_json::from_slice(&edgewit_core::atomic_file::read(&dir.join(PLAN))?)
+        .map_err(io::Error::other)
 }
