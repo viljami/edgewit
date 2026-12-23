@@ -96,6 +96,7 @@ export default defineConfig({
 						{ label: 'Upgrading to 5.0', slug: 'project/upgrading-to-5' },
 						{ label: 'Upgrading to 6.0', slug: 'project/upgrading-to-6' },
 						{ label: 'Upgrading to 7.0', slug: 'project/upgrading-to-7' },
+						{ label: 'Upgrading to 8.0', slug: 'project/upgrading-to-8' },
 						{ label: 'Contributing and discussion', slug: 'project/contributing' },
 					],
 				},

@@ -11,6 +11,7 @@ first change is ready, so there are many of them.
 
 | Major version | Released | What changed for existing users | Upgrade |
 |---|---|---|---|
+| **8** | 23 December 2026 | A document or a mapping with a metadata name, such as `_id`, is a 400 | [Upgrading to 8.0](../upgrading-to-8/) |
 | **7** | 23 December 2026 | `simple_query_string` reads its operators as OpenSearch does; six queries that OpenSearch refuses are a 400 | [Upgrading to 7.0](../upgrading-to-7/) |
 | **6** | 22 December 2026 | Cluster settings that did nothing now protect the cluster; a limit of 1000 shard copies for each data node | [Upgrading to 6.0](../upgrading-to-6/) |
 | **5** | 22 December 2026 | A `nested` query matches within one object | [Upgrading to 5.0](../upgrading-to-5/) |
@@ -20,11 +21,15 @@ first change is ready, so there are many of them.
 
 Every change since 3.45 is in the [changelog](https://github.com/viljami/edgewit/blob/main/CHANGELOG.md).
 
-## 7.x
+## 8.x
 
 {/* One file for each change, in src/content/releases/: see site/README.md. A new major version moves `latest` to its own section. */}
 
-<ReleaseTable major={7} latest />
+<ReleaseTable major={8} latest />
+
+## 7.x
+
+<ReleaseTable major={7} />
 
 ## 6.x
 
