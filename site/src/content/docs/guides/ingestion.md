@@ -227,6 +227,8 @@ refused when the pipeline is stored:
 - `script` processors and `if` conditions, since Edgewit has no Painless;
 - processors that are not in the table, such as `ip2geo`.
 
+With security on, a pipeline moves a document only to an index its user may write to. Other documents fail with a 403.
+
 In a cluster a pipeline may not change `_index` or `_id`, so `date_index_name` works on a single node only.
 There, a pipeline that sets `_routing` chooses the document's shard (7.6.0); in a cluster the request's `routing` does.
 
