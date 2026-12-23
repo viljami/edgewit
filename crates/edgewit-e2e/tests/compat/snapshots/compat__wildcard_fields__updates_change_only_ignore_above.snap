@@ -1,0 +1,143 @@
+---
+source: crates/edgewit-e2e/tests/compat/wildcard_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "w": {
+        "type": "wildcard"
+      }
+    },
+    true,
+    null,
+    null
+  ],
+  [
+    {
+      "w": {
+        "type": "keyword"
+      }
+    },
+    null,
+    "illegal_argument_exception",
+    "mapper [w] cannot be changed from type [wildcard] to [keyword]"
+  ],
+  [
+    {
+      "w": {
+        "doc_values": false,
+        "type": "wildcard"
+      }
+    },
+    null,
+    "illegal_argument_exception",
+    "Mapper for [w] conflicts with existing mapper:\n\tCannot update parameter [doc_values] from [true] to [false]"
+  ],
+  [
+    {
+      "w": {
+        "normalizer": "low",
+        "type": "wildcard"
+      }
+    },
+    null,
+    "illegal_argument_exception",
+    "Mapper for [w] conflicts with existing mapper:\n\tCannot update parameter [normalizer] from [default] to [low]"
+  ],
+  [
+    {
+      "short": {
+        "ignore_above": 9,
+        "type": "wildcard"
+      }
+    },
+    true,
+    null,
+    null
+  ],
+  [
+    {
+      "short": {
+        "type": "wildcard"
+      }
+    },
+    true,
+    null,
+    null
+  ],
+  [
+    {
+      "new": {
+        "type": "keyword"
+      }
+    },
+    true,
+    null,
+    null
+  ],
+  [
+    {
+      "new": {
+        "type": "wildcard"
+      }
+    },
+    null,
+    "illegal_argument_exception",
+    "mapper [new] cannot be changed from type [keyword] to [wildcard]"
+  ],
+  {
+    "bare": {
+      "doc_values": false,
+      "type": "wildcard"
+    },
+    "low": {
+      "doc_values": true,
+      "normalizer": "low",
+      "type": "wildcard"
+    },
+    "new": {
+      "type": "keyword"
+    },
+    "short": {
+      "doc_values": true,
+      "type": "wildcard"
+    },
+    "t": {
+      "fields": {
+        "w": {
+          "doc_values": true,
+          "type": "wildcard"
+        }
+      },
+      "type": "text"
+    },
+    "w": {
+      "doc_values": true,
+      "type": "wildcard"
+    }
+  },
+  {
+    "bare": {
+      "wildcard": {
+        "aggregatable": false,
+        "searchable": true,
+        "type": "wildcard"
+      }
+    },
+    "t.w": {
+      "wildcard": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "wildcard"
+      }
+    },
+    "w": {
+      "wildcard": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "wildcard"
+      }
+    }
+  }
+]

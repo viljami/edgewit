@@ -1,0 +1,221 @@
+---
+source: crates/edgewit-e2e/tests/compat/flat_object.rs
+expression: shown
+---
+[
+  [
+    {
+      "docvalue_fields": [
+        "f.a",
+        "f.b.c",
+        "f.b",
+        "f.b.d",
+        "f.e",
+        "whole.a"
+      ]
+    },
+    {
+      "00": [
+        1.0,
+        {
+          "f.a": [
+            "x"
+          ],
+          "f.b.c": [
+            "y"
+          ],
+          "f.b.d": [
+            "1",
+            "2"
+          ],
+          "whole.a": [
+            "x"
+          ]
+        }
+      ],
+      "01": [
+        1.0,
+        {
+          "f.a": [
+            "xy"
+          ],
+          "f.b.c": [
+            "z"
+          ],
+          "f.e": [
+            "true"
+          ],
+          "whole.a": [
+            "xy"
+          ]
+        }
+      ],
+      "02": [
+        1.0,
+        {
+          "f.a": [
+            "q",
+            "x"
+          ],
+          "f.b.c": [
+            "w",
+            "y"
+          ],
+          "whole.a": [
+            "q",
+            "x"
+          ]
+        }
+      ],
+      "03": 1.0,
+      "04": 1.0,
+      "05": 1.0,
+      "06": 1.0,
+      "07": 1.0,
+      "08": 1.0,
+      "09": [
+        1.0,
+        {
+          "f.a": [
+            "x",
+            "y"
+          ],
+          "whole.a": [
+            "x",
+            "y"
+          ]
+        }
+      ],
+      "10": 1.0
+    }
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "f"
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Field [f] of type [flat_object] does not support doc_value in root field"
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "f*"
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Field [f] of type [flat_object] does not support doc_value in root field"
+    ]
+  ],
+  [
+    {
+      "fields": [
+        {
+          "field": "f",
+          "format": "x"
+        }
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Field [f] of type [flat_object] doesn't support formats."
+    ]
+  ],
+  [
+    {
+      "fields": [
+        {
+          "field": "f.a",
+          "format": "x"
+        }
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Field [f.a] of type [flat_object] doesn't support formats."
+    ]
+  ],
+  [
+    {
+      "fields": [
+        "f.a*"
+      ]
+    },
+    {
+      "00": 1.0,
+      "01": 1.0,
+      "02": 1.0,
+      "03": 1.0,
+      "04": 1.0,
+      "05": 1.0,
+      "06": 1.0,
+      "07": 1.0,
+      "08": 1.0,
+      "09": 1.0,
+      "10": 1.0
+    }
+  ],
+  [
+    {
+      "sort": [
+        "f"
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Field [f] of type [flat_object] does not support doc_value in root field"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "terms": {
+            "field": "f"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "illegal_argument_exception",
+      "Field [f] of type [flat_object] does not support doc_value in root field"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "cardinality": {
+            "field": "n"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "illegal_argument_exception",
+      "Field [n] of type [flat_object] does not support doc_value in root field"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "max": {
+            "field": "f"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "illegal_argument_exception",
+      "Field [f] of type [flat_object] does not support doc_value in root field"
+    ]
+  ]
+]

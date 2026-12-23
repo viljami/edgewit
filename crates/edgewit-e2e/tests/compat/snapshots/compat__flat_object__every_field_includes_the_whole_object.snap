@@ -1,0 +1,68 @@
+---
+source: crates/edgewit-e2e/tests/compat/flat_object.rs
+expression: shown
+---
+[
+  [
+    {
+      "query_string": {
+        "query": "x"
+      }
+    },
+    {
+      "00": 1.0,
+      "02": 1.0,
+      "08": 1.0,
+      "09": 1.0
+    }
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "*"
+        ],
+        "query": "x"
+      }
+    },
+    {
+      "00": 1.0,
+      "02": 1.0,
+      "08": 1.0,
+      "09": 1.0
+    }
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "f.a*"
+        ],
+        "query": "x"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "match_phrase_prefix": {
+        "f": "x"
+      }
+    },
+    [
+      "query_shard_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [f] which is of type [flat_object]"
+    ]
+  ],
+  [
+    {
+      "match_phrase_prefix": {
+        "f.a": "x"
+      }
+    },
+    [
+      "query_shard_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [f.a] which is of type [flat_object]"
+    ]
+  ]
+]

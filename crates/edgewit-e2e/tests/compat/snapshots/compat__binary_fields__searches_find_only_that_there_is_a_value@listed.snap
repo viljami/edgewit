@@ -1,0 +1,460 @@
+---
+source: crates/edgewit-e2e/tests/compat/binary_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "exists": {
+        "field": "listed"
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        [
+          "1",
+          1.0,
+          null
+        ],
+        [
+          "2",
+          1.0,
+          null
+        ]
+      ]
+    }
+  ],
+  [
+    {
+      "term": {
+        "listed": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "terms": {
+        "listed": [
+          "YQ=="
+        ]
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "match": {
+        "listed": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "match_phrase": {
+        "listed": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "match_phrase_prefix": {
+        "listed": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [listed] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "match_bool_prefix": {
+        "listed": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "listed"
+        ],
+        "query": "YQ=="
+      }
+    },
+    [
+      "query_shard_exception",
+      "Binary fields do not support searching"
+    ]
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "*"
+        ],
+        "query": "YQ=="
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": []
+    }
+  ],
+  [
+    {
+      "query_string": {
+        "query": "YQ"
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": []
+    }
+  ],
+  [
+    {
+      "range": {
+        "listed": {
+          "gte": "a"
+        }
+      }
+    },
+    [
+      "query_shard_exception",
+      "failed to create query: Field [listed] of type [binary] does not support range queries"
+    ]
+  ],
+  [
+    {
+      "prefix": {
+        "listed": "Y"
+      }
+    },
+    [
+      "query_shard_exception",
+      "Can only use prefix queries on keyword and text fields - not on [listed] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "wildcard": {
+        "listed": "Y*"
+      }
+    },
+    [
+      "query_shard_exception",
+      "Can only use wildcard queries on keyword and text fields - not on [listed] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "regexp": {
+        "listed": "Y.*"
+      }
+    },
+    [
+      "query_shard_exception",
+      "Can only use regexp queries on keyword and text fields - not on [listed] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "fuzzy": {
+        "listed": "YQ"
+      }
+    },
+    [
+      "query_shard_exception",
+      "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [listed] which is of type [binary]"
+    ]
+  ],
+  [
+    {
+      "fields": [
+        "listed"
+      ]
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        [
+          "1",
+          1.0,
+          {
+            "listed": [
+              "U29tZSBi"
+            ]
+          }
+        ],
+        [
+          "2",
+          1.0,
+          {
+            "listed": [
+              "+w==",
+              "YQ==",
+              "YQ=="
+            ]
+          }
+        ],
+        [
+          "3",
+          1.0,
+          null
+        ]
+      ]
+    }
+  ],
+  [
+    {
+      "fields": [
+        {
+          "field": "listed",
+          "format": "x"
+        }
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Field [listed] doesn't support formats."
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "listed"
+      ]
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        [
+          "1",
+          1.0,
+          {
+            "listed": [
+              "U29tZSBi"
+            ]
+          }
+        ],
+        [
+          "2",
+          1.0,
+          {
+            "listed": [
+              "YQ",
+              "+w"
+            ]
+          }
+        ],
+        [
+          "3",
+          1.0,
+          null
+        ]
+      ]
+    }
+  ],
+  [
+    {
+      "docvalue_fields": [
+        {
+          "field": "listed",
+          "format": "x"
+        }
+      ]
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        [
+          "1",
+          1.0,
+          {
+            "listed": [
+              "U29tZSBi"
+            ]
+          }
+        ],
+        [
+          "2",
+          1.0,
+          {
+            "listed": [
+              "YQ",
+              "+w"
+            ]
+          }
+        ],
+        [
+          "3",
+          1.0,
+          null
+        ]
+      ]
+    }
+  ],
+  [
+    {
+      "sort": [
+        "listed"
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "can't sort on binary field"
+    ]
+  ],
+  [
+    {
+      "collapse": {
+        "field": "listed"
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "unknown type for collapse field `listed`, only keywords and numbers are accepted"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "a": {
+          "value_count": {
+            "field": "listed"
+          }
+        }
+      }
+    },
+    {
+      "aggregations": {
+        "a": {
+          "value": 3
+        }
+      },
+      "hits": [
+        [
+          "1",
+          1.0,
+          null
+        ],
+        [
+          "2",
+          1.0,
+          null
+        ],
+        [
+          "3",
+          1.0,
+          null
+        ]
+      ]
+    }
+  ],
+  [
+    {
+      "aggs": {
+        "a": {
+          "cardinality": {
+            "field": "listed"
+          }
+        }
+      }
+    },
+    {
+      "aggregations": {
+        "a": {
+          "value": 3
+        }
+      },
+      "hits": [
+        [
+          "1",
+          1.0,
+          null
+        ],
+        [
+          "2",
+          1.0,
+          null
+        ],
+        [
+          "3",
+          1.0,
+          null
+        ]
+      ]
+    }
+  ],
+  [
+    {
+      "aggs": {
+        "a": {
+          "missing": {
+            "field": "listed"
+          }
+        }
+      }
+    },
+    {
+      "aggregations": {
+        "a": {
+          "doc_count": 1
+        }
+      },
+      "hits": [
+        [
+          "1",
+          1.0,
+          null
+        ],
+        [
+          "2",
+          1.0,
+          null
+        ],
+        [
+          "3",
+          1.0,
+          null
+        ]
+      ]
+    }
+  ],
+  [
+    {
+      "aggs": {
+        "a": {
+          "max": {
+            "field": "listed"
+          }
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Field [listed] of type [binary] is not supported for aggregation [max]"
+    ]
+  ]
+]

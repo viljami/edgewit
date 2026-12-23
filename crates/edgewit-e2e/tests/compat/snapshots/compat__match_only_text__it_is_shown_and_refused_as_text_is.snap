@@ -1,0 +1,215 @@
+---
+source: crates/edgewit-e2e/tests/compat/match_only_text.rs
+expression: shown
+---
+[
+  [
+    [
+      "0",
+      2.0,
+      null,
+      {
+        "m": [
+          "<em>quick</em> brown <em>fox</em>"
+        ]
+      }
+    ],
+    [
+      "2",
+      2.0,
+      null,
+      {
+        "m": [
+          "brown <em>quick</em> <em>fox</em> jumps"
+        ]
+      }
+    ],
+    [
+      "1",
+      1.0,
+      null,
+      {
+        "m": [
+          "the <em>quick</em> <em>quick</em> dog"
+        ]
+      }
+    ],
+    [
+      "3",
+      1.0,
+      null,
+      {
+        "m": [
+          "<em>fox</em>"
+        ]
+      }
+    ],
+    [
+      "4",
+      1.0,
+      null,
+      {
+        "m": [
+          "<em>quick</em>"
+        ]
+      }
+    ]
+  ],
+  [
+    [
+      "0",
+      1.0,
+      null,
+      {
+        "m": [
+          "<em>quick</em> <em>brown</em> fox"
+        ]
+      }
+    ]
+  ],
+  [
+    [
+      "0",
+      2.0,
+      {
+        "m": [
+          "quick brown fox"
+        ],
+        "m.k": [
+          "quick brown fox"
+        ]
+      },
+      null
+    ],
+    [
+      "2",
+      2.0,
+      {
+        "m": [
+          "brown quick fox jumps"
+        ],
+        "m.k": [
+          "brown quick fox jumps"
+        ]
+      },
+      null
+    ],
+    [
+      "1",
+      1.0,
+      {
+        "m": [
+          "the quick quick dog"
+        ],
+        "m.k": [
+          "the quick quick dog"
+        ]
+      },
+      null
+    ],
+    [
+      "3",
+      1.0,
+      {
+        "m": [
+          "fox"
+        ],
+        "m.k": [
+          "fox"
+        ]
+      },
+      null
+    ],
+    [
+      "4",
+      1.0,
+      {
+        "m": [
+          "quick",
+          "brown"
+        ],
+        "m.k": [
+          "quick",
+          "brown"
+        ]
+      },
+      null
+    ]
+  ],
+  [
+    "illegal_argument_exception",
+    "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [m] in order to load field data by uninverting the inverted index. Note that this can use significant memory."
+  ],
+  [
+    "illegal_argument_exception",
+    "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [m] in order to load field data by uninverting the inverted index. Note that this can use significant memory."
+  ],
+  [
+    "illegal_argument_exception",
+    "unknown type for collapse field `m`, only keywords and numbers are accepted"
+  ],
+  [
+    "illegal_argument_exception",
+    "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [m] in order to load field data by uninverting the inverted index. Note that this can use significant memory."
+  ],
+  [
+    "query_shard_exception",
+    "failed to create query: Cannot search on field [n] since it is not indexed."
+  ],
+  [],
+  {
+    "m": {
+      "match_only_text": {
+        "aggregatable": false,
+        "searchable": true,
+        "type": "match_only_text"
+      }
+    },
+    "n": {
+      "match_only_text": {
+        "aggregatable": false,
+        "searchable": false,
+        "type": "match_only_text"
+      }
+    },
+    "t.m": {
+      "match_only_text": {
+        "aggregatable": false,
+        "searchable": true,
+        "type": "match_only_text"
+      }
+    }
+  },
+  "ConstantScore(m:quick) ConstantScore(m:fox)",
+  "ConstantScore(m:fox)",
+  {
+    "mappings": {
+      "properties": {
+        "e": {
+          "analyzer": "english",
+          "type": "match_only_text"
+        },
+        "m": {
+          "fields": {
+            "k": {
+              "type": "keyword"
+            }
+          },
+          "type": "match_only_text"
+        },
+        "n": {
+          "index": false,
+          "type": "match_only_text"
+        },
+        "t": {
+          "fields": {
+            "m": {
+              "type": "match_only_text"
+            }
+          },
+          "type": "text"
+        }
+      }
+    }
+  }
+]

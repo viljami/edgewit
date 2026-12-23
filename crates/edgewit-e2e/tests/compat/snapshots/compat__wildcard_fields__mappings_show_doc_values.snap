@@ -1,0 +1,115 @@
+---
+source: crates/edgewit-e2e/tests/compat/wildcard_fields.rs
+expression: shown
+---
+[
+  [
+    {},
+    {
+      "properties": {
+        "w": {
+          "doc_values": true,
+          "type": "wildcard"
+        }
+      }
+    }
+  ],
+  [
+    {
+      "doc_values": true
+    },
+    {
+      "properties": {
+        "w": {
+          "doc_values": true,
+          "type": "wildcard"
+        }
+      }
+    }
+  ],
+  [
+    {
+      "doc_values": false
+    },
+    {
+      "properties": {
+        "w": {
+          "doc_values": false,
+          "type": "wildcard"
+        }
+      }
+    }
+  ],
+  [
+    {
+      "ignore_above": 3
+    },
+    {
+      "properties": {
+        "w": {
+          "doc_values": true,
+          "ignore_above": 3,
+          "type": "wildcard"
+        }
+      }
+    }
+  ],
+  [
+    {
+      "normalizer": "low"
+    },
+    {
+      "properties": {
+        "w": {
+          "doc_values": true,
+          "normalizer": "low",
+          "type": "wildcard"
+        }
+      }
+    }
+  ],
+  [
+    {
+      "index": false
+    },
+    {
+      "properties": {
+        "w": {
+          "doc_values": true,
+          "type": "wildcard"
+        }
+      }
+    }
+  ],
+  [
+    {
+      "store": true
+    },
+    {
+      "properties": {
+        "w": {
+          "doc_values": true,
+          "type": "wildcard"
+        }
+      }
+    }
+  ],
+  [
+    {
+      "norms": true
+    },
+    "Failed to parse mapping [_doc]: unknown parameter [norms] on mapper [w] of type [wildcard]"
+  ],
+  [
+    {
+      "split_queries_on_whitespace": true
+    },
+    "Failed to parse mapping [_doc]: unknown parameter [split_queries_on_whitespace] on mapper [w] of type [wildcard]"
+  ],
+  [
+    {
+      "foo": 1
+    },
+    "Failed to parse mapping [_doc]: unknown parameter [foo] on mapper [w] of type [wildcard]"
+  ]
+]
