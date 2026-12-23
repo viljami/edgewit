@@ -405,6 +405,7 @@ async fn a_running_snapshot_is_listed_and_cannot_be_restored_or_cloned() {
         shards_total: 2,
         shards_failed: 0,
         in_progress: true,
+        taker: None,
     };
     layout::write_info(
         &edgewit_core::snapshot::store::FsStore::new(&repo.path().join("nightly")),

@@ -9,7 +9,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{engine::Engine, error::IndexError, snapshot::layout};
+use edgewit_core::{engine::Engine, error::IndexError};
 
 use super::{
     cluster::host_of,
@@ -236,7 +236,7 @@ pub async fn snapshots(
     }
     let infos = blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
-        layout::list(&location, &repository)
+        engine.repositories().snapshots(&location, &repository)
     })
     .await?;
     SNAPSHOTS.answer(&query, &infos, |info, column| {

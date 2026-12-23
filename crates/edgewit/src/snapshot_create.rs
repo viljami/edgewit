@@ -178,6 +178,7 @@ fn start(
             .sum(),
         shards_failed: 0,
         in_progress: true,
+        taker: engine.repositories().taker(),
     };
     layout::write_info(location, &info)?;
     Ok(info)
@@ -215,16 +216,8 @@ fn finish(
         layout::discard(location, name)?;
         return Ok(None);
     };
-    info.shards_failed = 0;
-    for (index, meta) in &info.indices {
-        for number in 0..meta.shards {
-            if !layout::has_shard(location, name, index, number) {
-                info.shards_failed += 1;
-            }
-        }
-    }
+    layout::end(location, &mut info);
     info.end_time_in_millis = now();
-    info.in_progress = false;
     layout::write_info(location, &info)?;
     Ok(Some(info))
 }
