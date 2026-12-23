@@ -157,6 +157,15 @@ pub struct Page {
     pub visible: u64,
 }
 
+impl Page {
+    /// Whether there are changes after this page. Its length does not tell: a page of large documents ends early.
+    #[must_use]
+    pub fn more(&self) -> bool {
+        let next: u64 = self.next.0.iter().map(|position| position.seq_no).sum();
+        next < self.visible
+    }
+}
+
 /// The page of `feeds`, one per shard of `since` in shard order, of index `name`.
 ///
 /// # Errors
