@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.2.2](https://github.com/viljami/edgewit/compare/v7.2.1...v7.2.2) - 2026-12-23
+
+### Fixed
+
+- a change that meets an election waits for the next manager
+
 ## [7.2.1](https://github.com/viljami/edgewit/compare/v7.2.0...v7.2.1) - 2026-12-23
 
 ### Fixed
