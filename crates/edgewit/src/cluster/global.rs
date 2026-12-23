@@ -53,7 +53,7 @@ pub async fn send(context: &Context, files: &[(String, String)]) -> Result<(), S
 /// Writes `files` and publishes them, as the manager.
 async fn put(context: &Context, files: &[(String, String)]) -> Result<(), String> {
     if !context.cluster.is_leader() {
-        return Err("this node is no longer the cluster manager".to_owned());
+        return Err(super::tasks::NOT_THE_MANAGER.to_owned());
     }
     let _guard = context.cluster.lock_metadata().await;
     crate::global_state::apply(&context.engine, &context.node, files)
