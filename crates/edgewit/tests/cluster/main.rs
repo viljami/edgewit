@@ -25,6 +25,7 @@ mod next_copy;
 mod pending;
 mod pressure;
 mod reads;
+mod refresh_failures;
 mod remote;
 mod replicas;
 mod reroute;
