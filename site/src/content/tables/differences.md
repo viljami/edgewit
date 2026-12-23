@@ -105,7 +105,7 @@
 
 | `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |
 
-| Errors | include `caused_by` from the JVM parser | leave `caused_by` out, except for a setting that is not a number and a few others; malformed JSON gets Edgewit's own message |
+| Errors | include `caused_by` from the JVM parser | leave `caused_by` out, except for a refused mapping (vNEXT), a setting that is not a number and a few others; malformed JSON gets Edgewit's own message |
 
 | Unknown route or method | a plain string error | the structured error shape, with OpenSearch's wording in `reason` |
 

@@ -9,7 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Legacy index templates.** `_template`, which older shippers and scripts still call.
+1. **More stemmers and token filters.** `kstem`, the light and minimal stemmers, `hunspell`, compound words, and
+   filters with a condition.
 
 ## Clustering
 

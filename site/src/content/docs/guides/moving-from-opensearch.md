@@ -34,7 +34,8 @@ reindex.ssl.certificate_authorities=/etc/edgewit/old-ca.pem
 ## Create the index
 
 `_reindex` copies documents. This script copies what surrounds them: ingest pipelines, component templates, index
-templates, and the matching indices with their mappings, aliases and number of shards. It needs `curl` and `jq`.
+templates of both kinds (the legacy ones since vNEXT), and the matching indices with their mappings, aliases and number
+of shards. It needs `curl` and `jq`.
 
 ```sh
 #!/bin/sh
@@ -56,6 +57,7 @@ curl -fsS "$OLD/_component_template" |
   jq -c '.component_templates[] | {name, body: .component_template}' | put /_component_template
 curl -fsS "$OLD/_index_template" |
   jq -c '.index_templates[] | {name, body: .index_template}' | put /_index_template
+curl -fsS "$OLD/_template" | jq -c 'to_entries[] | {name: .key, body: .value}' | put /_template
 curl -fsS "$OLD/$1" | jq -c 'to_entries[] | {name: .key, body: (.value | {
     aliases, mappings, settings: (.settings.index | with_entries(select(.key |
       IN("number_of_shards", "number_of_replicas", "analysis", "max_ngram_diff"))))})}' | put ''
