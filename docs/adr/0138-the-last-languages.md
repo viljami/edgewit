@@ -1,6 +1,6 @@
 # 0138. Brazilian, CJK, Galician and Greek analyzers, and none for Thai
 
-Status: accepted. Spec §4 (field types), §5 M8, `_analyze`. Builds on ADRs 0113, 0118, 0119, 0121 and 0122.
+Status: accepted; its part on Thai is replaced by ADR 0177. Spec §4 (field types), §5 M8, `_analyze`. Builds on ADRs 0113, 0118, 0119, 0121 and 0122.
 
 ## Context
 
