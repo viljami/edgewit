@@ -177,3 +177,4 @@ mod time_zone;
 mod unsigned_long;
 mod update;
 mod update_by_query;
+mod width_aggs;

@@ -103,20 +103,19 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::RefusedException
         | ErrorKind::PatternParse
         | ErrorKind::KeyParse
-        | ErrorKind::FindMatch => IndexError::of(kind, "bad document"),
-        ErrorKind::RemoteStatusException(_)
+        | ErrorKind::FindMatch
+        | ErrorKind::RemoteStatusException(_)
         | ErrorKind::ResponseException
         | ErrorKind::HttpHostConnectException
         | ErrorKind::UnknownHostException
         | ErrorKind::SocketTimeoutException
-        | ErrorKind::SslException => IndexError::of(kind, "the remote is away"),
-        ErrorKind::RejectedExecutionException | ErrorKind::SearchException => {
-            IndexError::of(kind, "Trying to create too many scroll contexts.")
-        }
-        ErrorKind::NamedObjectNotFoundException => IndexError::of(kind, "unknown field [match]"),
-        ErrorKind::ClassNotFoundException => {
-            IndexError::of(kind, "org.tartarus.snowball.ext.ZzStemmer")
-        }
+        | ErrorKind::SslException
+        | ErrorKind::RejectedExecutionException
+        | ErrorKind::SearchException
+        | ErrorKind::NamedObjectNotFoundException
+        | ErrorKind::ClassNotFoundException
+        | ErrorKind::DateTimeException
+        | ErrorKind::ZoneRulesException => IndexError::of(kind, "a reason"),
         ErrorKind::ChangesExpiredException => IndexError::changes_expired("logs", 0, 12),
         ErrorKind::SecurityException => IndexError::security("a sort on masked field [ssn]"),
     }
@@ -139,6 +138,8 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::illegal_argument(ErrorKind::IllegalArgumentException, StatusCode::BAD_REQUEST)]
 #[case::named_object_not_found(ErrorKind::NamedObjectNotFoundException, StatusCode::BAD_REQUEST)]
 #[case::class_not_found(ErrorKind::ClassNotFoundException, StatusCode::BAD_REQUEST)]
+#[case::zone_offset(ErrorKind::DateTimeException, StatusCode::BAD_REQUEST)]
+#[case::zone(ErrorKind::ZoneRulesException, StatusCode::BAD_REQUEST)]
 #[case::parse(ErrorKind::ParseException, StatusCode::BAD_REQUEST)]
 #[case::mapper_parsing(ErrorKind::MapperParsingException, StatusCode::BAD_REQUEST)]
 #[case::mapper(ErrorKind::MapperException, StatusCode::INTERNAL_SERVER_ERROR)]
