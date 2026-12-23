@@ -217,7 +217,7 @@ Edgewit runs 31 processors:
 |---|---|
 | Fields | `set`, `append`, `remove`, `remove_by_pattern`, `rename`, `copy`, `dot_expander` |
 | Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `join`, `sort`, `gsub`, `date`, `html_strip` |
-| Parsing | `grok`, `dissect`, `kv`, `csv`, `json` |
+| Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent` |
 | Ids and routing | `fingerprint`, `community_id`, `date_index_name` |
 | Flow | `pipeline`, `foreach`, `drop`, `fail` |
 
@@ -225,7 +225,7 @@ Each takes `ignore_failure` and `on_failure`, most take `ignore_missing`, and va
 refused when the pipeline is stored:
 
 - `script` processors and `if` conditions, since Edgewit has no Painless;
-- processors that are not in the table, such as `geoip` and `user_agent`.
+- processors that are not in the table, such as `geoip`.
 
 In a cluster a pipeline may not change `_index` or `_id`, so `date_index_name` works on a single node only.
 There, a pipeline that sets `_routing` chooses the document's shard (7.6.0); in a cluster the request's `routing` does.
@@ -250,3 +250,29 @@ fields into a stable id, and `community_id` gives a network flow the id Zeek and
 each document to a dated index such as `logs-2026-12-01`. `_reindex` runs a pipeline on stored documents with
 `"dest": {"index": "...", "pipeline": "..."}`. Grok runs on Rust's `fancy-regex`, so rare Oniguruma syntax may match
 differently.
+
+### Browsers, systems and devices
+
+`user_agent` (vNEXT) reads a browser's user agent string with the 1,103 expressions OpenSearch 3.10.1 ships:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_ingest/pipeline/_simulate -H 'content-type: application/json' -d '{
+  "pipeline": { "processors": [ { "user_agent": { "field": "agent" } } ] },
+  "docs": [ { "_source": { "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_1_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1.2 Mobile/15E148 Safari/604.1" } } ]
+}'
+```
+
+The document gets this `user_agent`, next to the `original` string:
+
+```json
+{
+  "name": "Mobile Safari",
+  "version": "17.1.2",
+  "os": { "name": "iOS", "version": "17.1.2", "full": "iOS 17.1.2" },
+  "device": { "name": "iPhone" }
+}
+```
+
+`properties` picks fields (`["name", "os"]`), `target_field` puts them elsewhere, and `"ecs": false` writes the flat
+fields of older dashboards (`major`, `os_name`, `os_major`). What no expression knows is called `Other`. The first
+document that needs the expressions makes the node load them, which takes 22 MB of memory.
