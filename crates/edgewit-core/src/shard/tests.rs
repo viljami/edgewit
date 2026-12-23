@@ -331,3 +331,33 @@ fn a_routed_document_keeps_its_routing_through_a_refresh_and_a_crash() {
     assert!(routed.contains(&("a", Some("user-7"))));
     assert!(routed.contains(&("c", None)));
 }
+
+/// A write holds the shard's lock while it syncs the WAL, for as long as the disk takes (#329).
+#[test]
+fn a_search_does_not_wait_for_a_write() {
+    let dir = tempfile::tempdir().unwrap();
+    let shard = open(dir.path());
+    index(&shard, "1", "{}");
+    shard.refresh().unwrap();
+    let (read, seen) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        shard
+            .write("2", |_| {
+                scope.spawn(|| {
+                    let searcher = shard.searcher();
+                    let bases = shard.bases(&searcher).unwrap();
+                    let (_, pinned) = shard.pin();
+                    let _ = shard.schema_fields();
+                    shard.use_mappings(&crate::mapping::Mappings::default());
+                    read.send((searcher.num_docs(), bases, pinned.num_docs()))
+                });
+                let read = seen.recv_timeout(Duration::from_secs(10));
+                assert_eq!(read, Ok((1, vec![0], 1)), "a search waited for the write");
+                Ok(Change::Index("{}".to_owned()))
+            })
+            .unwrap();
+    });
+    assert_eq!(shard.searcher().num_docs(), 1);
+    shard.refresh().unwrap();
+    assert_eq!(shard.searcher().num_docs(), 2);
+}
