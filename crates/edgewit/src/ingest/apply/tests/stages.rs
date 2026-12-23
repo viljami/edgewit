@@ -20,6 +20,7 @@ use crate::{
         Ingest, Stage,
         apply::{Ingested, Prepared, ROOM, Write},
     },
+    pressure::{Held, Pressure},
 };
 
 /// Pipeline `p` with `processors`, at `stage`.
@@ -37,6 +38,7 @@ fn ingest(stage: Stage, processors: &Value) -> (Ingest, Engine, TempDir) {
         stage,
         auto_create: AutoCreate::coordinating(&Arc::default()),
         caller: None,
+        held: None,
     };
     (ingest, engine, dir)
 }
@@ -136,4 +138,45 @@ fn a_request_has_room_for_so_many_split_bytes() {
         ErrorKind::RejectedExecutionException,
         "{error:?}"
     );
+}
+
+/// What a write's documents are split into counts with the bodies of all the writes in flight.
+#[test]
+fn split_bytes_count_in_the_nodes_memory_until_the_write_ends() {
+    let split = json!([{"split_document": {"field": "parts"}}]);
+    let (mut ingest, engine, _dir) = ingest(Stage::Unrouted, &split);
+    let pressure = Arc::new(Pressure::new("1000b"));
+    let current = || pressure.stats()["memory"]["current"]["coordinating_in_bytes"].clone();
+    let held = Arc::new(Held::new(
+        Arc::clone(&pressure),
+        crate::pressure::Stage::Coordinating,
+    ));
+    held.add(100).expect("the body");
+    ingest.held = Some(held);
+    let source = json!({"parts": [1, 2, 3], "text": "x".repeat(100)}).to_string();
+    let write = Write {
+        index: "logs",
+        id: Some("1"),
+        routing: None,
+        source: &source,
+        pipeline: Some("p"),
+    };
+
+    let mut room = ROOM;
+    ingest
+        .prepare(&engine, write, &mut room)
+        .expect("room for one");
+    assert!(ROOM - room > 300, "{room} left");
+    assert_eq!(current(), 100 + ROOM - room);
+
+    let error = (0..3)
+        .find_map(|_| ingest.prepare(&engine, write, &mut room).err())
+        .expect("no room");
+    assert_eq!(
+        error.kind,
+        ErrorKind::RejectedExecutionException,
+        "{error:?}"
+    );
+    drop(ingest);
+    assert_eq!(current(), 0);
 }
