@@ -165,6 +165,27 @@ pub async fn put(
     .await
 }
 
+/// Checks the index and the parameters in a request's URL.
+///
+/// # Errors
+///
+/// OpenSearch's 400 for one that it refuses.
+pub(crate) fn check(
+    method: &Method,
+    index: Option<&str>,
+    uri: &Uri,
+    query: &[(String, String)],
+) -> Result<(), Response> {
+    if let Some(index) = index {
+        reject_path(method, uri.path(), index)?;
+    }
+    params::check(uri, query, INDEX_PARAMS)?;
+    Refresh::parse(query)?;
+    ActiveShards::parse(query)?;
+    render::is_pretty(query)?;
+    Ok(())
+}
+
 async fn run(
     (engine, ingest, replay): (Arc<Engine>, Ingest, bool),
     method: &Method,
@@ -173,10 +194,7 @@ async fn run(
     query: &[(String, String)],
     body: Body,
 ) -> Result<Response, Response> {
-    if let Some(index) = &index {
-        reject_path(method, uri.path(), index)?;
-    }
-    params::check(uri, query, INDEX_PARAMS)?;
+    check(method, index.as_deref(), uri, query)?;
     let refresh = Refresh::parse(query)?;
     let active = Arc::new(ActiveShards::parse(query)?);
     let pretty = render::is_pretty(query)?;
@@ -315,19 +333,30 @@ impl Lines {
     /// The last batch, once the body has ended well. It waits for the end of the body, so a request that fits one
     /// batch is refused whole when it ends badly, as OpenSearch refuses it.
     fn finish(mut self, written: bool) -> Result<Vec<Operation>, OpenSearchError> {
-        if self.empty {
-            return Err(IndexError::parse("request body is required").into());
-        }
-        if !self.partial.is_empty() {
-            return Err(OpenSearchError::illegal_argument(
-                "The bulk request must be terminated by a newline [\\n]",
-            ));
-        }
-        if !written && self.operations.is_empty() {
-            return Err(IndexError::validation("no requests added").into());
-        }
+        let none = !written && self.operations.is_empty();
+        ended(self.empty, !self.partial.is_empty(), none)?;
         Ok(self.take())
     }
+}
+
+/// Checks how a body ended: `empty`, with a `partial` last line, or with `none` of its operations left.
+///
+/// # Errors
+///
+/// OpenSearch's 400 for each.
+pub(crate) fn ended(empty: bool, partial: bool, none: bool) -> Result<(), OpenSearchError> {
+    if empty {
+        return Err(IndexError::parse("request body is required").into());
+    }
+    if partial {
+        return Err(OpenSearchError::illegal_argument(
+            "The bulk request must be terminated by a newline [\\n]",
+        ));
+    }
+    if none {
+        return Err(IndexError::validation("no requests added").into());
+    }
+    Ok(())
 }
 
 /// Runs the ingest pipelines of `operations`, writes what they leave, and adds the entries to `items` in order.
