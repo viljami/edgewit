@@ -1,6 +1,6 @@
 # 0056. The flood stage watermark blocks writes to indices on a full disk
 
-Status: accepted. Spec §4 (index settings) and §5 (cluster mode). Builds on ADR 0054 (disk watermarks) and ADR 0055
+Status: accepted. The other index blocks came with ADR 0150. Spec §4 (index settings) and §5 (cluster mode). Builds on ADR 0054 (disk watermarks) and ADR 0055
 (moves off full disks). Part 3, the last, of milestone C7 ("disk-aware allocation") of the clustering plan.
 
 ## Context
@@ -33,6 +33,5 @@ blocks at all.
 - A cluster stops writes to the indices that would fill a disk, keeps serving searches and deletes, and resumes
   writes by itself once space is back.
 - **Divergences:** the block refuses document writes only; mapping and settings changes (OpenSearch's
-  `METADATA_WRITE` level) are not refused. There is no `index.blocks.write`, `read_only` or `read` yet, and
-  `_cluster/state` does not list the block under `blocks`. A single node never blocks itself, as OpenSearch does
+  `METADATA_WRITE` level) are not refused. A single node never blocks itself, as OpenSearch does
   with `enable_for_single_data_node: false`.
