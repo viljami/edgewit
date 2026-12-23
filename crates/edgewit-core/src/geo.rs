@@ -1,14 +1,16 @@
 //! `geo_point` fields (ADR 0035): a point is indexed as the keyword `lat,lon`, so `exists` finds it and a geo query
 //! tests each document's points from the keyword column. Points are read in OpenSearch's forms: an object with `lat`
-//! and `lon`, an array `[lon, lat]`, the text `"lat,lon"`, a geohash, or WKT `POINT (lon lat)`.
+//! and `lon`, a `geohash` or a `GeoJSON` point, an array `[lon, lat]`, the text `"lat,lon"`, a geohash, or WKT
+//! `POINT (lon lat)`.
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/geo-point/>
+
+pub mod hash;
+mod object;
 
 use serde_json::{Value, json};
 
 /// The Earth's mean radius in metres, as OpenSearch's `GeoUtils.EARTH_MEAN_RADIUS`.
 const EARTH_RADIUS: f64 = 6_371_008.771_4;
-/// The geohash alphabet.
-const BASE32: &[u8] = b"0123456789bcdefghjkmnpqrstuvwxyz";
 
 /// A point in degrees.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -98,7 +100,7 @@ pub enum Refusal {
 ///
 /// [`Refusal`] for a value that is no point, or one with a coordinate out of range.
 pub fn parse(value: &Value, field: &str) -> Result<Point, Refusal> {
-    let point = read(value)?;
+    let point = parse_any(value)?;
     if !(-90.0..=90.0).contains(&point.lat) {
         return Err(Refusal::OutOfRange(format!(
             "illegal latitude value [{:?}] for {field}",
@@ -118,23 +120,17 @@ pub fn parse(value: &Value, field: &str) -> Result<Point, Refusal> {
 /// is brought into it. `None` for a value that is no point.
 #[must_use]
 pub fn parse_wrapped(value: &Value) -> Option<Point> {
-    read(value).ok().map(Point::wrapped)
+    parse_any(value).ok().map(Point::wrapped)
 }
 
 /// Reads a point in any of the forms, whatever its coordinates.
-fn read(value: &Value) -> Result<Point, Refusal> {
+///
+/// # Errors
+///
+/// [`Refusal::Malformed`] for a value that is no point.
+pub fn parse_any(value: &Value) -> Result<Point, Refusal> {
     Ok(match value {
-        Value::Object(object) => {
-            let coordinate = |key: &str| object.get(key).and_then(number);
-            match (coordinate("lat"), coordinate("lon")) {
-                (Some(lat), Some(lon)) if object.len() == 2 => Point { lat, lon },
-                _ => {
-                    return Err(Refusal::Malformed(
-                        "field [lat] and [lon] must be valid numbers".into(),
-                    ));
-                }
-            }
-        }
+        Value::Object(object) => object::read(object)?,
         Value::Array(items) => match items.as_slice() {
             [lon, lat] | [lon, lat, _] => Point {
                 lat: number(lat)
@@ -195,57 +191,7 @@ fn text_point(text: &str) -> Result<Point, Refusal> {
             ))),
         };
     }
-    geohash(text)
-}
-
-/// The south-west corner of the cell when `text` is a geohash, which a `missing` value means by one.
-#[must_use]
-pub fn corner(text: &str) -> Option<Point> {
-    let [lat, lon] = cell(text).ok()?;
-    Some(Point {
-        lat: lat.0,
-        lon: lon.0,
-    })
-}
-
-/// The centre of a geohash cell.
-fn geohash(text: &str) -> Result<Point, Refusal> {
-    let [lat, lon] = cell(text)?;
-    Ok(Point {
-        lat: f64::midpoint(lat.0, lat.1),
-        lon: f64::midpoint(lon.0, lon.1),
-    })
-}
-
-/// The latitudes and longitudes of a geohash cell.
-fn cell(text: &str) -> Result<[(f64, f64); 2], Refusal> {
-    if text.is_empty() || text.len() > 12 {
-        return Err(Refusal::Malformed(format!("unsupported geohash [{text}]")));
-    }
-    let (mut lat, mut lon) = ((-90.0_f64, 90.0_f64), (-180.0_f64, 180.0_f64));
-    let mut even = true;
-    for symbol in text.bytes() {
-        let index = BASE32
-            .iter()
-            .position(|known| *known == symbol.to_ascii_lowercase())
-            .ok_or_else(|| {
-                Refusal::Malformed(format!(
-                    "unsupported symbol [{}] in geohash [{text}]",
-                    char::from(symbol)
-                ))
-            })?;
-        for bit in (0..5).rev() {
-            let range = if even { &mut lon } else { &mut lat };
-            let middle = f64::midpoint(range.0, range.1);
-            if index >> bit & 1 == 1 {
-                range.0 = middle;
-            } else {
-                range.1 = middle;
-            }
-            even = !even;
-        }
-    }
-    Ok([lat, lon])
+    hash::centre(text)
 }
 
 /// The area a geo query matches.

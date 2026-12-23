@@ -4,7 +4,9 @@
 
 use std::sync::Arc;
 
-use super::{DEFAULT_DATE_FORMAT, FieldType, MappingUpdate, Mappings, Properties};
+use super::{
+    DEFAULT_DATE_FORMAT, FieldType, MappingUpdate, Mappings, Properties, completion::contexts,
+};
 use crate::{aggs::render::java_double, analysis::registry::Analyzers, error::IndexError};
 
 impl Mappings {
@@ -46,6 +48,7 @@ impl Mappings {
     pub fn bind(&mut self, analyzers: &Arc<Analyzers>) -> Result<(), IndexError> {
         self.analyzers = Arc::clone(analyzers);
         bind_properties(&mut self.properties, analyzers)?;
+        contexts::check(self)?;
         self.check_normalizers(&self.options)
     }
 }
