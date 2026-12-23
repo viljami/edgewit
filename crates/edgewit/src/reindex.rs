@@ -26,10 +26,7 @@ use serde_json::{Value, json};
 use crate::{
     delete_by_query::{CANCELED, answer, failure},
     documents::Refresh,
-    ingest::{
-        Ingest,
-        apply::{Batch, Done},
-    },
+    ingest::{Ingest, Stage, apply::Batch},
     params, render,
     state::AppState,
     tasks,
@@ -78,6 +75,10 @@ pub async fn post(
     let wait = tasks::api::waits(&query)?;
     let started = Instant::now();
     let request = request::parse(&query, &body)?;
+    let ingest = match &state.cluster {
+        Some(cluster) => ingest.before_routing(cluster),
+        None => ingest,
+    };
     let engine = state.engine;
     let request = match request {
         request::Copy::Local(request) => request,
@@ -134,39 +135,42 @@ pub(crate) fn write(
     refresh: bool,
     ingest: Option<&Ingest>,
 ) -> Result<Vec<Applied>, IndexError> {
-    if let Some(peers) = peers {
-        let answer = peers
-            .bulk(ndjson(&operations), refresh)
-            .map_err(|reason| IndexError::of(ErrorKind::IoException, reason))?;
-        return Ok(applied(answer["items"].as_array().into_iter().flatten()));
-    }
     let batch = match ingest {
-        Some(ingest) => {
+        // The other nodes run the pipelines, as long as one of them is too old for documents past theirs.
+        Some(ingest) if ingest.stage == Stage::Unrouted => {
             let mut batch = ingest.operations(engine, operations, None);
+            batch.check_ids();
             batch.create_missing(engine, &ingest.auto_create);
             batch
         }
-        None => Batch {
+        _ => Batch {
             write: operations.into_iter().enumerate().collect(),
             ..Batch::default()
         },
     };
     let (positions, operations): (Vec<usize>, Vec<Operation>) = batch.write.into_iter().unzip();
-    let written = bulk::execute(engine, operations, refresh, &|meta, _| {
-        meta.settings.followed(&meta.name)
-    })?;
-    let mut items: Vec<(usize, Value)> = positions
+    let written = match peers {
+        _ if operations.is_empty() => Vec::new(),
+        Some(peers) => {
+            let ingested = ingest.is_none_or(|ingest| ingest.stage == Stage::Unrouted);
+            let mut answer = peers
+                .bulk(ndjson(&operations), refresh, ingested)
+                .map_err(|reason| IndexError::of(ErrorKind::IoException, reason))?;
+            match answer["items"].take() {
+                Value::Array(items) => items,
+                _ => Vec::new(),
+            }
+        }
+        None => bulk::execute(engine, operations, refresh, &|meta, _| {
+            meta.settings.followed(&meta.name)
+        })?
         .into_iter()
-        .zip(written)
-        .map(|(position, item)| (position, crate::bulk::render_item(item, Refresh::No)))
-        .collect();
-    items.extend(batch.done.into_iter().map(|(position, done)| {
-        let item = match done {
-            Done::Failed(item) => crate::bulk::render_item(item, Refresh::No),
-            Done::Dropped { action, .. } => json!({action.as_str(): {"result": "noop"}}),
-        };
-        (position, item)
-    }));
+        .map(|item| crate::bulk::render_item(item, Refresh::No))
+        .collect(),
+    };
+    let mut items: Vec<(usize, Value)> = positions.into_iter().zip(written).collect();
+    let done = batch.done.into_iter();
+    items.extend(done.map(|(position, done)| (position, done.render())));
     items.sort_by_key(|(position, _)| *position);
     Ok(applied(items.iter().map(|(_, item)| item)))
 }
@@ -204,7 +208,10 @@ pub fn missing_dest(engine: &Engine, body: &[u8]) -> Option<(String, Vec<u8>)> {
 fn ndjson(operations: &[Operation]) -> String {
     let mut lines = String::new();
     for operation in operations {
-        let mut meta = json!({"_index": operation.index, "_id": operation.id});
+        let mut meta = json!({"_index": operation.index});
+        if let Some(id) = &operation.id {
+            meta["_id"] = id.as_str().into();
+        }
         if let Some(pipeline) = &operation.pipeline {
             meta["pipeline"] = pipeline.as_str().into();
         }

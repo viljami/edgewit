@@ -1,5 +1,7 @@
 //! The operations of a `_bulk` body, read whole before any is sent to a node.
 
+use std::time::Duration;
+
 use axum::body::Bytes;
 use edgewit_core::{
     bulk::{self, Action, Parser},
@@ -9,11 +11,20 @@ use serde_json::{Map, Value};
 
 use super::{Operation, Target, shard_of};
 use crate::{
-    auto_create::wanted, bulk::ended, cluster::route::Context, documents::if_match,
+    auto_create::wanted,
+    bulk::ended,
+    cluster::{ingest::Pipelines, route::Context},
+    documents::if_match,
     error::OpenSearchError,
 };
 
-/// The operations of `body` with their shards.
+/// The operations of a body, and how long their pipelines took when any ran.
+pub(super) struct Split {
+    pub operations: Vec<Operation>,
+    pub ingest_took: Option<Duration>,
+}
+
+/// The operations of `body` with their shards, after their pipelines when `pipelines` runs them here.
 ///
 /// # Errors
 ///
@@ -22,11 +33,13 @@ pub(super) fn split(
     context: &Context,
     body: &Bytes,
     mut parser: Parser,
-) -> Result<Vec<Operation>, OpenSearchError> {
+    pipelines: Option<&Pipelines>,
+) -> Result<Split, OpenSearchError> {
     let mut lines = body.split(|byte| *byte == b'\n');
     // What follows the last newline.
     let rest = lines.next_back().unwrap_or_default();
     let mut operations = Vec::new();
+    let mut ingest_took = None;
     let mut action: &[u8] = &[];
     for line in lines {
         let waited = parser.is_waiting();
@@ -39,17 +52,39 @@ pub(super) fn split(
         } else {
             (line, &[][..])
         };
-        operations.push(place(context, operation, action, body.slice_ref(source))?);
+        // An empty source is a line too: without it, the next action would be read as this one's source.
+        let source = if waited && source.is_empty() {
+            Bytes::from_static(b"\n")
+        } else {
+            body.slice_ref(source)
+        };
+        // A generated id has no version to compare with.
+        let named = operation.id.is_some();
+        let ran = match pipelines {
+            Some(pipelines) => pipelines.run(context, operation, &mut ingest_took),
+            None => Ok((operation, None)),
+        };
+        operations.push(match ran {
+            Ok((operation, changed)) => {
+                let source = changed.map_or(source, Bytes::from);
+                place(context, operation, (action, named), source)?
+            }
+            Err(item) => Operation::ended(item),
+        });
     }
     ended(body.is_empty(), !rest.is_empty(), operations.is_empty())?;
-    Ok(operations)
+    Ok(Split {
+        operations,
+        ingest_took,
+    })
 }
 
-/// `operation`, read from the line `action`, with its shard. The line gets the index and id it leaves out.
+/// `operation`, read from the line `action`, with its shard. The line gets the index, id and routing that the operation
+/// has by now; `named` says whether it had an id of its own.
 fn place(
     context: &Context,
     operation: bulk::Operation,
-    action: &[u8],
+    (action, named): (&[u8], bool),
     source: Bytes,
 ) -> Result<Operation, OpenSearchError> {
     let bulk::Operation {
@@ -65,17 +100,21 @@ fn place(
         Some(Value::Object(meta)) => meta,
         _ => Map::new(),
     };
-    let id = if let Some(id) = id {
-        id
-    } else {
-        // A generated id has no version to compare with.
+    if !named {
         for condition in if_match::PARAMS {
             meta.remove(*condition);
         }
-        edgewit_core::id::document().map_err(IndexError::from)?
+    }
+    let id = match id {
+        Some(id) => id,
+        None => edgewit_core::id::document().map_err(IndexError::from)?,
     };
     meta.insert("_index".to_owned(), index.clone().into());
     meta.insert("_id".to_owned(), id.clone().into());
+    match &routing {
+        Some(routing) => meta.insert("routing".to_owned(), routing.clone().into()),
+        None => meta.remove("routing"),
+    };
     let line = Map::from_iter([(kind.as_str().to_owned(), Value::Object(meta))]);
     let target = Target {
         name: index,
@@ -91,5 +130,6 @@ fn place(
         target,
         shard,
         creates,
+        ended: None,
     })
 }

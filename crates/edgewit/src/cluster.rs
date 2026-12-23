@@ -18,6 +18,7 @@ pub mod feed;
 pub mod global;
 pub mod held;
 pub mod import;
+pub mod ingest;
 pub mod jobs;
 pub mod launch;
 pub mod mget;

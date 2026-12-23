@@ -9,7 +9,7 @@ pub(crate) const PARAM: &str = "op_type";
 
 /// How an index request treats an existing document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Mode {
+pub(crate) enum Mode {
     /// `_doc`: create or replace.
     Index,
     /// `_create`: 409 when it exists.

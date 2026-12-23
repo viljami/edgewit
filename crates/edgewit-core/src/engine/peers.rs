@@ -41,12 +41,13 @@ pub trait Peers: Send + Sync + Debug {
     /// The first document's failure reason.
     fn index(&self, index: &str, docs: Vec<(String, Value)>) -> Result<(), String>;
 
-    /// Runs the `_bulk` request `body` (NDJSON) over the cluster and returns its answer, `items` and all.
+    /// Runs the `_bulk` request `body` (NDJSON) over the cluster and returns its answer, `items` and all. With
+    /// `ingested`, no ingest pipeline runs: the caller ran them, or wants none.
     ///
     /// # Errors
     ///
     /// The request's failure reason.
-    fn bulk(&self, body: String, refresh: bool) -> Result<Value, String>;
+    fn bulk(&self, body: String, refresh: bool, ingested: bool) -> Result<Value, String>;
 
     /// Creates index `name` from the create body `body` on the cluster manager, and waits until this node has it. With
     /// `as_is`, no index template adds to the body.

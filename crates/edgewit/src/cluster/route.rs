@@ -26,7 +26,7 @@ mod escape;
 mod manager;
 mod sum;
 use document::{auto_id, document};
-pub use escape::{percent_decode, routing};
+pub use escape::{percent_decode, rewritten, routing};
 pub(crate) use manager::changing;
 pub(super) use manager::{metadata, metadata_now};
 pub use sum::sum_into;
@@ -183,6 +183,8 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
     request.headers_mut().remove(crate::data_streams::ADOPT);
     // Only a coordinating node runs a part of its task on another node (ADR 0098).
     request.headers_mut().remove(crate::tasks::PARENT);
+    // Only a coordinating node runs the pipelines of a write for another node (ADR 0157).
+    request.headers_mut().remove(super::ingest::DONE);
     let kind = classify(request.method(), request.uri().path());
     // Reads of this node's own state (health, `_cat`, `GET /`) answer at once; anything routed by the cluster state
     // waits until this node holds the current one.
@@ -256,6 +258,7 @@ pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Respo
         *request.method_mut() = parts.method.clone();
         *request.uri_mut() = parts.uri.clone();
         *request.headers_mut() = parts.headers.clone();
+        *request.extensions_mut() = parts.extensions.clone();
         request
     };
     let mut here = run_here(context, rebuild()).await;
@@ -340,10 +343,12 @@ async fn send(
     let replaying = header::HeaderName::from_static(crate::ccr::REPLAY);
     let parent = header::HeaderName::from_static(crate::tasks::PARENT);
     let adopting = header::HeaderName::from_static(crate::data_streams::ADOPT);
+    let ingested = header::HeaderName::from_static(super::ingest::DONE);
     for name in [
         header::CONTENT_TYPE,
         header::ACCEPT,
         part,
+        ingested,
         replaying,
         parent,
         adopting,
@@ -377,6 +382,7 @@ async fn send(
             *response.status_mut() = reply.status;
             for name in [
                 header::CONTENT_TYPE,
+                header::LOCATION,
                 header::HeaderName::from_static(STATE_VERSION),
             ] {
                 if let Some(value) = reply.headers.get(&name) {
