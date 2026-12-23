@@ -5,7 +5,11 @@ use std::{cell::RefCell, sync::Arc};
 use rstest::rstest;
 
 use super::*;
-use crate::{catalog::Catalog, ism::force_merge::Merge, sm::run::Listed};
+use crate::{
+    catalog::Catalog,
+    ism::{Policy, budget::Storage, force_merge::Merge},
+    sm::run::Listed,
+};
 
 const NOW: i64 = 1_700_000_000_000;
 
@@ -44,6 +48,12 @@ impl Snapshots for Repository<'_> {
 impl Merges for Repository<'_> {
     fn merge(&self, _: &str, _: u32) -> Merge {
         unreachable!("the policies have no force merge")
+    }
+}
+
+impl Disks for Repository<'_> {
+    fn storage(&self) -> Result<Vec<Storage>, String> {
+        unreachable!("the policies have no disk budget")
     }
 }
 
