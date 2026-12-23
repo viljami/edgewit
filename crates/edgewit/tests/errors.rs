@@ -96,6 +96,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::IndexClosedException => IndexError::closed("logs", "uuid"),
         ErrorKind::FailProcessorException
         | ErrorKind::Exception
+        | ErrorKind::RefusedException
         | ErrorKind::PatternParse
         | ErrorKind::KeyParse
         | ErrorKind::FindMatch => IndexError::of(kind, "bad document"),
@@ -180,6 +181,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::search(ErrorKind::SearchException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::closed(ErrorKind::IndexClosedException, StatusCode::BAD_REQUEST)]
 #[case::fail_processor(ErrorKind::FailProcessorException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::refused_exception(ErrorKind::RefusedException, StatusCode::BAD_REQUEST)]
 #[case::exception(ErrorKind::Exception, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::pattern_parse(ErrorKind::PatternParse, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::key_parse(ErrorKind::KeyParse, StatusCode::INTERNAL_SERVER_ERROR)]

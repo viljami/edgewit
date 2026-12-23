@@ -1,0 +1,8 @@
+---
+source: crates/edgewit-e2e/tests/compat/compound_queries.rs
+expression: found
+---
+{
+  "a field": "6: 60.0, 5: 5.5, 4: 4.75, 2: 2.1, 1: 1.25, 0: 0.5",
+  "weights": "2: 10.0, 6: 10.0, 1: 5.0, 5: 5.0, 0: 2.0, 4: 2.0"
+}

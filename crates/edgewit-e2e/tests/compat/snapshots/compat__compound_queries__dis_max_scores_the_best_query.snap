@@ -1,0 +1,23 @@
+---
+source: crates/edgewit-e2e/tests/compat/compound_queries.rs
+expression: found
+---
+{
+  "a boost that passes a min_score": "0: 1.6143, 4: 1.6143",
+  "a keyword": "2: 1.3582908, 6: 1.3582908, 0: 1.1793667, 4: 1.1793667, 1: 0.4374225, 5: 0.4374225",
+  "a list": "400 parsing_exception | parsing_exception: [dis_max] query malformed, no start_object after query name",
+  "as a filter": "1: 0.0, 2: 0.0, 3: 0.0, 5: 0.0, 6: 0.0",
+  "bad tie breaker": "400 number_format_exception | number_format_exception: For input string: \"x\"",
+  "best": "1: 0.29767057, 5: 0.29767057, 2: 0.24382064, 6: 0.24382064, 0: 0.17936666, 4: 0.17936666",
+  "boost": "1: 0.84899044, 5: 0.84899044, 2: 0.6954042, 6: 0.6954042, 0: 0.44841668, 4: 0.44841668",
+  "in a bool": "2: 1.4876413, 6: 1.4876413, 0: 1.3587333, 4: 1.3587333, 1: 0.59534115, 5: 0.59534115",
+  "no queries": "400 parsing_exception | parsing_exception: [_na] query malformed, must start with start_object",
+  "one query": "0: 0.17936666, 4: 0.17936666, 1: 0.13975196, 5: 0.13975196, 2: 0.1144702, 6: 0.1144702",
+  "one query with a boost": "0: 0.5381, 4: 0.5381, 1: 0.41925585, 5: 0.41925585, 2: 0.3434106, 6: 0.3434106",
+  "queries missing": "400 parsing_exception | parsing_exception: [dis_max] requires 'queries' field with at least one clause",
+  "tie breaker": "1: 0.33959615, 5: 0.33959615, 2: 0.2781617, 6: 0.2781617, 0: 0.17936666, 4: 0.17936666",
+  "tie breaker above one": "400 search_phase_execution_exception | query_shard_exception: failed to create query: tieBreakerMultiplier must be in [0, 1]",
+  "tie breaker below zero": "400 search_phase_execution_exception | query_shard_exception: failed to create query: tieBreakerMultiplier must be in [0, 1]",
+  "unknown parameter": "400 parsing_exception | parsing_exception: [dis_max] query does not support [x]",
+  "with match_none": "0: 0.17936666, 4: 0.17936666, 1: 0.13975196, 5: 0.13975196, 2: 0.1144702, 6: 0.1144702"
+}

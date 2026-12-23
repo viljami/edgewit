@@ -1,0 +1,33 @@
+---
+source: crates/edgewit-e2e/tests/compat/compound_queries.rs
+expression: found(queries).await
+---
+{
+  "a list of factors": "400 parsing_exception | parsing_exception: [field_value_factor] field 'factor' does not support lists or objects",
+  "bad factor": "400 number_format_exception | number_format_exception: For input string: \"x\"",
+  "bad modifier": "400 illegal_argument_exception | illegal_argument_exception: No enum constant org.opensearch.common.lucene.search.function.FieldValueFactorFunction.Modifier.X",
+  "boolean": "7: 9.0, 3: 1.0, 6: 1.0, 2: 0.0, 4: 0.0, 5: 0.0",
+  "date": "6: 12.24743, 5: 12.247409, 4: 12.247388, 3: 12.247366, 2: 12.247345, 7: 0.0",
+  "float": "6: 60.0, 5: 5.5, 4: 4.75, 3: 3.0, 2: 2.1, 7: 1.0",
+  "missing": "500 search_phase_execution_exception | exception: Missing value for field [f]",
+  "modifier ln": "7: 2.2082744, 6: 2.0541236, 5: 1.8718021, 4: 1.6486586, 3: 1.3609765, 2: 0.9555114",
+  "modifier ln1p": "7: 2.3125353, 6: 2.1747518, 5: 2.014903, 4: 1.8245493, 3: 1.5892352, 2: 1.2809339",
+  "modifier ln2p": "7: 2.406945, 6: 2.2823822, 5: 2.1400661, 4: 1.974081, 3: 1.7749523, 2: 1.5260563",
+  "modifier log": "7: 0.95904136, 6: 0.8920946, 5: 0.81291336, 4: 0.7160033, 3: 0.5910646, 2: 0.41497332",
+  "modifier log1p": "7: 1.0043213, 6: 0.9444827, 5: 0.8750613, 4: 0.79239166, 3: 0.6901961, 2: 0.5563025",
+  "modifier log2p": "7: 1.045323, 6: 0.9912261, 5: 0.9294189, 4: 0.85733247, 3: 0.770852, 2: 0.6627578",
+  "modifier none": "7: 9.099999, 6: 7.7999997, 5: 6.5, 4: 5.2, 3: 3.8999999, 2: 2.6",
+  "modifier reciprocal": "2: 0.3846154, 3: 0.25641027, 4: 0.1923077, 5: 0.15384616, 6: 0.12820514, 7: 0.10989011",
+  "modifier sqrt": "7: 3.0166206, 6: 2.7928479, 5: 2.5495098, 4: 2.280351, 3: 1.9748417, 2: 1.6124516",
+  "modifier square": "7: 82.81, 6: 60.839996, 5: 42.249996, 4: 27.039997, 3: 15.209999, 2: 6.7599993",
+  "negative": "400 search_phase_execution_exception | illegal_argument_exception: field value function must not produce negative scores, but got: [-2.0] for field value: [2.0]",
+  "negative of ln": "400 search_phase_execution_exception | illegal_argument_exception: field value function must not produce negative scores, but got: [-1.6094378975329393] for field value: [2.0]; consider using ln1p or ln2p instead of ln to avoid negative scores",
+  "negative of log": "400 search_phase_execution_exception | illegal_argument_exception: field value function must not produce negative scores, but got: [-0.6989699978645267] for field value: [2.0]; consider using log1p or log2p instead of log to avoid negative scores",
+  "no field": "400 parsing_exception | parsing_exception: [field_value_factor] required field 'field' missing",
+  "reciprocal of nothing": "0: 3.4028235e+38, 1: 1.0, 2: 0.5, 3: 0.33333334, 4: 0.25, 5: 0.2, 6: 0.16666667, 7: 0.14285715",
+  "several numbers": "5: 5.0, 6: 5.0, 4: 4.0, 3: 3.0, 2: 2.0, 7: 1.0",
+  "text": "400 search_phase_execution_exception | query_shard_exception: failed to create query: Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [t] in order to load field data by uninverting the inverted index. Note that this can use significant memory.",
+  "unknown parameter": "400 parsing_exception | parsing_exception: field_value_factor query does not support [x]",
+  "unmapped": "400 search_phase_execution_exception | exception: Unable to find a field mapper for field [zz]. No 'missing' value defined.",
+  "unmapped with a missing": "2: 2.0, 3: 2.0, 4: 2.0, 5: 2.0, 6: 2.0, 7: 2.0"
+}

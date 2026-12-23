@@ -1,0 +1,85 @@
+---
+source: crates/edgewit-e2e/tests/compat/compound_queries.rs
+expression: "explained[\"explanation\"]"
+---
+{
+  "description": "function score, product of:",
+  "details": [
+    {
+      "description": "weight(t:fox in 2) [PerFieldSimilarity], result of:",
+      "details": [
+        {
+          "description": "score(freq=1.0), computed as boost * idf * tf from:",
+          "details": [
+            {
+              "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+              "details": [
+                {
+                  "description": "n, number of documents containing term",
+                  "details": [],
+                  "value": 6
+                },
+                {
+                  "description": "N, total number of documents with field",
+                  "details": [],
+                  "value": 8
+                }
+              ],
+              "value": 0.3254224
+            },
+            {
+              "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+              "details": [
+                {
+                  "description": "freq, occurrences of term within document",
+                  "details": [],
+                  "value": 1.0
+                },
+                {
+                  "description": "k1, term saturation parameter",
+                  "details": [],
+                  "value": 1.2
+                },
+                {
+                  "description": "b, length normalization parameter",
+                  "details": [],
+                  "value": 0.75
+                },
+                {
+                  "description": "dl, length of field",
+                  "details": [],
+                  "value": 3.0
+                },
+                {
+                  "description": "avgdl, average length of field",
+                  "details": [],
+                  "value": 1.75
+                }
+              ],
+              "value": 0.35175878
+            }
+          ],
+          "value": 0.1144702
+        }
+      ],
+      "value": 0.1144702
+    },
+    {
+      "description": "min of:",
+      "details": [
+        {
+          "description": "field value function: log1p(doc['n'].value?:1.0 * factor=2.0)",
+          "details": [],
+          "value": 0.69897
+        },
+        {
+          "description": "maxBoost",
+          "details": [],
+          "value": 340282350000000000000000000000000000000.0
+        }
+      ],
+      "value": 0.69897
+    }
+  ],
+  "value": 0.08001123
+}

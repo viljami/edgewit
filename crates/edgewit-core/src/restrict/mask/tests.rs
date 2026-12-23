@@ -84,6 +84,14 @@ fn masked_fields_in_aggregations_sorts_and_collapse_are_found() {
             "a suggestion on masked field [ssn]",
         ),
         (
+            json!({"query": {"bool": {"must": [{"function_score": {"random_score": {"seed": 1, "field": "ssn"}}}]}}}),
+            "a score by masked field [ssn]",
+        ),
+        (
+            json!({"query": {"function_score": {"functions": [{"gauss": {"card.place": {"origin": "1,1"}}}]}}}),
+            "a score by masked field [card.place]",
+        ),
+        (
             json!({"script_fields": {"s": {"script": "1"}}}),
             "[script_fields]",
         ),
