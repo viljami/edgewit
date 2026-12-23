@@ -1,7 +1,7 @@
 | Area | Missing |
 |---|---|
 
-| Queries | `match_none`, `boosting`, `dis_max`, `function_score`, `script_score`, `terms_set`, `more_like_this`, `intervals`, `span_*`, `geo_polygon`, `geo_shape`, k-NN and neural queries; `multi_match` types `cross_fields`, `phrase_prefix` and `bool_prefix`; a scoring `rewrite` |
+| Queries | `match_none`, `boosting`, `dis_max`, `function_score`, `script_score`, `terms_set`, `more_like_this`, `intervals`, `span_*`, `geo_polygon`, `geo_shape`, k-NN and neural queries; the `multi_match` type `cross_fields`; a scoring `rewrite` |
 
 | Search body | `post_filter`, `rescore`, `suggest`, `min_score`, `terminate_after`, `indices_boost`, `profile`, `ext` |
 
