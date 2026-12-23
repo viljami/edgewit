@@ -157,14 +157,13 @@ impl Usage {
     }
 }
 
-/// Whether clients write to the index of `meta` through its data stream or an alias.
+/// Whether clients write to the index of `meta` through its data stream or an alias, also one without `is_write_index` that
+/// names no other index.
 fn is_written(engine: &Engine, meta: &IndexMeta) -> bool {
-    let flagged = meta.aliases.iter();
-    let flagged = flagged.filter(|(_, alias)| alias.is_write_index == Some(true));
     meta.stream()
         .into_iter()
         .chain(meta.settings.rollover_alias.as_deref())
-        .chain(flagged.map(|(name, _)| name.as_str()))
+        .chain(meta.aliases.keys().map(String::as_str))
         .any(|name| {
             let written = engine.catalog().write_index(name);
             written.is_ok_and(|index| index == meta.name)
