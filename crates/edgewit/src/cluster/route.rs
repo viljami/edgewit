@@ -113,7 +113,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         }
         ["_plugins", "_replication", _, "_start"] if write => Kind::RemoteMetadata,
         [
-            "_index_template" | "_component_template" | "_data_stream",
+            "_index_template" | "_component_template" | "_template" | "_data_stream",
             ..,
         ]
         | ["_aliases"]

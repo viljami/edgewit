@@ -30,7 +30,7 @@ Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`
 | Missing | Note |
 |---|---|
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
-| `GET /{index}/_termvectors`, `/_search_shards`, `/_segments`, `/_source/{id}`, legacy `_template`, `_rank_eval` | Occasional |
+| `GET /{index}/_termvectors`, `/_search_shards`, `/_segments`, `/_source/{id}`, `_rank_eval` | Occasional |
 | `POST /_search/template`, `_render/template`, `_msearch/template` | Mustache templates |
 | ISM actions `allocation`, `shrink`, `alias`, `notification`, `rollup` and `transform`, and the change-policy API | `snapshot` done in 3.34.0 (ADR 0073), those that change the index in 7.11.0 (ADR 0152) |
 

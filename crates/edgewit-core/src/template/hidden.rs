@@ -37,10 +37,14 @@ impl IndexTemplate {
 /// refused where it is read.
 #[must_use]
 pub fn asked(body: &[u8]) -> bool {
-    serde_json::from_slice::<Value>(body)
-        .ok()
-        .and_then(|body| body::flatten(body.get("settings")?).remove(HIDDEN))
-        .is_some_and(|hidden| hidden == Value::Bool(true) || hidden == "true")
+    given(body) == Some(true)
+}
+
+/// The `index.hidden` of the create body `body`.
+pub(super) fn given(body: &[u8]) -> Option<bool> {
+    let body: Value = serde_json::from_slice(body).ok()?;
+    let hidden = body::flatten(body.get("settings")?).remove(HIDDEN)?;
+    Some(hidden == "true")
 }
 
 /// Refuses index template `name` when it matches every index and its component templates hide them.
@@ -75,8 +79,9 @@ pub fn check_component(
     if !component.hides() {
         return Ok(());
     }
-    let mut guard = templates.lock();
+    let mut guard = templates.store.lock();
     let global: Vec<&str> = templates
+        .store
         .loaded(&mut guard)?
         .iter()
         .filter(|(_, template)| {

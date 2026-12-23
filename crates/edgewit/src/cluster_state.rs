@@ -325,7 +325,7 @@ fn metadata(
             "last_accepted_config": config,
             "voting_config_exclusions": [],
         },
-        "templates": {},
+        "templates": legacy_templates(engine),
         "indices": metas
             .iter()
             .map(|meta| (meta.name.clone(), index_metadata(meta)))
@@ -347,6 +347,21 @@ fn metadata(
             .collect::<Map<_, _>>() });
     }
     out
+}
+
+/// The legacy templates, with the type that OpenSearch names inside.
+fn legacy_templates(engine: &Engine) -> Map<String, Value> {
+    let templates = engine.legacy_templates().get(None).unwrap_or_default();
+    templates
+        .into_iter()
+        .map(|(name, template)| {
+            let mut shown = template.render(false);
+            if shown["mappings"] != json!({}) {
+                shown["mappings"] = json!({ "_doc": shown["mappings"] });
+            }
+            (name, shown)
+        })
+        .collect()
 }
 
 async fn answer(

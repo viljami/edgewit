@@ -7,20 +7,20 @@ pub mod body;
 pub mod component;
 mod data_stream;
 pub mod hidden;
+pub mod legacy;
+mod store;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    io,
-    path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard},
+    path::Path,
 };
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 pub use self::body::{merge, parse};
+use self::store::Store;
 use crate::{
-    atomic_file,
     catalog::glob_matches,
     error::{ErrorKind, IndexError},
 };
@@ -31,7 +31,7 @@ const FILE: &str = "templates.json";
 pub const COMPONENT_FILE: &str = "component_templates.json";
 
 /// One template as stored: the body's parts, normalized.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct IndexTemplate {
     pub index_patterns: Vec<String>,
     /// `template.settings` as flat `index.`-prefixed keys with string values.
@@ -117,11 +117,9 @@ impl IndexTemplate {
 /// The templates, loaded from `templates.json` (or `component_templates.json`) on first use.
 #[derive(Debug)]
 pub struct Templates {
-    dir: PathBuf,
-    file: &'static str,
+    store: Store<IndexTemplate>,
     /// `index template` or `component template`, as messages name them.
     kind: &'static str,
-    map: Mutex<Option<BTreeMap<String, IndexTemplate>>>,
 }
 
 impl Templates {
@@ -129,10 +127,8 @@ impl Templates {
     #[must_use]
     pub fn new(data_dir: &Path) -> Self {
         Self {
-            dir: data_dir.to_owned(),
-            file: FILE,
+            store: Store::new(data_dir, FILE),
             kind: "index template",
-            map: Mutex::new(None),
         }
     }
 
@@ -140,10 +136,8 @@ impl Templates {
     #[must_use]
     pub fn components(data_dir: &Path) -> Self {
         Self {
-            dir: data_dir.to_owned(),
-            file: COMPONENT_FILE,
+            store: Store::new(data_dir, COMPONENT_FILE),
             kind: "component template",
-            map: Mutex::new(None),
         }
     }
 
@@ -170,7 +164,7 @@ impl Templates {
         create_only: bool,
         streams: &BTreeSet<String>,
     ) -> Result<(), IndexError> {
-        self.change(|map| {
+        self.store.change(|map| {
             if create_only && map.contains_key(name) {
                 return Err(IndexError::illegal_argument(format!(
                     "{} [{name}] already exists",
@@ -213,8 +207,8 @@ impl Templates {
     ///
     /// 404 `resource_not_found_exception` when a concrete name is missing; `i_o_exception`.
     pub fn get(&self, names: Option<&str>) -> Result<Vec<(String, IndexTemplate)>, IndexError> {
-        let mut guard = self.lock();
-        let map = self.loaded(&mut guard)?;
+        let mut guard = self.store.lock();
+        let map = self.store.loaded(&mut guard)?;
         let Some(names) = names else {
             return Ok(map
                 .iter()
@@ -249,7 +243,7 @@ impl Templates {
         name: &str,
         streams: &BTreeSet<String>,
     ) -> Result<(), IndexError> {
-        self.change(|map| {
+        self.store.change(|map| {
             data_stream::check_unused(map, streams, name)?;
             map.remove(name).map(|_| ()).ok_or_else(|| {
                 IndexError::of(
@@ -271,53 +265,14 @@ impl Templates {
         index: &str,
         hidden: bool,
     ) -> Result<Option<(String, IndexTemplate)>, IndexError> {
-        let mut guard = self.lock();
-        let map = self.loaded(&mut guard)?;
+        let mut guard = self.store.lock();
+        let map = self.store.loaded(&mut guard)?;
         Ok(best(map, index, hidden).map(|(name, template)| (name.clone(), template.clone())))
-    }
-
-    fn change(
-        &self,
-        apply: impl FnOnce(&mut BTreeMap<String, IndexTemplate>) -> Result<(), IndexError>,
-    ) -> Result<(), IndexError> {
-        let mut guard = self.lock();
-        let mut next = self.loaded(&mut guard)?.clone();
-        apply(&mut next)?;
-        atomic_file::write(
-            &self.dir,
-            self.file,
-            &serde_json::to_vec(&next).map_err(io::Error::other)?,
-        )?;
-        *guard = Some(next);
-        Ok(())
-    }
-
-    pub(super) fn loaded<'a>(
-        &self,
-        guard: &'a mut MutexGuard<'_, Option<BTreeMap<String, IndexTemplate>>>,
-    ) -> Result<&'a BTreeMap<String, IndexTemplate>, IndexError> {
-        if guard.is_none() {
-            let map = match crate::atomic_file::read(&self.dir.join(self.file)) {
-                Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
-                Err(err) if err.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
-                Err(err) => return Err(err.into()),
-            };
-            **guard = Some(map);
-        }
-        Ok(guard
-            .as_ref()
-            .unwrap_or_else(|| unreachable!("loaded above")))
     }
 
     /// Forgets the templates in memory, so the next use reads `templates.json` again (ADR 0022).
     pub fn reload(&self) {
-        *self.lock() = None;
-    }
-
-    pub(super) fn lock(&self) -> MutexGuard<'_, Option<BTreeMap<String, IndexTemplate>>> {
-        self.map
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.store.reload();
     }
 }
 

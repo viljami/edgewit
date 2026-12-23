@@ -140,23 +140,6 @@ pub async fn get_all(
     list(engine, &uri, &query, None).await
 }
 
-/// Handles `GET /_template`: the legacy templates. Edgewit keeps only composable ones (`_index_template`), so there
-/// are none, as on an OpenSearch cluster that never had one.
-///
-/// # Errors
-///
-/// 400 for an unrecognized parameter.
-#[utoipa::path(
-    get,
-    path = "/_template",
-    responses((status = 200, description = "An empty object: no legacy templates.", content_type = "application/json"))
-)]
-pub async fn legacy(uri: Uri, Query(query): Params) -> Result<Response, Response> {
-    params::check(&uri, &query, GET_PARAMS)?;
-    let pretty = render::is_pretty(&query)?;
-    Ok(render::json(&json!({}), pretty))
-}
-
 async fn list(
     engine: Arc<Engine>,
     uri: &Uri,
