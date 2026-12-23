@@ -43,6 +43,7 @@ mod secured;
 mod segments;
 mod shared_security;
 mod silent;
+mod silent_store;
 #[path = "../common/slow.rs"]
 mod slow;
 mod snapshots;
