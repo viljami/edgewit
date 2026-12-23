@@ -15,7 +15,7 @@ pub use mask::{Mask, Masked};
 
 use crate::{
     catalog::{IndexMeta, glob_matches},
-    mapping::{FieldType, Mappings, Properties},
+    mapping::{FieldType, Mappings, Properties, Restricted},
     search::{
         Filters, Target,
         query::{Bool, Query},
@@ -96,7 +96,6 @@ pub fn restrict_meta(mut meta: IndexMeta, restrictions: &Restrictions) -> IndexM
     let all = Arc::new(meta.mappings.clone());
     if let Some(rule) = &restriction.fields {
         meta.mappings = rule.mappings(&meta.mappings);
-        meta.mappings.hides_fields = true;
         meta.mappings.drop_aliases(&|target| !rule.shows(target));
         meta.shown_fields = Some(Arc::clone(rule));
     }
@@ -105,7 +104,10 @@ pub fn restrict_meta(mut meta: IndexMeta, restrictions: &Restrictions) -> IndexM
         meta.mappings.drop_aliases(&|target| masks.0.masks(target));
     }
     // The query of the role may name what was taken out.
-    meta.mappings.unrestricted = Some(all);
+    meta.mappings.restricted = Some(Restricted {
+        all,
+        hides_fields: restriction.fields.is_some(),
+    });
     meta.masked_fields.clone_from(&restriction.masks);
     meta.hidden_documents = restriction.query.is_some();
     meta

@@ -3,6 +3,8 @@
 //! only when given, as in OpenSearch.
 //! <https://docs.opensearch.org/3.10/mappings/#dynamic-mapping-settings>
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -31,17 +33,34 @@ impl Default for Mappings {
             follows_options: true,
             analyzers: Analyzers::builtin(),
             skips: Skips::default(),
-            unrestricted: None,
-            hides_fields: false,
+            restricted: None,
         }
     }
 }
 
+/// For a user with field-level security or masks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Restricted {
+    /// The mappings with everything that the user may not see.
+    pub all: Arc<Mappings>,
+    /// Whether that is more than other names of masked fields.
+    pub hides_fields: bool,
+}
+
 impl Mappings {
-    /// These mappings with the fields that the user of a search may not see.
+    /// These mappings with the fields that the user of a search may not see, and their other names.
     #[must_use]
     pub fn all_fields(&self) -> &Self {
-        self.unrestricted.as_deref().unwrap_or(self)
+        match &self.restricted {
+            Some(restricted) => &restricted.all,
+            None => self,
+        }
+    }
+
+    /// Whether the user of a search may not see some of the fields.
+    #[must_use]
+    pub fn hides_fields(&self) -> bool {
+        matches!(&self.restricted, Some(restricted) if restricted.hides_fields)
     }
 }
 

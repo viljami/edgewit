@@ -13,7 +13,7 @@ pub use malformed::Skips;
 pub use options::Options;
 use render::render_properties;
 pub(super) use root::parse_dynamic;
-pub use root::{Detection, Dynamic};
+pub use root::{Detection, Dynamic, Restricted};
 pub use templates::DynamicTemplate;
 pub use text::{Seeks, TextField};
 
@@ -54,12 +54,9 @@ pub struct Mappings {
     /// What the index leaves out of a document instead of refusing it, which its settings keep.
     #[serde(skip)]
     pub skips: Skips,
-    /// For a user who may not see every field: these mappings with all of them ([`Mappings::all_fields`]).
+    /// What a search of a restricted user leaves out of them. Never stored.
     #[serde(skip)]
-    pub unrestricted: Option<Arc<Mappings>>,
-    /// Whether some of the fields are hidden from the user of a search.
-    #[serde(skip)]
-    pub hides_fields: bool,
+    pub restricted: Option<Restricted>,
 }
 
 fn given() -> bool {
@@ -199,8 +196,7 @@ impl Mappings {
             follows_options: true,
             analyzers: Analyzers::builtin(),
             skips: Skips::default(),
-            unrestricted: None,
-            hides_fields: false,
+            restricted: None,
         })
     }
 

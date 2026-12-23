@@ -72,7 +72,7 @@ pub fn metadata(path: &str) -> Option<&'static str> {
 pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
     if let Some(name) = metadata(path) {
         // It names fields, also those that the user may not see.
-        let hidden = name == IGNORED && mappings.hides_fields;
+        let hidden = name == IGNORED && mappings.hides_fields();
         return (!hidden).then_some(&FieldType::Keyword);
     }
     match lookup_in(&mappings.properties, path)? {
