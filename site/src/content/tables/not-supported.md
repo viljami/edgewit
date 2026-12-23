@@ -5,7 +5,7 @@
 
 | Search body | `ext`; `collate` in `suggest`; `explain` in `inner_hits`; `nested`, `_geo_distance` and `_script` in `sort` |
 
-| Bucket aggregations | `ip_range`, `geohash_grid`, `significant_terms`, `rare_terms`, `sampler`, `adjacency_matrix`, `auto_date_histogram`, `variable_width_histogram` |
+| Bucket aggregations | `significant_terms`, `sampler`, `auto_date_histogram`, `variable_width_histogram` |
 
 | Metric aggregations | `scripted_metric`; `hdr` in `percentiles` and `percentile_ranks`; `script` in `weighted_avg`; the `holt` models of `moving_avg` |
 
