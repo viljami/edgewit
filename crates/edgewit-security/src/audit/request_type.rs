@@ -27,6 +27,10 @@ const TYPES: &[(&str, &str)] = &[
     ("indices:admin/forcemerge", "ForceMergeRequest"),
     ("indices:admin/get", "GetIndexRequest"),
     ("indices:admin/mapping/put", "PutMappingRequest"),
+    (
+        "indices:admin/mappings/fields/get",
+        "GetFieldMappingsRequest",
+    ),
     ("indices:admin/mappings/get", "GetMappingsRequest"),
     ("indices:admin/open", "OpenIndexRequest"),
     ("indices:admin/refresh", "RefreshRequest"),

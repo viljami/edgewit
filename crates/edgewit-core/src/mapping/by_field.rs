@@ -1,0 +1,71 @@
+//! The mapping of single fields, as `GET /{index}/_mapping/field/{fields}` shows it (ADR 0206).
+//! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-field-mapping/>
+
+use serde_json::{Map, Value, json};
+
+use crate::catalog::glob_matches;
+
+/// The metadata fields every index with a mapping has.
+const METADATA: &[&str] = &[
+    "_data_stream_timestamp",
+    "_doc_count",
+    "_feature",
+    "_field_names",
+    "_id",
+    "_ignored",
+    "_index",
+    "_nested_path",
+    "_routing",
+    "_seq_no",
+    "_source",
+    "_version",
+];
+
+/// The fields of `mappings`, as `GET /{index}/_mapping` shows them, whose full name matches one of `patterns`, each
+/// with its full name and its definition under the last part of that name. Objects are no fields, and `_all` names
+/// none. A metadata field has a definition where the index sets one, and an index without a mapping has none.
+#[must_use]
+pub fn matching(mappings: &Value, patterns: &[&str]) -> Map<String, Value> {
+    let mut out = Map::new();
+    if mappings.as_object().is_none_or(Map::is_empty) {
+        return out;
+    }
+    let mut add = |path: &str, name: &str, definition: Option<&Value>| {
+        let matches = |pattern: &&str| *pattern != "_all" && glob_matches(pattern, path);
+        if patterns.iter().any(matches) {
+            let mapping = definition.map_or_else(|| json!({}), |set| json!({ name: set }));
+            let shown = json!({ "full_name": path, "mapping": mapping });
+            out.insert(path.to_owned(), shown);
+        }
+    };
+    for name in METADATA {
+        add(name, name, mappings.get(name));
+    }
+    if let Some(properties) = mappings["properties"].as_object() {
+        walk(properties, "", &mut add);
+    }
+    out
+}
+
+/// Calls `add` with the path, the name and the definition of every field in `properties`, sub-fields included.
+fn walk(
+    properties: &Map<String, Value>,
+    prefix: &str,
+    add: &mut impl FnMut(&str, &str, Option<&Value>),
+) {
+    for (name, definition) in properties {
+        let path = format!("{prefix}{name}");
+        let inside = format!("{path}.");
+        if let Some(inner) = definition["properties"].as_object() {
+            walk(inner, &inside, add);
+        } else if !matches!(definition["type"].as_str(), Some("object" | "nested")) {
+            add(&path, name, Some(definition));
+        }
+        if let Some(fields) = definition["fields"].as_object() {
+            walk(fields, &inside, add);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

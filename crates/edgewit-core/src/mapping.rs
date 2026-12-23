@@ -440,6 +440,7 @@ fn parse_field(
 mod access;
 pub(crate) mod alias;
 pub(crate) mod binary;
+pub mod by_field;
 mod completion;
 mod copies;
 mod date;

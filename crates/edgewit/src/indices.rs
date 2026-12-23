@@ -4,10 +4,10 @@
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/exists/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/delete-index/>
 
-use edgewit_core::settings::Level;
 use std::sync::Arc;
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::{HeaderMap, Method, StatusCode, Uri, header},
@@ -17,6 +17,7 @@ use edgewit_core::{
     catalog::Catalog,
     engine::{Engine, index_from},
     error::IndexError,
+    settings::Level,
 };
 use serde_json::{Map, json};
 
@@ -24,9 +25,10 @@ use crate::{
     cluster::Cluster,
     data_streams,
     error::{self, OpenSearchError},
-    params,
+    index_options, params,
     params::EXPAND_WILDCARDS,
     render,
+    security::{Caller, restrictions::Reader},
 };
 
 /// Accepted and ignored (ADR 0002): a single node has no cluster manager to wait for.
@@ -107,24 +109,16 @@ pub(crate) fn create_as_is(engine: &Engine, name: &str, body: &[u8]) -> Result<(
 )]
 pub async fn get(
     State(catalog): State<Arc<Catalog>>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    let path = uri.path();
-
-    reject_path(&Method::GET, path, &index)?;
-
-    params::check(&uri, &query, &[EXPAND_WILDCARDS])?;
+    reject_path(&Method::GET, uri.path(), &index)?;
+    params::check(&uri, &query, index_options::PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    let indices = blocking(move || {
-        let names = catalog.resolve_for(&index, Level::MetadataRead)?;
-        Ok(names
-            .iter()
-            .filter_map(|name| catalog.get(name))
-            .collect::<Vec<_>>())
-    })
-    .await?;
+    let reader = Reader::new(caller.as_deref());
+    let indices = index_options::metadata(catalog, reader, &query, &index).await?;
 
     let body: Map<_, _> = indices
         .iter()

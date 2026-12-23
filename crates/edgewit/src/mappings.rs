@@ -2,23 +2,27 @@
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-mapping/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/put-mapping/>
 
-use edgewit_core::settings::Level;
+pub mod field;
+
 use std::sync::Arc;
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::{Method, Uri},
     response::Response,
 };
-use edgewit_core::{catalog::Catalog, mapping::MappingUpdate};
+use edgewit_core::{catalog::Catalog, mapping::MappingUpdate, settings::Level};
 use serde_json::{Map, json};
 
 use crate::{
     data_streams,
     error::OpenSearchError,
+    index_options,
     indices::{blocking, reject_path},
     params, render,
+    security::{Caller, restrictions::Reader},
 };
 
 /// Handles `GET /{index}/_mapping`: each resolved index's mappings, as `GET /{index}` shows them.
@@ -35,11 +39,12 @@ use crate::{
 pub async fn get(
     State(catalog): State<Arc<Catalog>>,
     Path(index): Path<String>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     reject_path(&Method::GET, uri.path(), &index)?;
-    show(catalog, index, &uri, &query).await
+    show(catalog, caller.as_deref(), &index, &uri, &query).await
 }
 
 /// Handles `GET /_mapping`: every index's mappings.
@@ -54,28 +59,23 @@ pub async fn get(
 )]
 pub async fn get_all(
     State(catalog): State<Arc<Catalog>>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    show(catalog, "_all".to_owned(), &uri, &query).await
+    show(catalog, caller.as_deref(), "_all", &uri, &query).await
 }
 
 async fn show(
     catalog: Arc<Catalog>,
-    index: String,
+    caller: Option<&Caller>,
+    index: &str,
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(uri, query, &[params::EXPAND_WILDCARDS])?;
+    params::check(uri, query, index_options::PARAMS)?;
     let pretty = render::is_pretty(query)?;
-    let indices = blocking(move || {
-        let names = catalog.resolve_for(&index, Level::MetadataRead)?;
-        Ok(names
-            .iter()
-            .filter_map(|name| catalog.get(name))
-            .collect::<Vec<_>>())
-    })
-    .await?;
+    let indices = index_options::metadata(catalog, Reader::new(caller), query, index).await?;
 
     let body: Map<_, _> = indices
         .iter()
