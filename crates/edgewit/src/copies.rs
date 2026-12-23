@@ -50,7 +50,7 @@ impl Counted {
             .iter()
             .map(|meta| {
                 let settings = &meta.settings;
-                u64::from(settings.number_of_shards) * (1 + u64::from(settings.number_of_replicas))
+                u64::from(settings.number_of_shards) * settings.copies()
             })
             .sum();
         let failed = self.failed.min(total);

@@ -10,7 +10,7 @@ use axum::{
     http::Uri,
     response::{IntoResponse, Response},
 };
-use edgewit_cluster::state::{ClusterState, ShardState};
+use edgewit_cluster::state::{ClusterState, Kind, ShardState};
 use edgewit_core::{catalog::IndexMeta, engine::Engine, render};
 use serde_json::{Map, Value, json};
 
@@ -38,7 +38,7 @@ struct Copy {
     index: String,
     uuid: String,
     shard: u32,
-    primary: bool,
+    kind: Kind,
     /// The id of the node holding it; none while unassigned.
     node: Option<String>,
     initializing: bool,
@@ -55,8 +55,8 @@ impl Copy {
         };
         let mut out = json!({
             "state": state,
-            "primary": self.primary,
-            "searchOnly": false,
+            "primary": self.kind == Kind::Primary,
+            "searchOnly": self.kind == Kind::Search,
             "node": self.node,
             "relocating_node": null,
             "shard": self.shard,
@@ -66,7 +66,11 @@ impl Copy {
             out["allocation_id"] = json!({ "id": format!("{}-{}-{node}", self.uuid, self.shard) });
             return out;
         }
-        out["recovery_source"] = json!({ "type": "PEER" });
+        let source = match self.kind {
+            Kind::Search => "EMPTY_STORE",
+            Kind::Primary | Kind::Replica => "PEER",
+        };
+        out["recovery_source"] = json!({ "type": source });
         out["unassigned_info"] = json!({
             "reason": if self.delayed { "NODE_LEFT" } else { "INDEX_CREATED" },
             "delayed": self.delayed,
@@ -76,13 +80,22 @@ impl Copy {
     }
 }
 
-/// The copies of every shard of `meta`: the primary on this node, its replicas unassigned, as one node holds them.
+/// The copies of every shard of `meta`: the primary on this node, the others unassigned, as one node holds them.
 fn local_copies(meta: &IndexMeta, node: &str) -> Vec<Copy> {
     let mut copies = Vec::new();
     for shard in 0..meta.settings.number_of_shards {
-        copies.push(copy(meta, shard, true, Some(node.to_owned()), false));
+        copies.push(copy(
+            meta,
+            shard,
+            Kind::Primary,
+            Some(node.to_owned()),
+            false,
+        ));
         for _ in 0..meta.settings.number_of_replicas {
-            copies.push(copy(meta, shard, false, None, false));
+            copies.push(copy(meta, shard, Kind::Replica, None, false));
+        }
+        for _ in 0..meta.settings.number_of_search_replicas() {
+            copies.push(copy(meta, shard, Kind::Search, None, false));
         }
     }
     copies
@@ -92,27 +105,18 @@ fn local_copies(meta: &IndexMeta, node: &str) -> Vec<Copy> {
 fn cluster_copies(meta: &IndexMeta, state: &ClusterState) -> Vec<Copy> {
     let mut copies = Vec::new();
     for shard in 0..meta.settings.number_of_shards {
-        let mut add = |primary: bool, placed: ShardState<'_>, allocated: bool| {
-            let (node, initializing) = match placed {
+        for listed in state.listed(&meta.uuid, shard) {
+            let (node, initializing) = match listed.state {
                 ShardState::Started(member) => (Some(member.id.clone()), false),
                 ShardState::Initializing(member) => (Some(member.id.clone()), true),
                 ShardState::Unassigned => (None, false),
             };
-            let mut placed_copy = copy(meta, shard, primary, node, initializing);
             // An allocated replica is unassigned only while its node is away and waited for (ADR 0051).
-            placed_copy.delayed = allocated && !primary && matches!(placed, ShardState::Unassigned);
-            copies.push(placed_copy);
-        };
-        add(true, state.shard(&meta.uuid, shard), true);
-        let replicas = state.replicas(&meta.uuid, shard);
-        let missing = usize::try_from(meta.settings.number_of_replicas)
-            .unwrap_or(0)
-            .saturating_sub(replicas.len());
-        for replica in replicas {
-            add(false, replica, true);
-        }
-        for _ in 0..missing {
-            add(false, ShardState::Unassigned, false);
+            let delayed = listed.allocated && listed.kind == Kind::Replica && node.is_none();
+            copies.push(Copy {
+                delayed,
+                ..copy(meta, shard, listed.kind, node, initializing)
+            });
         }
     }
     copies
@@ -121,7 +125,7 @@ fn cluster_copies(meta: &IndexMeta, state: &ClusterState) -> Vec<Copy> {
 fn copy(
     meta: &IndexMeta,
     shard: u32,
-    primary: bool,
+    kind: Kind,
     node: Option<String>,
     initializing: bool,
 ) -> Copy {
@@ -129,7 +133,7 @@ fn copy(
         index: meta.name.clone(),
         uuid: meta.uuid.clone(),
         shard,
-        primary,
+        kind,
         node,
         initializing,
         delayed: false,

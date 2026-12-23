@@ -3,7 +3,10 @@
 use std::sync::Arc;
 
 use axum::response::{IntoResponse, Response};
-use edgewit_cluster::{ClusterState, state::ShardState};
+use edgewit_cluster::{
+    ClusterState,
+    state::{Kind, ShardState},
+};
 use edgewit_core::{catalog::IndexMeta, engine::Engine};
 
 use crate::{cluster::Cluster, indices::blocking};
@@ -68,7 +71,9 @@ impl Health {
         for meta in metas {
             let shards = u64::from(meta.settings.number_of_shards);
             primaries += shards;
-            unassigned += shards * u64::from(meta.settings.number_of_replicas);
+            let settings = &meta.settings;
+            unassigned += shards * u64::from(settings.number_of_replicas);
+            unassigned += shards * u64::from(settings.number_of_search_replicas());
         }
         let status = if !recovered && primaries > 0 {
             Status::Red
@@ -91,7 +96,7 @@ impl Health {
     }
 
     /// The health of a cluster by OpenSearch's rules: red while a primary is unassigned (its node is gone), yellow
-    /// while a replica is unassigned or still being copied, green otherwise.
+    /// while another copy is unassigned or still being copied, green otherwise.
     #[must_use]
     pub fn of_cluster(state: &ClusterState) -> Self {
         Self::of_cluster_indices(state, |_| true)
@@ -108,51 +113,47 @@ impl Health {
         };
         for (uuid, index) in state.metadata.indices.iter().filter(|(uuid, _)| keep(uuid)) {
             for number in 0..index.shards {
-                sum.add(&Self::of_cluster_shard(
-                    state,
-                    (uuid, number),
-                    index.replicas,
-                ));
+                sum.add(&Self::of_cluster_shard(state, (uuid, number)));
             }
         }
         sum
     }
 
-    /// The health of one shard of a cluster's index with `replicas` replicas.
+    /// The health of one shard of a cluster's index. The copies that search are all that a search-only index has, so it
+    /// is red without one of them (ADR 0144).
     #[must_use]
-    pub fn of_cluster_shard(
-        state: &ClusterState,
-        (uuid, number): (&str, u32),
-        replicas: u32,
-    ) -> Self {
+    pub fn of_cluster_shard(state: &ClusterState, (uuid, number): (&str, u32)) -> Self {
         let mut shard = Self::default();
-        let started = matches!(state.shard(uuid, number), ShardState::Started(_));
-        shard.primaries = u64::from(started);
-        shard.active = shard.primaries;
-        shard.unassigned = 1 - shard.primaries;
         // The new copy of a moving shard is counted as relocating, not as a replica.
         let target = state
             .copies(uuid, number)
             .and_then(|copies| copies.moving.as_ref())
             .map(|moving| moving.to.as_str());
         shard.relocating = u64::from(target.is_some());
-        let mut copies = state.replicas(uuid, number);
-        copies.retain(|replica| {
-            !matches!(replica, ShardState::Initializing(member) if Some(member.id.as_str()) == target)
-        });
-        for replica in &copies {
-            match replica {
-                ShardState::Started(_) => shard.active += 1,
+        let only = state
+            .metadata
+            .indices
+            .get(uuid)
+            .is_some_and(|index| index.search.only);
+        let mut red = false;
+        for copy in state.listed(uuid, number) {
+            match copy.state {
+                ShardState::Started(_) => {
+                    shard.active += 1;
+                    shard.primaries += u64::from(copy.kind == Kind::Primary);
+                    continue;
+                }
+                ShardState::Initializing(member) if Some(member.id.as_str()) == target => continue,
                 ShardState::Initializing(_) => shard.initializing += 1,
-                // An allocated replica is unassigned only while its node is away and waited for.
                 ShardState::Unassigned => {
                     shard.unassigned += 1;
-                    shard.delayed += 1;
+                    // An allocated replica is unassigned only while its node is away and waited for.
+                    shard.delayed += u64::from(copy.allocated && copy.kind == Kind::Replica);
                 }
             }
+            red |= copy.kind == Kind::Primary || only;
         }
-        shard.unassigned += u64::from(replicas).saturating_sub(copies.len() as u64);
-        shard.status = if !started {
+        shard.status = if red {
             Status::Red
         } else if shard.initializing + shard.unassigned > 0 {
             Status::Yellow
@@ -181,9 +182,8 @@ impl Health {
         meta: &IndexMeta,
         number: u32,
     ) -> Self {
-        let replicas = meta.settings.number_of_replicas;
         if let Some(cluster) = cluster {
-            return Self::of_cluster_shard(&cluster.state(), (&meta.uuid, number), replicas);
+            return Self::of_cluster_shard(&cluster.state(), (&meta.uuid, number));
         }
         let mut one = meta.clone();
         one.settings.number_of_shards = 1;

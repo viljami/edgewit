@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+pub use self::copies::{Copies, CopyOf, Kind, Listed, Move, ShardState};
 use self::enable::Copy;
 
 /// The version (major, minor) of this build.
@@ -45,10 +46,11 @@ impl Member {
         self.roles.iter().any(|held| held == role)
     }
 
-    /// Whether it holds shards: its own, or those of indices searched from a snapshot ([`searchable`]).
+    /// Whether it holds shards: its own, those of indices searched from a snapshot ([`searchable`]), or copies that only
+    /// search ([`search`]).
     #[must_use]
     pub fn is_data(&self) -> bool {
-        self.has("data") || self.is_warm()
+        self.has("data") || self.is_warm() || self.is_search()
     }
 
     /// Whether it may hold shards of indices searched from a snapshot.
@@ -83,6 +85,9 @@ pub struct IndexShards {
     /// Whether it is searched from a snapshot (ADR 0143): its data is in a repository, not on its nodes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub searchable: bool,
+    /// The copies that only search (ADR 0144).
+    #[serde(default, skip_serializing_if = "search::Wanted::is_none")]
+    pub search: search::Wanted,
 }
 
 /// OpenSearch's default `delayed_timeout`, one minute.
@@ -152,16 +157,6 @@ pub enum Command {
     Restore(restore::Restore),
 }
 
-/// One copy of a shard, as [`Command::InSync`] and [`Command::Stale`] name it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CopyOf {
-    pub uuid: String,
-    pub shard: u32,
-    pub node: String,
-    /// The primary term the claim holds for; a claim from an older primary changes nothing.
-    pub term: u64,
-}
-
 impl std::fmt::Display for Command {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -191,41 +186,6 @@ impl std::fmt::Display for Command {
             Self::Restore(restore) => write!(f, "restore {} indices", restore.indices.len()),
         }
     }
-}
-
-/// Where a copy of a shard is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShardState<'a> {
-    /// On a live node; for a replica, holding every write of its primary.
-    Started(&'a Member),
-    /// A replica on a live node that is being copied from its primary.
-    Initializing(&'a Member),
-    /// Allocated to a node that is not live, or to no node yet.
-    Unassigned,
-}
-
-/// The copies of one shard: the node of its primary, the nodes of its replicas, and which replicas hold every write
-/// of the primary. Without an in-sync replica, a primary stays on its node: the data is only there.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Copies {
-    pub primary: Option<String>,
-    /// OpenSearch's primary term: 1 for the first primary, one more each time a replica takes over.
-    pub term: u64,
-    pub replicas: Vec<String>,
-    pub in_sync: BTreeSet<String>,
-    /// A copy being moved to balance the nodes (ADR 0024): its new node is among `replicas` until it is in sync.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub moving: Option<Move>,
-    /// The last primary term that started from the shard's repositories (ADR 0142).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub restored: Option<u64>,
-}
-
-/// A copy of a shard moving from one node to another; the copy on `from` is the primary or a replica.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Move {
-    pub from: String,
-    pub to: String,
 }
 
 /// The state every node holds.
@@ -276,7 +236,8 @@ impl ClusterState {
             Command::Metadata(metadata) => self.metadata = metadata.clone(),
             Command::MetadataDiff(diff) => diff.apply(&mut self.metadata),
             Command::InSync(copy) => {
-                if let Some(copies) = self.copies_mut(copy)
+                if !self.start_search(copy)
+                    && let Some(copies) = self.copies_mut(copy)
                     && copies.replicas.contains(&copy.node)
                 {
                     copies.in_sync.insert(copy.node.clone());
@@ -480,6 +441,7 @@ impl ClusterState {
 
 pub mod allocation;
 pub mod awareness;
+mod copies;
 pub mod diff;
 pub mod disk;
 pub mod enable;
@@ -489,6 +451,7 @@ pub mod limit;
 pub mod load;
 pub mod reroute;
 pub mod restore;
+pub mod search;
 pub mod searchable;
 #[cfg(test)]
 mod tests;

@@ -166,6 +166,7 @@ pub(crate) fn change(
 ) -> Result<Vec<String>, IndexError> {
     let catalog = engine.catalog();
     engine.check_blocking(update.blocks())?;
+    engine.check_searching(update.searches())?;
     crate::security::audit::compliance::index_settings_changed(expr, catalog, update.entries());
     catalog.update_resolved(expr, update.level(), |meta| {
         let before = meta.clone();

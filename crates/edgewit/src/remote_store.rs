@@ -5,7 +5,7 @@ use std::{sync::Arc, time::Duration};
 use edgewit_core::engine::Engine;
 
 use crate::{
-    cluster::Cluster,
+    cluster::{Cluster, search_copies},
     config::{Config, remote_store},
     encryption,
 };
@@ -51,7 +51,7 @@ pub fn set_up(engine: &Engine, config: &Config) -> Result<(), String> {
 /// Keeps the remote-backed primaries of this node and their repositories in step, both ways.
 pub async fn scheduler(engine: Arc<Engine>, cluster: Option<Arc<Cluster>>) {
     tokio::join!(
-        upload(Arc::clone(&engine)),
+        upload(Arc::clone(&engine), cluster.clone()),
         bring_back(Arc::clone(&engine)),
         clear(engine, cluster)
     );
@@ -76,17 +76,23 @@ async fn clear(engine: Arc<Engine>, cluster: Option<Arc<Cluster>>) {
     }
 }
 
-/// Uploads the commits of this node's remote-backed primaries, each shard beside the others.
-async fn upload(engine: Arc<Engine>) {
+/// Uploads the commits of this node's remote-backed primaries, each shard beside the others, and tells the copies that
+/// only search.
+async fn upload(engine: Arc<Engine>, cluster: Option<Arc<Cluster>>) {
     let mut tick = tokio::time::interval(EVERY);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tick.tick().await;
-        for shard in engine.backed_up() {
-            tokio::task::spawn_blocking(move || {
-                if let Err(err) = shard.back_up() {
-                    tracing::warn!("cannot upload shard [{}]: {err}", shard.number());
+        for (uuid, shard) in engine.backed_up() {
+            let cluster = cluster.clone();
+            tokio::task::spawn_blocking(move || match shard.back_up() {
+                Ok(true) => {
+                    if let Some(cluster) = &cluster {
+                        search_copies::uploaded(cluster, &uuid, shard.number());
+                    }
                 }
+                Ok(false) => {}
+                Err(err) => tracing::warn!("cannot upload shard [{}]: {err}", shard.number()),
             });
         }
     }
@@ -112,7 +118,7 @@ async fn bring_back(engine: Arc<Engine>) {
 /// A shard cannot be committed. A failed upload is only logged: the shard's files are here.
 pub fn commit_all(engine: &Engine) -> std::io::Result<()> {
     let committed = engine.commit_all();
-    for shard in engine.backed_up() {
+    for (_, shard) in engine.backed_up() {
         if let Err(err) = shard.back_up() {
             tracing::warn!("cannot upload shard [{}]: {err}", shard.number());
         }

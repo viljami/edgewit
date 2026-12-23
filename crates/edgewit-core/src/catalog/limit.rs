@@ -52,14 +52,13 @@ impl Limit {
     }
 }
 
-/// The shard copies of the open indices: the primaries and the replicas, allocated or not.
+/// The shard copies of the open indices: the primaries, the replicas and those that only search, allocated or not.
 fn open_shards(indices: &Indices) -> u64 {
     indices
         .values()
         .filter(|meta| !meta.closed)
         .map(|meta| {
-            u64::from(meta.settings.number_of_shards)
-                .saturating_mul(1 + u64::from(meta.settings.number_of_replicas))
+            u64::from(meta.settings.number_of_shards).saturating_mul(meta.settings.copies())
         })
         .fold(0, u64::saturating_add)
 }

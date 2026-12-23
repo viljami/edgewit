@@ -13,7 +13,7 @@ use axum::{
 };
 use edgewit_cluster::{
     ClusterState,
-    state::{Command, IndexShards, Metadata},
+    state::{Command, IndexShards, Kind, Metadata, search::Wanted},
 };
 use edgewit_core::{
     engine::Engine,
@@ -96,12 +96,12 @@ impl Request {
     }
 }
 
-/// The copy to explain: of shard `shard` of index `uuid`, the primary or a replica, on `node` or unassigned.
+/// The copy to explain: of shard `shard` of index `uuid`, on `node` or unassigned.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
     pub uuid: String,
     pub shard: usize,
-    pub primary: bool,
+    pub kind: Kind,
     pub node: Option<String>,
 }
 
@@ -220,6 +220,10 @@ pub(crate) async fn alone(engine: &Arc<Engine>, node: &Node) -> Result<ClusterSt
                     shards: meta.settings.number_of_shards,
                     replicas: meta.settings.number_of_replicas,
                     searchable: meta.settings.searchable.is_some(),
+                    search: Wanted {
+                        copies: meta.settings.number_of_search_replicas(),
+                        only: false,
+                    },
                     ..IndexShards::default()
                 };
                 (meta.uuid, shards)
@@ -235,6 +239,17 @@ pub(crate) async fn alone(engine: &Arc<Engine>, node: &Node) -> Result<ClusterSt
     };
     state.apply(&Command::Metadata(metadata), 2);
     Ok(state)
+}
+
+/// The id of the node with id or name `wanted`.
+fn node_id(state: &ClusterState, wanted: &str) -> Result<String, IndexError> {
+    let mut members = state.members.values();
+    members
+        .find(|member| member.id == wanted || member.name == wanted)
+        .map(|member| member.id.clone())
+        .ok_or_else(|| {
+            IndexError::illegal_argument(format!("failed to resolve [{wanted}], no matching nodes"))
+        })
 }
 
 /// The copy `request` names, as OpenSearch's `findShardToExplain` picks it.
@@ -260,27 +275,26 @@ fn find(state: &ClusterState, request: &Request) -> Result<Target, IndexError> {
         .get(uuid)
         .and_then(|shards| shards.get(shard))
         .ok_or_else(|| IndexError::illegal_argument("no such shard"))?;
-    let named = match &request.current_node {
-        Some(wanted) => Some(
-            state
-                .members
-                .values()
-                .find(|member| member.id == *wanted || member.name == *wanted)
-                .map(|member| member.id.clone())
-                .ok_or_else(|| {
-                    IndexError::illegal_argument(format!(
-                        "failed to resolve [{wanted}], no matching nodes"
-                    ))
-                })?,
-        ),
-        None => None,
-    };
-    let target = |primary: bool, node: Option<String>| Target {
+    let named = request
+        .current_node
+        .as_ref()
+        .map(|wanted| node_id(state, wanted))
+        .transpose()?;
+    let target = |kind: Kind, node: Option<String>| Target {
         uuid: uuid.clone(),
         shard,
-        primary,
+        kind,
         node,
     };
+    let nothing = || {
+        IndexError::illegal_argument(format!(
+            "unable to find any shards to explain [{}] in the routing table",
+            request.shown()
+        ))
+    };
+    if primary && meta.search.only {
+        return Err(nothing());
+    }
     if primary {
         if let (Some(named), Some(wanted)) = (&named, &request.current_node)
             && copies.primary.as_ref() != Some(named)
@@ -289,14 +303,16 @@ fn find(state: &ClusterState, request: &Request) -> Result<Target, IndexError> {
                 "unable to find primary shard assigned to node [{wanted}]"
             )));
         }
-        return Ok(target(true, copies.primary.clone()));
+        return Ok(target(Kind::Primary, copies.primary.clone()));
     }
     if let (Some(named), Some(wanted)) = (&named, &request.current_node) {
-        return copies
-            .replicas
-            .iter()
-            .find(|node| *node == named)
-            .map(|node| target(false, Some(node.clone())))
+        let on = |kind: Kind, nodes: &[String]| {
+            nodes
+                .contains(named)
+                .then(|| target(kind, Some(named.clone())))
+        };
+        return on(Kind::Replica, &copies.replicas)
+            .or_else(|| on(Kind::Search, &copies.search.nodes))
             .ok_or_else(|| {
                 IndexError::illegal_argument(format!(
                     "unable to find a replica shard assigned to node [{wanted}]"
@@ -304,11 +320,14 @@ fn find(state: &ClusterState, request: &Request) -> Result<Target, IndexError> {
             });
     }
     let wanted = usize::try_from(meta.replicas).unwrap_or(usize::MAX);
-    if wanted == 0 && copies.replicas.is_empty() {
-        return Err(IndexError::illegal_argument(format!(
-            "unable to find any shards to explain [{}] in the routing table",
-            request.shown()
-        )));
+    if meta.search.only || (wanted == 0 && copies.replicas.is_empty()) {
+        let search = &copies.search;
+        if meta.search.copies == 0 {
+            return Err(nothing());
+        }
+        let missing = search.nodes.len() < usize::try_from(meta.search.copies).unwrap_or(0);
+        let node = search.nodes.first().filter(|_| !missing);
+        return Ok(target(Kind::Search, node.cloned()));
     }
     let unassigned = copies
         .replicas
@@ -325,11 +344,11 @@ fn find(state: &ClusterState, request: &Request) -> Result<Target, IndexError> {
             .or(copies.replicas.first())
             .cloned()
     });
-    Ok(target(false, node))
+    Ok(target(Kind::Replica, node))
 }
 
 /// The first copy that is not on a live node, by index name and shard: a primary before its replicas, a replica
-/// waiting for its node before a missing one.
+/// waiting for its node before a missing one, then those that only search.
 fn first_unassigned(state: &ClusterState) -> Option<Target> {
     let mut indices: Vec<(&String, &IndexShards)> = state.metadata.indices.iter().collect();
     indices.sort_by(|a, b| a.1.name.cmp(&b.1.name));
@@ -337,27 +356,36 @@ fn first_unassigned(state: &ClusterState) -> Option<Target> {
         let shards = state.allocation.get(uuid)?;
         let wanted = usize::try_from(meta.replicas).unwrap_or(usize::MAX);
         shards.iter().enumerate().find_map(|(shard, copies)| {
-            let target = |primary: bool, node: Option<String>| Target {
+            let target = |kind: Kind, node: Option<String>| Target {
                 uuid: uuid.clone(),
                 shard,
-                primary,
+                kind,
                 node,
             };
+            let search = usize::try_from(meta.search.copies).unwrap_or(usize::MAX);
+            let missing_search = copies.search.nodes.len() < search;
+            let missing_search = missing_search.then(|| target(Kind::Search, None));
+            if meta.search.only {
+                return missing_search;
+            }
             if copies
                 .primary
                 .as_ref()
                 .is_none_or(|node| !state.live.contains(node))
             {
-                return Some(target(true, copies.primary.clone()));
+                return Some(target(Kind::Primary, copies.primary.clone()));
             }
             if let Some(node) = copies
                 .replicas
                 .iter()
                 .find(|node| !state.live.contains(*node))
             {
-                return Some(target(false, Some(node.clone())));
+                return Some(target(Kind::Replica, Some(node.clone())));
             }
-            (copies.replicas.len() < wanted).then(|| target(false, None))
+            let missing = copies.replicas.len() < wanted;
+            missing
+                .then(|| target(Kind::Replica, None))
+                .or(missing_search)
         })
     })
 }

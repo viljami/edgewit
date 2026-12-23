@@ -18,6 +18,10 @@ const PREFIX: &str = "index.blocks.";
 /// The block of an index searched from a snapshot, which no setting turns on.
 const REMOTE: &str = "remote_snapshot";
 
+/// The block of an index that has only search copies, which `_scale` turns on, and the one before it.
+pub const SEARCH_ONLY: &str = "search_only";
+const SCALING: &str = "scaling";
+
 /// The settings such an index takes, and how the others it takes start.
 const PLACEMENT: [&str; 5] = [
     "index.highlight.max_analyzed_offset",
@@ -43,6 +47,12 @@ pub struct Blocks {
     write: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     read: Option<bool>,
+    /// The index has only the copies that search: `_scale` sets it (ADR 0144).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    search_only: Option<bool>,
+    /// `_scale` is about to set it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    scaling: bool,
 }
 
 /// What a request does to an index.
@@ -76,7 +86,21 @@ struct Kind {
 }
 
 /// Every kind, in the order OpenSearch's messages name them.
-const KINDS: [Kind; 6] = [
+const KINDS: [Kind; 8] = [
+    Kind {
+        name: SEARCH_ONLY,
+        id: 20,
+        description: "index scaled down",
+        levels: &["write"],
+        refuses: &[Level::Write, Level::Delete],
+    },
+    Kind {
+        name: SCALING,
+        id: 20,
+        description: "index preparing to scale down",
+        levels: &["write"],
+        refuses: &[Level::Write, Level::Delete],
+    },
     Kind {
         name: REMOTE,
         id: 13,
@@ -170,7 +194,9 @@ impl Update {
                 "read_only_allow_delete block is for internal use only",
             ));
         }
-        if name == REMOTE || KINDS.iter().all(|kind| kind.name != name) {
+        if [REMOTE, SEARCH_ONLY, SCALING].contains(&name)
+            || KINDS.iter().all(|kind| kind.name != name)
+        {
             return Err(IndexError::illegal_argument(format!(
                 "No block found with name {name}"
             )));
@@ -186,8 +212,32 @@ impl Blocks {
             "read_only" => self.read_only,
             "write" => self.write,
             "read" => self.read,
+            SEARCH_ONLY => self.search_only,
             _ => None,
         }
+    }
+
+    /// Whether the index has only its search copies.
+    #[must_use]
+    pub fn is_search_only(&self) -> bool {
+        self.search_only == Some(true)
+    }
+
+    /// Whether `_scale` is about to leave the index only its search copies.
+    #[must_use]
+    pub fn is_scaling(&self) -> bool {
+        self.scaling
+    }
+
+    /// Refuses writes while `_scale` leaves the index only its search copies, or no longer.
+    pub fn scale(&mut self, scaling: bool) {
+        self.scaling = scaling;
+    }
+
+    /// Leaves the index only its search copies, or gives it all of them.
+    pub fn search_only(&mut self, only: bool) {
+        self.scaling = false;
+        self.search_only = Some(only);
     }
 
     /// Whether one is on.
@@ -203,6 +253,11 @@ impl Blocks {
             Some("read_only") => &mut self.read_only,
             Some("write") => &mut self.write,
             Some("read") => &mut self.read,
+            Some(SEARCH_ONLY) => {
+                return Err(IndexError::illegal_argument(format!(
+                    "[{key}] is set by [POST /{{index}}/_scale]"
+                )));
+            }
             _ => return Ok(false),
         };
         *block = value.map(boolean).transpose()?;
@@ -215,6 +270,7 @@ impl IndexSettings {
         match kind.id {
             12 => self.read_only_allow_delete,
             13 => self.searchable.is_some(),
+            20 if kind.name == SCALING => self.blocks.scaling,
             _ => self.blocks.get(kind.name) == Some(true),
         }
     }

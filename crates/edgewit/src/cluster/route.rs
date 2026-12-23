@@ -68,6 +68,8 @@ pub enum Kind {
         index: String,
     },
     Bulk,
+    /// `_scale`: several metadata changes (ADR 0144).
+    Scale,
     Mget,
     Search,
     /// Runs on every data node: `_refresh`, `_flush`, `_forcemerge`, `_cache/clear`, `_delete_by_query`,
@@ -135,6 +137,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             | "_forcemerge",
         ]
         | [_, "_stats" | "_cache", _] => Kind::Broadcast,
+        [name, "_scale"] if !name.starts_with('_') && method == Method::POST => Kind::Scale,
         ["_reindex"] if method == Method::POST => Kind::Reindex,
         // The repository's directory is the same on every node: any node cleans it up or clones a snapshot.
         ["_snapshot", _, "_cleanup"] | ["_snapshot", _, _, "_clone", _] => Kind::Local,
@@ -175,18 +178,27 @@ pub fn router(context: Arc<Context>) -> Router {
     crate::filter_path::layer(crate::manager_timeout::layer(router))
 }
 
+/// The headers with which a node says more of a request than a client may.
+const BETWEEN_NODES: [&str; 6] = [
+    // Which part of a snapshot a node does.
+    crate::snapshot_create::PART,
+    // The cluster manager's replay, which alone writes to a follower index (ADR 0087).
+    crate::ccr::REPLAY,
+    // A restore that makes a data stream of indices that exist (ADR 0130), or an index without its template.
+    crate::data_streams::ADOPT,
+    // The task of which another node runs a part (ADR 0098).
+    crate::tasks::PARENT,
+    // The pipelines of a write ran on another node (ADR 0157).
+    super::ingest::DONE,
+    // The step of a `_scale` (ADR 0144).
+    crate::scale::STEP,
+];
+
 /// Handles a client's request.
 async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
-    // Only a coordinating node says which part of a snapshot a node does.
-    request.headers_mut().remove(crate::snapshot_create::PART);
-    // Only the cluster manager's replay writes to a follower index (ADR 0087).
-    request.headers_mut().remove(crate::ccr::REPLAY);
-    // Only a node's restore makes a data stream of indices that exist (ADR 0130), or an index without its template.
-    request.headers_mut().remove(crate::data_streams::ADOPT);
-    // Only a coordinating node runs a part of its task on another node (ADR 0098).
-    request.headers_mut().remove(crate::tasks::PARENT);
-    // Only a coordinating node runs the pipelines of a write for another node (ADR 0157).
-    request.headers_mut().remove(super::ingest::DONE);
+    for name in BETWEEN_NODES {
+        request.headers_mut().remove(name);
+    }
     let kind = classify(request.method(), request.uri().path());
     // Reads of this node's own state (health, `_cat`, `GET /`) answer at once; anything routed by the cluster state
     // waits until this node holds the current one.
@@ -207,6 +219,7 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
             document(context, request, &index, &percent_decode(&id)).await
         }
         Kind::AutoId { index } => auto_id(context, request, &index).await,
+        Kind::Scale => super::scale::run(context, request).await,
         Kind::Bulk => super::bulk::run(context, request).await,
         Kind::Mget => super::mget::run(context, request).await,
         Kind::Broadcast => broadcast(context, request).await,
@@ -231,7 +244,7 @@ pub async fn forwarded(context: &Arc<Context>, request: Request) -> Response {
     }
     if matches!(
         classify(request.method(), request.uri().path()),
-        Kind::Metadata | Kind::RemoteMetadata
+        Kind::Metadata | Kind::RemoteMetadata | Kind::Scale
     ) {
         return manager::forwarded(context, request).await;
     }
@@ -341,20 +354,11 @@ async fn send(
         return Ok(StatusCode::BAD_REQUEST.into_response());
     };
     let mut headers = HeaderMap::new();
-    let part = header::HeaderName::from_static(crate::snapshot_create::PART);
-    let replaying = header::HeaderName::from_static(crate::ccr::REPLAY);
-    let parent = header::HeaderName::from_static(crate::tasks::PARENT);
-    let adopting = header::HeaderName::from_static(crate::data_streams::ADOPT);
-    let ingested = header::HeaderName::from_static(super::ingest::DONE);
-    for name in [
-        header::CONTENT_TYPE,
-        header::ACCEPT,
-        part,
-        ingested,
-        replaying,
-        parent,
-        adopting,
-    ] {
+    let between = BETWEEN_NODES.map(header::HeaderName::from_static);
+    for name in [header::CONTENT_TYPE, header::ACCEPT]
+        .into_iter()
+        .chain(between)
+    {
         if let Some(value) = parts.headers.get(&name) {
             headers.insert(name, value.clone());
         }
