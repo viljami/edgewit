@@ -6,7 +6,7 @@
 use serde_json::Value;
 
 use super::{
-    full_text::{no_null, text},
+    full_text::{long_synonyms, no_null, text},
     multi_match,
     query::{Query, boost, object},
     query_string::{QueryString, operator},
@@ -41,10 +41,8 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
                 let name = param.name.trim_start_matches("fuzzy_");
                 parsed.fuzzy.set("simple_query_string", name, value)?;
             }
-            "_name"
-            | "analyze_wildcard"
-            | "auto_generate_synonyms_phrase_query"
-            | "quote_field_suffix" => {}
+            "auto_generate_synonyms_phrase_query" => parsed.long_synonyms = long_synonyms(value)?,
+            "_name" | "analyze_wildcard" | "quote_field_suffix" => {}
             name => {
                 return Err(IndexError::parsing(
                     format!("[simple_query_string] unsupported field [{name}]"),

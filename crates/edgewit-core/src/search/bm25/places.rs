@@ -1,6 +1,8 @@
 //! The places of a phrase in one segment: the documents and positions of the term, or of any of the terms, that each
 //! may hold, and how often a phrase occurs in a document.
 
+use std::collections::HashMap;
+
 use tantivy::{
     DocId, DocSet, Term,
     postings::{Postings, SegmentPostings},
@@ -89,18 +91,16 @@ impl Postings for Place {
 
 /// For each place of `clause`, a number that places share when a term may be in both.
 pub fn shared(clause: &Clause) -> Vec<usize> {
-    let terms: Vec<&Term> = clause.terms.iter().map(|(term, _)| term).collect();
-    let mut ids: Vec<usize> = terms
-        .iter()
-        .map(|term| terms.iter().position(|other| other == term).unwrap_or(0))
-        .collect();
-    let last = ids.len().saturating_sub(1);
-    for place in 0..last {
-        if clause.others.contains(terms[place]) {
-            let (from, to) = (ids[place], ids[last]);
-            ids.iter_mut()
-                .filter(|id| **id == from)
-                .for_each(|id| *id = to);
+    let mut ids: Vec<usize> = (0..clause.terms.len()).collect();
+    let mut first: HashMap<&Term, usize> = HashMap::new();
+    for place in 0..ids.len() {
+        for term in clause.terms_at(place) {
+            let (from, to) = (ids[place], ids[*first.entry(term).or_insert(place)]);
+            if from != to {
+                ids.iter_mut()
+                    .filter(|id| **id == from)
+                    .for_each(|id| *id = to);
+            }
         }
     }
     ids

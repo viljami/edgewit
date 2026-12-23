@@ -86,7 +86,7 @@ impl IndexMeta {
         let limits = &self.settings.limits;
         self.mappings.bind(&Analyzers::rebuild(
             &self.settings.analysis,
-            limits.max_ngram_diff,
+            limits.differences(),
         )?)
     }
 

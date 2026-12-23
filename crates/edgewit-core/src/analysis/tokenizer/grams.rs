@@ -33,7 +33,7 @@ impl Grams {
     ///
     /// OpenSearch's `illegal_argument_exception` for lengths or `token_chars` it refuses.
     pub fn define(edge: bool, params: &Params, max_difference: u64) -> Result<Self, Refusal> {
-        let (min, max) = lengths(params, edge, max_difference, "NGram Tokenizer")?;
+        let (min, max) = lengths(params, (!edge).then_some(max_difference))?;
         let custom = params.string("custom_token_chars");
         let chars = params
             .list("token_chars")
@@ -84,19 +84,20 @@ impl Grams {
     }
 }
 
-/// `min_gram` and `max_gram`. For `edge`, any difference between them is fine.
-fn lengths(
-    params: &Params,
-    edge: bool,
-    max_difference: u64,
-    what: &str,
-) -> Result<(usize, usize), Refusal> {
+/// `min_gram` and `max_gram` of a tokenizer or a filter, which differ by `max_difference` at most if there is one.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` for lengths that it refuses. It calls a filter a tokenizer too.
+pub fn lengths(params: &Params, max_difference: Option<u64>) -> Result<(usize, usize), Refusal> {
     let min = params.int("min_gram")?.unwrap_or(1);
     let max = params.int("max_gram")?.unwrap_or(2);
     let difference = i64::from(max) - i64::from(min);
-    if !edge && u64::try_from(difference).is_ok_and(|difference| difference > max_difference) {
+    if let Some(max_difference) = max_difference
+        && u64::try_from(difference).is_ok_and(|difference| difference > max_difference)
+    {
         return Err(IndexError::illegal_argument(format!(
-            "The difference between max_gram and min_gram in {what} must be less than or equal to: [{max_difference}] but \
+            "The difference between max_gram and min_gram in NGram Tokenizer must be less than or equal to: [{max_difference}] but \
              was [{difference}]. This limit can be set by changing the [index.max_ngram_diff] index level setting."
         ))
         .into());
@@ -215,6 +216,7 @@ impl Paths {
                 start,
                 end,
                 kind: WORD,
+                length: 1,
                 keyword: false,
             })
             .collect()

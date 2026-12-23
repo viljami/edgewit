@@ -22,6 +22,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("index.mapping.total_fields.limit", "1000"),
     ("index.max_ngram_diff", "1"),
     ("index.max_regex_length", "1000"),
+    ("index.max_shingle_diff", "3"),
     ("index.max_terms_count", "65536"),
     ("index.priority", "1"),
     ("index.refresh_interval", "1s"),

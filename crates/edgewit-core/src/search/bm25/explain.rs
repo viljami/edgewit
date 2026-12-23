@@ -3,12 +3,133 @@
 
 use tantivy::{DocId, SegmentReader, query::Explanation};
 
-use crate::search::describe::java_float;
+use crate::search::describe::{java_float, places as describe};
 
 use super::{
-    B, Clause, K1, TextQuery, byte4_to_int, f32_of, int_to_byte4, norm_cache, norms, u32_f32,
-    u64_f64,
+    B, Clause, K1, Stats, TextQuery, byte4_to_int, f32_of, int_to_byte4, norm_cache, norms,
+    spans::Part, u32_f32, u64_f64,
 };
+
+/// A clause's score in a document, and what it comes from.
+pub(super) struct Scored<'a> {
+    /// The clause as Lucene shows it.
+    pub shown: &'a str,
+    pub doc: DocId,
+    pub score: f32,
+    pub boost: f32,
+    pub idf: f32,
+    pub doc_freqs: &'a [u64],
+    /// Whether the idf is the sum of those of several terms.
+    pub is_sum: bool,
+    pub freq: f32,
+    /// What Lucene calls the frequency; empty for that of one term, which it describes.
+    pub freq_name: &'a str,
+    /// The document's length as the index has it.
+    pub length: u8,
+}
+
+impl Stats {
+    /// `weight(field:term in doc) [PerFieldSimilarity], result of:` for one clause.
+    pub(super) fn explain(self, clause: &Scored<'_>) -> Explanation {
+        let mut weight = Explanation::new_with_string(
+            format!(
+                "weight({} in {}) [PerFieldSimilarity], result of:",
+                clause.shown, clause.doc
+            ),
+            clause.score,
+        );
+        let mut score = Explanation::new_with_string(
+            format!(
+                "score(freq={}), computed as boost * idf * tf from:",
+                java_float(clause.freq)
+            ),
+            clause.score,
+        );
+        if clause.boost.to_bits() != 1.0_f32.to_bits() {
+            score.add_const("boost", clause.boost);
+        }
+        score.add_detail(self.explain_idf(clause));
+        score.add_detail(self.explain_tf(clause));
+        weight.add_detail(score);
+        weight
+    }
+
+    fn explain_idf(self, clause: &Scored<'_>) -> Explanation {
+        let mut terms = clause.doc_freqs.iter().map(|&doc_freq| {
+            let mut idf = Explanation::new(
+                "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+                self.idf(doc_freq),
+            );
+            idf.add_const("n, number of documents containing term", count(doc_freq));
+            idf.add_const(
+                "N, total number of documents with field",
+                count(self.doc_count),
+            );
+            idf
+        });
+        if !clause.is_sum
+            && let Some(one) = terms.next()
+        {
+            return one;
+        }
+        let mut sum = Explanation::new("idf, sum of:", clause.idf);
+        for idf in terms {
+            sum.add_detail(idf);
+        }
+        sum
+    }
+
+    fn explain_tf(self, clause: &Scored<'_>) -> Explanation {
+        let (freq, dl) = (clause.freq, u32_f32(byte4_to_int(clause.length)));
+        let avgdl = self.avgdl();
+        let norm = K1 * ((1.0 - B) + B * dl / avgdl);
+        let mut tf = Explanation::new(
+            "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+            freq / (freq + norm),
+        );
+        if clause.freq_name.is_empty() {
+            tf.add_const("freq, occurrences of term within document", freq);
+        } else {
+            tf.add_detail(Explanation::new_with_string(
+                format!("{}={}", clause.freq_name, java_float(freq)),
+                freq,
+            ));
+        }
+        tf.add_const("k1, term saturation parameter", K1);
+        tf.add_const("b, length normalization parameter", B);
+        tf.add_const("dl, length of field", dl);
+        tf.add_const("avgdl, average length of field", avgdl);
+        tf
+    }
+}
+
+/// `clause` in the field `path`, as Lucene shows it.
+fn shown(path: &str, clause: &Clause) -> String {
+    let words = |at: usize| -> Vec<&str> { clause.terms_at(at).map(word).collect() };
+    match clause.terms.as_slice() {
+        [_] => describe::any_word(path, &words(0)),
+        places => {
+            let places = places.iter().enumerate();
+            let places: Vec<(Vec<&str>, u32)> = places
+                .map(|(at, (_, position))| (words(at), *position))
+                .collect();
+            describe::phrase(path, &places, clause.slop)
+        }
+    }
+}
+
+/// `part` in the field `path`, as Lucene shows it.
+pub(super) fn shown_part(path: &str, part: &Part) -> String {
+    let all = |parts: &[Part]| -> Vec<String> {
+        parts.iter().map(|part| shown_part(path, part)).collect()
+    };
+    match part {
+        Part::Word(term) => format!("{path}:{}", word(term)),
+        Part::Near(parts) => describe::near(&all(parts)),
+        Part::Any(parts) => describe::any_span(&all(parts)),
+        Part::Gap(width) => describe::gap(*width),
+    }
+}
 
 impl TextQuery {
     /// The explanation of `doc`'s score in the segment `reader`, or `None` where it does not match.
@@ -34,13 +155,7 @@ impl TextQuery {
         for (clause, mut docs) in self.clauses.iter().zip(self.clause_docs(reader, 1.0)?) {
             if let Some(freq) = docs.freq_at(doc) {
                 let value = docs.score(inverse);
-                matching.push(self.weight(
-                    clause,
-                    doc,
-                    freq,
-                    value,
-                    u32_f32(byte4_to_int(encoded)),
-                ));
+                matching.push(self.weight(clause, doc, freq, value, encoded));
             }
         }
         if matching.len() == 1 {
@@ -53,95 +168,34 @@ impl TextQuery {
         Ok(Some(sum))
     }
 
-    /// `weight(field:term in doc) [PerFieldSimilarity], result of:` for one clause scoring `value`.
-    fn weight(&self, clause: &Clause, doc: DocId, freq: f32, value: f32, dl: f32) -> Explanation {
+    /// The explanation of one clause, which scores `value`.
+    fn weight(
+        &self,
+        clause: &Clause,
+        doc: DocId,
+        freq: f32,
+        value: f32,
+        length: u8,
+    ) -> Explanation {
         let phrase = clause.terms.len() > 1;
-        let mut words: Vec<&str> = clause.terms.iter().map(|(term, _)| word(term)).collect();
-        let others: Vec<&str> = clause.others.iter().map(word).collect();
-        let any = words.pop().map(|last| match others.as_slice() {
-            [] => last.to_owned(),
-            _ => format!("({last} {})", others.join(" ")),
-        });
-        words.extend(any.as_deref());
-        let shown = if phrase {
-            let slop = if clause.slop > 0 {
-                format!("~{}", clause.slop)
-            } else {
-                String::new()
-            };
-            format!("\"{}\"{slop}", words.join(" "))
-        } else {
-            words.concat()
-        };
-        let mut weight = Explanation::new_with_string(
-            format!(
-                "weight({}:{shown} in {doc}) [PerFieldSimilarity], result of:",
-                self.path
-            ),
-            value,
-        );
-        let mut score = Explanation::new_with_string(
-            format!(
-                "score(freq={}), computed as boost * idf * tf from:",
-                java_float(freq)
-            ),
-            value,
-        );
-        if clause.boost.to_bits() != 1.0_f32.to_bits() {
-            score.add_const("boost", clause.boost);
-        }
-        score.add_detail(self.idf(clause, phrase));
-        score.add_detail(self.tf(freq, dl, phrase));
-        weight.add_detail(score);
-        weight
-    }
-
-    fn idf(&self, clause: &Clause, phrase: bool) -> Explanation {
-        let mut terms = clause.doc_freqs.iter().map(|&doc_freq| {
-            let mut idf = Explanation::new(
-                "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
-                self.stats.idf(doc_freq),
-            );
-            idf.add_const("n, number of documents containing term", count(doc_freq));
-            idf.add_const(
-                "N, total number of documents with field",
-                count(self.stats.doc_count),
-            );
-            idf
-        });
-        if !phrase && let Some(one) = terms.next() {
-            return one;
-        }
-        let mut sum = Explanation::new("idf, sum of:", clause.idf);
-        for idf in terms {
-            sum.add_detail(idf);
-        }
-        sum
-    }
-
-    fn tf(&self, freq: f32, dl: f32, phrase: bool) -> Explanation {
-        let avgdl = self.stats.avgdl();
-        let norm = K1 * ((1.0 - B) + B * dl / avgdl);
-        let mut tf = Explanation::new(
-            "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
-            freq / (freq + norm),
-        );
-        if phrase {
-            tf.add_detail(Explanation::new_with_string(
-                format!("phraseFreq={}", java_float(freq)),
-                freq,
-            ));
-        } else {
-            tf.add_const("freq, occurrences of term within document", freq);
-        }
-        tf.add_const("k1, term saturation parameter", K1);
-        tf.add_const("b, length normalization parameter", B);
-        tf.add_const("dl, length of field", dl);
-        tf.add_const("avgdl, average length of field", avgdl);
-        tf
+        self.stats.explain(&Scored {
+            shown: &shown(&self.path, clause),
+            doc,
+            score: value,
+            boost: clause.boost,
+            idf: clause.idf,
+            doc_freqs: &clause.doc_freqs,
+            is_sum: phrase,
+            freq,
+            freq_name: match clause.term() {
+                Some(_) => "",
+                None if phrase => "phraseFreq",
+                None => "termFreq",
+            },
+            length,
+        })
     }
 }
-
 /// The text of a `_text` term: its JSON path, the end-of-path byte, the type byte, then the word.
 fn word(term: &tantivy::Term) -> &str {
     let bytes = term.serialized_value_bytes();

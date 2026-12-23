@@ -3,20 +3,21 @@
 //! order, and the query matches the phrase with any of them.
 //! <https://docs.opensearch.org/3.10/query-dsl/full-text/match-phrase-prefix/>
 
-use std::collections::BTreeSet;
-
-use tantivy::{
-    Term,
-    query::{AllQuery, ConstScoreQuery, EmptyQuery},
-};
+use tantivy::query::{AllQuery, ConstScoreQuery, EmptyQuery};
 
 use super::{
-    compile::{Compiled, Context, shard_error},
+    compile::{Compiled, Context, access::no_positions, shard_error},
     full_text::{no_null, one_field, slop, text},
+    places::{Place, Places},
     query::{Query, boost, unsupported},
+    text::lenient,
 };
-use crate::stop::Pace;
-use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
+use crate::{
+    error::IndexError,
+    fields,
+    json_tree::Node,
+    mapping::{FieldType, Seeks},
+};
 
 /// OpenSearch's default `max_expansions`.
 pub(super) const MAX_EXPANSIONS: usize = 50;
@@ -92,6 +93,9 @@ pub fn compile(ctx: &Context<'_>, query: &PhrasePrefix) -> Result<Compiled, Inde
         Some(FieldType::Text(_)) => {}
         None | Some(FieldType::Object(_)) => return Ok(Box::new(EmptyQuery)),
         Some(_) if query.lenient => return Ok(Box::new(EmptyQuery)),
+        Some(FieldType::Keyword) if positions(ctx, query) > 1 => {
+            return Err(no_positions(ctx, &query.field));
+        }
         Some(other) => {
             return Err(shard_error(
                 ctx,
@@ -107,65 +111,42 @@ pub fn compile(ctx: &Context<'_>, query: &PhrasePrefix) -> Result<Compiled, Inde
             ));
         }
     }
-    let tokens = super::text::tokens(ctx, &query.field, query.analyzer.as_deref(), &query.query)?;
-    let Some((last, before)) = tokens.split_last() else {
+    if let Some(words) = super::by_word::phrase_prefix(ctx.mappings, query) {
+        return lenient(super::compile::compile(&words, ctx), query.lenient);
+    }
+    let tokens = super::text::tokens(
+        ctx,
+        &query.field,
+        query.analyzer.as_deref(),
+        &query.query,
+        Seeks::Phrase,
+    )?;
+    if tokens.is_empty() {
         return Ok(if query.zero_terms_all {
             Box::new(ConstScoreQuery::new(Box::new(AllQuery), query.boost))
         } else {
             Box::new(EmptyQuery)
         });
+    }
+    let places = tokens.into_iter().map(|(word, position)| Place {
+        words: vec![word],
+        position,
+    });
+    let phrase = Places {
+        field: query.field.clone(),
+        places: places.collect(),
+        slop: query.slop,
+        max_expansions: Some(query.max_expansions),
+        boost: query.boost,
     };
-    if !before.is_empty() {
-        match super::compile::access::check_phrase(ctx, &query.field, tokens.len()) {
-            Err(_) if query.lenient => return Ok(Box::new(EmptyQuery)),
-            checked => checked?,
-        }
-    }
-    let expansions = expand(ctx, &query.field, &last.0, query.max_expansions);
-    if expansions.is_empty() {
-        return Ok(Box::new(EmptyQuery));
-    }
-    Ok(super::text::phrase_prefix(
-        ctx,
-        &query.field,
-        (before, &expansions, last.1),
-        query.slop,
-        query.boost,
-    ))
+    lenient(super::places::compile(ctx, &phrase), query.lenient)
 }
 
-/// The indexed tokens of `path` that start with `prefix`, in term order, at most `max` of them.
-fn expand(ctx: &Context<'_>, path: &str, prefix: &str, max: usize) -> Vec<String> {
-    let mut base = Term::from_field_json_path(ctx.schema.text, path, true);
-    base.append_type_and_str("");
-    let start = base.serialized_value_bytes().len();
-    let mut wanted = base.serialized_value_bytes().to_vec();
-    wanted.extend_from_slice(prefix.as_bytes());
-    let mut found = BTreeSet::new();
-    let mut pace = Pace::default();
-    for reader in ctx.searcher.segment_readers() {
-        let Ok(index) = reader.inverted_index(ctx.schema.text) else {
-            continue;
-        };
-        let Ok(mut stream) = index.terms().range().ge(&wanted).into_stream() else {
-            continue;
-        };
-        while !pace.late() && stream.advance() {
-            let key = stream.key();
-            if !key.starts_with(&wanted) {
-                break;
-            }
-            if let Ok(token) = std::str::from_utf8(&key[start..]) {
-                found.insert(token.to_owned());
-            }
-            if found.len() >= max
-                && found
-                    .last()
-                    .is_some_and(|last| last.as_bytes() <= &key[start..])
-            {
-                break;
-            }
-        }
-    }
-    found.into_iter().take(max).collect()
+/// How many positions the analyzer that `query` names makes of its text.
+fn positions(ctx: &Context<'_>, query: &PhrasePrefix) -> u32 {
+    let named = query.analyzer.as_deref();
+    let analyzer = named.and_then(|name| ctx.mappings.analyzers.analyzer(name));
+    let tokens = analyzer.map(|analyzer| analyzer.analyze(&query.query));
+    let last = tokens.as_ref().and_then(|tokens| tokens.last());
+    last.map_or(0, |last| last.position + 1)
 }

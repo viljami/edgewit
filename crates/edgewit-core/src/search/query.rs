@@ -43,6 +43,10 @@ pub enum Query {
     MultiMatch(super::multi_match::MultiMatch),
     /// A word of a `cross_fields` query.
     Blended(super::cross_fields::Blended),
+    /// Words of which some share a place, such as synonyms, or phrases of them.
+    Places(super::places::Places),
+    /// A phrase whose parts may differ in length.
+    Spans(super::spans::Spans),
     /// `prefix`, `wildcard` and `regexp`.
     TermPattern(super::term_pattern::TermPattern),
     /// `fuzzy`, and the `term~2` of `query_string`.

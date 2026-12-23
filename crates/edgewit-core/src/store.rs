@@ -35,7 +35,7 @@ use crate::{
 pub const FIELDS: &str = "_fields";
 
 pub use segments::CommitPoint;
-pub use text::{NORMS, TEXT};
+pub use text::{NORMS, SHARED, TEXT};
 pub use view::View;
 
 /// The schema's fields that searches read.

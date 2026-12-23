@@ -9,14 +9,14 @@ use tantivy::{
 use super::{
     bm25::{Clause, Stats, TextQuery},
     boolean::minimum_should_match,
-    by_word::by_word,
+    by_word::{self, by_word},
     compile::{self, Compiled, Context, shard_error},
     full_text::{Match, MatchPhrase, Operator},
 };
 use crate::{
     analysis::{Analyzer, Token, builtin},
     fields,
-    mapping::{FieldType, TextField},
+    mapping::{FieldType, Seeks, TextField},
 };
 
 /// `term` on a `text` field: the exact token, scored with BM25.
@@ -66,7 +66,12 @@ fn analyze(ctx: &Context<'_>, query: &Analysis<'_>) -> Result<Analyzed, crate::e
         }
         None => return Ok(Analyzed::Done(Box::new(EmptyQuery))),
     };
-    let analyzer = analyzer(ctx, query.name, query.analyzer, text_field)?;
+    let seeks = if query.name == "match_phrase" {
+        Seeks::Phrase
+    } else {
+        Seeks::Words
+    };
+    let analyzer = analyzer(ctx, query.name, query.analyzer, text_field, seeks)?;
     let tokens = analyzer.analyze(&compile::text(query.query));
     if !tokens.is_empty() {
         let phrase = if query.name == "match_phrase" {
@@ -96,6 +101,9 @@ pub fn match_phrase(
     ctx: &Context<'_>,
     query: &MatchPhrase,
 ) -> Result<Compiled, crate::error::IndexError> {
+    if let Some(words) = by_word::phrase(ctx.mappings, query) {
+        return lenient(compile::compile(&words, ctx), query.lenient);
+    }
     let analysis = Analysis {
         name: "match_phrase",
         field: &query.field,
@@ -135,10 +143,7 @@ pub fn match_phrase(
 /// `query_shard_exception` for an unknown `analyzer`, and those of `term` on other fields.
 pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::error::IndexError> {
     if let Some(words) = by_word(ctx.mappings, query) {
-        return match compile::compile(&words, ctx) {
-            Err(_) if query.lenient => Ok(Box::new(EmptyQuery)),
-            compiled => compiled,
-        };
+        return lenient(compile::compile(&words, ctx), query.lenient);
     }
     let analysis = Analysis {
         name: query.name(),
@@ -201,6 +206,17 @@ pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::
     }))
 }
 
+/// `compiled`, or with `is_lenient` nothing where it fails.
+pub(super) fn lenient(
+    compiled: Result<Compiled, crate::error::IndexError>,
+    is_lenient: bool,
+) -> Result<Compiled, crate::error::IndexError> {
+    match compiled {
+        Err(_) if is_lenient => Ok(Box::new(EmptyQuery)),
+        compiled => compiled,
+    }
+}
+
 /// The clauses of a `match` that Lucene builds as a pure disjunction (operator `or`, no `minimum_should_match`, no
 /// boost, two or more distinct terms on a `text` field), one query per term, for a parent `bool` to inline.
 ///
@@ -220,7 +236,13 @@ pub fn disjunction_parts(
     {
         return Ok(None);
     }
-    let analyzer = analyzer(ctx, "match", query.analyzer.as_deref(), text_field)?;
+    let analyzer = analyzer(
+        ctx,
+        "match",
+        query.analyzer.as_deref(),
+        text_field,
+        Seeks::Words,
+    )?;
     let tokens = analyzer.analyze(&compile::text(&query.query));
     // A `minimum_should_match` above 1 makes it no pure disjunction.
     if query
@@ -263,14 +285,15 @@ fn analyzer(
     query: &str,
     name: Option<&str>,
     field: &TextField,
+    seeks: Seeks,
 ) -> Result<Analyzer, crate::error::IndexError> {
     name.map_or_else(
-        || Ok(field.search_analyzer()),
-        |name| named_analyzer(ctx, query, name),
+        || Ok(field.analyzer_of(seeks)),
+        |name| named_analyzer(ctx, query, "analyzer", name),
     )
 }
 
-/// The analyzer `name` of the query `query`.
+/// The analyzer `name` that `param` of the query `query` gives.
 ///
 /// # Errors
 ///
@@ -278,6 +301,7 @@ fn analyzer(
 pub(super) fn named_analyzer(
     ctx: &Context<'_>,
     query: &str,
+    param: &str,
     name: &str,
 ) -> Result<Analyzer, crate::error::IndexError> {
     ctx.mappings.analyzers.analyzer(name).ok_or_else(|| {
@@ -286,7 +310,7 @@ pub(super) fn named_analyzer(
         } else {
             "not found"
         };
-        shard_error(ctx, format!("[{query}] analyzer [{name}] {why}"))
+        shard_error(ctx, format!("[{query}] {param} [{name}] {why}"))
     })
 }
 
@@ -396,11 +420,12 @@ pub(super) fn tokens(
     path: &str,
     analyzer_name: Option<&str>,
     text: &str,
+    seeks: Seeks,
 ) -> Result<Vec<(String, u32)>, crate::error::IndexError> {
     let Some(FieldType::Text(field)) = fields::lookup(ctx.mappings, path) else {
         return Ok(Vec::new());
     };
-    let tokens = analyzer(ctx, "match_phrase_prefix", analyzer_name, field)?.analyze(text);
+    let tokens = analyzer(ctx, "match_phrase_prefix", analyzer_name, field, seeks)?.analyze(text);
     let start = tokens.first().map_or(0, |token| token.position);
     Ok(tokens
         .into_iter()
@@ -408,51 +433,8 @@ pub(super) fn tokens(
         .collect())
 }
 
-/// The phrase `before` (tokens at their positions) and then any of `ends` at `position`, within `slop` moves, scored as
-/// Lucene's `MultiPhraseQuery`: with the idf of every term. Without `before`, any of `ends`, whose scores are summed.
-pub(super) fn phrase_prefix(
-    ctx: &Context<'_>,
-    path: &str,
-    (before, ends, position): (&[(String, u32)], &[String], u32),
-    slop: u32,
-    boost: f32,
-) -> Compiled {
-    let stats = stats_of(ctx, path);
-    let clauses = match ends.split_first() {
-        Some((end, others)) if !before.is_empty() => {
-            let mut terms: Vec<(&str, u32)> = before
-                .iter()
-                .map(|(text, position)| (text.as_str(), *position))
-                .collect();
-            terms.push((end, position));
-            let mut phrase = clause(ctx, path, &stats, &terms, boost);
-            phrase.slop = slop;
-            phrase.others = others
-                .iter()
-                .map(|text| text_term(ctx, path, text))
-                .collect();
-            phrase
-                .doc_freqs
-                .extend(phrase.others.iter().map(|term| doc_freq(ctx, term)));
-            phrase.idf = stats.phrase_idf(&phrase.doc_freqs);
-            vec![phrase]
-        }
-        _ => ends
-            .iter()
-            .map(|end| clause(ctx, path, &stats, &[(end, 0)], boost))
-            .collect(),
-    };
-    Box::new(TextQuery {
-        field: ctx.schema.text,
-        path: path.to_owned(),
-        clauses,
-        minimum: 1,
-        stats,
-    })
-}
-
 /// The `_text` term of `token` at `path`.
-fn text_term(ctx: &Context<'_>, path: &str, token: &str) -> Term {
+pub(super) fn text_term(ctx: &Context<'_>, path: &str, token: &str) -> Term {
     let mut term = Term::from_field_json_path(ctx.schema.text, path, true);
     term.append_type_and_str(token);
     term

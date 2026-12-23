@@ -16,7 +16,7 @@ pub use options::Options;
 pub(super) use root::parse_dynamic;
 pub use root::{Detection, Dynamic};
 pub use templates::DynamicTemplate;
-pub use text::TextField;
+pub use text::{Seeks, TextField};
 
 /// OpenSearch 3.10's field types that Edgewit does not support.
 /// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
@@ -424,7 +424,7 @@ fn parse_field(
             )));
         }
     }
-    Ok(field)
+    text::checked(field, path, options)
 }
 
 /// A date `format`: built-in names and Java patterns joined with `||` ([`date_format::check`]). The default is

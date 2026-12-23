@@ -104,17 +104,16 @@ impl CharFilter {
 
 fn mappings(params: &Params) -> Result<BTreeMap<String, String>, IndexError> {
     params.refuse(&["mappings_path"])?;
-    let rules = params.list("mappings").ok_or_else(|| {
+    let rules = params.lines("mappings").ok_or_else(|| {
         IndexError::illegal_argument(
             "mapping requires either `mappings` or `mappings_path` to be configured",
         )
     })?;
     let mut mappings = BTreeMap::new();
-    for (line, rule) in rules.iter().enumerate() {
+    for (line, rule) in rules {
         let Some((from, to)) = rule.rsplit_once("=>") else {
             return Err(IndexError::illegal_argument(format!(
-                "Line [{}]: Invalid mapping rule : [{rule}]",
-                line + 1
+                "Line [{line}]: Invalid mapping rule : [{rule}]"
             )));
         };
         let (from, to) = (unescape(from.trim())?, unescape(to.trim())?);
@@ -128,7 +127,11 @@ fn mappings(params: &Params) -> Result<BTreeMap<String, String>, IndexError> {
 }
 
 /// A side of a mapping rule with `\n`, `\t`, `\u0041` and their like written out.
-fn unescape(text: &str) -> Result<String, IndexError> {
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` for a `\` with nothing after it.
+pub fn unescape(text: &str) -> Result<String, IndexError> {
     let invalid = || IndexError::illegal_argument(format!("Invalid escaped char in [{text}]"));
     let mut out = String::new();
     let mut chars = text.chars();

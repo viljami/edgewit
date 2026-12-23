@@ -13,7 +13,7 @@ use std::{
 
 use super::{
     boolean::minimum_should_match,
-    by_word::by_word,
+    by_word::{self, by_word},
     compile::{self, Compiled, Context, text},
     full_text::{Match, Operator},
     fuzzy::{self, Fuzzy},
@@ -23,7 +23,11 @@ use super::{
     query_string,
     text::tokens,
 };
-use crate::{error::IndexError, fields, mapping::FieldType};
+use crate::{
+    error::IndexError,
+    fields,
+    mapping::{FieldType, Seeks},
+};
 
 /// The tantivy query for the whole query of a search on this shard.
 ///
@@ -120,6 +124,16 @@ impl Counter<'_> {
                 Some(words) => self.shape(&words, scores)?,
                 None => self.words(query),
             },
+            Query::MatchPhrase(phrase) => match by_word::phrase(self.ctx.mappings, phrase) {
+                Some(words) => self.shape(&words, scores)?,
+                None => self.alone(query),
+            },
+            Query::PhrasePrefix(phrase) => {
+                match by_word::phrase_prefix(self.ctx.mappings, phrase) {
+                    Some(words) => self.shape(&words, scores)?,
+                    None => self.alone(query),
+                }
+            }
             Query::MultiMatch(query) => match multi_match::as_bool(self.ctx, query) {
                 Some(summed) => self.boolean(&summed, scores)?,
                 None => self.any(&self.fields(query), scores)?,
@@ -153,11 +167,16 @@ impl Counter<'_> {
                 ..self.shape(&query.query, scores)?
             },
             Query::MatchAll { .. } => Shape::whole(vec![EVERY_DOCUMENT]),
-            leaf => Shape::whole(vec![Clause {
-                key: self.key(leaf),
-                leaves: self.leaf(leaf),
-            }]),
+            leaf => self.alone(leaf),
         })
+    }
+
+    /// The shape of a query that holds no other.
+    fn alone(&self, leaf: &Query) -> Shape {
+        Shape::whole(vec![Clause {
+            key: self.key(leaf),
+            leaves: self.leaf(leaf),
+        }])
     }
 
     /// The query of each field of `query`. OpenSearch gives a field that is not `text` all the words of a `query_string`
@@ -303,7 +322,12 @@ impl Counter<'_> {
     /// A `match`: a clause for each of its words.
     fn words(&self, query: &Match) -> Shape {
         let field = query.field.as_str();
-        let words = self.tokens(field, query.analyzer.as_deref(), &text(&query.query));
+        let words = self.tokens(
+            field,
+            query.analyzer.as_deref(),
+            &text(&query.query),
+            Seeks::Words,
+        );
         let Some(mut words) = words else {
             return Shape::whole(vec![Clause {
                 key: self.key(&Query::Match(query.clone())),
@@ -360,10 +384,16 @@ impl Counter<'_> {
     }
 
     /// The words of `text` in the `text` field `field`, or `None` when it is another field.
-    fn tokens(&self, field: &str, analyzer: Option<&str>, text: &str) -> Option<Vec<String>> {
+    fn tokens(
+        &self,
+        field: &str,
+        analyzer: Option<&str>,
+        text: &str,
+        seeks: Seeks,
+    ) -> Option<Vec<String>> {
         let mapped = fields::lookup(self.ctx.mappings, field);
         matches!(mapped, Some(FieldType::Text(_))).then(|| {
-            tokens(self.ctx, field, analyzer, text)
+            tokens(self.ctx, field, analyzer, text, seeks)
                 .unwrap_or_default()
                 .into_iter()
                 .map(|(word, _)| word)
@@ -381,10 +411,31 @@ impl Counter<'_> {
             Query::Range(range) => self.values(&range.field),
             Query::Exists { field, .. } => self.values(field).min(1),
             Query::TermPattern(query) => self.values(&query.field).min(1),
-            Query::PhrasePrefix(query) => self.values(&query.field).min(1),
+            Query::PhrasePrefix(query) => {
+                let words = self.tokens(
+                    &query.field,
+                    query.analyzer.as_deref(),
+                    &query.query,
+                    Seeks::Phrase,
+                );
+                words.map_or(0, |words| words.len())
+            }
+            // Lucene counts each place of a phrase that may have several words at one.
+            Query::Places(query)
+                if query.max_expansions.is_some()
+                    || query.places.iter().any(|place| place.words.len() > 1) =>
+            {
+                query.places.len()
+            }
+            Query::Spans(query) => query.span.leaves(),
+            Query::Blended(query) => query.words.len() * query.fields.len(),
             Query::MatchPhrase(query) => {
-                let words =
-                    self.tokens(&query.field, query.analyzer.as_deref(), &text(&query.query));
+                let words = self.tokens(
+                    &query.field,
+                    query.analyzer.as_deref(),
+                    &text(&query.query),
+                    Seeks::Phrase,
+                );
                 words.map_or_else(|| self.values(&query.field), |words| words.len().min(1))
             }
             _ => 1,

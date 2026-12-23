@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::{
     compile::{Context, compile, shard_error},
-    full_text::{no_null, text},
+    full_text::{LongSynonyms, no_null, text},
     fuzzy, limits,
     multi_match::{self, Type},
     query::{Query, boost, object, unsupported},
@@ -33,11 +33,15 @@ pub struct QueryString {
     pub listed: bool,
     pub default_operator: Operator,
     pub analyzer: Option<String>,
+    /// The analyzer for the phrases in the string, when it is not `analyzer`.
+    pub quote_analyzer: Option<String>,
     pub lenient: Option<bool>,
     pub allow_leading_wildcard: bool,
     pub minimum_should_match: Option<String>,
     pub tie_breaker: Option<f32>,
     pub phrase_slop: u32,
+    /// `auto_generate_synonyms_phrase_query`: the words of a synonym of several must stand side by side.
+    pub long_synonyms: LongSynonyms,
     /// `fuzziness` and the `fuzzy_*` parameters, for `term~`.
     pub fuzzy: fuzzy::Options,
     pub boost: f32,
@@ -61,11 +65,13 @@ impl QueryString {
             listed: false,
             default_operator: operator,
             analyzer: None,
+            quote_analyzer: None,
             lenient: None,
             allow_leading_wildcard: true,
             minimum_should_match: None,
             tie_breaker: None,
             phrase_slop: 0,
+            long_synonyms: LongSynonyms::Phrases,
             fuzzy: fuzzy::Options::default(),
             boost: 1.0,
             simple: None,
@@ -106,6 +112,7 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             }
             "default_operator" => parsed.default_operator = operator(&text(value))?,
             "analyzer" => parsed.analyzer = Some(text(value)),
+            "quote_analyzer" => parsed.quote_analyzer = Some(text(value)),
             "lenient" => parsed.lenient = Some(value.to_value() == Value::Bool(true)),
             "allow_leading_wildcard" => {
                 parsed.allow_leading_wildcard = value.to_value() != Value::Bool(false);
@@ -114,6 +121,9 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             "type" => parsed.kind = multi_match::kind(value)?,
             "tie_breaker" => parsed.tie_breaker = text(value).parse().ok(),
             "phrase_slop" => parsed.phrase_slop = super::full_text::slop("query_string", value)?,
+            "auto_generate_synonyms_phrase_query" => {
+                parsed.long_synonyms = super::full_text::long_synonyms(value)?;
+            }
             "boost" => parsed.boost = boost("query_string", value)?,
             "fuzziness"
             | "fuzzy_max_expansions"
@@ -125,11 +135,9 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             }
             "_name"
             | "analyze_wildcard"
-            | "auto_generate_synonyms_phrase_query"
             | "enable_position_increments"
             | "escape"
             | "max_determinized_states"
-            | "quote_analyzer"
             | "quote_field_suffix"
             | "rewrite" => {}
             "time_zone" => parsed.zone = Some(Zone::of_query(&text(value))?),
@@ -180,7 +188,7 @@ fn clauses(query: &QueryString) -> Result<Vec<(Occur, Node)>, String> {
 }
 
 /// A query that finds nothing.
-fn nothing() -> Query {
+pub(super) fn nothing() -> Query {
     Query::Ids {
         values: Vec::new(),
         boost: 1.0,
@@ -203,6 +211,19 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
         };
         shard_error(ctx, reason)
     };
+    let kind = if query.simple.is_some() {
+        "simple_query_string"
+    } else {
+        "query_string"
+    };
+    for (param, name) in [
+        ("analyzer", &query.analyzer),
+        ("quote_analyzer", &query.quote_analyzer),
+    ] {
+        if let Some(name) = name {
+            super::text::named_analyzer(ctx, kind, param, name)?;
+        }
+    }
     let clauses = clauses(query).map_err(|why| match query.simple {
         Some(_) => shard_error(ctx, format!("failed to create query: {why}")),
         None => failed(why),

@@ -11,7 +11,8 @@ use super::{
     chain::{Chain, Component},
     char_filter::CharFilter,
     definitions::Definitions,
-    filter::Filter,
+    differences::Differences,
+    filter::defined::Defined,
     params::{Params, not_supported},
     refusal::Refusal,
     tokenizer::Tokenizer,
@@ -22,32 +23,20 @@ use crate::error::IndexError;
 pub const DEFAULT: &str = "default";
 /// The analyzer of the queries on such a field.
 pub const DEFAULT_SEARCH: &str = "default_search";
-/// OpenSearch's default for `index.max_ngram_diff`.
-const MAX_NGRAM_DIFFERENCE: u64 = 1;
+/// The analyzer of the phrases of such queries.
+pub const DEFAULT_SEARCH_QUOTED: &str = "default_search_quoted";
 
 /// Components by name; one that no analyzer can use has the reason.
 type Parts<T> = BTreeMap<String, Result<T, IndexError>>;
 
 /// What an index has.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Analyzers {
     char_filters: Parts<CharFilter>,
     tokenizers: Parts<Tokenizer>,
-    filters: Parts<Filter>,
+    filters: Parts<Defined>,
     defined: BTreeMap<String, Analyzer>,
-    max_ngram_difference: u64,
-}
-
-impl Default for Analyzers {
-    fn default() -> Self {
-        Self {
-            char_filters: Parts::new(),
-            tokenizers: Parts::new(),
-            filters: Parts::new(),
-            defined: BTreeMap::new(),
-            max_ngram_difference: MAX_NGRAM_DIFFERENCE,
-        }
-    }
+    differences: Differences,
 }
 
 impl Analyzers {
@@ -58,7 +47,7 @@ impl Analyzers {
         Arc::clone(&BUILTIN)
     }
 
-    /// Builds what `definitions` define, in an index with this `index.max_ngram_diff`.
+    /// Builds what `definitions` define, in an index with these limits.
     ///
     /// # Errors
     ///
@@ -66,9 +55,9 @@ impl Analyzers {
     /// what only OpenSearch has.
     pub fn build(
         definitions: &Definitions,
-        max_ngram_difference: Option<u64>,
+        differences: Differences,
     ) -> Result<Arc<Self>, IndexError> {
-        if definitions.is_empty() && max_ngram_difference.is_none() {
+        if definitions.is_empty() && differences.is_default() {
             return Ok(Self::builtin());
         }
         if let Some(name) = definitions.components("normalizer")?.keys().next() {
@@ -77,20 +66,21 @@ impl Analyzers {
                 "Edgewit has no normalizers",
             ));
         }
-        let max_difference = max_ngram_difference.unwrap_or(MAX_NGRAM_DIFFERENCE);
         let mut built = Self {
             char_filters: parts(definitions, "char_filter", |name, kind, params| {
                 Ok(CharFilter::define(name, kind, params)?)
             })?,
             tokenizers: parts(definitions, "tokenizer", |_, kind, params| {
-                Tokenizer::define(kind, params, max_difference)
+                Tokenizer::define(kind, params, differences.ngrams())
             })?,
-            filters: parts(definitions, "filter", Filter::define)?,
+            filters: parts(definitions, "filter", |name, kind, params| {
+                Defined::define(name, kind, params, &differences)
+            })?,
             defined: BTreeMap::new(),
-            max_ngram_difference: max_difference,
+            differences,
         };
         let mut failed = Vec::new();
-        for (name, params) in definitions.components("analyzer")? {
+        for (name, params) in order(definitions)? {
             match built.define(name, &params) {
                 Ok(analyzer) => _ = built.defined.insert(name.to_owned(), analyzer),
                 Err(Refusal::Definition(error)) => return Err(error),
@@ -103,21 +93,20 @@ impl Analyzers {
         Ok(Arc::new(built))
     }
 
-    /// Builds what `definitions` define for an index that has them, whatever its `index.max_ngram_diff` is now.
+    /// Builds what `definitions` define for an index that has them, whatever its limits are now.
     ///
     /// # Errors
     ///
     /// Those of [`Analyzers::build`].
     pub fn rebuild(
         definitions: &Definitions,
-        max_ngram_difference: Option<u64>,
+        differences: Differences,
     ) -> Result<Arc<Self>, IndexError> {
         if definitions.is_empty() {
-            return Self::build(definitions, max_ngram_difference);
+            return Self::build(definitions, differences);
         }
-        let mut built = Self::build(definitions, Some(u64::MAX))?;
-        Arc::make_mut(&mut built).max_ngram_difference =
-            max_ngram_difference.unwrap_or(MAX_NGRAM_DIFFERENCE);
+        let mut built = Self::build(definitions, Differences::ANY)?;
+        Arc::make_mut(&mut built).differences = differences;
         Ok(built)
     }
 
@@ -131,6 +120,14 @@ impl Analyzers {
             .or_else(|| builtin::named(name))
     }
 
+    /// The analyzer that a synonym filter names to read its rules: one that OpenSearch has, or with `defined` one that the
+    /// index defines and that is built already.
+    #[must_use]
+    pub fn reader(&self, name: &str, defined: bool) -> Option<Analyzer> {
+        let own = self.defined.get(name).filter(|_| defined);
+        own.cloned().or_else(|| builtin::named(name))
+    }
+
     /// The analyzer of a text field that names none.
     #[must_use]
     pub fn default_analyzer(&self) -> Analyzer {
@@ -141,6 +138,12 @@ impl Analyzers {
     #[must_use]
     pub fn default_search(&self) -> Option<Analyzer> {
         self.defined.get(DEFAULT_SEARCH).cloned()
+    }
+
+    /// The analyzer that the index defines for the phrases on such a field.
+    #[must_use]
+    pub fn default_search_quoted(&self) -> Option<Analyzer> {
+        self.defined.get(DEFAULT_SEARCH_QUOTED).cloned()
     }
 
     /// The char filter `name`; `None` when there is none.
@@ -172,17 +175,17 @@ impl Analyzers {
     /// # Errors
     ///
     /// Why it cannot be used.
-    pub fn filter(&self, name: &str) -> Result<Option<Filter>, IndexError> {
+    pub fn filter(&self, name: &str) -> Result<Option<Defined>, IndexError> {
         match self.filters.get(name) {
             Some(found) => found.clone().map(Some),
-            None => Filter::named(name).map_err(Refusal::into_error),
+            None => Defined::named(name).map_err(Refusal::into_error),
         }
     }
 
-    /// The index's `max_ngram_diff`.
+    /// The index's limits.
     #[must_use]
-    pub fn max_ngram_difference(&self) -> u64 {
-        self.max_ngram_difference
+    pub fn differences(&self) -> Differences {
+        self.differences
     }
 
     /// The analyzer that `params` define as `name`.
@@ -246,7 +249,8 @@ impl Analyzers {
             let filter = self
                 .filter(&wanted)
                 .map_err(Refusal::Use)?
-                .ok_or_else(|| missing("filter", &wanted))?;
+                .ok_or_else(|| missing("filter", &wanted))?
+                .finish(&wanted, &chain, self, true)?;
             chain.filters.push(Component::new(wanted, filter));
         }
         let gap = params
@@ -261,6 +265,54 @@ impl Analyzers {
         }
         Ok(Analyzer::custom(name, chain, gap))
     }
+}
+
+/// The analyzers of `definitions` in the order to build them: after those that read their synonyms, as OpenSearch's
+/// `topologicalSortAnalyzers` has them.
+fn order(definitions: &Definitions) -> Result<Vec<(&str, Params)>, IndexError> {
+    let filters = definitions.components("filter")?;
+    let mut waiting = definitions.components("analyzer")?;
+    let readers: BTreeMap<&str, Vec<String>> = waiting
+        .iter()
+        .map(|(name, params)| {
+            let used = params.list("filter").unwrap_or_default();
+            let readers = used
+                .iter()
+                .filter_map(|filter| filters.get(filter.as_str()))
+                .filter(|filter| {
+                    matches!(
+                        filter.string("type").as_deref(),
+                        Some("synonym" | "synonym_graph")
+                    )
+                })
+                .filter_map(|filter| filter.string("synonym_analyzer"))
+                .filter(|reader| reader != name && waiting.contains_key(reader.as_str()))
+                .collect();
+            (*name, readers)
+        })
+        .collect();
+    let mut order = Vec::with_capacity(waiting.len());
+    while !waiting.is_empty() {
+        let ready: Vec<&str> = waiting
+            .keys()
+            .copied()
+            .filter(|name| {
+                let mut readers = readers[name].iter();
+                !readers.any(|reader| waiting.contains_key(reader.as_str()))
+            })
+            .collect();
+        if ready.is_empty() {
+            let names: Vec<&str> = waiting.into_keys().collect();
+            return Err(IndexError::illegal_argument(format!(
+                "Circular analyzer dependency detected via synonym_analyzer: [{}]",
+                names.join(", ")
+            )));
+        }
+        for name in ready {
+            order.extend(waiting.remove(name).map(|params| (name, params)));
+        }
+    }
+    Ok(order)
 }
 
 /// The components that `definitions` have under `group`, each made by `define` from its name, type and settings.

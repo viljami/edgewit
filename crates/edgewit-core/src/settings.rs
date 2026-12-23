@@ -225,7 +225,7 @@ impl IndexSettings {
     ///
     /// Those of [`Analyzers::build`].
     pub fn analyzers(&self) -> Result<Arc<Analyzers>, IndexError> {
-        Analyzers::build(&self.analysis, self.limits.max_ngram_diff)
+        Analyzers::build(&self.analysis, self.limits.differences())
     }
 
     /// Sets the `index.`-prefixed `key` to `value`, or back to its default for `None`.

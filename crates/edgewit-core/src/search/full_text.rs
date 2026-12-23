@@ -40,6 +40,8 @@ pub struct Match {
     pub fuzzy: Option<fuzzy::Options>,
     /// `match_bool_prefix`: the last word is the start of a term.
     pub last_is_prefix: bool,
+    /// `auto_generate_synonyms_phrase_query`: the words of a synonym of several must stand side by side.
+    pub long_synonyms: LongSynonyms,
     pub boost: f32,
 }
 
@@ -57,6 +59,7 @@ impl Match {
             lenient: false,
             fuzzy: None,
             last_is_prefix: false,
+            long_synonyms: LongSynonyms::Phrases,
             boost: 1.0,
         }
     }
@@ -135,7 +138,8 @@ fn match_params(body: &Node, last_is_prefix: bool) -> Result<Match, IndexError> 
             _ if last_is_prefix => return Err(unsupported(name, param)),
             "zero_terms_query" => parsed.zero_terms_all = zero_terms(value)?,
             "lenient" => parsed.lenient = value.to_value() == Value::Bool(true),
-            "auto_generate_synonyms_phrase_query" | "cutoff_frequency" => {}
+            "auto_generate_synonyms_phrase_query" => parsed.long_synonyms = long_synonyms(value)?,
+            "cutoff_frequency" => {}
             _ => return Err(unsupported(name, param)),
         }
     }
@@ -286,6 +290,23 @@ pub(super) fn text(node: &Node) -> String {
         Value::String(text) => text,
         other => other.to_string(),
     }
+}
+
+/// What a synonym of several words, such as `new york`, asks of them (`auto_generate_synonyms_phrase_query`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LongSynonyms {
+    /// To stand side by side.
+    Phrases,
+    /// To be there.
+    Words,
+}
+
+pub(super) fn long_synonyms(node: &Node) -> Result<LongSynonyms, IndexError> {
+    Ok(if flag(node)? {
+        LongSynonyms::Phrases
+    } else {
+        LongSynonyms::Words
+    })
 }
 
 /// `true` or `false`, as a boolean or a string.

@@ -9,7 +9,10 @@ use super::{
     compile::{Compiled, Context},
     cross_fields,
     dis_max::DisMax,
-    full_text::{Match, MatchPhrase, Operator, no_null, operator, slop, text, zero_terms},
+    full_text::{
+        LongSynonyms, Match, MatchPhrase, Operator, long_synonyms, no_null, operator, slop, text,
+        zero_terms,
+    },
     fuzzy,
     phrase_prefix::{MAX_EXPANSIONS, PhrasePrefix},
     query::{Bool, Query, boost, object, unsupported},
@@ -87,6 +90,8 @@ pub struct MultiMatch {
     pub lenient: Option<bool>,
     /// How each word finds the terms near it; `None` finds the word itself.
     pub fuzzy: Option<fuzzy::Options>,
+    /// `auto_generate_synonyms_phrase_query`: the words of a synonym of several must stand side by side.
+    pub long_synonyms: LongSynonyms,
     /// How many terms the last word of a `phrase_prefix` may stand for.
     pub max_expansions: usize,
     pub boost: f32,
@@ -111,6 +116,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         zero_terms_all: false,
         lenient: None,
         fuzzy: None,
+        long_synonyms: LongSynonyms::Phrases,
         max_expansions: MAX_EXPANSIONS,
         boost: 1.0,
     };
@@ -136,7 +142,8 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             "lenient" => parsed.lenient = Some(value.to_value() == Value::Bool(true)),
             "boost" => parsed.boost = boost("multi_match", value)?,
             "cutoff_frequency" => unfit = Some("cutoff_frequency"),
-            "_name" | "auto_generate_synonyms_phrase_query" => {}
+            "auto_generate_synonyms_phrase_query" => parsed.long_synonyms = long_synonyms(value)?,
+            "_name" => {}
             _ if fuzzy.set("multi_match", param)? => {}
             _ => return Err(unsupported("multi_match", param)),
         }
@@ -267,6 +274,7 @@ pub(super) fn field_match(query: &MultiMatch, field: &str, weight: f32) -> Match
         lenient: lenient(query),
         fuzzy: query.fuzzy,
         last_is_prefix: query.kind == Type::BoolPrefix,
+        long_synonyms: query.long_synonyms,
         boost: query.boost * weight,
         ..Match::new(field, query.query.clone())
     }
@@ -339,7 +347,7 @@ pub(super) fn queries(mappings: &Mappings, query: &MultiMatch) -> Vec<Query> {
 /// Those of `match` and `match_phrase` on each field.
 pub fn compile(ctx: &Context<'_>, query: &MultiMatch) -> Result<Compiled, IndexError> {
     if let Some(name) = &query.analyzer {
-        super::text::named_analyzer(ctx, "multi_match", name)?;
+        super::text::named_analyzer(ctx, "multi_match", "analyzer", name)?;
     }
     if let Some(summed) = as_bool(ctx, query) {
         return super::boolean::boolean(ctx, &summed);

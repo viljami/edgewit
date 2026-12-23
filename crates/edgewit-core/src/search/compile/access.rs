@@ -48,12 +48,16 @@ pub fn searched<'a>(ctx: &Context<'a>, path: &str) -> Result<Option<&'a FieldTyp
 /// OpenSearch's `query_shard_exception` for a field that is not indexed.
 pub fn check_phrase(ctx: &Context<'_>, path: &str, tokens: usize) -> Result<(), IndexError> {
     if tokens > 1 && !ctx.mappings.is_indexed(path) {
-        return Err(shard_error(
-            ctx,
-            format!(
-                "failed to create query: field:[{path}] was indexed without position data; cannot run PhraseQuery"
-            ),
-        ));
+        return Err(no_positions(ctx, path));
     }
     searched(ctx, path).map(drop)
+}
+
+/// OpenSearch's error for a phrase on a field that has no positions.
+#[must_use]
+pub fn no_positions(ctx: &Context<'_>, path: &str) -> IndexError {
+    let reason = format!(
+        "failed to create query: field:[{path}] was indexed without position data; cannot run PhraseQuery"
+    );
+    shard_error(ctx, reason)
 }

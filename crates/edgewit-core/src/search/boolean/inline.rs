@@ -67,12 +67,19 @@ pub(super) fn pure_disjunction(
             Ok(Some(parts))
         }
         Query::Match(inner) => match super::super::by_word::by_word(ctx.mappings, inner) {
-            Some(words) => match pure_disjunction(&words, ctx) {
-                Err(_) if inner.lenient => Ok(None),
-                parts => parts,
-            },
+            Some(words) => pure_disjunction_or_none(&words, ctx, inner.lenient),
             None => super::super::text::disjunction_parts(ctx, inner),
         },
+        Query::MatchPhrase(inner) => match super::super::by_word::phrase(ctx.mappings, inner) {
+            Some(words) => pure_disjunction_or_none(&words, ctx, inner.lenient),
+            None => Ok(None),
+        },
+        Query::PhrasePrefix(inner) => {
+            match super::super::by_word::phrase_prefix(ctx.mappings, inner) {
+                Some(words) => pure_disjunction_or_none(&words, ctx, inner.lenient),
+                None => Ok(None),
+            }
+        }
         Query::MultiMatch(inner) if inner.kind == Type::CrossFields => pure_disjunction(
             &super::super::cross_fields::rewrite(ctx.mappings, inner),
             ctx,
@@ -87,6 +94,18 @@ pub(super) fn pure_disjunction(
             }
         }
         _ => Ok(None),
+    }
+}
+
+/// As [`pure_disjunction`], with `lenient` none where it fails.
+fn pure_disjunction_or_none(
+    query: &Query,
+    ctx: &Context<'_>,
+    lenient: bool,
+) -> Result<Option<Vec<Compiled>>, IndexError> {
+    match pure_disjunction(query, ctx) {
+        Err(_) if lenient => Ok(None),
+        parts => parts,
     }
 }
 

@@ -54,7 +54,7 @@ pub struct Token<'a> {
     /// Which of the field's values it is in, and where.
     value: usize,
     start: usize,
-    end: usize,
+    pub(super) end: usize,
 }
 
 impl<'a> Marker<'a> {
@@ -132,11 +132,15 @@ impl<'a> Marker<'a> {
             matcher.mark(&tokens, &mut marked);
         }
         let mut spans = vec![Vec::new(); values.len()];
-        for (token, _) in tokens.iter().zip(marked).filter(|(_, marked)| *marked) {
+        let found = tokens.iter().zip(marked).filter(|(_, marked)| *marked);
+        let mut found: Vec<&Token<'_>> = found.map(|(token, _)| token).collect();
+        found.sort_by_key(|token| (token.value, token.start, token.end));
+        for token in found {
             let spans: &mut Vec<(usize, usize)> = &mut spans[token.value];
             match spans.last_mut() {
-                // Tokens that overlap, such as the pairs of `cjk`, are one mark.
-                Some(last) if token.start < last.1 => last.1 = last.1.max(token.end),
+                // Tokens that overlap, such as the pairs of `cjk`, are one mark. As in Lucene, it ends with the last one,
+                // also when that one is in another.
+                Some(last) if token.start < last.1 => last.1 = token.end,
                 _ => spans.push((token.start, token.end)),
             }
         }
