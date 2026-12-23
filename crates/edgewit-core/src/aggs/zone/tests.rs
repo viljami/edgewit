@@ -37,3 +37,36 @@ fn a_local_time_in_a_gap_moves_past_it() {
     let gap = 1_774_755_000_000; // 2026-03-29T03:30:00 as a local time
     assert_eq!(helsinki.to_utc(gap), 1_774_746_000_000); // 2026-03-29T01:00:00Z
 }
+
+#[rstest]
+#[case::skipped("Europe/Helsinki", 1_774_755_000_000, 0, 1_774_747_800_000)]
+#[case::repeated("Europe/Helsinki", 1_792_899_000_000, 0, 1_792_888_200_000)]
+#[case::repeated_with_the_later_offset("Europe/Helsinki", 1_792_899_000_000, 2 * HOUR, 1_792_891_800_000)]
+#[case::once("Europe/Helsinki", WINTER, 0, WINTER - 2 * HOUR)]
+#[case::offset("+03:00", WINTER, 0, WINTER - 3 * HOUR)]
+fn a_local_time_names_an_instant(
+    #[case] zone: &str,
+    #[case] local: i64,
+    #[case] preferred: i64,
+    #[case] expected: i64,
+) {
+    let zone = Zone::parse(zone).unwrap();
+    assert_eq!(zone.instant(local, preferred), expected);
+}
+
+#[rstest]
+#[case(
+    "bogus",
+    "java.time.zone.ZoneRulesException: Unknown time-zone ID: bogus"
+)]
+#[case(
+    "5",
+    "java.time.DateTimeException: Invalid ID for ZoneOffset, invalid format: 5"
+)]
+#[case(
+    "-19:00",
+    "java.time.DateTimeException: Zone offset hours not in valid range: value -19 is not in the range -18 to 18"
+)]
+fn an_unknown_zone_fails_as_java_does(#[case] id: &str, #[case] reason: &str) {
+    assert_eq!(Zone::of_query(id).unwrap_err().reason, reason);
+}
