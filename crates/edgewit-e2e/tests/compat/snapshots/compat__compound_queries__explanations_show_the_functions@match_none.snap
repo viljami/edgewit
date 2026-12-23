@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/compound_queries.rs
+expression: "explained[\"explanation\"]"
+---
+{
+  "description": "User requested \"match_none\" query.",
+  "details": [],
+  "value": 0.0
+}

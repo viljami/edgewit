@@ -1,0 +1,20 @@
+---
+source: crates/edgewit-e2e/tests/compat/compound_queries.rs
+expression: found
+---
+{
+  "a list of one": "0: 0.17936666, 4: 0.17936666, 1: 0.06987598, 5: 0.06987598, 2: 0.0572351, 6: 0.0572351",
+  "above one": "1: 0.2795039, 5: 0.2795039, 2: 0.2289404, 6: 0.2289404, 0: 0.17936666, 4: 0.17936666",
+  "as a filter": "0: 0.0, 1: 0.0, 2: 0.0, 4: 0.0, 5: 0.0, 6: 0.0",
+  "bad": "400 number_format_exception | number_format_exception: For input string: \"x\"",
+  "below zero": "400 parsing_exception | parsing_exception: [boosting] query requires 'negative_boost' to be set to be a positive value'",
+  "boost": "1: 0.41925585, 5: 0.41925585, 0: 0.16143, 4: 0.16143, 2: 0.10302319, 6: 0.10302319",
+  "half": "0: 0.17936666, 4: 0.17936666, 1: 0.06987598, 5: 0.06987598, 2: 0.0572351, 6: 0.0572351",
+  "in a bool": "0: 2.3587334, 4: 2.3587334, 2: 2.1144702, 6: 2.1144702, 1: 0.13975196, 5: 0.13975196",
+  "no negative": "400 parsing_exception | parsing_exception: [boosting] query requires 'negative' query to be set'",
+  "no negative_boost": "400 parsing_exception | parsing_exception: [boosting] query requires 'negative_boost' to be set to be a positive value'",
+  "no positive": "400 parsing_exception | parsing_exception: [boosting] query requires 'positive' query to be set'",
+  "nothing left": "0: 0.17936666, 4: 0.17936666, 1: 0.0, 2: 0.0, 5: 0.0, 6: 0.0",
+  "text": "0: 0.17936666, 4: 0.17936666, 1: 0.041925587, 5: 0.041925587, 2: 0.03434106, 6: 0.03434106",
+  "unknown parameter": "400 parsing_exception | parsing_exception: [boosting] query does not support [x]"
+}

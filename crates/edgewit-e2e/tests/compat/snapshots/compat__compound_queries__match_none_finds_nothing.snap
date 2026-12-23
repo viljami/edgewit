@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/compound_queries.rs
+expression: found
+---
+{
+  "a list": "400 parsing_exception | parsing_exception: [match_none] query malformed, no start_object after query name",
+  "alone": "",
+  "bad boost": "400 number_format_exception | number_format_exception: For input string: \"x\"",
+  "beside another in a should": "3: 1.0",
+  "excluded": "0: 1.0, 2: 1.0, 4: 1.0, 6: 1.0",
+  "required": "",
+  "unknown parameter": "400 parsing_exception | parsing_exception: [match_none] query does not support [x]",
+  "with a boost and a name": ""
+}

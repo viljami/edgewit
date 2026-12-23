@@ -1,0 +1,33 @@
+---
+source: crates/edgewit-e2e/tests/compat/compound_queries.rs
+expression: shown
+---
+{
+  "boosting": {
+    "count": 6,
+    "marked": [
+      "<em>fox</em>",
+      "<em>fox</em>",
+      "<em>fox</em> dog",
+      "<em>fox</em> dog",
+      "quick <em>fox</em> dog",
+      "quick <em>fox</em> dog"
+    ]
+  },
+  "dis_max": {
+    "count": 4,
+    "marked": [
+      "<em>quick</em> fox <em>dog</em>",
+      "<em>quick</em> fox <em>dog</em>",
+      "fox <em>dog</em>",
+      "fox <em>dog</em>"
+    ]
+  },
+  "function_score": {
+    "count": 2,
+    "marked": [
+      "quick <em>fox</em> dog",
+      "quick <em>fox</em> dog"
+    ]
+  }
+}
