@@ -28,7 +28,7 @@
 
 | `rescore` | scores the best hits of each shard again | the same scores, limits and errors (7.13.0); a negative `window_size` is a 400 instead of a 500 |
 
-| `suggest` | `term`, `phrase` and `completion` | `term` and `phrase` with the same scores (vNEXT), without `collate`; a 403 for users whose roles hide documents (`dls`) |
+| `suggest` | `term`, `phrase` and `completion` | `term` and `phrase` with the same scores (8.1.0), without `collate`; a 403 for users whose roles hide documents (`dls`) |
 
 | Named queries | `matched_queries` in each hit, with scores for `?include_named_queries_score` | the same (7.13.0); the body takes `include_named_queries_score` too, where OpenSearch ignores it. Accepted without effect before |
 
@@ -89,7 +89,7 @@
 
 | Going back to an older release | refuses to start: "cannot downgrade a node from version [X] to version [Y]"; `opensearch-node override-version` overrides it | the same refusal, for any newer version (6.1.0); overridden by [editing `node.json`](../../guides/upgrading-a-cluster/#going-back) |
 
-| Aliases of data streams | a 404; only a template can give backing indices an alias | `_aliases` and `/{stream}/_alias/{name}` take a stream, beside indices too (vNEXT) |
+| Aliases of data streams | a 404; only a template can give backing indices an alias | `_aliases` and `/{stream}/_alias/{name}` take a stream, beside indices too (8.1.0) |
 
 | Data streams | `op_type` in a `_bulk` action line; `_data_stream_timestamp` in a mapping | the same answers and errors (6.1.0), without these two; under `cluster.blocks.read_only`, `GET /_data_stream` answers where OpenSearch refuses it; a cluster refuses streams until every node runs a release that has them |
 
