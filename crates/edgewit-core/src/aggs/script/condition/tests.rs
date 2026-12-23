@@ -45,6 +45,8 @@ fn ctx() -> Value {
 #[case::equals("ctx.results[0].hits.hits[0]._source.level.equals('warn')", false)]
 #[case::contains_key("ctx.results[0].containsKey('aggregations')", true)]
 #[case::contains("ctx.results[0].hits.hits[0]._source.tags.contains('c')", false)]
+#[case::contains_an_entry("ctx.results[0].hits.hits[0]._source.tags.contains('b')", true)]
+#[case::size_of_an_object("ctx.results[0].hits.total.size() == 2", true)]
 #[case::contains_text("ctx.monitor.name.contains('is')", true)]
 #[case::flag("ctx.monitor.enabled", true)]
 #[case::literal("true", true)]
