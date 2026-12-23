@@ -1,0 +1,572 @@
+---
+source: crates/edgewit-e2e/tests/compat/multi_match.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.9310591
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.56148297
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.5351336
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.3753161
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.19369873
+          }
+        ],
+        "max_score": 0.9310591,
+        "total": {
+          "relation": "eq",
+          "value": 5
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\",\"body\"],\"query\":\"lazy fox\",\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.9310591
+          }
+        ],
+        "max_score": 0.9310591,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\",\"body\"],\"operator\":\"and\",\"query\":\"lazy fox\",\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.6992341
+          }
+        ],
+        "max_score": 1.6992341,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\",\"body\"],\"minimum_should_match\":2,\"query\":\"quick brown dog\",\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.6101787
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.2684793
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.56148297
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.3753161
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.19369873
+          }
+        ],
+        "max_score": 1.6101787,
+        "total": {
+          "relation": "eq",
+          "value": 5
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title^3\",\"body\"],\"query\":\"lazy fox\",\"tie_breaker\":0.3,\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.1198132
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0183464
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.56148297
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.3753161
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.19369873
+          }
+        ],
+        "max_score": 1.1198132,
+        "total": {
+          "relation": "eq",
+          "value": 5
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\",\"body\"],\"query\":\"lazy fox\",\"tie_breaker\":1,\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.9310591
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.56148297
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.5351336
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.3753161
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.19369873
+          }
+        ],
+        "max_score": 0.9310591,
+        "total": {
+          "relation": "eq",
+          "value": 5
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\",\"body\",\"notes\"],\"query\":\"lazy fox\",\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.4860356
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.3753161
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.32691717
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.19369873
+          }
+        ],
+        "max_score": 1.4860356,
+        "total": {
+          "relation": "eq",
+          "value": 4
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\",\"body\",\"k\"],\"query\":\"a fox\",\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"analyzer\":\"standard\",\"fields\":[\"k\",\"title\"],\"query\":\"a\",\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"analyzer\":\"stop\",\"fields\":[\"title\",\"body\"],\"query\":\"the\",\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "7",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "10",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 10
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"analyzer\":\"stop\",\"fields\":[\"title\",\"body\"],\"query\":\"the\",\"type\":\"cross_fields\",\"zero_terms_query\":\"all\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.56148297
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.3753161
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.32691717
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.19369873
+          }
+        ],
+        "max_score": 0.56148297,
+        "total": {
+          "relation": "eq",
+          "value": 4
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"body\"],\"query\":\"fox\",\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.56148297
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.3753161
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.32691717
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.19369873
+          }
+        ],
+        "max_score": 0.56148297,
+        "total": {
+          "relation": "eq",
+          "value": 4
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"query\":\"fox 3\",\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.9310591
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.56148297
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.5351336
+          },
+          {
+            "_id": "5",
+            "_index": "{index}",
+            "_score": 0.3753161
+          },
+          {
+            "_id": "9",
+            "_index": "{index}",
+            "_score": 0.19369873
+          }
+        ],
+        "max_score": 0.9310591,
+        "total": {
+          "relation": "eq",
+          "value": 5
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"bool\":{\"must\":[{\"multi_match\":{\"fields\":[\"title\",\"body\"],\"query\":\"lazy fox\",\"type\":\"cross_fields\"}}],\"should\":[{\"match\":{\"body\":\"honey\"}}]}},\"size\":20}",
+    "status": 200
+  }
+]

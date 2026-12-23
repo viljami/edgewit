@@ -53,7 +53,7 @@ fn defaults_search_every_field_as_best_fields() {
 #[case::no_text(json!({"fields": ["t"]}), ErrorKind::ParsingException, "No text specified for multi_match query")]
 #[case::null_text(json!({"query": null}), ErrorKind::ParsingException, "[multi_match] unknown token [VALUE_NULL] after [query]")]
 #[case::unknown_type(json!({"query": "x", "type": "PHRASE"}), ErrorKind::ParseException, "failed to parse [multi_match] query type [PHRASE]. unknown type.")]
-#[case::cross_fields(json!({"query": "x", "type": "cross_fields"}), ErrorKind::ParsingException, "[multi_match] query type [cross_fields] is not supported by Edgewit")]
+#[case::fuzzy_cross_fields(json!({"query": "x", "fuzziness": 1, "type": "cross_fields"}), ErrorKind::ParsingException, "Fuzziness not allowed for type [cross_fields]")]
 #[case::bad_boost(json!({"query": "x", "fields": ["t^abc"]}), ErrorKind::NumberFormatException, "For input string: \"abc\"")]
 #[case::bad_tie_breaker(json!({"query": "x", "tie_breaker": "x"}), ErrorKind::NumberFormatException, "For input string: \"x\"")]
 #[case::fuzzy_phrase(json!({"query": "x", "fuzziness": 1, "type": "phrase"}), ErrorKind::ParsingException, "Fuzziness not allowed for type [phrase]")]
