@@ -1,0 +1,94 @@
+---
+source: crates/edgewit-e2e/tests/compat/rescore.rs
+expression: shown
+---
+{
+  "a filter aggregation": [
+    [
+      "1",
+      null
+    ]
+  ],
+  "clauses": [
+    [
+      "1",
+      [
+        "all",
+        "third",
+        "second"
+      ]
+    ],
+    [
+      "2",
+      [
+        "all",
+        "third"
+      ]
+    ],
+    [
+      "3",
+      [
+        "all",
+        "third",
+        "first"
+      ]
+    ],
+    [
+      "4",
+      [
+        "all",
+        "third",
+        "second"
+      ]
+    ]
+  ],
+  "one name twice": [
+    [
+      "1",
+      null
+    ],
+    [
+      "2",
+      [
+        "x"
+      ]
+    ]
+  ],
+  "post_filter and rescore": [
+    [
+      "22",
+      [
+        "again",
+        "after"
+      ]
+    ],
+    [
+      "25",
+      [
+        "again",
+        "after"
+      ]
+    ],
+    [
+      "28",
+      [
+        "again",
+        "after"
+      ]
+    ]
+  ],
+  "with scores": [
+    [
+      "4",
+      {
+        "score": 0.92837274
+      }
+    ],
+    [
+      "28",
+      {
+        "score": 0.92837274
+      }
+    ]
+  ]
+}
