@@ -92,6 +92,9 @@ curl -s -XPUT 'localhost:9200/logs?cluster_manager_timeout=2m'
 and a node with no roles (`node.roles: ""`) is coordinating only: it holds nothing and spreads requests over the
 others, which makes it a good place to point clients and load balancers.
 
+A node with `warm` holds the indices that are
+[searched from a snapshot](../backups/#search-a-snapshot-without-restoring-it), and no others (vNEXT).
+
 ## Replicas and failover
 
 `number_of_replicas` puts each replica on a different node from its primary and from the other replicas:

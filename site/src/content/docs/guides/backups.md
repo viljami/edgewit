@@ -70,6 +70,41 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST \
 - **Deleting a snapshot** removes only the data no other snapshot needs.
 - **In a cluster** each data node writes its own primaries, so the slowest node sets the pace.
 
+## Search a snapshot without restoring it
+
+An old index can stay in the repository and still answer searches (vNEXT). The nodes with the `warm` role read the parts
+of its files a search needs, and keep those on their disk in a cache of the size you set.
+
+Give one node or more the role:
+
+```yaml
+    environment:
+      node.roles: warm
+      node.search.cache.size: 50gb
+```
+
+A node with other roles too needs `node.search.cache.size`; on one with `warm` alone it is 80% of the disk by default. A
+single node can do both: `node.roles: cluster_manager,data,ingest,warm`.
+
+Then delete the index and restore it as `remote_snapshot`:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST \
+  'localhost:9200/_snapshot/offsite/2025/_restore?wait_for_completion=true' \
+  -H 'content-type: application/json' \
+  -d '{"indices": "logs-2025", "storage_type": "remote_snapshot"}'
+```
+
+Search it like any other index. Its documents cannot change: a write is a `403`.
+
+- **The first restore of a snapshot** takes as long as an ordinary one: the node you ask makes search files of the
+  documents and puts them beside the snapshot. The next one uses them.
+- **The first search** of an index downloads what it needs, in parts of 8 MB. Later ones read the cache.
+  `GET /_nodes/stats?filter_path=**.aggregate_file_cache` shows how full it is and how often it had the part.
+- **When a warm node is lost**, another one answers for its shards at once: there is nothing to copy. Replicas spread
+  searches over more warm nodes.
+- **The snapshot stays** as long as an index is searched from it: deleting it is a `409`. Delete the index first.
+
 ## On a schedule
 
 A snapshot management policy takes snapshots at set times and deletes old ones. This one runs every night at three,

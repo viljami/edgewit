@@ -120,3 +120,5 @@
 | `time_zone` in a query | `europe/helsinki` and `EST` are a 400 in `range`, and an unknown zone is a 500 in `query_string` | both names are read; an unknown zone is a 400 (7.3.0) |
 
 | Remote-backed storage | replicas download from the repository; the log is uploaded every 650 ms (`translog.buffer_interval`); a node may join with other attributes in `mixed` mode | replicas copy from their primary and are not in `_remotestore/stats`; the log is uploaded at once, and writes that wait share the next upload; every node needs the same attributes; health is green while a restored shard downloads, and requests to it wait |
+
+| Searchable snapshots | search the snapshot's own Lucene files; without a warm node the shards stay unassigned; the snapshots may be 5 times the size of the cache | the first restore of a snapshot makes its segments, kept beside it in the repository; without a warm node the restore is a 400; no limit relative to the cache |
