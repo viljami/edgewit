@@ -233,3 +233,23 @@ fn a_segment_that_cannot_be_opened_is_named() {
         )
     );
 }
+
+/// When encryption is turned off (ADR 0160).
+#[test]
+fn a_segment_becomes_plain_without_its_torn_tail() {
+    let (dir, plain) = (unlocked(), tempfile::tempdir().unwrap());
+    let path = write(dir.path(), &[&[0], &[1, 2]]);
+    let vault = vault::of(&path).unwrap();
+    let whole = fs::read(&path).unwrap();
+    let header = Header::read(&whole).unwrap().unwrap();
+    let torn = &whole[..frames(&whole)[1] + 20];
+    for (bytes, kept) in [(whole.as_slice(), vec![0, 1, 2]), (torn, vec![0])] {
+        let opened = unseal(&path, &vault, &header, bytes).unwrap();
+        fs::write(plain.path().join(path.file_name().unwrap()), opened).unwrap();
+        assert_eq!(seq_nos(&Wal::open(plain.path()).unwrap().1), kept);
+    }
+    let mut damaged = whole.clone();
+    damaged[HEADER + 30] ^= 1;
+    let err = unseal(&path, &vault, &header, &damaged).unwrap_err();
+    assert!(err.to_string().contains("is damaged at offset"), "{err}");
+}

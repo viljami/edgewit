@@ -298,6 +298,38 @@ fn a_repository_directory_that_holds_the_data_is_refused(place: Place) {
     );
 }
 
+#[rstest]
+fn a_changed_key_opens_the_data_and_the_old_one_no_longer(place: Place) {
+    start(place.command(Some("key"))).fill();
+    place.write_key("new", &key(8));
+    let mut change = place.command(Some("new"));
+    change.env("EDGEWIT_ENCRYPTION__OLD_KEY_FILE", place.at("key"));
+
+    start(change).assert_filled();
+
+    let refusal = place.refusal(place.command(Some("key")));
+    assert!(
+        refusal.contains("does not hold the key this data was encrypted with"),
+        "{refusal}"
+    );
+    start(place.command(Some("new"))).assert_filled();
+    place.assert_encrypted();
+}
+
+#[rstest]
+fn encryption_is_turned_off_and_the_key_is_not_needed_any_more(place: Place) {
+    start(place.command(Some("key"))).fill();
+    let mut decrypt = place.command(Some("key"));
+    decrypt.env("EDGEWIT_ENCRYPTION__DECRYPT", "true");
+
+    start(decrypt).assert_filled();
+
+    let sealed = place.files(|bytes| bytes.starts_with(b"EDGEWIT\x01"));
+    assert_eq!(sealed, [""; 0]);
+    assert!(!place.at("data/encryption.json").exists());
+    start(place.command(None)).assert_filled();
+}
+
 /// The stolen device's snapshots come back on another device that has the repository's key, and on no other.
 #[rstest]
 fn snapshots_are_encrypted_and_restored_elsewhere_with_their_key(place: Place) {

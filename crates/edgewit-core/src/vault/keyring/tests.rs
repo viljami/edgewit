@@ -60,7 +60,7 @@ fn the_end_of_a_conversion_is_remembered() {
     let dir = tempfile::tempdir().unwrap();
     let ring = Keyring::create(dir.path(), &master(7)).unwrap();
 
-    ring.set_converted(dir.path()).unwrap();
+    ring.set_converted(dir.path(), true).unwrap();
 
     let ring = Keyring::load(dir.path(), &master(7)).unwrap().unwrap();
     assert!(ring.is_converted());
@@ -89,7 +89,15 @@ fn a_shared_key_has_an_id_and_names_content_by_itself() {
     assert!(keys(7).get(id).is_some());
     assert_ne!(keys(8).newest(), id);
 
-    let name = |byte, content: &[u8]| keys(byte).name(content).unwrap().as_ref().to_vec();
+    let name = |byte, content: &[u8]| {
+        keys(byte)
+            .names(content)
+            .next()
+            .unwrap()
+            .unwrap()
+            .as_ref()
+            .to_vec()
+    };
     assert_eq!(name(7, b"a"), name(7, b"a"));
     assert_ne!(name(7, b"a"), name(7, b"b"));
     assert_ne!(name(7, b"a"), name(8, b"a"));
@@ -97,4 +105,39 @@ fn a_shared_key_has_an_id_and_names_content_by_itself() {
         Keys::shared("changeme").err(),
         MasterKey::parse("changeme").err()
     );
+}
+
+#[test]
+fn a_changed_key_opens_the_old_data_keys_and_a_new_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let change = |old, new| Keyring::change(dir.path(), &master(old), &master(new)).unwrap();
+    assert!(!change(7, 8), "nothing is encrypted yet");
+    let ring = Keyring::create(dir.path(), &master(7)).unwrap();
+    ring.set_converted(dir.path(), true).unwrap();
+    let before = std::fs::read(dir.path().join(FILE)).unwrap();
+    assert!(!change(6, 8), "neither key opens it");
+    assert!(!change(6, 7), "it has the new key already");
+    assert_eq!(std::fs::read(dir.path().join(FILE)).unwrap(), before);
+
+    assert!(change(7, 8));
+
+    assert!(Keyring::load(dir.path(), &master(7)).is_err());
+    let ring = Keyring::load(dir.path(), &master(8)).unwrap().unwrap();
+    assert!(ring.is_converted());
+    assert_eq!(ring.keys().newest(), 2);
+    assert!(ring.keys().get(1).is_some());
+    assert!(!change(7, 8), "a second start has nothing to do");
+}
+
+#[test]
+fn an_old_shared_key_opens_and_a_new_one_seals() {
+    let keys = |byte: u8| Keys::shared(&format!("{byte:02x}").repeat(32)).unwrap();
+    let both = keys(8).after(keys(7));
+    assert_eq!(both.newest(), keys(8).newest());
+    assert!(both.get(keys(7).newest()).is_some());
+    let names = |keys: Keys| -> Vec<Vec<u8>> {
+        let names = keys.names(b"a");
+        names.map(|name| name.unwrap().as_ref().to_vec()).collect()
+    };
+    assert_eq!(names(both), [names(keys(8)), names(keys(7))].concat());
 }

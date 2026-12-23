@@ -388,6 +388,9 @@ async fn t001_ac24_log_level_filters_the_listening_line(
 }
 
 #[rstest]
+#[case::old_key_alone(&[("EDGEWIT_ENCRYPTION__OLD_KEY_FILE", "/nope/key")], &["encryption.key_file", "is needed with encryption.old_key_file"])]
+#[case::decrypt_alone(&[("EDGEWIT_ENCRYPTION__DECRYPT", "true")], &["encryption.key_file", "is needed with encryption.old_key_file and encryption.decrypt"])]
+#[case::read_key_alone(&[("EDGEWIT_ENCRYPTION__REPOSITORY_READ_KEY_FILE", "/nope/key")], &["encryption.repository_key_file", "is needed with encryption.repository_read_key_file"])]
 #[case::cert_without_key(&[("EDGEWIT_TLS__CERT_FILE", "/nope/cert.pem")], &["tls.key_file", "is needed with tls.cert_file"])]
 #[case::missing_files(
     &[("EDGEWIT_TLS__CERT_FILE", "/nope/cert.pem"), ("EDGEWIT_TLS__KEY_FILE", "/nope/key.pem")],

@@ -71,3 +71,48 @@ fn a_file_cut_inside_its_header_is_named() {
     let err = seal_all(dir.path(), &[], &vault()).unwrap_err();
     assert!(err.to_string().contains("cut.json: "), "{err}");
 }
+
+/// Files of every size around a chunk and around what is opened at once.
+#[test]
+fn opening_gives_back_what_was_sealed() {
+    let (dir, vault) = (tempfile::tempdir().unwrap(), vault());
+    let sizes = [1, CHUNK, CHUNK + 1, AT_ONCE * CHUNK, AT_ONCE * CHUNK + 5];
+    let content = |size: usize| -> Vec<u8> {
+        (0..size)
+            .map(|at| u8::try_from(at % 251).unwrap())
+            .collect()
+    };
+    let at = |size: usize| dir.path().join(format!("{size}.json"));
+    for size in sizes {
+        fs::write(at(size), content(size)).unwrap();
+    }
+    fs::set_permissions(at(1), fs::Permissions::from_mode(0o600)).unwrap();
+    fs::write(dir.path().join("empty.json"), vault.seal(b"").unwrap()).unwrap();
+    fs::write(dir.path().join("plain.json"), "plain").unwrap();
+    assert_eq!(seal_all(dir.path(), &[], &vault).unwrap(), 6);
+    fs::write(dir.path().join("1.json.sealing"), "half").unwrap();
+
+    assert_eq!(open_all(dir.path(), &[], &vault).unwrap(), 7);
+
+    for size in sizes {
+        assert_eq!(fs::read(at(size)).unwrap(), content(size), "{size}");
+    }
+    assert_eq!(fs::read(dir.path().join("empty.json")).unwrap(), b"");
+    assert_eq!(fs::read(dir.path().join("plain.json")).unwrap(), b"plain");
+    let mode = fs::metadata(at(1)).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 7);
+    assert_eq!(open_all(dir.path(), &[], &vault).unwrap(), 0);
+}
+
+#[test]
+fn a_damaged_file_stays_as_it_is() {
+    let (dir, vault) = (tempfile::tempdir().unwrap(), vault());
+    let path = dir.path().join("a.json");
+    let mut sealed = vault.seal(b"content").unwrap();
+    sealed[HEADER + 1] ^= 1;
+    fs::write(&path, &sealed).unwrap();
+    let err = open_all(dir.path(), &[], &vault).unwrap_err();
+    assert!(err.to_string().contains("a.json: "), "{err}");
+    assert_eq!(fs::read(&path).unwrap(), sealed);
+}
