@@ -128,6 +128,25 @@ impl Charge {
         self.held.fetch_sub(bytes, Ordering::Relaxed);
         USED.fetch_sub(bytes, Ordering::Relaxed);
     }
+
+    /// Ends the counting and keeps what was counted so far held, for as long as the answer lives. The search around this
+    /// one counts again from here on.
+    #[must_use]
+    pub fn keep(self) -> Held {
+        let own = self.held().saturating_sub(self.outer);
+        USED.fetch_add(own, Ordering::Relaxed);
+        Held(own)
+    }
+}
+
+/// Bytes that count against the limit until this is dropped, on whatever thread.
+#[derive(Debug)]
+pub struct Held(u64);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        USED.fetch_sub(self.0, Ordering::Relaxed);
+    }
 }
 
 impl Default for Charge {

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use tantivy::DocId;
 
-use crate::search::column::spans::FINE;
+use crate::{breaker, search::column::spans::FINE};
 
 use super::{
     keyed::{Keyed, MAX_SLOTS},
@@ -31,6 +31,10 @@ pub fn collect(
     states: &mut [State],
     docs: &[DocId],
 ) {
+    if breaker::tripped() {
+        // The search fails at its next check: what it would add until then could be more than the node has left.
+        return;
+    }
     // Sibling metrics on the same path (`min`, `max`, `avg` of one field) read and summarize its block once.
     let mut shared: Option<(&str, Option<Summary>)> = None;
     for (((agg, plan), reader), state) in aggs.iter().zip(plans).zip(readers).zip(states) {
