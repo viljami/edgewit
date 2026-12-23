@@ -2,6 +2,7 @@
 //! values of the mapped types. Errors are OpenSearch's, as the oracle records them.
 
 use std::{
+    borrow::Cow,
     cell::{Cell, RefCell},
     collections::BTreeSet,
 };
@@ -17,7 +18,10 @@ use crate::{
     error::IndexError,
     fields::{self, Conflicts},
     java_number,
-    mapping::{DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties, alias, binary, flat},
+    mapping::{
+        DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties, alias, binary, flat,
+        uncoerced,
+    },
 };
 
 /// The body of an index request as a JSON object.
@@ -78,6 +82,13 @@ impl<'a> Rules<'a> {
 /// for a value its field type refuses, or a document that is too deep, has too many `nested` objects, or has not one
 /// timestamp where a data stream needs one.
 pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Result<(), IndexError> {
+    let copied = rules.mappings.with_copies(document);
+    if let Cow::Owned(copied) = &copied
+        && let Some(alias) = rules.mappings.alias_copied_to(document, copied)
+    {
+        return Err(alias::no_copy(alias));
+    }
+    let document = &*copied;
     let walk = Walk {
         mappings: rules.mappings,
         conflicts: Conflicts::of(rules.mappings, document),
@@ -231,6 +242,17 @@ impl Walk<'_> {
                     .try_for_each(|item| self.leaf(field, full, at, item))
             }
             _ if let FieldType::GeoShape(field) = field => self.shape(field, full, value),
+            _ if fields::is_number(field)
+                && !self.mappings.coerces(full)
+                && let Some(why) = uncoerced(field, value) =>
+            {
+                if self.mappings.skips_malformed(full) {
+                    return Ok(());
+                }
+                Err(self
+                    .refusal(full, field.name(), value)
+                    .with_caused_by(IndexError::illegal_argument(why)))
+            }
             Value::String(text) if text.is_empty() && fields::is_number(field) => Ok(()),
             _ if fits(field, value) => match field {
                 FieldType::Text(text) => {

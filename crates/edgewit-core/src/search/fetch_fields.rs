@@ -10,6 +10,7 @@ use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use serde_json::{Map, Value};
 
 use crate::{
+    aggs::render::java_double,
     catalog::glob_matches,
     date_render, decimal,
     document::preview,
@@ -98,10 +99,13 @@ pub fn render(
     if wanted.is_empty() && sorted.is_empty() {
         return Ok(Map::new());
     }
-    let mut values: BTreeMap<String, Vec<Indexed>> = BTreeMap::new();
-    for (path, value) in fields::extract(mappings, source) {
-        values.entry(path).or_default().push(value);
-    }
+    let by_field = |values: Vec<(String, Indexed)>| {
+        let mut out: BTreeMap<String, Vec<Indexed>> = BTreeMap::new();
+        for (path, value) in values {
+            out.entry(path).or_default().push(value);
+        }
+        out
+    };
     // OpenSearch reads `fields` from `_source`, and leaves a field out when it skipped any value of it.
     let skipped = if wanted.is_empty() {
         Vec::new()
@@ -111,6 +115,14 @@ pub fn render(
     let mut out = Map::new();
     // As OpenSearch fetches them: doc values first, then `fields`, which replaces a field both name.
     for (docvalues, chosen) in [(true, sorted), (false, wanted)] {
+        if chosen.is_empty() {
+            continue;
+        }
+        let values = by_field(if docvalues {
+            fields::extract(mappings, source)
+        } else {
+            fields::of_source(mappings, source)
+        });
         for (path, (field, format)) in chosen {
             let target = &*mappings.target(&path);
             if !docvalues && skipped.iter().any(|skipped| skipped == target) {
@@ -313,7 +325,11 @@ fn key(value: &Indexed) -> (f64, String) {
 /// A `geo_point` as OpenSearch shows it: `lat, lon` text among doc values, `GeoJSON` among `fields`.
 fn geo(indexed: &str, docvalues: bool) -> Value {
     match crate::geo::Point::from_indexed(indexed) {
-        Some(point) if docvalues => Value::String(format!("{}, {}", point.lat, point.lon)),
+        Some(point) if docvalues => {
+            let point = point.stored();
+            let [lat, lon] = [point.lat, point.lon].map(java_double);
+            format!("{lat}, {lon}").into()
+        }
         Some(point) => point.geojson(),
         None => Value::Null,
     }

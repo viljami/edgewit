@@ -2,14 +2,17 @@
 
 use serde_json::{Map, Value};
 
-use super::{Found, Indexed, is_ignored, lookup};
+use super::{
+    Indexed, is_ignored, lookup,
+    walk::{Found, Reads},
+};
 use crate::{
     completion::{self, contexts::Contexts},
     error::IndexError,
     mapping::{CompletionField, FieldType, Mappings, Properties},
 };
 
-impl Found {
+impl Found<'_> {
     /// Adds the texts to complete in a context.
     pub(super) fn complete(&mut self, mappings: &Mappings) {
         for (path, value) in std::mem::take(&mut self.waiting) {
@@ -57,7 +60,7 @@ pub fn check_contexts(
     if !completes(&mappings.properties) {
         return Ok(());
     }
-    let mut found = Found::of(mappings, document);
+    let mut found = Found::of(mappings, document, Reads::Index);
     for (path, value) in std::mem::take(&mut found.waiting) {
         if let Some(FieldType::Completion(field)) = lookup(mappings, &path) {
             let contexts = found.contexts(mappings, field)?;
@@ -70,7 +73,9 @@ pub fn check_contexts(
 /// The terms of the `completion` field at `path` in the document `source`.
 #[must_use]
 pub fn completions(mappings: &Mappings, source: &str, path: &str) -> Vec<String> {
-    let values = Found::read(mappings, source).values.into_iter();
+    let values = Found::read(mappings, source, Reads::Index)
+        .values
+        .into_iter();
     let terms = values.filter_map(|(of, value)| match value {
         Indexed::Keyword(term) if of == path => Some(term),
         _ => None,

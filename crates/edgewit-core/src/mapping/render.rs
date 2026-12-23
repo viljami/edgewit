@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{FieldType, Options, Properties, binary};
+use super::{FieldType, Options, Properties, binary, given as shared};
 
 /// `properties` as `GET` shows them, each field with its parameters from `options`; `prefix` is their parent's path
 /// and a dot, or empty at the root.
@@ -34,6 +34,7 @@ pub(super) fn render_properties(properties: &Properties, prefix: &str, options: 
             if let (Some(given), Value::Object(shown)) = (given, &mut shown) {
                 if let FieldType::Binary(_) = field {
                     shown.extend(binary::shown(given));
+                    shown.extend(shared::shown(given));
                     return (name.clone(), Value::Object(std::mem::take(shown)));
                 }
                 for (param, value) in given {

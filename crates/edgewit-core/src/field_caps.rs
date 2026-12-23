@@ -1,7 +1,7 @@
 //! `_field_caps`: what each field matching a pattern is, per type, across indices (spec §4, M11).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/field-caps/>
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
 
@@ -33,11 +33,13 @@ const METADATA: &[(&str, &str, bool, bool)] = &[
 ];
 
 /// One field's capabilities in one index.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Caps {
     family: &'static str,
     searchable: bool,
     aggregatable: bool,
+    /// The texts that its `meta` has.
+    meta: Map<String, Value>,
 }
 
 /// The type families a field has, each with its indices and the field's capabilities there.
@@ -76,10 +78,14 @@ pub fn render(indices: &[IndexMeta], patterns: &[&str], include_unmapped: bool) 
                         family: "unmapped",
                         searchable: false,
                         aggregatable: false,
+                        meta: Map::new(),
                     };
                     types.insert(
                         "unmapped",
-                        unmapped.into_iter().map(|name| (name, caps)).collect(),
+                        unmapped
+                            .into_iter()
+                            .map(|name| (name, caps.clone()))
+                            .collect(),
                     );
                 }
             }
@@ -103,6 +109,10 @@ pub fn render(indices: &[IndexMeta], patterns: &[&str], include_unmapped: bool) 
                             out[format!("non_{can}_indices")] = json!(lacking);
                         }
                     }
+                    let texts = metas(list.iter().map(|(_, caps)| &caps.meta));
+                    if !texts.is_empty() {
+                        out["meta"] = json!(texts);
+                    }
                     if many {
                         let names: Vec<&str> = list.iter().map(|(name, _)| *name).collect();
                         out["indices"] = json!(names);
@@ -114,6 +124,17 @@ pub fn render(indices: &[IndexMeta], patterns: &[&str], include_unmapped: bool) 
         })
         .collect();
     json!({ "indices": names, "fields": fields })
+}
+
+/// The texts that fields have under each name of their `meta`, in order.
+fn metas<'a>(
+    of: impl Iterator<Item = &'a Map<String, Value>>,
+) -> BTreeMap<&'a str, BTreeSet<&'a str>> {
+    let mut out: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for (name, text) in of.flatten() {
+        out.entry(name).or_default().extend(text.as_str());
+    }
+    out
 }
 
 /// The matching fields of one index: metadata fields, mapped leaves, and the objects above those leaves.
@@ -129,6 +150,7 @@ fn index_caps(meta: &IndexMeta, patterns: &[&str]) -> Vec<(String, Caps)> {
                     family,
                     searchable,
                     aggregatable,
+                    meta: Map::new(),
                 },
             )
         })
@@ -160,6 +182,7 @@ fn index_caps(meta: &IndexMeta, patterns: &[&str]) -> Vec<(String, Caps)> {
                     family: "object",
                     searchable: false,
                     aggregatable: false,
+                    meta: Map::new(),
                 });
             }
         }
@@ -180,6 +203,7 @@ fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
                 field,
                 FieldType::Text(_) | FieldType::Object(_) | FieldType::Completion(_)
             ),
+        meta: mappings.field_meta(path).cloned().unwrap_or_default(),
     }
 }
 

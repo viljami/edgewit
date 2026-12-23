@@ -36,6 +36,7 @@ impl Mappings {
             }
         }
         merge_properties(&mut self.properties, &update.properties, "")?;
+        self.check_copies()?;
         self.bind(&self.analyzers.clone())
     }
 

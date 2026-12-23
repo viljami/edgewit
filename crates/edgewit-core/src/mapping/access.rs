@@ -3,7 +3,9 @@
 
 use serde_json::Value;
 
-use super::{FieldType, MappingUpdate, Mappings, malformed, normalizer, shape, wildcard};
+use super::{
+    FieldType, MappingUpdate, Mappings, given as shared, malformed, normalizer, shape, wildcard,
+};
 use crate::{error::IndexError, fields};
 
 impl Mappings {
@@ -67,6 +69,7 @@ impl Mappings {
             }
             if let (Some(FieldType::GeoShape(_)), FieldType::GeoShape(_)) = (given, field) {
                 shape::unchanged(&self.options, &update.options, &path)?;
+                shared::reset(&mut self.options, &path);
                 continue;
             }
             let mut fixed: Vec<(&str, String, String)> = Vec::new();
@@ -83,6 +86,12 @@ impl Mappings {
                     };
                     (name, is_on(current), is_on(given))
                 }));
+            }
+            if given.is_some_and(|given| given.name() == field.name()) {
+                let [from, to] = [&self.options, &update.options]
+                    .map(|options| shared::fixed(options, &path, field));
+                let pairs = from.into_iter().zip(to);
+                fixed.extend(pairs.map(|((param, from), (_, to))| (param, from, to)));
             }
             if given == Some(field) {
                 let name = |options| normalizer::name_of(options, &path).to_owned();
@@ -103,6 +112,7 @@ impl Mappings {
             }
             normalizer::reset(&mut self.options, &path);
             malformed::reset(&mut self.options, &path);
+            shared::reset(&mut self.options, &path);
             if self.follows_options
                 && let Some(options) = self.options.get_mut(&path)
             {
