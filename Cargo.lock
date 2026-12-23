@@ -833,6 +833,7 @@ dependencies = [
  "postcard",
  "rcgen",
  "regex",
+ "ring",
  "rsa",
  "rstest",
  "rustls",
