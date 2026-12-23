@@ -20,12 +20,12 @@ pub(super) fn of(field: &FieldType, value: &Value) -> Option<IndexError> {
             Value::String(text) => illegal(format!(
                 "Failed to parse value [{text}] as only [true] or [false] are allowed."
             )),
-            _ => coercion(format!(
+            _ => Some(coercion(format!(
                 "Current token ({}) not of boolean type",
                 token(value)
-            )),
+            ))),
         },
-        _ if fields::is_number(field) => number(field, value),
+        _ if fields::is_number(field) => Some(number(field, value)),
         FieldType::Date(_)
         | FieldType::DateNanos(_)
         | FieldType::Ip
@@ -44,8 +44,8 @@ pub(super) fn of(field: &FieldType, value: &Value) -> Option<IndexError> {
     }
 }
 
-fn coercion(why: String) -> Option<IndexError> {
-    Some(IndexError::of_kind(ErrorKind::InputCoercionException, why))
+fn coercion(why: String) -> IndexError {
+    IndexError::of_kind(ErrorKind::InputCoercionException, why)
 }
 
 /// The name that OpenSearch's JSON parser has for the start of `value`.
@@ -62,7 +62,7 @@ fn token(value: &Value) -> &'static str {
     }
 }
 
-fn number(field: &FieldType, value: &Value) -> Option<IndexError> {
+fn number(field: &FieldType, value: &Value) -> IndexError {
     if !value.is_number() && !value.is_string() {
         return coercion(format!(
             "Current token ({}) not numeric, cannot use numeric value accessors",
@@ -72,11 +72,11 @@ fn number(field: &FieldType, value: &Value) -> Option<IndexError> {
     let text = preview(value);
     let is_long = matches!(field, FieldType::Long | FieldType::UnsignedLong);
     let no_number = || {
-        Some(if is_long {
+        if is_long {
             IndexError::illegal_argument(format!("For input string: \"{text}\""))
         } else {
             java_number::refusal(&text)
-        })
+        }
     };
     let Some(number) = java_number::parse_double(&text) else {
         return no_number();
@@ -109,16 +109,12 @@ fn number(field: &FieldType, value: &Value) -> Option<IndexError> {
             ));
         }
     };
-    Some(IndexError::illegal_argument(format!(
-        "Value [{text}] is out of range for {name}"
-    )))
+    IndexError::illegal_argument(format!("Value [{text}] is out of range for {name}"))
 }
 
-fn infinite(why: &str, number: f64) -> Option<IndexError> {
+fn infinite(why: &str, number: f64) -> IndexError {
     let shown = java_double(number);
-    Some(IndexError::illegal_argument(format!(
-        "{why}, but got [{shown}]"
-    )))
+    IndexError::illegal_argument(format!("{why}, but got [{shown}]"))
 }
 
 fn date(field: &FieldType, value: &Value) -> Option<IndexError> {
