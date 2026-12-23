@@ -13,7 +13,7 @@ use crate::{
 ///
 /// # Errors
 ///
-/// Those of [`Reduction::finish`], and `too_many_buckets_exception` for a composite's buckets.
+/// Those of [`Reduction::finish`], `too_many_buckets_exception` for a composite's buckets, and those of [`aggs::pipeline::run`].
 pub(super) fn finish(
     targets: &[Target],
     request: &SearchRequest,
@@ -33,6 +33,7 @@ pub(super) fn finish(
         aggs::composite::collapse(aggs, &mut rendered).map_err(|err| err.on_shard(first))?;
         charge.check("composite")?;
         aggs::limit::check(aggs, &rendered)?;
+        aggs::pipeline::run(aggs, &mut rendered)?;
     }
     Ok(Some(rendered))
 }

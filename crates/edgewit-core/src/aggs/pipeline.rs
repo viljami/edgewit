@@ -1,23 +1,21 @@
-//! Parent pipeline aggregations (M11): `derivative`, `cumulative_sum`, `moving_avg` and `moving_fn` over the
-//! buckets of a `histogram` or `date_histogram`, and `bucket_script` in any bucket, computed over the reduced
-//! buckets as OpenSearch's pipeline aggregators do.
+//! Pipeline aggregations (M11, ADR 0148), which work on what other aggregations found. They run last, on the rendered
+//! results, from the innermost buckets out: a parent pipeline (`derivative`, `bucket_script`, `bucket_sort`…) changes the
+//! buckets around it, and a sibling one (`max_bucket`, `stats_bucket`…) sums up the buckets of an aggregation beside it.
 //! <https://docs.opensearch.org/3.10/aggregations/pipeline/index/>
-
-use std::collections::HashMap;
 
 use serde_json::{Map, Value};
 
+pub use arrange::arrange;
+pub use parse::parse;
+
 use super::{
-    body::{invalid, number, text, unknown, whole},
+    composite,
+    decimal::Decimal,
     request::{Agg, AggKind},
-    script::Expr,
-    state::{Bucket, metric_value},
-    values::to_f64,
+    script::Script,
 };
-use crate::{
-    error::IndexError,
-    json_tree::{Field, Kind as Json},
-};
+use crate::error::IndexError;
+use buckets::Row;
 
 /// One pipeline aggregation: what it computes and the `buckets_path` it reads, by variable name (`_value` for a
 /// single path).
@@ -27,6 +25,8 @@ pub struct Pipeline {
     pub paths: Vec<(String, String)>,
     /// `skip` (the default) or `insert_zeros`.
     pub insert_zeros: bool,
+    /// How `value_as_string` shows the value.
+    pub format: Option<Decimal>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -36,82 +36,39 @@ pub enum Kind {
         unit: Option<f64>,
     },
     CumulativeSum,
+    SerialDiff {
+        lag: usize,
+    },
     MovingAvg {
         model: Model,
         window: usize,
     },
     MovingFn {
-        script: Expr,
-        params: HashMap<String, f64>,
+        script: Script,
         window: usize,
         shift: i64,
     },
-    BucketScript {
-        script: Expr,
-        params: HashMap<String, f64>,
+    BucketScript(Script),
+    BucketSelector(Script),
+    /// The paths of the pipeline are what it sorts by, each with whether it does from the largest.
+    BucketSort {
+        descending: Vec<bool>,
+        from: usize,
+        size: Option<usize>,
     },
+    Sibling(Sibling),
 }
 
-impl Kind {
-    /// The type name as the request spells it.
-    #[must_use]
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::Derivative { .. } => "derivative",
-            Self::CumulativeSum => "cumulative_sum",
-            Self::MovingAvg { .. } => "moving_avg",
-            Self::MovingFn { .. } => "moving_fn",
-            Self::BucketScript { .. } => "bucket_script",
-        }
-    }
-}
-
-/// Checks that every pipeline aggregation sits directly under a `histogram` or `date_histogram`, as OpenSearch's
-/// request validation does.
-///
-/// # Errors
-///
-/// `action_request_validation_exception` naming the first one that does not.
-pub fn check_parents(aggs: &[Agg], parent: Option<&AggKind>) -> Result<(), IndexError> {
-    for agg in aggs {
-        if let AggKind::Pipeline(pipeline) = &agg.kind {
-            if matches!(pipeline.kind, Kind::BucketScript { .. }) {
-                if parent.is_none() {
-                    return Err(IndexError::of(
-                        crate::error::ErrorKind::ActionRequestValidationException,
-                        format!(
-                            "Validation Failed: 1: bucket_script aggregation [{}] must be declared inside of \
-                             another aggregation;",
-                            agg.name
-                        ),
-                    ));
-                }
-                continue;
-            }
-            let histogram = matches!(
-                parent,
-                Some(AggKind::Histogram { .. } | AggKind::DateHistogram { .. })
-            );
-            if !histogram {
-                let tail = if parent.is_none() {
-                    " but doesn't have a parent"
-                } else {
-                    ""
-                };
-                return Err(IndexError::of(
-                    crate::error::ErrorKind::ActionRequestValidationException,
-                    format!(
-                        "Validation Failed: 1: {} aggregation [{}] must have a histogram, date_histogram or \
-                         auto_date_histogram as parent{tail};",
-                        pipeline.kind.name(),
-                        agg.name
-                    ),
-                ));
-            }
-        }
-        check_parents(&agg.subs, Some(&agg.kind))?;
-    }
-    Ok(())
+/// A sibling pipeline: what it shows of the buckets of the aggregation its path starts with.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Sibling {
+    Min,
+    Max,
+    Avg,
+    Sum,
+    Stats,
+    ExtendedStats { sigma: f64 },
+    Percentiles { percents: Vec<f64>, keyed: bool },
 }
 
 /// A `moving_avg` model.
@@ -122,318 +79,162 @@ pub enum Model {
     Ewma { alpha: f64 },
 }
 
-/// The pipeline aggregation `name` with the body `fields`, or `None` when `name` is not one.
+impl Kind {
+    /// The type name as the request spells it.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Derivative { .. } => "derivative",
+            Self::CumulativeSum => "cumulative_sum",
+            Self::SerialDiff { .. } => "serial_diff",
+            Self::MovingAvg { .. } => "moving_avg",
+            Self::MovingFn { .. } => "moving_fn",
+            Self::BucketScript(_) => "bucket_script",
+            Self::BucketSelector(_) => "bucket_selector",
+            Self::BucketSort { .. } => "bucket_sort",
+            Self::Sibling(Sibling::Min) => "min_bucket",
+            Self::Sibling(Sibling::Max) => "max_bucket",
+            Self::Sibling(Sibling::Avg) => "avg_bucket",
+            Self::Sibling(Sibling::Sum) => "sum_bucket",
+            Self::Sibling(Sibling::Stats) => "stats_bucket",
+            Self::Sibling(Sibling::ExtendedStats { .. }) => "extended_stats_bucket",
+            Self::Sibling(Sibling::Percentiles { .. }) => "percentiles_bucket",
+        }
+    }
+}
+
+/// The pipeline `agg` is, if it is one.
+fn of(agg: &Agg) -> Option<&Pipeline> {
+    match &agg.kind {
+        AggKind::Pipeline(pipeline) => Some(pipeline),
+        _ => None,
+    }
+}
+
+/// Whether a pipeline is among `aggs`, at any depth.
+fn has(aggs: &[Agg]) -> bool {
+    aggs.iter().any(|agg| of(agg).is_some() || has(&agg.subs))
+}
+
+/// Runs the pipelines of `aggs` on their results in `rendered`, the finished `aggregations` object.
 ///
 /// # Errors
 ///
-/// OpenSearch's parse errors, and Edgewit's 400 for the options it does not have.
-pub fn parse(name: &str, fields: &[&Field]) -> Result<Option<AggKind>, IndexError> {
-    let Some(mut kind) = kind(name, fields)? else {
-        return Ok(None);
-    };
-    let mut paths = Vec::new();
-    let mut insert_zeros = false;
-    let mut model_name = "simple".to_owned();
-    let mut alpha = 0.3;
-    for field in fields {
-        match (field.name.as_str(), &mut kind) {
-            ("buckets_path", Kind::BucketScript { .. }) if field.value.fields().is_some() => {
-                for var in field.value.fields().unwrap_or_default() {
-                    paths.push((var.name.clone(), text(name, var)?));
-                }
-            }
-            ("buckets_path", _) => paths = vec![("_value".to_owned(), text(name, field)?)],
-            ("script", Kind::BucketScript { .. } | Kind::MovingFn { .. }) => {}
-            ("gap_policy", kind) if *kind != Kind::CumulativeSum => {
-                insert_zeros = match text(name, field)?.as_str() {
-                    "skip" => false,
-                    "insert_zeros" => true,
-                    _ => return Err(invalid(name, field)),
-                };
-            }
-            ("window", Kind::MovingAvg { window, .. } | Kind::MovingFn { window, .. }) => {
-                *window = usize::try_from(whole(name, field, 1)?).unwrap_or(usize::MAX);
-            }
-            ("shift", Kind::MovingFn { shift, .. }) => {
-                *shift = match &field.value.kind {
-                    Json::Number(value) => value.as_i64(),
-                    Json::String(value) => value.trim().parse().ok(),
-                    _ => None,
-                }
-                .ok_or_else(|| invalid(name, field))?;
-            }
-            ("model", Kind::MovingAvg { .. }) => model_name = text(name, field)?,
-            ("settings", Kind::MovingAvg { .. }) => {
-                for setting in field.value.fields().ok_or_else(|| invalid(name, field))? {
-                    match setting.name.as_str() {
-                        "alpha" => alpha = number(name, setting)?,
-                        _ => return Err(unknown(name, setting)),
-                    }
-                }
-            }
-            ("unit", Kind::Derivative { unit }) => {
-                let span = text(name, field)?;
-                *unit = Some(super::body::unit_millis(&span).ok_or_else(|| invalid(name, field))?);
-            }
-            ("minimize" | "predict", Kind::MovingAvg { .. }) | ("unit" | "format", _) => {
-                return Err(IndexError::illegal_argument(format!(
-                    "[{}] of [{name}] is not supported by Edgewit",
-                    field.name
-                )));
-            }
-            _ => return Err(unknown(name, field)),
-        }
+/// OpenSearch's `search_phase_execution_exception` for a path that leads to no number, a script that fails, and a
+/// pipeline of buckets inside an aggregation with a single one.
+pub fn run(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), IndexError> {
+    if !has(aggs) {
+        return Ok(());
     }
-    match &mut kind {
-        Kind::MovingAvg { model, .. } => {
-            *model = match model_name.as_str() {
-                "simple" => Model::Simple,
-                "linear" => Model::Linear,
-                "ewma" => Model::Ewma { alpha },
-                other => {
-                    return Err(IndexError::illegal_argument(format!(
-                        "the moving_avg model [{other}] is not supported by Edgewit"
-                    )));
-                }
-            };
-        }
-        Kind::MovingFn { window: 0, .. } => {
-            return Err(IndexError::illegal_argument(
-                "[window] must be a positive, non-zero integer.",
-            ));
-        }
-        _ => {}
-    }
-    if paths.is_empty() {
-        return Err(IndexError::illegal_argument(format!(
-            "Missing required field [buckets_path] for {name} aggregation"
-        )));
-    }
-    Ok(Some(AggKind::Pipeline(Pipeline {
-        kind,
-        paths,
-        insert_zeros,
-    })))
+    level(aggs, rendered)
+        .and_then(|()| {
+            aggs.iter().try_for_each(|agg| match of(agg) {
+                Some(pipeline) => beside(agg, pipeline, aggs, rendered),
+                None => Ok(()),
+            })
+        })
+        .map_err(IndexError::in_reduce)
 }
 
-/// The kind of pipeline aggregation `name`, with its script parsed; `None` when `name` is not one.
-fn kind(name: &str, fields: &[&Field]) -> Result<Option<Kind>, IndexError> {
-    Ok(Some(match name {
-        "derivative" => Kind::Derivative { unit: None },
-        "cumulative_sum" => Kind::CumulativeSum,
-        "moving_avg" => Kind::MovingAvg {
-            model: Model::Simple,
-            window: 5,
-        },
-        "moving_fn" | "bucket_script" => {
-            let field = fields
-                .iter()
-                .find(|field| field.name == "script")
-                .ok_or_else(|| {
-                    IndexError::illegal_argument(format!(
-                        "Missing required field [script] for {name} aggregation"
-                    ))
-                })?;
-            let (script, params) = super::script::parse(name, &field.value)?;
-            if name == "bucket_script" {
-                Kind::BucketScript { script, params }
-            } else {
-                Kind::MovingFn {
-                    script,
-                    params,
-                    window: 0,
-                    shift: 0,
-                }
-            }
+/// Runs the pipelines inside each aggregation of `aggs`, but not those among `aggs`.
+fn level(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), IndexError> {
+    for agg in aggs.iter().filter(|agg| !composite::is_chain(agg)) {
+        let subs = composite::subs_of(aggs, agg);
+        if !has(subs) {
+            continue;
         }
-        _ => return Ok(None),
-    }))
-}
-
-/// The pipeline values of each bucket of an aggregation whose nested aggregations are `subs`: one `(name, value)`
-/// per pipeline that writes into that bucket. `keys` are the buckets' keys as numbers, for a derivative's `unit`.
-#[must_use]
-pub fn compute(subs: &[Agg], buckets: &[&Bucket], keys: &[f64]) -> Vec<Vec<(String, Value)>> {
-    let mut outputs = vec![Vec::new(); buckets.len()];
-    let mut computed: HashMap<&str, Vec<f64>> = HashMap::new();
-    for agg in subs {
-        let AggKind::Pipeline(pipeline) = &agg.kind else {
+        let Some(Value::Object(shown)) = rendered.get_mut(&agg.name) else {
             continue;
         };
-        let read = |path: &str| -> Vec<f64> {
-            let earlier = computed.get(path);
-            buckets
-                .iter()
-                .enumerate()
-                .map(|(at, bucket)| {
-                    let value = earlier.map_or_else(
-                        || metric_value(subs, &bucket.subs, path),
-                        |values| values[at],
-                    );
-                    input(bucket, pipeline, path, value)
-                })
-                .collect()
+        if agg.kind.is_single() {
+            level(subs, shown)?;
+            for sub in subs {
+                if let Some(pipeline) = of(sub) {
+                    beside(sub, pipeline, subs, shown)?;
+                }
+            }
+            continue;
+        }
+        let Some(buckets) = shown.get_mut("buckets") else {
+            continue;
         };
-        let values = if let Kind::BucketScript { script, params } = &pipeline.kind {
-            let columns: Vec<(&str, Vec<f64>)> = pipeline
-                .paths
-                .iter()
-                .map(|(var, path)| (var.as_str(), read(path)))
-                .collect();
-            (0..buckets.len())
-                .map(|at| {
-                    let mut vars = params.clone();
-                    for (var, column) in &columns {
-                        if column[at].is_nan() {
-                            return None;
-                        }
-                        vars.insert((*var).to_owned(), column[at]);
-                    }
-                    Some(script.eval(&vars, &[]))
-                })
-                .collect()
-        } else {
-            let path = pipeline
-                .paths
-                .first()
-                .map_or("_count", |(_, path)| path.as_str());
-            run(&pipeline.kind, &read(path))
-        };
-        let unit = match pipeline.kind {
-            Kind::Derivative { unit } => unit,
-            _ => None,
-        };
-        for (at, (out, value)) in outputs.iter_mut().zip(&values).enumerate() {
-            if let Some(value) = value {
-                let mut shown = Map::new();
-                shown.insert("value".into(), finite(*value));
-                if let (Some(unit), Some(&key), Some(&last)) = (
-                    unit,
-                    keys.get(at),
-                    at.checked_sub(1).and_then(|last| keys.get(last)),
-                ) {
-                    let span = (key - last) / unit;
-                    if span > 0.0 {
-                        shown.insert("normalized_value".into(), finite(value / span));
+        let is_keyed = buckets.is_object();
+        let mut rows = Row::all(buckets.take());
+        for row in &mut rows {
+            level(subs, &mut row.bucket)?;
+        }
+        for sub in subs {
+            match of(sub) {
+                Some(pipeline) if matches!(pipeline.kind, Kind::Sibling(_)) => {
+                    for row in &mut rows {
+                        beside(sub, pipeline, subs, &mut row.bucket)?;
                     }
                 }
-                out.push((agg.name.clone(), Value::Object(shown)));
+                Some(pipeline) => parent::run(sub, pipeline, (agg, subs), &mut rows)?,
+                None => {}
             }
         }
-        computed.insert(
-            &agg.name,
-            values.into_iter().map(|v| v.unwrap_or(f64::NAN)).collect(),
-        );
+        *buckets = Row::shown(rows, is_keyed);
     }
-    outputs
+    Ok(())
 }
 
-/// The value `pipeline` reads at `path` from a bucket, with OpenSearch's gap policy: a missing value, or any value of
-/// an empty bucket but its document count, is `NaN` (`skip`) or 0 (`insert_zeros`; always for `cumulative_sum`).
-fn input(bucket: &Bucket, pipeline: &Pipeline, path: &str, value: f64) -> f64 {
-    if path == "_count" {
-        return to_f64(i64::try_from(bucket.count).unwrap_or(i64::MAX));
-    }
-    let gap = !value.is_finite() || bucket.count == 0;
-    if gap {
-        if pipeline.insert_zeros || pipeline.kind == Kind::CumulativeSum {
-            0.0
-        } else {
-            f64::NAN
-        }
-    } else {
-        value
-    }
+/// Adds the result of `pipeline`, the aggregation `agg` of `aggs`, to `rendered`, their results in one bucket.
+fn beside(
+    agg: &Agg,
+    pipeline: &Pipeline,
+    aggs: &[Agg],
+    rendered: &mut Map<String, Value>,
+) -> Result<(), IndexError> {
+    let Kind::Sibling(sibling) = &pipeline.kind else {
+        return Err(IndexError::of(
+            crate::error::ErrorKind::ClassCastException,
+            format!(
+                "[{}] works on the buckets around it, and the aggregation around [{}] has a single one",
+                pipeline.kind.name(),
+                agg.name
+            ),
+        ));
+    };
+    let shown = sibling::show(sibling, pipeline, aggs, rendered)?;
+    rendered.insert(agg.name.clone(), with_meta(agg, shown));
+    Ok(())
 }
 
-/// The value each bucket gets; `None` leaves the bucket without one.
-fn run(kind: &Kind, inputs: &[f64]) -> Vec<Option<f64>> {
-    match kind {
-        Kind::Derivative { .. } => {
-            let mut last = None;
-            inputs
-                .iter()
-                .map(|&value| last.replace(value).map(|previous: f64| value - previous))
-                .collect()
-        }
-        Kind::CumulativeSum => {
-            let mut sum = 0.0;
-            inputs
-                .iter()
-                .map(|&value| {
-                    if value.is_finite() {
-                        sum += value;
-                    }
-                    Some(sum)
-                })
-                .collect()
-        }
-        Kind::MovingFn {
-            script,
-            params,
-            window,
-            shift,
-        } => {
-            let values: Vec<f64> = inputs
-                .iter()
-                .copied()
-                .filter(|value| !value.is_nan())
-                .collect();
-            let clamp = |at: i64| usize::try_from(at.max(0)).unwrap_or(0).min(values.len());
-            let width = i64::try_from(*window).unwrap_or(i64::MAX);
-            let mut index = 0_i64;
-            inputs
-                .iter()
-                .map(|value| {
-                    if value.is_nan() {
-                        return None;
-                    }
-                    let from = clamp(index.saturating_sub(width).saturating_add(*shift));
-                    let to = clamp(index.saturating_add(*shift));
-                    index += 1;
-                    Some(script.eval(params, &values[from.min(to)..to]))
-                })
-                .collect()
-        }
-        Kind::BucketScript { .. } => vec![None; inputs.len()],
-        Kind::MovingAvg { model, window } => {
-            let mut seen: Vec<f64> = Vec::new();
-            inputs
-                .iter()
-                .map(|&value| {
-                    if value.is_nan() {
-                        return None;
-                    }
-                    let average = (!seen.is_empty()).then(|| model.next(&seen));
-                    seen.push(value);
-                    if seen.len() > *window {
-                        seen.remove(0);
-                    }
-                    average
-                })
-                .collect()
+/// The result `shown` of `agg` with its `meta`.
+fn with_meta(agg: &Agg, mut shown: Map<String, Value>) -> Value {
+    if let Some(meta) = &agg.meta {
+        shown.insert("meta".into(), meta.clone());
+    }
+    Value::Object(shown)
+}
+
+impl Pipeline {
+    /// `{"value": value}`, with `value_as_string` when the pipeline has a `format`.
+    fn single(&self, value: f64) -> Map<String, Value> {
+        let mut shown = Map::new();
+        self.add(&mut shown, "value", value);
+        shown
+    }
+
+    /// Adds `value` as `name`, and as text when the pipeline has a `format`; one that is not finite is `null`.
+    fn add(&self, shown: &mut Map<String, Value>, name: &str, value: f64) {
+        shown.insert(name.to_owned(), super::render::number(value));
+        if let Some(format) = &self.format
+            && value.is_finite()
+        {
+            shown.insert(format!("{name}_as_string"), format.show(value).into());
         }
     }
 }
 
-impl Model {
-    /// The model's average of `values`, oldest first, as OpenSearch's `MovAvgModel::next`.
-    fn next(self, values: &[f64]) -> f64 {
-        match self {
-            Self::Simple => super::moving::unweighted_avg(values),
-            Self::Linear => super::moving::linear_weighted_avg(values),
-            Self::Ewma { alpha } => super::moving::ewma(values, alpha),
-        }
-    }
-}
-
-fn finite(value: f64) -> Value {
-    if value.is_finite() {
-        serde_json::Number::from_f64(value).map_or(Value::Null, Value::Number)
-    } else {
-        Value::Null
-    }
-}
+mod arrange;
+mod buckets;
+mod class;
+mod parent;
+mod parse;
+mod path;
+mod sibling;
 
 #[cfg(test)]
 mod tests;

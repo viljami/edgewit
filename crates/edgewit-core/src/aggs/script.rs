@@ -1,47 +1,87 @@
-//! The scripts of `bucket_script` and `moving_fn` (M11). Edgewit has no Painless: it runs the arithmetic subset that
-//! dashboards send, `+ - * / %` and parentheses over numbers, `params.name`, `_value` (the one `buckets_path`
-//! given as a string, which Timeline reads) and the `MovingFunctions` calls on `values`. Every number is a double, so `5 / 2` is `2.5`. Anything else is refused when the request is parsed.
+//! The scripts of `bucket_script`, `bucket_selector` and `moving_fn` (M11, ADR 0148). Edgewit has no Painless: it runs
+//! the expressions that dashboards send over `params`, with `if` and `return`, and refuses anything else when the
+//! request is parsed.
 //! <https://docs.opensearch.org/3.10/aggregations/pipeline/bucket-script/>
 
 use std::collections::HashMap;
+
+pub use eval::{Failure, Val};
+use parse::Parser;
 
 use crate::{
     error::IndexError,
     json_tree::{Kind, Node},
 };
 
-/// A parsed script.
+/// A script: its text, what it does, and the `params` the request gives it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Script {
+    pub source: String,
+    pub lang: Lang,
+    pub params: HashMap<String, Val>,
+    pub expr: Expr,
+}
+
+/// `painless`, whose integers divide to integers, or `expression`, where every value is a double.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lang {
+    Painless,
+    Expression,
+}
+
+impl Lang {
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Painless => "painless",
+            Self::Expression => "expression",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Expr {
-    Number(f64),
+    Literal(Val),
     Param(String),
     /// `values`: the window of a `moving_fn`.
     Values,
+    Not(Box<Expr>),
     Neg(Box<Expr>),
-    Binary(char, Box<Expr>, Box<Expr>),
-    /// `MovingFunctions.name(args)`.
-    Call(String, Vec<Expr>),
+    Binary(Op, Box<Expr>, Box<Expr>),
+    /// `condition ? then : otherwise`, which an `if` becomes too.
+    Choice(Box<Expr>, Box<Expr>, Box<Expr>),
+    /// A `Math` function.
+    Math(&'static str, Vec<Expr>),
+    /// `MovingFunctions.name(values, args)`.
+    Moving(String, Vec<Expr>),
 }
 
-/// The `MovingFunctions` Edgewit has, with how many arguments each takes after `values`.
-const FUNCTIONS: &[(&str, usize)] = &[
-    ("max", 0),
-    ("min", 0),
-    ("sum", 0),
-    ("unweightedAvg", 0),
-    ("linearWeightedAvg", 0),
-    ("stdDev", 1),
-    ("ewma", 1),
-];
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Op {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    And,
+    Or,
+}
 
-/// A script's source and `params`, from a `script` value: its text, or an object with `source` (or `inline`),
-/// `lang` and `params`.
+/// The script of a `script` value: its text, or an object with `source` (or `inline`), `lang` and `params`.
 ///
 /// # Errors
 ///
-/// `illegal_argument_exception` for another language, a non-numeric param or a script outside the subset.
-pub fn parse(agg: &str, node: &Node) -> Result<(Expr, HashMap<String, f64>), IndexError> {
+/// `illegal_argument_exception` for another language, a param that is no number, boolean or null, and a script outside
+/// the subset.
+pub fn parse(agg: &str, node: &Node) -> Result<Script, IndexError> {
     let mut params = HashMap::new();
+    let mut lang = Lang::Painless;
     let source = match &node.kind {
         Kind::String(text) => text.clone(),
         Kind::Object(fields) => {
@@ -49,13 +89,14 @@ pub fn parse(agg: &str, node: &Node) -> Result<(Expr, HashMap<String, f64>), Ind
             for field in fields {
                 match (field.name.as_str(), &field.value.kind) {
                     ("source" | "inline", Kind::String(text)) => source = Some(text.clone()),
-                    ("lang", Kind::String(lang)) if lang == "painless" || lang == "expression" => {}
+                    ("lang", Kind::String(name)) if name == "painless" => {}
+                    ("lang", Kind::String(name)) if name == "expression" => lang = Lang::Expression,
                     ("params", Kind::Object(values)) => {
                         for value in values {
-                            let Kind::Number(number) = &value.value.kind else {
-                                return Err(refused(agg, "params that are not numbers"));
-                            };
-                            params.insert(value.name.clone(), number.as_f64().unwrap_or(f64::NAN));
+                            let param = Val::read(&value.value).ok_or_else(|| {
+                                refused(agg, "a param that is no number, boolean or null")
+                            })?;
+                            params.insert(value.name.clone(), param);
                         }
                     }
                     (name, _) => return Err(refused(agg, &format!("[{name}] in a script"))),
@@ -65,152 +106,44 @@ pub fn parse(agg: &str, node: &Node) -> Result<(Expr, HashMap<String, f64>), Ind
         }
         _ => return Err(refused(agg, "this script")),
     };
-    let expr = Parser::new(&source)
+    let expr = Parser::new(&source, lang)
         .script()
         .ok_or_else(|| refused(agg, &format!("the script [{source}]")))?;
-    Ok((expr, params))
+    Ok(Script {
+        source,
+        lang,
+        params,
+        expr,
+    })
 }
 
 fn refused(agg: &str, what: &str) -> IndexError {
     IndexError::illegal_argument(format!(
-        "{what} of [{agg}] is not supported by Edgewit: scripts may use + - * / %, numbers, params and \
-         MovingFunctions on values"
+        "{what} of [{agg}] is not supported by Edgewit: scripts may use params, numbers, arithmetic, comparisons, \
+         && || ! ?:, if, return, Math functions, and MovingFunctions on values"
     ))
 }
 
-impl Expr {
-    /// The script's value with `params` and the `moving_fn` window `values`. A name not in `params` is `NaN`.
-    #[must_use]
-    pub fn eval(&self, params: &HashMap<String, f64>, values: &[f64]) -> f64 {
-        match self {
-            Self::Number(number) => *number,
-            Self::Param(name) => params.get(name).copied().unwrap_or(f64::NAN),
-            Self::Values => f64::NAN,
-            Self::Neg(inner) => -inner.eval(params, values),
-            Self::Binary(op, left, right) => {
-                let (a, b) = (left.eval(params, values), right.eval(params, values));
-                match op {
-                    '+' => a + b,
-                    '-' => a - b,
-                    '*' => a * b,
-                    '/' => a / b,
-                    _ => a % b,
-                }
-            }
-            Self::Call(name, args) => {
-                let arg = args
-                    .first()
-                    .map_or(f64::NAN, |arg| arg.eval(params, values));
-                super::moving::call(name, values, arg)
-            }
+impl Script {
+    /// The script's value with `vars` added to its params, and the `moving_fn` window `values`.
+    ///
+    /// # Errors
+    ///
+    /// Why the script stopped, such as arithmetic on a param without a value.
+    pub fn run(&self, vars: Vec<(String, Val)>, values: &[f64]) -> Result<Val, Failure> {
+        let mut params = self.params.clone();
+        params.extend(vars);
+        eval::Scope {
+            params: &params,
+            values,
+            lang: self.lang,
         }
+        .eval(&self.expr)
     }
 }
 
-struct Parser<'a> {
-    text: &'a str,
-}
-
-impl<'a> Parser<'a> {
-    fn new(text: &'a str) -> Self {
-        Self { text }
-    }
-
-    /// The whole script: an expression, optionally after `return` and before `;`.
-    fn script(mut self) -> Option<Expr> {
-        self.skip();
-        if let Some(rest) = self.text.strip_prefix("return")
-            && rest.starts_with(char::is_whitespace)
-        {
-            self.text = rest;
-        }
-        let expr = self.sum()?;
-        self.eat(';');
-        self.skip();
-        self.text.is_empty().then_some(expr)
-    }
-
-    fn skip(&mut self) {
-        self.text = self.text.trim_start();
-    }
-
-    fn eat(&mut self, c: char) -> bool {
-        self.skip();
-        if let Some(rest) = self.text.strip_prefix(c) {
-            self.text = rest;
-            true
-        } else {
-            false
-        }
-    }
-
-    fn sum(&mut self) -> Option<Expr> {
-        let mut left = self.product()?;
-        loop {
-            let op = if self.eat('+') {
-                '+'
-            } else if self.eat('-') {
-                '-'
-            } else {
-                return Some(left);
-            };
-            left = Expr::Binary(op, Box::new(left), Box::new(self.product()?));
-        }
-    }
-
-    fn product(&mut self) -> Option<Expr> {
-        let mut left = self.unary()?;
-        loop {
-            let op = ['*', '/', '%'].into_iter().find(|op| self.eat(*op));
-            let Some(op) = op else {
-                return Some(left);
-            };
-            left = Expr::Binary(op, Box::new(left), Box::new(self.unary()?));
-        }
-    }
-
-    fn unary(&mut self) -> Option<Expr> {
-        if self.eat('-') {
-            return Some(Expr::Neg(Box::new(self.unary()?)));
-        }
-        if self.eat('(') {
-            let inner = self.sum()?;
-            return self.eat(')').then_some(inner);
-        }
-        self.skip();
-        let end = self
-            .text
-            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '_'))
-            .unwrap_or(self.text.len());
-        let (word, rest) = self.text.split_at(end);
-        self.text = rest;
-        if let Some(name) = word.strip_prefix("params.") {
-            return (!name.is_empty() && !name.contains('.')).then(|| Expr::Param(name.to_owned()));
-        }
-        if word == "values" {
-            return Some(Expr::Values);
-        }
-        if word == "_value" {
-            return Some(Expr::Param(word.to_owned()));
-        }
-        if let Some(name) = word.strip_prefix("MovingFunctions.") {
-            let &(_, extra) = FUNCTIONS.iter().find(|(known, _)| *known == name)?;
-            if !self.eat('(') || self.sum()? != Expr::Values {
-                return None;
-            }
-            let mut args = Vec::new();
-            for _ in 0..extra {
-                if !self.eat(',') {
-                    return None;
-                }
-                args.push(self.sum()?);
-            }
-            return self.eat(')').then(|| Expr::Call(name.to_owned(), args));
-        }
-        let number: f64 = word.trim_end_matches(['d', 'D', 'f', 'F']).parse().ok()?;
-        number.is_finite().then_some(Expr::Number(number))
-    }
-}
+mod eval;
+mod parse;
 
 #[cfg(test)]
 mod tests;

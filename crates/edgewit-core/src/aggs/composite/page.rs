@@ -96,6 +96,9 @@ impl<'a> Levels<'a> {
         match (&spec.kind, &spec.source.format) {
             (AggKind::DateHistogram { .. }, Some(_)) => text.unwrap_or(Value::Null),
             (AggKind::Terms { .. }, _) if self.is_multi => text.unwrap_or(value),
+            (AggKind::Terms { .. }, _) if plan.typed == Typed::Bool => {
+                Value::Bool(text.is_some_and(|text| text == "true"))
+            }
             _ => value,
         }
     }
