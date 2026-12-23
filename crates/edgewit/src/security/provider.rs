@@ -13,9 +13,14 @@ use super::fetch::{Fetcher, Kept};
 
 /// One provider.
 struct Provider {
+    place: Arc<Place>,
+    keys: Kept<Vec<Key>>,
+}
+
+/// Where its keys are.
+struct Place {
     source: KeySource,
     fetcher: Fetcher,
-    keys: Kept<Vec<Key>>,
 }
 
 /// The providers, by the name of their domain.
@@ -50,8 +55,10 @@ impl Providers {
                 );
             }
             let provider = Provider {
-                source: source.clone(),
-                fetcher: Fetcher::new(&source.tls, source.timeout).map_err(refused)?,
+                place: Arc::new(Place {
+                    source: source.clone(),
+                    fetcher: Fetcher::new(&source.tls, source.timeout).map_err(refused)?,
+                }),
                 keys: Kept::default(),
             };
             providers.insert(domain.name.clone(), provider);
@@ -73,10 +80,13 @@ impl Provider {
         let holds = |keys: &Vec<Key>| {
             token.key_id.is_none() || keys.iter().any(|key| key.id == token.key_id)
         };
-        let keys = self.keys.get(domain, holds, self.fetch()).await;
-        keys.unwrap_or_default()
+        let place = Arc::clone(&self.place);
+        let ask = async move { place.fetch().await };
+        self.keys.get(domain, holds, ask).await.unwrap_or_default()
     }
+}
 
+impl Place {
     /// Asks the provider for its keys.
     async fn fetch(&self) -> Result<Vec<Key>, String> {
         let named;

@@ -102,49 +102,57 @@ pub fn client_tls(tls: &authc::Tls) -> Result<rustls::ClientConfig, String> {
 
 /// The last answer of a provider.
 pub struct Kept<T> {
-    /// With the time it came.
-    answer: RwLock<Option<(Arc<T>, Instant)>>,
-    /// When the provider was last asked, by whom others wait for.
-    asked: Mutex<Option<Instant>>,
+    answer: Arc<RwLock<Last<T>>>,
+    /// When the provider was last done with a request. Whoever asks it holds this, and the others wait.
+    asked: Arc<Mutex<Option<Instant>>>,
 }
+
+/// An answer, with the time it came.
+type Last<T> = Option<(Arc<T>, Instant)>;
 
 impl<T> Default for Kept<T> {
     fn default() -> Self {
         Self {
-            answer: RwLock::new(None),
-            asked: Mutex::new(None),
+            answer: Arc::default(),
+            asked: Arc::default(),
         }
     }
 }
 
-impl<T> Kept<T> {
+impl<T: Send + Sync + 'static> Kept<T> {
     /// The answer, asked for with `ask` when there is none, when it is old, or when it is not `enough`; the last one when
     /// the provider does not give another. `whose` names it in the log.
     pub async fn get(
         &self,
         whose: &str,
         enough: impl Fn(&T) -> bool,
-        ask: impl Future<Output = Result<T, String>>,
+        ask: impl Future<Output = Result<T, String>> + Send + 'static,
     ) -> Option<Arc<T>> {
         if let Some(answer) = self.fresh(&enough) {
             return Some(answer);
         }
         // One request asks for all that wait here.
-        let mut asked = self.asked.lock().await;
+        let mut asked = Arc::clone(&self.asked).lock_owned().await;
         if let Some(answer) = self.fresh(&enough) {
             return Some(answer);
         }
         if asked.is_none_or(|at| at.elapsed() >= SHORTEST) {
-            *asked = Some(Instant::now());
-            match ask.await {
-                Ok(answer) => {
-                    let answer = Some((Arc::new(answer), Instant::now()));
-                    *self.answer.write().unwrap_or_else(PoisonError::into_inner) = answer;
+            let (kept, whose) = (Arc::clone(&self.answer), whose.to_owned());
+            // On its own, so that a client that hangs up does not end what others wait for.
+            let asking = tokio::spawn(async move {
+                match ask.await {
+                    Ok(answer) => {
+                        let answer = Some((Arc::new(answer), Instant::now()));
+                        *kept.write().unwrap_or_else(PoisonError::into_inner) = answer;
+                    }
+                    Err(why) => {
+                        tracing::warn!("{whose}: the identity provider does not answer: {why}");
+                    }
                 }
-                Err(why) => {
-                    tracing::warn!("{whose}: the identity provider does not answer: {why}");
-                }
-            }
+                // Not before: those who waited for a provider that hangs would each ask it again, one after the other.
+                *asked = Some(Instant::now());
+            });
+            let _ = asking.await;
         }
         self.known().map(|(answer, _)| answer)
     }
