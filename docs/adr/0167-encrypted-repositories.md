@@ -1,4 +1,4 @@
-# 0161. A second key encrypts snapshot repositories
+# 0167. A second key encrypts snapshot repositories
 
 Status: accepted. Spec §6 (`encryption.repository_key_file`). Builds on ADR 0160 (encryption on disk), ADR 0064 (chunks named by
 their hash), ADR 0068 (a repository's files), ADR 0142 (remote-backed storage) and ADR 0143 (searchable snapshots).
