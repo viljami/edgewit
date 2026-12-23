@@ -62,7 +62,7 @@ counts one active primary per shard and one unassigned copy per replica (ADR 001
 |---|---|
 | `engine` | `Engine`: the catalog plus one `Shard` per index shard, shard 0 in `<data_dir>/indices/<uuid>/` and shard `n` in `<uuid>/shards/<n>/` (ADR 0019); recovery gate, refresh scheduler tick, commit on shutdown |
 | `routing` | The shard OpenSearch routes an `_id` to (murmur3 of the UTF-16 id, `routing_num_shards`) |
-| `shard` | One shard's documents: writes serialized under one lock, `_version`/`_seq_no`, live map for real-time GET, tombstones, refresh = commit; writes with a generated id skip the lookup and the delete (`Write`, ADR 0083) |
+| `shard` | One shard's documents: writes serialized under one lock, which searches never take (`reading`, `store::View`), `_version`/`_seq_no`, live map for real-time GET, tombstones, refresh = commit; writes with a generated id skip the lookup and the delete (`Write`, ADR 0083) |
 | `store` | The tantivy index: fixed schema (`_id`, `_source`, `_version`, `_seq_no`), commit payload with the next `_seq_no`; new indices store documents with zstd in 16 KiB blocks (ADR 0082) |
 | `wal` | Write-ahead log segments: CRC-framed JSON records, fsync per append, torn-tail truncation, truncate after commit |
 | `document` | A document body and its fields against the mapping, with OpenSearch's errors |

@@ -43,6 +43,10 @@ Status: accepted (M3). Spec §3 D1–D6, §4 (`_source`, `_id`, `_version`, `_se
   adds `"forced_refresh": true`; `?refresh=wait_for` also refreshes before the response, without the flag: same
   guarantee, no waiting. `refresh_interval: -1` disables the scheduler for that index, but a WAL past 64 MiB still
   commits, so replay time and the live map stay bounded.
+- **Searches take no shard lock (issue #329).** A write holds the lock while it syncs the WAL, a refresh while it
+  commits. A search reads the last commit through a view that shares tantivy's reader, and leaves the index's mappings
+  beside the lock, where the next write picks them up. On a disk with 50 ms syncs, with 8 writers, the median search went
+  from 2.3 s to 1.5 ms. A real-time `GET` still takes the lock, because it answers with the write before it.
 - **Recovery (D2, D3).** `main` opens the catalog, binds, then recovers every index in a blocking task. Until it
   ends, `GET /_cluster/health` reports `red` and every document route (and `_refresh`) answers 503
   `cluster_block_exception` ("blocked by: [SERVICE_UNAVAILABLE/1/state not recovered / initialized];"), OpenSearch's
