@@ -1,5 +1,5 @@
 //! A batch of `_bulk` operations after its pipelines (ADR 0042), and the items it answers. An operation whose document
-//! was split writes several, and answers one item for them all (ADR 0172).
+//! was split writes several, and answers one item for them all (ADR 0184).
 
 use std::collections::{BTreeSet, HashMap};
 
