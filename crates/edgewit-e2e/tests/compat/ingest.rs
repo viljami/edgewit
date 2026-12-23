@@ -247,3 +247,28 @@ async fn bulk_items_report_what_their_pipelines_did() {
     );
     assert_eq!(tagged["_source"], json!({"a": 1, "tagged": true}));
 }
+
+/// The id a pipeline leaves must not be empty: each such operation of a `_bulk` fails alone.
+#[tokio::test]
+async fn an_empty_id_from_a_pipeline_is_refused() {
+    let id = pipeline(&json!([{"set": {"field": "_id", "value": "{{id}}"}}])).await;
+    let index = unique_name("ids");
+    put_index(&index, None).await;
+    let reason = "if _id is specified it must not be empty";
+
+    let path = format!("/{index}/_doc/1?pipeline={id}");
+    let one = refused("PUT", &path, Some("{}")).await;
+    let lines = "{\"index\":{\"_id\":\"1\"}}\n{}\n{\"index\":{}}\n{\"id\":\"2\"}\n";
+    let path = format!("/{index}/_bulk?pipeline={id}");
+    let bulk = ok("POST", &path, Some(lines)).await;
+
+    let kind = "illegal_argument_exception".to_owned();
+    assert_eq!(one, (400, kind, reason.to_owned()));
+    assert_eq!(
+        bulk["items"][0]["index"]["error"]["reason"], reason,
+        "{bulk}"
+    );
+    assert_eq!(bulk["items"][1]["index"]["_id"], "2", "{bulk}");
+    delete_index_quietly(&index).await;
+    ok("DELETE", &format!("/_ingest/pipeline/{id}"), None).await;
+}

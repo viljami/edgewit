@@ -30,6 +30,7 @@ mod ism_actions;
 mod narrowing;
 mod next_copy;
 mod pending;
+mod pipelines;
 mod pressure;
 mod reads;
 mod refresh_failures;

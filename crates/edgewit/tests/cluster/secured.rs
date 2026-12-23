@@ -30,6 +30,11 @@ const ROLES: &str = r#"own_documents:
       fls: ['~items.hidden_note']
       masked_fields: ['items.secret_sku']
       allowed_actions: [read]
+moves:
+  cluster_permissions: [cluster_composite_ops, "indices:data/write/reindex", "cluster:admin/ingest/pipeline/*"]
+  index_permissions:
+    - index_patterns: ["inbox", "open-*"]
+      allowed_actions: [crud, create_index]
 forwards:
   cluster_permissions: ["cluster:admin/edgewit/forward/*"]
   index_permissions:
@@ -37,15 +42,15 @@ forwards:
       allowed_actions: [read]
 "#;
 
-const MAPPING: &str = "all_access:\n  backend_roles: [admin]\nown_documents:\n  users: [kirk]\nforwards:\n  users: [kirk, uhura]\n";
+const MAPPING: &str = "all_access:\n  backend_roles: [admin]\nown_documents:\n  users: [kirk]\nforwards:\n  users: [kirk, uhura]\nmoves:\n  users: [uhura]\n";
 
-fn login(user: &str) -> HeaderValue {
+pub fn login(user: &str) -> HeaderValue {
     let encoded = STANDARD.encode(format!("{user}:test-password"));
     HeaderValue::from_str(&format!("Basic {encoded}")).expect("header")
 }
 
 /// Mutual TLS between the nodes, and security on, from the same files on every node.
-fn secured(dir: &Path) -> Vec<(String, String)> {
+pub fn secured(dir: &Path) -> Vec<(String, String)> {
     let config = dir.join("security");
     std::fs::create_dir_all(&config).expect("security dir");
     for (file, kind, body) in [

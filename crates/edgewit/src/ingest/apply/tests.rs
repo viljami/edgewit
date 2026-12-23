@@ -305,3 +305,5 @@ async fn reindex_runs_the_dest_pipeline_and_counts_a_dropped_copy_as_updated() {
         "[dest] pipeline doesn't support values of type: VALUE_NUMBER"
     );
 }
+
+mod stages;

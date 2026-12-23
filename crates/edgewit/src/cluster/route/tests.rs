@@ -2,7 +2,7 @@ use axum::http::Method;
 use rstest::rstest;
 use serde_json::json;
 
-use super::{Kind, classify, percent_decode, sum_into};
+use super::{Kind, classify, percent_decode, rewritten, sum_into};
 
 fn document(index: &str, id: &str) -> Kind {
     Kind::Document {
@@ -125,4 +125,21 @@ fn delete_by_query_answers_add_up() {
             "batches": 2, "version_conflicts": 1
         })
     );
+}
+
+#[rstest]
+#[case::nothing("/a/_doc/1", &[], &[], "/b/_doc/2")]
+#[case::kept("/a/_doc/1?refresh&x=a%26b", &["routing"], &[], "/b/_doc/2?refresh&x=a%26b")]
+#[case::dropped("/a?routing=r&refresh=true&%72outing=s", &["routing"], &[], "/b/_doc/2?refresh=true")]
+#[case::replaced("/a?routing=r", &["routing"], &[("routing", "a&b c")], "/b/_doc/2?routing=a%26b%20c")]
+#[case::alike("/a?my_routing=r", &["routing"], &[], "/b/_doc/2?my_routing=r")]
+fn a_path_and_parameters_are_replaced(
+    #[case] uri: &str,
+    #[case] drops: &[&str],
+    #[case] adds: &[(&str, &str)],
+    #[case] expected: &str,
+) {
+    let uri = uri.parse().expect("a uri");
+    let rewritten = rewritten(&uri, "/b/_doc/2", drops, adds).expect("a uri");
+    assert_eq!(rewritten.to_string(), expected);
 }
