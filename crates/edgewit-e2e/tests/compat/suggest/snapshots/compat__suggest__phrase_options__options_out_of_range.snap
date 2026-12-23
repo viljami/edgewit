@@ -1,0 +1,95 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/phrase_options.rs
+expression: shown
+---
+{
+  "another list": [
+    400,
+    "parsing_exception",
+    "suggester[phrase]  doesn't support array field [foo]",
+    "parsing_exception"
+  ],
+  "another object": [
+    400,
+    "parsing_exception",
+    "suggester[phrase]  doesn't support array field [foo]",
+    "parsing_exception"
+  ],
+  "another option": [
+    400,
+    "parsing_exception",
+    "suggester[phrase] doesn't support field [foo]",
+    "parsing_exception"
+  ],
+  "another tag": [
+    400,
+    "parsing_exception",
+    "suggester[phrase][highlight] doesn't support field [x]",
+    "parsing_exception"
+  ],
+  "confidence -1": [
+    400,
+    "illegal_argument_exception",
+    "confidence must be >= 0.0",
+    "illegal_argument_exception"
+  ],
+  "force_unigrams": [
+    400,
+    "illegal_argument_exception",
+    "Failed to parse value [x] as only [true] or [false] are allowed.",
+    "illegal_argument_exception"
+  ],
+  "gram_size 0": [
+    400,
+    "illegal_argument_exception",
+    "gramSize must be >= 1",
+    "illegal_argument_exception"
+  ],
+  "max_errors 0": [
+    400,
+    "illegal_argument_exception",
+    "max_error must be > 0.0",
+    "illegal_argument_exception"
+  ],
+  "no field": [
+    400,
+    "parse_exception",
+    "the required field option [field] is missing",
+    "parse_exception"
+  ],
+  "no tags": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.13011849, \"nobel prize\"",
+          "0.1013488, \"noble prize\""
+        ]
+      ]
+    ]
+  },
+  "one tag": [
+    400,
+    "illegal_argument_exception",
+    "Pre and post tag must both be null or both not be null.",
+    "illegal_argument_exception"
+  ],
+  "real_word_error_likelihood 0": [
+    400,
+    "illegal_argument_exception",
+    "real_word_error_likelihood must be > 0.0",
+    "illegal_argument_exception"
+  ],
+  "size 0": [
+    400,
+    "illegal_argument_exception",
+    "size must be positive",
+    "illegal_argument_exception"
+  ],
+  "token_limit 0": [
+    400,
+    "illegal_argument_exception",
+    "token_limit must be >= 1",
+    "illegal_argument_exception"
+  ]
+}

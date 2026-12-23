@@ -1,0 +1,140 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/phrase.rs
+expression: shown
+---
+{
+  "a distance": {
+    "s": [
+      [
+        "0+10 \"nobl prixe\"",
+        [
+          "0.14150755, \"nobel prize\"",
+          "0.11055378, \"noble prize\"",
+          "0.015081533, \"nobel price\"",
+          "0.0148545625, \"nobel prices\"",
+          "0.0148545625, \"nobel prized\""
+        ]
+      ]
+    ]
+  },
+  "a filter that adds words": {
+    "s": [
+      [
+        "0+10 \"nobl prixe\"",
+        [
+          "0.12076083, \"nobel prize\"",
+          "0.094060145, \"noble prize\"",
+          "0.0128703965, \"nobel price\"",
+          "0.011628654, \"nobl prize\"",
+          "0.011358782, \"nobel prices\""
+        ]
+      ]
+    ]
+  },
+  "a frequency": {
+    "s": [
+      [
+        "0+10 \"nobl prixe\"",
+        [
+          "0.12076083, \"nobel prize\"",
+          "0.011628654, \"nobl prize\"",
+          "0.01026288, \"nobel prixe\""
+        ]
+      ]
+    ]
+  },
+  "known words too": {
+    "s": [
+      [
+        "0+11 \"noble price\"",
+        [
+          "0.12419348, \"nobel prize\"",
+          "0.10422967, \"noble prize\"",
+          "0.014261908, \"nobel price\""
+        ]
+      ]
+    ]
+  },
+  "more frequent words": {
+    "s": [
+      [
+        "0+11 \"noble price\"",
+        [
+          "0.12419348, \"nobel prize\"",
+          "0.10422967, \"noble prize\"",
+          "0.014261908, \"nobel price\""
+        ]
+      ]
+    ]
+  },
+  "no fields": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.13011849, \"nobel prize\"",
+          "0.1013488, \"noble prize\""
+        ]
+      ]
+    ]
+  },
+  "no such field": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        []
+      ]
+    ]
+  },
+  "one a word": {
+    "s": [
+      [
+        "0+10 \"nobl prixe\"",
+        [
+          "0.12076083, \"nobel prize\"",
+          "0.011628654, \"nobl prize\"",
+          "0.01026288, \"nobel prixe\""
+        ]
+      ]
+    ]
+  },
+  "one of two fields": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.13011849, \"nobel prize\"",
+          "0.1013488, \"noble prize\""
+        ]
+      ]
+    ]
+  },
+  "short words": {
+    "s": [
+      [
+        "0+13 \"te nobl prize\"",
+        [
+          "0.052739017, \"the nobel prize\"",
+          "0.0060839537, \"the noble prize\"",
+          "0.005653223, \"te nobel prize\"",
+          "0.004403274, \"te noble prize\"",
+          "0.0011197802, \"the nobl prize\""
+        ]
+      ]
+    ]
+  },
+  "two fields": {
+    "s": [
+      [
+        "0+11 \"mobel prise\"",
+        [
+          "0.14418654, \"nobel prize\"",
+          "0.0153670525, \"nobel price\"",
+          "0.012586861, \"nobel prices\"",
+          "0.012586861, \"nobel prized\"",
+          "0.01252975, \"mobel prize\""
+        ]
+      ]
+    ]
+  }
+}

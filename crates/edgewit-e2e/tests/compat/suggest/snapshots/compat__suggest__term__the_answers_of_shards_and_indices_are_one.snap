@@ -1,0 +1,162 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/term.rs
+expression: shown
+---
+{
+  "three shards": {
+    "by frequency": {
+      "s": [
+        [
+          "0+4 \"nobl\"",
+          [
+            "freq 3, 0.75, \"nobel\"",
+            "freq 2, 0.75, \"noble\""
+          ]
+        ],
+        [
+          "5+4 \"pric\"",
+          [
+            "freq 4, 0.5, \"prize\"",
+            "freq 1, 0.75, \"price\""
+          ]
+        ],
+        [
+          "10+7 \"americn\"",
+          [
+            "freq 2, 0.85714287, \"american\"",
+            "freq 1, 0.71428573, \"americas\""
+          ]
+        ]
+      ]
+    },
+    "near words": {
+      "s": [
+        [
+          "0+4 \"nobl\"",
+          [
+            "freq 3, 0.75, \"nobel\"",
+            "freq 2, 0.75, \"noble\""
+          ]
+        ],
+        [
+          "5+4 \"pric\"",
+          [
+            "freq 1, 0.75, \"price\"",
+            "freq 4, 0.5, \"prize\"",
+            "freq 1, 0.5, \"prices\""
+          ]
+        ],
+        [
+          "10+7 \"americn\"",
+          [
+            "freq 2, 0.85714287, \"american\"",
+            "freq 1, 0.71428573, \"americas\""
+          ]
+        ]
+      ]
+    },
+    "two of them": {
+      "s": [
+        [
+          "0+4 \"nobl\"",
+          [
+            "freq 3, 0.75, \"nobel\"",
+            "freq 2, 0.75, \"noble\""
+          ]
+        ],
+        [
+          "5+4 \"pric\"",
+          [
+            "freq 1, 0.75, \"price\"",
+            "freq 4, 0.5, \"prize\""
+          ]
+        ],
+        [
+          "10+7 \"americn\"",
+          [
+            "freq 2, 0.85714287, \"american\"",
+            "freq 1, 0.71428573, \"americas\""
+          ]
+        ]
+      ]
+    }
+  },
+  "two indices": {
+    "by frequency": {
+      "s": [
+        [
+          "0+4 \"nobl\"",
+          [
+            "freq 6, 0.75, \"nobel\"",
+            "freq 4, 0.75, \"noble\""
+          ]
+        ],
+        [
+          "5+4 \"pric\"",
+          [
+            "freq 8, 0.5, \"prize\"",
+            "freq 2, 0.75, \"price\""
+          ]
+        ],
+        [
+          "10+7 \"americn\"",
+          [
+            "freq 4, 0.85714287, \"american\"",
+            "freq 2, 0.71428573, \"americas\""
+          ]
+        ]
+      ]
+    },
+    "near words": {
+      "s": [
+        [
+          "0+4 \"nobl\"",
+          [
+            "freq 6, 0.75, \"nobel\"",
+            "freq 4, 0.75, \"noble\""
+          ]
+        ],
+        [
+          "5+4 \"pric\"",
+          [
+            "freq 2, 0.75, \"price\"",
+            "freq 8, 0.5, \"prize\"",
+            "freq 2, 0.5, \"prices\""
+          ]
+        ],
+        [
+          "10+7 \"americn\"",
+          [
+            "freq 4, 0.85714287, \"american\"",
+            "freq 2, 0.71428573, \"americas\""
+          ]
+        ]
+      ]
+    },
+    "two of them": {
+      "s": [
+        [
+          "0+4 \"nobl\"",
+          [
+            "freq 6, 0.75, \"nobel\"",
+            "freq 4, 0.75, \"noble\""
+          ]
+        ],
+        [
+          "5+4 \"pric\"",
+          [
+            "freq 2, 0.75, \"price\"",
+            "freq 8, 0.5, \"prize\""
+          ]
+        ],
+        [
+          "10+7 \"americn\"",
+          [
+            "freq 4, 0.85714287, \"american\"",
+            "freq 2, 0.71428573, \"americas\""
+          ]
+        ]
+      ]
+    }
+  }
+}

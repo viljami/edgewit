@@ -1,0 +1,132 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/term.rs
+expression: shown
+---
+{
+  "a prefix of four": {
+    "s": [
+      [
+        "0+5 \"nobek\"",
+        [
+          "freq 3, 0.8, \"nobel\""
+        ]
+      ]
+    ]
+  },
+  "a prefix of three": {
+    "s": [
+      [
+        "0+5 \"nobek\"",
+        [
+          "freq 3, 0.8, \"nobel\"",
+          "freq 2, 0.6, \"noble\""
+        ]
+      ]
+    ]
+  },
+  "accuracy": {
+    "s": [
+      [
+        "0+4 \"nobl\"",
+        []
+      ],
+      [
+        "5+7 \"prizzed\"",
+        [
+          "freq 1, 0.8333333, \"prized\""
+        ]
+      ]
+    ]
+  },
+  "another first letter": {
+    "s": [
+      [
+        "0+5 \"mobel\"",
+        []
+      ]
+    ]
+  },
+  "any accuracy": {
+    "s": [
+      [
+        "0+2 \"te\"",
+        [
+          "freq 3, 0.5, \"the\"",
+          "freq 1, 0.0, \"team\""
+        ]
+      ]
+    ]
+  },
+  "exact accuracy": {
+    "s": [
+      [
+        "0+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\"",
+          "freq 2, 0.75, \"noble\""
+        ]
+      ]
+    ]
+  },
+  "no prefix": {
+    "s": [
+      [
+        "0+5 \"mobel\"",
+        [
+          "freq 3, 0.8, \"nobel\""
+        ]
+      ]
+    ]
+  },
+  "one edit": {
+    "s": [
+      [
+        "0+6 \"amercn\"",
+        []
+      ],
+      [
+        "7+7 \"prizzed\"",
+        [
+          "freq 1, 0.8333333, \"prized\""
+        ]
+      ]
+    ]
+  },
+  "short words": {
+    "s": [
+      [
+        "0+2 \"te\"",
+        [
+          "freq 3, 0.5, \"the\""
+        ]
+      ],
+      [
+        "3+2 \"fo\"",
+        [
+          "freq 1, 0.5, \"for\"",
+          "freq 1, 0.5, \"fox\""
+        ]
+      ]
+    ]
+  },
+  "shorter than a word": {
+    "s": [
+      [
+        "0+2 \"te\"",
+        []
+      ],
+      [
+        "3+2 \"fo\"",
+        []
+      ],
+      [
+        "6+5 \"prizz\"",
+        [
+          "freq 4, 0.8, \"prize\"",
+          "freq 1, 0.6, \"price\"",
+          "freq 1, 0.6, \"prized\""
+        ]
+      ]
+    ]
+  }
+}

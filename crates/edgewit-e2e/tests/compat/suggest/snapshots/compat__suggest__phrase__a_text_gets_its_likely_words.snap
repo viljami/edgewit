@@ -1,0 +1,174 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/phrase.rs
+expression: shown
+---
+{
+  "a share of the words": {
+    "s": [
+      [
+        "0+23 \"the quik brwn fox jumsp\"",
+        [
+          "0.055827156, \"the quick brown fox jumps\"",
+          "0.0039784433, \"the quick brown fox jumsp\"",
+          "0.00047199757, \"the quik brown fox jumps\"",
+          "0.00033188594, \"the quick brwn fox jumps\"",
+          "0.00003919588, \"the quik brwn fox jumps\""
+        ]
+      ]
+    ]
+  },
+  "beyond ascii": {
+    "s": [
+      [
+        "0+15 \"𝒳𝒴 cafee nobl\"",
+        [
+          "0.00073470327, \"𝒳𝒴 cause nobel\"",
+          "0.0006787721, \"𝒳𝒴 café nobel\"",
+          "0.0006638187, \"𝒳𝒴 cafee nobel\"",
+          "0.0006484131, \"𝒳𝒴 cause noble\"",
+          "0.00059905095, \"𝒳𝒴 café noble\""
+        ]
+      ]
+    ]
+  },
+  "in capitals": {
+    "s": [
+      [
+        "0+10 \"Nobl Prize\"",
+        [
+          "0.13011849, \"nobel prize\"",
+          "0.1013488, \"noble prize\""
+        ]
+      ]
+    ]
+  },
+  "known words": {
+    "s": [
+      [
+        "0+11 \"noble prize\"",
+        []
+      ]
+    ]
+  },
+  "no text": {
+    "s": [
+      [
+        "0+0 \"\"",
+        []
+      ]
+    ]
+  },
+  "one": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.13011849, \"nobel prize\""
+        ]
+      ]
+    ]
+  },
+  "one a shard": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.13011849, \"nobel prize\""
+        ]
+      ]
+    ]
+  },
+  "one of two words": {
+    "s": [
+      [
+        "0+10 \"nobl prixe\"",
+        [
+          "0.011628654, \"nobl prize\"",
+          "0.01026288, \"nobel prixe\"",
+          "0.009057514, \"noble prixe\"",
+          "0.0078109936, \"nobl price\"",
+          "0.0068936003, \"nobl prices\""
+        ]
+      ]
+    ]
+  },
+  "one word": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.13011849, \"nobel prize\"",
+          "0.1013488, \"noble prize\""
+        ]
+      ]
+    ]
+  },
+  "tags": {
+    "s": [
+      [
+        "0+23 \"the quik brwn fox jumsp\"",
+        [
+          "highlighted \"the <b>quick brown</b> fox <b>jumps</b>\", 0.055827156, \"the quick brown fox jumps\"",
+          "highlighted \"the <b>quick brown</b> fox jumsp\", 0.0039784433, \"the quick brown fox jumsp\"",
+          "highlighted \"the quik <b>brown</b> fox <b>jumps</b>\", 0.00047199757, \"the quik brown fox jumps\"",
+          "highlighted \"the <b>quick</b> brwn fox <b>jumps</b>\", 0.00033188594, \"the quick brwn fox jumps\"",
+          "highlighted \"the quik brwn fox <b>jumps</b>\", 0.00003919588, \"the quik brwn fox jumps\""
+        ]
+      ]
+    ]
+  },
+  "tags around neighbours": {
+    "s": [
+      [
+        "0+21 \"nobl prixe for physcs\"",
+        [
+          "highlighted \"<nobel prize> for <physics>\", 0.10910975, \"nobel prize for physics\"",
+          "highlighted \"<noble prize> for <physics>\", 0.031264298, \"noble prize for physics\"",
+          "highlighted \"<nobel prize> for physcs\", 0.007638917, \"nobel prize for physcs\""
+        ]
+      ]
+    ]
+  },
+  "the same word": {
+    "s": [
+      [
+        "0+14 \"nobl nobl nobl\"",
+        [
+          "0.0018022737, \"nobel nobel nobel\"",
+          "0.0015905984, \"nobel nobel noble\"",
+          "0.0015905984, \"nobel noble nobel\"",
+          "0.0015905984, \"noble nobel nobel\"",
+          "0.0014037841, \"nobel noble noble\""
+        ]
+      ]
+    ]
+  },
+  "three words": {
+    "s": [
+      [
+        "0+20 \"amercan footbal tean\"",
+        [
+          "0.09064501, \"american football team\"",
+          "0.006643307, \"american football tean\"",
+          "0.0050271656, \"americas football team\"",
+          "0.0042109066, \"amercan football team\"",
+          "0.0007570504, \"american footbal team\""
+        ]
+      ]
+    ]
+  },
+  "two words": {
+    "s": [
+      [
+        "0+10 \"nobl prixe\"",
+        [
+          "0.12076083, \"nobel prize\"",
+          "0.094060145, \"noble prize\"",
+          "0.0128703965, \"nobel price\"",
+          "0.011628654, \"nobl prize\"",
+          "0.011358782, \"nobel prices\""
+        ]
+      ]
+    ]
+  }
+}

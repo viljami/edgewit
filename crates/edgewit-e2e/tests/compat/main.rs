@@ -157,6 +157,7 @@ mod sql_cursor;
 mod sql_grouped;
 mod stacked_words;
 mod stats;
+mod suggest;
 mod tasks;
 mod templates;
 mod term_pattern;

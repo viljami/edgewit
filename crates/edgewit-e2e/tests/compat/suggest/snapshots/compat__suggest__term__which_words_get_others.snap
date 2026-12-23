@@ -1,0 +1,177 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/term.rs
+expression: shown
+---
+{
+  "always": {
+    "s": [
+      [
+        "0+5 \"noble\"",
+        [
+          "freq 3, 0.8, \"nobel\""
+        ]
+      ],
+      [
+        "6+6 \"prices\"",
+        [
+          "freq 1, 0.8, \"price\"",
+          "freq 1, 0.6666666, \"prized\"",
+          "freq 4, 0.6, \"prize\""
+        ]
+      ],
+      [
+        "13+4 \"pric\"",
+        [
+          "freq 1, 0.75, \"price\"",
+          "freq 4, 0.5, \"prize\"",
+          "freq 1, 0.5, \"prices\""
+        ]
+      ]
+    ]
+  },
+  "always, but not frequent": {
+    "s": [
+      [
+        "0+5 \"prize\"",
+        []
+      ]
+    ]
+  },
+  "by frequency": {
+    "s": [
+      [
+        "0+4 \"pric\"",
+        [
+          "freq 4, 0.5, \"prize\"",
+          "freq 1, 0.75, \"price\"",
+          "freq 1, 0.5, \"prices\""
+        ]
+      ]
+    ]
+  },
+  "by score": {
+    "s": [
+      [
+        "0+4 \"pric\"",
+        [
+          "freq 1, 0.75, \"price\"",
+          "freq 4, 0.5, \"prize\"",
+          "freq 1, 0.5, \"prices\""
+        ]
+      ]
+    ]
+  },
+  "in a share": {
+    "s": [
+      [
+        "0+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\"",
+          "freq 2, 0.75, \"noble\""
+        ]
+      ],
+      [
+        "5+4 \"pric\"",
+        [
+          "freq 4, 0.5, \"prize\""
+        ]
+      ]
+    ]
+  },
+  "in two documents": {
+    "s": [
+      [
+        "0+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\""
+        ]
+      ],
+      [
+        "5+4 \"pric\"",
+        [
+          "freq 4, 0.5, \"prize\""
+        ]
+      ]
+    ]
+  },
+  "missing": {
+    "s": [
+      [
+        "0+5 \"noble\"",
+        []
+      ],
+      [
+        "6+4 \"pric\"",
+        [
+          "freq 1, 0.75, \"price\"",
+          "freq 4, 0.5, \"prize\"",
+          "freq 1, 0.5, \"prices\""
+        ]
+      ]
+    ]
+  },
+  "popular": {
+    "s": [
+      [
+        "0+5 \"noble\"",
+        [
+          "freq 3, 0.8, \"nobel\""
+        ]
+      ],
+      [
+        "6+5 \"price\"",
+        [
+          "freq 4, 0.8, \"prize\""
+        ]
+      ],
+      [
+        "12+4 \"pric\"",
+        [
+          "freq 1, 0.75, \"price\"",
+          "freq 4, 0.5, \"prize\"",
+          "freq 1, 0.5, \"prices\""
+        ]
+      ]
+    ]
+  },
+  "popular in a share": {
+    "s": [
+      [
+        "0+5 \"price\"",
+        [
+          "freq 4, 0.8, \"prize\""
+        ]
+      ]
+    ]
+  },
+  "the most frequent of a shard": {
+    "s": [
+      [
+        "0+4 \"pric\"",
+        [
+          "freq 4, 0.5, \"prize\""
+        ]
+      ]
+    ]
+  },
+  "up to a number": {
+    "s": [
+      [
+        "0+5 \"prize\"",
+        []
+      ]
+    ]
+  },
+  "up to a share": {
+    "s": [
+      [
+        "0+5 \"prize\"",
+        [
+          "freq 1, 0.8, \"price\"",
+          "freq 1, 0.8, \"prized\"",
+          "freq 1, 0.6, \"prices\""
+        ]
+      ]
+    ]
+  }
+}

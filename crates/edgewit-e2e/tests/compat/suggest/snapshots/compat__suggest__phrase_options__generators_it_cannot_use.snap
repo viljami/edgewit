@@ -1,0 +1,78 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/phrase_options.rs
+expression: shown
+---
+{
+  "a number": [
+    400,
+    "parsing_exception",
+    "suggester[phrase] doesn't support field [direct_generator]",
+    "parsing_exception"
+  ],
+  "an object": [
+    400,
+    "parsing_exception",
+    "suggester[phrase]  doesn't support array field [direct_generator]",
+    "parsing_exception"
+  ],
+  "another option": [
+    400,
+    "x_content_parse_exception",
+    "[1:61] [direct_generator] unknown field [x]",
+    "x_content_parse_exception"
+  ],
+  "max_edits 4": [
+    400,
+    "x_content_parse_exception",
+    "[1:73] [direct_generator] failed to parse field [max_edits]",
+    "x_content_parse_exception"
+  ],
+  "no field": [
+    400,
+    "illegal_argument_exception",
+    "Required [field]",
+    "illegal_argument_exception"
+  ],
+  "post_filter": [
+    400,
+    "illegal_argument_exception",
+    "Analyzer [nope] doesn't exists",
+    "search_phase_execution_exception"
+  ],
+  "pre_filter": [
+    400,
+    "illegal_argument_exception",
+    "Analyzer [nope] doesn't exists",
+    "search_phase_execution_exception"
+  ],
+  "size": [
+    400,
+    "x_content_parse_exception",
+    "[1:68] [direct_generator] failed to parse field [size]",
+    "x_content_parse_exception"
+  ],
+  "size 0": [
+    400,
+    "x_content_parse_exception",
+    "[1:68] [direct_generator] failed to parse field [size]",
+    "x_content_parse_exception"
+  ],
+  "sort": [
+    400,
+    "illegal_argument_exception",
+    "No enum constant org.opensearch.search.suggest.SortBy.ZZ",
+    "search_phase_execution_exception"
+  ],
+  "string_distance": [
+    400,
+    "illegal_argument_exception",
+    "Illegal distance option zz",
+    "search_phase_execution_exception"
+  ],
+  "suggest_mode": [
+    400,
+    "illegal_argument_exception",
+    "Illegal suggest mode zz",
+    "search_phase_execution_exception"
+  ]
+}

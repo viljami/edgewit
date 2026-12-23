@@ -1,0 +1,129 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/term.rs
+expression: shown
+---
+{
+  "a field without words": {
+    "s": [
+      [
+        "0+4 \"nobl\"",
+        []
+      ],
+      [
+        "5+5 \"prize\"",
+        []
+      ]
+    ]
+  },
+  "a keyword": {
+    "s": [
+      [
+        "0+5 \"nobla\"",
+        [
+          "freq 1, 0.8, \"noble\"",
+          "freq 2, 0.6, \"nobel\""
+        ]
+      ]
+    ]
+  },
+  "a keyword of two words": {
+    "s": [
+      [
+        "0+11 \"nobla prize\"",
+        []
+      ]
+    ]
+  },
+  "a normalized keyword": {
+    "s": [
+      [
+        "0+6 \"wintar\"",
+        [
+          "freq 1, 0.8333333, \"winter\""
+        ]
+      ]
+    ]
+  },
+  "a number": {
+    "s": [
+      [
+        "0+5 \"12 13\"",
+        []
+      ]
+    ]
+  },
+  "an object": [
+    400,
+    "illegal_argument_exception",
+    "no mapping found for field [o]",
+    "search_phase_execution_exception"
+  ],
+  "backwards": {
+    "s": [
+      [
+        "0+5 \"lxbon\"",
+        [
+          "freq 3, 0.8, \"lebon\""
+        ]
+      ]
+    ]
+  },
+  "no such analyzer": [
+    400,
+    "illegal_argument_exception",
+    "analyzer [nope] doesn't exists",
+    "search_phase_execution_exception"
+  ],
+  "no such field": [
+    400,
+    "illegal_argument_exception",
+    "no mapping found for field [zz]",
+    "search_phase_execution_exception"
+  ],
+  "shingles": {
+    "s": [
+      [
+        "0+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\"",
+          "freq 2, 0.75, \"noble\""
+        ]
+      ],
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "freq 2, 0.9, \"nobel prize\"",
+          "freq 1, 0.9, \"noble prize\""
+        ]
+      ],
+      [
+        "5+5 \"prize\"",
+        []
+      ]
+    ]
+  },
+  "synonyms": {
+    "s": [
+      [
+        "0+4 \"fast\"",
+        []
+      ],
+      [
+        "0+4 \"quick\"",
+        []
+      ],
+      [
+        "5+3 \"fst\"",
+        []
+      ]
+    ]
+  },
+  "the one named": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        []
+      ]
+    ]
+  }
+}
