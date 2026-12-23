@@ -44,7 +44,7 @@ It is built for private networks (VPC, LAN, edge devices such as the Raspberry P
 | C1 | The allocator must learn the page size at runtime, so one image runs on 4K, 16K (Raspberry Pi 5) and 64K-page kernels without adjustments. Edgewit uses mimalloc 3 (ADR 0029). No jemalloc in any form, and no other allocator that fixes the page size at build time (such as snmalloc): a 4K build crashes or misbehaves on 16K-page kernels. | `cargo deny check bans` (`deny.toml`) |
 | C2 | Runs on `linux/amd64` and `linux/arm64` only. | Unit, integration and e2e tests run on native amd64 and arm64 runners against the image that is published |
 | C3 | The image size is monitored. A PR that grows the image more than 10 % needs a size investigation (by the reviewer) and a human maintainer's approval label. There is no absolute budget yet; optimizing comes after the system works. | `image` job, `size-gate.sh`; size is reported in the summary of every CI run |
-| C4 | Memory is measured and published, not yet limited (§8a). There is no hard target until the optimization milestone (M9). | e2e runs under `--memory 1g`; from M4, the memory benchmark runs on every `main` push |
+| C4 | Memory is measured and published (§8a), and limited in CI: 32 MB at rest, 160 MB with 200,000 log lines (ADR 0174). | e2e runs under `--memory 1g`; from M4, the memory benchmark runs on every `main` push |
 | C5 | Every `.rs` file has 500 lines or fewer, tests included. One module per file. | `lint.sh` |
 | C6 | Clippy pedantic is clean on all targets, tests included. There are no lint suppressions, and no `unsafe`. | `lint.sh` |
 | C7 | Every endpoint that is implemented behaves as in OpenSearch. | `oracle` job plus e2e against the image |
@@ -449,7 +449,7 @@ From M4 (when bulk ingestion exists), a benchmark documents memory use:
 - **Output:**
   - `bench/memory.csv` with columns `docs`, `rss_bytes`, `disk_bytes` and `arch`.
   - A chart of memory used against documents inserted, for amd64 and arm64. It is rendered as a Mermaid `xychart` in the CI job summary and in `docs/benchmarks.md`, which GitHub renders.
-- **Gate:** none for now. The numbers are for humans to track, like image size (C3). Limits come in M9.
+- **Gate:** the benchmark has none; its numbers are for humans to track. CI limits memory at rest and with an index loaded, and the time of common searches, in an e2e test (ADR 0174).
 
 ## 9. Milestones
 
@@ -498,7 +498,7 @@ Rule: **make it work first.** No optimization work before M9 (which follows M15 
 - **Q14:** graceful shutdown commits every index before exit, so the next start replays nothing (§3 D7, C8, ADR 0006).
 - **Q13:** writing to a missing index returns 404 `index_not_found_exception`. Indices are never created automatically. *Superseded in 4.0.0 (ADR 0124):* the first write creates the index, as in OpenSearch; `action.auto_create_index: false` brings the 404 back.
 
-- **Q3:** no hard memory target yet. Memory against documents is benchmarked and charted from M4 (§8a); targets are set in M9.
+- **Q3:** memory against documents is benchmarked and charted from M4 (§8a); CI has limits since ADR 0174.
 - **Q4:** `ip`, `nested` and `geo_point` are not in v1. (`ip` and `geo_point` came in 2.11, ADR 0035.)
 - **Q9:** indices from definition files cannot be deleted through the API; it returns 400.
 - **Q10:** performance targets are set in M9, after M8, from benchmark data.
