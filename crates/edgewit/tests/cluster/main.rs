@@ -23,6 +23,7 @@ mod guards;
 mod held;
 mod hidden;
 mod import;
+mod narrowing;
 mod next_copy;
 mod pending;
 mod pressure;

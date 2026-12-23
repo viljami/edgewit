@@ -1,0 +1,5 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_body.rs
+expression: reason
+---
+Expected [FIELD_NAME] in [indices_boost] but found [END_OBJECT]
