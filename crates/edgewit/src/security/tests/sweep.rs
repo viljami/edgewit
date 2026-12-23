@@ -161,6 +161,7 @@ async fn no_read_endpoint_shows_a_hidden_document_or_field() {
     assert_eq!(
         shown,
         [
+            "/_edgewit/people/_changes",
             "/_mget",
             "/_msearch",
             "/_plugins/_ppl",

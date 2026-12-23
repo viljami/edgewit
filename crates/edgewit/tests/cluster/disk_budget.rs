@@ -1,4 +1,4 @@
-//! The disk budget of a policy in a cluster (ADR 0158): the manager adds up the copies on every node.
+//! The disk budget of a policy in a cluster (ADR 0165): the manager adds up the copies on every node.
 
 use http::Method;
 use serde_json::json;
