@@ -1,0 +1,62 @@
+---
+source: crates/edgewit-e2e/tests/compat/expand_wildcards.rs
+expression: answers
+---
+{
+  "": [
+    "200 ",
+    "open: open, new field",
+    "closed: close, new field",
+    "hidden: open",
+    "both: close"
+  ],
+  "expand_wildcards=all": [
+    "200 ",
+    "open: open, new field",
+    "closed: close, new field",
+    "hidden: open, new field",
+    "both: close, new field"
+  ],
+  "expand_wildcards=closed": [
+    "200 ",
+    "open: open",
+    "closed: close, new field",
+    "hidden: open",
+    "both: close"
+  ],
+  "expand_wildcards=hidden": [
+    "404 no such index [ID-*]",
+    "open: open",
+    "closed: close",
+    "hidden: open",
+    "both: close"
+  ],
+  "expand_wildcards=none": [
+    "404 no such index [ID-*]",
+    "open: open",
+    "closed: close",
+    "hidden: open",
+    "both: close"
+  ],
+  "expand_wildcards=open": [
+    "200 ",
+    "open: open, new field",
+    "closed: close",
+    "hidden: open",
+    "both: close"
+  ],
+  "expand_wildcards=open,closed": [
+    "200 ",
+    "open: open, new field",
+    "closed: close, new field",
+    "hidden: open",
+    "both: close"
+  ],
+  "expand_wildcards=open,hidden": [
+    "200 ",
+    "open: open, new field",
+    "closed: close",
+    "hidden: open, new field",
+    "both: close"
+  ]
+}
