@@ -1,0 +1,90 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: shown
+---
+{
+  "hits": [
+    {
+      "columns": {
+        "f.deep": [
+          "2020-01-01"
+        ],
+        "f.deep.er": [
+          "2020-01-01"
+        ],
+        "f.null": [
+          "2020-01-01"
+        ],
+        "f.text.raw": [
+          "2020-01-01"
+        ],
+        "f.word": [
+          "2020-01-01"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": "2020-01-01"
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          "5"
+        ],
+        "f.deep.er": [
+          "5"
+        ],
+        "f.null": [
+          "5"
+        ],
+        "f.text.raw": [
+          "5"
+        ],
+        "f.word": [
+          "5"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": 5
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "f": {
+          "fields": {
+            "deep": {
+              "doc_values": true,
+              "fields": {
+                "er": {
+                  "type": "keyword"
+                }
+              },
+              "type": "wildcard"
+            },
+            "null": {
+              "null_value": "NULL",
+              "type": "keyword"
+            },
+            "text": {
+              "fields": {
+                "raw": {
+                  "type": "keyword"
+                }
+              },
+              "type": "text"
+            },
+            "word": {
+              "type": "keyword"
+            }
+          },
+          "type": "date_nanos"
+        }
+      }
+    }
+  },
+  "refused": []
+}

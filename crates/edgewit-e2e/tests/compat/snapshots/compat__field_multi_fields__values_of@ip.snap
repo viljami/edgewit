@@ -1,0 +1,94 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: shown
+---
+{
+  "hits": [
+    {
+      "columns": {
+        "f.deep": [
+          "10.0.0.1"
+        ],
+        "f.deep.er": [
+          "10.0.0.1"
+        ],
+        "f.null": [
+          "10.0.0.1"
+        ],
+        "f.text.raw": [
+          "10.0.0.1"
+        ],
+        "f.word": [
+          "10.0.0.1"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": "10.0.0.1"
+      }
+    },
+    {
+      "columns": {
+        "f.null": [
+          "NULL"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": null
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "f": {
+          "fields": {
+            "deep": {
+              "doc_values": true,
+              "fields": {
+                "er": {
+                  "type": "keyword"
+                }
+              },
+              "type": "wildcard"
+            },
+            "null": {
+              "null_value": "NULL",
+              "type": "keyword"
+            },
+            "text": {
+              "fields": {
+                "raw": {
+                  "type": "keyword"
+                }
+              },
+              "type": "text"
+            },
+            "word": {
+              "type": "keyword"
+            }
+          },
+          "type": "ip"
+        }
+      }
+    }
+  },
+  "refused": [
+    {
+      "document": {
+        "f": "x"
+      },
+      "error": {
+        "reason": "failed to parse field [f] of type [ip] in document with id '2'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [f] of type [ip] in document with id '2'. Preview of field's value: 'x'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    }
+  ]
+}

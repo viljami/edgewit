@@ -8,7 +8,7 @@ use crate::transcript::Transcript;
 
 /// The answers to writing each of `documents`, the mapping after them, and what `columns` have and which documents have a
 /// value there. `fields` shows what `_source` has.
-async fn written(mappings: Value, documents: &[Value], columns: &[&str]) -> Value {
+pub(crate) async fn written(mappings: Value, documents: &[Value], columns: &[&str]) -> Value {
     let body = json!({"settings": {"number_of_shards": 1}, "mappings": mappings});
     let mut t = Transcript::create("field-parameters-documents", &body).await;
     let mut refused = Vec::new();

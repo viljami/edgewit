@@ -1,0 +1,166 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: "written(json!({ \"properties\": properties }), &documents, &columns).await"
+---
+{
+  "hits": [
+    {
+      "columns": {
+        "strict.number": [
+          7
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "strict": "7"
+      }
+    },
+    {
+      "columns": {
+        "lenient.number": [
+          7
+        ]
+      },
+      "ignored": [
+        "lenient.number"
+      ],
+      "source": {
+        "lenient": [
+          "7",
+          "x"
+        ]
+      }
+    },
+    {
+      "columns": {
+        "skipped": [
+          7
+        ],
+        "skipped.word": [
+          "7",
+          "x"
+        ]
+      },
+      "ignored": [
+        "skipped"
+      ],
+      "source": {
+        "skipped": [
+          "7",
+          "x"
+        ]
+      }
+    },
+    {
+      "columns": {
+        "short": [
+          "ab"
+        ],
+        "short.long": [
+          "ab",
+          "abc"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "short": [
+          "abc",
+          "ab"
+        ]
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "lenient": {
+          "fields": {
+            "number": {
+              "ignore_malformed": true,
+              "type": "long"
+            }
+          },
+          "type": "keyword"
+        },
+        "short": {
+          "fields": {
+            "long": {
+              "type": "keyword"
+            }
+          },
+          "ignore_above": 2,
+          "type": "keyword"
+        },
+        "skipped": {
+          "fields": {
+            "word": {
+              "type": "keyword"
+            }
+          },
+          "ignore_malformed": true,
+          "type": "long"
+        },
+        "strict": {
+          "fields": {
+            "number": {
+              "type": "long"
+            }
+          },
+          "type": "keyword"
+        }
+      }
+    }
+  },
+  "refused": [
+    {
+      "document": {
+        "strict": "x"
+      },
+      "error": {
+        "reason": "failed to parse field [strict.number] of type [long] in document with id '1'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [strict.number] of type [long] in document with id '1'. Preview of field's value: 'x'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "strict": [
+          "7",
+          "x"
+        ]
+      },
+      "error": {
+        "reason": "failed to parse field [strict.number] of type [long] in document with id '2'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [strict.number] of type [long] in document with id '2'. Preview of field's value: 'x'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "strict": {
+          "a": 1
+        }
+      },
+      "error": {
+        "reason": "failed to parse field [strict] of type [keyword] in document with id '6'. Preview of field's value: '{a=1}'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [strict] of type [keyword] in document with id '6'. Preview of field's value: '{a=1}'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    }
+  ]
+}

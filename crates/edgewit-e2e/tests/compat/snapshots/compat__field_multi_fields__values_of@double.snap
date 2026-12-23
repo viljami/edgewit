@@ -1,0 +1,117 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: shown
+---
+{
+  "hits": [
+    {
+      "columns": {
+        "f.deep": [
+          "1.5"
+        ],
+        "f.deep.er": [
+          "1.5"
+        ],
+        "f.null": [
+          "1.5"
+        ],
+        "f.text.raw": [
+          "1.5"
+        ],
+        "f.word": [
+          "1.5"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": 1.5
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          "2"
+        ],
+        "f.deep.er": [
+          "2"
+        ],
+        "f.null": [
+          "2"
+        ],
+        "f.text.raw": [
+          "2"
+        ],
+        "f.word": [
+          "2"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": "2"
+      }
+    },
+    {
+      "columns": {
+        "f.null": [
+          "NULL"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": null
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "f": {
+          "fields": {
+            "deep": {
+              "doc_values": true,
+              "fields": {
+                "er": {
+                  "type": "keyword"
+                }
+              },
+              "type": "wildcard"
+            },
+            "null": {
+              "null_value": "NULL",
+              "type": "keyword"
+            },
+            "text": {
+              "fields": {
+                "raw": {
+                  "type": "keyword"
+                }
+              },
+              "type": "text"
+            },
+            "word": {
+              "type": "keyword"
+            }
+          },
+          "type": "double"
+        }
+      }
+    }
+  },
+  "refused": [
+    {
+      "document": {
+        "f": "x"
+      },
+      "error": {
+        "reason": "failed to parse field [f] of type [double] in document with id '3'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [f] of type [double] in document with id '3'. Preview of field's value: 'x'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    }
+  ]
+}
