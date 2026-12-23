@@ -72,7 +72,11 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::rollup_explain(Method::GET, "/_plugins/_rollup/jobs/j/_explain", Kind::Local)]
 #[case::sm_create(Method::POST, "/_plugins/_sm/policies/p", Kind::Metadata)]
 #[case::sm_stop(Method::POST, "/_plugins/_sm/policies/p/_stop", Kind::Metadata)]
-#[case::replication_start(Method::PUT, "/_plugins/_replication/copy/_start", Kind::Metadata)]
+#[case::replication_start(
+    Method::PUT,
+    "/_plugins/_replication/copy/_start",
+    Kind::RemoteMetadata
+)]
 #[case::autofollow_add(Method::POST, "/_plugins/_replication/_autofollow", Kind::Metadata)]
 #[case::autofollow_stats(Method::GET, "/_plugins/_replication/autofollow_stats", Kind::Manager)]
 #[case::follower_stats(Method::GET, "/_plugins/_replication/follower_stats", Kind::Manager)]

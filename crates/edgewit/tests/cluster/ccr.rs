@@ -3,6 +3,8 @@
 //! the follower gets the leader's documents, its later writes and deletes, and refuses writes of its own until the
 //! replication stops.
 
+use std::{net::TcpListener, time::Duration};
+
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -370,4 +372,40 @@ async fn a_document_with_line_breaks_is_replayed_as_one_document() {
     );
     let private = cluster.get(at, "/private/_doc/1").await;
     assert_eq!(private["found"], true, "{private}");
+}
+
+/// A remote cluster that takes a connection and never answers holds up only what asks it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_silent_remote_holds_up_no_other_change() {
+    let cluster = Cluster::start().await;
+    let at = cluster.node("c1");
+    let silent = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let seed = silent.local_addr().expect("an address").to_string();
+    let settings = json!({"persistent": {"cluster.remote.silent.seeds": [seed]}}).to_string();
+    cluster
+        .send(at, Method::PUT, "/_cluster/settings", &settings)
+        .await;
+    let start = r#"{"leader_alias":"silent","leader_index":"leader"}"#;
+    let following = cluster.call(
+        at,
+        Method::PUT,
+        "/_plugins/_replication/copy/_start",
+        Some(start),
+    );
+    let creating = async {
+        // Once the remote has been asked.
+        silent.set_nonblocking(true).expect("nonblocking");
+        let _open = loop {
+            match silent.accept() {
+                Ok(connection) => break connection,
+                Err(_) => tokio::time::sleep(Duration::from_millis(20)).await,
+            }
+        };
+        let created = cluster.send(at, Method::PUT, "/other", LEADER);
+        tokio::time::timeout(Duration::from_secs(20), created).await
+    };
+    tokio::select! {
+        (status, answer) = following => panic!("the silent remote answered: {status} {answer}"),
+        created = creating => assert!(created.is_ok(), "another index waited for the remote"),
+    }
 }

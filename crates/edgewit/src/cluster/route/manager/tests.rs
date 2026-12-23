@@ -1,4 +1,3 @@
-use axum::http::Method;
 use edgewit_core::{catalog::Catalog, engine::Engine};
 
 use super::*;
@@ -43,7 +42,7 @@ async fn a_change_raft_refused_is_left_to_the_next_manager() {
         .body(Body::empty())
         .unwrap();
 
-    let response = change(&context, request).await;
+    let response = as_manager(&context, request).await;
 
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     let answered = unless_refused(response).await;
