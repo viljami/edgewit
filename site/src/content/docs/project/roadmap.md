@@ -29,7 +29,7 @@ These come beside the list above, one at a time:
 
 ## Later, if you need it
 
-- Single sign-on with OpenID Connect, LDAP and SAML. [JSON Web Tokens](../../guides/single-sign-on/) work today.
+- Single sign-on with LDAP and SAML. [OpenID Connect and JSON Web Tokens](../../guides/single-sign-on/) work today.
 
 - SQL and PPL in a cluster.
 
