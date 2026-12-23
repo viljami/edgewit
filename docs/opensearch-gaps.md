@@ -19,7 +19,7 @@ Done in 3.3.0, milestone 1 (ADR 0042): the pipeline API, `_simulate`, `?pipeline
 refused. Done in 3.4.0, milestone 2 (ADR 0043): `grok` and `_ingest/processor/grok`, `dissect`, `kv`, `csv`,
 `html_strip`, `date_index_name`, `fingerprint`, `community_id` and `dest.pipeline` in `_reindex`. Done in 7.13.0
 (ADR 0153, ADR 0154): `user_agent` and `geoip`. Done in 7.13.0 (ADR 0157): pipelines that move a
-document in a cluster. Edgewit's own since vNEXT (ADR 0172): `split_document`.
+document in a cluster. Edgewit's own since 9.0.0 (ADR 0172): `split_document`.
 
 ## 3. Index operations
 
@@ -43,7 +43,7 @@ Still missing:
 | Missing | Note |
 |---|---|
 | `geo_shape`, `flat_object`, `binary`, `match_only_text`, `wildcard`, `knn_vector` | |
-| Zone ids and localized offsets in date patterns, `locale` | All 83 built-in names are read since 8.4.0 (ADR 0179), Java patterns since 3.35.0 (ADR 0075) |
+| Zone ids and localized offsets in date patterns, `locale` | All 83 built-in names are read since 9.0.0 (ADR 0179), Java patterns since 3.35.0 (ADR 0075) |
 | The filters `condition`, `min_hash`, `delimited_payload`, `hunspell`, `kstem` and the decompounders, word lists from files | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155) |
 | Queries: `terms_set`, `script_score`, `more_like_this`, `geo_shape`, `geo_polygon`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |
 | Aggregations: `significant_terms`, `rare_terms`, `auto_date_histogram`, `variable_width_histogram`, `ip_range`, `geohash_grid`, `geotile_grid`, `geo_distance`, `children`, `sampler`, `diversified_sampler`, `scripted_metric`, `adjacency_matrix` | `composite` with `missing_bucket` leaves documents without a value out |

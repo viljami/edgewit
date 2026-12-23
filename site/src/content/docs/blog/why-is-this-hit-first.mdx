@@ -58,7 +58,7 @@ The numbers are OpenSearch's, to the last digit.
 ## Where is the word?
 
 `highlight` puts tags around it. A viewer that draws its own marks wants places instead, so Edgewit has an option that
-OpenSearch lacks (vNEXT):
+OpenSearch lacks (9.0.0):
 
 ```json
 "highlight": {"offsets": true, "fields": {"review": {}}}
@@ -75,7 +75,7 @@ OpenSearch lacks (vNEXT):
 
 ## What took so long?
 
-`"profile": true` (vNEXT) lists every clause and aggregation with its time, on every shard. We tried it on 200,000
+`"profile": true` (9.0.0) lists every clause and aggregation with its time, on every shard. We tried it on 200,000
 products with a wildcard filter, a price range and two words. The first result was wrong: the words had taken 0.04 ms,
 and 15 ms belonged to nobody. Edgewit runs the words of a `match` as part of the `bool` around them, past the clock.
 Profiled clauses now stay apart, and the words show their 23.5 ms.

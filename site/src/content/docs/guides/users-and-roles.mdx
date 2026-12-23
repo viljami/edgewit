@@ -241,7 +241,7 @@ A user with this role finds only the tickets whose `owner` is their own name, an
   unmapped: queries on it match nothing, it sorts and aggregates as a missing field, and it is absent from `_source`,
   `fields` and highlights. `_ignored` acts as unmapped too, because it names fields.
 - **Both together:** the `dls` query can use a field that `fls` hides, such as
-  `{"bool": {"must_not": {"term": {"level": "secret"}}}}` with `~level`. **Before vNEXT such a `must_not` left nothing
+  `{"bool": {"must_not": {"term": {"level": "secret"}}}}` with `~level`. **Before 9.0.0 such a `must_not` left nothing
   out in searches and counts, and a query for the documents to show matched none:** update if you have such a role.
 - **Values that do not fit:** in an index with
   [`ignore_malformed` or `ignore_conflicts`](../mappings/#one-bad-value), a value that was skipped is in no query, `dls`

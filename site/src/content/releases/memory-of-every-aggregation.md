@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 9.0.0
 ---
 
 Fix: one search with a `range`, `filters`, `percentiles` or `geo_bounds` inside a large `terms`, or a `terms` on `nested`
