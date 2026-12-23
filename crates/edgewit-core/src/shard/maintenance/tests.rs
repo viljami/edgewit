@@ -1,5 +1,9 @@
 //! `_forcemerge` on a shard.
 
+use std::path::{Path, PathBuf};
+
+use rstest::rstest;
+
 use crate::shard::{Change, Shard};
 
 #[test]
@@ -29,6 +33,75 @@ fn force_merge_leaves_the_segments_asked_for_and_every_document() {
     assert_eq!((segments[0].docs, segments[0].deleted), (4, 0));
     assert!(segments[0].bytes > 0);
     assert!(super::segment_version().starts_with("0."));
+}
+
+/// The one segment of four documents, one of them deleted, after a merge down to `max_segments`: its documents and
+/// those deleted.
+#[rstest]
+#[case::to_one(1, (3, 0))]
+#[case::to_more_than_there_are(2, (3, 1))]
+fn force_merge_to_one_segment_drops_deleted_documents(
+    #[case] max_segments: usize,
+    #[case] left: (u64, u64),
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let shard = Shard::open(dir.path(), 15 << 20, &crate::mapping::Mappings::default()).unwrap();
+    for id in ["1", "2", "3", "4"] {
+        shard
+            .write(id, |_| Ok(Change::Index("{}".to_owned())))
+            .unwrap();
+    }
+    shard.force_merge(1).unwrap();
+    shard.write("2", |_| Ok(Change::Delete)).unwrap();
+
+    assert_eq!(shard.force_merge(max_segments).unwrap(), 1);
+
+    let segments = shard.segments().unwrap();
+    assert_eq!((segments[0].docs, segments[0].deleted), left);
+    assert_eq!(shard.searcher().num_docs(), 3);
+}
+
+#[test]
+fn force_merge_removes_the_files_of_the_old_segments() {
+    let dir = tempfile::tempdir().unwrap();
+    let shard = Shard::open(dir.path(), 15 << 20, &crate::mapping::Mappings::default()).unwrap();
+    for id in ["1", "2"] {
+        shard
+            .write(id, |_| Ok(Change::Index("{}".to_owned())))
+            .unwrap();
+        shard.refresh().unwrap();
+    }
+    let stores = || {
+        walk(dir.path())
+            .iter()
+            .filter(|path| path.extension().is_some_and(|kind| kind == "store"))
+            .count()
+    };
+    assert_eq!(stores(), 2);
+
+    shard.force_merge(1).unwrap();
+
+    assert_eq!(stores(), 1);
+    shard
+        .write("3", |_| Ok(Change::Index("{}".to_owned())))
+        .unwrap();
+    shard.refresh().unwrap();
+    assert_eq!(shard.searcher().num_docs(), 3);
+}
+
+/// Every file under `dir`.
+fn walk(dir: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .flat_map(|path| {
+            if path.is_dir() {
+                walk(&path)
+            } else {
+                vec![path]
+            }
+        })
+        .collect()
 }
 
 #[test]

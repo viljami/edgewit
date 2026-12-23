@@ -134,6 +134,8 @@ fn an_endpoint_names_its_action() {
     Some("the number of source shards [4] must be a multiple of [3]")
 )]
 #[case::a_multiple(Action::Split, 4, 8, None)]
+#[case::split_into_as_many(Action::Split, 4, 4, None)]
+#[case::shrink_to_as_many(Action::Shrink, 4, 4, None)]
 #[case::split_to_fewer(
     Action::Split,
     4,
