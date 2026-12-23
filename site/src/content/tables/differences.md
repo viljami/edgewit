@@ -26,6 +26,8 @@
 
 | `explain` in a search | `_shard`, `_node` and `_explanation` in each hit | the same scores and steps (7.13.0); `_node` is `edgewit`, and the filter of an alias and the step for `indices_boost` are left out. Accepted without effect before |
 
+| `profile` | the clauses, collectors, aggregations and phases of the search, each timed as it runs | the same structure and names (vNEXT), timed in two more runs, so the answer stays the same (see [Slow searches](../../guides/slow-searches/)); the words of a `match` are one clause, and an aggregation's time includes those inside it |
+
 | `rescore` | scores the best hits of each shard again | the same scores, limits and errors (7.13.0); a negative `window_size` is a 400 instead of a 500 |
 
 | `suggest` | `term`, `phrase` and `completion` | `term` and `phrase` with the same scores (8.1.0), without `collate`; `completion` with as many options as `size` asks for where OpenSearch drops some (vNEXT); a 403 for users whose roles hide documents (`dls`) |

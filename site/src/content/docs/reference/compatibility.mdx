@@ -74,7 +74,8 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
   `fields` and `docvalue_fields` (with a date `format`), `track_total_hits`, `collapse` with `inner_hits` (in a cluster too, across nodes, 3.45.0), and `post_filter`, `min_score`,
   `terminate_after` and `indices_boost` (7.6.0).
 - **Ranking and reasons:** `rescore` scores the best hits of each shard again with a second query, `_name` lists a query
-  in the `matched_queries` of its hits, and `explain` shows how each hit got its score (7.13.0).
+  in the `matched_queries` of its hits, and `explain` shows how each hit got its score (7.13.0). `profile` tells what each clause and aggregation took (vNEXT, see
+  [Slow searches](../../guides/slow-searches/)).
 - **Did you mean:** `suggest` with the `term` suggester, which corrects each word, and the `phrase` suggester, which
   corrects a text by the words that follow each other in the index (8.1.0).
 - **Search as you type:** `suggest` with the `completion` suggester, by `prefix`, `fuzzy` prefix or `regex`, in a category or
