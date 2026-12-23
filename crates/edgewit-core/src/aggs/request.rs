@@ -105,6 +105,8 @@ pub enum AggKind {
     /// `geohash_grid` or `geotile_grid`.
     Grid(super::grid::Cells),
     RareTerms(super::rare_terms::Rare),
+    AutoDates(super::auto_dates::AutoDates),
+    Varied(super::varied::Varied),
     Adjacency(Box<super::adjacency::Matrix>),
     /// The best documents of the bucket (T-153). The aggregation engine never sees it: `top_hits::strip` takes it
     /// out, and `top_hits::fill` runs it as a search of the bucket's documents.
@@ -155,6 +157,8 @@ impl AggKind {
             Self::GeoDistance(_) => "geo_distance",
             Self::Grid(cells) => cells.name(),
             Self::RareTerms(_) => "rare_terms",
+            Self::AutoDates(_) => super::auto_dates::NAME,
+            Self::Varied(_) => super::varied::NAME,
             Self::Adjacency(_) => "adjacency_matrix",
             Self::Composite(composite) if composite.multi.is_some() => "multi_terms",
             Self::Composite(_) => "composite",
@@ -182,6 +186,8 @@ impl AggKind {
                 | Self::GeoDistance(_)
                 | Self::Grid(_)
                 | Self::RareTerms(_)
+                | Self::AutoDates(_)
+                | Self::Varied(_)
                 | Self::Adjacency(_)
                 | Self::Filters(_)
                 | Self::Composite(_)

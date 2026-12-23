@@ -52,6 +52,8 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
         "ip_range" => super::ip_range::parse(&rest)?,
         "geohash_grid" => super::grid::parse(Grid::Geohash, called, &rest)?,
         "geotile_grid" => super::grid::parse(Grid::Tile, called, &rest)?,
+        "auto_date_histogram" => super::auto_dates::parse(called, &rest)?,
+        "variable_width_histogram" => super::varied::parse(called, &rest)?,
         "rare_terms" => super::rare_terms::parse(called, &rest)?,
         "geo_distance" => super::geo_distance::parse(called, &rest)?,
         "extended_stats" => {
@@ -98,7 +100,8 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
 
 /// Whether `name` is a type that [`body`] reads.
 fn is_known(name: &str) -> bool {
-    const KNOWN: [&str; 21] = [
+    const KNOWN: [&str; 23] = [
+        "auto_date_histogram",
         "cardinality",
         "date_histogram",
         "date_range",
@@ -119,6 +122,7 @@ fn is_known(name: &str) -> bool {
         "stats",
         "terms",
         "value_count",
+        "variable_width_histogram",
         "weighted_avg",
     ];
     KNOWN.contains(&name) || Metric::named(name).is_some()
@@ -369,10 +373,7 @@ fn date_histogram(fields: &[&Field]) -> Result<AggKind, IndexError> {
             "extended_bounds" => extended = Some(bounds("date_histogram", field)?),
             "keyed" => keyed = flag("date_histogram", field)?,
             "time_zone" => {
-                let id = text("date_histogram", field)?;
-                zone = super::zone::Zone::parse(&id).ok_or_else(|| {
-                    IndexError::illegal_argument(format!("Unknown time-zone ID: {id}"))
-                })?;
+                zone = super::zone::Zone::of_agg("date_histogram", field)?;
             }
             _ => return Err(unknown("date_histogram", field)),
         }
@@ -477,8 +478,7 @@ fn range(name: &str, fields: &[&Field]) -> Result<AggKind, IndexError> {
             }
             "keyed" => keyed = flag(name, field)?,
             "time_zone" if dates.is_some() => {
-                let id = text(name, field)?;
-                dates = Some(super::zone::Zone::parse(&id).ok_or_else(|| invalid(name, field))?);
+                dates = Some(super::zone::Zone::of_agg(name, field)?);
             }
             _ => return Err(unknown(name, field)),
         }

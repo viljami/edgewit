@@ -84,6 +84,10 @@ impl Counter {
                 self.add_below(subs, empty.get(..1).unwrap_or_default())?;
                 empty.iter().try_for_each(|_| self.add(1))
             }
+            AggKind::AutoDates(_) => {
+                self.add_below(subs, buckets)?;
+                self.add(buckets.len())
+            }
             AggKind::Composite(composite) if composite.multi.is_none() => {
                 self.add_below(subs, buckets)?;
                 self.add(buckets.len())

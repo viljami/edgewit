@@ -79,7 +79,8 @@ pub fn collect(
             }
             State::Stats { .. } => stats_block(plan, reader, state, docs, &mut shared),
             _ => {
-                super::objects::collect(agg, plan, reader, state, docs)
+                own_buckets(agg, plan, reader, state, docs)
+                    || super::objects::collect(agg, plan, reader, state, docs)
                     || super::filter::collect(agg, plan, reader, state, docs)
                     || reader.gathers && gathered(agg, plan, reader, state, docs)
             }
@@ -90,6 +91,22 @@ pub fn collect(
             }
         }
     }
+}
+
+/// Adds `docs` to a `state` whose buckets depend on the values found so far. False, having added nothing, for others.
+pub(super) fn own_buckets(
+    agg: &Agg,
+    plan: &Plan,
+    reader: &mut Reader,
+    state: &mut State,
+    docs: &[DocId],
+) -> bool {
+    match state {
+        State::Auto(found) => super::auto_dates::collect(agg, plan, reader, found, docs),
+        State::Varied(found) => super::varied::collect(agg, plan, reader, found, docs),
+        _ => return false,
+    }
+    true
 }
 
 /// Adds `docs` to `buckets`, reading their values: a block at once when the reader can slot them, else one

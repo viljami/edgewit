@@ -23,7 +23,7 @@ use crate::{
 };
 
 mod condition;
-pub use condition::condition_dsl;
+pub use condition::{condition_dsl, length};
 
 /// OpenSearch's default `size` for `top_hits`.
 const DEFAULT_SIZE: i64 = 3;
@@ -154,15 +154,17 @@ fn fill_level(
             continue;
         }
         if agg.kind.is_single() {
-            if let (Some(condition), Some(Value::Object(bucket))) =
-                (condition(agg, 0, &Value::Null), rendered.get_mut(&agg.name))
-            {
+            if let (Some(condition), Some(Value::Object(bucket))) = (
+                condition(agg, 0, &Value::Null, None),
+                rendered.get_mut(&agg.name),
+            ) {
                 let mut inner = filters.to_vec();
                 inner.push(condition);
                 fill_level(targets, base, &inner, &agg.subs, bucket, charge)?;
             }
             continue;
         }
+        let length = length(rendered.get(&agg.name));
         let buckets = match rendered
             .get_mut(&agg.name)
             .and_then(|value| value.get_mut("buckets"))
@@ -180,7 +182,7 @@ fn fill_level(
                 break;
             }
             filled += 1;
-            let Some(condition) = condition(agg, place, bucket) else {
+            let Some(condition) = condition(agg, place, bucket, length.as_deref()) else {
                 continue;
             };
             let mut inner = filters.to_vec();
