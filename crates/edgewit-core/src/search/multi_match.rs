@@ -351,6 +351,7 @@ pub fn compile(ctx: &Context<'_>, query: &MultiMatch) -> Result<Compiled, IndexE
     Ok(Box::new(DisMax {
         queries,
         tie_breaker: query.tie_breaker.unwrap_or(0.0),
+        boost: 1.0,
     }))
 }
 

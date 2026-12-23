@@ -211,6 +211,7 @@ pub fn compile(ctx: &Context<'_>, query: &Fuzzy) -> Result<Compiled, IndexError>
         _ => Box::new(DisMax {
             queries: compiled,
             tie_breaker: query.tie_breaker,
+            boost: 1.0,
         }),
     })
 }

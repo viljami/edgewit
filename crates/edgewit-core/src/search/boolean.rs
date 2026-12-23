@@ -225,7 +225,7 @@ pub(super) fn scores(
 }
 
 /// Moves `scorer` to its first document at or after `target` and returns it; never moves it back.
-fn align(scorer: &mut dyn Scorer, target: DocId) -> DocId {
+pub(super) fn align(scorer: &mut dyn Scorer, target: DocId) -> DocId {
     if scorer.doc() < target {
         scorer.seek(target)
     } else {

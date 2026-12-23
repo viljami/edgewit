@@ -1,0 +1,169 @@
+//! `boosting`: the matches of `positive`, those that `negative` matches too scored `negative_boost` times as high.
+//! <https://docs.opensearch.org/3.10/query-dsl/compound/boosting/>
+
+use tantivy::{
+    DocId, DocSet, Score, SegmentReader,
+    query::{EnableScoring, Explanation, Query as TantivyQuery, Scorer, Weight},
+};
+
+use super::{
+    bm25::{Scored, f32_of},
+    boolean::{align, scores},
+    compile::{self, Compiled, Context},
+    query::{Query, float, object, one_of, unsupported},
+};
+use crate::{
+    error::IndexError,
+    json_tree::{Kind, Node},
+};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Boosting {
+    pub positive: Query,
+    pub negative: Query,
+    pub negative_boost: f32,
+    pub boost: f32,
+}
+
+/// Parses `{"boosting": {"positive": {…}, "negative": {…}, "negative_boost": 0.5}}`.
+///
+/// # Errors
+///
+/// OpenSearch's `parsing_exception` for an unknown parameter or a missing one, `number_format_exception` for a number
+/// that is none, and those of the queries.
+pub fn parse(body: &Node) -> Result<Query, IndexError> {
+    const NAME: &str = "boosting";
+    let (mut positive, mut negative, mut negative_boost, mut boost) = (None, None, -1.0, 1.0);
+    for param in object(NAME, body)? {
+        if param.value.kind == Kind::Null {
+            continue;
+        }
+        match param.name.as_str() {
+            "positive" => positive = one_of(&param.value)?,
+            "negative" => negative = one_of(&param.value)?,
+            "negative_boost" => negative_boost = float(NAME, param)?,
+            "boost" => boost = float(NAME, param)?,
+            "_name" => {}
+            _ => return Err(unsupported(NAME, param)),
+        }
+    }
+    let missing = |what: &str| {
+        IndexError::parsing(
+            format!("[{NAME}] query requires '{what} to be set'"),
+            body.end,
+        )
+    };
+    let positive = positive.ok_or_else(|| missing("positive' query"))?;
+    let negative = negative.ok_or_else(|| missing("negative' query"))?;
+    if negative_boost < 0.0 {
+        return Err(IndexError::parsing(
+            format!("[{NAME}] query requires 'negative_boost' to be set to be a positive value'"),
+            body.end,
+        ));
+    }
+    Ok(Query::Boosting(Box::new(Boosting {
+        positive,
+        negative,
+        negative_boost,
+        boost,
+    })))
+}
+
+/// `query` on a shard.
+///
+/// # Errors
+///
+/// Those of its queries.
+pub fn compile(ctx: &Context<'_>, query: &Boosting) -> Result<Compiled, IndexError> {
+    Ok(Box::new(Demoted {
+        positive: compile::compile(&query.positive, ctx)?,
+        negative: compile::compile(&query.negative, &ctx.unscored())?,
+        negative_boost: query.negative_boost,
+        boost: query.boost,
+    }))
+}
+
+struct Demoted {
+    positive: Compiled,
+    negative: Compiled,
+    negative_boost: f32,
+    boost: f32,
+}
+
+impl Clone for Demoted {
+    fn clone(&self) -> Self {
+        Self {
+            positive: self.positive.box_clone(),
+            negative: self.negative.box_clone(),
+            ..*self
+        }
+    }
+}
+
+impl std::fmt::Debug for Demoted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Demoted")
+            .field("positive", &self.positive)
+            .field("negative", &self.negative)
+            .field("negative_boost", &self.negative_boost)
+            .finish_non_exhaustive()
+    }
+}
+
+impl TantivyQuery for Demoted {
+    fn weight(&self, scoring: EnableScoring<'_>) -> tantivy::Result<Box<dyn Weight>> {
+        let positive = self.positive.weight(scoring)?;
+        if !scoring.is_scoring_enabled() {
+            return Ok(positive);
+        }
+        Ok(Box::new(DemotedWeight {
+            positive,
+            negative: self.negative.weight(scoring)?,
+            negative_boost: self.negative_boost,
+            boost: self.boost,
+        }))
+    }
+}
+
+struct DemotedWeight {
+    positive: Box<dyn Weight>,
+    negative: Box<dyn Weight>,
+    negative_boost: f32,
+    boost: f32,
+}
+
+impl DemotedWeight {
+    /// As Lucene's `FunctionScoreQuery`: the positive query's own score, then the factors in `f64`.
+    fn score_segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Scored> {
+        let boost = f64::from(boost * self.boost);
+        let mut docs = scores(self.positive.as_ref(), reader, 1.0)?;
+        let mut negative = self.negative.scorer(reader, 1.0)?;
+        for (doc, score) in &mut docs {
+            let factor = if align(negative.as_mut(), *doc) == *doc {
+                f64::from(self.negative_boost)
+            } else {
+                1.0
+            };
+            *score = f32_of(f64::from(*score) * factor * boost);
+        }
+        Ok(Scored::new(docs))
+    }
+}
+
+impl Weight for DemotedWeight {
+    fn scorer(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Box<dyn Scorer>> {
+        Ok(Box::new(self.score_segment(reader, boost)?))
+    }
+
+    fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
+        let positive = self.positive.explain(reader, doc)?;
+        let mut scorer = self.score_segment(reader, 1.0)?;
+        scorer.seek(doc);
+        let mut product = Explanation::new("product of:", scorer.score());
+        product.add_detail(positive);
+        if self.negative.scorer(reader, 1.0)?.seek(doc) == doc {
+            product.add_const("Matched boosting query", self.negative_boost);
+        }
+        Ok(product)
+    }
+}

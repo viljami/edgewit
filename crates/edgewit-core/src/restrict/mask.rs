@@ -89,6 +89,9 @@ pub fn in_use(mask: &dyn Mask, body: &Value) -> Option<String> {
     {
         return Some(format!("a suggestion on {found}"));
     }
+    if let Some(found) = scored_in(mask, body) {
+        return Some(format!("a score by {found}"));
+    }
     for key in ["script_fields", "runtime_mappings"] {
         if body
             .get(key)
@@ -113,6 +116,21 @@ fn fields_in(mask: &dyn Mask, value: &Value) -> Option<String> {
                 _ => fields_in(mask, inner),
             }),
         Value::Array(items) => items.iter().find_map(|item| fields_in(mask, item)),
+        _ => None,
+    }
+}
+
+/// The first masked field a function of a `function_score` anywhere in `value` reads.
+fn scored_in(mask: &dyn Mask, value: &Value) -> Option<String> {
+    match value {
+        Value::Object(map) => map
+            .iter()
+            .find_map(|(key, inner)| match (key.as_str(), inner) {
+                ("field_value_factor" | "random_score", _) => fields_in(mask, inner),
+                ("gauss" | "exp" | "linear", Value::Object(_)) => sorted_in(mask, inner),
+                _ => scored_in(mask, inner),
+            }),
+        Value::Array(items) => items.iter().find_map(|item| scored_in(mask, item)),
         _ => None,
     }
 }

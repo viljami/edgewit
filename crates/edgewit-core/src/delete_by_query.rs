@@ -165,6 +165,7 @@ pub(crate) fn matching_ids(
         limits: &meta.settings.limits,
         peers: &[],
         nesting: Nesting::default(),
+        shard: shard.number(),
     };
     let effective = search::filtered(query, filters, &meta.name);
     let compiled = clauses::compile(&effective, &ctx).map_err(|err| err.on_shard(&meta.name))?;

@@ -20,6 +20,8 @@ pub struct Context<'a> {
     pub peers: &'a [Searcher],
     /// What its `nested` queries run on, and the objects of them.
     pub nesting: Nesting<'a>,
+    /// The shard's number in its index.
+    pub shard: u32,
 }
 
 impl Context<'_> {
@@ -27,6 +29,14 @@ impl Context<'_> {
     pub(in crate::search) fn unscored(&self) -> Context<'_> {
         Context {
             nesting: self.nesting.unscored(),
+            ..*self
+        }
+    }
+
+    /// For a query whose scores decide what matches, whoever reads them.
+    pub(in crate::search) fn scored(&self) -> Context<'_> {
+        Context {
+            nesting: self.nesting.scored(),
             ..*self
         }
     }

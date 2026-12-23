@@ -121,6 +121,16 @@ fn name<'q>(
             }
         }
         Query::ConstantScore { filter, .. } => name(filter, found)?,
+        Query::DisMax { queries, .. } => {
+            for query in queries {
+                name(query, found)?;
+            }
+        }
+        Query::Boosting(query) => {
+            name(&query.positive, found)?;
+            name(&query.negative, found)?;
+        }
+        Query::FunctionScore(query) => name(&query.query, found)?,
         Query::Nested(nested) => {
             let Some(inner) = &nested.inner_hits else {
                 return Ok(());
@@ -180,6 +190,7 @@ pub fn add(
             limits: &meta.settings.limits,
             peers: &[],
             nesting: super::Nesting::default(),
+            shard: shard.number(),
         };
         let inner = of(&ctx, meta, query, &addresses).map_err(|err| err.on_shard(&meta.name))?;
         for ((_, place), inner) in places.iter().zip(inner) {
