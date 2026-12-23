@@ -130,12 +130,12 @@ fn update_resolved_changes_every_match_or_none(catalog_with_a_b_c: (TempDir, Cat
     let (dir, catalog) = catalog_with_a_b_c;
 
     let changed = catalog
-        .update_resolved("a,b", |meta| {
+        .update_resolved("a,b", None, |meta| {
             meta.settings.number_of_replicas = 0;
             Ok(())
         })
         .expect("update");
-    let refused = catalog.update_resolved("*", |meta| {
+    let refused = catalog.update_resolved("*", None, |meta| {
         meta.settings.number_of_replicas = 1;
         if meta.name == "c" {
             Err(crate::error::IndexError::illegal_argument("refused"))

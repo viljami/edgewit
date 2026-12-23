@@ -1,4 +1,5 @@
-//! What an index keeps of its placement settings while the cluster still has nodes that do not know them.
+//! What an index may have, and what it keeps of its placement settings, while the cluster still has nodes that do not
+//! know them.
 
 use std::{path::Path, sync::Arc};
 
@@ -106,6 +107,26 @@ fn alias_routing_needs_every_node(#[case] version: (u64, u64), #[case] refused: 
                 .starts_with(refused.unwrap_or_default())
         );
     }
+}
+
+/// An older node would go on writing to an index with a block it does not know.
+#[rstest]
+#[case::an_older_node((7, 4), true)]
+#[case::new_nodes_only((u64::MAX, 0), false)]
+fn blocks_need_every_node(#[case] version: (u64, u64), #[case] refused: bool) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path(), version);
+    let reason = "[index.blocks.*] needs every node of the cluster to run Edgewit";
+    let body = br#"{"settings":{"index.blocks.write":true}}"#;
+    let created = engine.create_index(&engine.new_index("logs", body).unwrap());
+    for result in [created, engine.check_blocking(true)] {
+        let refusal = result.err().map(|error| error.reason);
+        assert_eq!(
+            refusal.is_some_and(|text| text.starts_with(reason)),
+            refused
+        );
+    }
+    assert_eq!(engine.check_blocking(false), Ok(()));
 }
 
 #[test]

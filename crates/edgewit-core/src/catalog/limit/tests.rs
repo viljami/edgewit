@@ -52,7 +52,7 @@ fn more_replicas_count_and_fewer_always_pass() {
     let (catalog, limit, _dir) = limited(4);
     catalog.create(index("a", 2, 0)).unwrap();
     let replicas = |count| {
-        catalog.update_resolved("a", |meta| {
+        catalog.update_resolved("a", None, |meta| {
             meta.settings.number_of_replicas = count;
             Ok(())
         })
@@ -67,7 +67,7 @@ fn more_replicas_count_and_fewer_always_pass() {
 fn a_closed_index_counts_once_it_is_opened() {
     let (catalog, _, _dir) = limited(3);
     let closed = |closed| {
-        catalog.update_resolved("a", move |meta| {
+        catalog.update_resolved("a", None, move |meta| {
             meta.closed = closed;
             Ok(())
         })

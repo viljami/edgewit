@@ -25,6 +25,7 @@ mod held;
 mod hidden;
 mod import;
 mod inactive;
+mod index_blocks;
 mod narrowing;
 mod next_copy;
 mod pending;

@@ -9,13 +9,14 @@ use edgewit_core::{
     catalog::Catalog,
     engine::Engine,
     if_match::IfMatch,
+    settings::Update,
 };
 use http::Method;
 use serde_json::{Value, json};
 
 use super::Cluster;
 
-/// A single node's `data_dir` with `old` (two shards, `n` mapped) holding documents 0 to 24, and the
+/// A single node's `data_dir` with the read-only `old` (two shards, `n` mapped) holding documents 0 to 24, and the
 /// hidden `hid` holding document 0.
 fn single_node(data_dir: &Path) -> Engine {
     let engine = Engine::new(
@@ -56,6 +57,14 @@ fn single_node(data_dir: &Path) -> Engine {
     let items = bulk::execute(&engine, operations, true, &|_, _| Ok(())).unwrap();
     assert!(items.iter().all(|item| item.result.is_ok()));
     engine.commit_all().unwrap();
+    let block = Update::block("read_only").unwrap();
+    engine
+        .catalog()
+        .update_resolved("old", None, |meta| {
+            meta.settings
+                .update(&block, &meta.name, &meta.uuid, &meta.mappings)
+        })
+        .unwrap();
     engine
 }
 
