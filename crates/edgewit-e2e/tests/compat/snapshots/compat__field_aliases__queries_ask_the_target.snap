@@ -1,0 +1,730 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_aliases.rs
+expression: shown
+---
+[
+  [
+    {
+      "match": {
+        "at": "brown"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 0.082873434
+      },
+      {
+        "_id": "2",
+        "_score": 0.082873434
+      }
+    ]
+  ],
+  [
+    {
+      "term": {
+        "ak": "x"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "terms": {
+        "ak": [
+          "x",
+          "y"
+        ]
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0
+      },
+      {
+        "_id": "2",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "range": {
+        "an": {
+          "gte": 2
+        }
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "range": {
+        "ad": {
+          "gte": "2021"
+        }
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "exists": {
+        "field": "ak"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0
+      },
+      {
+        "_id": "2",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "exists": {
+        "field": "at"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0
+      },
+      {
+        "_id": "2",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "exists": {
+        "field": "in"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0
+      },
+      {
+        "_id": "2",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "match_phrase": {
+        "at": "quick brown"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 0.3979403
+      }
+    ]
+  ],
+  [
+    {
+      "match_phrase_prefix": {
+        "at": "quick br"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 0.3979403
+      }
+    ]
+  ],
+  [
+    {
+      "match_bool_prefix": {
+        "at": "quick br"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.3150668
+      },
+      {
+        "_id": "2",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "prefix": {
+        "ak": "x"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "wildcard": {
+        "ar": "*fox"
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "regexp": {
+        "ak": "[xy]"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0
+      },
+      {
+        "_id": "2",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "fuzzy": {
+        "at": "fix"
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 0.21004456
+      }
+    ]
+  ],
+  [
+    {
+      "geo_distance": {
+        "ag": "1,2",
+        "distance": "1km"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "at",
+          "t"
+        ],
+        "query": "fox"
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 0.31506687
+      }
+    ]
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "at",
+          "t"
+        ],
+        "query": "brown",
+        "type": "most_fields"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 0.16574687
+      },
+      {
+        "_id": "2",
+        "_score": 0.16574687
+      }
+    ]
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "*t^2"
+        ],
+        "query": "brown",
+        "type": "most_fields"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 0.33149374
+      },
+      {
+        "_id": "2",
+        "_score": 0.33149374
+      }
+    ]
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "at",
+          "ar"
+        ],
+        "query": "brown fox",
+        "type": "cross_fields"
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 1.0
+      },
+      {
+        "_id": "1",
+        "_score": 0.082873434
+      }
+    ]
+  ],
+  [
+    {
+      "query_string": {
+        "query": "at:fox"
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 0.31506687
+      }
+    ]
+  ],
+  [
+    {
+      "query_string": {
+        "query": "in.ak:x"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "query_string": {
+        "query": "an:[2 TO *]"
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "query_string": {
+        "query": "ad:2020-01-01",
+        "time_zone": "+01:00"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "query_string": {
+        "query": "_exists_:ak"
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0
+      },
+      {
+        "_id": "2",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "query_string": {
+        "query": "fox"
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 0.31506687
+      }
+    ]
+  ],
+  [
+    {
+      "query_string": {
+        "fields": [
+          "at",
+          "ar"
+        ],
+        "query": "fo*"
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "simple_query_string": {
+        "fields": [
+          "at"
+        ],
+        "query": "fox"
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 0.31506687
+      }
+    ]
+  ],
+  [
+    {
+      "function_score": {
+        "field_value_factor": {
+          "field": "an",
+          "missing": 1
+        }
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 2.0
+      },
+      {
+        "_id": "1",
+        "_score": 1.0
+      },
+      {
+        "_id": "3",
+        "_score": 1.0
+      }
+    ]
+  ],
+  [
+    {
+      "function_score": {
+        "linear": {
+          "an": {
+            "origin": 1,
+            "scale": 2
+          }
+        }
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0
+      },
+      {
+        "_id": "3",
+        "_score": 1.0
+      },
+      {
+        "_id": "2",
+        "_score": 0.75
+      }
+    ]
+  ],
+  [
+    {
+      "bool": {
+        "filter": [
+          {
+            "term": {
+              "ak": "y"
+            }
+          }
+        ],
+        "must": [
+          {
+            "match": {
+              "at": "brown"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "term": {
+              "an": 1
+            }
+          }
+        ]
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 0.082873434
+      }
+    ]
+  ],
+  [
+    {
+      "term": {
+        "at": {
+          "_name": "named",
+          "value": "fox"
+        }
+      }
+    },
+    [
+      {
+        "_id": "2",
+        "_score": 0.31506687,
+        "matched_queries": [
+          "named"
+        ]
+      }
+    ]
+  ],
+  [
+    {
+      "nested": {
+        "inner_hits": {
+          "docvalue_fields": [
+            "o.ak"
+          ],
+          "highlight": {
+            "fields": {
+              "o.ak": {}
+            }
+          },
+          "sort": [
+            "o.an"
+          ]
+        },
+        "path": "o",
+        "query": {
+          "term": {
+            "o.ak": "a"
+          }
+        }
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0,
+        "inner_hits": {
+          "o": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_nested": {
+                    "field": "o",
+                    "offset": 0
+                  },
+                  "_score": null,
+                  "_source": {
+                    "k": "a",
+                    "n": 2
+                  },
+                  "fields": {
+                    "o.ak": [
+                      "a"
+                    ]
+                  },
+                  "highlight": {
+                    "o.ak": [
+                      "<em>a</em>"
+                    ]
+                  },
+                  "sort": [
+                    2
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      },
+      {
+        "_id": "2",
+        "_score": 1.0,
+        "inner_hits": {
+          "o": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "2",
+                  "_nested": {
+                    "field": "o",
+                    "offset": 0
+                  },
+                  "_score": null,
+                  "_source": {
+                    "k": "a",
+                    "n": 3
+                  },
+                  "fields": {
+                    "o.ak": [
+                      "a"
+                    ]
+                  },
+                  "highlight": {
+                    "o.ak": [
+                      "<em>a</em>"
+                    ]
+                  },
+                  "sort": [
+                    3
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "nested": {
+        "inner_hits": {
+          "docvalue_fields": [
+            "o.ak"
+          ],
+          "highlight": {
+            "fields": {
+              "o.ak": {}
+            }
+          },
+          "sort": [
+            "o.an"
+          ]
+        },
+        "path": "o",
+        "query": {
+          "match": {
+            "o.ak": "b"
+          }
+        }
+      }
+    },
+    [
+      {
+        "_id": "1",
+        "_score": 1.0,
+        "inner_hits": {
+          "o": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_nested": {
+                    "field": "o",
+                    "offset": 1
+                  },
+                  "_score": null,
+                  "_source": {
+                    "k": "b",
+                    "n": 1
+                  },
+                  "fields": {
+                    "o.ak": [
+                      "b"
+                    ]
+                  },
+                  "highlight": {
+                    "o.ak": [
+                      "<em>b</em>"
+                    ]
+                  },
+                  "sort": [
+                    1
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          }
+        }
+      }
+    ]
+  ]
+]

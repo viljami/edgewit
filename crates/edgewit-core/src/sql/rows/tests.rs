@@ -91,3 +91,22 @@ fn what_expressions_do_not_do_yet_is_refused(#[case] sql: &str, #[case] what: &s
 
     assert_eq!(found, Err(crate::sql::SqlError::unsupported(what)));
 }
+
+#[test]
+fn a_field_alias_shows_the_values_of_its_field() {
+    let mappings = Mappings::parse(&json!({"properties": {
+        "n": {"type": "long"}, "a": {"type": "alias", "path": "n"},
+    }}))
+    .unwrap_or_default();
+    let source = json!({"n": 7});
+
+    for (statement, expected) in [
+        ("SELECT a FROM i", json!([7])),
+        ("SELECT a + 1 FROM i", json!([8])),
+        ("SELECT * FROM i", json!([7, 7])),
+    ] {
+        let columns = columns(&select_of(statement), &mappings).unwrap_or_default();
+        assert_eq!(json!(row(&columns, &source)), expected, "{statement}");
+        assert_eq!(columns[0].schema()["type"], "long");
+    }
+}

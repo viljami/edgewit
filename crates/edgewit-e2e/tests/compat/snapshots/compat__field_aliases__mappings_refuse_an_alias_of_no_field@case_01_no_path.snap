@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_aliases.rs
+description: "{\"a\":{\"type\":\"alias\"}}"
+expression: "json!([answer[\"error\"][\"type\"], answer[\"error\"][\"reason\"]])"
+---
+[
+  "mapper_parsing_exception",
+  "Failed to parse mapping [_doc]: The [path] property must be specified for field [a]."
+]

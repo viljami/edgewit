@@ -6,12 +6,12 @@ use rstest::{fixture, rstest};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-use super::{FieldRule, Restriction, Restrictions, apply};
+use super::{FieldRule, Mask, Masked, Restriction, Restrictions, apply, restrict_meta};
 use crate::{
     catalog::{Catalog, IndexMeta},
     engine::Engine,
     json_tree,
-    mapping::Mappings,
+    mapping::{MappingUpdate, Mappings},
     search::{self, query, request},
     shard::Change,
 };
@@ -242,4 +242,40 @@ fn an_alias_filter_and_the_query_both_apply(people: People) {
     let result = search::search(&targets, &parsed).unwrap();
 
     assert_eq!(ids(&result), ["1"]);
+}
+
+/// `ssn` under another name, `n`, too.
+fn also_named(mut meta: IndexMeta) -> IndexMeta {
+    let update = json!({"properties": {
+        "n": {"type": "alias", "path": "ssn"},
+        "o": {"properties": {"n": {"type": "alias", "path": "ssn"}, "own": {"type": "alias", "path": "owner"}}},
+    }});
+    let update = MappingUpdate::parse(&update).unwrap();
+    meta.mappings.merge(&update).unwrap();
+    meta
+}
+
+#[derive(Debug)]
+struct MaskSsn;
+
+impl Mask for MaskSsn {
+    fn masks(&self, path: &str) -> bool {
+        path == "ssn"
+    }
+
+    fn mask(&self, path: &str, _: &str) -> Option<String> {
+        self.masks(path).then(|| "masked".to_owned())
+    }
+}
+
+#[rstest]
+#[case::hidden(hidden_ssn())]
+#[case::masked(Restriction { masks: Some(Masked(Arc::new(MaskSsn))), ..Restriction::default() })]
+fn a_restricted_field_has_no_other_name(people: People, #[case] restriction: Restriction) {
+    let meta = also_named(people.engine.catalog().get("people").unwrap());
+    let restrictions = Restrictions::from([("people".to_owned(), restriction)]);
+
+    let seen = restrict_meta(meta, &restrictions).mappings;
+
+    assert_eq!(seen.aliases(), [("o.own".to_owned(), "owner")]);
 }

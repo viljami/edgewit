@@ -1,0 +1,554 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_aliases.rs
+expression: shown
+---
+[
+  [
+    {
+      "highlight": {
+        "fields": {
+          "at": {}
+        }
+      },
+      "query": {
+        "match": {
+          "at": "brown"
+        }
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        {
+          "_id": "1",
+          "_score": 0.082873434,
+          "highlight": {
+            "at": [
+              "quick <em>brown</em>"
+            ]
+          }
+        },
+        {
+          "_id": "2",
+          "_score": 0.082873434,
+          "highlight": {
+            "at": [
+              "<em>brown</em> fox"
+            ]
+          }
+        }
+      ],
+      "suggest": null
+    }
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "t": {}
+        }
+      },
+      "query": {
+        "match": {
+          "at": "brown"
+        }
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        {
+          "_id": "1",
+          "_score": 0.082873434,
+          "highlight": {
+            "t": [
+              "quick <em>brown</em>"
+            ]
+          }
+        },
+        {
+          "_id": "2",
+          "_score": 0.082873434,
+          "highlight": {
+            "t": [
+              "<em>brown</em> fox"
+            ]
+          }
+        }
+      ],
+      "suggest": null
+    }
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "*": {}
+        }
+      },
+      "query": {
+        "match": {
+          "at": "brown"
+        }
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        {
+          "_id": "1",
+          "_score": 0.082873434,
+          "highlight": {
+            "at": [
+              "quick <em>brown</em>"
+            ],
+            "t": [
+              "quick <em>brown</em>"
+            ]
+          }
+        },
+        {
+          "_id": "2",
+          "_score": 0.082873434,
+          "highlight": {
+            "at": [
+              "<em>brown</em> fox"
+            ],
+            "t": [
+              "<em>brown</em> fox"
+            ]
+          }
+        }
+      ],
+      "suggest": null
+    }
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "a*": {}
+        },
+        "require_field_match": false
+      },
+      "query": {
+        "match": {
+          "at": "brown"
+        }
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        {
+          "_id": "1",
+          "_score": 0.082873434,
+          "highlight": {
+            "at": [
+              "quick <em>brown</em>"
+            ]
+          }
+        },
+        {
+          "_id": "2",
+          "_score": 0.082873434,
+          "highlight": {
+            "at": [
+              "<em>brown</em> fox"
+            ]
+          }
+        }
+      ],
+      "suggest": null
+    }
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "ar": {}
+        }
+      },
+      "query": {
+        "term": {
+          "ar": "brown fox"
+        }
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        {
+          "_id": "2",
+          "_score": 1.0,
+          "highlight": {
+            "ar": [
+              "<em>brown fox</em>"
+            ]
+          }
+        }
+      ],
+      "suggest": null
+    }
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "ak",
+        {
+          "field": "ad",
+          "format": "yyyy"
+        }
+      ],
+      "fields": [
+        "an",
+        "at",
+        "a*",
+        "in.ak"
+      ],
+      "sort": [
+        "an"
+      ]
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        {
+          "_id": "1",
+          "_score": null,
+          "fields": {
+            "ad": [
+              "2020-01-01T00:00:00.000Z"
+            ],
+            "ag": [
+              {
+                "coordinates": [
+                  2.0,
+                  1.0
+                ],
+                "type": "Point"
+              }
+            ],
+            "ak": [
+              "x"
+            ],
+            "an": [
+              1
+            ],
+            "ar": [
+              "quick brown"
+            ],
+            "at": [
+              "quick brown"
+            ],
+            "in.ak": [
+              "x"
+            ]
+          },
+          "sort": [
+            1
+          ]
+        },
+        {
+          "_id": "2",
+          "_score": null,
+          "fields": {
+            "ad": [
+              "2021-01-01T00:00:00.000Z"
+            ],
+            "ak": [
+              "y"
+            ],
+            "an": [
+              2
+            ],
+            "ar": [
+              "brown fox"
+            ],
+            "at": [
+              "brown fox"
+            ],
+            "in.ak": [
+              "y"
+            ]
+          },
+          "sort": [
+            2
+          ]
+        },
+        {
+          "_id": "3",
+          "_score": null,
+          "sort": [
+            9223372036854775807
+          ]
+        }
+      ],
+      "suggest": null
+    }
+  ],
+  [
+    {
+      "search_after": [
+        "y"
+      ],
+      "sort": [
+        {
+          "ak": "desc"
+        }
+      ]
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        {
+          "_id": "1",
+          "_score": null,
+          "sort": [
+            "x"
+          ]
+        },
+        {
+          "_id": "3",
+          "_score": null,
+          "sort": [
+            null
+          ]
+        }
+      ],
+      "suggest": null
+    }
+  ],
+  [
+    {
+      "sort": [
+        {
+          "ad": {
+            "format": "yyyy",
+            "missing": "_first",
+            "order": "asc"
+          }
+        }
+      ]
+    },
+    [
+      "x_content_parse_exception",
+      "[1:33] [field_sort] unknown field [format]"
+    ]
+  ],
+  [
+    {
+      "sort": [
+        "at"
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [t] in order to load field data by uninverting the inverted index. Note that this can use significant memory."
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "at"
+      ]
+    },
+    [
+      "illegal_argument_exception",
+      "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [t] in order to load field data by uninverting the inverted index. Note that this can use significant memory."
+    ]
+  ],
+  [
+    {
+      "collapse": {
+        "field": "ak"
+      },
+      "query": {
+        "exists": {
+          "field": "ak"
+        }
+      },
+      "sort": [
+        "an"
+      ]
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        {
+          "_id": "1",
+          "_score": null,
+          "fields": {
+            "ak": [
+              "x"
+            ]
+          },
+          "sort": [
+            1
+          ]
+        },
+        {
+          "_id": "2",
+          "_score": null,
+          "fields": {
+            "ak": [
+              "y"
+            ]
+          },
+          "sort": [
+            2
+          ]
+        }
+      ],
+      "suggest": null
+    }
+  ],
+  [
+    {
+      "stored_fields": [
+        "ak"
+      ]
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        }
+      ],
+      "suggest": null
+    }
+  ],
+  [
+    {
+      "_source": [
+        "ak",
+        "k"
+      ]
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        {
+          "_id": "1",
+          "_score": 1.0,
+          "_source": {
+            "k": "x"
+          }
+        },
+        {
+          "_id": "2",
+          "_score": 1.0,
+          "_source": {
+            "k": "y"
+          }
+        },
+        {
+          "_id": "3",
+          "_score": 1.0,
+          "_source": {}
+        }
+      ],
+      "suggest": null
+    }
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "at": "brown"
+        }
+      },
+      "rescore": {
+        "query": {
+          "rescore_query": {
+            "match": {
+              "at": "fox"
+            }
+          }
+        },
+        "window_size": 5
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        {
+          "_id": "2",
+          "_score": 0.3979403
+        },
+        {
+          "_id": "1",
+          "_score": 0.082873434
+        }
+      ],
+      "suggest": null
+    }
+  ],
+  [
+    {
+      "post_filter": {
+        "term": {
+          "ak": "x"
+        }
+      },
+      "query": {
+        "match": {
+          "at": "brown"
+        }
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": [
+        {
+          "_id": "1",
+          "_score": 0.082873434
+        }
+      ],
+      "suggest": null
+    }
+  ],
+  [
+    {
+      "size": 0,
+      "suggest": {
+        "s": {
+          "term": {
+            "field": "at"
+          },
+          "text": "brwn"
+        }
+      }
+    },
+    {
+      "aggregations": null,
+      "hits": [],
+      "suggest": {
+        "s": [
+          {
+            "length": 4,
+            "offset": 0,
+            "options": [
+              {
+                "freq": 2,
+                "score": 0.75,
+                "text": "brown"
+              }
+            ],
+            "text": "brwn"
+          }
+        ]
+      }
+    }
+  ]
+]

@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_aliases.rs
+description: "{\"a\":{\"foo\":1,\"path\":\"k\",\"type\":\"alias\"},\"k\":{\"type\":\"keyword\"}}"
+expression: "json!([answer[\"error\"][\"type\"], answer[\"error\"][\"reason\"]])"
+---
+[
+  "mapper_parsing_exception",
+  "Failed to parse mapping [_doc]: Mapping definition for [a] has unsupported parameters:  [foo : 1]"
+]
