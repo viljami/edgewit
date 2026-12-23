@@ -139,6 +139,13 @@ fn resolve<'a>(
     if specs.is_empty() {
         return Ok(out);
     }
+    if docvalues
+        && specs
+            .iter()
+            .any(|spec| spec.field.starts_with('_') && glob_matches(&spec.field, fields::ROUTING))
+    {
+        fields::with_doc_values(mappings, fields::ROUTING)?;
+    }
     for leaf in fields::leaves(mappings) {
         let Some(spec) = specs.iter().find(|spec| glob_matches(&spec.field, &leaf)) else {
             continue;

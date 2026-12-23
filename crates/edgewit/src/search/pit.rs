@@ -74,7 +74,7 @@ pub async fn create(
     }
     let body = blocking(move || {
         let (targets, filters) = engine.search_targets(&index)?;
-        let targets = preference.only().keep(targets);
+        let targets = preference.only().keep(&engine, &index, targets);
         let context = Context::open(targets, filters, keep_alive, None);
         let shards = context.targets.len();
         let created = context.created;

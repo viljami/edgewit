@@ -13,6 +13,7 @@ use crate::{
     alias::{
         self,
         actions::{self, Action},
+        routing::Routes,
     },
     atomic_file, data_stream,
     error::IndexError,
@@ -145,6 +146,12 @@ impl Catalog {
         let indices = self.lock();
         let names = resolve_in(&indices, expr, Reach::Streams)?;
         Ok((names, alias::filters(&indices, expr)))
+    }
+
+    /// The shards that a search of `expr` with the `routing` parameter `given` reads ([`Routes::new`]).
+    #[must_use]
+    pub fn routes(&self, expr: &str, given: Option<&str>) -> Routes {
+        Routes::new(&self.lock(), expr, given)
     }
 
     /// The index a write to `name` (an index or an alias) goes to ([`alias::write_index`]).
