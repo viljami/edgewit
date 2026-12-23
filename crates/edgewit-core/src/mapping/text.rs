@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use super::{
     FieldType, Mappings, Options, Properties,
     match_only::{self, MATCH_ONLY},
-    options, parse_field,
+    multi, options,
 };
 use crate::{
     analysis::{
@@ -207,7 +207,7 @@ impl TextField {
             "search_analyzer" => self.search_analyzer = Some(params::text(value)),
             "search_quote_analyzer" => self.search_quote_analyzer = Some(params::text(value)),
             "position_increment_gap" => self.position_increment_gap = gap(value, path)?,
-            "fields" => self.fields = multi_fields(value, path, options)?,
+            "fields" => self.fields = multi::parse(value, path, options)?,
             _ => return Ok(false),
         }
         Ok(true)
@@ -328,36 +328,6 @@ fn gap(value: &Value, path: &str) -> Result<Option<i32>, IndexError> {
         )));
     }
     Ok((gap != -1).then_some(gap))
-}
-
-/// The `fields` object: leaf fields only, as OpenSearch refuses objects there.
-fn multi_fields(
-    value: &Value,
-    path: &str,
-    options: &mut Options,
-) -> Result<Properties, IndexError> {
-    let fields = value.as_object().ok_or_else(|| {
-        IndexError::mapper_parsing(format!(
-            "Expected map for property [fields] but got [{value}]"
-        ))
-    })?;
-    let mut properties = Properties::new();
-    for (name, definition) in fields {
-        let field = parse_field(name, &format!("{path}.{name}"), definition, options)?;
-        if matches!(field, FieldType::Object(_) | FieldType::FlatObject) {
-            return Err(IndexError::mapper_parsing(format!(
-                "Type [{}] cannot be used in multi field [{name}]",
-                field.name()
-            )));
-        }
-        if matches!(field, FieldType::Alias(_)) {
-            return Err(IndexError::mapper_parsing(
-                "Type [alias] cannot be used in multi field",
-            ));
-        }
-        properties.insert(name.clone(), field);
-    }
-    Ok(properties)
 }
 
 #[cfg(test)]

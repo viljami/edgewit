@@ -245,14 +245,11 @@ impl FieldRule {
                     let kept = self.properties(inner, &path);
                     (!kept.is_empty()).then_some(FieldType::Object(kept))
                 }
-                FieldType::Text(text) if self.shows(&path) => {
-                    let mut text = text.clone();
-                    text.fields = self.properties(&text.fields, &path);
-                    Some(FieldType::Text(text))
-                }
-                FieldType::Text(_) => None,
                 FieldType::FlatObject => self.shows_all_of(&path).then(|| field.clone()),
-                other => self.shows(&path).then(|| other.clone()),
+                field => self.shows(&path).then(|| {
+                    let fields = self.properties(field.fields(), &path);
+                    field.clone().with_fields(fields)
+                }),
             };
             if let Some(kept) = kept {
                 out.insert(name.clone(), kept);

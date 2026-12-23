@@ -159,7 +159,7 @@ pub(crate) fn flatten(properties: &Properties, prefix: &str, out: &mut Vec<(Stri
         if let FieldType::Object(inner) = kind {
             flatten(inner, &format!("{path}."), out);
         }
-        out.push((path, kind.clone()));
+        out.push((path, kind.main().clone()));
     }
 }
 

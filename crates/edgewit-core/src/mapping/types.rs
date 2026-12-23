@@ -93,6 +93,7 @@ impl FieldType {
             Self::FlatObject => FLAT,
             Self::GeoShape(_) => SHAPE,
             Self::Alias(_) => super::alias::ALIAS,
+            Self::Multi(_) => self.main().name(),
         }
     }
 }

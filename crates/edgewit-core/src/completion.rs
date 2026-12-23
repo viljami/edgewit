@@ -150,6 +150,12 @@ pub fn terms(
 }
 
 /// The texts of a `value` that was checked.
+/// The texts of `value`, one of the field itself.
+pub(crate) fn texts(field: &CompletionField, value: &Value) -> Vec<String> {
+    let inputs = inputs(field, "", value).unwrap_or_default();
+    inputs.into_iter().map(|input| input.text).collect()
+}
+
 fn read_all(field: &CompletionField, value: &Value) -> Vec<Input> {
     match value {
         // Of the field that this is a multi-field of.

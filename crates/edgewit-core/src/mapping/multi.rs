@@ -1,0 +1,107 @@
+//! Multi-fields (`fields`) of the types other than `text` (ADR 0204): a value indexed once more as other types, at
+//! `{field}.{name}`. [`super::TextField`] keeps its own.
+//! <https://docs.opensearch.org/3.10/mappings/mapping-parameters/fields/>
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use super::{FieldType, Options, Properties, parse_field};
+use crate::{analysis::params, document::preview, error::IndexError};
+
+pub(super) const PARAM: &str = "fields";
+
+static NONE: Properties = Properties::new();
+
+/// A field and its multi-fields.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MultiField {
+    main: FieldType,
+    fields: Properties,
+}
+
+impl FieldType {
+    /// The field itself, without its multi-fields.
+    #[must_use]
+    pub fn main(&self) -> &Self {
+        match self {
+            Self::Multi(multi) => &multi.main,
+            field => field,
+        }
+    }
+
+    /// The multi-fields by name.
+    #[must_use]
+    pub fn fields(&self) -> &Properties {
+        match self {
+            Self::Multi(multi) => &multi.fields,
+            Self::Text(text) => &text.fields,
+            _ => &NONE,
+        }
+    }
+
+    /// The field itself, and its multi-fields unless it keeps them as `text` does.
+    pub(super) fn parts_mut(&mut self) -> (&mut Self, Option<&mut Properties>) {
+        match self {
+            Self::Multi(multi) => (&mut multi.main, Some(&mut multi.fields)),
+            field => (field, None),
+        }
+    }
+
+    /// The field with `fields` in the place of its multi-fields.
+    #[must_use]
+    pub(crate) fn with_fields(self, fields: Properties) -> Self {
+        match self {
+            Self::Text(mut text) => {
+                text.fields = fields;
+                Self::Text(text)
+            }
+            Self::Multi(multi) => multi.main.with_fields(fields),
+            main if fields.is_empty() => main,
+            main => Self::Multi(Box::new(MultiField { main, fields })),
+        }
+    }
+}
+
+/// The `fields` object: leaf fields only, as OpenSearch refuses objects there.
+pub(super) fn parse(
+    value: &Value,
+    path: &str,
+    options: &mut Options,
+) -> Result<Properties, IndexError> {
+    let fields = match value {
+        Value::Object(fields) => fields,
+        Value::Array(items) if items.is_empty() => return Ok(Properties::new()),
+        _ => {
+            let kind = if value.is_array() {
+                "util.ArrayList"
+            } else {
+                "lang.String"
+            };
+            return Err(IndexError::mapper_parsing(format!(
+                "expected map for property [fields] on field [{}] or [fields] but got a class java.{kind}",
+                preview(value)
+            )));
+        }
+    };
+    let mut properties = Properties::new();
+    for (name, definition) in fields {
+        let Some(kind) = definition.get("type") else {
+            return Err(IndexError::mapper_parsing(format!(
+                "no type specified for property [{name}]"
+            )));
+        };
+        let kind = params::text(kind);
+        // OpenSearch takes a `flat_object`, and then refuses every value, as the field itself takes no object.
+        if ["object", "nested", "alias", "flat_object"].contains(&kind.as_str()) {
+            return Err(IndexError::mapper_parsing(format!(
+                "Type [{kind}] cannot be used in multi field"
+            )));
+        }
+        let field = parse_field(name, &format!("{path}.{name}"), definition, options)?;
+        properties.insert(name.clone(), field);
+    }
+    Ok(properties)
+}
+
+#[cfg(test)]
+mod tests;

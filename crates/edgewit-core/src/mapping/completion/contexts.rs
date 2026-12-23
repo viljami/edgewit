@@ -175,12 +175,12 @@ fn fields_in(
     check: &mut impl FnMut(&ContextField) -> Result<(), IndexError>,
 ) -> Result<(), IndexError> {
     for field in properties.values() {
-        match field {
+        match field.main() {
             FieldType::Object(inner) => fields_in(inner, check)?,
-            FieldType::Text(text) => fields_in(&text.fields, check)?,
             FieldType::Completion(field) => field.contexts.iter().try_for_each(&mut *check)?,
             _ => {}
         }
+        fields_in(field.fields(), check)?;
     }
     Ok(())
 }

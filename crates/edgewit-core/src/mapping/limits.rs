@@ -124,8 +124,8 @@ impl Size {
                     self.add(inner, &path, level + 1, depth_limit);
                 }
                 // Multi-fields count, but are on their field's own level.
-                FieldType::Text(text) => self.add(&text.fields, path, level, depth_limit),
-                _ => {}
+                field if field.fields().is_empty() => {}
+                field => self.add(field.fields(), path, level, depth_limit),
             }
         }
     }
