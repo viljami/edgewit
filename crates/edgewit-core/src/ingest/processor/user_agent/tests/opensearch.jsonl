@@ -1,0 +1,1103 @@
+{"a":"GeoEvent Server 8778.87.7","name":"GeoEvent Server","major":"8778","minor":"87","patch":"7","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ArcGIS Pro Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"ArcGIS Pro","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"ArcGIS Pro"}
+{"a":"Mozilla/5.0 (ArcGIS Client Using WinInet)","name":"ArcMap","os_name":"Other","os":"Other","device":"Other"}
+{"a":"OperationsDashboard-Windows-97.62.43","name":"Operations Dashboard for ArcGIS","major":"97","minor":"62","patch":"43","os_name":"Windows","os":"Windows","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; arcgisearth/7.4 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"ArcGIS Earth","major":"7","minor":"4","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"arcgisearth/7.4"}
+{"a":"Mozilla/5.0 (comZesriZearth phone/014.17)","name":"ArcGIS Earth","major":"014","minor":"17","os_name":"Other","os":"Other","device":"Other"}
+{"a":"arcgis-explorer/366.5975.0","name":"Explorer for ArcGIS","major":"366","minor":"5975","patch":"0","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; arcgis-collector/810.5864.0316 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Collector for ArcGIS","major":"810","minor":"5864","patch":"0316","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"arcgis-collector/810.5864.0316"}
+{"a":"Mozilla/5.0 (arcgis-workforce/7.8.386)","name":"Workforce for ArcGIS","major":"7","minor":"8","patch":"386","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Workforce-Android-71.5","name":"Workforce for ArcGIS","major":"71","minor":"5","os_name":"Android","os_major":"71","os_minor":"5","os":"Android 71.5","device":"Generic Smartphone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Collector/1059 CFNetwork Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Collector for ArcGIS","major":"1059","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Collector/1059 CFNetwork"}
+{"a":"Mozilla/5.0 (ArcGISRuntime-NET/4844.0.2)","name":"ArcGIS Runtime SDK for NET","major":"4844","minor":"0","patch":"2","os_name":"Other","os":"Other","device":"Other"}
+{"a":"ArcGIS.Qt-609.136","name":"ArcGIS Runtime SDK for Qt","major":"609","minor":"136","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ArcGIS.Runtime.Qt.11.9376 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"ArcGIS Runtime SDK for Qt","major":"11","minor":"9376","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"ArcGIS.Runtime.Qt.11.9376"}
+{"a":"Mozilla/5.0 (Luminaryateg/99 CFNetwork)","name":"Mozilla/5.0 (Luminaryateg","major":"99","os_name":"Other","os":"Other","device":"Other"}
+{"a":"ESPN%0%2Radio/8440.4142.07 CFNetwork","name":"ESPN","major":"8440","minor":"4142","patch":"07","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Antenna/62 CFNetwork Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"AntennaPod","major":"62","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Antenna/62 CFNetwork"}
+{"a":"Mozilla/5.0 (TopPodcastsPro/7198 CFNetwork)","name":"TopPodcasts","major":"7198","os_name":"Other","os":"Other","device":"Other"}
+{"a":"MusicDownloaderLite/036.17.08 CFNetwork","name":"MusicDownloader","major":"036","minor":"17","patch":"08","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; 9 ;-iPad/6.4 CFNetwork Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; 9 ;","major":"6","minor":"4","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"9 ;-iPad/6.4 CFNetwork"}
+{"a":"Mozilla/5.0 (  -iPhone/6191 CFNetwork)","name":"Mozilla/5.0 (  ","major":"6191","os_name":"iOS","os":"iOS","device":"iPhone"}
+{"a":"/Z9/6123.42.458 CFNetwork","name":"/Z9","major":"6123","minor":"42","patch":"458","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Luminary/0598 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Luminary/0598"}
+{"a":"Mozilla/5.0 (espn.go)","name":"ESPN","os_name":"Other","os":"Other","device":"Other"}
+{"a":"espnradio.com","name":"ESPN","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ESPN APP Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"ESPN APP"}
+{"a":"Mozilla/5.0 (audioboom.com)","name":"AudioBoom","os_name":"Other","os":"Other","device":"Other"}
+{"a":" Rivo RHYTHM","name":"Rivo","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; CFNetwork/54.930.9059 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","major":"54","minor":"930","patch":"9059","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"CFNetwork/54.930.9059"}
+{"a":"Mozilla/5.0 (Pingdom.com_bot_version_671.5480)","name":"PingdomBot","major":"671","minor":"5480","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"PingdomTMS/693.0328.03","name":"PingdomBot","major":"693","minor":"0328","patch":"03","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us;  PTST/53.627 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"PTST/53.627"}
+{"a":"Mozilla/5.0 (X11; Datanyze; Linux)","name":"Datanyze","os_name":"Linux","os":"Linux","device":"Spider"}
+{"a":"NewRelicPinger/0293.343","name":"NewRelicPingerBot","major":"0293","minor":"343","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Tableau/4.7 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Tableau","major":"4","minor":"7","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Tableau/4.7"}
+{"a":"Mozilla/5.0 (AppleWebKit/81.4a; Safaria; CreativeCloud/0315.8976)","name":"Adobe CreativeCloud","major":"0315","minor":"89","patch":"6","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Salesforce9/7.6","name":"Salesforce","major":"7","minor":"6","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; (StatusCake) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"StatusCakeBot","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"(StatusCake"}
+{"a":"Mozilla/5.0 (facebookexternalhit/191.673)","name":"FacebookBot","major":"191","minor":"673","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Google/+/web/snippet","name":"GooglePlusBot","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; via ggpht.com GoogleImageProxy Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"GmailImageProxy","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"via ggpht.com GoogleImageProxy"}
+{"a":"Mozilla/5.0 (YahooMailProxy; https://help.yahoo.com/kb/yahoo-mail-proxy-SLN28749.html)","name":"YahooMailProxy","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Twitterbot/495.78","name":"Twitterbot","major":"495","minor":"78","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; /Bwlhspider-1.386 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Bwlhspider","major":"1","minor":"386","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"/Bwlhspider-1.386"}
+{"a":"Mozilla/5.0 (Grub/4409.6)","name":"Grub","major":"4409","minor":"6","os_name":"Other","os":"Other","device":"Other"}
+{"a":"MSIE 1672.5a; MSIECrawler","name":"MSIECrawler","major":"1672","minor":"5","patch":"a","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; DAVdroid/3829.6 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"DAVdroid","major":"3829","minor":"6","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"DAVdroid/3829.6"}
+{"a":"Mozilla/5.0 (scalaj-http/71.3)","name":"scalaj-http","major":"71","minor":"3","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Pinterest/656.911((+https://wwwapinterest9com/botZhtml","name":"Pinterestbot","major":"656","minor":"911","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; NewsGator Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"NewsGator Build","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"NewsGator"}
+{"a":"Mozilla/5.0 (aws-cli/50.84)","name":"aws-cli","major":"50","minor":"84","os_name":"Other","os":"Other","device":"Other"}
+{"a":"FME/7.8.2.453","name":"FME","major":"7.8","minor":"2","patch":"453","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; QGIS/4.37 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"QGIS","major":"4","minor":"3","patch":"7","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"QGIS/4.37"}
+{"a":"Mozilla/5.0 (JOSM/2.014)","name":"JOSM","major":"2","minor":"014","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Tygron Platform (291.888.8411.1","name":"Tygron Platform","major":"291","minor":"888","patch":"8411.1","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; [FBAN/MessengerForiOS;FBAV/4.96.381 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Facebook Messenger","major":"4","minor":"96","patch":"381","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"[FBAN/MessengerForiOS;FBAV/4.96.381"}
+{"a":"Mozilla/5.0 ([FB;FBAV/773)","name":"Facebook","major":"773","os_name":"Other","os":"Other","device":"Other"}
+{"a":"[FBZ ;","name":"Facebook","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; 6hqSpider 79 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"6hqSpider","major":"79","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"6hqSpider 79"}
+{"a":"Mozilla/5.0 (oyZpB,Bot)","name":"oyZpB,Bot","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"dARV  the SpIdErId v6249.20.0","name":"dARV  the SpIdErId","major":"6249","minor":"20","patch":"0","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; HbbTV/48.8366.847 ( Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"HbbTV","major":"48","minor":"8366","patch":"847","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"HbbTV"}
+{"a":"Mozilla/5.0 (SeaMonkey/2.332)","name":"SeaMonkey","major":"2","minor":"332","patch":"","os_name":"Other","os":"Other","device":"Other"}
+{"a":"SailfishBrowser/0.62.2","name":"Sailfish Browser","major":"0","minor":"62","patch":"2","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; [Pinterest/;-3;] Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Pinterest","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"[Pinterest/;-3;]"}
+{"a":"Mozilla/5.0 (Pinterest/68.0)","name":"Pinterest","major":"68","minor":"0","os_name":"Other","os":"Other","device":"Other"}
+{"a":"MozillaMobile/9Instagram 1.3727.6458","name":"Instagram","major":"1","minor":"3727","patch":"6458","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Mozilla MobileZFlipboardZ11.35.2904 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Flipboard","major":"11","minor":"35","patch":"2904","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Mozilla MobileZFlipboardZ11.35.2904"}
+{"a":"Mozilla/5.0 (Mozilla9Mobile99/Flipboard-Briefing 3.730.6)","name":"Flipboard-Briefing","major":"3","minor":"730","patch":"6","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/ ZMobile;Z/Onefootball/Androida263.0.2513","name":"Onefootball","major":"263","minor":"0","patch":"2513","os_name":"Android","os":"Android","device":"Generic Smartphone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Snapchat/698.507.5.6149 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Snapchat","major":"698","minor":"507","patch":"5","build":"6149","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Snapchat/698.507.5.6149"}
+{"a":"Mozilla/5.0 (TwitterAndroid/4167.9)","name":"Twitter","major":"4167","minor":"9","os_name":"Android","os_major":"4167","os_minor":"9","os":"Android 4167.9","device":"Generic Smartphone"}
+{"a":"MozillaMobileAspiegelBot","name":"MozillaMobileAspiegelBot","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; AspiegelBot Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"AspiegelBot","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Mozilla/5.0 (Firefox/2584.224 Basilisk/23)","name":"Basilisk","major":"2584","minor":"224","patch":"23","os_name":"Other","os":"Other","device":"Other"}
+{"a":"PaleMoon/9.95","name":"Pale Moon","major":"9","minor":"95","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Fennec/24.9658b9 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Firefox Mobile","major":"24","minor":"9658","patch":"b9","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Fennec/24.9658b9"}
+{"a":"Mozilla/5.0 (Fennec/79.6585pre)","name":"Firefox Mobile","major":"79","minor":"658","patch":"5pre","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Fennec/386.7","name":"Firefox Mobile","major":"386","minor":"7","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Mobile;9a;Firefox/8372.3317 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Firefox Mobile","major":"8372","minor":"3317","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Mobile;9a;Firefox/8372.3317"}
+{"a":"Mozilla/5.0 (Shiretoko/3167.0199.2712pre)","name":"Firefox (Shiretoko)","major":"3167","minor":"0199","patch":"2712pre","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Firefox/1.27a350t","name":"Firefox Alpha","major":"1","minor":"27","patch":"a350t","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Firefox/67.1b5z Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Firefox Beta","major":"67","minor":"1","patch":"b5z","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Firefox/67.1b5z"}
+{"a":"Mozilla/5.0 (Firefox-71.0250/6.779a91)","name":"Firefox Alpha","major":"6","minor":"779","patch":"a91","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Firefox-5571.6733/77.390b9b","name":"Firefox Beta","major":"77","minor":"390","patch":"b9b","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Minefield/7.08 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Firefox (Minefield)","major":"7","minor":"08","patch":"","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Minefield/7.08"}
+{"a":"Mozilla/5.0 (Firefox;Tablet browser 6.75.274)","name":"MicroB","major":"6","minor":"75","patch":"274","os_name":"Other","os":"Other","device":"Other"}
+{"a":"MozillaDeveloperPreview/6297.0","name":"MozillaDeveloperPreview","major":"6297","minor":"0","patch":"","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; FxiOS/8249.71.7800 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Firefox iOS","major":"8249","minor":"71","patch":".7800","build":"7800","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"FxiOS/8249.71.7800"}
+{"a":"Mozilla/5.0 (Flock/9.2712b73)","name":"Flock","major":"9","minor":"2712","patch":"b7","os_name":"Other","os":"Other","device":"Other"}
+{"a":"RockMelt/74.2250.3","name":"RockMelt","major":"74","minor":"2250","patch":"3","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Navigator/8707.7259.2477 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Netscape","major":"8707","minor":"7259","patch":"2477","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Navigator/8707.7259.2477"}
+{"a":"Mozilla/5.0 (Navigator/22.6b550)","name":"Netscape","major":"22","minor":"6","patch":"b550","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Netscape6/1.5099.b08","name":"Netscape","major":"1","minor":"5099","patch":"b08","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; MyIBrow/049.1242 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"My Internet Browser","major":"049","minor":"1242","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"MyIBrow/049.1242"}
+{"a":"Mozilla/5.0 (UBrowser 2391.0.290)","name":"UC Browser","major":"2391","minor":"0","patch":"290","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Opera Tablet9;9Version/228.4","name":"Opera Tablet","major":"228","minor":"4","os_name":"Other","os":"Other","device":"Generic Tablet"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Opera Mini/att/1.8 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Opera Mini","major":"1","minor":"8","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Opera Mini/att/1.8"}
+{"a":"Mozilla/5.0 (Opera/9a99Opera Mobia;Version/65.2)","name":"Opera Mobile","major":"65","minor":"2","os_name":"Other","os":"Other","device":"Generic Smartphone"}
+{"a":"Opera/779.5553;Opera Mobi","name":"Opera Mobile","major":"779","minor":"5553","os_name":"Other","os":"Other","device":"Generic Smartphone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Opera Mobi/Opera  52.9706 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Opera Mobile","major":"52","minor":"9706","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Opera Mobi/Opera  52.9706"}
+{"a":"Mozilla/5.0 (Opera Mobi)","name":"Opera Mobile","os_name":"Other","os":"Other","device":"Generic Smartphone"}
+{"a":"Opera/9;80; Version/6.515.95","name":"Opera","major":"6","minor":"515","patch":"95","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Mobile Safari; ;OPR/0.74.7630 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Opera Mobile","major":"0","minor":"74","patch":"7630","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Mobile Safari; ;OPR/0.74.7630"}
+{"a":"Mozilla/5.0 (ChromeOPR/9133.661.7)","name":"Opera","major":"9133","minor":"661","patch":"7","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Coast/3669a088;4","name":"Opera Coast","major":"3669","minor":"088","patch":"4","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; OPiOS/882;69879171 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Opera Mini","major":"882","minor":"698791","patch":"1","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"OPiOS/882;69879171"}
+{"a":"Mozilla/5.0 (Chrome/Z//; MMS/5 3Z4)","name":"Opera Neon","major":"5","minor":"3","patch":"4","os_name":"Other","os":"Other","device":"Other"}
+{"a":"webOS/866.6.537","name":"webOS Browser","major":"866","minor":"6","patch":"537","os_name":"webOS","os_major":"866","os_minor":"6","os":"webOS 866.6.537","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; luakit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"LuaKit","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"luakit"}
+{"a":"Mozilla/5.0 (Snowshoe/9.4157Z688)","name":"Snowshoe","major":"9","minor":"4157","patch":"688","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Gecko/2 Lightning/3.6.9","name":"Lightning","major":"3","minor":"6","patch":"9","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Firefox/760.66.80 (Swiftfox) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Swiftfox","major":"760","minor":"66","patch":"80","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Firefox/760.66.80 (Swiftfox"}
+{"a":"Mozilla/5.0 (Firefox/3.54 (Swiftfox))","name":"Swiftfox","major":"3","minor":"54","patch":"","os_name":"Other","os":"Other","device":"Other"}
+{"a":"rekonq/2.9453.885 Safari","name":"Rekonq","major":"2","minor":"9453","patch":"885","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; rekonq Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Rekonq","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"rekonq"}
+{"a":"Mozilla/5.0 (conkeror/21.44.75)","name":"Conkeror","major":"21","minor":"44","patch":"75","os_name":"Other","os":"Other","device":"Other"}
+{"a":"konqueror/495.689.26","name":"Konqueror","major":"495","minor":"689","patch":"26","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; WeTab-Browser Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"WeTab","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"WeTab"}
+{"a":"Mozilla/5.0 (Comodo_Dragon/6.20.280)","name":"Comodo Dragon","major":"6","minor":"20","patch":"280","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Symphony 256 47","name":"Symphony","major":"256","minor":"47","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; PLAYSTATION 3;WebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"NetFront NX","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"PlayStation 3"}
+{"a":"Mozilla/5.0 (PLAYSTATION 3)","name":"NetFront","os_name":"Other","os":"Other","device":"PlayStation 3"}
+{"a":"PlayStation Portable","name":"NetFront","os_name":"Other","os":"Other","device":"PlayStation Portable"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; PlayStation Vita Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"NetFront NX","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"PlayStation Vita"}
+{"a":"Mozilla/5.0 (AppleWebKitZ NX/5.514.22)","name":"NetFront NX","major":"5","minor":"514","patch":"22","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Nintendo 3DS","name":"NetFront NX","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Silk/1108.52 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Amazon Silk","major":"1108","minor":"52","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Kindle Fire"}
+{"a":"Mozilla/5.0 (Puffin/33.0700)","name":"Puffin","major":"33","minor":"0700","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Windows Phone /Edge/7.42","name":"Edge Mobile","major":"7","minor":"42","os_name":"Windows","os":"Windows","device":"Generic Smartphone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; EdgiOS/0108.1.126.982 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Edge Mobile","major":"0108","minor":"1","patch":"126","build":"982","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"EdgiOS/0108.1.126.982"}
+{"a":"Mozilla/5.0 (SamsungBrowser/182.1981)","name":"Samsung Internet","major":"182","minor":"1981","os_name":"Other","os":"Other","device":"Other"}
+{"a":"SznProhlizec/5357.3459","name":"Seznam prohlížeč","major":"5357","minor":"3459","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; coc_coc_browser/178.6 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Coc Coc","major":"178","minor":"6","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"coc_coc_browser/178.6"}
+{"a":"Mozilla/5.0 (baidubrowser/1.3.55)","name":"Baidu Browser","major":"1","minor":"3","patch":"55","os_name":"Other","os":"Other","device":"Other"}
+{"a":"FlyFlow/4.4868","name":"Baidu Explorer","major":"4","minor":"4868","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; MxBrowser/11.25 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Maxthon","major":"11","minor":"25","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"MxBrowser/11.25"}
+{"a":"Mozilla/5.0 (Crosswalk/8715.1.7416.287)","name":"Crosswalk","major":"8715","minor":"1","patch":"7416","build":"287","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Line/6249.8868.311","name":"LINE","major":"6249","minor":"8868","patch":"311","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; MiuiBrowser/4942.703.1 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"MiuiBrowser","major":"4942","minor":"703","patch":"1","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"MiuiBrowser/4942.703.1"}
+{"a":"Mozilla/5.0 (Mint Browser/993.3.149)","name":"Mint Browser","major":"993","minor":"3","patch":"149","os_name":"Other","os":"Other","device":"Other"}
+{"a":"TopBuzz/076;5;7523","name":"TopBuzz","major":"076","minor":"5","patch":"7523","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Mozilla;Android;GSA/7884.64.45 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Google","major":"7884","minor":"64","patch":"45","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Mozilla;Android;GSA/7884.64.45"}
+{"a":"Mozilla/5.0 (MQQBrowser/Mini4)","name":"QQ Browser Mini","major":"4","os_name":"Other","os":"Other","device":"Other"}
+{"a":"MQQBrowser","name":"QQ Browser Mobile","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; QQBrowser/291.545.52.3930 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"QQ Browser","major":"291","minor":"545","patch":"52","build":"3930","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"QQBrowser/291.545.52.3930"}
+{"a":"Mozilla/5.0 (Version/9ZChrome/893.7995.263.38)","name":"Chrome Mobile WebView","major":"893","minor":"7995","patch":"263","build":"38","os_name":"Other","os":"Other","device":"Other"}
+{"a":"; wv)a Chrome/389.989.27.8240","name":"Chrome Mobile WebView","major":"389","minor":"989","patch":"27","build":"8240","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; CrMo/79.09.38.84 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Chrome Mobile","major":"79","minor":"09","patch":"38","build":"84","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"CrMo/79.09.38.84"}
+{"a":"Mozilla/5.0 (CriOS/5229.59.09.08)","name":"Chrome Mobile iOS","major":"5229","minor":"59","patch":"09","build":"08","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Chrome/9.385.5494.18 Mobile","name":"Chrome Mobile","major":"9","minor":"385","patch":"5494","build":"18","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us;  Mobile Chrome/6.4.36.334 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Chrome Mobile","major":"6","minor":"4","patch":"36","build":"334","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Mobile Chrome/6.4.36.334"}
+{"a":"Mozilla/5.0 (chromeframe/5798.3.63)","name":"Chrome Frame","major":"5798","minor":"3","patch":"63","os_name":"Other","os":"Other","device":"Other"}
+{"a":"SLP Browser/1871.357","name":"Tizen Browser","major":"1871","minor":"357","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; SE 2.X MetaSr 0517.6115 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Sogou Explorer","major":"0517","minor":"6115","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"SE 2.X MetaSr 0517.6115"}
+{"a":"Mozilla/5.0 (Rackspace Monitoring/7866.206)","name":"RackspaceBot","major":"7866","minor":"206","os_name":"Other","os":"Other","device":"Other"}
+{"a":"PRTG Network Monitor","name":"PRTG Network Monitor","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; PyAMF/949.42.19 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"PyAMF","major":"949","minor":"42","patch":"19","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"PyAMF/949.42.19"}
+{"a":"Mozilla/5.0 (YaBrowser/9.186.32)","name":"Yandex Browser","major":"9","minor":"186","patch":"32","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Chrome/874.33.8645/Z9 MRCHROME","name":"Mail.ru Chromium Browser","major":"874","minor":"33","patch":"8645","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; AOL 0929.9; AOLBuild 2771 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"AOL","major":"0929","minor":"9","patch":"2771","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"AOL 0929.9; AOLBuild 2771"}
+{"a":"Mozilla/5.0 (Downcast/8.06)","name":"Downcast","major":"8","minor":"06","os_name":"Other","os":"Other","device":"Other"}
+{"a":" BoxNotes/1.9.98","name":"BoxNotes","major":"1","minor":"9","patch":"98","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Whale/89.30.8594.0 Mobile  Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Whale","major":"89","minor":"30","patch":"8594","build":"0","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Whale/89.30.8594.0 Mobile "}
+{"a":"Mozilla/5.0 (Whale/5595.33.52)","name":"Whale","major":"5595","minor":"33","patch":"52","os_name":"Other","os":"Other","device":"Other"}
+{"a":"1Password/63.82.5","name":"1Password","major":"63","minor":"82","patch":"5","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Ghost/3.98.5159 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Ghost","major":"3","minor":"98","patch":"5159","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Ghost/3.98.5159"}
+{"a":"Mozilla/5.0 (Slack_SSB/0.6.2)","name":"Slack Desktop Client","major":"0","minor":"6","patch":"2","os_name":"Other","os":"Other","device":"Other"}
+{"a":"HipChat/659","name":"HipChat Desktop Client","major":"659","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Vienna/3175.1.403 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Vienna","major":"3175","minor":"1","patch":"403","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Vienna/3175.1.403"}
+{"a":"Mozilla/5.0 (MSOffice 12)","name":"Outlook","major":"2007","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Microsoft Outlook 14.3.4","name":"Outlook","major":"2010","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Microsoft Outlook 15.77.4 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Outlook","major":"2013","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Microsoft Outlook 15.77.4"}
+{"a":"Mozilla/5.0 (Microsoft Outlook Mail 16.829.051)","name":"Outlook","major":"2016","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Microsoft Office Word 2014","name":"Word","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Outlook-Express/7.0a;  Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Windows Live Mail","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Outlook-Express/7.0a; "}
+{"a":"Mozilla/5.0 (Airmail 5566.9)","name":"Airmail","major":"5566","minor":"9","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Thunderbird/950.9.9","name":"Thunderbird","major":"950","minor":"9","patch":"9","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Postbox/4.651.6 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Postbox","major":"4","minor":"651","patch":"6","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Postbox/4.651.6"}
+{"a":"Mozilla/5.0 (BarcaPro/3.2.3)","name":"Barca","major":"3","minor":"2","patch":"3","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Lotus-Notes/56.1332","name":"Lotus Notes","major":"56","minor":"1332","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Superhuman Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Superhuman","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Superhuman"}
+{"a":"Mozilla/5.0 (Vivaldi/2828.335.346)","name":"Vivaldi","major":"2828","minor":"335","patch":"346","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Edg/9586.4120.986","name":"Edge","major":"9586","minor":"4120","patch":"986","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; brave/46.8465.9871 Chrome Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Brave","major":"46","minor":"8465","patch":"9871","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"brave/46.8465.9871 Chrome"}
+{"a":"Mozilla/5.0 (Chrome/44.7362.52. Iron;)","name":"Iron","major":"44","minor":"7362","patch":"52","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Dolphin/INT-113.2525","name":"Dolphin","major":"113","minor":"2525","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; HeadlessChrome/9053.535.40 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"HeadlessChrome","major":"9053","minor":"535","patch":"40","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"HeadlessChrome/9053.535.40"}
+{"a":"Mozilla/5.0 (Evolution/7.2072.9.52)","name":"Evolution","major":"7","minor":"2072","patch":"9.52","os_name":"Other","os":"Other","device":"Other"}
+{"a":"RCM CardDAV plugin/6726.483.095-dev","name":"RCM CardDAV plugin","major":"6726","minor":"483","patch":"095-dev","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Midori/5542.1009 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Midori","major":"5542","minor":"1009","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Midori/5542.1009"}
+{"a":"Mozilla/5.0 (Chromium/2.4406)","name":"Chromium","major":"2","minor":"4406","os_name":"Other","os":"Other","device":"Other"}
+{"a":"IEMobile 5.193","name":"IE Mobile","major":"5","minor":"193","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; BacaBerita App/9473.3.1636 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"BacaBerita App","major":"9473","minor":"3","patch":"1636","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"BacaBerita App/9473.3.1636"}
+{"a":"Mozilla/5.0 (bPod)","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"AlexaMediaPlayer/6875.6.QAP!","name":"AlexaMediaPlayer","major":"6875","minor":"6","patch":"QAP!","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; GoldenPod/30.022.469 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"GoldenPod/30.022.469"}
+{"a":"Mozilla/5.0 (Liferea/P~..0t)","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"bPod BMID/04","name":"bPod","major":"04","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; PodcastAddict/v06  Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"PodcastAddict/v06 "}
+{"a":"Mozilla/5.0 (PodcastAddict )","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Replay AV","name":"Replay","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; VOX Music Player Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"VOX","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"VOX Music Player"}
+{"a":"Mozilla/5.0 (CITA RSS Aggregator/020.8)","name":"CITA","major":"020","minor":"8","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Pocket Casts","name":"Pocket Casts","os_name":"Other","os":"Other","device":"Generic Feature Phone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Player FM Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Player FM","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Player FM"}
+{"a":"Mozilla/5.0 (MediaMonkey 167.043..BF{)","name":"MediaMonkey","major":"167","minor":"043","patch":"","build":"BF{)","os_name":"Other","os":"Other","device":"Other"}
+{"a":"philpodder/824.6181td.","name":"philpodder","major":"824","minor":"6181","patch":"td","build":"","os_name":"Other","os":"Other","device":"Generic Feature Phone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; MediaMonkey Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"MediaMonkey","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"MediaMonkey"}
+{"a":"Mozilla/5.0 (QuickTime.4172.2.92)","name":"QuickTime","major":"4172","minor":"2","patch":"92","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Kinoma894","name":"Kinoma","major":"894","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Fancy Cloud Music 8.558 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"FancyMusic","major":"8","minor":"558","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Fancy Cloud Music 8.558"}
+{"a":"Mozilla/5.0 (EspnDownloadManager)","name":"ESPN","os_name":"Other","os":"Other","device":"Other"}
+{"a":"ESPN Radio 4455.55.063rv:68 ","name":"ESPN","major":"4455","minor":"55","patch":"063","build":"68","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; jPodder v92.236 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"jPodder","major":"92","minor":"236","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"jPodder v92.236"}
+{"a":"Mozilla/5.0 (ZDM/44.6923)","name":"ZDM","major":"44","minor":"6923","os_name":"Other","os":"Other","device":"Other"}
+{"a":"BeyondPod 0641)","name":"BeyondPod","major":"0641","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; WMPlayer/5.87.87.474 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"WMPlayer","major":"5","minor":"87","patch":"87","build":"474","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"WMPlayer/5.87.87.474"}
+{"a":"Mozilla/5.0 (Lavf)","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"RSSRadio","name":"RSSRadio","major":"","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; RSS_Radio 5.4521 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"RSSRadio","major":"5","minor":"4521","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"RSS_Radio 5.4521"}
+{"a":"Mozilla/5.0 (Podkicker :/7.46.0194)","name":"Podkicker","major":"7","minor":"46","patch":"0194","os_name":"Other","os":"Other","device":"Other"}
+{"a":"HTC Streaming Player K / a~e6 / [cFh / 818.3140","name":"HTC","major":"818","minor":"3140","os_name":"Other","os":"Other","device":"HTC Streaming Player K "}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Stitcher/iOS Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Stitcher/iOS"}
+{"a":"Mozilla/5.0 (Stitcher/Android)","name":"Other","os_name":"Android","os":"Android","device":"Generic Smartphone"}
+{"a":"VLC version 53.89.729","name":"VLC","major":"53","minor":"89","patch":"729","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us;  VLC for Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"VLC","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"VLC for"}
+{"a":"Mozilla/5.0 (vlc/70.820.1190)","name":"VLC","major":"70","minor":"820","patch":"1190","os_name":"Other","os":"Other","device":"Other"}
+{"a":"foobar0$./>w).PUZy#B6","name":"foobar","major":">w)","minor":"PUZy#B6","patch":"","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Clementinec,[ i].mR1%9y` Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Clementinec,[ i].mR1%9y`"}
+{"a":"Mozilla/5.0 (amarok/P.In)","name":"Amarok","major":"P","minor":"In)","patch":"","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Custom-Feed Reader","name":"Custom","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Maemo Browser 052.9.8339 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Maemo Browser","major":"052","minor":"9","patch":"8339","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Maemo Browser 052.9.8339"}
+{"a":"Mozilla/5.0 (Opera 8014)","name":"Opera","major":"8014","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Kindle/2.9891","name":"Kindle","major":"2","minor":"9891","os_name":"Kindle","os_major":"2","os_minor":"9891","os":"Kindle 2.9891","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Android Donut Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Android Donut"}
+{"a":"Mozilla/5.0 (Android Eclair)","name":"Android","major":"2","minor":"1","os_name":"Android","os_major":"2","os_minor":"1","os":"Android 2.1","device":"Generic Smartphone"}
+{"a":"Android Froyo","name":"Android","major":"2","minor":"2","os_name":"Android","os_major":"2","os_minor":"2","os":"Android 2.2","device":"Generic Smartphone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Android Gingerbread Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Android Gingerbread"}
+{"a":"Mozilla/5.0 (Android Honeycomb)","name":"Android","major":"3","os_name":"Android","os_major":"3","os":"Android 3","device":"Generic Smartphone"}
+{"a":"MSIE 7.5452;ZaXBLWP7","name":"IE Large Screen","major":"7","minor":"5452","os_name":"Windows Phone","os":"Windows Phone","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Nextcloud Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Nextcloud"}
+{"a":"Mozilla/5.0 (mirall/029.83.2049)","name":"mirall","major":"029","minor":"83","patch":"2049","os_name":"Other","os":"Other","device":"Other"}
+{"a":"ownCloud-android/79.2605.5","name":"Owncloud","major":"79","minor":"2605","patch":"5","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; OC/009.34.68.8 (Skype for Business) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"OC/009.34.68.8 (Skype for Business"}
+{"a":"Mozilla/5.0 (ObigoInternetBrowser)","name":"Obigo","os_name":"Other","os":"Other","device":"Generic Feature Phone"}
+{"a":"Obigo-Browser","name":"Obigo","os_name":"Other","os":"Other","device":"Generic Feature Phone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Obigo797 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Obigo797"}
+{"a":"Mozilla/5.0 (MAXTHON 16.8)","name":"Maxthon","major":"16","minor":"8","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Shiira","name":"Shiira","major":"0","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; BrowseX (6065.89.460 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"BrowseX (6065.89.460"}
+{"a":"Mozilla/5.0 (NCSA_Mosaic/33.09)","name":"NCSA Mosaic","major":"33","minor":"09","os_name":"Other","os":"Other","device":"Other"}
+{"a":"POLARIS/12.6948","name":"Polaris","major":"12","minor":"6948","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Embider/07.8413 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Embider/07.8413"}
+{"a":"Mozilla/5.0 (BonEcho/3354.43387)","name":"Bon Echo","major":"3354","minor":"43387","patch":"","os_name":"Other","os":"Other","device":"Other"}
+{"a":"TopBuzz comZalex;NewsMaster/55Z39Z21","name":"TopBuzz","major":"55","minor":"39","patch":"21","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; TopBuzz comZmobilesrepublic/newsrepublic/672;155890870 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"TopBuzz comZmobilesrepublic/newsrepublic/672;155890870"}
+{"a":"Mozilla/5.0 (TopBuzz comatopbuzzZvideoen/2139 73/7)","name":"TopBuzz","major":"2139","minor":"73","patch":"7","os_name":"Other","os":"Other","device":"Other"}
+{"a":"iPadaGSA/538.2.611 Mobile","name":"Google","major":"538","minor":"2","patch":"611","os_name":"iOS","os":"iOS","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; iPadZVersion/8276.5.71aZ+Safari Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"iPadZVersion/8276.5.71aZ+Safari"}
+{"a":"Mozilla/5.0 (iPad;CPU; OS+5524_79; AppleNews/4906.1.5)","name":"Mobile Safari UI/WKWebView","major":"5524","minor":"79","os_name":"iOS","os":"iOS","device":"iPad"}
+{"a":"iPod9Version/2.6798.7","name":"Mobile Safari UI/WKWebView","major":"2","minor":"6798","patch":"7","os_name":"iOS","os":"iOS","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; iPod9Z Safari Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"iPod9Z Safari"}
+{"a":"Mozilla/5.0 (iPod)","name":"Mobile Safari UI/WKWebView","os_name":"iOS","os":"iOS","device":"Other"}
+{"a":"Watch8,2","name":"Apple Watch App","major":"8","minor":"2","os_name":"Other","os":"Other","device":"Apple Watch"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Outlook-iOS/4.3.prod.iphone (67.31.6) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"iPhone"}
+{"a":"Mozilla/5.0 (AvantGo 8/394)","name":"AvantGo","major":"8","minor":"394","os_name":"Other","os":"Other","device":"Generic Smartphone"}
+{"a":"OneBrowser/0495564","name":"ONE Browser","major":"04955","minor":"4","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Avant Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Avant"}
+{"a":"Mozilla/5.0 (QtCarBrowser)","name":"QtCarBrowser","major":"1","os_name":"Other","os":"Other","device":"Tesla Model S"}
+{"a":"iBrowser/Mini331;845","name":"iBrowser Mini","major":"331","minor":"845","os_name":"Other","os":"Other","device":"Generic Feature Phone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; iBrowser/3304;0 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"iBrowser/3304;0"}
+{"a":"Mozilla/5.0 (Nokia)","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"NokiaBrowser/1246.044/8340.304","name":"Nokia Services (WAP) Browser","os_name":"Other","os":"Other","device":"Nokia $1$2$3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; NokiaBrowser/52.98a2 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Nokia $1$2$3"}
+{"a":"Mozilla/5.0 (NokiaBrowser/02.40)","name":"Nokia Browser","major":"02","minor":"40","os_name":"Other","os":"Other","device":"Nokia $1$2$3"}
+{"a":"BrowserNG/19.97a184","name":"Nokia Browser","major":"19","minor":"97","patch":"184","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Series60/5.0 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Series60/5.0"}
+{"a":"Mozilla/5.0 (Series60/177.0)","name":"Nokia OSS Browser","major":"177","minor":"0","os_name":"Other","os":"Other","device":"Other"}
+{"a":"S40OviBrowser/033.6233.05.108","name":"Ovi Browser","major":"033","minor":"6233","patch":"05","build":"108","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; NokiaN2 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Nokia$2$3"}
+{"a":"Mozilla/5.0 (PlayBook;RIM Tablet OS 5357.0.109)","name":"BlackBerry WebKit","major":"5357","minor":"0","patch":"109","os_name":"BlackBerry Tablet OS","os_major":"5357","os_minor":"0","os":"BlackBerry Tablet OS 5357.0.109","device":"BlackBerry Playbook"}
+{"a":"BB109Version/8.1.2","name":"BlackBerry WebKit","major":"8","minor":"1","patch":"2","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; BlackBerry839 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"BlackBerry 839"}
+{"a":"Mozilla/5.0 (OmniWeb/v7086.4879)","name":"OmniWeb","major":"7086","minor":"4879","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Blazer/4937.98","name":"Palm Blazer","major":"4937","minor":"98","os_name":"Other","os":"Other","device":"Generic Smartphone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Pre/28.168 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Palm Pre"}
+{"a":"Mozilla/5.0 (ELinks/7.4657)","name":"ELinks","major":"7","minor":"4657","os_name":"Other","os":"Other","device":"Other"}
+{"a":"ELinks (78.5","name":"ELinks","major":"78","minor":"5","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Links (71.63 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Links (71.63"}
+{"a":"Mozilla/5.0 (QtWeb Internet Browser/3161.4)","name":"QtWeb","major":"3161","minor":"4","os_name":"Other","os":"Other","device":"Other"}
+{"a":"PhantomJS/3815.7.7979","name":"PhantomJS","major":"3815","minor":"7","patch":"7979","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; AppleWebKit/9927.6+   Safari Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"AppleWebKit/9927.6+   Safari"}
+{"a":"Mozilla/5.0 (Version/174.2289Safari/)","name":"Safari","major":"174","minor":"2289","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Safari/17","name":"Safari","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; OLPC/Update282.0162 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"OLPC/Update282.0162"}
+{"a":"Mozilla/5.0 (OLPC/Update.0555)","name":"OLPC","major":"0","minor":"0555","os_name":"Other","os":"Other","device":"Other"}
+{"a":"SEMC-Browser/384.98","name":"SEMC-Browser","major":"384","minor":"98","os_name":"Other","os":"Other","device":"Generic Feature Phone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Teleca Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Teleca"}
+{"a":"Mozilla/5.0 (Phantom/V8.94)","name":"Phantom Browser","major":"8","minor":"94","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Trident/7.0","name":"IE","major":"11","minor":"0","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Trident/6.0 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Trident/6.0"}
+{"a":"Mozilla/5.0 (Trident/5.0)","name":"IE","major":"9","minor":"0","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Trident/4.0","name":"IE","major":"8","minor":"0","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Espial/4754.30 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Espial/4754.30"}
+{"a":"Mozilla/5.0 (AppleWebKit/32.592.04)","name":"Apple Mail","major":"32","minor":"592","patch":"04","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Firefox/801.1631.4","name":"Firefox","major":"801","minor":"1631","patch":"4","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Firefox/695.390pre Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Firefox/695.390pre"}
+{"a":"Mozilla/5.0 (IE 24.51)","name":"IE","major":"24","minor":"51","os_name":"Other","os":"Other","device":"Other"}
+{"a":"python-requests/4.3887","name":"Python Requests","major":"4","minor":"3887","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; PycURL/34 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"PycURL/34"}
+{"a":"Mozilla/5.0 (Python/3.45 aiohttp/660.5.5085)","name":"Python aiohttp","major":"660","minor":"5","patch":"5085","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Java 8.514.7_-","name":"Java","major":"514","minor":"7","patch":"","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Cyberduck/5298.4.5.930 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Cyberduck/5298.4.5.930"}
+{"a":"Mozilla/5.0 (S3 Browser 43-929-2   http://s3browser.com)","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"S3Gof3r","name":"S3Gof3r","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ibm-cos-sdk-java/133.368 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"ibm-cos-sdk-java/133.368"}
+{"a":"Mozilla/5.0 (rusoto/4753.28.62)","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"rclone/v891.1174","name":"rclone","major":"891","minor":"1174","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Roku/DVP-87.6573 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Roku/DVP-87.6573"}
+{"a":"Mozilla/5.0 (Kurio/39.29.00)","name":"Kurio App","major":"39","minor":"29","patch":"00","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Box/721.4.3","name":"Box","major":"721","minor":"4","patch":"3","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ViaFree-ID/18.8.0642 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"ViaFree-ID/18.8.0642"}
+{"a":"Mozilla/5.0 (HbbTV/52.0.935 ( ;LGE ;NetCast 4Z0)","name":"HbbTV","major":"52","minor":"0","patch":"935","os_name":"LG","os_major":"2013","os":"LG 2013","device":"HbbTV"}
+{"a":"HbbTV/5145.4242.6850 ( ;LGE ;NetCast 3/0","name":"HbbTV","major":"5145","minor":"4242","patch":"6850","os_name":"LG","os_major":"2012","os":"LG 2012","device":"HbbTV"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; HbbTV/1Z1Z1 (;;;;;) Maple_2011 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Samsung","os_major":"2011","os":"Samsung 2011","device":"HbbTV/1Z1Z1 (;;;;;"}
+{"a":"Mozilla/5.0 (HbbTV/9.2.570 (;Samsung;SmartTV2289;ZFXPDEUC)","name":"HbbTV","major":"9","minor":"2","patch":"570","os_name":"Samsung","os_major":"2289","os_minor":"UE40F7000","os":"Samsung 2289.UE40F7000","device":"HbbTV"}
+{"a":"HbbTV/35.44.1 (;Samsung;SmartTV9815;a9MST12DEUC","name":"HbbTV","major":"35","minor":"44","patch":"1","os_name":"Samsung","os_major":"9815","os_minor":"UE32F4500","os":"Samsung 9815.UE32F4500","device":"HbbTV"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; HbbTV/1.1.1 (; Philips;9a/NETTV/4 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"HbbTV","major":"1","minor":"1","patch":"1","os_name":"Philips","os_major":"2013","os":"Philips 2013","device":"HbbTV"}
+{"a":"Mozilla/5.0 (HbbTV/1.1.1 (; Philips; NETTV/3)","name":"HbbTV","major":"1","minor":"1","patch":"1","os_name":"Philips","os_major":"2012","os":"Philips 2012","device":"HbbTV"}
+{"a":"HbbTV/1.1.1 (; Philips;aNETTV/2","name":"HbbTV","major":"1","minor":"1","patch":"1","os_name":"Philips","os_major":"2011","os":"Philips 2011","device":"HbbTV"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; HbbTV/799.142.02;Z;firetv-firefox-plugin 763/25;423 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"FireHbbTV","os_major":"763","os_minor":"25","os":"FireHbbTV 763.25.423","device":"HbbTV"}
+{"a":"Mozilla/5.0 (HbbTV/6.025.80 (/; ZSKU;2018a9))","name":"HbbTV","major":"6","minor":"025","patch":"80","os_name":"ZSKU","os_major":"2018","os":"ZSKU 2018","device":"HbbTV"}
+{"a":"AspiegelBot","name":"AspiegelBot","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Windows Phone OS 193.5146 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Windows Phone","os_major":"193","os_minor":"5146","os":"Windows Phone 193.5146","device":"Windows Phone OS 193.5146"}
+{"a":"Mozilla/5.0 (CPU+iPhone + 4076.8Outlook-iOS-Android)","name":"Mobile Safari UI/WKWebView","os_name":"iOS","os_major":"4076","os_minor":"8","os":"iOS 4076.8","device":"iPhone"}
+{"a":"ArcGISAndroid-8146.233a/547.2170.347","name":"ArcGIS Runtime SDK for Android","major":"8146","minor":"233","os_name":"Android","os_major":"547","os_minor":"2170","os":"Android 547.2170.347","device":"Generic Smartphone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ArcGISRuntime-Android/56.492 (Android 6559; Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"ArcGIS Runtime SDK for Android","major":"56","minor":"492","os_name":"Android","os_major":"6559","os":"Android 6559","device":"ArcGISRuntime-Android/56.492 (Android 6559;"}
+{"a":"Mozilla/5.0 (Android-94.32)","name":"Other","os_name":"Android","os_major":"94","os_minor":"32","os":"Android 94.32","device":"Generic Smartphone"}
+{"a":"Android Donut","name":"Android","major":"1","minor":"2","os_name":"Android","os_major":"1","os_minor":"2","os":"Android 1.2","device":"Generic Smartphone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Android Eclair Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Android Eclair"}
+{"a":"Mozilla/5.0 (Android Froyo)","name":"Android","major":"2","minor":"2","os_name":"Android","os_major":"2","os_minor":"2","os":"Android 2.2","device":"Generic Smartphone"}
+{"a":"Android Gingerbread","name":"Android","major":"2","minor":"3","os_name":"Android","os_major":"2","os_minor":"3","os":"Android 2.3","device":"Generic Smartphone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Android Honeycomb Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Android Honeycomb"}
+{"a":"Mozilla/5.0 (Android 5561;)","name":"Android","major":"5561","os_name":"Android","os_major":"5561","os":"Android 5561","device":"Generic Smartphone"}
+{"a":"UCWEB; Adr 56.7.6;","name":"Other","os_name":"Android","os_major":"56","os_minor":"7","os":"Android 56.7.6","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; UCWEB9/; iPad OS 6451_321_4; Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"UCWEB9/; iPad OS 6451_321_4;"}
+{"a":"Mozilla/5.0 (UCWEB9Z/; wds 1.1;)","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"JUCZ;U;85.08","name":"Other","os_name":"Android","os_major":"85","os_minor":"08","os":"Android 85.08","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; android mobile/09.3912 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"android mobile/09.3912"}
+{"a":"Mozilla/5.0 (Silk-Accelerated=eakj)","name":"Other","os_name":"Android","os":"Android","device":"Spider"}
+{"a":"arm64 995.073.9aZChrome/CitrixChromeApp","name":"Other","os_name":"Chrome OS","os_major":"995","os_minor":"073","os":"Chrome OS 995.073.9","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; XBLWP7 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"XBLWP7"}
+{"a":"Mozilla/5.0 (WindowsMobile)","name":"Other","os_name":"Windows Mobile","os":"Windows Mobile","device":"Other"}
+{"a":"Windows 10","name":"Other","os_name":"Windows","os_major":"10","os":"Windows 10","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Windows NT 5.2 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Windows NT 5.2"}
+{"a":"Mozilla/5.0 (Win32NT/6.1)","name":"Other","os_name":"Windows","os_major":"7","os":"Windows 7","device":"Other"}
+{"a":"Win32NT/6.0","name":"Other","os_name":"Windows","os_major":"Vista","os":"Windows Vista","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Win 9x 4.90 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Win 9x 4.90"}
+{"a":"Mozilla/5.0 (Windows NT 6.2; ARM;)","name":"Other","os_name":"Windows","os_major":"RT","os":"Windows RT","device":"Other"}
+{"a":"Windows NT 6.2","name":"Other","os_name":"Windows","os_major":"8","os":"Windows 8","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Windows NT 6.3; ARM; Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Windows NT 6.3; ARM;"}
+{"a":"Mozilla/5.0 (Windows NT 6.3)","name":"Other","os_name":"Windows","os_major":"8","os_minor":"1","os":"Windows 8.1","device":"Other"}
+{"a":"Windows NT 6.4","name":"Other","os_name":"Windows","os_major":"10","os":"Windows 10","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Windows NT 10.0 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Windows NT 10.0"}
+{"a":"Mozilla/5.0 (Windows NT 5.0)","name":"Other","os_name":"Windows","os_major":"2000","os":"Windows 2000","device":"Other"}
+{"a":"WinNT4;0","name":"Other","os_name":"Windows","os_major":"NT 4.0","os":"Windows NT 4.0","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; WindowsCE Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"WindowsCE"}
+{"a":"Mozilla/5.0 (WinME)","name":"Other","os_name":"Windows","os_major":"$1","os":"Windows $1","device":"Other"}
+{"a":"Win16","name":"Other","os_name":"Windows","os_major":"3.1","os":"Windows 3.1","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Win32 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Win32"}
+{"a":"Mozilla/5.0 (Box/aWindows/2187;)","name":"Other","os_name":"Windows","os":"Windows","device":"Other"}
+{"a":"Tizen/0077.33","name":"Other","os_name":"Tizen","os_major":"0077","os_minor":"33","os":"Tizen 0077.33","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; MacOS+X Mach-O Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"MacOS+X Mach-O"}
+{"a":"Mozilla/5.0 (c1c9 Mac OS X    c078    93329377 14759a/)","name":"Other","os_name":"Mac OS X","os_major":"$1","os_minor":"$2","os":"Mac OS X $1.$2.$3","device":"Mac"}
+{"a":" Darwin/9a9847/9;(Power Macintosh)","name":"Other","os_name":"Mac OS X","os_major":"10","os_minor":"5","os":"Mac OS X 10.5.9847","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us;  Darwin/10932;(x64) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Darwin/10932;(x64"}
+{"a":"Mozilla/5.0 ( Darwin/1190986Z9(i386))","name":"Other","os_name":"Mac OS X","os_major":"10","os_minor":"7","os":"Mac OS X 10.7.0986","device":"Other"}
+{"a":" Darwin/12 875Za(i386)","name":"Other","os_name":"Mac OS X","os_major":"10","os_minor":"8","os":"Mac OS X 10.8.875","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us;  Darwin/13Z2Z(i386) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Darwin/13Z2Z(i386"}
+{"a":"Mozilla/5.0 (Mac_PowerPC)","name":"Other","os_name":"Mac OS","os":"Mac OS","device":"Other"}
+{"a":"Intel Mac OS X","name":"Other","os_name":"Mac OS X","os":"Mac OS X","device":"Mac"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Boxa;;Darwin/10.10 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Boxa;;Darwin/10.10"}
+{"a":"Mozilla/5.0 (Apple TV)","name":"Other","os_name":"ATV OS X","os":"ATV OS X","device":"AppleTV"}
+{"a":"CPU OS++569_71_4802","name":"Other","os_name":"iOS","os_major":"569","os_minor":"71","os":"iOS 569.71.4802","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; iPhone; Opera Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"iPhone"}
+{"a":"Mozilla/5.0 (iPhoneZ9Mac OS X/Version/13.5)","name":"Mobile Safari UI/WKWebView","major":"13","minor":"5","os_name":"iOS","os_major":"13","os_minor":"5","os":"iOS 13.5","device":"iPhone"}
+{"a":"CFNetwork/548.0.3a  Darwin/11.0.0","name":"CFNetwork","major":"548","minor":"0","patch":"3","os_name":"iOS","os_major":"5","os":"iOS 5","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; CFNetwork/548.0.4;9 Darwin/11.0.0 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","major":"548","minor":"0","patch":"4","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (CFNetwork/548.1.4)","name":"CFNetwork","major":"548","minor":"1","patch":"4","os_name":"iOS","os_major":"5","os_minor":"1","os":"iOS 5.1","device":"Other"}
+{"a":"CFNetwork/485.13.9","name":"CFNetwork","major":"485","minor":"13","patch":"9","os_name":"iOS","os_major":"4","os_minor":"3","os":"iOS 4.3","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; CFNetwork/609.1.4 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","major":"609","minor":"1","patch":"4","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"CFNetwork/609.1.4"}
+{"a":"Mozilla/5.0 (CFNetwork/609)","name":"CFNetwork","os_name":"iOS","os_major":"6","os_minor":"0","os":"iOS 6.0","device":"Other"}
+{"a":"CFNetwork/672.1.13","name":"CFNetwork","major":"672","minor":"1","patch":"13","os_name":"iOS","os_major":"7","os_minor":"1","os":"iOS 7.1","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; CFNetwork/672.1.14 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","major":"672","minor":"1","patch":"14","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"CFNetwork/672.1.14"}
+{"a":"Mozilla/5.0 (CFNetwork/672.1.15)","name":"CFNetwork","major":"672","minor":"1","patch":"15","os_name":"iOS","os_major":"7","os_minor":"1","os":"iOS 7.1.2","device":"Other"}
+{"a":"CFNetwork/672.0.8","name":"CFNetwork","major":"672","minor":"0","patch":"8","os_name":"iOS","os_major":"7","os_minor":"0","os":"iOS 7.0","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; CFNetwork/709.1 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","major":"709","minor":"1","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"CFNetwork/709.1"}
+{"a":"Mozilla/5.0 (CFNetwork/711.5)","name":"CFNetwork","major":"711","minor":"5","os_name":"iOS","os_major":"8","os_minor":"5","os":"iOS 8.5","device":"Other"}
+{"a":"CFNetwork/720.4","name":"CFNetwork","major":"720","minor":"4","os_name":"Mac OS X","os_major":"10","os_minor":"10","os":"Mac OS X 10.10.4","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; CFNetwork/760.2 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","major":"760","minor":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"CFNetwork/760.2"}
+{"a":"Mozilla/5.0 (CFNetwork/79 ; Darwin/15.4.01)","name":"CFNetwork","os_name":"iOS","os_major":"9","os_minor":"3","os":"iOS 9.3.1","device":"iOS-Device"}
+{"a":"CFNetwork/7 Z Darwin/15.5.9","name":"CFNetwork","os_name":"iOS","os_major":"9","os_minor":"3","os":"iOS 9.3.2","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; CFNetwork/7 9/ Darwin/15.6.41 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (CFNetwork/758.0)","name":"CFNetwork","major":"758","minor":"0","os_name":"iOS","os_major":"9","os_minor":"0","os":"iOS 9.0","device":"Other"}
+{"a":"CFNetwork/808.3 Darwin/16.3.1553","name":"CFNetwork","major":"808","minor":"3","os_name":"iOS","os_major":"10","os_minor":"2","os":"iOS 10.2.1","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; CFNetwork/808.7 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","major":"808","minor":"7","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"CFNetwork/808.7"}
+{"a":"Mozilla/5.0 (CFNetwork/;/9 Darwin/17.0057;9(x64))","name":"CFNetwork","os_name":"Mac OS X","os_major":"10","os_minor":"13","os":"Mac OS X 10.13","device":"iOS-Device"}
+{"a":"CFNetwork/;; Darwin/16.99a99(x64)","name":"CFNetwork","os_name":"Mac OS X","os_major":"10","os_minor":"12","os":"Mac OS X 10.12","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; CFNetwork/8/ Darwin/15.476(x64) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (CFNetwork/    Darwin/9.7)","name":"CFNetwork","os_name":"iOS","os_major":"1","os":"iOS 1","device":"iOS-Device"}
+{"a":"CFNetwork/9 Darwin/10.4562","name":"CFNetwork","os_name":"iOS","os_major":"4","os":"iOS 4","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; CFNetwork//a Darwin/11.434 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (CFNetwork/ZZ Darwin/13.154)","name":"CFNetwork","os_name":"iOS","os_major":"6","os":"iOS 6","device":"iOS-Device"}
+{"a":"CFNetwork/6Z/ Darwin/14.9","name":"CFNetwork","os_name":"iOS","os_major":"7","os":"iOS 7","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; CFNetwork/7;/ Darwin/14.8110 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (CFNetwork/7;a/ Darwin/15.4290)","name":"CFNetwork","os_name":"iOS","os_major":"9","os_minor":"0","os":"iOS 9.0","device":"iOS-Device"}
+{"a":"CFNetwork/8 Darwin/16.5.15","name":"CFNetwork","os_name":"iOS","os_major":"10","os_minor":"3","os":"iOS 10.3","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; CFNetwork/8 Darwin/16.6.3830 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (CFNetwork/8 Darwin/16.7.8051)","name":"CFNetwork","os_name":"iOS","os_major":"10","os_minor":"3","os":"iOS 10.3.3","device":"iOS-Device"}
+{"a":"CFNetwork/8 Darwin/16.3","name":"CFNetwork","os_name":"iOS","os_major":"10","os":"iOS 10","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; CFNetwork/89Z Darwin/17.0.685 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (CFNetwork/8/ 9 Darwin/17.2.1)","name":"CFNetwork","os_name":"iOS","os_major":"11","os_minor":"1","os":"iOS 11.1","device":"iOS-Device"}
+{"a":"CFNetwork/8/// Darwin/17.3.35","name":"CFNetwork","os_name":"iOS","os_major":"11","os_minor":"2","os":"iOS 11.2","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; CFNetwork/8a Darwin/17.4.64 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (CFNetwork/8 Darwin/17.5.199)","name":"CFNetwork","os_name":"iOS","os_major":"11","os_minor":"3","os":"iOS 11.3","device":"iOS-Device"}
+{"a":"CFNetwork/9ZZZ Darwin/17.6.081","name":"CFNetwork","os_name":"iOS","os_major":"11","os_minor":"4","os":"iOS 11.4","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; CFNetwork/9   Darwin/17.7.7 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (CFNetwork/8 Darwin/17.978)","name":"CFNetwork","os_name":"iOS","os_major":"11","os":"iOS 11","device":"iOS-Device"}
+{"a":"CFNetwork/9 ; Darwin/18.0.12","name":"CFNetwork","os_name":"iOS","os_major":"12","os_minor":"0","os":"iOS 12.0","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; CFNetwork/9 9  Darwin/18.9 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (CFNetwork/ Darwin/)","name":"CFNetwork","os_name":"iOS","os":"iOS","device":"Other"}
+{"a":"iOS; 32_4","name":"Other","os_name":"iOS","os_major":"32","os_minor":"4","os":"iOS 32.4","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; (iOS; Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"(iOS;"}
+{"a":"Mozilla/5.0 (watchOS/8226.4873.5)","name":"Other","os_name":"WatchOS","os_major":"8226","os_minor":"4873","os":"WatchOS 8226.4873.5","device":"Other"}
+{"a":"Outlook-iOS/75.5917.prod.iphone","name":"Other","os_name":"iOS","os_major":"75","os_minor":"59","os":"iOS 75.59","device":"iPhone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; iPad Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"iPad"}
+{"a":"Mozilla/5.0 (tvOS 98.5736)","name":"Other","os_name":"tvOS","os_major":"98","os_minor":"5736","os":"tvOS 98.5736","device":"Other"}
+{"a":"CrOS vwk 0586.7.2130","name":"Other","os_name":"Chrome OS","os_major":"0586","os_minor":"7","os":"Chrome OS 0586.7.2130","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Debian Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Debian"}
+{"a":"Mozilla/5.0 (Linux Mint)","name":"Other","os_name":"Linux Mint","os":"Linux Mint","device":"Other"}
+{"a":"Mandriva Linux/","name":"Other","os_name":"Mandriva","os":"Mandriva","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Symbianos 3860.19 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Symbianos 3860.19"}
+{"a":"Mozilla/5.0 (Symbian/3 /ZNokiaBrowser/7.3)","name":"Nokia Browser","major":"7","minor":"3","os_name":"Symbian^3 Anna","os":"Symbian^3 Anna","device":"Nokia $1$2$3"}
+{"a":"Symbian/3a9NokiaBrowser/7.4","name":"Nokia Browser","major":"7","minor":"4","os_name":"Symbian^3 Belle","os":"Symbian^3 Belle","device":"Nokia $1$2$3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Symbian/3 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Symbian/3"}
+{"a":"Mozilla/5.0 (SymbOS)","name":"Other","os_name":"Symbian OS","os":"Symbian OS","device":"Other"}
+{"a":"MeeGo","name":"Other","os_name":"MeeGo","os":"MeeGo","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Symbian os Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Symbian os"}
+{"a":"Mozilla/5.0 (Series40;)","name":"Other","os_name":"Nokia Series 40","os":"Nokia Series 40","device":"Other"}
+{"a":"Series30Plus;","name":"Other","os_name":"Nokia Series 30 Plus","os":"Nokia Series 30 Plus","device":"Generic Feature Phone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; BB10;/9Z9Version/2742.0.0802 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"BB10;/9Z9Version/2742.0.0802"}
+{"a":"Mozilla/5.0 (Blackberry5mu/9.372.75.79)","name":"BlackBerry","major":"5","os_name":"BlackBerry OS","os_major":"9","os_minor":"372","os":"BlackBerry OS 9.372.75.79","device":"BlackBerry 5"}
+{"a":"BlackBerryZZ;9Version/6660.71.570","name":"BlackBerry WebKit","major":"6660","minor":"71","patch":"570","os_name":"BlackBerry OS","os_major":"6660","os_minor":"71","os":"BlackBerry OS 6660.71.570","device":"Generic Feature Phone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; RIM Tablet OS 8.2.6559 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"RIM Tablet OS 8.2.6559"}
+{"a":"Mozilla/5.0 (PlayBook)","name":"Other","os_name":"BlackBerry Tablet OS","os":"BlackBerry Tablet OS","device":"Other"}
+{"a":"BlackBerry","name":"Other","os_name":"BlackBerry OS","os":"BlackBerry OS","device":"Generic Feature Phone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; KAIOS/87.22 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"KAIOS/87.22"}
+{"a":"Mozilla/5.0 ((Tablet;9Gecko/18Z0 Firefox/4.358)","name":"Firefox Mobile","major":"4","minor":"358","os_name":"Firefox OS","os_major":"1","os_minor":"0","os":"Firefox OS 1.0.1","device":"Other"}
+{"a":"(Tablet;a9 Gecko/18Z1 Firefox/3979.3","name":"Firefox Mobile","major":"3979","minor":"3","os_name":"Firefox OS","os_major":"1","os_minor":"1","os":"Firefox OS 1.1","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; (Mobile;a ;;Gecko/26 0 Firefox/1.4 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Firefox Mobile","major":"1","minor":"4","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"(Mobile;a ;;Gecko/26 0 Firefox/1.4"}
+{"a":"Mozilla/5.0 ((Tablet;Z;9Gecko/28a0 Firefox/0674.14)","name":"Firefox Mobile","major":"0674","minor":"14","os_name":"Firefox OS","os_major":"1","os_minor":"3","os":"Firefox OS 1.3","device":"Other"}
+{"a":"(Tablet; Za Gecko/30a0 Firefox/254.312","name":"Firefox Mobile","major":"254","minor":"312","os_name":"Firefox OS","os_major":"1","os_minor":"4","os":"Firefox OS 1.4","device":"Generic Tablet"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; (Mobile;/Gecko/32Z0 Firefox/71.7321 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Firefox Mobile","major":"71","minor":"7321","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"(Mobile;/Gecko/32Z0 Firefox/71.7321"}
+{"a":"Mozilla/5.0 ((Mobile;;Gecko/34a0 Firefox/54.88)","name":"Firefox Mobile","major":"54","minor":"88","os_name":"Firefox OS","os_major":"2","os_minor":"1","os":"Firefox OS 2.1","device":"Other"}
+{"a":"(Tablet; 99;Firefox/086.2","name":"Firefox Mobile","major":"086","minor":"2","os_name":"Firefox OS","os":"Firefox OS","device":"Generic Tablet"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; BREW 8.3864.825 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"BREW 8.3864.825"}
+{"a":"Mozilla/5.0 (BREW;)","name":"Other","os_name":"BREW","os":"BREW","device":"Generic Smartphone"}
+{"a":"Brew MP/50.86.873","name":"Other","os_name":"Brew MP","os_major":"50","os_minor":"86","os":"Brew MP 50.86.873","device":"Generic Smartphone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; BMP; Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"BMP;"}
+{"a":"Mozilla/5.0 (GoogleTV/98fu)","name":"Other","os_name":"GoogleTV","os":"GoogleTV","device":"GoogleTV"}
+{"a":"WebTV/93/1","name":"Other","os_name":"WebTV","os_major":"93","os_minor":"1","os":"WebTV 93.1","device":"WebTV"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; CrKey/3756.623.172 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"CrKey/3756.623.172"}
+{"a":"Mozilla/5.0 (hpwOS/3.3092)","name":"webOS Browser","major":"3","minor":"3092","os_name":"webOS","os_major":"3","os_minor":"3092","os":"webOS 3.3092","device":"Other"}
+{"a":"VRE;","name":"Other","os_name":"VRE","os":"VRE","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Bada/4.143.90.102 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Bada/4.143.90.102"}
+{"a":"Mozilla/5.0 (Linux/07.5139.669Z9/gentoo)","name":"Other","os_name":"Gentoo","os_major":"07","os_minor":"5139","os":"Gentoo 07.5139.669","device":"Other"}
+{"a":"(Bada;","name":"Other","os_name":"Bada","os":"Bada","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Maemo Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Maemo"}
+{"a":"Mozilla/5.0 (Kubuntu)","name":"Other","os_name":"Kubuntu","os":"Kubuntu","device":"Other"}
+{"a":"Linux","name":"Other","os_name":"Linux","os":"Linux","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; SunOS Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"SunOS"}
+{"a":"Mozilla/5.0 ((linux-gnu))","name":"Other","os_name":"Linux","os":"Linux","device":"Other"}
+{"a":"(x64-redhat-linux-gnu)","name":"Other","os_name":"Red Hat","os":"Red Hat","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; (freebsd47.5) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"(freebsd47.5"}
+{"a":"Mozilla/5.0 (linux)","name":"Other","os_name":"Linux","os":"Linux","device":"Other"}
+{"a":"Roku/DVP-204.15","name":"Roku","major":"204","minor":"15","os_name":"Roku","os_major":"204","os_minor":"15","os":"Roku 204.15","device":"Roku"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; AdsBot-Google-MobileiPhone Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"AdsBot-Google","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Spider"}
+{"a":"Mozilla/5.0 (SamsungBot-Mobile)","name":"SamsungBot","os_name":"Other","os":"Other","device":"Spider"}
+{"a":" PTST/15.4885","name":"WebPageTest.org bot","major":"15","minor":"4885","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; X11; Datanyze; Linux Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Datanyze","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Spider"}
+{"a":"Mozilla/5.0 (Mozilla/ZMobileaAspiegelBot)","name":"ZMobileaAspiegelBot","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"MozillaAspiegelBot","name":"MozillaAspiegelBot","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; SmartWatch(33  ;3BBa ; Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"33   $2"}
+{"a":"Mozilla/5.0 (Android Applicationa;aa - Sony Ericsson a9/ 46Z - )","name":"Other","os_name":"Android","os":"Android","device":"Sony $2"}
+{"a":"Android Application3; - TCT ALCATEL-a 5Za2 - ","name":"Other","os_name":"Android","os":"Android","device":"ALCATEL $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Android ApplicationBa - B 99 _899 -  Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"B $2"}
+{"a":"Mozilla/5.0 (;  LC3391MNT Build)","name":"Other","os_name":"Other","os":"Other","device":"3Q LC3391MNT"}
+{"a":";3Q_2,Dl) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"3Q 2,Dl"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Android 4;   A101 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"A101"}
+{"a":"Mozilla/5.0 (;Acer Iconia Tab U) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"U"}
+{"a":";Liquid\"kY Build","name":"Other","os_name":"Other","os":"Other","device":"Liquid\"kY"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;  ACER W:\" Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"ACER $2"}
+{"a":"Mozilla/5.0 (;   Advent Vegaa Build)","name":"Other","os_name":"Other","os":"Other","device":"Advent $2"}
+{"a":"; novozu) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;   AIRIS rH,  Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"rH,  Build "}
+{"a":"Mozilla/5.0 (;  OnePADu!. Build)","name":"Other","os_name":"Other","os":"Other","device":"OnePADu!."}
+{"a":";Airpad 9O Build","name":"Other","os_name":"Other","os":"Other","device":"Airpad 9O"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;one touch T10 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Alcatel One Touch $2"}
+{"a":"Mozilla/5.0 (; ot-H^rN) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Alcatel One Touch H^rN"}
+{"a":";  TCL_2>) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"TCL $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ; Optimus_Madrid) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Alcatel Optimus_Madrid"}
+{"a":"Mozilla/5.0 (;  BASE_Lutea_3 Build)","name":"Other","os_name":"Other","os":"Other","device":"Alcatel One Touch 998"}
+{"a":"; BASE_Varia) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Alcatel One Touch 918D"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;   FINE24) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"FINE24"}
+{"a":"Mozilla/5.0 (; Allview_Speed/a) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Allview_$2"}
+{"a":";AX1_Shine Build","name":"Other","os_name":"Other","os":"Other","device":"$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;   Allview) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Allview$2"}
+{"a":"Mozilla/5.0 (;A13-MID) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"A13-MID"}
+{"a":";Allwinner[ Build","name":"Other","os_name":"Other","os":"Other","device":"Allwinner $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;   A717) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"A717"}
+{"a":"Mozilla/5.0 (;  AMOI bD%) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Amoi bD%"}
+{"a":"Amoi_< Linux","name":"Other","os_name":"Linux","os":"Linux","device":"Amoi <"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ; MW07g!qx) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"MW07g!qx"}
+{"a":"Mozilla/5.0 (; M19G Build)","name":"Other","os_name":"Other","os":"Other","device":"Aoson M19G"}
+{"a":";  Aoson uj) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Aoson uj"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ; apanda nF) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Apanda nF"}
+{"a":"Mozilla/5.0 (;  ArchosGAMEPAD) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Archos GAMEPAD"}
+{"a":"ARCHOS; GOGI; aB--;","name":"Other","os_name":"Other","os":"Other","device":"Archos aB--"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Archos_ Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Archos "}
+{"a":"Mozilla/5.0 (;   AN9FJ) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Archos AN9FJ"}
+{"a":";   80G9 Build","name":"Other","os_name":"Other","os":"Other","device":"Archos 80G9"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;   PAD-FMDS) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"PAD-FMDS"}
+{"a":"Mozilla/5.0 (;  BioniQ |:*_ Build)","name":"Other","os_name":"Other","os":"Other","device":"BioniQ $2"}
+{"a":"; AN5#GI) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Arnova AN5#GI"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;   ARNOVAIJ) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Arnova IJ"}
+{"a":"Mozilla/5.0 (;  ASSISTANT AP80104) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Assistant AP-$2"}
+{"a":";Nexus 10) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Asus Nexus 10"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;ASUS _ s Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Asus s"}
+{"a":"Mozilla/5.0 (; Garmin-Asus VlG) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Garmin-Asus VlG"}
+{"a":"; Garminfone) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Garmin Garminfone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ; @TAB- Q+ Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"@TAB- Q+"}
+{"a":"Mozilla/5.0 (;T-07P5) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"T-07P5"}
+{"a":"; Axioo-&h) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Axioo &h$2 $3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ; V800#) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"V800#) AppleWebKit"}
+{"a":"Mozilla/5.0 (; IBAK-h) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"IBAK-h"}
+{"a":";   HY6501) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Bedove HY6501"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;JC-^Tl) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Benss JC-^Tl) AppleWebKit"}
+{"a":"Mozilla/5.0 (;   BB _') AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"BB $2"}
+{"a":";   BlackBird I8aZ) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"BlackBird $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;   BlackBird ) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"BlackBird $2"}
+{"a":"Mozilla/5.0 (; EndeavourUJ Build)","name":"Other","os_name":"Other","os":"Other","device":"Blaupunkt EndeavourUJ"}
+{"a":";  Blu-) Build","name":"Other","os_name":"Other","os":"Other","device":"Blu-$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;  Blu) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Blu"}
+{"a":"Mozilla/5.0 (;   TOUCH5F Build)","name":"Other","os_name":"Other","os":"Other","device":"TOUCH5F"}
+{"a":"; AX52405 Build","name":"Other","os_name":"Other","os":"Other","device":"AX52405"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ; bq fS;) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"bq $2"}
+{"a":"Mozilla/5.0 (;Maxwell ~) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Maxwell ~"}
+{"a":";   B-Tab1>% Build","name":"Other","os_name":"Other","os":"Other","device":"B-Tab1>%"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;   Broncho $) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Broncho $2"}
+{"a":"Mozilla/5.0 (; CAPTIVA c<= Build)","name":"Other","os_name":"Other","os":"Other","device":"Captiva c<="}
+{"a":";IS11CA Build","name":"Other","os_name":"Other","os":"Other","device":"IS11CA"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;   Cat i6 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Cat i6"}
+{"a":"Mozilla/5.0 (;   CatNovaZ;;) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Cat NovaZ;;"}
+{"a":";   INM8002KP) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"INM8002KP"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;  celkon 1:t, Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"1:t, Build "}
+{"a":"Mozilla/5.0 (Build/celkoncelkonCelkon(o)","name":"Other","os_name":"Other","os":"Other","device":"(o"}
+{"a":";CT6722 Build","name":"Other","os_name":"Other","os":"Other","device":"CT$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;A105 ; Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"A105"}
+{"a":"Mozilla/5.0 (;   TPC59839) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"TPC59839"}
+{"a":";   Cloudfone_ExciteB#2tL Build","name":"Other","os_name":"Other","os":"Other","device":"Cloudfone $2 $3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;   Excite 151  Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Cloudfone Excite $2"}
+{"a":"Mozilla/5.0 (; CloudPad U) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"CloudPad $2"}
+{"a":"; ClangaJnw Build","name":"Other","os_name":"Other","os":"Other","device":"ClangaJnw"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;MID9078  Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"CobyKyros MID9078$2"}
+{"a":"Mozilla/5.0 (;Z'Coolpad_F) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Z'$2"}
+{"a":"; A5300) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"$1$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;  CUBOT |) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"|"}
+{"a":"Mozilla/5.0 (; BOBBY Build)","name":"Other","os_name":"Other","os":"Other","device":"BOBBY"}
+{"a":";Dslide @) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Dslide @"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;  XCD35) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Dell XCD$2"}
+{"a":"Mozilla/5.0 (; 001DL) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Dell 001DL"}
+{"a":"; Dell Streak) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Dell Streak"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;101DL Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Dell 101DL"}
+{"a":"Mozilla/5.0 (; streak 7 Build)","name":"Other","os_name":"Other","os":"Other","device":"Dell streak 7"}
+{"a":"; Mini-3iX) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Dell Mini-3iX"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;DELL Mini;; ) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Dell Mini;; "}
+{"a":"Mozilla/5.0 (;Dell_j Build)","name":"Other","os_name":"Other","os":"Other","device":"Dell j"}
+{"a":";   Dell tcR) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Dell tcR"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;   TAC-46)1 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"TAC-46)1 Build"}
+{"a":"Mozilla/5.0 (; IP1082 Build)","name":"Other","os_name":"Other","os":"Other","device":"IP1082"}
+{"a":"; AirTab-`r Build","name":"Other","os_name":"Other","os":"Other","device":"AirTab $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;F-2Q Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"F-2Q"}
+{"a":"Mozilla/5.0 (;  HT-03A Build)","name":"Other","os_name":"Other","os":"Other","device":"HT-03A"}
+{"a":";   HT-9H7{ Build","name":"Other","os_name":"Other","os":"Other","device":"HT-9H7{"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ; L-3y Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"L-3y"}
+{"a":"Mozilla/5.0 (; N-4N) Build)","name":"Other","os_name":"Other","os":"Other","device":"N-4N)"}
+{"a":"; P-8s3:) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"P-8s3:"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;  SC-3=bo Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"SC-3=bo"}
+{"a":"Mozilla/5.0 (;SH-2F Build)","name":"Other","os_name":"Other","os":"Other","device":"SH-2F"}
+{"a":";SO-8n Build","name":"Other","os_name":"Other","os":"Other","device":"SO-8n"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;  T-02Zds Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"T-02Zds"}
+{"a":"Mozilla/5.0 (;   DOOV *pa5 Build)","name":"Other","os_name":"Other","os":"Other","device":"DOOV $2"}
+{"a":";   ENOT:e Build","name":"Other","os_name":"Other","os":"Other","device":"ENOT $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;   J3IB Build/Cross-- Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"CROSS - Build/X1"}
+{"a":"Mozilla/5.0 (; Cross ! Build)","name":"Other","os_name":"Other","os":"Other","device":"Cross $2"}
+{"a":"; Explay Z)","name":"Other","os_name":"Other","os":"Other","device":"Z"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;  IQ/a) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"IQ/a"}
+{"a":"Mozilla/5.0 (; FLY_IQ-Baa;) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"FLY $2"}
+{"a":"; M532 Build","name":"Other","os_name":"Other","os":"Other","device":"M532"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;   G1) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"G1"}
+{"a":"Mozilla/5.0 (; Geeksphone `0 Build)","name":"Other","os_name":"Other","os":"Other","device":"Geeksphone $2"}
+{"a":";GBFIVE \\#T  Build","name":"Other","os_name":"Other","os":"Other","device":"GBFIVE $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;Gionee-h5\"9) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Gionee $2"}
+{"a":"Mozilla/5.0 (; GN1102) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Gionee GN1102"}
+{"a":"; E3 Build/JOP40D","name":"Other","os_name":"Other","os":"Other","device":"Gionee E3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us;  GIONEE-7X2 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"GIONEE $2"}
+{"a":"Mozilla/5.0 (; PLAYTAB) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"GoClever PLAYTAB"}
+{"a":"; GOCLEVER SVF Build","name":"Other","os_name":"Other","os":"Other","device":"GoClever SVF"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;Glass 154) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Glass 154"}
+{"a":"Mozilla/5.0 (;Pixel /  Build)","name":"Other","os_name":"Other","os":"Other","device":"Pixel / "}
+{"a":"; GSmart ; Build","name":"Other","os_name":"Other","os":"Other","device":"GSmart $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;  imx53_- Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Freescale imx53_- Build"}
+{"a":"Mozilla/5.0 (;  Haier - Build)","name":"Other","os_name":"Other","os":"Other","device":"Haier -"}
+{"a":"; PAD1016) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Haipad PAD1016"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;M7 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Haipad M7"}
+{"a":"Mozilla/5.0 (;  SN09TJ;)","name":"Other","os_name":"Other","os":"Other","device":"Hannspree SN09TJ"}
+{"a":"Build/HCL ME Tablet x;","name":"Other","os_name":"Other","os":"Other","device":"HCLme x"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;   y Build/HCL Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"HCLme y"}
+{"a":"Mozilla/5.0 (;MID3997CE Build)","name":"Other","os_name":"Other","os":"Other","device":"Hena MID3997CE"}
+{"a":"; EG13027) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Hisense EG13027"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;   andromax[\"N Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Hisense andromax[\"N"}
+{"a":"Mozilla/5.0 (;  S807 AMAZE Build)","name":"Other","os_name":"Other","os":"Other","device":"AMAZE $1$2"}
+{"a":";  PlayBook) AppleWebKit","name":"Other","os_name":"BlackBerry Tablet OS","os":"BlackBerry Tablet OS","device":"HP PlayBook"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ; HP ;- Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"HP ;- Build"}
+{"a":"Mozilla/5.0 (;   3_tenderloin Build)","name":"Other","os_name":"Other","os":"Other","device":"HP TouchPad"}
+{"a":"; Huawei-UB Build/HUAWEIUlFU)","name":"Other","os_name":"Other","os":"Other","device":"Huawei-$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;  Sny+ Build/HuaweiMT1-U06) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Sny+"}
+{"a":"Mozilla/5.0 (;  M860 Build)","name":"Other","os_name":"Other","os":"Other","device":"M860"}
+{"a":";Huawei MediaPad Build","name":"Other","os_name":"Other","os":"Other","device":"Huawei $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;   Ascend_g Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Ascend_$2"}
+{"a":"Mozilla/5.0 (;   Huawei-MT-` Build)","name":"Other","os_name":"Other","os":"Other","device":"Huawei-$2"}
+{"a":"; Huawei! Build","name":"Other","os_name":"Other","os":"Other","device":"Huawei$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ; MediaPadaaB3 Build/Huawei Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"MediaPadaaB3"}
+{"a":"Mozilla/5.0 (; B- Build/HUAWEI)","name":"Other","os_name":"Other","os":"Other","device":"B-"}
+{"a":"; U8383 Build","name":"Other","os_name":"Other","os":"Other","device":"U$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;Ideos S7 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Huawei IdeosS7"}
+{"a":"Mozilla/5.0 (;   Ideos pO Build)","name":"Other","os_name":"Other","os":"Other","device":"Huawei IdeospO "}
+{"a":";   ATH-9a;  Build/","name":"Other","os_name":"Other","os":"Other","device":"Huawei ATH-9a; "}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ; JMW-LP6) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Huawei JMW-LP6"}
+{"a":"Mozilla/5.0 (;HTC -a; Windows Phone)","name":"Other","os_name":"Windows","os":"Windows","device":"HTC -a"}
+{"a":";   HTC_xX/25.9.60  Build","name":"Other","os_name":"Other","os":"Other","device":"HTC xX"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ; HTC_jO zE]d V12.63) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"HTC jO $2"}
+{"a":"Mozilla/5.0 (;  HTC_HTC_r/1.0 36.5   Build)","name":"Other","os_name":"Other","os":"Other","device":"HTC r"}
+{"a":";   HTC/3S~B    26.0)","name":"Other","os_name":"Other","os":"Other","device":"HTC 3S~B"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;HTC/H -  Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"HTC H"}
+{"a":"Mozilla/5.0 (;  HTC_blocked/HTC_htc_blocked/HTC_blocked/IKT!/0 - )","name":"Other","os_name":"Other","os":"Other","device":"HTC IKT! $2"}
+{"a":";htc_W4 )(/`Pf - ","name":"Other","os_name":"Other","os":"Other","device":"HTC W4 $2 $3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;HTC_blocked/htc/htc ihW -  Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"HTC ihW"}
+{"a":"Mozilla/5.0 (HTC Streaming Player // htc_a; /)","name":"Other","os_name":"Other","os":"Other","device":"HTC a;"}
+{"a":";   htccn_chs-HTC_-3;","name":"Other","os_name":"Other","os":"Other","device":"HTC -3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ; NexusHD2 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"HTC NexusHD2"}
+{"a":"Mozilla/5.0 (; Incredible_;Z 1.0)","name":"Other","os_name":"Other","os":"Other","device":"HTC Incredible $2"}
+{"a":";  HYUNDAI T9-a-) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Hyundai T9-a-"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;HYUNDAI Sz=) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Hyundai Sz="}
+{"a":"Mozilla/5.0 (;  X700) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Hyundai X700"}
+{"a":"; iBall Andi1fE) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Andi $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;   IBall_7R} Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"IBall $2"}
+{"a":"Mozilla/5.0 (;Mercury E S/N:%7tZ Build)","name":"Other","os_name":"Other","os":"Other","device":"Mercury E"}
+{"a":";   IMO @.m) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"IMO $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ; imobile_B-BB Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"i-mobile B-BB Build"}
+{"a":"Mozilla/5.0 (;   i-note Build)","name":"Other","os_name":"Other","os":"Other","device":"i-mobile i-note"}
+{"a":";  ImPAD0319 Build","name":"Other","os_name":"Other","os":"Other","device":"ImPAD $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;   Infinix j) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Infinix $2"}
+{"a":"Mozilla/5.0 (;   Informer ijk) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Informer $2"}
+{"a":";   TAB 814 Build","name":"Other","os_name":"Other","os":"Other","device":"Intenso TAB"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;Intex_AQUA_#U Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"AQUA$2$3"}
+{"a":"Mozilla/5.0 (;INTEX ]g )?   Build)","name":"Other","os_name":"Other","os":"Other","device":"]g $2"}
+{"a":"; IBuddy_Connect?_1QX  ;","name":"Other","os_name":"Other","os":"Other","device":"IBuddy $2 $3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;I-Buddy {^VQ  ; Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"I-Buddy $2"}
+{"a":"Mozilla/5.0 (; iOCEAN - Build)","name":"Other","os_name":"Other","os":"Other","device":"iOCEAN $2"}
+{"a":"; TP8.97-3=q) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"ionik TP8.97-3=q"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ; M702pro Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"M702pro"}
+{"a":"Mozilla/5.0 (;itel ) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Itel "}
+{"a":";  DE88Plus Build","name":"Other","os_name":"Other","os":"Other","device":"DE88Plus"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;   IVIO_yLX Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"yLX"}
+{"a":"Mozilla/5.0 (;TPC-06 Build)","name":"Other","os_name":"Other","os":"Other","device":"TPC-06"}
+{"a":";   JY-jMN Build","name":"Other","os_name":"Other","os":"Other","device":"JY-jMN"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ; JXD %o) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"JXD $2"}
+{"a":"Mozilla/5.0 (;   KarbonnMxyBuild)","name":"Other","os_name":"Other","os":"Other","device":"Mxy"}
+{"a":"; a Build/Karbonn","name":"Other","os_name":"Other","os":"Other","device":"a"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;  Smart Tab3   Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Smart Tab3"}
+{"a":"Mozilla/5.0 (;  IS03 Build)","name":"Other","os_name":"Other","os":"Other","device":"IS03"}
+{"a":";IS04) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"IS04"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;  IS06) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"IS06"}
+{"a":"Mozilla/5.0 (;   IS11S) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"IS11S"}
+{"a":";IS11CA Build","name":"Other","os_name":"Other","os":"Other","device":"IS11CA"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ; IS11LG Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"IS11LG"}
+{"a":"Mozilla/5.0 (;   IS11N) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"IS11N"}
+{"a":";   IS11PT Build","name":"Other","os_name":"Other","os":"Other","device":"IS11PT"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;  IS12F) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"IS12F"}
+{"a":"Mozilla/5.0 (; IS12M Build)","name":"Other","os_name":"Other","os":"Other","device":"IS12M"}
+{"a":";   IS12S) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"IS12S"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;ISW11F) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"ISW11F"}
+{"a":"Mozilla/5.0 (; ISW11HT) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"ISW11HT"}
+{"a":";ISW11K) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"ISW11K"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;ISW11M Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"ISW11M"}
+{"a":"Mozilla/5.0 (;ISW11SC Build)","name":"Other","os_name":"Other","os":"Other","device":"ISW11SC"}
+{"a":";  ISW12HT Build","name":"Other","os_name":"Other","os":"Other","device":"ISW12HT"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;ISW13HT Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"ISW13HT"}
+{"a":"Mozilla/5.0 (;   IS88) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"IS88"}
+{"a":";INFOBAR _\"rj) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"INFOBAR _\"rj"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ; JOYPAD ],p Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"JOYPAD $2"}
+{"a":"Mozilla/5.0 (;Arc Build)","name":"Other","os_name":"Other","os":"Other","device":"Arc"}
+{"a":"Kobo Touch","name":"Other","os_name":"Other","os":"Other","device":"Kobo Touch"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;   K-Touch g<=B) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"K-Touch $2"}
+{"a":"Mozilla/5.0 (;   EV-S4874) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"EV-S4874"}
+{"a":";WX10K) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"WX10K"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;  IRIS-'w!S   ; Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Iris 'w!S   "}
+{"a":"Mozilla/5.0 (;  LAVA [nf\\ Build)","name":"Other","os_name":"Other","os":"Other","device":"[nf\\"}
+{"a":";   Lemon m.JH) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Lemon $1$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;TAB-1012 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Lenco TAB-1012"}
+{"a":"Mozilla/5.0 (; Lenco ^f3) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Lenco ^f3"}
+{"a":";  A1_07 Build","name":"Other","os_name":"Other","os":"Other","device":"A1_07"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;  IdeaTab =; Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Lenovo IdeaTab $2"}
+{"a":"Mozilla/5.0 (;IdeapadR[$ Build)","name":"Other","os_name":"Other","os":"Other","device":"Lenovo Ideapad $2"}
+{"a":";   ThinkPadTablet Build/","name":"Other","os_name":"Other","os":"Other","device":"Lenovo ThinkPad $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;   LENOVO a) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Lenovo a"}
+{"a":"Mozilla/5.0 (; Vodafone SmartTabII0 Build/)","name":"Other","os_name":"Other","os":"Other","device":"Lenovo SmartTab $2 $3"}
+{"a":";  Ideapad K1 Build/","name":"Other","os_name":"Other","os":"Other","device":"Lenovo Ideapad $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;  A390 Build/ Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"A390"}
+{"a":"Mozilla/5.0 (LenovoLENOVO OH[Y)","name":"Other","os_name":"Other","os":"Other","device":"Lenovo OH[Y)"}
+{"a":";MFC0DQi5r Build","name":"Other","os_name":"Other","os":"Other","device":"MFC0$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;GT540f  Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"GT540f"}
+{"a":"Mozilla/5.0 (: L-6693P Build)","name":"Other","os_name":"Other","os":"Other","device":"L-6693P"}
+{"a":";LG-N935Build","name":"Other","os_name":"Other","os":"Other","device":"LG-$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;   LG$_\\8 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"LG$2"}
+{"a":"Mozilla/5.0 (LG-oS_/ Mozilla/ a; Android)","name":"Other","os_name":"Android","os":"Android","device":"Generic Smartphone"}
+{"a":"Web0S; Linux/SmartTV","name":"Other","os_name":"Web0S","os":"Web0S","device":"LG Web0S $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;   smb>4) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"smb>4"}
+{"a":"Mozilla/5.0 (;  MALATA 8 Build)","name":"Other","os_name":"Other","os":"Other","device":"8"}
+{"a":";   MID9708 Build","name":"Other","os_name":"Other","os":"Other","device":"CobyKyros MID9708$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;  MID713 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"MID713"}
+{"a":"Mozilla/5.0 (;  GenxDroid7 Build)","name":"Other","os_name":"Other","os":"Other","device":"Maxx GenxDroid7"}
+{"a":";  PhonePad93?]) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Mediacom PhonePad93?]"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;  M-MP^ Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Mediacom M-MP^ Build"}
+{"a":"Mozilla/5.0 (;  MD_LIFETAB pSpt) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Medion Lifetab pSpt"}
+{"a":";  MEDION l Build","name":"Other","os_name":"Other","os":"Other","device":"Medion l"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;   M040 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Meizu M040"}
+{"a":"Mozilla/5.0 (; meizu_/   ))","name":"Other","os_name":"Other","os":"Other","device":"Meizu /"}
+{"a":";  A240 Build","name":"Other","os_name":"Other","os":"Other","device":"Micromax $1$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;   Micromax A756jA Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Micromax A756jA Build"}
+{"a":"Mozilla/5.0 (;A133 Build)","name":"Other","os_name":"Other","os":"Other","device":"Micromax A133"}
+{"a":";   Micromax_P316>k Build","name":"Other","os_name":"Other","os":"Other","device":"Micromax P316>k"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;  P549 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Micromax P549"}
+{"a":"Mozilla/5.0 (;   MITONN2 Build)","name":"Other","os_name":"Other","os":"Other","device":"MITO $2"}
+{"a":";  Cynus ;99  /","name":"Other","os_name":"Other","os":"Other","device":"Cynus $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;MODECOM FreeTabv) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"MODECOM $2 $3"}
+{"a":"Mozilla/5.0 (;MODECOM  ) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"MODECOM  $2"}
+{"a":"; MZ801 4G Build","name":"Other","os_name":"Other","os":"Other","device":"Motorola MZ801 4G"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ; Milestone XTG*y Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Motorola Milestone $2"}
+{"a":"Mozilla/5.0 (;  Motoroix Build)","name":"Other","os_name":"Other","os":"Other","device":"Motorola Motoroix"}
+{"a":";   Triumph Build","name":"Other","os_name":"Other","os":"Other","device":"Motorola Triumph"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ; WX445 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"WX445"}
+{"a":"Mozilla/5.0 (;Motorola vcLq Build)","name":"Other","os_name":"Other","os":"Other","device":"Motorola $2"}
+{"a":";  Moto q} Build","name":"Other","os_name":"Other","os":"Other","device":"Moto $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ; MP9862k>\" Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"MP9862k>\" Build"}
+{"a":"Mozilla/5.0 (;MSI Enjoy u\\rI Build)","name":"Other","os_name":"Other","os":"Other","device":"Enjoy u\\rI"}
+{"a":";Multilaser M) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"M"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ; My_Pad_R) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"My$2 $3"}
+{"a":"Mozilla/5.0 (; MyPhone_1{T3 Build)","name":"Other","os_name":"Other","os":"Other","device":"My$2 $3"}
+{"a":";  A9482_ Build","name":"Other","os_name":"Other","os":"Other","device":"A9482 $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ; myTabx] Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"myTabx] Build"}
+{"a":"Mozilla/5.0 (;NABI2-F Build)","name":"Other","os_name":"Other","os":"Other","device":"NABI2-$2"}
+{"a":";   N-4E) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"N-4E"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;NEC-/9a Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"NEC-$2"}
+{"a":"Mozilla/5.0 (;LT-NA7) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"LT-NA7"}
+{"a":";Next2GE Build","name":"Other","os_name":"Other","os":"Other","device":"Next2GE"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;  Nokia U Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Nokia$2$3"}
+{"a":"Mozilla/5.0 (;  TA-6846 Build)","name":"Other","os_name":"Other","os":"Other","device":"Nokia TA-6846"}
+{"a":"; Nook bCS Build","name":"Other","os_name":"Other","os":"Other","device":"Nook $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;BNTV250A Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"$2"}
+{"a":"Mozilla/5.0 (; Build/Nook)","name":"Other","os_name":"Other","os":"Other","device":"Nook"}
+{"a":";   OliPad3M Build","name":"Mobile Safari UI/WKWebView","os_name":"iOS","os":"iOS","device":"Olivetti OliPad3M"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;   OMEGA MIDi) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Omega MIDi"}
+{"a":"Mozilla/5.0 (MID7067 Mozilla/5.0 (iPad;)","name":"Mobile Safari UI/WKWebView","os_name":"iOS","os":"iOS","device":"iPad"}
+{"a":";   CIUS<3w) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Openpeak CIUS<3w"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ; F1ih Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Oppo F1ih"}
+{"a":"Mozilla/5.0 (;   OPPObQ Build)","name":"Other","os_name":"Other","os":"Other","device":"Oppo bQ"}
+{"a":";  RMX85) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Oppo RMX85"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;   A1601) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Oppo F1s"}
+{"a":"Mozilla/5.0 (;   ODYS @ Build)","name":"Other","os_name":"Other","os":"Other","device":"Odys @"}
+{"a":";  SELECT 7 Build","name":"Other","os_name":"Other","os":"Other","device":"Odys SELECT $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;  PEDI_PLUS_W Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Odys PEDI $2 $3"}
+{"a":"Mozilla/5.0 (; FUSION) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Odys FUSION"}
+{"a":"; ONE O0 Build","name":"Other","os_name":"Other","os":"Other","device":"OnePlus ONE O0"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ; ONEPLUS K4 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"OnePlus ONEPLUS K4"}
+{"a":"Mozilla/5.0 (;  TP-25 Build)","name":"Other","os_name":"Other","os":"Other","device":"Orion TP-25"}
+{"a":";G100) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"PackardBell G100"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;   Panasonic_#cV9 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Panasonic $2"}
+{"a":"Mozilla/5.0 (; FZ-A1B Build)","name":"Other","os_name":"Other","os":"Other","device":"Panasonic FZ-A1B"}
+{"a":";dL1) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Panasonic dL1"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;SKY_IM-T948og<0/// Build/ Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Pantech SKY_$2"}
+{"a":"Mozilla/5.0 (;ADR8995 Build/)","name":"Other","os_name":"Other","os":"Other","device":"ADR8995"}
+{"a":";  PantechE; Build/","name":"Other","os_name":"Other","os":"Other","device":"Pantech E"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;  papyre-RMy Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"papyre $2"}
+{"a":"Mozilla/5.0 (;  Touchlet X10.(J Build)","name":"Other","os_name":"Other","os":"Other","device":"Pearl X10.(J"}
+{"a":"; PHICOMM i800 Build","name":"Other","os_name":"Other","os":"Other","device":"Phicomm i800"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ; PHICOMM j=) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Phicomm j="}
+{"a":"Mozilla/5.0 (; FWS970]G' Build)","name":"Other","os_name":"Other","os":"Other","device":"Phicomm FWS970]G'"}
+{"a":";  W737 Build","name":"Other","os_name":"Other","os":"Other","device":"W737"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;  PHILIPS 7c*: Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Philips 7c*:"}
+{"a":"Mozilla/5.0 (Android 4.; M5) AppleWebKit)","name":"Android","major":"4","os_name":"Android","os_major":"4","os":"Android 4","device":"Pipo M5$2"}
+{"a":";MOMO[Sj) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"MOMO[Sj"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ; PTAB262655/be) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"PTAB262655"}
+{"a":"Mozilla/5.0 (;   Polaroid Tablet) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Tablet"}
+{"a":";   POMP-a Build","name":"Other","os_name":"Other","os":"Other","device":"POMP $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;TB10STA) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"TB10STA"}
+{"a":"Mozilla/5.0 (;Ypy&`B) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Ypy&`B"}
+{"a":";MOB-yl Build","name":"Other","os_name":"Other","os":"Other","device":"MOB-yl"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ; POV t) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"POV t"}
+{"a":"Mozilla/5.0 (;  TAB-P) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"POV TAB-P"}
+{"a":";   Prestigio PMP0v Build","name":"Other","os_name":"Other","os":"Other","device":"Prestigio PMP0v"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ; PLT9437;/a Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"PLT9437;/a"}
+{"a":"Mozilla/5.0 (;A900Classic Build)","name":"Other","os_name":"Other","os":"Other","device":"A900 $2"}
+{"a":"; Qmobile_aB3B_- Build","name":"Other","os_name":"Other","os":"Other","device":"Qmobile $2 $3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;   Q-mobile_A4j| Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Qmobile $2"}
+{"a":"Mozilla/5.0 (;  Q-Smart TGT Build)","name":"Other","os_name":"Other","os":"Other","device":"Q-Smart $2"}
+{"a":";   QMobile-Se Build","name":"Other","os_name":"Other","os":"Other","device":"QMobile $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;TA1013) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"TA1013"}
+{"a":"Mozilla/5.0 (; RCTZ9) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"RCTZ9"}
+{"a":"; RCA 2410 Build","name":"Other","os_name":"Other","os":"Other","device":"RCA 2410"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;   RK720,) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"RK720"}
+{"a":"Mozilla/5.0 ( Build/RK316)","name":"Other","os_name":"Other","os":"Other","device":"RK316"}
+{"a":";GT-I9082F~/O Build/","name":"Other","os_name":"Other","os":"Other","device":"Samsung $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;Nexus S 4G Build/ Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Samsung $2"}
+{"a":"Mozilla/5.0 (; Samsung BB;/;3 Build/)","name":"Other","os_name":"Other","os":"Other","device":"Samsung $2"}
+{"a":";  GalaxyNexus S Build/","name":"Other","os_name":"Other","os":"Other","device":"Samsung GalaxyNexus S"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;SAMSUNG-m35 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Samsung $2"}
+{"a":"Mozilla/5.0 (;   SAMSUNG-GT-B1024a;;/B;B Build)","name":"Other","os_name":"Other","os":"Other","device":"Samsung SAMSUNG-$2$3"}
+{"a":";I98608ZBuild","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ; SAMSUNG-i; Build/ Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Samsung SAMSUNG-$2"}
+{"a":"Mozilla/5.0 (; SM-m- Build)","name":"Other","os_name":"Other","os":"Other","device":"Samsung SM-m"}
+{"a":";SC-YV)","name":"Other","os_name":"Other","os":"Other","device":"Samsung SC-YV"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us;  SCH-RDei Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Samsung SCH-RDei Build"}
+{"a":"Mozilla/5.0 (; BeholdII Build)","name":"Other","os_name":"Other","os":"Other","device":"Samsung BeholdII"}
+{"a":";  SPH-awGuq)","name":"Other","os_name":"Other","os":"Other","device":"Samsung SPH-awGuq"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ; SH89LC Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"SH89LC Build"}
+{"a":"Mozilla/5.0 (; SHARP-2%^| Build)","name":"Other","os_name":"Other","os":"Other","device":"SHARP-$2"}
+{"a":"; SPX_2%k) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"SPX_2%k"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;SX7-PEARL.GmbH Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"SX7-PEARL.GmbH"}
+{"a":"Mozilla/5.0 (;SPT-92ad Build)","name":"Other","os_name":"Other","os":"Other","device":"SPT-92ad"}
+{"a":"; SK-9) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"SK-9"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;SKYTEX-s) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"s"}
+{"a":"Mozilla/5.0 (;  IMAGINE *E Build)","name":"Other","os_name":"Other","os":"Other","device":"IMAGINE *E"}
+{"a":"; SmartQ # Build","name":"Other","os_name":"Other","os":"Other","device":"SmartQ $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;WF10C) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"WF10C"}
+{"a":"Mozilla/5.0 (;SBM102SH Build)","name":"Other","os_name":"Other","os":"Other","device":"SBM102SH"}
+{"a":";   101P Build","name":"Other","os_name":"Other","os":"Other","device":"101P"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;006Z Build/ Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"006Z"}
+{"a":"Mozilla/5.0 (; HTCX06HT Build)","name":"Other","os_name":"Other","os":"Other","device":"HTC X06HT"}
+{"a":";  001HT Build","name":"Other","os_name":"Other","os":"Other","device":"001HT"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;  201M Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"201M"}
+{"a":"Mozilla/5.0 (; ST7648;;Build/ST)","name":"Other","os_name":"Other","os":"Other","device":"Trekstor ST7648;;"}
+{"a":";  ST9215) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Trekstor ST9215"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;   Sony Ericsson@*O Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Sony Ericsson$2"}
+{"a":"Mozilla/5.0 (;   ST89g-o Build)","name":"Other","os_name":"Other","os":"Other","device":"ST89g-o"}
+{"a":";  Xperia Play(Z Build","name":"Other","os_name":"Other","os":"Other","device":"Xperia Play(Z"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ; Sony TabletJoQ? Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Sony TabletJoQ?"}
+{"a":"Mozilla/5.0 (; Sony #x,  Build)","name":"Other","os_name":"Other","os":"Other","device":"Sony #x, "}
+{"a":";SonyRV) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"Sony $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;Xperia 8bXN Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Xperia 8bXN"}
+{"a":"Mozilla/5.0 (;D6681 Build)","name":"Other","os_name":"Other","os":"Other","device":"D6681"}
+{"a":";  SGP863) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"SGP863"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;NW-Z1000Series Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"NW-Z1000Series"}
+{"a":"Mozilla/5.0 (PLAYSTATION 3)","name":"NetFront","os_name":"Other","os":"Other","device":"PlayStation 3"}
+{"a":"PlayStation 761","name":"Other","os_name":"Other","os":"Other","device":"PlayStation 761"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;  mi 940w ) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"$2$3$4"}
+{"a":"Mozilla/5.0 (;  Sprint    /)","name":"Other","os_name":"Other","os":"Other","device":"Sprint $2"}
+{"a":"Sprint B|v>","name":"Other","os_name":"Other","os":"Other","device":"Sprint$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;   TAGIMID q3) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"TAGI$2$3"}
+{"a":"Mozilla/5.0 (; Oyster500) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Tecmobile Oyster500"}
+{"a":";TECNO_# Build","name":"Other","os_name":"Other","os":"Other","device":"TECNO_$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;Android for Telechips --  Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Telechips $2"}
+{"a":"Mozilla/5.0 (; T-Hub2) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"T-Hub2"}
+{"a":";   PAD 1002 Build","name":"Other","os_name":"Other","os":"Other","device":"Terra PAD$2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;TM-265V6> Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"TM-265V6>"}
+{"a":"Mozilla/5.0 (; tolino G Build)","name":"Other","os_name":"Other","os":"Other","device":"tolino G"}
+{"a":";Build/ TOLINO_BROWSER","name":"Other","os_name":"Other","os":"Other","device":"TOLINO_BROWSER"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;CJ-THL Wn) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"THL $2"}
+{"a":"Mozilla/5.0 (;T5 Build)","name":"Other","os_name":"Other","os":"Other","device":"T5"}
+{"a":"; T-Mobile G2 Touch Build","name":"Other","os_name":"Other","os":"Other","device":"T-Mobile G2 Touch"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ; T-Mobile_G2 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"T-Mobile_G2"}
+{"a":"Mozilla/5.0 (;T-Mobile myTouch Q Build)","name":"Other","os_name":"Other","os":"Other","device":"T-Mobile myTouch Q"}
+{"a":";  T-Mobile myTouch Build","name":"Other","os_name":"Other","os":"Other","device":"T-Mobile myTouch"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ; T-Mobile_Espresso Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"T-Mobile_Espresso"}
+{"a":"Mozilla/5.0 (;T-Mobile G1 Build)","name":"Other","os_name":"Other","os":"Other","device":"T-Mobile G1"}
+{"a":"myTouch4G - Mozilla","name":"Other","os_name":"Other","os":"Other","device":"$2 $3 $4"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; T-Mobile_a;3;_ Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"T-Mobile $2 $3"}
+{"a":"Mozilla/5.0 (T-Mobile_/9Build)","name":"Other","os_name":"Other","os":"Other","device":"T-Mobile $2"}
+{"a":" ATP8628) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"ATP8628"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us;  TOOKY ]Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"TOOKY $2"}
+{"a":"Mozilla/5.0 (TOSHIBA_AC_AND_AZ)","name":"Other","os_name":"Other","os":"Other","device":"TOSHIBA_AC_AND_AZ"}
+{"a":";  Folio 100 Build","name":"Other","os_name":"Other","os":"Other","device":"Folio 100"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;AT1S0 Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Toshiba AT1S0"}
+{"a":"Mozilla/5.0 (;MID-750) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"MID-750"}
+{"a":";TM-SM377@) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"TM-SM377@"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;A10 Basic2) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"A10 Basic2"}
+{"a":"Mozilla/5.0 (;   TREQ_W_Y) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"TREQ_$2"}
+{"a":";   X-3 Build","name":"Other","os_name":"Other","os":"Other","device":"X-3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ; X2) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"X2"}
+{"a":"Mozilla/5.0 (TOUCHPAD ) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Versus TOUCHPAD "}
+{"a":"VERTU WUJ) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"VERTU $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ;  Videocon-}j  Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Videocon $2"}
+{"a":"Mozilla/5.0 ( VT30MW Build)","name":"Other","os_name":"Other","os":"Other","device":"VT30MW"}
+{"a":";VSDM Build","name":"Other","os_name":"Other","os":"Other","device":"VSDM"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;   ViewSonic-@) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"ViewSonic-$2"}
+{"a":"Mozilla/5.0 (;GTablet/9 ) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"GTablet/9 "}
+{"a":";vivo !+P Build","name":"Other","os_name":"Other","os":"Other","device":"vivo $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Vodafone ) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Vodafone $2"}
+{"a":"Mozilla/5.0 (;   Walton Primo_C^+) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Walton Primo_C^+"}
+{"a":";WIKO-FIZZ Build","name":"Other","os_name":"Other","os":"Other","device":"Wiko FIZZ"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;WellcoM-9) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Wellcom 9"}
+{"a":"Mozilla/5.0 (; wetab Build)","name":"Other","os_name":"Other","os":"Other","device":"$1"}
+{"a":"; AT-ASz>M Build","name":"Other","os_name":"Other","os":"Other","device":"Wolfgang AT-ASz>M"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ; Woxter oR: Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Woxter oR:"}
+{"a":"Mozilla/5.0 (;  Luna SMP82-326) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Yarvik SMP82-326"}
+{"a":";BCM6749ADPd;","name":"Other","os_name":"Other","os":"Other","device":"Yifang BC$2$3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;Mi Note . Build/ Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"XiaoMi Mi Note ."}
+{"a":"Mozilla/5.0 (;Redmi Note e)","name":"Other","os_name":"Other","os":"Other","device":"XiaoMi Redmi Note e"}
+{"a":";   MIX Build/","name":"Other","os_name":"Other","os":"Other","device":"XiaoMi MIX"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ; MIX +$c MIUI/ Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"XiaoMi MIX +$c"}
+{"a":"Mozilla/5.0 (;XOLO eztab9 Build)","name":"Other","os_name":"Other","os":"Other","device":"Xolo eztab9"}
+{"a":";  XOLO `o Build","name":"Other","os_name":"Other","os":"Other","device":"Xolo `o"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;  q100f Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Xolo q100f"}
+{"a":"Mozilla/5.0 (;   TelePAD8429 Build)","name":"Other","os_name":"Other","os":"Other","device":"Xoro TelePAD8429"}
+{"a":";  C9) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"$1$2$3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ; ZiiLABS Zii Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"ZiiLABS $2"}
+{"a":"Mozilla/5.0 (; Zii_^) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Zii $2"}
+{"a":";  N8000) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"N8000"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;  V46_USA_-) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"V46"}
+{"a":"Mozilla/5.0 (; SmartTab9043B Build)","name":"Other","os_name":"Other","os":"Other","device":"SmartTab9043"}
+{"a":";ZTE-BLADEnHu Build","name":"Other","os_name":"Other","os":"Other","device":"ZTE BladenHu"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;  SKATE\\) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"ZTE Skate\\) AppleWebKit"}
+{"a":"Mozilla/5.0 (;  Orange San Francisco) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Orange $2"}
+{"a":";   ZTE-c[Mp) AppleWebKit","name":"Other","os_name":"Other","os":"Other","device":"ZTE c[Mp"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; ; BASE Lutea 2) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"BASE $2"}
+{"a":"Mozilla/5.0 (; Movistar_Link) AppleWebKit)","name":"Other","os_name":"Other","os":"Other","device":"Movistar_Link"}
+{"a":";  vp9plus)","name":"Other","os_name":"Other","os":"Other","device":"vp9plus"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ;z990) AppleWebKit Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"z990"}
+{"a":"Mozilla/5.0 (; Kindle Fire Build)","name":"Other","os_name":"Other","os":"Other","device":"Kindle Fire"}
+{"a":"; Amazon Kindle Fire2 Build","name":"Other","os_name":"Other","os":"Other","device":"Kindle Fire 2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; ;KFTT Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Kindle Fire HD"}
+{"a":"Mozilla/5.0 (; KFJWI Build)","name":"Other","os_name":"Other","os":"Other","device":"Kindle Fire HD 8.9\" WiFi"}
+{"a":"; KFJWA Build","name":"Other","os_name":"Other","os":"Other","device":"Kindle Fire HD 8.9\" 4G"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;KFSOWI Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Kindle Fire HD 7\" WiFi"}
+{"a":"Mozilla/5.0 (;KFTHWI Build)","name":"Other","os_name":"Other","os":"Other","device":"Kindle Fire HDX 7\" WiFi"}
+{"a":"; KFTHWA Build","name":"Other","os_name":"Other","os":"Other","device":"Kindle Fire HDX 7\" 4G"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; ;KFAPWI Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Kindle Fire HDX 8.9\" WiFi"}
+{"a":"Mozilla/5.0 (; KFAPWA Build)","name":"Other","os_name":"Other","os":"Other","device":"Kindle Fire HDX 8.9\" 4G"}
+{"a":"; Amazon & Build","name":"Other","os_name":"Other","os":"Other","device":"&"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ; Kindle Build Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Kindle"}
+{"a":"Mozilla/5.0 (;Silk/882.55.1108 Build)","name":"Amazon Silk","major":"882","minor":"55","patch":"1108","os_name":"Other","os":"Other","device":"Kindle Fire"}
+{"a":" Kindle/781.792","name":"Kindle","major":"781","minor":"792","os_name":"Kindle","os_major":"781","os_minor":"792","os":"Kindle 781.792","device":"Kindle"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us;  Silk/92. Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Kindle"}
+{"a":"Mozilla/5.0 (sprd-;3;/)","name":"Other","os_name":"Other","os":"Other","device":"sprd $2"}
+{"a":";   H9400+ Build","name":"Other","os_name":"Other","os":"Other","device":"H9400+"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; ;iphone Build/ Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Xianghe iphone"}
+{"a":"Mozilla/5.0 (;   v89_Z` Build/)","name":"Other","os_name":"Other","os":"Other","device":"Xianghe v89_Z"}
+{"a":"USCCJo!","name":"Other","os_name":"Other","os":"Other","device":"Jo!"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Windows Phone --3; ; IEMobile/foiK)ARM;Touch; ALCATELB;  6 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Alcatel 6 Build/X1"}
+{"a":"Mozilla/5.0 (Windows Phone -a; IEMobile/Zd-; Touch; ASUSaaa;   j)","name":"Other","os_name":"Windows","os":"Windows","device":"Asus j"}
+{"a":"Windows Phone 3Ba; /9ZIEMobile/?; ARM;Touch;DELL;   @'_","name":"Other","os_name":"Windows","os":"Windows","device":"Dell @'_"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Windows Phone BB; a;9IEMobile/lA+;HTC_blocked33-B; HTC ^\"P Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"HTC blocked33-B"}
+{"a":"Mozilla/5.0 (Windows Phone -;   aIEMobile/@v:;HUAWEI-3;   m)","name":"Other","os_name":"Windows","os":"Windows","device":"Huawei m"}
+{"a":"Windows Phone a; aZIEMobile/P') ARM;Touch; LGaBB;  d","name":"Other","os_name":"Windows","os":"Windows","device":"LG d"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Windows Phone B3; /9ZIEMobile/[ya_)Touch; NokiaB;Nokia 73652 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Nokia$2$3"}
+{"a":"Mozilla/5.0 (Windows Phone -B; 9 IEMobile/u) Touch; NokiaBB; RM-676)","name":"Other","os_name":"Windows","os":"Windows","device":"Nokia RM-676"}
+{"a":"Windows Phone 3; Z;aIEMobile/l; NOKIA-Ba;  LUMIAZ:9b","name":"Other","os_name":"Windows","os":"Windows","device":"Nokia Z:9b"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Windows Phone aB; Z;IEMobile/W,-6) Touch; Microsoft Corporation33-;  F Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Microsoft F Build/X1"}
+{"a":"Mozilla/5.0 (Windows Phone aBBa;  ZIEMobile/-6S<) SAMSUNG3-; SAMSUNG kK )","name":"Other","os_name":"Windows","os":"Windows","device":"Samsung kK "}
+{"a":"Windows Phone 3BB;  ;IEMobile/_3) FujitsuToshibaMobileCommuna-B;\\XV","name":"Other","os_name":"Windows","os":"Windows","device":"Toshiba \\XV"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Windows Phone aBa-; 9;aIEMobile/OqM`)WpsLondonTest;3BBB;  ( Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"3BBB $2"}
+{"a":"Mozilla/5.0 (; SAMSUNG-jjh 9 Bada/)","name":"Other","os_name":"Other","os":"Other","device":"Samsung jjh"}
+{"a":"(Mobile; ALCATELOneTOUCH ,}L; rv:a-) Gecko/Ba Firefox/","name":"Other","os_name":"Other","os":"Other","device":"Alcatel One $2 $3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; (Mobile; ZTEBBaa; rv:B) Gecko/;aB Firefox/ Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"ZTE BBaa$2"}
+{"a":"Mozilla/5.0 ((Mobile; ALCATELvYH; rv:3-;;) Gecko/--;B Firefox/; KaiOS/)","name":"Other","os_name":"Other","os":"Other","device":"Alcatel vYH"}
+{"a":"(Mobile; LYF/0T//9/;Zarv:-3) Gecko/a;3 Firefox/3BB KAIOS/","name":"Other","os_name":"Other","os":"Other","device":"LYF 0T"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; (Mobile; Nokia_JN6R_;/Z; rv:;) Gecko/;B Firefox/a KAIOS/ Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Nokia JN6R"}
+{"a":"Mozilla/5.0 (NokiaN302cX)","name":"Nokia","major":"302","os_name":"Other","os":"Other","device":"Nokia N302"}
+{"a":"NOKIA-FwDTUCBrowser","name":"Other","os_name":"Other","os":"Other","device":"Nokia $1$2$3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Lumia Zij Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Lumia Zij"}
+{"a":"Mozilla/5.0 ((Symbian; U; S60 V5; Qd-zH; NokiawI&R))","name":"Other","os_name":"Symbian OS","os":"Symbian OS","device":"Nokia $1$2$3"}
+{"a":"(Symbian; U; -a3;","name":"Other","os_name":"Other","os":"Other","device":"Nokia -a3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; BB10; f) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"BlackBerry f"}
+{"a":"Mozilla/5.0 (Playbook ZRIM Tablet OS)","name":"Other","os_name":"BlackBerry Tablet OS","os":"BlackBerry Tablet OS","device":"BlackBerry Playbook"}
+{"a":"BlackBerry 8290;","name":"BlackBerry","major":"8290","os_name":"BlackBerry OS","os":"BlackBerry OS","device":"BlackBerry 8290"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Blackberry5 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"BlackBerry 5"}
+{"a":"Mozilla/5.0 (Blackberry;)","name":"Other","os_name":"BlackBerry OS","os":"BlackBerry OS","device":"BlackBerry"}
+{"a":"Pixi/59.4002","name":"Other","os_name":"Other","os":"Other","device":"Palm Pixi"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Palm4 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Palm 4"}
+{"a":"Mozilla/5.0 (TreoEw0h)","name":"Other","os_name":"Other","os":"Other","device":"Palm Treo Ew0h"}
+{"a":"webOS/;ZP160U/17/315","name":"Other","os_name":"Other","os":"Other","device":"HP Veer"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Touchpad/8850.2344 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Versus Touchpad/8850.2344"}
+{"a":"Mozilla/5.0 (HPiPAQhM7/98a209)","name":"Other","os_name":"Other","os":"Other","device":"HP iPAQ hM7"}
+{"a":"PDA; PalmOS/sony/model jeor/Revision","name":"Other","os_name":"Other","os":"Other","device":"PalmOS"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; AppleTV Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"AppleTV"}
+{"a":"Mozilla/5.0 (QtCarBrowser)","name":"QtCarBrowser","major":"1","os_name":"Other","os":"Other","device":"Tesla Model S"}
+{"a":"iPhone438,720","name":"Mobile Safari UI/WKWebView","os_name":"iOS","os":"iOS","device":"iPhone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; iPad; Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"iPad"}
+{"a":"Mozilla/5.0 (iPod touch;)","name":"Mobile Safari UI/WKWebView","os_name":"iOS","os":"iOS","device":"iPod"}
+{"a":"iPhone Simulator;","name":"Mobile Safari UI/WKWebView","os_name":"iOS","os":"iOS","device":"iPhone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Watch29,5 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Apple Watch"}
+{"a":"Mozilla/5.0 (Apple Watch;)","name":"Other","os_name":"Other","os":"Other","device":"Apple Watch"}
+{"a":"HomePod;","name":"Other","os_name":"Other","os":"Other","device":"HomePod"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; iPhone Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"iPhone"}
+{"a":"Mozilla/5.0 (CFNetwork/ Darwin/3a  (Mac)t13,63)","name":"CFNetwork","os_name":"iOS","os":"iOS","device":"Mac)t$2,$3"}
+{"a":"CFNetwork/ Darwin/582.1.1 (x64)","name":"CFNetwork","os_name":"iOS","os":"iOS","device":"Mac"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; CFNetwork/; Darwin/5 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"CFNetwork","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"iOS-Device"}
+{"a":"Mozilla/5.0 (Outlook-iOS/1312.142.prod.iphone)","name":"Other","os_name":"iOS","os":"iOS","device":"iPhone"}
+{"a":"acer_loB_","name":"Other","os_name":"Other","os":"Other","device":"Acer loB"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; ALCATEL-Di Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Alcatel Di"}
+{"a":"Mozilla/5.0 (Amoi-hOF)","name":"Other","os_name":"Other","os":"Other","device":"Amoi hOF"}
+{"a":"PadFone ","name":"Other","os_name":"Other","os":"Other","device":"Asus PadFone "}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; asusNexus_bT Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Asus Nexus_bT"}
+{"a":"Mozilla/5.0 (ASUS_Mm-n)","name":"Other","os_name":"Other","os":"Other","device":"Asus Mm-n"}
+{"a":"BIRD.4eT2","name":"Other","os_name":"Other","os":"Other","device":"Bird 4eT2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Dell DS Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Dell DS"}
+{"a":"Mozilla/5.0 (DoCoMo/2.0 Zvz)","name":"Other","os_name":"Other","os":"Other","device":"DoCoMo Zvz"}
+{"a":"RMw_W;FOMA","name":"Other","os_name":"Other","os":"Other","device":"DoCoMo RMw"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; C5;FOMA Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"DoCoMo C5"}
+{"a":"Mozilla/5.0 (HTC; 9 )","name":"Other","os_name":"Other","os":"Other","device":"HTC 9 "}
+{"a":"HuaweiB3","name":"Other","os_name":"Other","os":"Other","device":"Huawei B3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; HUAWEI-AVD Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"HUAWEI-$2"}
+{"a":"Mozilla/5.0 (HUAWEI -JoI)","name":"Other","os_name":"Other","os":"Other","device":"Huawei -JoI"}
+{"a":"vodafoneToER","name":"Other","os_name":"Other","os":"Other","device":"Huawei Vodafone ToER"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; i-mate R2C Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"i-mate R2C"}
+{"a":"Mozilla/5.0 (Kyocera-T)","name":"Other","os_name":"Other","os":"Other","device":"Kyocera T"}
+{"a":"KWC-YdaJ","name":"Other","os_name":"Other","os":"Other","device":"Kyocera YdaJ"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Lenovo_32 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Lenovo 32 "}
+{"a":"Mozilla/5.0 (HbbTV/5.088.90 (;LGE;)","name":"HbbTV","major":"5","minor":"088","patch":"90","os_name":"Other","os":"Other","device":"HbbTV"}
+{"a":"HbbTV/1.1.1Z ;CE-HTML/1.0;Vendor/THOMB; 9/LFB-B3","name":"Other","os_name":"Other","os":"Other","device":"HbbTV"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; HbbTV;   CE-HTML;a3 -; Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"HbbTV"}
+{"a":"Mozilla/5.0 (HbbTV/1.1.1 (;;;;;) Maple_2011)","name":"HbbTV","major":"1","minor":"1","patch":"1","os_name":"Samsung","os_major":"2011","os":"Samsung 2011","device":"HbbTV"}
+{"a":"HbbTV/9927.86.94 (3; CUS: ;","name":"HbbTV","major":"9927","minor":"86","patch":"94","os_name":"Other","os":"Other","device":"HbbTV"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; HbbTV/3265.3.4 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"HbbTV"}
+{"a":"Mozilla/5.0 (LGE; Media/3a;aaa;a-); LG NetCast.Media-51)","name":"Other","os_name":"Other","os":"Other","device":"NetCast$2"}
+{"a":"InettvBrowser/136.77 (3-;SonyaB;-B;-)","name":"Other","os_name":"Other","os":"Other","device":"Inettv"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; InettvBrowser/86.XK5N (BB;;--;;B) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Inettv"}
+{"a":"Mozilla/5.0 (NETTV)","name":"Other","os_name":"Other","os":"Other","device":"Inettv"}
+{"a":"Series60/2.6 LG-IBX","name":"Nokia OSS Browser","major":"2","minor":"6","os_name":"Other","os":"Other","device":"LG $2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; LG-LGZ Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"LG-$2"}
+{"a":"Mozilla/5.0 (LGwlu40u)","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"LG9Mo","name":"Other","os_name":"Other","os":"Other","device":"LG 9Mo"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; KIN.3a 8.6 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Microsoft KIN.3a"}
+{"a":"Mozilla/5.0 (MSIEXbox)","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"; ARM; Trident/6.0; Touch;","name":"IE","major":"10","minor":"0","os_name":"Other","os":"Other","device":"Microsoft Surface RT"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; Motorola-W Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"Motorola-$2"}
+{"a":"Mozilla/5.0 (MOTO-W)","name":"Other","os_name":"Other","os":"Other","device":"Motorola W"}
+{"a":"MOT-Yqu","name":"Other","os_name":"Other","os":"Other","device":"Motorola Yqu"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Nintendo WiiU Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Nintendo Wii U"}
+{"a":"Mozilla/5.0 (Nintendo 3DS;)","name":"NetFront NX","os_name":"Other","os":"Other","device":"Nintendo 3DS"}
+{"a":"PantechLw","name":"Other","os_name":"Other","os":"Other","device":"Pantech Lw"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; PhilipsTz Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Philips Tz"}
+{"a":"Mozilla/5.0 (Philips 4o)","name":"Other","os_name":"Other","os":"Other","device":"Philips 4o"}
+{"a":"SMART-TV;  Tizen ","name":"Other","os_name":"Other","os":"Other","device":"Samsung SMART-TV"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; SymbianOS/9.3aZ/ Samsung/2 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Samsung 2 Build"}
+{"a":"Mozilla/5.0 (SamsungSGHi1)","name":"Other","os_name":"Other","os":"Other","device":"Samsung $2$3"}
+{"a":"SAMSUNG-ANDROID-MMS/W","name":"Other","os_name":"Other","os":"Other","device":"W"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; SAMSUNG; XL Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Samsung XL"}
+{"a":"Mozilla/5.0 (Dreamcast)","name":"Other","os_name":"Other","os":"Other","device":"Sega Dreamcast"}
+{"a":"SIE-2","name":"Other","os_name":"Other","os":"Other","device":"Siemens 2"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Softbank/2.0/BK Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Softbank BK"}
+{"a":"Mozilla/5.0 (SonyEricssonHB9i)","name":"Other","os_name":"Other","os":"Other","device":"Ericsson HB9i"}
+{"a":"Android aa-a; B3 Sony/","name":"Other","os_name":"Android","os":"Android","device":"$2 B3"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Sony/3Rp; Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"$2 en-us;"}
+{"a":"Mozilla/5.0 (Puffin/03IT)","name":"Other","os_name":"Other","os":"Other","device":"iPad"}
+{"a":"Puffin/4419IP","name":"Other","os_name":"Other","os":"Other","device":"iPhone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; Puffin/5AT Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"Generic Tablet"}
+{"a":"Mozilla/5.0 (Puffin/050AP)","name":"Other","os_name":"Other","os":"Other","device":"Generic Smartphone"}
+{"a":"Android 7472.54; GN-G; WOWMobile 9aZ/ Build/","name":"Android","major":"7472","minor":"54","os_name":"Android","os_major":"7472","os_minor":"54","os":"Android 7472.54","device":"9aZ/"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Android-417.3-update1; IS-  ;Z99;) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"Z99;"}
+{"a":"Mozilla/5.0 (Android-6.793; Hu_JK-   ;/ ;))","name":"Other","os_name":"Android","os_major":"6","os_minor":"793","os":"Android 6.793","device":"/ ;"}
+{"a":"Android-8.291;   d-  ;   /Z)","name":"Other","os_name":"Android","os_major":"8","os_minor":"291","os":"Android 8.291","device":"/Z"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Android-5393.5;  i_;) Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Android-5393.5;  i_;"}
+{"a":"Mozilla/5.0 (Android 0303.4140.83;   -Ks;  9 /))","name":"Android","major":"0303","minor":"4140","patch":"83","os_name":"Android","os_major":"0303","os_minor":"4140","os":"Android 0303.4140.83","device":"9 /"}
+{"a":"Android 27; B) AppleWebKit  Mobile Safari","name":"Android","major":"27","os_name":"Android","os_major":"27","os":"Android 27","device":"B"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.3.2; en-us; Android 3122; -) AppleWebKit Z Safari Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"3","patch":"2","os_name":"Android","os_major":"4","os_minor":"3","os":"Android 4.3.2","device":"Android 3122; -"}
+{"a":"Mozilla/5.0 (Android 1.4928; 3-B- Build)","name":"Android","major":"1","minor":"4928","os_name":"Android","os_major":"1","os_minor":"4928","os":"Android 1.4928","device":"3-B-"}
+{"a":"GoogleTV","name":"Other","os_name":"Other","os":"Other","device":"GoogleTV"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; WebTV/579 5401 Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"0","patch":"2","os_name":"Android","os_major":"4","os_minor":"0","os":"Android 4.0.2","device":"WebTV/579 5401"}
+{"a":"Mozilla/5.0 (Roku/DVP-82.7404)","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"AndroidZ/Pad","name":"Other","os_name":"Android","os":"Android","device":"Generic Tablet"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; MobileSafari Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"MobileSafari"}
+{"a":"Mozilla/5.0 (elaine)","name":"Other","os_name":"Other","os":"Other","device":"Generic Smartphone"}
+{"a":"semanticdiscovery","name":"semanticdiscovery","os_name":"Other","os":"Other","device":"Spider"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.1.2; en-us; attw Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"1","patch":"2","os_name":"Android","os_major":"4","os_minor":"1","os":"Android 4.1.2","device":"attw"}
+{"a":"Mozilla/5.0 (n202)","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"sph-","name":"Other","os_name":"Other","os":"Other","device":"Generic Feature Phone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.4.2; en-us; cldc Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"4","patch":"2","os_name":"Android","os_major":"4","os_minor":"4","os":"Android 4.4.2","device":"cldc"}
+{"a":"Mozilla/5.0 (Ice)","name":"Other","os_name":"Other","os":"Other","device":"Other"}
+{"a":"obigo","name":"Other","os_name":"Other","os":"Other","device":"Generic Feature Phone"}
+{"a":"Mozilla/5.0 (Linux; U; Android 4.2.2; en-us; Mac OS Build/X1) AppleWebKit/534.30 Version/4.0 Mobile Safari/534.30","name":"Android","major":"4","minor":"2","patch":"2","os_name":"Android","os_major":"4","os_minor":"2","os":"Android 4.2.2","device":"Mac OS"}

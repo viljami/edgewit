@@ -15,6 +15,10 @@ use crate::{
 fn source(settings: &Value) -> IndexMeta {
     let mut settings = settings.clone();
     settings["blocks.write"] = true.into();
+    index(&settings)
+}
+
+fn index(settings: &Value) -> IndexMeta {
     let body = json!({"settings": settings, "aliases": {"al": {}}}).to_string();
     let CreateBody {
         settings, aliases, ..
@@ -165,4 +169,55 @@ fn the_number_of_shards_an_action_reaches(
     let body = json!({"settings": {"index.number_of_shards": to}});
     let created = created((action, &body), &source, 0);
     assert_eq!(created.err().map(|error| error.reason).as_deref(), refused);
+}
+
+/// Each names one thing wrong with a request, the first with none.
+#[rstest]
+#[case::nothing(Action::Shrink, json!({"max_shard_size": "1b"}), None)]
+#[case::a_split_without_shards(Action::Split, json!({}), Some("index.number_of_shards is required for split operations"))]
+#[case::a_size_for_a_split(Action::Split, json!({"max_shard_size": "1b", "settings": {"index.number_of_shards": 2}}),
+    Some("Unsupported parameter [max_shard_size]"))]
+#[case::a_size_and_shards(Action::Shrink, json!({"max_shard_size": "1b", "settings": {"index.number_of_shards": 2}}),
+    Some("Cannot set max_shard_size and index.number_of_shards at the same time!"))]
+#[case::no_size(Action::Shrink, json!({"max_shard_size": "0b"}), Some("max_shard_size must be greater than 0"))]
+#[case::a_block(Action::Clone, json!({"settings": {"index.blocks.metadata": true}}),
+    Some("target index [new] will be blocked by [index.blocks.metadata=true]"))]
+#[case::routing_shards(Action::Clone, json!({"settings": {"index.number_of_routing_shards": 8}}),
+    Some("cannot provide index.number_of_routing_shards on resize"))]
+fn a_request_says_what_is_wrong_with_it(
+    #[case] action: Action,
+    #[case] body: Value,
+    #[case] refused: Option<&str>,
+) {
+    let parsed = Request::parse(action, "new", body.to_string().as_bytes());
+    match refused {
+        None => assert!(parsed.is_ok()),
+        Some(reason) => {
+            let err = parsed.unwrap_err().reason;
+            assert!(err.contains(reason), "{err}");
+        }
+    }
+}
+
+/// A `read_only` block stops the writes too, but the new index must not copy it.
+#[rstest]
+#[case::copied(json!({}), Some("which is copied from the source index [source]"))]
+#[case::taken_away(json!({"settings": {"index.blocks.read_only": null}}), None)]
+fn a_read_only_source_needs_a_new_index_without_the_block(
+    #[case] body: Value,
+    #[case] refused: Option<&str>,
+) {
+    let source = index(&json!({"blocks.read_only": true}));
+    match (created((Action::Clone, &body), &source, 0), refused) {
+        (Ok(body), None) => assert_eq!(body["settings"].get("index.blocks.read_only"), None),
+        (Err(err), Some(reason)) => assert!(err.reason.contains(reason), "{}", err.reason),
+        (answer, _) => panic!("{answer:?}"),
+    }
+}
+
+#[test]
+fn a_source_that_takes_writes_is_refused() {
+    let source = index(&json!({}));
+    let refused = created((Action::Clone, &json!({})), &source, 0).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::IllegalStateException);
 }
