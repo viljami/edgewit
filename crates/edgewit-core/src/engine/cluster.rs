@@ -57,9 +57,9 @@ impl Engine {
     /// not one plain directory name is skipped, so a corrupt or forged cluster state cannot remove a directory
     /// outside `data_dir/indices`.
     pub fn forget_indices(&self, uuids: &[String]) {
-        let mut shards = self.write_shards();
         for uuid in uuids {
-            shards.retain(|(open, _), _| open != uuid);
+            let _gate = self.gates.of(uuid);
+            self.write_shards().retain(|(open, _), _| open != uuid);
             if !crate::name::is_plain_dir(uuid) {
                 tracing::warn!("not removing index directory [{uuid}]: not a plain directory name");
                 continue;

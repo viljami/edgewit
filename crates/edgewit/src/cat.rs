@@ -216,24 +216,42 @@ async fn cluster_rows(
 /// catalog alone answers and every count is zero. A closed index has no counts.
 fn rows(engine: &Engine, expr: &str) -> Result<Vec<Row>, edgewit_core::error::IndexError> {
     let catalog = engine.catalog();
-    let mut rows = Vec::new();
-    for meta in catalog
-        .resolve(expr)?
-        .iter()
-        .filter_map(|name| catalog.get(name))
-    {
-        let docs = if meta.closed || !engine.is_recovered() {
-            0
-        } else {
-            engine.doc_count(&meta)?
-        };
-        rows.push(Row {
-            meta,
-            docs,
-            health: None,
-        });
+    let names = catalog.resolve(expr)?;
+    let metas: Vec<_> = names.iter().filter_map(|name| catalog.get(name)).collect();
+    let recovered = engine.is_recovered();
+    if recovered {
+        engine.open_together(&metas, |uuid, number| engine.is_local(uuid, number));
     }
-    Ok(rows)
+    let rows = metas
+        .into_iter()
+        .filter_map(|meta| row(engine, meta, recovered).transpose());
+    rows.collect()
+}
+
+/// The row of `meta`; `None` when the index was deleted since it was listed.
+fn row(
+    engine: &Engine,
+    meta: IndexMeta,
+    recovered: bool,
+) -> Result<Option<Row>, edgewit_core::error::IndexError> {
+    let docs = if meta.closed || !recovered {
+        Ok(0)
+    } else {
+        engine.doc_count(&meta)
+    };
+    let (meta, docs) = match docs {
+        Ok(docs) => (meta, docs),
+        Err(error) => match engine.catalog().get(&meta.name) {
+            Some(now) if now.uuid == meta.uuid && !now.closed => return Err(error),
+            Some(now) if now.uuid == meta.uuid => (now, 0),
+            _ => return Ok(None),
+        },
+    };
+    Ok(Some(Row {
+        meta,
+        docs,
+        health: None,
+    }))
 }
 
 fn format(query: &[(String, String)]) -> Result<Format, Response> {
