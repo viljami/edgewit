@@ -59,7 +59,7 @@ impl Restriction {
 pub type Restrictions = BTreeMap<String, Restriction>;
 
 /// `targets` and their alias `filters` with `restrictions` applied: each restricted index gets its query as one more
-/// filter, and mappings without its hidden fields.
+/// filter, which reads the hidden fields too, and mappings without them.
 #[must_use]
 pub fn apply(
     targets: Vec<Target>,
@@ -76,7 +76,7 @@ pub fn apply(
                 }),
                 None => query.clone(),
             };
-            filters.insert(index.clone(), joined);
+            filters.insert(index.clone(), Query::AllFields(Box::new(joined)));
         }
     }
     let targets = targets
@@ -93,8 +93,10 @@ pub fn restrict_meta(mut meta: IndexMeta, restrictions: &Restrictions) -> IndexM
     let Some(restriction) = restrictions.get(&meta.name) else {
         return meta;
     };
+    let all = Arc::new(meta.mappings.clone());
     if let Some(rule) = &restriction.fields {
         meta.mappings = rule.mappings(&meta.mappings);
+        meta.mappings.hides_fields = true;
         meta.mappings.drop_aliases(&|target| !rule.shows(target));
         meta.shown_fields = Some(Arc::clone(rule));
     }
@@ -102,6 +104,8 @@ pub fn restrict_meta(mut meta: IndexMeta, restrictions: &Restrictions) -> IndexM
         // What reads a masked field is refused by its name, which another name must not get around.
         meta.mappings.drop_aliases(&|target| masks.0.masks(target));
     }
+    // The query of the role may name what was taken out.
+    meta.mappings.unrestricted = Some(all);
     meta.masked_fields.clone_from(&restriction.masks);
     meta.hidden_documents = restriction.query.is_some();
     meta
@@ -121,7 +125,7 @@ pub fn source<'a>(meta: &IndexMeta, bytes: &'a [u8]) -> Cow<'a, [u8]> {
         None => object,
     };
     let shown = match &meta.masked_fields {
-        Some(masks) => mask::source(&*masks.0, shown),
+        Some(masks) => mask::source(&*masks.0, &meta.mappings, shown),
         None => shown,
     };
     Cow::Owned(serde_json::to_vec(&shown).unwrap_or_default())

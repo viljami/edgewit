@@ -54,24 +54,12 @@ pub struct Mappings {
     /// What the index leaves out of a document instead of refusing it, which its settings keep.
     #[serde(skip)]
     pub skips: Skips,
-}
-
-impl Default for Mappings {
-    /// No fields, and OpenSearch's default `dynamic` without having been given it.
-    fn default() -> Self {
-        Self {
-            dynamic: Dynamic::default(),
-            dynamic_set: false,
-            properties: Properties::new(),
-            meta: None,
-            options: Options::new(),
-            detection: Detection::default(),
-            routing_required: false,
-            follows_options: true,
-            analyzers: Analyzers::builtin(),
-            skips: Skips::default(),
-        }
-    }
+    /// For a user who may not see every field: these mappings with all of them ([`Mappings::all_fields`]).
+    #[serde(skip)]
+    pub unrestricted: Option<Arc<Mappings>>,
+    /// Whether some of the fields are hidden from the user of a search.
+    #[serde(skip)]
+    pub hides_fields: bool,
 }
 
 fn given() -> bool {
@@ -211,6 +199,8 @@ impl Mappings {
             follows_options: true,
             analyzers: Analyzers::builtin(),
             skips: Skips::default(),
+            unrestricted: None,
+            hides_fields: false,
         })
     }
 

@@ -77,6 +77,8 @@ pub enum Query {
         filter: Box<Query>,
         boost: f32,
     },
+    /// The query of a role: it reads every field, also those that the user may not see.
+    AllFields(Box<Query>),
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]

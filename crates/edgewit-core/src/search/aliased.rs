@@ -119,6 +119,8 @@ pub fn rename(query: &mut Query, mappings: &Mappings) {
             return;
         }
         Query::MatchAll { .. }
+        // Compiling it replaces them, with the mappings that it reads.
+        | Query::AllFields(_)
         | Query::MatchNone
         | Query::Ids { .. }
         | Query::MultiMatch(_)

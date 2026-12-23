@@ -47,6 +47,14 @@ impl<'a> Context<'a> {
 }
 
 impl Context<'_> {
+    /// For the query of a role, which reads the fields that the user may not see too.
+    pub(crate) fn all_fields(&self) -> Context<'_> {
+        Context {
+            mappings: self.mappings.all_fields(),
+            ..*self
+        }
+    }
+
     /// For a query nobody reads the scores of.
     pub(crate) fn unscored(&self) -> Context<'_> {
         Context {

@@ -172,6 +172,7 @@ impl Collector<'_> {
                 self.word(&range.field, Word::Pattern(matcher));
             }
             Query::MatchAll { .. }
+            | Query::AllFields(_)
             | Query::MatchNone
             | Query::Exists { .. }
             | Query::Ids { .. }
