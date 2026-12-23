@@ -1,6 +1,6 @@
 ---
 title: Single sign-on
-description: Let users of your identity provider sign in to Edgewit with OpenID Connect or JSON Web Tokens, configured as in OpenSearch.
+description: Let users of your identity provider sign in to Edgewit with OpenID Connect, JSON Web Tokens, LDAP or Active Directory, configured as in OpenSearch.
 ---
 
 Users can sign in with an identity you already manage, instead of a password kept in Edgewit. The configuration is
@@ -11,6 +11,7 @@ OpenSearch's own `config.yml`, so a file you have works here too (vNEXT).
 | User name and password in Edgewit | `basic` | `intern` |
 | [OpenID Connect](#openid-connect): Keycloak, Entra ID, Okta | `openid` | `noop` |
 | [JSON Web Token](#json-web-tokens) with a key you copy | `jwt` | `noop` |
+| [LDAP or Active Directory](#ldap-and-active-directory): the password they have there | `basic` | `ldap` |
 
 What an identity may do still comes from [roles and role mappings](../users-and-roles/).
 
@@ -119,6 +120,93 @@ curl -H "Authorization: Bearer $TOKEN" localhost:9200/logs/_search
 - **Expired tokens** are refused at once, and they do not count as failed logins.
 - **Always set `required_audience`** if your provider signs tokens for other services with the same key. Without it, their
   tokens work here too.
+
+## LDAP and Active Directory
+
+Users sign in with the name and password they have in your directory, and get their groups there as backend roles. For
+Active Directory:
+
+```yaml
+    authc:
+      directory:
+        order: 0
+        http_authenticator:
+          type: basic
+          challenge: false
+        authentication_backend:
+          type: ldap
+          config: &directory
+            enable_ssl: true
+            hosts: [dc1.example.com:636, dc2.example.com:636]
+            pemtrustedcas_filepath: directory-ca.pem
+            bind_dn: cn=edgewit,ou=services,dc=example,dc=com
+            password: ${env.DIRECTORY_PASSWORD}
+            userbase: ou=people,dc=example,dc=com
+            usersearch: (sAMAccountName={0})
+            username_attribute: sAMAccountName
+            rolebase: ou=groups,dc=example,dc=com
+            rolesearch: (member={0})
+            rolename: cn
+            resolve_nested_roles: true
+      passwords:
+        order: 1
+        http_authenticator:
+          type: basic
+          challenge: true
+        authentication_backend:
+          type: intern
+    authz:
+      groups:
+        authorization_backend:
+          type: ldap
+          config: *directory
+```
+
+For OpenLDAP, use `uid` instead of `sAMAccountName`. Then map the groups in [role mappings](../users-and-roles/). `authc` and
+`authz` work alone too: a user who came with a token gets the groups of the directory as well.
+
+**The connection,** for both:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `hosts` | `localhost` | The servers, tried in order. Without a port, 389, or 636 with `enable_ssl` |
+| `bind_dn`, `password` | nobody | Who searches the directory. It needs no rights but reading |
+| `enable_ssl`, `enable_start_tls` | `false` | TLS from the start, or on the plain port. Use one of them: without, passwords cross the network readable |
+| `pemtrustedcas_filepath`, `verify_hostnames`, `enable_ssl_client_auth`, `pemcert_filepath`, `pemkey_filepath` | the system's authorities | As for [OpenID Connect](#openid-connect) |
+| `connect_timeout`, `response_timeout` | `5000`, 30 seconds | How long to wait, in milliseconds |
+
+**Finding the user,** for both:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `userbase` | the whole directory | Where users are |
+| `usersearch` | `(sAMAccountName={0})` | Finds the user. `{0}` is the name they typed |
+| `users` | none | Several places instead, each with `base`, `search` and `order`. The first with the user counts, or all with `search_all_bases: true` |
+| `username_attribute` | the whole DN | The attribute that is the user name in Edgewit (`authc` only) |
+| `custom_attr_allowlist`, `custom_attr_maxval_len` | all, `36` | Which attributes roles can use, and how long they may be (`authc` only) |
+
+**Finding the roles,** for `authz`:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `rolebase`, `rolesearch` | the whole directory, `(member={0})` | Where groups are and which count. `{0}` is the user's DN, `{1}` the user name, `{2}` the attribute that `userroleattribute` names |
+| `roles` | none | Several places instead, each with `base` and `search` |
+| `rolename` | `name` | The attribute that is the role's name, or `dn` for all of its DN |
+| `userrolename` | none | Attributes of the user that name roles, such as `memberOf`. With commas |
+| `rolesearch_enabled` | `true` | `false` takes only the roles of `userrolename` |
+| `resolve_nested_roles`, `max_nested_depth` | `false`, `30` | Whether the groups that hold a group count too, and how many levels up |
+| `nested_role_filter` | none | Groups, by DN, whose own groups don't count |
+| `skip_users` | none | Users, by name or DN, who get no roles here. Name your internal users to save a question to the directory |
+| `exclude_roles` | none | Roles that nobody gets |
+
+- **An answer counts for an hour.** A new group or a disabled account takes up to an hour to reach a node where the user
+  signed in before.
+- **When the directory is down,** new sign-ins fail, but do not count as wrong passwords, so nobody is locked out by it. When
+  only the directory of `authz` is down, users sign in without its roles.
+- **Attributes in roles:** `${attr.ldap.department}` works in index patterns and in document-level security. Passwords are never
+  among them.
+- **Two users with one name** in the same place cannot sign in. The log says so.
+- **Not followed:** referrals to another directory. In a forest with several domains, use the global catalog, port 3269.
 
 ## Check who you are
 
