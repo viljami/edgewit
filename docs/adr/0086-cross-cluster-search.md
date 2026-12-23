@@ -2,6 +2,7 @@
 
 Status: accepted. Spec §3 (`_search` with `alias:index`). Builds on ADR 0085 (remote clusters) and ADR 0022 (the
 cluster search). Milestone C12 ("cross-cluster search") of the clustering plan, part 2.
+`filters` runs in the aggregation engine since ADR 0149, on every node.
 
 ## Context
 
