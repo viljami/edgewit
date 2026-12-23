@@ -288,8 +288,8 @@ A user with this role sees `"ssn": "b1adc969…e090"`, the hash of the real valu
   If a document has an object where the masked field has a value, every string in it is masked.
 - **Queries see real values**, as in OpenSearch: `{"term": {"ssn": "123-45-6789"}}` finds the document. Hide with `fls`
   a field whose values a user may not even test.
-- **Refused with a 403:** aggregations, sorts, `collapse` and suggesters on a masked field, and scripts for a user with
-  masks on the index. OpenSearch answers these with masked values; Edgewit does not mask indexed values yet, so it
+- **Refused with a 403:** aggregations, sorts (also in `top_hits` and `inner_hits`), `collapse` and suggesters on a masked
+  field, and scripts and `explain` for a user with masks on the index. OpenSearch answers these with masked values; Edgewit does not mask indexed values yet, so it
   refuses rather than show the real ones.
 - **Several roles:** every matching role's entries count, and for each field the first entry that names it decides.
 
