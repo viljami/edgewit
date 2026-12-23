@@ -121,6 +121,11 @@ impl Pressure {
         &self.configured
     }
 
+    /// Counts what a client's request takes beyond its body, once bytes are added to it.
+    pub(crate) fn hold(self: &Arc<Self>) -> Held {
+        Held::new(Arc::clone(self), Stage::Coordinating)
+    }
+
     fn counts(&self) -> std::sync::MutexGuard<'_, Both> {
         self.counts.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -155,7 +160,7 @@ impl Pressure {
 }
 
 /// The bytes one write counts for, given back when it is dropped.
-struct Held {
+pub(crate) struct Held {
     pressure: Arc<Pressure>,
     stage: Stage,
     bytes: Mutex<u64>,
@@ -178,7 +183,7 @@ impl Held {
     ///
     /// OpenSearch's `rejected_execution_exception` when the node's writes would pass the limit; they are not counted
     /// then.
-    fn add(&self, bytes: u64) -> Result<(), IndexError> {
+    pub(crate) fn add(&self, bytes: u64) -> Result<(), IndexError> {
         let limit = self.pressure.limit;
         let mut counts = self.pressure.counts();
         let before = counts.current();
@@ -289,7 +294,8 @@ async fn discard(chunks: &mut BodyDataStream) {
     while let Some(Ok(_)) = chunks.next().await {}
 }
 
-/// Whether a request writes documents its body holds: `_bulk`, or `_doc`, `_create` or `_update` in an index.
+/// Whether a request writes documents its body holds: `_bulk`, metrics (ADR 0175), or `_doc`, `_create` or `_update`
+/// in an index.
 fn is_write(method: &Method, path: &str) -> bool {
     if !matches!(*method, Method::PUT | Method::POST) {
         return false;
@@ -297,7 +303,11 @@ fn is_write(method: &Method, path: &str) -> bool {
     let parts: Vec<&str> = path.trim_matches('/').split('/').collect();
     matches!(
         parts[..],
-        ["_bulk"] | [_, "_bulk" | "_doc"] | [_, "_doc" | "_create" | "_update", _]
+        ["_bulk"]
+            | [_, "_bulk" | "_doc"]
+            | [_, "_doc" | "_create" | "_update", _]
+            | ["_otlp", "v1", "metrics"]
+            | [_, "_otlp", "v1", "metrics"]
     )
 }
 

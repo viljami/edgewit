@@ -122,6 +122,7 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_create", [_]) => write("indices:data/write/index", target),
         ("_update", [_]) => write("indices:data/write/update", target),
         ("_bulk", []) => body(&["indices:data/write/bulk"], Body::Bulk { default_index }),
+        ("_otlp", ["v1", "metrics"]) => metrics::writes(target),
         ("_mget", []) => body(&["indices:data/read/mget"], Body::Mget { default_index }),
         ("_msearch", []) => body(
             &["indices:data/read/msearch"],
@@ -260,6 +261,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
                 default_index: None,
             },
         ),
+        ["_otlp", "v1", "metrics"] => metrics::writes(METRICS),
         ["_reindex"] => body(&["indices:data/write/reindex"], Body::Reindex),
         ["_aliases"] if reading => index("indices:admin/aliases/get", "*"),
         ["_aliases"] => body(&[], Body::Aliases),
@@ -484,6 +486,9 @@ pub fn percent_decode(segment: &str) -> String {
     }
     String::from_utf8(out).unwrap_or_else(|_| segment.to_owned())
 }
+
+mod metrics;
+pub use metrics::METRICS;
 
 #[cfg(test)]
 mod tests;
