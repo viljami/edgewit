@@ -36,4 +36,4 @@ A snapshot must be restorable on another device, because the first one may be go
 - One key for a fleet means that a stolen device's key opens every snapshot it can reach. Give each site its own key and
   bucket path, and each device credentials for its own path only.
 - `crypto_settings` in a repository's body is not read: the key is a setting of the node.
-- A release before vNEXT cannot read such a repository.
+- A release before 8.2.0 cannot read such a repository.

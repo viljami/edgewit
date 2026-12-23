@@ -27,4 +27,4 @@ An API that changes a key while the node runs was left out: the key would travel
 ## Consequences
 
 - To make a leaked key worthless for old files too, restore a snapshot into an empty `data_dir` with a new key.
-- A release before vNEXT stays unable to read `data_dir` until it is decrypted, and refuses its version after that (ADR 0134).
+- A release before 8.2.0 stays unable to read `data_dir` until it is decrypted, and refuses its version after that (ADR 0134).

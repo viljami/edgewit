@@ -127,5 +127,5 @@ In a cluster any node answers: it reads each shard from the node holding its pri
 ## Limits today
 
 - Expiry by `index.data.retention` takes no `_seq_no` and is not in the feed: apply your own retention.
-- An index made before vNEXT has no `_seq_no` column. A read opens every document of the segments that hold a change;
+- An index made before 8.2.0 has no `_seq_no` column. A read opens every document of the segments that hold a change;
   in newer indices it opens only the changed documents. `_reindex` into a new index adds the column.
