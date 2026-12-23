@@ -1,0 +1,839 @@
+---
+source: crates/edgewit-e2e/tests/compat/unsigned_long.rs
+expression: shown
+---
+[
+  {
+    "found": [
+      "a"
+    ],
+    "query": {
+      "term": {
+        "u": 0
+      }
+    }
+  },
+  {
+    "found": [
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gt": 0
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gte": 0
+        }
+      }
+    }
+  },
+  {
+    "found": [],
+    "query": {
+      "range": {
+        "u": {
+          "lt": 0
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lte": 0
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "b"
+    ],
+    "query": {
+      "term": {
+        "u": 42
+      }
+    }
+  },
+  {
+    "found": [
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gt": 42
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "b",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gte": 42
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "c"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lt": 42
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lte": 42
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "b"
+    ],
+    "query": {
+      "term": {
+        "u": 42.0
+      }
+    }
+  },
+  {
+    "found": [
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gt": 42.0
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "b",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gte": 42.0
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "c"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lt": 42.0
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lte": 42.0
+        }
+      }
+    }
+  },
+  {
+    "found": [],
+    "query": {
+      "term": {
+        "u": 42.5
+      }
+    }
+  },
+  {
+    "found": [
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gt": 42.5
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gte": 42.5
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lt": 42.5
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lte": 42.5
+        }
+      }
+    }
+  },
+  {
+    "found": [],
+    "query": {
+      "term": {
+        "u": "42.5"
+      }
+    }
+  },
+  {
+    "found": [
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gt": "42.5"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gte": "42.5"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lt": "42.5"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lte": "42.5"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "d"
+    ],
+    "query": {
+      "term": {
+        "u": 9223372036854775807
+      }
+    }
+  },
+  {
+    "found": [
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gt": 9223372036854775807
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gte": 9223372036854775807
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lt": 9223372036854775807
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lte": 9223372036854775807
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "e"
+    ],
+    "query": {
+      "term": {
+        "u": 9223372036854775808
+      }
+    }
+  },
+  {
+    "found": [
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gt": 9223372036854775808
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gte": 9223372036854775808
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lt": 9223372036854775808
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lte": 9223372036854775808
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "g"
+    ],
+    "query": {
+      "term": {
+        "u": "18446744073709551614"
+      }
+    }
+  },
+  {
+    "found": [
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gt": "18446744073709551614"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gte": "18446744073709551614"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lt": "18446744073709551614"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lte": "18446744073709551614"
+        }
+      }
+    }
+  },
+  {
+    "found": [],
+    "query": {
+      "term": {
+        "u": 10000000000000000000.0
+      }
+    }
+  },
+  {
+    "found": [
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gt": 10000000000000000000.0
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "gte": 10000000000000000000.0
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lt": 10000000000000000000.0
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e"
+    ],
+    "query": {
+      "range": {
+        "u": {
+          "lte": 10000000000000000000.0
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: Value [-1] is out of range for an unsigned long",
+    "query": {
+      "term": {
+        "u": -1
+      }
+    }
+  },
+  {
+    "found": "failed to create query: Value [-1] is out of range for an unsigned long",
+    "query": {
+      "range": {
+        "u": {
+          "gt": -1
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: Value [-1] is out of range for an unsigned long",
+    "query": {
+      "range": {
+        "u": {
+          "gte": -1
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: Value [-1] is out of range for an unsigned long",
+    "query": {
+      "range": {
+        "u": {
+          "lt": -1
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: Value [-1] is out of range for an unsigned long",
+    "query": {
+      "range": {
+        "u": {
+          "lte": -1
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: Value [18446744073709551616] is out of range for an unsigned long",
+    "query": {
+      "term": {
+        "u": "18446744073709551616"
+      }
+    }
+  },
+  {
+    "found": "failed to create query: Value [18446744073709551616] is out of range for an unsigned long",
+    "query": {
+      "range": {
+        "u": {
+          "gt": "18446744073709551616"
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: Value [18446744073709551616] is out of range for an unsigned long",
+    "query": {
+      "range": {
+        "u": {
+          "gte": "18446744073709551616"
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: Value [18446744073709551616] is out of range for an unsigned long",
+    "query": {
+      "range": {
+        "u": {
+          "lt": "18446744073709551616"
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: Value [18446744073709551616] is out of range for an unsigned long",
+    "query": {
+      "range": {
+        "u": {
+          "lte": "18446744073709551616"
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: For input string: \"abc\"",
+    "query": {
+      "term": {
+        "u": "abc"
+      }
+    }
+  },
+  {
+    "found": "failed to create query: For input string: \"abc\"",
+    "query": {
+      "range": {
+        "u": {
+          "gt": "abc"
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: For input string: \"abc\"",
+    "query": {
+      "range": {
+        "u": {
+          "gte": "abc"
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: For input string: \"abc\"",
+    "query": {
+      "range": {
+        "u": {
+          "lt": "abc"
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: For input string: \"abc\"",
+    "query": {
+      "range": {
+        "u": {
+          "lte": "abc"
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: For input string: \"true\"",
+    "query": {
+      "term": {
+        "u": true
+      }
+    }
+  },
+  {
+    "found": "failed to create query: For input string: \"true\"",
+    "query": {
+      "range": {
+        "u": {
+          "gt": true
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: For input string: \"true\"",
+    "query": {
+      "range": {
+        "u": {
+          "gte": true
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: For input string: \"true\"",
+    "query": {
+      "range": {
+        "u": {
+          "lt": true
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: For input string: \"true\"",
+    "query": {
+      "range": {
+        "u": {
+          "lte": true
+        }
+      }
+    }
+  }
+]

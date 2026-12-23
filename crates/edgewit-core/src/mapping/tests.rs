@@ -31,6 +31,8 @@ fn empty_is_dynamic_true_without_fields() {
 #[case::byte("byte", FieldType::Byte)]
 #[case::double("double", FieldType::Double)]
 #[case::float("float", FieldType::Float)]
+#[case::unsigned_long("unsigned_long", FieldType::UnsignedLong)]
+#[case::half_float("half_float", FieldType::HalfFloat)]
 #[case::boolean("boolean", FieldType::Boolean)]
 #[case::date("date", FieldType::Date(None))]
 #[case::object("object", FieldType::Object(Properties::new()))]
@@ -446,5 +448,28 @@ fn an_update_that_does_not_mention_ignore_malformed_forgets_it() {
 fn a_parameter_or_a_name_is_refused(#[case] properties: Value, #[case] reason: &str) {
     let error = Mappings::parse(&json!({"properties": properties})).unwrap_err();
 
+    assert_eq!(error.reason, reason);
+}
+
+#[rstest]
+#[case::number(json!(100), json!(100.0))]
+#[case::text(json!("2.5"), json!(2.5))]
+fn a_scaled_float_shows_its_factor(#[case] factor: Value, #[case] shown: Value) {
+    let field = |factor: Value| json!({"type": "scaled_float", "scaling_factor": factor});
+    let mappings = parsed(&json!({"properties": {"f": field(factor)}}));
+    assert_eq!(mappings.render()["properties"]["f"], field(shown));
+}
+
+#[rstest]
+#[case::missing(json!({}), "Field [scaling_factor] is required")]
+#[case::zero(json!({"scaling_factor": 0}), "[scaling_factor] must be a positive number, got [0.0]")]
+#[case::no_number(json!({"scaling_factor": "ten"}), "For input string: \"ten\"")]
+#[case::null(
+    json!({"scaling_factor": null}),
+    "[scaling_factor] on mapper [f] of type [scaled_float] must not have a [null] value"
+)]
+fn a_scaled_float_needs_a_factor(#[case] mut field: Value, #[case] reason: &str) {
+    field["type"] = "scaled_float".into();
+    let error = Mappings::parse(&json!({"properties": {"f": field}})).unwrap_err();
     assert_eq!(error.reason, reason);
 }

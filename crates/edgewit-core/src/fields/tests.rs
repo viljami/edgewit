@@ -10,6 +10,9 @@ fn mappings() -> Mappings {
         "b": {"type": "byte"},
         "p": {"type": "double"},
         "r": {"type": "float"},
+        "h": {"type": "half_float"},
+        "u": {"type": "unsigned_long"},
+        "s": {"type": "scaled_float", "scaling_factor": 10},
         "f": {"type": "boolean"},
         "at": {"type": "date"},
         "es": {"type": "date", "format": "epoch_second"},
@@ -76,6 +79,13 @@ fn keywords_are_normalized() {
 #[case("f", json!("yes"), None)]
 #[case("k", json!(1.5), Some(Indexed::Keyword("1.5".to_owned())))]
 #[case("at", json!("never"), None)]
+#[case("h", json!(79.99), Some(Indexed::Half(79.99)))]
+#[case("h", json!("65519"), Some(Indexed::Half(65519.0)))]
+#[case("h", json!(65520), None)]
+#[case("u", json!("18446744073709551615.9"), Some(Indexed::Unsigned(u64::MAX)))]
+#[case("u", json!(-1), None)]
+#[case("s", json!("79.96"), Some(Indexed::Double(80.0)))]
+#[case("s", json!("NaN"), None)]
 fn query_values_coerce_like_documents(
     #[case] path: &str,
     #[case] value: Value,
@@ -208,4 +218,28 @@ fn a_metadata_field_is_a_keyword_without_doc_values() {
         );
     }
     assert_eq!(metadata("k"), None);
+}
+
+/// OpenSearch's `scaled_float` skips a value without a word.
+#[test]
+fn a_scaled_float_skips_in_silence() {
+    let mut mappings = mappings();
+    mappings.skips.malformed = true;
+
+    let named = ignored(&mappings, r#"{"h": "x", "s": "x", "p": "x"}"#);
+
+    assert_eq!(named, ["h", "p"]);
+}
+
+/// A text is named, as in OpenSearch; a JSON number is left out without a word.
+#[rstest]
+#[case::text(r#"{"u": "-1"}"#, &["u"])]
+#[case::negative(r#"{"u": -1}"#, &[])]
+#[case::too_large(r#"{"u": 1e30}"#, &[])]
+fn unsigned_numbers_out_of_range(#[case] source: &str, #[case] names: &[&str]) {
+    let mappings = Mappings::parse(&json!({"properties": {
+        "u": {"type": "unsigned_long", "ignore_malformed": true},
+    }}))
+    .unwrap();
+    assert_eq!(ignored(&mappings, source), names);
 }

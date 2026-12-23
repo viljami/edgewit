@@ -367,6 +367,200 @@ expression: "values(Some(true), None).await"
   },
   {
     "_ignored": null,
+    "field": "half_float",
+    "found_by": {
+      "f_half_float": [
+        1.099609375
+      ]
+    },
+    "value": 1.1
+  },
+  {
+    "_ignored": [
+      "f_half_float"
+    ],
+    "field": "half_float",
+    "found_by": null,
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "half_float",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "_ignored": null,
+    "field": "half_float",
+    "found_by": {
+      "f_half_float": [
+        65504.0
+      ]
+    },
+    "value": 65519
+  },
+  {
+    "_ignored": [
+      "f_half_float"
+    ],
+    "field": "half_float",
+    "found_by": null,
+    "value": 65520
+  },
+  {
+    "_ignored": null,
+    "field": "half_float",
+    "found_by": null,
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "_ignored": [
+      "f_half_float"
+    ],
+    "field": "half_float",
+    "found_by": {
+      "f_half_float": [
+        2.5
+      ]
+    },
+    "value": [
+      "x",
+      2.5
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "scaled_float",
+    "found_by": {
+      "f_scaled_float": [
+        1.23
+      ]
+    },
+    "value": 1.234
+  },
+  {
+    "_ignored": null,
+    "field": "scaled_float",
+    "found_by": null,
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "scaled_float",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "_ignored": null,
+    "field": "scaled_float",
+    "found_by": null,
+    "value": "NaN"
+  },
+  {
+    "error": "failed to parse",
+    "field": "scaled_float",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "_ignored": null,
+    "field": "scaled_float",
+    "found_by": {
+      "f_scaled_float": [
+        2.5
+      ]
+    },
+    "value": [
+      "x",
+      2.5
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "unsigned_long",
+    "found_by": {
+      "f_unsigned_long": [
+        1
+      ]
+    },
+    "value": 1.9
+  },
+  {
+    "_ignored": null,
+    "field": "unsigned_long",
+    "found_by": {
+      "f_unsigned_long": [
+        18446744073709551615
+      ]
+    },
+    "value": 18446744073709551615
+  },
+  {
+    "_ignored": null,
+    "field": "unsigned_long",
+    "found_by": null,
+    "value": -1
+  },
+  {
+    "_ignored": null,
+    "field": "unsigned_long",
+    "found_by": {
+      "f_unsigned_long": [
+        0
+      ]
+    },
+    "value": -0.5
+  },
+  {
+    "_ignored": [
+      "f_unsigned_long"
+    ],
+    "field": "unsigned_long",
+    "found_by": null,
+    "value": "-1"
+  },
+  {
+    "_ignored": [
+      "f_unsigned_long"
+    ],
+    "field": "unsigned_long",
+    "found_by": null,
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "unsigned_long",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "_ignored": null,
+    "field": "unsigned_long",
+    "found_by": null,
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "_ignored": [
+      "f_unsigned_long"
+    ],
+    "field": "unsigned_long",
+    "found_by": {
+      "f_unsigned_long": [
+        4
+      ]
+    },
+    "value": [
+      "x",
+      4
+    ]
+  },
+  {
+    "_ignored": null,
     "field": "date",
     "found_by": {
       "f_date": [

@@ -6,7 +6,7 @@ use super::*;
 fn sorted_on(spec: &SortSpec) -> Result<SortField, IndexError> {
     let mappings: Mappings = Mappings::parse(&json!({"properties": {
         "k": {"type": "keyword"}, "n": {"type": "long"}, "i": {"type": "integer"},
-        "d": {"type": "double"}, "f": {"type": "float"}, "at": {"type": "date"},
+        "d": {"type": "double"}, "f": {"type": "float"}, "u": {"type": "unsigned_long"}, "at": {"type": "date"},
         "ip": {"type": "ip"}, "g": {"type": "geo_point"}, "t": {"type": "text"},
         "o": {"properties": {"x": {"type": "long"}}}
     }}))
@@ -28,6 +28,10 @@ fn sorted_on(spec: &SortSpec) -> Result<SortField, IndexError> {
 #[case::int_descending("i", true, Missing::Last, Key::Long(i32::MIN.into()))]
 #[case::double("d", false, Missing::Last, Key::Double(f64::INFINITY))]
 #[case::double_descending("d", true, Missing::Last, Key::Double(f64::NEG_INFINITY))]
+#[case::unsigned("u", false, Missing::Last, Key::Unsigned(u64::MAX))]
+#[case::unsigned_descending("u", true, Missing::Last, Key::Unsigned(0))]
+#[case::unsigned_of_a_number("u", false, Missing::As(json!(u64::MAX)), Key::Unsigned(u64::MAX))]
+#[case::unsigned_of_a_string("u", false, Missing::As(json!("9223372036854775808")), Key::Unsigned(1 << 63))]
 #[case::keyword("k", false, Missing::First, Key::Text(None))]
 #[case::long_cuts_a_fraction("n", false, Missing::As(json!(-1.5)), Key::Long(-1))]
 #[case::long_stops_at_the_end("n", false, Missing::As(json!(1e30)), Key::Long(i64::MAX))]

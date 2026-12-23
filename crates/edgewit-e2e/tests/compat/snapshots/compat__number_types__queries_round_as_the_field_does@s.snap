@@ -1,0 +1,360 @@
+---
+source: crates/edgewit-e2e/tests/compat/number_types.rs
+expression: shown
+---
+[
+  {
+    "found": [
+      [
+        "b",
+        1.0
+      ]
+    ],
+    "query": {
+      "term": {
+        "s": 79.99
+      }
+    }
+  },
+  {
+    "found": [
+      [
+        "b",
+        1.0
+      ]
+    ],
+    "query": {
+      "term": {
+        "s": "79.99"
+      }
+    }
+  },
+  {
+    "found": [
+      [
+        "b",
+        1.0
+      ]
+    ],
+    "query": {
+      "term": {
+        "s": 79.985
+      }
+    }
+  },
+  {
+    "found": [
+      [
+        "a",
+        1.0
+      ]
+    ],
+    "query": {
+      "term": {
+        "s": 1.005
+      }
+    }
+  },
+  {
+    "found": [],
+    "query": {
+      "term": {
+        "s": 1.01
+      }
+    }
+  },
+  {
+    "found": [
+      [
+        "h",
+        1.0
+      ]
+    ],
+    "query": {
+      "term": {
+        "s": 0
+      }
+    }
+  },
+  {
+    "found": "failed to create query: For input string: \"abc\"",
+    "query": {
+      "term": {
+        "s": "abc"
+      }
+    }
+  },
+  {
+    "found": [],
+    "query": {
+      "term": {
+        "s": 70000
+      }
+    }
+  },
+  {
+    "found": [
+      [
+        "c",
+        1.0
+      ],
+      [
+        "e",
+        1.0
+      ],
+      [
+        "g",
+        1.0
+      ]
+    ],
+    "query": {
+      "terms": {
+        "s": [
+          2,
+          0.1,
+          "3.14"
+        ]
+      }
+    }
+  },
+  {
+    "found": [
+      [
+        "a",
+        1.0
+      ],
+      [
+        "b",
+        1.0
+      ],
+      [
+        "c",
+        1.0
+      ],
+      [
+        "f",
+        1.0
+      ],
+      [
+        "g",
+        1.0
+      ],
+      [
+        "i",
+        1.0
+      ]
+    ],
+    "query": {
+      "range": {
+        "s": {
+          "gt": 0.1
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      [
+        "a",
+        1.0
+      ],
+      [
+        "c",
+        1.0
+      ],
+      [
+        "e",
+        1.0
+      ],
+      [
+        "g",
+        1.0
+      ],
+      [
+        "i",
+        1.0
+      ]
+    ],
+    "query": {
+      "range": {
+        "s": {
+          "gte": 0.1,
+          "lt": 79.99
+        }
+      }
+    }
+  },
+  {
+    "found": [],
+    "query": {
+      "range": {
+        "s": {
+          "gt": 79.985,
+          "lte": 79.994
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      [
+        "b",
+        1.0
+      ],
+      [
+        "f",
+        1.0
+      ]
+    ],
+    "query": {
+      "range": {
+        "s": {
+          "gt": 79.97
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      [
+        "d",
+        1.0
+      ]
+    ],
+    "query": {
+      "range": {
+        "s": {
+          "lte": -2.5
+        }
+      }
+    }
+  },
+  {
+    "found": [],
+    "query": {
+      "range": {
+        "s": {
+          "gte": 65530
+        }
+      }
+    }
+  },
+  {
+    "found": "failed to create query: For input string: \"x\"",
+    "query": {
+      "range": {
+        "s": {
+          "gte": "x"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      [
+        "g",
+        1.0
+      ]
+    ],
+    "query": {
+      "match": {
+        "s": "2"
+      }
+    }
+  },
+  {
+    "found": [
+      [
+        "a",
+        1.0
+      ],
+      [
+        "b",
+        1.0
+      ],
+      [
+        "c",
+        1.0
+      ],
+      [
+        "d",
+        1.0
+      ],
+      [
+        "e",
+        1.0
+      ],
+      [
+        "f",
+        1.0
+      ],
+      [
+        "g",
+        1.0
+      ],
+      [
+        "h",
+        1.0
+      ],
+      [
+        "i",
+        1.0
+      ]
+    ],
+    "query": {
+      "exists": {
+        "field": "s"
+      }
+    }
+  },
+  {
+    "found": [
+      [
+        "a",
+        1.0
+      ],
+      [
+        "e",
+        1.0
+      ],
+      [
+        "g",
+        1.0
+      ],
+      [
+        "h",
+        1.0
+      ],
+      [
+        "i",
+        1.0
+      ]
+    ],
+    "query": {
+      "query_string": {
+        "query": "s:[0 TO 3]"
+      }
+    }
+  },
+  {
+    "found": [
+      [
+        "g",
+        1.0
+      ]
+    ],
+    "query": {
+      "query_string": {
+        "query": "s:2"
+      }
+    }
+  },
+  {
+    "found": "Can only use prefix queries on keyword and text fields - not on [s] which is of type [scaled_float]",
+    "query": {
+      "prefix": {
+        "s": "2"
+      }
+    }
+  }
+]

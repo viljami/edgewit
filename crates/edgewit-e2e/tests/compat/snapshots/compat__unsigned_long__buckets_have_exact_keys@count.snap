@@ -1,0 +1,7 @@
+---
+source: crates/edgewit-e2e/tests/compat/unsigned_long.rs
+expression: "answer[\"aggregations\"][\"a\"]"
+---
+{
+  "value": 9
+}

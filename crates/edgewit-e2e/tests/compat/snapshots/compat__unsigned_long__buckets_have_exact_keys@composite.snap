@@ -1,0 +1,59 @@
+---
+source: crates/edgewit-e2e/tests/compat/unsigned_long.rs
+expression: "answer[\"aggregations\"][\"a\"]"
+---
+{
+  "after_key": {
+    "n": 18446744073709551615
+  },
+  "buckets": [
+    {
+      "doc_count": 1,
+      "key": {
+        "n": 0
+      }
+    },
+    {
+      "doc_count": 1,
+      "key": {
+        "n": 7
+      }
+    },
+    {
+      "doc_count": 1,
+      "key": {
+        "n": 42
+      }
+    },
+    {
+      "doc_count": 1,
+      "key": {
+        "n": 9223372036854775807
+      }
+    },
+    {
+      "doc_count": 1,
+      "key": {
+        "n": 9223372036854775808
+      }
+    },
+    {
+      "doc_count": 1,
+      "key": {
+        "n": 10000000000000000001
+      }
+    },
+    {
+      "doc_count": 1,
+      "key": {
+        "n": 18446744073709551614
+      }
+    },
+    {
+      "doc_count": 2,
+      "key": {
+        "n": 18446744073709551615
+      }
+    }
+  ]
+}

@@ -5,9 +5,11 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 mod annotated;
+mod decimals;
 mod narrowing;
 mod sorting;
 mod stopping;
+mod unsigned;
 
 use super::*;
 use crate::{

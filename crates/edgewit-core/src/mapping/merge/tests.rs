@@ -13,6 +13,7 @@ fn existing() -> Mappings {
     Mappings::parse(&json!({"dynamic": "strict", "properties": {
         "lvl": {"type": "keyword"},
         "ts": {"type": "date"},
+        "price": {"type": "scaled_float", "scaling_factor": 100},
         "o": {"properties": {"x": {"type": "long"}}}
     }}))
     .unwrap()
@@ -38,6 +39,7 @@ fn adds_fields_at_any_depth() {
             "host": {"type": "keyword"},
             "lvl": {"type": "keyword"},
             "o": {"properties": {"x": {"type": "long"}, "y": {"type": "boolean"}}},
+            "price": {"type": "scaled_float", "scaling_factor": 100.0},
             "ts": {"type": "date"}
         })
     );
@@ -48,6 +50,7 @@ fn adds_fields_at_any_depth() {
 #[case::same_date_default_spelled_out(
     json!({"properties": {"ts": {"type": "date", "format": "strict_date_optional_time||epoch_millis"}}})
 )]
+#[case::same_factor(json!({"properties": {"price": {"type": "scaled_float", "scaling_factor": "100"}}}))]
 #[case::same_object(json!({"properties": {"o": {"properties": {"x": {"type": "long"}}}}}))]
 #[case::empty(json!({}))]
 fn identical_fields_change_nothing(#[case] update: Value) {
@@ -86,6 +89,11 @@ fn a_given_dynamic_is_shown_from_then_on(#[case] update: Value, #[case] shown: V
     json!({"properties": {"ts": {"type": "date", "format": "epoch_millis"}}}),
     "Mapper for [ts] conflicts with existing mapper:\n\tCannot update parameter [format] from \
      [strict_date_optional_time||epoch_millis] to [epoch_millis]"
+)]
+#[case::factor_change(
+    json!({"properties": {"price": {"type": "scaled_float", "scaling_factor": 10}}}),
+    "Mapper for [price] conflicts with existing mapper:\n\tCannot update parameter [scaling_factor] from [100.0] \
+     to [10.0]"
 )]
 #[case::object_to_leaf(
     json!({"properties": {"o": {"type": "keyword"}}}),

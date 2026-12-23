@@ -276,6 +276,164 @@ expression: "values(Some(true), Some(false)).await"
   },
   {
     "_ignored": null,
+    "field": "half_float",
+    "found_by": {
+      "f_half_float": [
+        1.099609375
+      ]
+    },
+    "value": 1.1
+  },
+  {
+    "error": "failed to parse field [f_half_float] of type [half_float] in document with id '40'. Preview of field's value: 'x'",
+    "field": "half_float",
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "half_float",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "_ignored": null,
+    "field": "half_float",
+    "found_by": {
+      "f_half_float": [
+        65504.0
+      ]
+    },
+    "value": 65519
+  },
+  {
+    "error": "failed to parse field [f_half_float] of type [half_float] in document with id '43'. Preview of field's value: '65520'",
+    "field": "half_float",
+    "value": 65520
+  },
+  {
+    "error": "failed to parse field [f_half_float] of type [half_float] in document with id '44'. Preview of field's value: '{a=1}'",
+    "field": "half_float",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_half_float] of type [half_float] in document with id '45'. Preview of field's value: 'x'",
+    "field": "half_float",
+    "value": [
+      "x",
+      2.5
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "scaled_float",
+    "found_by": {
+      "f_scaled_float": [
+        1.23
+      ]
+    },
+    "value": 1.234
+  },
+  {
+    "error": "failed to parse field [f_scaled_float] of type [scaled_float] in document with id '47'. Preview of field's value: 'x'",
+    "field": "scaled_float",
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "scaled_float",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "error": "failed to parse field [f_scaled_float] of type [scaled_float] in document with id '49'. Preview of field's value: 'NaN'",
+    "field": "scaled_float",
+    "value": "NaN"
+  },
+  {
+    "error": "failed to parse field [f_scaled_float] of type [scaled_float] in document with id '50'. Preview of field's value: '{a=1}'",
+    "field": "scaled_float",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_scaled_float] of type [scaled_float] in document with id '51'. Preview of field's value: 'x'",
+    "field": "scaled_float",
+    "value": [
+      "x",
+      2.5
+    ]
+  },
+  {
+    "_ignored": null,
+    "field": "unsigned_long",
+    "found_by": {
+      "f_unsigned_long": [
+        1
+      ]
+    },
+    "value": 1.9
+  },
+  {
+    "_ignored": null,
+    "field": "unsigned_long",
+    "found_by": {
+      "f_unsigned_long": [
+        18446744073709551615
+      ]
+    },
+    "value": 18446744073709551615
+  },
+  {
+    "error": "failed to parse field [f_unsigned_long] of type [unsigned_long] in document with id '54'. Preview of field's value: '-1'",
+    "field": "unsigned_long",
+    "value": -1
+  },
+  {
+    "_ignored": null,
+    "field": "unsigned_long",
+    "found_by": {
+      "f_unsigned_long": [
+        0
+      ]
+    },
+    "value": -0.5
+  },
+  {
+    "error": "failed to parse field [f_unsigned_long] of type [unsigned_long] in document with id '56'. Preview of field's value: '-1'",
+    "field": "unsigned_long",
+    "value": "-1"
+  },
+  {
+    "error": "failed to parse field [f_unsigned_long] of type [unsigned_long] in document with id '57'. Preview of field's value: 'x'",
+    "field": "unsigned_long",
+    "value": "x"
+  },
+  {
+    "_ignored": null,
+    "field": "unsigned_long",
+    "found_by": null,
+    "value": ""
+  },
+  {
+    "error": "failed to parse field [f_unsigned_long] of type [unsigned_long] in document with id '59'. Preview of field's value: '{a=1}'",
+    "field": "unsigned_long",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "error": "failed to parse field [f_unsigned_long] of type [unsigned_long] in document with id '60'. Preview of field's value: 'x'",
+    "field": "unsigned_long",
+    "value": [
+      "x",
+      4
+    ]
+  },
+  {
+    "_ignored": null,
     "field": "date",
     "found_by": {
       "f_date": [
@@ -295,29 +453,29 @@ expression: "values(Some(true), Some(false)).await"
     "value": "2020-01-02"
   },
   {
-    "error": "failed to parse field [f_date] of type [date] in document with id '41'. Preview of field's value: 'x'",
+    "error": "failed to parse field [f_date] of type [date] in document with id '63'. Preview of field's value: 'x'",
     "field": "date",
     "value": "x"
   },
   {
-    "error": "failed to parse field [f_date] of type [date] in document with id '42'. Preview of field's value: ''",
+    "error": "failed to parse field [f_date] of type [date] in document with id '64'. Preview of field's value: ''",
     "field": "date",
     "value": ""
   },
   {
-    "error": "failed to parse field [f_date] of type [date] in document with id '43'. Preview of field's value: 'true'",
+    "error": "failed to parse field [f_date] of type [date] in document with id '65'. Preview of field's value: 'true'",
     "field": "date",
     "value": true
   },
   {
-    "error": "failed to parse field [f_date] of type [date] in document with id '44'. Preview of field's value: '{a=1}'",
+    "error": "failed to parse field [f_date] of type [date] in document with id '66'. Preview of field's value: '{a=1}'",
     "field": "date",
     "value": {
       "a": 1
     }
   },
   {
-    "error": "failed to parse field [f_date] of type [date] in document with id '45'. Preview of field's value: 'x'",
+    "error": "failed to parse field [f_date] of type [date] in document with id '67'. Preview of field's value: 'x'",
     "field": "date",
     "value": [
       "x",
@@ -335,29 +493,29 @@ expression: "values(Some(true), Some(false)).await"
     "value": "10.0.0.1"
   },
   {
-    "error": "failed to parse field [f_ip] of type [ip] in document with id '47'. Preview of field's value: 'x'",
+    "error": "failed to parse field [f_ip] of type [ip] in document with id '69'. Preview of field's value: 'x'",
     "field": "ip",
     "value": "x"
   },
   {
-    "error": "failed to parse field [f_ip] of type [ip] in document with id '48'. Preview of field's value: ''",
+    "error": "failed to parse field [f_ip] of type [ip] in document with id '70'. Preview of field's value: ''",
     "field": "ip",
     "value": ""
   },
   {
-    "error": "failed to parse field [f_ip] of type [ip] in document with id '49'. Preview of field's value: '5'",
+    "error": "failed to parse field [f_ip] of type [ip] in document with id '71'. Preview of field's value: '5'",
     "field": "ip",
     "value": 5
   },
   {
-    "error": "failed to parse field [f_ip] of type [ip] in document with id '50'. Preview of field's value: '{a=1}'",
+    "error": "failed to parse field [f_ip] of type [ip] in document with id '72'. Preview of field's value: '{a=1}'",
     "field": "ip",
     "value": {
       "a": 1
     }
   },
   {
-    "error": "failed to parse field [f_ip] of type [ip] in document with id '51'. Preview of field's value: 'x'",
+    "error": "failed to parse field [f_ip] of type [ip] in document with id '73'. Preview of field's value: 'x'",
     "field": "ip",
     "value": [
       "x",

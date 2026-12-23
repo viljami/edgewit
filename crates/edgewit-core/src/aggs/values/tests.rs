@@ -46,6 +46,12 @@ fn numeric_missing_values_read_as_java_doubles() {
     let read = |typed: Typed, text: &str| typed.read(&serde_json::json!(text));
     assert_eq!(read(Typed::Integer, "1e3"), Some(Val::Int(1000)));
     assert_eq!(read(Typed::Integer, "1.5"), Some(Val::Float(1.5)));
+    assert_eq!(
+        read(Typed::Unsigned, "18446744073709551615"),
+        Some(Val::Big(u64::MAX))
+    );
+    assert_eq!(read(Typed::Unsigned, "7"), Some(Val::Int(7)));
+    assert_eq!(read(Typed::Unsigned, "-7"), None);
     assert_eq!(read(Typed::Double, " 2.5d"), Some(Val::Float(2.5)));
     assert_eq!(read(Typed::Double, "inf"), None);
     assert_eq!(read(Typed::Integer, "none"), None);

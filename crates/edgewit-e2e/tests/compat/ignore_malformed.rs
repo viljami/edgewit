@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 use crate::{call::call, index::unique_name, transcript::Transcript};
 
 /// Fields of every type, each with values that fit it and values that do not.
-const FIELDS: [(&str, &str); 14] = [
+const FIELDS: [(&str, &str); 17] = [
     (
         "long",
         "[1, 1.5, \"7\", \"\", \"x\", true, 1e40, {\"a\": 1}, {}, [], [\"1\", \"x\", 3], [[1, \"x\"]], [{\"a\": 1}, 2], null, \" \"]",
@@ -28,6 +28,18 @@ const FIELDS: [(&str, &str); 14] = [
     (
         "float",
         "[1.5, \"x\", \"\", 1e40, {\"a\": 1}, [\"x\", 2.5]]",
+    ),
+    (
+        "half_float",
+        "[1.1, \"x\", \"\", 65519, 65520, {\"a\": 1}, [\"x\", 2.5]]",
+    ),
+    (
+        "scaled_float",
+        "[1.234, \"x\", \"\", \"NaN\", {\"a\": 1}, [\"x\", 2.5]]",
+    ),
+    (
+        "unsigned_long",
+        "[1.9, 18446744073709551615, -1, -0.5, \"-1\", \"x\", \"\", {\"a\": 1}, [\"x\", 4]]",
     ),
     (
         "date",
@@ -59,6 +71,9 @@ async fn values(setting: Option<bool>, parameter: Option<bool>) -> Value {
     let mut properties = Map::new();
     for (kind, _) in FIELDS {
         let mut field = json!({"type": kind});
+        if kind == "scaled_float" {
+            field["scaling_factor"] = 100.into();
+        }
         if takes_the_parameter(kind)
             && let Some(flag) = parameter
         {
