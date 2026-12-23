@@ -9,8 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **More stemmers and token filters.** `kstem`, the light and minimal stemmers, `hunspell`, compound words, and
-   filters with a condition.
+1. **The last analysis parts.** `hunspell`, the tokenizers `classic` and `uax_url_email`, `min_hash`, and filters with a
+   condition.
 
 ## Clustering
 
