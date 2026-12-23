@@ -101,6 +101,8 @@ chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 insta = { version = "1", features = ["json", "redactions"] }
 # An RSA service account key for the fake Cloud Storage, made when the tests run (ADR 0071).
 rsa = { version = "0.10", features = ["pkcs1v15"] }
+# Signs the tokens that tests sign in with (ADR 0172).
+ring = "0.17.14"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 rstest = "0.26"
 serde_json = "1"
