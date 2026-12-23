@@ -9,8 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Shapes on the map.** The `geo_shape` field, with the `geo_shape` and `geo_polygon` queries: which
-   vehicles are inside this area?
+1. **Legacy index templates.** `_template`, which older shippers and scripts still call.
 
 ## Clustering
 
