@@ -91,11 +91,11 @@
 
 | `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (3.50.0) |
 
-| `POST /{index}/_delete_by_query` | Delete by query; `routing` and `preference` choose the shards (vNEXT) |
+| `POST /{index}/_delete_by_query` | Delete by query; `routing` and `preference` choose the shards (7.6.0) |
 
-| `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source and routing; `routing` and `preference` choose the shards (vNEXT) |
+| `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source and routing; `routing` and `preference` choose the shards (7.6.0) |
 
-| `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type`, `pipeline` and `routing` (vNEXT), `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0) |
+| `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type`, `pipeline` and `routing` (7.6.0), `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0) |
 
 | `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}`, `GET /_snapshot` | Snapshot repositories of type `fs` (under `path.repo`), `s3` (Amazon S3 or a store that speaks its API, such as MinIO), `azure` and `gcs`; credentials come from environment variables, never from repository settings |
 
@@ -111,7 +111,7 @@
 
 | `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...), `search_type=dfs_query_then_fetch`, and `sort`, `version`, `seq_no_primary_term`, `track_scores` and `allow_partial_search_results` in the URL (7.4.0) |
 
-| `GET`, `POST [/{index}]/_count` | Count, with `q`, and `min_score` and `terminate_after` in the URL (vNEXT) |
+| `GET`, `POST [/{index}]/_count` | Count, with `q`, and `min_score` and `terminate_after` in the URL (7.6.0) |
 
 | `?scroll=` on `_search`, `GET`, `POST`, `DELETE /_search/scroll` | Scroll: pages over the index as it was when the scroll opened, with an exact total (5.2.0) and `slice` for parallel reads (3.45.0); in a cluster too, continued or freed through any node (3.45.0) |
 

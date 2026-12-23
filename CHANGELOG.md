@@ -8,6 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.6.0](https://github.com/viljami/edgewit/compare/v7.5.0...v7.6.0) - 2026-12-23
+
+### Added
+
+- post_filter, min_score, terminate_after and indices_boost in a search
+- routing in by query requests, dest.routing and pipelines
+
+### Fixed
+
+- a request on many indices after a restart opens several at once
+- a node cut off from its cluster answers searches and forwarded requests soon
+- a rollup job in a cluster no longer hangs and holds up other changes
+- query_string keeps capitals where the analyzer does, reads take cluster_manager_timeout
+- a batch forwarded twice does not stop its rule
+- deleting a snapshot that is still being written answers 200
+
 ## [7.5.0](https://github.com/viljami/edgewit/compare/v7.4.0...v7.5.0) - 2026-12-23
 
 ### Added
