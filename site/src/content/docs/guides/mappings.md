@@ -234,7 +234,7 @@ OpenSearch's:
 
 | Since | Analyzers |
 |---|---|
-| 8.4.0 | `thai` |
+| 9.0.0 | `thai` |
 | 7.1.0 | `brazilian`, `cjk`, `galician`, `greek` |
 | 4.1.0 | `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`, `persian`, `sorani` |
 | 4.0.0 | `french`, `german`, `italian`, `portuguese`, `spanish`, `swedish` |

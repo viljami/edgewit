@@ -298,7 +298,7 @@ write to runs the pipelines and then sends the document to its shard, so spread 
 
 ### One document into many
 
-A gateway sends one message with 100 readings, and you want to search readings. `split_document` (vNEXT) makes a document of
+A gateway sends one message with 100 readings, and you want to search readings. `split_document` (9.0.0) makes a document of
 each. It is Edgewit's own: in OpenSearch a pipeline gives one document for each it gets.
 
 ```sh
@@ -332,7 +332,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT 'localhost:9200/sensors/_doc/m1?pipelin
   what became of each.
 - **Limits:** 10,000 documents and 64 MiB of repeated fields for a message (a 400), 256 MiB for a request (a 429: send fewer
   messages at a time). `if_seq_no` is a 400, and `foreach` cannot contain the processor.
-- **In a cluster,** every node must run vNEXT or later first.
+- **In a cluster,** every node must run 9.0.0 or later first.
 
 ### Parsing log lines
 
