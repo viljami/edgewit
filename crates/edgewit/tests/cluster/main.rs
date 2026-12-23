@@ -41,6 +41,7 @@ mod remote_store;
 mod replicas;
 mod reroute;
 mod resize;
+mod resumed_primary;
 mod rollups;
 mod routing;
 mod search_timeout;
