@@ -8,5 +8,6 @@
 - At least one test per acceptance criterion. Confirm each fails for the right reason (a missing API or a wrong result, not a typo); tests of `already_holds` criteria must pass. The reviewer checks this at your last commit.
 - Shared test helpers go into small `crates/edgewit-testkit-<purpose>/` crates (manifest header copied from `crates/edgewit-e2e/Cargo.toml`, `publish = false`). Shipped crates use them only from `[dev-dependencies]`, never through `[dependencies]`, not even indirectly.
 - Snapshots: a renamed or removed test takes its `.snap` files with it. Run `.github/scripts/check-snapshots.sh` before committing.
+- Mutants: when you add, remove or edit a test of existing code, run `make mutants FILES="<the source files it covers>"`. The mutants of the behavior a new test is for are caught; after a removal or an edit, no mutant that was caught before survives (`docs/workflow.md`, "Mutants").
 - Later rounds: a **bug** gets a failing test named after the behavior the finding says is wrong; a **gap** (for example a surviving mutant) gets a passing test that pins it.
 - Too big: the tests for this task would cover several unrelated behaviors; the number of files or lines is never a reason. A criterion's behavior that already exists while the task does not mark it `already_holds` → `spec-ambiguous`.

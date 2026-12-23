@@ -64,6 +64,7 @@ Needs Rust (the version in `rust-toolchain.toml`) and, for the image and end-to-
 
 ```sh
 make lint test   # fmt, clippy pedantic, the 500-line limit, unit tests
+make mutants     # breaks the code you changed and lists the breaks no test notices
 make image       # the container image
 make e2e         # end-to-end tests against the image
 make oracle      # the compatibility tests against a real OpenSearch

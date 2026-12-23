@@ -1,5 +1,5 @@
 # Local shortcuts. CI runs the same scripts (.github/scripts/), so a green `make check` predicts green CI.
-.PHONY: check lint deny test image e2e oracle oracle-sliced roles clean conductor conductor-status conductor-test
+.PHONY: check lint deny test mutants image e2e oracle oracle-sliced roles clean conductor conductor-status conductor-test
 
 OPENSEARCH_VERSION ?= $(shell grep -m1 "OPENSEARCH_VERSION:" .github/workflows/ci.yml | cut -d '"' -f2)
 export OPENSEARCH_VERSION
@@ -16,6 +16,15 @@ deny:
 
 test:
 	cargo test --workspace --exclude edgewit-e2e --locked
+
+# Which tests are weak: breaks the code in small ways and lists the breaks no test notices. FILES are the source files a
+# changed test covers; without them, the code this branch changed.
+mutants:
+ifdef FILES
+	.github/scripts/mutants.sh files $(FILES)
+else
+	.github/scripts/mutants.sh branch $(BASE)
+endif
 
 image:
 	docker build -t edgewit:local .
