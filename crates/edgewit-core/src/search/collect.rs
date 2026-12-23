@@ -25,6 +25,7 @@ use super::{
 use crate::stop::{self, Pace};
 
 mod by_blocks;
+pub mod gate;
 
 /// How many documents one value-range lookup of a sort column covers.
 const BLOCK: DocId = 4096;
@@ -46,6 +47,8 @@ pub struct Collected {
     pub hits: Vec<Hit>,
     pub total: u64,
     pub max_score: Option<Score>,
+    /// Whether the shard stopped at `terminate_after`.
+    pub stopped: bool,
 }
 
 /// What a shard's collector keeps.

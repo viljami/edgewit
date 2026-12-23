@@ -140,6 +140,7 @@ fn bucket(
     let request = SearchRequest {
         query: super::top_hits::scoped(base, &inner),
         filters: base.filters.clone(),
+        narrow: base.narrow.of_bucket(),
         size: 0,
         track_total_hits: Some(u64::MAX),
         aggs: (!agg.subs.is_empty()).then(|| agg.subs.clone()),

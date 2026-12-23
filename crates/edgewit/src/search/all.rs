@@ -112,7 +112,7 @@ pub async fn count_post(
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    super::run_count(
+    super::count::count(
         state.engine,
         state.cluster,
         request(Method::POST, uri, query, body, caller.as_deref()),
@@ -137,7 +137,7 @@ pub async fn count_get(
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    super::run_count(
+    super::count::count(
         state.engine,
         state.cluster,
         request(Method::GET, uri, query, body, caller.as_deref()),

@@ -23,7 +23,7 @@ use super::{
 };
 use crate::{error::OpenSearchError, preference::Preference, security::restrictions::Reader};
 
-/// What every search of one request shares: the cluster, the index pattern, the request's query and
+/// What every search of one request shares: the cluster, the index pattern, the request and
 /// the time left.
 type Scope<'a> = (
     (&'a Arc<Cluster>, &'a Arc<Engine>, &'a Reader),
@@ -47,14 +47,10 @@ pub async fn fill(
         return Ok(());
     };
     let raw: Value = serde_json::from_slice(raw).unwrap_or_else(|_| json!({}));
-    let query = raw
-        .get("query")
-        .cloned()
-        .unwrap_or_else(|| json!({"match_all": {}}));
     let Some(Value::Object(rendered)) = body.get_mut("aggregations") else {
         return Ok(());
     };
-    let scope = (context, index, &query, left);
+    let scope = (context, index, &raw, left);
     level(scope, &[], &aggs, subs(&raw), rendered).await
 }
 
@@ -192,11 +188,19 @@ async fn filters(
 
 /// `body` searched over the cluster, with the request's query limited by `conditions` and every hit counted.
 async fn search(
-    (context, index, query, left): Scope<'_>,
+    (context, index, request, left): Scope<'_>,
     conditions: &[Value],
     mut body: Map<String, Value>,
 ) -> Result<Value, Response> {
+    let every = json!({"match_all": {}});
+    let query = request.get("query").unwrap_or(&every);
     body.insert("query".to_owned(), scoped(query, conditions));
+    // What the aggregations see of the matches, and with which scores.
+    for key in ["min_score", "indices_boost"] {
+        if let Some(value) = request.get(key) {
+            body.insert(key.to_owned(), value.clone());
+        }
+    }
     body.insert("track_total_hits".to_owned(), json!(true));
     let raw = left.limit(Value::Object(body).to_string().into_bytes());
     let node = request::body(&raw).map_err(OpenSearchError::from)?;

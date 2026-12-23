@@ -161,11 +161,12 @@ pub(crate) fn open(
     let (targets, filters) = restrictions::targets(engine, reader, index)?;
     let targets = only.keep(targets);
     parsed.filters.clone_from(&filters);
+    parsed.narrow.resolve(engine.catalog())?;
     let sorted = tie_break(&mut parsed);
     let mut context = Context::open(targets, filters, keep_alive, None);
     context.owner = owner;
     let result = pinned::with(&context.pins, || search::search(&context.targets, &parsed))?;
-    let (mut body, after) = page(result, parsed.size, sorted);
+    let (mut body, after) = page(result, sorted);
     parsed.aggs = None;
     context.scroll = Some(Scroll {
         request: parsed,
@@ -195,7 +196,7 @@ pub(crate) fn fetch(
     let mut request = scroll.request.clone();
     request.search_after.clone_from(&scroll.after);
     let result = pinned::with(&context.pins, || search::search(&context.targets, &request))?;
-    let (body, after) = page(result, request.size, scroll.sorted);
+    let (body, after) = page(result, scroll.sorted);
     if after.is_some() {
         contexts.advance(number, after);
     }
@@ -223,8 +224,8 @@ fn sort_on(field: &str, descending: bool) -> SortSpec {
 
 /// A scroll page as `_search` answers it, and the sort values to continue after. The tie-breaker leaves the hits'
 /// `sort`, and `sort` leaves them entirely when the client gave none.
-fn page(result: search::SearchResult, size: u64, sorted: bool) -> (Value, Option<Vec<Value>>) {
-    let mut body = super::render_result(result, size);
+fn page(result: search::SearchResult, sorted: bool) -> (Value, Option<Vec<Value>>) {
+    let mut body = super::render_result(result);
     let after = trim(&mut body, sorted);
     (body, after)
 }

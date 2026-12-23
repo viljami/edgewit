@@ -251,7 +251,7 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         ))
         .routes(documented(
             &[Method::GET, Method::POST],
-            routes!(search::count_get, search::count_post),
+            routes!(search::count::count_get, search::count::count_post),
         ))
         .routes(documented(
             &[Method::GET, Method::POST],

@@ -45,6 +45,8 @@ pub struct SearchRequest {
     pub dfs: bool,
     /// `version` and `seq_no_primary_term`.
     pub hit_meta: HitMeta,
+    /// `post_filter`, `min_score`, `terminate_after` and `indices_boost`.
+    pub narrow: super::narrow::Narrow,
     /// `highlight`.
     pub highlight: Option<super::highlight::Highlight>,
     /// `slice`, for a scroll or point in time (ADR 0096).
@@ -95,11 +97,21 @@ impl Default for SearchRequest {
             filters: super::Filters::new(),
             dfs: false,
             hit_meta: HitMeta::default(),
+            narrow: super::narrow::Narrow::default(),
             highlight: None,
             slice: None,
             timeout: None,
             whole: false,
         }
+    }
+}
+
+impl SearchRequest {
+    /// `hits.total` of `total` hits, and whether it is exact.
+    #[must_use]
+    pub fn shown_total(&self, total: u64) -> Option<(u64, bool)> {
+        self.track_total_hits
+            .map(|limit| (total.min(limit), total <= limit))
     }
 }
 
@@ -195,7 +207,11 @@ pub fn search(
             }
             "timeout" => request.timeout = Some(timeout(field)?),
             "explain" => {}
-            _ => return Err(unknown_key(field)),
+            _ => {
+                if !super::narrow::read(&mut request.narrow, field)? {
+                    return Err(unknown_key(field));
+                }
+            }
         }
     }
     if stored_fields && !source_given || request.hit_meta.no_stored_fields {
@@ -254,7 +270,7 @@ fn no_stored_fields(field: &Field) -> Result<bool, IndexError> {
     Ok(none)
 }
 
-fn unknown_key(field: &Field) -> IndexError {
+pub(super) fn unknown_key(field: &Field) -> IndexError {
     IndexError::parsing(
         format!(
             "Unknown key for a {} in [{}].",

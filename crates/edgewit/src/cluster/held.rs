@@ -209,7 +209,14 @@ fn run(
             search,
             after,
             keep_ms,
-        } => page(contexts, number, &search, after.as_deref(), keep_ms).map(|(partials, late)| {
+        } => page(
+            (engine, contexts),
+            number,
+            &search,
+            after.as_deref(),
+            keep_ms,
+        )
+        .map(|(partials, late)| {
             stopped = late;
             Answer::Page(partials)
         }),
@@ -262,7 +269,7 @@ fn open(
     context.part = true;
     context.owner = owner;
     let partials = if context.scroll.is_some() {
-        phase(&context, search, None)?.0
+        phase((engine, &context), search, None)?.0
     } else {
         Vec::new()
     };
@@ -272,7 +279,7 @@ fn open(
 }
 
 fn page(
-    contexts: &Contexts,
+    (engine, contexts): (&Engine, &Contexts),
     number: u64,
     search: &ShardSearch,
     after: Option<&str>,
@@ -282,19 +289,20 @@ fn page(
         .touch(number, keep_ms.map(Duration::from_millis))
         .ok_or_else(|| contexts::missing(number))?;
     let after = after.and_then(|after| serde_json::from_str::<Vec<Value>>(after).ok());
-    phase(&context, search, after)
+    phase((engine, &context), search, after)
 }
 
 /// The query phase of `search` in `context`: for a scroll page, with the tie-breaker, after `after` and
 /// without the `timeout`. Also whether it stopped early.
 fn phase(
-    context: &Context,
+    (engine, context): (&Engine, &Context),
     search: &ShardSearch,
     after: Option<Vec<Value>>,
 ) -> Result<(Vec<ShardPartial>, bool), IndexError> {
     let body = request::body(&search.body)?;
     let mut parsed = request::search(body.as_ref(), search.from, search.size)?;
     parsed.filters.clone_from(&context.filters);
+    parsed.narrow.resolve(engine.catalog())?;
     if context.scroll.is_some() {
         crate::search::scroll::tie_break(&mut parsed);
         parsed.timeout = None;

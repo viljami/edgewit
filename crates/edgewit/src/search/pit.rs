@@ -141,8 +141,9 @@ pub(super) async fn search_in(
     }
     super::searching(move || {
         parsed.filters.clone_from(&context.filters);
+        parsed.narrow.resolve(engine.catalog())?;
         let result = pinned::with(&context.pins, || search::search(&context.targets, &parsed))?;
-        let mut body = super::render_result(result, parsed.size);
+        let mut body = super::render_result(result);
         body["pit_id"] = Value::String(id);
         Ok(body)
     })

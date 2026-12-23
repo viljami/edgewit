@@ -1,5 +1,5 @@
 //! URL parameters of `_search` that go into its body, where every node of a cluster reads them: `sort`, `version`,
-//! `seq_no_primary_term` and `track_scores`.
+//! `seq_no_primary_term`, `track_scores` and `terminate_after`.
 
 use axum::body::Bytes;
 use serde_json::{Map, Value, json};
@@ -8,7 +8,7 @@ use super::timeout::with;
 use crate::{error::OpenSearchError, params};
 
 /// The parameters this module reads.
-pub(super) const PARAMS: &[&str] = &["sort", FLAGS[0], FLAGS[1], FLAGS[2]];
+pub(super) const PARAMS: &[&str] = &["sort", "terminate_after", FLAGS[0], FLAGS[1], FLAGS[2]];
 
 /// Those that replace the boolean of the same name in the body.
 const FLAGS: [&str; 3] = ["version", "seq_no_primary_term", "track_scores"];
@@ -27,6 +27,9 @@ pub(super) fn apply(query: &[(String, String)], body: Bytes) -> Result<Bytes, Op
             body = with(&body, name, &Value::Bool(value && !empty)).into();
         }
     }
+    if let Some(limit) = terminate_after(query)? {
+        body = with(&body, "terminate_after", &json!(limit)).into();
+    }
     let sorts = sorts(params::last(query, "sort").unwrap_or_default());
     if sorts.is_empty() {
         return Ok(body);
@@ -38,6 +41,20 @@ pub(super) fn apply(query: &[(String, String)], body: Bytes) -> Result<Bytes, Op
     };
     all.extend(sorts);
     Ok(with(&body, "sort", &Value::Array(all)).into())
+}
+
+/// The URL's `terminate_after`, unless it is 0, which leaves the body's.
+///
+/// # Errors
+///
+/// A 400 for a value that is no whole number, or below zero.
+pub(super) fn terminate_after(query: &[(String, String)]) -> Result<Option<i64>, OpenSearchError> {
+    match super::number(query, "terminate_after")? {
+        Some(limit) if limit < 0 => Err(OpenSearchError::illegal_argument(
+            "terminateAfter must be > 0",
+        )),
+        limit => Ok(limit.filter(|limit| *limit > 0)),
+    }
 }
 
 /// The sorts of a comma list of `field`, `field:asc` and `field:desc`. As in OpenSearch, a field with anything else
