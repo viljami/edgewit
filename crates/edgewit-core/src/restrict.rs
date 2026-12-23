@@ -98,6 +98,7 @@ pub fn restrict_meta(mut meta: IndexMeta, restrictions: &Restrictions) -> IndexM
         meta.shown_fields = Some(Arc::clone(rule));
     }
     meta.masked_fields.clone_from(&restriction.masks);
+    meta.hidden_documents = restriction.query.is_some();
     meta
 }
 

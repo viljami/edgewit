@@ -191,6 +191,7 @@ pub fn no_indices(as_int: bool, pretty: bool) -> Response {
         hits: Vec::new(),
         shards: 0,
         aggregations: None,
+        suggest: None,
         timed_out: false,
         terminated_early: None,
     };

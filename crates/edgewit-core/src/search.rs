@@ -50,6 +50,7 @@ pub mod sort;
 pub mod source;
 pub mod spans;
 pub mod stacked;
+pub mod suggest;
 pub mod term_pattern;
 pub mod text;
 pub mod validate;
@@ -115,6 +116,8 @@ pub struct SearchResult {
     pub shards: usize,
     /// The `aggregations` object, when the request asked for any.
     pub aggregations: Option<Map<String, Value>>,
+    /// The `suggest` object, when the request asked for any suggestion.
+    pub suggest: Option<Map<String, Value>>,
     /// Whether the search stopped at its `timeout` with what it had found (ADR 0115).
     pub timed_out: bool,
     /// Whether a shard stopped at `terminate_after`; `None` when the answer does not say.
@@ -139,12 +142,31 @@ pub fn now() -> i64 {
 /// unmapped sort field, a result window over 10 000, or a `search_after` that does not fit the sort.
 pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResult, IndexError> {
     let (result, timed_out) = stop::within(request.timeout, || {
-        pinned::holding(targets, || search_pinned(targets, request))
+        pinned::holding(targets, || {
+            let found = search_pinned(targets, request)?;
+            let suggest = suggested(targets, request)?;
+            Ok(SearchResult { suggest, ..found })
+        })
     });
     Ok(SearchResult {
         timed_out,
         ..result.map_err(IndexError::at_reduce)?
     })
+}
+
+/// What `targets` suggest, when `request` asks for it.
+fn suggested(
+    targets: &[Target],
+    request: &SearchRequest,
+) -> Result<Option<Map<String, Value>>, IndexError> {
+    let Some(suggest) = &request.suggest else {
+        return Ok(None);
+    };
+    let shards = targets
+        .iter()
+        .map(|target| suggest::on_shard(suggest, target))
+        .collect::<Result<_, _>>()?;
+    suggest::reduce(suggest, shards)
 }
 
 fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchResult, IndexError> {
@@ -244,6 +266,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         hits: rendered,
         shards: targets.len(),
         aggregations: finish(targets, request, aggregated, &charge)?,
+        suggest: None,
         timed_out: false,
         terminated_early: request.terminated_early(stopped),
     })

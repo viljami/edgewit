@@ -102,6 +102,10 @@ impl Weight for KeywordTerms {
 
 /// The statistics of the keyword path `path` on `searcher`: documents with a value, and their distinct values
 /// summed (each term's document frequency), deleted documents included, as Lucene keeps them.
+///
+/// # Errors
+///
+/// Any tantivy failure.
 pub fn stats(searcher: &Searcher, field: Field, base: &[u8], path: &str) -> tantivy::Result<Stats> {
     let mut stats = Stats::default();
     let mut pace = Pace::default();

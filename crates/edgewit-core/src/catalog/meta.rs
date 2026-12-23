@@ -46,6 +46,9 @@ pub struct IndexMeta {
     /// For a search by a user with field masking: the fields masked ([`crate::restrict::mask`]). Never stored.
     #[serde(skip)]
     pub masked_fields: Option<crate::restrict::Masked>,
+    /// For a search by a user with document-level security: whether documents may be hidden. Never stored.
+    #[serde(skip)]
+    pub hidden_documents: bool,
 }
 
 impl Serialize for IndexMeta {
@@ -116,6 +119,7 @@ impl IndexMeta {
             data_stream: None,
             shown_fields: None,
             masked_fields: None,
+            hidden_documents: false,
         })
     }
 }
