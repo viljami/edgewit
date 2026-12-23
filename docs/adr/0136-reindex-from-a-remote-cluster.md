@@ -17,6 +17,10 @@ services only the node can reach, such as a cloud's metadata address, and to rea
 `connect_timeout`. The query and `_source` go to the remote as they are. One scroll reads the documents, so `slices`
 above 1 is refused with OpenSearch's error.
 
+**The way back is OpenSearch's own `_reindex`.** It scrolls through Edgewit with `sort=_doc:asc`, `version=false` and
+`allow_partial_search_results=false` in the URL, so `_search` takes these as OpenSearch does. The last one is a promise:
+a missing shard fails the search, and with it the copy, instead of leaving documents out.
+
 **Nothing is allowed until the configuration names it.** `reindex.remote.allowlist` holds `host:port` patterns and is
 empty by default. A list that allows every address stops the start, as in OpenSearch.
 
