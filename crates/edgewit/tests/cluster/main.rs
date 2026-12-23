@@ -35,6 +35,7 @@ mod refresh_failures;
 mod remote;
 mod replicas;
 mod reroute;
+mod resize;
 mod rollups;
 mod routing;
 mod search_timeout;
