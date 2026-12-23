@@ -57,10 +57,10 @@ async fn a_segment_replica_searches_what_its_primary_refreshed() {
     assert_eq!(health["status"], "green", "{health}");
 
     // As a two-node OpenSearch 3.10.1 lists a replica that has caught up.
-    let mut stats = cluster
+    let mut listed = cluster
         .get(coordinator, "/_cat/segment_replication?format=json&time=ms")
         .await;
-    let row = stats[0].as_object_mut().expect("one replica");
+    let row = listed[0].as_object_mut().expect("one replica");
     let took = row.remove("last_completed_lag").expect("the last copy");
     assert!(
         took.as_str().is_some_and(|ms| ms.parse::<u64>().is_ok()),
@@ -69,7 +69,7 @@ async fn a_segment_replica_searches_what_its_primary_refreshed() {
     assert!(row["target_node"].as_str().unwrap().starts_with('n'));
     row.remove("target_node");
     assert_eq!(
-        stats,
+        listed,
         json!([{
             "shardId": "[logs][0]",
             "target_host": "127.0.0.1",
