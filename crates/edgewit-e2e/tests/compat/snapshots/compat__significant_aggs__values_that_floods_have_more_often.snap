@@ -1,0 +1,119 @@
+---
+source: crates/edgewit-e2e/tests/compat/significant_aggs.rs
+expression: shown.await
+---
+{
+  "addresses": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 20,
+          "doc_count": 10,
+          "key": "10.0.0.0",
+          "score": 0.3333333333333333
+        },
+        {
+          "bg_count": 20,
+          "doc_count": 10,
+          "key": "10.0.0.1",
+          "score": 0.3333333333333333
+        },
+        {
+          "bg_count": 21,
+          "doc_count": 10,
+          "key": "10.0.0.2",
+          "score": 0.30158730158730157
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "booleans": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 60,
+          "doc_count": 30,
+          "key": 0,
+          "key_as_string": false,
+          "score": 1.0
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "dates": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 40,
+          "doc_count": 30,
+          "key": 1767312000000,
+          "key_as_string": "2026-01-02T00:00:00.000Z",
+          "score": 2.0
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "keywords": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 15,
+          "doc_count": 15,
+          "key": "storm",
+          "score": 1.5
+        },
+        {
+          "bg_count": 11,
+          "doc_count": 3,
+          "key": "oak",
+          "score": 0.009090909090909104
+        },
+        {
+          "bg_count": 11,
+          "doc_count": 3,
+          "key": "rowan",
+          "score": 0.009090909090909104
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "no field": {
+    "x": {
+      "buckets": []
+    }
+  },
+  "whole numbers": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 16,
+          "doc_count": 10,
+          "key": 1,
+          "score": 0.49999999999999994
+        },
+        {
+          "bg_count": 22,
+          "doc_count": 10,
+          "key": 0,
+          "score": 0.2727272727272727
+        },
+        {
+          "bg_count": 22,
+          "doc_count": 10,
+          "key": 2,
+          "score": 0.2727272727272727
+        }
+      ],
+      "doc_count": 30
+    }
+  }
+}

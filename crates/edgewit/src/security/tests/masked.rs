@@ -133,6 +133,7 @@ async fn get_and_mget_show_masked_values() {
     json!({"aggs": {"x": {"adjacency_matrix": {"filters": {"every": {"match_all": {}}}}, "aggs": {"y": {"terms": {"field": "ssn"}}}}}}),
     "an aggregation on masked field [ssn]"
 )]
+#[case::significant_words(json!({"aggs": {"x": {"significant_text": {"field": "ssn"}}}}), "an aggregation on masked field [ssn]")]
 #[case::keyword_subfield(json!({"aggs": {"x": {"cardinality": {"field": "name.keyword"}}}}), "an aggregation on masked field [name.keyword]")]
 #[case::missing_in_a_filter(json!({"aggs": {"x": {"filter": {"match_all": {}}, "aggs": {"y": {"missing": {"field": "ssn"}}}}}}), "an aggregation on masked field [ssn]")]
 #[case::sort(json!({"sort": [{"phone": "asc"}]}), "a sort on masked field [phone]")]
@@ -197,6 +198,31 @@ async fn an_aggregation_on_an_unmasked_field_is_answered() {
         "{}",
         response.text()
     );
+}
+
+/// `significant_text` reads the documents as the user may.
+#[tokio::test]
+async fn words_of_a_masked_field_are_those_of_its_mask() {
+    let (fixture, (name, value)) = patients().await;
+    let words = json!({"significant_text": {
+        "field": "ward", "source_fields": ["ssn", "phone", "age", "ward"], "min_doc_count": 1,
+    }});
+    let other = json!({"ward": "west"});
+    let path = "/patients/_doc/2?refresh=true";
+    admin(&fixture.server, "PUT", path, &other).await;
+
+    let answer: Value = fixture
+        .server
+        .post("/patients/_search")
+        .add_header(name, value)
+        .json(&json!({"size": 0, "query": {"term": {"ward": "east"}}, "aggs": {"x": words}}))
+        .await
+        .json();
+
+    let buckets = answer["aggregations"]["x"]["buckets"].as_array();
+    let mut keys: Vec<&Value> = buckets.unwrap().iter().map(|one| &one["key"]).collect();
+    keys.sort_by_key(ToString::to_string);
+    assert_eq!(keys, ["40", "555-XXXX", SSN, "east"]);
 }
 
 #[tokio::test]

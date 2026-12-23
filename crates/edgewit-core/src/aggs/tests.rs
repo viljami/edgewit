@@ -15,6 +15,7 @@ use crate::{
 };
 
 mod buckets;
+mod samples;
 mod widths;
 
 const MEMORY: usize = 15 << 20;
@@ -34,15 +35,19 @@ pub(super) fn kind_of(name: &str, body: &Value) -> Result<super::request::AggKin
 
 /// The reason of the innermost cause of `refused`.
 pub(super) fn cause(refused: Result<super::request::AggKind, IndexError>) -> String {
-    let mut error = &refused.unwrap_err();
+    root(&refused.unwrap_err()).reason.clone()
+}
+
+/// The innermost cause of `error`.
+fn root(mut error: &IndexError) -> &IndexError {
     while let Some(cause) = error
         .detail
         .as_ref()
-        .and_then(|detail| detail.caused_by.as_ref())
+        .and_then(|detail| detail.caused_by.as_ref().or(detail.cause.as_ref()))
     {
         error = cause;
     }
-    error.reason.clone()
+    error
 }
 
 /// An engine with indices `a` and `b`, each holding numbered documents with a keyword and a number.

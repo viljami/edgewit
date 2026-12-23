@@ -95,6 +95,15 @@ fn buckets() -> Vec<(&'static str, Value)> {
             "variable_width_histogram",
             json!({"variable_width_histogram": {"field": "n", "buckets": 2000}}),
         ),
+        (
+            "significant_terms",
+            json!({"significant_terms": {"field": "k", "size": DOCUMENTS, "min_doc_count": 1, "percentage": {}}}),
+        ),
+        ("sampler", json!({"sampler": {"shard_size": DOCUMENTS}})),
+        (
+            "diversified_sampler",
+            json!({"diversified_sampler": {"field": "k", "shard_size": DOCUMENTS}}),
+        ),
     ]
 }
 
@@ -127,6 +136,14 @@ fn leaves() -> Vec<(&'static str, Value)> {
         ("geo_bounds", json!({"geo_bounds": {"field": "point"}})),
         ("geo_centroid", json!({"geo_centroid": {"field": "point"}})),
         ("nested_terms", json!({"nested": {"path": "o"}, "aggs": {"c": {"terms": {"field": "o.v", "size": DOCUMENTS}}}})),
+        (
+            "sampled_terms",
+            json!({"sampler": {}, "aggs": {"c": {"terms": {"field": "k", "size": DOCUMENTS}}}}),
+        ),
+        (
+            "significant_text",
+            json!({"significant_text": {"field": "k", "size": DOCUMENTS, "min_doc_count": 1, "percentage": {}, "filter_duplicate_text": true}}),
+        ),
         (
             "reverse_nested",
             json!({"nested": {"path": "o"}, "aggs": {"c": {"reverse_nested": {}, "aggs": {"d": {"terms": {"field": "k", "size": DOCUMENTS}}}}}}),

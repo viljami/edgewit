@@ -1,0 +1,218 @@
+---
+source: crates/edgewit-e2e/tests/compat/significant_aggs.rs
+expression: shown.await
+---
+{
+  "in a filter that finds nothing": {
+    "x": {
+      "causes": {
+        "bg_count": 120,
+        "buckets": [],
+        "doc_count": 0
+      },
+      "doc_count": 0
+    }
+  },
+  "in global": {
+    "x": {
+      "causes": {
+        "bg_count": 120,
+        "buckets": [],
+        "doc_count": 120
+      },
+      "doc_count": 120
+    }
+  },
+  "in terms": {
+    "x": {
+      "buckets": [
+        {
+          "causes": {
+            "bg_count": 120,
+            "buckets": [
+              {
+                "bg_count": 15,
+                "doc_count": 5,
+                "key": "storm",
+                "score": 1.5
+              },
+              {
+                "bg_count": 14,
+                "doc_count": 2,
+                "key": "cedar",
+                "score": 0.14285714285714288
+              },
+              {
+                "bg_count": 15,
+                "doc_count": 2,
+                "key": "elm",
+                "score": 0.12000000000000002
+              },
+              {
+                "bg_count": 15,
+                "doc_count": 2,
+                "key": "hazel",
+                "score": 0.12000000000000002
+              }
+            ],
+            "doc_count": 10
+          },
+          "doc_count": 10,
+          "key": 0
+        },
+        {
+          "causes": {
+            "bg_count": 120,
+            "buckets": [
+              {
+                "bg_count": 15,
+                "doc_count": 5,
+                "key": "storm",
+                "score": 1.5
+              },
+              {
+                "bg_count": 11,
+                "doc_count": 2,
+                "key": "cedar",
+                "score": 0.23636363636363644
+              },
+              {
+                "bg_count": 15,
+                "doc_count": 2,
+                "key": "hazel",
+                "score": 0.12000000000000002
+              }
+            ],
+            "doc_count": 10
+          },
+          "doc_count": 10,
+          "key": 1
+        },
+        {
+          "causes": {
+            "bg_count": 120,
+            "buckets": [
+              {
+                "bg_count": 15,
+                "doc_count": 5,
+                "key": "storm",
+                "score": 1.5
+              },
+              {
+                "bg_count": 14,
+                "doc_count": 2,
+                "key": "birch",
+                "score": 0.14285714285714288
+              },
+              {
+                "bg_count": 15,
+                "doc_count": 2,
+                "key": "elm",
+                "score": 0.12000000000000002
+              },
+              {
+                "bg_count": 15,
+                "doc_count": 2,
+                "key": "hazel",
+                "score": 0.12000000000000002
+              }
+            ],
+            "doc_count": 10
+          },
+          "doc_count": 10,
+          "key": 2
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "metrics and buckets": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 15,
+          "days": {
+            "buckets": [
+              {
+                "doc_count": 15,
+                "key": 1767312000000,
+                "key_as_string": "2026-01-02T00:00:00.000Z"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "doc_count": 15,
+          "key": "storm",
+          "level": {
+            "value": 1.0
+          },
+          "score": 1.5
+        },
+        {
+          "bg_count": 15,
+          "days": {
+            "buckets": [
+              {
+                "doc_count": 6,
+                "key": 1767312000000,
+                "key_as_string": "2026-01-02T00:00:00.000Z"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "doc_count": 6,
+          "key": "hazel",
+          "level": {
+            "value": 1.0
+          },
+          "score": 0.12000000000000002
+        },
+        {
+          "bg_count": 11,
+          "days": {
+            "buckets": [
+              {
+                "doc_count": 3,
+                "key": 1767312000000,
+                "key_as_string": "2026-01-02T00:00:00.000Z"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "doc_count": 3,
+          "key": "oak",
+          "level": {
+            "value": 1.0
+          },
+          "score": 0.009090909090909104
+        },
+        {
+          "bg_count": 11,
+          "days": {
+            "buckets": [
+              {
+                "doc_count": 3,
+                "key": 1767312000000,
+                "key_as_string": "2026-01-02T00:00:00.000Z"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "doc_count": 3,
+          "key": "rowan",
+          "level": {
+            "value": 1.0
+          },
+          "score": 0.009090909090909104
+        }
+      ],
+      "doc_count": 30
+    }
+  }
+}
