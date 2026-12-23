@@ -4,7 +4,7 @@ description: Send messages from Edgewit to Slack, Microsoft Teams, Amazon Chime,
 ---
 
 A notification channel (vNEXT) is somewhere Edgewit can send a message: a Slack or Teams channel, a webhook, or a list of
-mail addresses. The API is that of OpenSearch's notifications plugin, so its requests and its Dashboards page work.
+mail addresses. The API is that of OpenSearch's notifications plugin, so its requests work. [Alerting](../alerting/) sends its messages through channels.
 
 ## Make a channel and test it
 

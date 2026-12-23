@@ -29,4 +29,5 @@
 
 | Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
 
-| Other plugins | alerting, anomaly detection, k-NN, ML Commons, transforms, asynchronous search |
+| Alerting | `doc_level_monitor`, PPL and composite monitors, findings, comments, destinations, script `params`; the other [monitors](../../guides/alerting/) work |
+| Other plugins | anomaly detection, k-NN, ML Commons, transforms, asynchronous search |

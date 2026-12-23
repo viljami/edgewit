@@ -82,7 +82,8 @@ Visualizations (area, bar, line, pie, metric, gauge, table, tag cloud and the ot
 Timeline and dashboards work, and every saved object lives in Edgewit.
 
 Edgewit answers `_plugins/_sql` and `_plugins/_ppl` on a single node, but **Query Workbench** is not tested.
-[Notifications](../notifications/) have the plugin's API (vNEXT). Alerting, anomaly detection and the other plugins need OpenSearch plugins that Edgewit does not have.
+[Alerting](../alerting/) and [notifications](../notifications/) have the plugins' APIs (vNEXT); their pages in Dashboards
+are not tested. Anomaly detection and the other plugins need OpenSearch plugins that Edgewit does not have.
 
 A test in Edgewit's CI starts this Dashboards in Docker, waits until it is green, saves and loads index patterns,
 visualizations and a dashboard, and runs Discover's search, a visualization's aggregation and a Timeline expression

@@ -2244,6 +2244,313 @@
         "summary": "Handles `GET /_nodes/{target}`: `target` is a comma list of metrics when every entry is one, else of node ids,\nnames or patterns (`_all`, `_local`, `_cluster_manager`), as OpenSearch reads it."
       }
     },
+    "/_plugins/_alerting/monitors": {
+      "post": {
+        "description": "# Errors\n\n400 for a monitor that cannot be used, 404 for an index that is not there, 403 when the user may not search it.",
+        "operationId": "create",
+        "responses": {
+          "201": {
+            "description": "The monitor, with its `_id`."
+          },
+          "400": {
+            "description": "A monitor that cannot be used."
+          },
+          "404": {
+            "description": "An index is not there."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_alerting/monitors`: makes a monitor."
+      }
+    },
+    "/_plugins/_alerting/monitors/_execute": {
+      "post": {
+        "description": "# Errors\n\nThose of making it.",
+        "operationId": "try_out",
+        "parameters": [
+          {
+            "description": "Whether to send nothing.",
+            "in": "query",
+            "name": "dryrun",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the triggers found and what was sent."
+          },
+          "400": {
+            "description": "A monitor that cannot be used."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_alerting/monitors/_execute`: runs the monitor in the body without storing it."
+      }
+    },
+    "/_plugins/_alerting/monitors/_search": {
+      "get": {
+        "description": "# Errors\n\nThose of `POST`.",
+        "operationId": "search",
+        "responses": {
+          "200": {
+            "description": "The monitors as search hits."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_alerting/monitors/_search`, which does what `POST` does."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a query that is not supported here.",
+        "operationId": "search_post",
+        "responses": {
+          "200": {
+            "description": "The monitors as search hits."
+          },
+          "400": {
+            "description": "A query that is not supported here."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_alerting/monitors/_search`: finds monitors with a query over their fields."
+      }
+    },
+    "/_plugins/_alerting/monitors/alerts": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that cannot be used.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "description": "Only of this monitor.",
+            "in": "query",
+            "name": "monitorId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`ACTIVE`, `ACKNOWLEDGED`, `ERROR`, `COMPLETED`, `DELETED` or `ALL`.",
+            "in": "query",
+            "name": "alertState",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`1` to `5`, or `ALL`.",
+            "in": "query",
+            "name": "severityLevel",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Words in the names of the monitor and the trigger.",
+            "in": "query",
+            "name": "searchString",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The field to sort by.",
+            "in": "query",
+            "name": "sortString",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`asc` or `desc`.",
+            "in": "query",
+            "name": "sortOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many, 20 by default.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The first.",
+            "in": "query",
+            "name": "startIndex",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`alerts` and `totalAlerts`."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_alerting/monitors/alerts`: the alerts that the parameters ask for, open ones and those that\nare over."
+      }
+    },
+    "/_plugins/_alerting/monitors/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 without the id.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The monitor.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`_id` and `_version`."
+          },
+          "404": {
+            "description": "No such monitor."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_alerting/monitors/{id}`. Its alerts go into the history."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without the id.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The monitor.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The monitor."
+          },
+          "404": {
+            "description": "No such monitor."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_alerting/monitors/{id}`."
+      },
+      "put": {
+        "description": "# Errors\n\nThose of `POST`; 404 without the id, 409 when it changed since `if_seq_no`.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The monitor.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The monitor."
+          },
+          "404": {
+            "description": "No such monitor."
+          },
+          "409": {
+            "description": "It changed since `if_seq_no`."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_alerting/monitors/{id}`: replaces a monitor, which then searches as this user."
+      }
+    },
+    "/_plugins/_alerting/monitors/{id}/_acknowledge/alerts": {
+      "post": {
+        "description": "# Errors\n\n400 without an alert.",
+        "operationId": "acknowledge",
+        "parameters": [
+          {
+            "description": "The monitor.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ids of the alerts under `success` and `failed`."
+          },
+          "400": {
+            "description": "No alert is named."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_alerting/monitors/{id}/_acknowledge/alerts`: somebody takes care of the alerts, so nothing\nmore is sent about them until they are over."
+      }
+    },
+    "/_plugins/_alerting/monitors/{id}/_execute": {
+      "post": {
+        "description": "# Errors\n\n404 without the id, 403 when the user may not search its indices.",
+        "operationId": "execute",
+        "parameters": [
+          {
+            "description": "The monitor.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whether to send and keep nothing.",
+            "in": "query",
+            "name": "dryrun",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the triggers found and what was sent."
+          },
+          "404": {
+            "description": "No such monitor."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_alerting/monitors/{id}/_execute`: runs a monitor now, with the permissions of this user."
+      }
+    },
+    "/_plugins/_alerting/stats": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "stats",
+        "responses": {
+          "200": {
+            "description": "The node that runs the monitors, with `jobs_info`."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_alerting/stats`: when the node that runs the monitors last ran each."
+      }
+    },
     "/_plugins/_ism/add/{index}": {
       "post": {
         "description": "# Errors\n\n404 `status_exception` for a missing policy.",

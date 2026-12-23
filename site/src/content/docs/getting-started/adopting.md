@@ -14,7 +14,8 @@ Edgewit beside OpenSearch, not instead of it.
 | OpenSearch in developers' tests | Yes, for what it supports | Starts in a moment. A request it does not support gets an error, not a wrong answer |
 | A small central log cluster | Try it beside your own first | [Replicas and failover](../../guides/clustering/), [data streams](../../blog/data-streams/), index policies and [upgrades without downtime](../../guides/upgrading-a-cluster/) are there |
 | Search in an application | If you need no scripts | [Analyzers](../../guides/custom-analyzers/), synonyms, `function_score`, `nested` and version-checked writes work; Painless scripts do not |
-| Security analytics | No | No alerting, and no detection rules |
+| Alerts from logs | Yes, for searches and buckets | [Monitors](../../guides/alerting/) with OpenSearch's API (vNEXT); no document-level or composite monitors |
+| Security analytics | No | No detection rules |
 | Vector, semantic or AI search | No | No vector field, no k-NN or neural query. Use OpenSearch |
 | Hundreds of nodes, or petabytes | No | Use OpenSearch |
 
