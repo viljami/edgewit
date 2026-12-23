@@ -91,11 +91,11 @@
 
 | `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (3.50.0) |
 
-| `POST /{index}/_delete_by_query` | Delete by query |
+| `POST /{index}/_delete_by_query` | Delete by query; `routing` and `preference` choose the shards (vNEXT) |
 
-| `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source |
+| `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source and routing; `routing` and `preference` choose the shards (vNEXT) |
 
-| `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type` and `pipeline`, `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0) |
+| `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type`, `pipeline` and `routing` (vNEXT), `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0) |
 
 | `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}`, `GET /_snapshot` | Snapshot repositories of type `fs` (under `path.repo`), `s3` (Amazon S3 or a store that speaks its API, such as MinIO), `azure` and `gcs`; credentials come from environment variables, never from repository settings |
 
