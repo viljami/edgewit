@@ -150,3 +150,50 @@ async fn match_refuses_what_edgewit_does_not_have() {
     );
     delete_index_quietly(&index).await;
 }
+
+/// `offsets` of `highlight`, which OpenSearch does not have (ADR 0176), on a hit, its inner hits and `top_hits`.
+#[tokio::test]
+async fn hits_show_where_the_highlighted_words_stand() {
+    let index = unique_name("search-offsets");
+    let mapping = json!({"mappings": {"properties": {
+        "title": {"type": "text"},
+        "notes": {"type": "nested", "properties": {"text": {"type": "text"}}},
+    }}});
+    let created = put_index(&index, Some(&mapping)).await.status();
+    assert_eq!(created, StatusCode::OK);
+    let doc =
+        json!({"title": ["Red fox", "The fox"], "notes": [{"text": "no"}, {"text": "a fox"}]});
+    let path = format!("/{index}/_doc/1?refresh=true");
+    let (status, _) = send(Method::PUT, &path, doc.to_string()).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let highlight = json!({"offsets": true, "fields": {"*": {}}});
+    let search = json!({
+        "query": {"bool": {"must": [
+            {"match": {"title": "fox"}},
+            {"nested": {"path": "notes", "query": {"match": {"notes.text": "fox"}},
+                "inner_hits": {"highlight": highlight}}},
+        ]}},
+        "highlight": highlight,
+        "aggs": {"top": {"top_hits": {"highlight": highlight}}},
+    });
+
+    let (_, found) = send(
+        Method::POST,
+        &format!("/{index}/_search"),
+        search.to_string(),
+    )
+    .await;
+
+    let title = json!({"title": [
+        {"value": 0, "start_offset": 4, "end_offset": 7},
+        {"value": 1, "start_offset": 4, "end_offset": 7},
+    ]});
+    let note = json!({"notes.text": [{"value": 0, "start_offset": 2, "end_offset": 5}]});
+    let hit = &found["hits"]["hits"][0];
+    let inner = &hit["inner_hits"]["notes"]["hits"]["hits"][0];
+    let top = &found["aggregations"]["top"]["hits"]["hits"][0];
+    assert_eq!(hit["highlight_offsets"]["title"], title["title"], "{found}");
+    assert_eq!(inner["highlight_offsets"], note, "{found}");
+    assert_eq!(top["highlight_offsets"]["title"], title["title"], "{found}");
+    delete_index_quietly(&index).await;
+}
