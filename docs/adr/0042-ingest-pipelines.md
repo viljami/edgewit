@@ -40,10 +40,9 @@ Milestone 1 (3.3.0) delivers a usable subset; milestone 2 adds the parsing proce
 
 ## Consequences
 
-- **Documented divergences.** No scripts and no `if`. In a cluster a pipeline may not change `_index` or `_id`,
-  because the document was routed before the pipeline ran; it is refused with a 400. `_routing` set by a pipeline is
-  ignored. `dest.pipeline` in `_reindex` is not supported yet. Mustache sections are refused.
+- **Documented divergences.** No scripts and no `if`. In a cluster a pipeline could not change `_index`, `_id` or
+  `_routing` before vNEXT (ADR 0157). `dest.pipeline` in `_reindex` is not supported yet. Mustache sections are refused.
 - **Milestone 2:** `grok` (with `_ingest/processor/grok`), `dissect`, `kv`, `csv`, `html_strip`, `date_index_name`,
-  `fingerprint`, `community_id`, `dest.pipeline` in `_reindex`, and a cluster pipeline that moves a document.
+  `fingerprint`, `community_id`, `dest.pipeline` in `_reindex`. A cluster pipeline that moves a document: ADR 0157.
 - Shippers such as Fluent Bit and Vector can still transform before sending; pipelines let clients that expect
   OpenSearch's run unchanged.

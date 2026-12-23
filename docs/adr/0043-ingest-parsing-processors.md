@@ -45,7 +45,6 @@ Milestone 2 (3.4.0) adds:
   /_ingest/processor/grok` always lists the patterns sorted, so `s` changes nothing. A write that `date_index_name`
   sends to a missing index fails with 404, because Edgewit never creates an index on write (spec §5): create each
   dated index ahead of its first document.
-- **Still refused:** a pipeline that changes `_index` or `_id` in a cluster (so `date_index_name` in a cluster),
-  because the document was routed before its pipeline ran; `script`, `if`, and the processors that need data
+- **Still refused:** a pipeline that changes `_index` or `_id` in a cluster (allowed since vNEXT, ADR 0157); `script`, `if`, and the processors that need data
   Edgewit does not ship (`geoip`, `user_agent`, `ip2geo`, the ML processors).
 - Log pipelines written for OpenSearch that parse with `grok` or `dissect` and use no scripts now run unchanged.
