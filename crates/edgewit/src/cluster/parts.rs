@@ -10,7 +10,7 @@ use edgewit_core::{engine::Engine, search::partial::ShardPartial};
 use super::{
     Cluster,
     held::{self, Answer, Ask},
-    search::{Plan, ShardSearch, Shards, failed, is_elsewhere, late::Left},
+    search::{Lost, Plan, ShardSearch, Shards, failed, late::Left},
 };
 use crate::{
     contexts::{self, Context, Held},
@@ -80,8 +80,10 @@ pub(crate) async fn open(
                     partials.append(&mut more);
                 }
                 Ok(_) => refused = Some(failed(500, "unexpected answer".to_owned())),
-                Err(response) if is_elsewhere(&response) => lost.push((member.id, shards)),
-                Err(response) => refused = Some(response),
+                Err(response) => match Lost::of(member.id, shards, response) {
+                    Ok(shards) => lost.push(shards),
+                    Err(response) => refused = Some(response),
+                },
             }
             if refused.is_some() {
                 break;

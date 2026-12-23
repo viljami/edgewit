@@ -13,7 +13,7 @@ use serde_json::{Map, Value, json};
 
 use super::{
     Cluster,
-    search::{answer, late::Left},
+    search::{answer, failed::whole, late::Left},
 };
 use crate::{error::OpenSearchError, preference::Preference, security::restrictions::Reader};
 
@@ -52,15 +52,17 @@ pub async fn expand(
             let node = request::body(&group).map_err(OpenSearchError::from)?;
             let parsed =
                 request::search(node.as_ref(), None, None).map_err(OpenSearchError::from)?;
-            let found = Box::pin(answer(
-                (cluster, engine, reader),
-                index,
-                parsed,
-                &group,
-                None,
-                Preference::default(),
-            ))
-            .await?;
+            let found = whole(
+                Box::pin(answer(
+                    (cluster, engine, reader),
+                    index,
+                    parsed,
+                    &group,
+                    None,
+                    Preference::default(),
+                ))
+                .await?,
+            )?;
             left.stopped(found["timed_out"] == true);
             let hits = &found["hits"];
             inner.insert(

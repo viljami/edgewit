@@ -19,7 +19,7 @@ use serde_json::{Map, Value, json};
 
 use super::{
     Cluster,
-    search::{answer, late::Left},
+    search::{answer, failed::whole, late::Left},
 };
 use crate::{error::OpenSearchError, preference::Preference, security::restrictions::Reader};
 
@@ -202,7 +202,7 @@ async fn search(
     let node = request::body(&raw).map_err(OpenSearchError::from)?;
     let parsed = request::search(node.as_ref(), None, None).map_err(OpenSearchError::from)?;
     let preference = Preference::default();
-    let found = Box::pin(answer(context, index, parsed, &raw, None, preference)).await?;
+    let found = whole(Box::pin(answer(context, index, parsed, &raw, None, preference)).await?)?;
     left.stopped(found["timed_out"] == true);
     Ok(found)
 }
