@@ -27,10 +27,12 @@ pub enum Normalization {
     Serbian,
     /// `SoraniNormalizationFilter`.
     Sorani,
+    /// `ThaiNormalizationFilter`: see [`thai`].
+    Thai,
 }
 
 impl Normalization {
-    /// The normalization that OpenSearch has as the filter `name`. It has none for Romanian.
+    /// The normalization that OpenSearch has as the filter `name`. It has none for Romanian and Thai.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
         Some(match name {
@@ -62,12 +64,14 @@ impl Normalization {
             Self::Scandinavian => letters::scandinavian_normalization(word),
             Self::Serbian => letters::serbian_normalization(word),
             Self::Sorani => sorani(word),
+            Self::Thai => thai::normalize(word),
         }
     }
 }
 
 mod bengali;
 mod indic;
+pub(in crate::analysis) mod thai;
 
 fn arabic(c: char) -> Option<char> {
     Some(match c {

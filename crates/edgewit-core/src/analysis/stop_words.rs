@@ -1,7 +1,7 @@
 //! The words the language analyzers leave out: one file for each language, its words sorted.
 //!
 //! All are Lucene's lists. The Armenian, Basque, Brazilian, Catalan, CJK, Czech, Estonian, Galician, Greek, Indonesian,
-//! Latvian, Lithuanian, Sorani and Turkish ones are under the Apache licence 2.0, the Catalan one from
+//! Latvian, Lithuanian, Sorani, Thai and Turkish ones are under the Apache licence 2.0, the Catalan one from
 //! <https://github.com/vcl/cue.language>. The others are under the BSD licence: the Arabic, Bengali, Bulgarian, Hindi,
 //! Persian and Romanian ones are by Jacques Savoy (<http://members.unine.ch/jacques.savoy/clef/index.html>), the rest
 //! are Snowball's, copyright (c) 2001 Dr Martin Porter and (c) 2002 Richard Boulton
@@ -56,5 +56,6 @@ lists! {
     SORANI: "stop_words/sorani.txt",
     SPANISH: "stop_words/spanish.txt",
     SWEDISH: "stop_words/swedish.txt",
+    THAI: "stop_words/thai.txt",
     TURKISH: "stop_words/turkish.txt",
 }
