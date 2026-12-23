@@ -98,6 +98,18 @@ async fn a_segment_replica_searches_what_its_primary_refreshed() {
         )
         .await;
     assert_eq!(found["hits"]["total"]["value"], 10, "{found}");
+
+    // How long the last copy took comes from the replica's own node. One may take less than a millisecond.
+    let path = "/_cat/segment_replication?h=last_completed_lag&time=ms&format=json";
+    let mut listed = json!([]);
+    for next in 20..120 {
+        write(&cluster, coordinator, (next, next + 1), "?refresh=true").await;
+        listed = cluster.get(coordinator, path).await;
+        if listed[0]["last_completed_lag"] != "0" {
+            break;
+        }
+    }
+    assert_ne!(listed[0]["last_completed_lag"], "0", "{listed}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

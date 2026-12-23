@@ -55,6 +55,7 @@ fn cluster(synced: bool) -> ClusterState {
             replicas: vec!["b".to_owned()],
             in_sync,
             moving: None,
+            restored: None,
         }],
     );
     state

@@ -119,6 +119,7 @@ mod refresh;
 mod refresh_interval;
 mod regexp;
 mod reindex;
+mod remote_store;
 mod resize;
 mod resize_refusals;
 mod rollover;

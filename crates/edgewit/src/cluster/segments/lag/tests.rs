@@ -49,6 +49,17 @@ fn a_copy_catches_up_with_the_commits_before_it_asked() {
 }
 
 #[test]
+fn a_copy_asked_for_as_the_commit_came_holds_it() {
+    let lags = Lags::default();
+    lags.told("uuid", 0);
+    let told = lags.lock()[&("uuid".to_owned(), 0)].told[0];
+
+    lags.caught_up("uuid", 0, told);
+
+    assert_eq!(behind(&lags), (0, 0));
+}
+
+#[test]
 fn a_copy_that_left_is_forgotten() {
     let lags = Lags::default();
     lags.told("uuid", 0);
