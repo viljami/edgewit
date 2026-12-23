@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 8.0.0
 ---
 
 [One bad value](../../guides/mappings/#one-bad-value) no longer costs the document: `ignore_malformed` skips it, and

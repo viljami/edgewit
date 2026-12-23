@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.0.0](https://github.com/viljami/edgewit/compare/v7.14.0...v8.0.0) - 2026-12-23
+
+### Added
+
+- synonyms through an API
+- [**breaking**] skip values that do not fit their field, refuse metadata names
+- leave out the fields that conflict with the mapping
+
 ## [7.14.0](https://github.com/viljami/edgewit/compare/v7.13.0...v7.14.0) - 2026-12-23
 
 ### Added
