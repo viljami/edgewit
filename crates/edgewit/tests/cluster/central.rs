@@ -17,6 +17,8 @@ type Stored = (u64, Option<Value>);
 #[derive(Debug, Default)]
 struct Data {
     down: bool,
+    /// Whether the next batch is stored but its answer lost.
+    loses_answer: bool,
     documents: BTreeMap<(String, String), Stored>,
     /// The `Authorization` of the last request.
     authorization: Option<String>,
@@ -48,6 +50,11 @@ impl Central {
 
     pub fn set_down(&self, down: bool) {
         self.data().down = down;
+    }
+
+    /// The next batch is stored, but its answer is lost.
+    pub fn lose_an_answer(&self) {
+        self.data().loses_answer = true;
     }
 
     pub fn authorization(&self) -> Option<String> {
@@ -106,6 +113,9 @@ async fn bulk(
             json!({"_id": key.1, "status": 200})
         };
         items.push(json!({kind.as_str(): result}));
+    }
+    if std::mem::take(&mut data.loses_answer) {
+        return (StatusCode::BAD_GATEWAY, String::new());
     }
     (StatusCode::OK, json!({"items": items}).to_string())
 }
