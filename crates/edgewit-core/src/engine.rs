@@ -163,21 +163,6 @@ impl Engine {
             .ok_or_else(|| IndexError::not_found(name).for_documents())
     }
 
-    /// The targets of a search on `expr`, and the alias filters of those reached only through filtered aliases
-    /// ([`Catalog::resolve_filtered`]).
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Engine::targets`].
-    pub fn search_targets(
-        &self,
-        expr: &str,
-    ) -> Result<(Vec<crate::search::Target>, crate::search::Filters), IndexError> {
-        let targets = self.targets(expr)?;
-        let (_, filters) = self.catalog.resolve_filtered(expr)?;
-        Ok((targets, filters))
-    }
-
     /// Applies `POST /_aliases` actions in one catalog commit (T-147), then removes the documents of the indices a
     /// `remove_index` deleted.
     ///
@@ -472,6 +457,7 @@ pub mod copies;
 mod data_streams;
 mod documents;
 pub mod peers;
+mod search_targets;
 mod segments;
 mod shards;
 pub(crate) use cluster::dir_size;
