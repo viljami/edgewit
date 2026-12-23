@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 8.3.0
 ---
 
 [Sorted `_cat` tables](../../guides/cat/): `_cat/indices?v&s=store.size:desc` lists the largest index first. Every `_cat`
