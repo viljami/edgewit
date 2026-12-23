@@ -40,9 +40,9 @@ fn data_keys_are_random_and_saved_encrypted() {
 
     for dir in [&one, &other] {
         let ring = Keyring::create(dir.path(), &master(7)).unwrap();
-        assert_eq!(ring.newest(), 1);
-        assert!(ring.get(1).is_some());
-        assert!(ring.get(2).is_none());
+        assert_eq!(ring.keys().newest(), 1);
+        assert!(ring.keys().get(1).is_some());
+        assert!(ring.keys().get(2).is_none());
         assert!(!ring.is_converted());
     }
 
@@ -77,5 +77,24 @@ fn a_file_of_another_format_is_refused(#[case] text: &str) {
         err.to_string()
             .ends_with("encryption.json: this release does not know its format"),
         "{err}"
+    );
+}
+
+#[test]
+fn a_shared_key_has_an_id_and_names_content_by_itself() {
+    let keys = |byte: u8| Keys::shared(&format!("{byte:02x}").repeat(32)).unwrap();
+    let id = keys(7).newest();
+    // A repository names it, so it stays the same in every release.
+    assert_eq!(id, 625_600_140);
+    assert!(keys(7).get(id).is_some());
+    assert_ne!(keys(8).newest(), id);
+
+    let name = |byte, content: &[u8]| keys(byte).name(content).unwrap().as_ref().to_vec();
+    assert_eq!(name(7, b"a"), name(7, b"a"));
+    assert_ne!(name(7, b"a"), name(7, b"b"));
+    assert_ne!(name(7, b"a"), name(8, b"a"));
+    assert_eq!(
+        Keys::shared("changeme").err(),
+        MasterKey::parse("changeme").err()
     );
 }

@@ -40,6 +40,15 @@ fn the_parts_not_used_for_the_longest_time_make_room() {
 }
 
 #[test]
+fn parts_that_were_never_read_go_in_the_order_they_came() {
+    let cache = Cache::new(100);
+    for at in 0..9 {
+        cache.put(part(at), &bytes(25));
+    }
+    assert_eq!(kept(&cache), [5, 6, 7, 8]);
+}
+
+#[test]
 fn a_part_put_again_takes_its_room_once() {
     let cache = Cache::new(100);
     for _ in 0..10 {

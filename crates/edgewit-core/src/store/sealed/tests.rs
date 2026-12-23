@@ -102,3 +102,14 @@ fn a_closed_file_shows_no_key() {
     assert!(shown.starts_with("SealedFile { sealed: "), "{shown}");
     assert!(shown.ends_with(".. }"), "{shown}");
 }
+
+#[test]
+fn whole_chunks_reach_the_disk_with_a_flush() {
+    let dir = unlocked();
+    let directory = open(dir.path()).unwrap();
+    let mut out = directory.open_write(Path::new("a.store")).unwrap();
+    out.write_all(&text(2 * CHUNK + 1)).unwrap();
+    out.flush().unwrap();
+    let written = std::fs::metadata(dir.path().join("a.store")).unwrap().len();
+    assert_eq!(written, (HEADER + 2 * SEALED_CHUNK) as u64);
+}

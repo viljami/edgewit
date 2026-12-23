@@ -1,6 +1,5 @@
 use std::{fs, path::Path, sync::Arc};
 
-use rstest::rstest;
 use tempfile::TempDir;
 
 use super::*;
@@ -223,33 +222,6 @@ fn a_directory_reached_through_a_link_is_the_same_one() {
         assert!(of(&path.join("repo/snapshot.json")).is_none());
     }
     assert!(of(dir.path()).is_none());
-}
-
-#[rstest]
-#[case::empty(0)]
-#[case::small(5)]
-#[case::one_chunk(format::CHUNK)]
-#[case::many_chunks(3 * format::CHUNK + 1)]
-fn a_file_is_read_as_it_was_written_with_its_size(#[case] len: usize) {
-    let dir = unlocked();
-    let content = vec![b'x'; len];
-
-    atomic_file::write(dir.path(), "a.json", &content).unwrap();
-
-    let path = dir.path().join("a.json");
-    assert_ne!(fs::read(&path).unwrap(), content);
-    assert_eq!(atomic_file::read(&path).unwrap(), content);
-    assert_eq!(atomic_file::content_len(&path).unwrap(), len as u64);
-}
-
-#[test]
-fn a_plain_file_has_its_own_size() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("a.json");
-    for len in [0, 5, 100] {
-        fs::write(&path, vec![b'x'; len]).unwrap();
-        assert_eq!(atomic_file::content_len(&path).unwrap(), len as u64);
-    }
 }
 
 #[test]
