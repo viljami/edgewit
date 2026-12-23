@@ -111,7 +111,7 @@
 
 | `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...), `search_type=dfs_query_then_fetch`, and `sort`, `version`, `seq_no_primary_term`, `track_scores` and `allow_partial_search_results` in the URL (7.4.0) |
 
-| `GET`, `POST [/{index}]/_count` | Count, with `q` |
+| `GET`, `POST [/{index}]/_count` | Count, with `q`, and `min_score` and `terminate_after` in the URL (vNEXT) |
 
 | `?scroll=` on `_search`, `GET`, `POST`, `DELETE /_search/scroll` | Scroll: pages over the index as it was when the scroll opened, with an exact total (5.2.0) and `slice` for parallel reads (3.45.0); in a cluster too, continued or freed through any node (3.45.0) |
 

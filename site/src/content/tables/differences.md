@@ -11,6 +11,8 @@
 
 | Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same words of a `text` value, those of a phrase only inside the phrase (7.0.0), and a `keyword` value as a whole (6.0.1), but cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch |
 
+| `terminate_after` with `top_hits`, `filters` or `collapse` | all of them see the documents before the stop | the counts do; the best hit is that of the whole bucket or group |
+
 | `explain` in a search body | an `_explanation` in each hit | accepted, and changes nothing; ask `_explain` for one document |
 
 | `script_fields` | Painless | only an empty `script_fields` is accepted |
