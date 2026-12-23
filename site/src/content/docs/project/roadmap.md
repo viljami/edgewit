@@ -9,8 +9,6 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Synonyms through an API.** Change a list of synonyms with a request, without closing the index or a file on each node.
-
 1. **Encrypted snapshots, and a new key.** Snapshot repositories encrypted like the [data directory](../../guides/encryption/),
    and a way to change its key.
 

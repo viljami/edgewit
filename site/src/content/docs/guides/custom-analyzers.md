@@ -104,8 +104,48 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/offices/_search -H 'con
 It finds document 1 only: `new york` must stand side by side. With `"auto_generate_synonyms_phrase_query": false` in the
 `match`, both words anywhere are enough and document 2 is found too.
 
-`ny, nyc, new york` makes the names equal. `hq => head office` replaces the left side. To change the rules, close the index,
-send the filter again with `PUT /offices/_settings`, and open it.
+`ny, nyc, new york` makes the names equal. `hq => head office` replaces the left side. Rules in the settings change only
+while the index is closed.
+
+### Change synonyms with a request
+
+Since vNEXT, and only in Edgewit. Keep the rules in a set, and let the filter name it:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_synonyms/shop -H 'content-type: application/json' -d '{
+  "synonyms_set": [
+    {"id": "tv", "synonyms": "tv, television"},
+    {"id": "pc", "synonyms": "laptop, notebook"}
+  ]
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/products -H 'content-type: application/json' -d '{
+  "settings": {"analysis": {
+    "filter": {"shop": {"type": "synonym_graph", "synonyms_set": "shop"}},
+    "analyzer": {"find": {"tokenizer": "standard", "filter": ["lowercase", "shop"]}}
+  }},
+  "mappings": {"properties": {"name": {"type": "text", "search_analyzer": "find"}}}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT 'localhost:9200/products/_doc/1?refresh=true' -H 'content-type: application/json' \
+  -d '{"name": "Television, 42 inches"}'
+```
+
+Nobody finds it with `telly` yet. Change one rule, and the next search on every node does:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_synonyms/shop/tv -H 'content-type: application/json' \
+  -d '{"synonyms": "tv, telly, television"}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/products/_search -H 'content-type: application/json' \
+  -d '{"query": {"match": {"name": "telly"}}}'
+```
+
+- **One set, many indices.** The answer to a change lists them in `reloaded_indices`.
+- **A change applies everywhere or nowhere.** Rules that one index cannot use, such as a word its analyzer drops, are a 400 that
+  names the index.
+- **For searches only.** A filter with a set goes into a `search_analyzer`. As the `analyzer` of a field it is a 400, because
+  documents already indexed would not follow a change.
+- **A set in use cannot be deleted,** and has at most 10,000 rules. `PUT /_synonyms/shop` replaces them all.
+- **Backups:** a snapshot has the sets in its [global state](../backups/). Restore it, or create the set, before an index that
+  uses it.
 
 ## Search as you type
 

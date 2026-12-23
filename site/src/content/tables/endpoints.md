@@ -82,6 +82,8 @@
 
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_component_template/{name}` | Component templates |
 
+| `PUT`, `GET`, `DELETE /_synonyms/{set}` and `/_synonyms/{set}/{rule}`, `GET /_synonyms` | [Synonyms](../../guides/custom-analyzers/#change-synonyms-with-a-request) that change without closing an index (vNEXT); OpenSearch does not have them |
+
 | `PUT`, `GET`, `DELETE /_data_stream/{name}`, `GET /_data_stream` | Data streams: created here or by the first write to a name whose template has `data_stream`, over hidden indices `.ds-<name>-000001` (6.1.0) |
 
 | `GET /_data_stream[/{name}]/_stats` | Backing indices, bytes and the latest timestamp of each stream (6.1.0) |
