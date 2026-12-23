@@ -103,6 +103,26 @@ fn is_sealed(path: &Path) -> io::Result<bool> {
         .map_err(|err| io::Error::new(err.kind(), format!("{}: {err}", path.display())))
 }
 
+/// Whether nothing refers to the file at `path`, which a crash may have left half written: the copy of a file that was
+/// about to be replaced, or a segment that the tantivy index beside it does not name.
+fn is_leftover(path: &Path, vault: &Vault) -> bool {
+    let ends = |end| path.extension() == Some(OsStr::new(end));
+    if ends("tmp") || ends("new") {
+        return true;
+    }
+    let segment = path.file_stem().and_then(OsStr::to_str);
+    let index = fs::read(path.with_file_name("meta.json"))
+        .and_then(|bytes| super::content(Some(vault), bytes));
+    let (Some(segment), Ok(index)) = (segment, index) else {
+        return false;
+    };
+    // It writes the ids of its segments with dashes, and names the files without.
+    let index = String::from_utf8_lossy(&index).replace('-', "");
+    segment.len() == 32
+        && segment.bytes().all(|byte| byte.is_ascii_hexdigit())
+        && !index.contains(segment)
+}
+
 /// A file under `dir` that is sealed already, if there is one.
 ///
 /// # Errors
@@ -125,7 +145,7 @@ pub fn find_sealed(dir: &Path, except: &[PathBuf]) -> io::Result<Option<PathBuf>
 ///
 /// A file cannot be read or written, such as on a full disk: the largest file needs its size once more.
 pub fn seal_all(dir: &Path, except: &[PathBuf], vault: &Vault) -> io::Result<u64> {
-    replace_all(dir, except, false, |plain, _, out| {
+    replace_all(dir, except, vault, false, |plain, _, out| {
         let (header, key) = vault.create(Kind::File)?;
         let mut sealer = Sealer::new(out, &header, key)?;
         io::copy(plain, &mut sealer)?;
@@ -139,7 +159,7 @@ pub fn seal_all(dir: &Path, except: &[PathBuf], vault: &Vault) -> io::Result<u64
 ///
 /// Those of [`seal_all`], or a file is damaged.
 pub fn open_all(dir: &Path, except: &[PathBuf], vault: &Vault) -> io::Result<u64> {
-    replace_all(dir, except, true, |sealed, path, out| {
+    replace_all(dir, except, vault, true, |sealed, path, out| {
         let mut bytes = Vec::new();
         Read::by_ref(sealed)
             .take(HEADER as u64)
@@ -162,13 +182,21 @@ pub fn open_all(dir: &Path, except: &[PathBuf], vault: &Vault) -> io::Result<u64
 }
 
 /// Replaces every file under `dir` that is sealed, or every one that is not, with what `write` makes of it: from the open
-/// file, its path and the new one. Returns how many.
+/// file, its path and the new one. Removes what cannot be read when nothing refers to it. Returns how many it replaced.
 fn replace_all(
     dir: &Path,
     except: &[PathBuf],
+    vault: &Vault,
     sealed: bool,
     write: impl Fn(&mut File, &Path, &mut dyn io::Write) -> io::Result<()>,
 ) -> io::Result<u64> {
+    let forgive = |path: &Path, err: io::Error| {
+        if err.kind() != io::ErrorKind::InvalidData || !is_leftover(path, vault) {
+            return Err(err);
+        }
+        tracing::warn!("removed {}, which a crash left: {err}", path.display());
+        fs::remove_file(path)
+    };
     let mut found = Vec::new();
     walk(dir, except, &mut |path| {
         if path
@@ -177,17 +205,34 @@ fn replace_all(
             .ends_with(COPY.as_bytes())
         {
             // The copy of a conversion that was stopped.
-            fs::remove_file(path)?;
-        } else if is_sealed(path)? == sealed {
-            found.push(path.to_owned());
+            return fs::remove_file(path);
+        }
+        match is_sealed(path) {
+            Ok(is) if is == sealed => found.push(path.to_owned()),
+            Ok(_) => {}
+            Err(err) => forgive(path, err)?,
         }
         Ok(())
     })?;
+    let mut replaced = 0;
     for path in &found {
-        replace(path, &write)
-            .map_err(|err| io::Error::new(err.kind(), format!("{}: {err}", path.display())))?;
+        match replace(path, &write) {
+            Ok(()) => replaced += 1,
+            Err(err) => {
+                fs::remove_file(copy_of(path)).ok();
+                let named = io::Error::new(err.kind(), format!("{}: {err}", path.display()));
+                forgive(path, named)?;
+            }
+        }
     }
-    Ok(found.len() as u64)
+    Ok(replaced)
+}
+
+/// Where the file that is to replace the one at `path` is written.
+fn copy_of(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(COPY);
+    PathBuf::from(name)
 }
 
 /// Replaces the file at `path` with what `write` makes of it.
@@ -195,9 +240,7 @@ fn replace(
     path: &Path,
     write: impl Fn(&mut File, &Path, &mut dyn io::Write) -> io::Result<()>,
 ) -> io::Result<()> {
-    let mut name = path.as_os_str().to_owned();
-    name.push(COPY);
-    let copy = PathBuf::from(name);
+    let copy = copy_of(path);
     let mut file = File::open(path)?;
     let mut out = io::BufWriter::new(File::create(&copy)?);
     fs::set_permissions(&copy, file.metadata()?.permissions())?;
