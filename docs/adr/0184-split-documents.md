@@ -26,6 +26,9 @@ or Data Prepper, has to split the list. Elasticsearch issue 56769 asks for it, w
 - **No conditional writes.** `if_seq_no` names a version of a document that is not written. Such a write is a 400.
 - **Limits:** a document becomes at most 10,000 documents and 64 MiB of repeated fields (400), those of a request at most
   256 MiB (429). Without them, a message of 1 MB could ask for gigabytes.
+- **What a request is split into counts in the memory of writes** (ADR 0120), beside its body, until it is answered. A node with
+  1 GB has room for 100 MB of split fields for all its writes together, not 256 MiB for each: ten documents of 6 KB with 4,000
+  elements each took 1.4 GB, which stopped such a node.
 - **In a cluster the node the client asks splits,** and sends each part to its shard as a `_bulk` (ADR 0157).
 
 ## Consequences
