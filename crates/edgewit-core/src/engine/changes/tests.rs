@@ -8,7 +8,7 @@ use serde_json::json;
 use super::super::{Engine, index_from};
 use crate::{
     catalog::{Catalog, IndexMeta},
-    changes::{MAX_SIZE, Page, Position},
+    changes::{MAX_BYTES, MAX_SIZE, Page, Position},
     error::IndexError,
     restrict::Restriction,
     search::{query, request},
@@ -136,4 +136,49 @@ fn pages_of_a_restricted_user_hold_every_visible_change_once() {
 
     let kirks: Vec<usize> = (0..40).step_by(2).filter(|id| *id != 4).collect();
     assert_eq!((seen, hidden, since.as_str()), (kirks, 21, "42"));
+}
+
+/// A read of large documents would take as much memory as they do, whatever the node has. The rest is on the next pages.
+#[test]
+fn a_page_of_large_documents_ends_early() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = Engine::new(
+        Arc::new(Catalog::open(dir.path()).unwrap()),
+        dir.path(),
+        15 << 20,
+    );
+    let body = json!({
+        "settings": {"number_of_shards": 2},
+        "mappings": {"properties": {"text": {"type": "keyword", "index": false, "doc_values": false}}},
+    });
+    let meta = index_from("logs", body.to_string().as_bytes()).unwrap();
+    engine.catalog().create(meta).unwrap();
+    engine.recover().unwrap();
+    // Three of these pass the share of a shard.
+    let large = json!({"text": "x".repeat(MAX_BYTES / 2 / 5 * 2)}).to_string();
+    for id in 0..10 {
+        let (_, shard) = engine.index_for("logs", &id.to_string()).unwrap();
+        let change = Change::Index(large.clone());
+        shard.write(&id.to_string(), |_| Ok(change)).unwrap();
+    }
+    engine.refresh("logs").unwrap();
+
+    let (mut since, mut seen, mut lengths) = (None, Vec::new(), Vec::new());
+    loop {
+        let restriction = |_: &IndexMeta| Ok(None);
+        let (_, page) = engine
+            .changes("logs", since.as_deref(), MAX_SIZE, restriction)
+            .unwrap();
+        if page.changes.is_empty() {
+            break;
+        }
+        seen.extend(ids(&page));
+        lengths.push(page.changes.len());
+        since = Some(page.next.to_string());
+    }
+
+    seen.sort_unstable();
+    assert_eq!(seen, (0..10).collect::<Vec<_>>());
+    assert!(lengths.len() > 1, "{lengths:?}");
+    assert!(lengths.iter().all(|length| *length <= 6), "{lengths:?}");
 }
