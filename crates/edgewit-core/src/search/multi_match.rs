@@ -225,7 +225,8 @@ fn resolve(mappings: &Mappings, query: &MultiMatch) -> Vec<(String, f32)> {
 }
 
 /// `patterns` (every field when empty) expanded over the mapped fields, with their boosts, in the order of OpenSearch's
-/// `HashMap`: it decides which field an error names, and whose analyzer fields searched as one use.
+/// `HashMap`: it decides which field an error names, and whose analyzer fields searched as one use. An alias gives the
+/// field it stands for, a second time when that field is named too.
 pub(super) fn expand(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(String, f32)> {
     let all = [("*".to_owned(), 1.0)];
     let patterns = if patterns.is_empty() {
@@ -250,7 +251,14 @@ pub(super) fn expand(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(St
         } else {
             vec![pattern.as_str()]
         };
-        for name in names {
+        for name in names.iter().copied() {
+            // A pattern that names a field and its alias has the field twice.
+            let target = mappings.target(name);
+            let name = if names.contains(&target) {
+                target
+            } else {
+                name
+            };
             match resolved.iter_mut().find(|(other, _)| other == name) {
                 Some((_, boost)) => *boost *= weight,
                 None => resolved.push((name.to_owned(), *weight)),
@@ -258,6 +266,9 @@ pub(super) fn expand(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(St
         }
     }
     java_hash::in_map_order(&mut resolved, |(name, _)| name);
+    for (name, _) in &mut resolved {
+        *name = mappings.target(name).to_owned();
+    }
     resolved
 }
 

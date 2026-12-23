@@ -52,7 +52,7 @@ pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
             }
             _ => None,
         },
-        FieldType::Object(_) | FieldType::Completion(_) => None,
+        FieldType::Object(_) | FieldType::Completion(_) | FieldType::Alias(_) => None,
     }
 }
 

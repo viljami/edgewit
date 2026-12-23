@@ -11,7 +11,7 @@ use tantivy::{
 };
 
 use super::{
-    Filters, clauses, compile,
+    Filters, aliased, clauses, compile,
     describe::{describe, expanded},
     filtered,
     match_none::REASON,
@@ -65,6 +65,7 @@ pub fn at(
     address: DocAddress,
 ) -> Result<(bool, Value), IndexError> {
     let (searcher, mappings) = (ctx.searcher, ctx.mappings);
+    let query = &*aliased::query(query, mappings);
     let compiled = clauses::compile(query, ctx)?;
     let weight = compiled
         .weight(EnableScoring::enabled_from_searcher(searcher))

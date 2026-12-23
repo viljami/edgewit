@@ -188,6 +188,8 @@ pub enum FieldType {
     Object(Properties),
     /// Texts to complete ([`crate::completion`]).
     Completion(CompletionField),
+    /// Another name for the field at this path ([`alias`]).
+    Alias(String),
 }
 
 impl Mappings {
@@ -321,6 +323,9 @@ fn parse_field(
             let kind = kind
                 .as_str()
                 .map_or_else(|| kind.to_string(), str::to_owned);
+            if kind == alias::ALIAS {
+                return alias::parse(name, params);
+            }
             if kind == options::NESTED {
                 options::mark_nested(options, path);
                 FieldType::Object(Properties::new())
@@ -381,6 +386,7 @@ fn parse_field(
 }
 
 mod access;
+pub(crate) mod alias;
 mod completion;
 mod date;
 mod dynamic;

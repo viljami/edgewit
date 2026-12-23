@@ -120,6 +120,17 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
         (FieldType::Object(_), _) | (_, FieldType::Object(_)) => Err(IndexError::illegal_argument(
             format!("can't merge a non object mapping [{path}] with an object mapping"),
         )),
+        (FieldType::Alias(current), FieldType::Alias(added)) => {
+            current.clone_from(added);
+            Ok(())
+        }
+        (FieldType::Alias(_), _) => Err(IndexError::illegal_argument(format!(
+            "Cannot merge a field alias mapping [{path}] with a mapping that is not for a field alias."
+        ))),
+        (current, FieldType::Alias(_)) => Err(IndexError::illegal_argument(format!(
+            "mapper [{path}] cannot be changed from type [{}] to [FieldAliasMapper]",
+            current.name()
+        ))),
         (FieldType::Date(current), FieldType::Date(added))
         | (FieldType::DateNanos(current), FieldType::DateNanos(added))
             if current != added =>

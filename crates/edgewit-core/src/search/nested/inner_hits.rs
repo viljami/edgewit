@@ -15,7 +15,7 @@ use crate::{
     json_tree::{Kind, Node},
     restrict,
     search::{
-        Target, annotate,
+        Target, aliased, annotate,
         collect::{Hit, best},
         compile::Context,
         fetch_fields,
@@ -209,6 +209,7 @@ fn of(
     query: &Query,
     parents: &[DocAddress],
 ) -> Result<Vec<Map<String, Value>>, IndexError> {
+    let query = &*aliased::query(query, ctx.mappings);
     let mut all = vec![Map::new(); parents.len()];
     if parents.is_empty() {
         return Ok(all);

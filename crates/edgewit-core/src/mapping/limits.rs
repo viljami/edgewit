@@ -27,12 +27,12 @@ struct Size {
 }
 
 impl Mappings {
-    /// Refuses mappings that are larger than `limits` allow.
+    /// Refuses mappings that are larger than `limits` allow, or that have an alias of no field.
     ///
     /// # Errors
     ///
     /// OpenSearch's `illegal_argument_exception` for the first limit passed: the number of fields, their depth, the
-    /// length of a name, or the number of `nested` fields.
+    /// length of a name, or the number of `nested` fields; then those of [`Mappings::check_aliases`].
     pub fn check_limits(&self, limits: &Limits) -> Result<(), IndexError> {
         let size = self.size(limits.depth());
         if size.fields > limits.total_fields() {
@@ -62,7 +62,7 @@ impl Mappings {
                 limits.nested_fields()
             ));
         }
-        Ok(())
+        self.check_aliases()
     }
 
     /// The settings, by their `index.` names, that must be raised for these mappings to fit `limits`: mappings that

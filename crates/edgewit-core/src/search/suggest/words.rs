@@ -45,6 +45,7 @@ impl<'a> Words<'a> {
     /// Any tantivy failure.
     pub fn of(ctx: &Context<'a>, path: &'a str) -> Result<Option<Self>, IndexError> {
         let searcher = ctx.searcher;
+        let path = ctx.mappings.target(path);
         let (field, stats) = match fields::lookup(ctx.mappings, path) {
             Some(FieldType::Text(_)) => (ctx.schema.text, Stats::collect(searcher, path)),
             Some(FieldType::Keyword) => {
@@ -197,7 +198,7 @@ impl<'a> Reading<'a> {
         if let FieldType::Text(text) = field {
             return Ok(Self::Analyzed(text.analyzer_of(Seeks::Words)));
         }
-        if let Some(normalizer) = ctx.mappings.normalizer(path) {
+        if let Some(normalizer) = ctx.mappings.normalizer(ctx.mappings.target(path)) {
             return Ok(Self::Normalized(normalizer));
         }
         analyzer(ctx, "keyword", "analyzer").map(Self::Analyzed)

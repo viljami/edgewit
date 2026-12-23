@@ -119,7 +119,8 @@ pub fn fields(
             let kind = flat
                 .iter()
                 .find(|(flat_name, _)| *flat_name == name)
-                .map_or("unknown", |(_, kind)| kind.name());
+                .map(|(_, kind)| crate::fields::lookup(mappings, &name).unwrap_or(kind))
+                .map_or("unknown", FieldType::name);
             rows.push(vec![
                 json!(cluster),
                 Value::Null,

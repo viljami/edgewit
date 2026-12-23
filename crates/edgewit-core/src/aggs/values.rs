@@ -62,9 +62,13 @@ impl Typed {
                     .to_owned(),
             ),
             // `plan` refuses text and completion fields before this.
-            Some(FieldType::Object(_) | FieldType::Text(_) | FieldType::Completion(_)) | None => {
-                Self::Unmapped
-            }
+            Some(
+                FieldType::Object(_)
+                | FieldType::Text(_)
+                | FieldType::Completion(_)
+                | FieldType::Alias(_),
+            )
+            | None => Self::Unmapped,
         }
     }
 
