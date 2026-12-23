@@ -133,8 +133,10 @@ impl Peers for Gateway {
         block_on(super::global::send(&self.context, files))
     }
 
-    fn publish(&self) -> Result<(), String> {
+    fn change(&self, change: &mut dyn FnMut() -> Result<(), String>) -> Result<(), String> {
         let context = &self.context;
+        let _metadata = block_on(context.cluster.lock_metadata());
+        change()?;
         block_on(sync::publish(
             &context.cluster,
             &context.engine,
@@ -221,37 +223,41 @@ pub async fn run(context: Arc<Context>, api: axum::Router, ism_every: Duration) 
         if !context.cluster.is_leader() {
             continue;
         }
-        let ism = Instant::now() >= ism_due;
-        if ism {
-            ism_due = Instant::now() + ism_every;
+        if context.node.settings.guards().blocked() {
+            continue;
         }
+        let engine = Arc::clone(&context.engine);
+        let now_ms = edgewit_core::search::now();
+        // Without the metadata lock: a rollup writes to other nodes, which may wait until this one has followed the
+        // cluster state.
+        join(tokio::task::spawn_blocking(move || {
+            engine.run_rollups(now_ms);
+        }))
+        .await;
+        if Instant::now() < ism_due || !context.cluster.is_leader() {
+            continue;
+        }
+        ism_due = Instant::now() + ism_every;
         let _metadata = context.cluster.lock_metadata().await;
         let (engine, router) = (Arc::clone(&context.engine), api.clone());
-        let now_ms = edgewit_core::search::now();
-        let blocked = context.node.settings.guards().blocked();
-        let ran = tokio::task::spawn_blocking(move || {
-            if blocked {
-                return Vec::new();
-            }
-            engine.run_rollups(now_ms);
-            if ism {
-                crate::sm_jobs::ism_tick(&engine, &router, now_ms)
-            } else {
-                Vec::new()
-            }
-        })
+        let failures = join(tokio::task::spawn_blocking(move || {
+            crate::sm_jobs::ism_tick(&engine, &router, edgewit_core::search::now())
+        }))
         .await;
-        match ran {
-            Ok(failures) => {
-                for failure in failures {
-                    tracing::warn!("ISM: {failure}");
-                }
-            }
-            Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+        for failure in failures {
+            tracing::warn!("ISM: {failure}");
         }
         if let Err(reason) = sync::publish(&context.cluster, &context.engine, &context.node).await {
-            tracing::warn!("publishing what ISM and rollups changed failed: {reason}");
+            tracing::warn!("publishing what ISM changed failed: {reason}");
         }
+    }
+}
+
+/// What the blocking `task` returned; its panic goes on here.
+async fn join<T>(task: tokio::task::JoinHandle<T>) -> T {
+    match task.await {
+        Ok(result) => result,
+        Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
     }
 }
 
