@@ -1,6 +1,6 @@
 //! The `_bulk` requests a page of changes becomes, and what their answers mean (ADR 0129).
 
-use edgewit_core::{changes::Change, wal::Op};
+use edgewit_core::{bulk::source_line, changes::Change, wal::Op};
 use serde_json::{Value, json};
 
 use super::store::{Failure, State};
@@ -46,8 +46,7 @@ pub fn batches(changes: &[Change], terms: &[u64], target_index: &str, size: usiz
         let action = if source.is_some() { "index" } else { "delete" };
         let mut lines = format!("{}\n", json!({action: metadata}));
         if let Some(source) = source {
-            lines.push_str(source);
-            lines.push('\n');
+            lines.push_str(&source_line(source));
         }
         match batches.last_mut() {
             Some(batch)
