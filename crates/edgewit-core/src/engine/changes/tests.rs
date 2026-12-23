@@ -8,11 +8,11 @@ use serde_json::json;
 use super::super::{Engine, index_from};
 use crate::{
     catalog::{Catalog, IndexMeta},
-    changes::{MAX_SIZE, Page},
+    changes::{MAX_SIZE, Page, Position},
     error::IndexError,
     restrict::Restriction,
     search::{query, request},
-    shard::Change,
+    shard::{Change, Feed},
     wal::Op,
 };
 
@@ -80,6 +80,31 @@ fn a_query_hides_the_documents_it_does_not_match_and_every_delete(
     for change in &page.changes {
         let source = change.record.source.as_deref();
         assert_eq!(source, Some(&*json!({"owner": owner}).to_string()));
+    }
+}
+
+/// What a node answers another about its shard names no hidden change either.
+#[test]
+fn a_shard_tells_only_that_there_are_hidden_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let meta = engine.catalog().get("logs").unwrap();
+    let body = request::body(br#"{"term": {"owner": "kirk"}}"#).unwrap();
+    let query = query::parse(&body.expect("a query")).unwrap();
+    let restriction = Restriction::new(vec![query], &[]);
+    let from = Position::new(0, 0);
+
+    let read = engine
+        .shard_feed(&meta, 0, (from, MAX_SIZE), Some(&restriction))
+        .unwrap();
+
+    let Feed::Read(read) = read else {
+        panic!("expected changes: {read:?}");
+    };
+    assert_eq!(read.hidden.len(), 21);
+    for record in &read.records {
+        let named = !record.id.is_empty() || record.source.is_some();
+        assert_eq!(named, !read.hidden.contains(&record.seq_no), "{record:?}");
     }
 }
 
