@@ -16,6 +16,7 @@ mod disk;
 mod dynamic;
 mod elections;
 mod failover;
+mod faults;
 mod filters;
 mod forming;
 mod forward;
