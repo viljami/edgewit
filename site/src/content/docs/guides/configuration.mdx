@@ -101,7 +101,7 @@ edgewit --config edgewit.toml
 | `ism.job_interval_secs` | `EDGEWIT_ISM__JOB_INTERVAL_SECS` | `300` | How often each index managed by an ISM policy takes its next step (OpenSearch's `job_interval`) |
 | `cluster.name` | `EDGEWIT_CLUSTER__NAME` or `cluster.name` | `edgewit` | Reported by `GET /`, `_cluster/health` and the node APIs. Not empty, no `:` |
 | `node.name` | `EDGEWIT_NODE__NAME` or `node.name` | `edgewit` | The node's name in `GET /` and the node APIs |
-| `node.roles` | `EDGEWIT_NODE__ROLES` or `node.roles` | `cluster_manager`, `data`, `ingest`, `remote_cluster_client` | OpenSearch's roles; one node must hold `data` and `cluster_manager`. Comma-separated in a variable |
+| `node.roles` | `EDGEWIT_NODE__ROLES` or `node.roles` | `cluster_manager`, `data`, `ingest`, `remote_cluster_client` | OpenSearch's roles; one node must hold `data` and `cluster_manager`, and `search` goes with no other. Comma-separated in a variable |
 | `node.search.cache.size` | `EDGEWIT_NODE__SEARCH__CACHE__SIZE` or `node.search.cache.size` | `80%` on a node with the role `warm` alone, else none | The disk a `warm` node may use for the [snapshots it searches](../backups/#search-a-snapshot-without-restoring-it), such as `50%` or `100gb` (7.13.0) |
 | `node.attr.*` | `node.attr.<name>` | none | Free-form attributes, reported by `_nodes` and matched by allocation filters and awareness (such as `node.attr.zone`) |
 | `node.attr.remote_store.*` | `node.attr.remote_store.<name>` | none | The repositories that [keep every new index's shards](../clustering/#keep-shards-in-object-storage) (7.13.0) |
@@ -173,6 +173,7 @@ the ones in force.
 |---|---|---|---|
 | `number_of_shards` | `1` | no | 1 to 1024 |
 | `number_of_replicas` | `1` | yes | Copies of each shard on other data nodes. On one node they stay unassigned and the index is `yellow`; set 0 for `green` |
+| `number_of_search_replicas` | `0` | yes | Copies of each shard on [nodes that only search](../clustering/#nodes-that-only-search), for indices kept in a repository (vNEXT) |
 | `auto_expand_replicas` | `false` | yes | Accepted for clients that set it, such as Dashboards. `0-1` and `0-all` give the lower bound, 0 replicas, on any number of nodes; set `number_of_replicas` instead |
 | `replication.type` | `DOCUMENT` | no | `SEGMENT`: replicas copy the primary's segments instead of indexing. See [Running a cluster](../clustering/) |
 | `refresh_interval` | `1s` | yes | How soon a write shows up in searches |
@@ -272,6 +273,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.routing.allocation.awareness.*` | none | Spreads copies over zones |
 | `cluster.routing.allocation.total_shards_per_node` | `-1` | The most shard copies one node of a cluster holds; `-1` is no limit (7.9.0) |
 | `cluster.routing.allocation.enable` | `all` | Which copies may be put on a node: `all`, `primaries`, `new_primaries` or `none`. See [Restarting a node](../clustering/#restarting-a-node) |
+| `cluster.routing.search_replica.strict` | `true` | Whether searches of an index with search replicas read only those (vNEXT) |
 | `cluster.routing.rebalance.enable` | `all` | Which copies may move only to even out the nodes: `all`, `primaries`, `replicas` or `none` |
 | `cluster.blocks.read_only` | `false` | [Refuses every change](#protect-a-node-from-its-clients) |
 | `cluster.blocks.read_only_allow_delete` | `false` | Refuses every change but deleting an index |

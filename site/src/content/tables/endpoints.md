@@ -51,6 +51,8 @@
 
 | `POST /{index}/_close`, `POST /{index}/_open` | Close and open indices |
 
+| `POST /{index}/_scale` | Leave an index only its [search replicas](../../guides/clustering/#nodes-that-only-search), or bring the other copies back (vNEXT) |
+
 | `PUT /{index}/_block/{block}` | Turn on a [block](../../guides/configuration/#block-an-index): `write`, `read`, `read_only` or `metadata` (7.9.0) |
 | `POST`, `PUT /{index}/_clone/{target}`, `/_split/{target}`, `/_shrink/{target}` | [A new index of a finished one](../../guides/configuration/#change-the-number-of-shards), with as many, more or fewer shards (7.9.0) |
 
