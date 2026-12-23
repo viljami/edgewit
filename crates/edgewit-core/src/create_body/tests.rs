@@ -97,10 +97,10 @@ fn refresh_interval_is_stored() {
     ErrorKind::IllegalArgumentException,
     "Failed to parse value [x] for setting [index.number_of_replicas]"
 )]
-#[case::alias_routing(
-    r#"{"aliases":{"a":{"routing":"1"}}}"#,
+#[case::hidden_alias(
+    r#"{"aliases":{"a":{"is_hidden":true}}}"#,
     ErrorKind::IllegalArgumentException,
-    "alias setting [routing] is not supported by Edgewit"
+    "alias setting [is_hidden] is not supported by Edgewit"
 )]
 #[case::alias_name(
     r#"{"aliases":{"_a":{}}}"#,
