@@ -75,7 +75,7 @@ night() {
     pass "$scope" "$out/changed" "${CHANGED_TIME:-100m}" "${select[@]}" --in-diff "$out/day.diff" --shard "$part/$parts"
   fi
   rm "$out/day.diff"
-  pass "$scope" "$out/share" "${SHARE_TIME:-190m}" "${select[@]}" \
+  pass "$scope" "$out/share" "${SHARE_TIME:-140m}" "${select[@]}" \
     --shard "$((night % nights * parts + part))/$((nights * parts))"
 }
 

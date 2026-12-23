@@ -46,6 +46,12 @@ jobs:
           tool: cargo-mutants
       - run: cargo fetch --locked
       - run: .github/scripts/mutants.sh night ${{ matrix.scope }} ${{ matrix.part }} 2 "$(($(date +%s) / 86400))" /tmp/mutants
+      - name: Compare the survivors' answers with OpenSearch's
+        run: |
+          OPENSEARCH_VERSION=$(grep -m1 "OPENSEARCH_VERSION:" .github/workflows/ci.yml | cut -d '"' -f2)
+          export OPENSEARCH_VERSION
+          python3 .github/scripts/mutants_confirm.py /tmp/mutants/changed/mutants.out 25
+          python3 .github/scripts/mutants_confirm.py /tmp/mutants/share/mutants.out 25
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
