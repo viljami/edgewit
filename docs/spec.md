@@ -262,7 +262,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 **HTTP:**
 
 - One port (9200) serves HTTP/1.1 and **h2c** (HTTP/2 cleartext with prior knowledge), with keep-alive.
-- `_bulk` request bodies are streamed with backpressure, so a large bulk never sits fully in memory. **Documented divergence:** a bulk that fails after its first batch (1000 operations or 4 MiB) keeps the batches written before the failure; OpenSearch refuses all of it (ADR 0007).
+- `_bulk` request bodies are streamed with backpressure, so a large bulk never sits fully in memory. **Documented divergence:** a bulk that fails after its first batch (1000 operations or 4 MiB) keeps the batches written before the failure; OpenSearch refuses all of it (ADR 0007). A cluster's coordinating node reads and checks the whole body before it sends any operation, so a malformed request writes nothing on any node.
 - Errors use OpenSearch's shape: `{"error": {"root_cause": [...], "type": "...", "reason": "..."}, "status": N}`. **Documented divergence:** Edgewit leaves out `caused_by`, which OpenSearch fills with its JVM JSON parser's own messages (ADR 0006).
 
 **Edgewit-only endpoints.** Paths under `/_edgewit/` can never be index names (they start with `_`), so they cannot collide with OpenSearch routes.
