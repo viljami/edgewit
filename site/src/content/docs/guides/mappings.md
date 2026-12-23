@@ -494,6 +494,7 @@ To find every such document, search for `{"exists": {"field": "_ignored"}}`, or 
 | `"index.mapping.ignore_malformed": true` in the settings | every field that does not say otherwise; it can be changed while the index is closed |
 
 - In a list, the values that fit are indexed: `[20.5, "n/a"]` is found by `20.5`. A `geo_point` with one bad point has none.
+- Without it, the document is refused, and `caused_by` says why (vNEXT): `Value [300] is out of range for a byte`.
 - `_ignored` names numbers, dates, addresses and points. An object where a value belongs is skipped without a word, as in
   OpenSearch, and so is what a `keyword`, `text` or `boolean` skips under the setting.
 - A value where an object belongs, such as `"user": "kirk"` when `user` has fields of its own, is still refused, unless the
