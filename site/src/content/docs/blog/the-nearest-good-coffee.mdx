@@ -1,0 +1,94 @@
+---
+title: 'The nearest good coffee'
+description: 'Edgewit now has function_score, boosting, dis_max and match_none. Rank by a rating, a date or a distance, with the scores OpenSearch gives: 3,000 of 3,000 random queries found the same documents, 2,938 with every score the same.'
+date: 2026-12-23T18:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Search for coffee, and the station wins because it says coffee twice. function_score ranks by the rating, the distance and the opening date instead. Edgewit now has it, with the scores of OpenSearch.'
+---
+
+Five cafés in Helsinki, each with a rating, a place and the day it opened:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/cafes -H 'content-type: application/json' -d '{
+  "settings": {"number_of_shards": 1},
+  "mappings": {"properties": {
+    "name": {"type": "text"}, "rating": {"type": "float"}, "place": {"type": "geo_point"}, "opened": {"type": "date"}
+  }}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/cafes/_bulk?refresh=true' -H 'content-type: application/x-ndjson' --data-binary '{"index":{}}
+{"name":"Coffee by the harbour","rating":4.1,"place":"60.155,24.955","opened":"2019-05-01"}
+{"index":{}}
+{"name":"Station coffee and coffee beans","rating":3.2,"place":"60.172,24.941","opened":"2015-03-01"}
+{"index":{}}
+{"name":"Market hall coffee","rating":4.8,"place":"60.167,24.953","opened":"2026-11-20"}
+{"index":{}}
+{"name":"Coffee roastery in the north","rating":4.9,"place":"60.25,24.95","opened":"2020-01-15"}
+{"index":{}}
+{"name":"Coffee kiosk, closed for renovation","rating":4.6,"place":"60.168,24.95","opened":"2018-06-01"}
+'
+```
+
+A `match` for `coffee` puts the station first, with the lowest rating of the five. It says coffee twice.
+
+## Rank by the rating
+
+`function_score` runs a query and changes its scores. `field_value_factor` multiplies them by a number of the document:
+
+```json
+{"query": {"function_score": {
+  "query": {"match": {"name": "coffee"}},
+  "field_value_factor": {"field": "rating", "modifier": "square"}
+}}}
+```
+
+| Café | `match` | with the rating |
+|---|---|---|
+| Market hall | 0.0455 | 1.0476 |
+| Roastery in the north | 0.0375 | 0.8994 |
+| Kiosk, closed | 0.0375 | 0.7927 |
+| Harbour | 0.0411 | 0.6905 |
+| Station | 0.0524 | 0.5363 |
+
+## Then by the distance
+
+The roastery is second, and 9 km away. Several functions go in a list. `gauss` halves the score at one kilometre and lets it
+fall from there. The third function gives half as much again to a café that opened since October:
+
+```json
+{"query": {"function_score": {
+  "query": {"match": {"name": "coffee"}},
+  "functions": [
+    {"field_value_factor": {"field": "rating", "modifier": "square"}},
+    {"gauss": {"place": {"origin": "60.169,24.952", "scale": "1km"}}},
+    {"filter": {"range": {"opened": {"gte": "2026-10-01"}}}, "weight": 1.5}
+  ]
+}}}
+```
+
+| Café | Score |
+|---|---|
+| Market hall | 1.5152 |
+| Kiosk, closed | 0.7793 |
+| Station | 0.3841 |
+| Harbour | 0.1263 |
+| Roastery in the north | 0.0000 |
+
+`exp` and `linear` fall along other curves, and all three work on numbers and dates too. `random_score` shuffles, and with a
+`seed` shuffles the same way each time.
+
+## Demote, do not drop
+
+The second café is closed. A `must_not` would hide it. `boosting` moves it down: with the query above as `positive`,
+`{"match": {"name": "closed"}}` as `negative` and a `negative_boost` of 0.1, the kiosk scores 0.0779 and is fourth.
+
+`dis_max` and `match_none` came along. The first scores a document by the best of several queries, the second finds nothing,
+which is what a client sends for an empty choice.
+
+## The same scores as OpenSearch
+
+The tables above are what OpenSearch 3.10.1 answers too. We also sent both 3,000 random queries that nest these queries in
+each other. All 3,000 found the same documents. In 2,938 every score was the same, and in the other 62 some scores differed in
+the last digit.
+
+Scripts are missing: `script_score` answers 400. [Compatibility](../../reference/compatibility/) lists the rest.
