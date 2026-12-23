@@ -157,9 +157,13 @@ pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<
 
 /// Puts this node's metadata files back to what `state` holds, after a change the cluster did not commit.
 pub fn restore(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterState) {
-    match write_files(&node.data_dir, &state.metadata) {
-        Ok(changed) => reload_security(cluster, &changed),
-        Err(err) => tracing::error!("cannot restore the cluster metadata: {err}"),
+    let written = write_files(&node.data_dir, &state.metadata);
+    let removed = remove_uncommitted(&node.data_dir, &state.metadata);
+    for changed in [written, removed] {
+        match changed {
+            Ok(changed) => reload_security(cluster, &changed),
+            Err(err) => tracing::error!("cannot restore the cluster metadata: {err}"),
+        }
     }
     reload(engine, node);
     follow_transient(node, state);
@@ -256,6 +260,23 @@ fn write_files(data_dir: &Path, metadata: &Metadata) -> io::Result<Vec<&'static 
         changed.push(*known);
     }
     Ok(changed)
+}
+
+/// Removes the metadata files the cluster does not hold, such as the one its first template made, and names them. Before
+/// the cluster's first change it holds none, and the files may be those the node brought along.
+fn remove_uncommitted(data_dir: &Path, metadata: &Metadata) -> io::Result<Vec<&'static str>> {
+    let mut removed = Vec::new();
+    if metadata.files.is_empty() {
+        return Ok(removed);
+    }
+    for name in all_files().filter(|name| !metadata.files.contains_key(**name)) {
+        match std::fs::remove_file(data_dir.join(name)) {
+            Ok(()) => removed.push(*name),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+            Err(err) => return Err(err),
+        }
+    }
+    Ok(removed)
 }
 
 /// Whether two metadata files say the same: equal text, or equal JSON.
