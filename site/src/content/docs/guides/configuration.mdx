@@ -271,7 +271,7 @@ goes on:
 - **A search stops** when its client closes the connection.
 - **In a cluster,** the node that holds a shard's primary refuses writes past its own limit too (5.1.0). A `_bulk` then
   answers 200 with a 429 for each document of that shard: send only those again. What replicas write is not counted.
-  A node with a full queue refuses its part of a search too (vNEXT): the next copy of the shard is asked, and
+  A node with a full queue refuses its part of a search too (7.5.0): the next copy of the shard is asked, and
   `_shards.failed` counts the shards that every copy refused.
 
 `GET /_nodes/stats/breaker`, `/_nodes/stats/indexing_pressure` and `/_nodes/stats/thread_pool` show each limit, what is
@@ -290,4 +290,4 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_cluster/settings -H 'co
 - **`writer_memory_mb`** caps the indexing buffer of each index. Lower it toward 15 when memory is short; raise it for
   bulk loads.
 - **Disk:** each acknowledged write waits for an fsync, and all documents of a `_bulk` request share it. Use an SSD or a
-  good SD card, and [batches of about 1000 documents](../ingestion/). Searches do not wait for these syncs (vNEXT).
+  good SD card, and [batches of about 1000 documents](../ingestion/). Searches do not wait for these syncs (7.5.0).

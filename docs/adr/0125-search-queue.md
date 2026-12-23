@@ -38,5 +38,5 @@ further one with a 429.
   `_update_by_query` and `_delete_by_query` do not wait in the pool.
 - **In a cluster a node runs the shard searches of other nodes in the same pool, but never refuses them**: they wait.
   A cluster's coordinating node can so far refuse only its own part of a search. Refusing shard searches changes the
-  cluster code and follows with the memory of forwarded writes (ADR 0120). Superseded by ADR 0139 in vNEXT: they are
+  cluster code and follows with the memory of forwarded writes (ADR 0120). Superseded by ADR 0139 in 7.5.0: they are
   refused too, and the shard's next copy is asked.
