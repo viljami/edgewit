@@ -1,6 +1,11 @@
 use rstest::rstest;
 
-use super::{document_shard, hash, routing_num_shards, search_shards, shard_of};
+use super::{Placement, document_shard, hash, routing_num_shards};
+
+/// The shard of `id` in an index of `shards` shards.
+fn shard_of(id: &str, shards: u32) -> u32 {
+    Placement::new(shards).shard(id, None)
+}
 
 /// The known values of OpenSearch's `Murmur3HashFunctionTests`.
 #[rstest]
@@ -83,5 +88,22 @@ fn a_search_routing_reaches_the_shards_of_its_values(
     #[case] routing: &str,
     #[case] expected: Vec<u32>,
 ) {
-    assert_eq!(search_shards(routing, 5), expected);
+    assert_eq!(Placement::new(5).reached(routing), expected);
+}
+
+/// In a partitioned index each document is on one of the shards that a search with its routing reads.
+#[test]
+fn a_partition_holds_every_document_of_its_routing() {
+    let placement = Placement {
+        shards: 4,
+        routing_shards: 8,
+        partition: 3,
+    };
+    let mut used: Vec<u32> = (0..100)
+        .map(|id| placement.shard(&id.to_string(), Some("t0")))
+        .collect();
+    used.sort_unstable();
+    used.dedup();
+    assert_eq!(used, placement.reached("t0"));
+    assert_eq!(used, [2, 3]);
 }

@@ -113,6 +113,7 @@ mod rollover;
 mod rollup_api;
 mod root;
 mod routing;
+mod routing_partitions;
 mod routing_writes;
 mod scroll;
 mod search;
