@@ -24,18 +24,30 @@ pub fn check(
 ) -> Result<Typed, IndexError> {
     let given = match (&agg.kind, &typed) {
         (AggKind::Missing | AggKind::Metric(Metric::ValueCount), _) => return Ok(typed),
-        (AggKind::GeoBounds { .. } | AggKind::GeoCentroid, Typed::GeoPoint | Typed::Unmapped) => {
-            Typed::GeoPoint
-        }
+        (
+            AggKind::GeoBounds { .. }
+            | AggKind::GeoCentroid
+            | AggKind::GeoDistance(_)
+            | AggKind::Grid(_),
+            Typed::GeoPoint | Typed::Unmapped,
+        ) => Typed::GeoPoint,
+        (AggKind::IpRange(_), Typed::Ip | Typed::Unmapped) => Typed::Ip,
         (AggKind::WeightedAvg(_), Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape) => {
             return Err(not_a_number(path, field));
         }
-        (AggKind::Cardinality { .. } | AggKind::Terms { .. }, typing)
+        (AggKind::Cardinality { .. } | AggKind::Terms { .. } | AggKind::RareTerms(_), typing)
             if !matches!(typing, Typed::GeoPoint | Typed::Shape) =>
         {
             return Ok(typed);
         }
-        (AggKind::GeoBounds { .. } | AggKind::GeoCentroid, _)
+        (
+            AggKind::GeoBounds { .. }
+            | AggKind::GeoCentroid
+            | AggKind::GeoDistance(_)
+            | AggKind::Grid(_)
+            | AggKind::IpRange(_),
+            _,
+        )
         | (_, Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape)
         | (AggKind::MedianAbsoluteDeviation { .. }, Typed::Bool | Typed::Date(_)) => {
             let kind = field.map_or("keyword", FieldType::name);
@@ -66,6 +78,20 @@ pub fn check_weight(path: &str, field: Option<&FieldType>) -> Result<(), IndexEr
         }
         _ => Ok(()),
     }
+}
+
+/// Refuses a `rare_terms` whose values, read as `typed`, may be fractions.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception`.
+pub fn check_whole(agg: &Agg, typed: &Typed) -> Result<(), IndexError> {
+    if matches!(agg.kind, AggKind::RareTerms(_)) && matches!(typed, Typed::Double | Typed::Float) {
+        return Err(IndexError::illegal_argument(
+            "RareTerms aggregation does not support floating point fields.",
+        ));
+    }
+    Ok(())
 }
 
 fn not_a_number(path: &str, field: Option<&FieldType>) -> IndexError {

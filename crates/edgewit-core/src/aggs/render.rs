@@ -54,6 +54,14 @@ fn one(agg: &Agg, plan: &Plan, mut state: State, charge: &Charge) -> Result<Valu
             },
             State::Ranges(buckets),
         ) => range(agg, plan, ranges, buckets, *keyed, dates.as_ref(), charge)?,
+        (AggKind::IpRange(ranges), State::Ranges(buckets)) => {
+            let rows = ranges.shown().zip(buckets);
+            ranges::listed(agg, plan, rows, ranges.keyed, charge)?
+        }
+        (AggKind::GeoDistance(rings), State::Ranges(buckets)) => {
+            let rows = rings.shown().zip(buckets);
+            ranges::listed(agg, plan, rows, rings.keyed, charge)?
+        }
         (AggKind::Composite(_), State::Ranges(found)) => composite::page::noted(&found),
         (AggKind::Filters(filters), State::Ranges(found)) => {
             buckets::filters(agg, plan, filters, found, charge)?
@@ -67,7 +75,7 @@ fn one(agg: &Agg, plan: &Plan, mut state: State, charge: &Charge) -> Result<Valu
     })
 }
 
-/// `terms`, `histogram` and `date_histogram`.
+/// `terms`, `histogram`, `date_histogram`, and the others that find their buckets.
 fn bucketed(
     agg: &Agg,
     plan: &Plan,
@@ -90,6 +98,9 @@ fn bucketed(
                 }
             }
             Ok(shown)
+        }
+        AggKind::RareTerms(_) | AggKind::Grid(_) | AggKind::Adjacency(_) => {
+            found::shown(agg, plan, buckets, charge)
         }
         AggKind::Histogram {
             interval,
@@ -173,17 +184,22 @@ fn terms(
     Ok(Value::Object(out))
 }
 
-/// The `key` and `key_as_string` of a bucket of `terms`, `histogram` or `date_histogram`.
+/// The `key` and `key_as_string` of a bucket.
 pub(super) fn shown_key(kind: &AggKind, plan: &Plan, key: &Key) -> (Value, Option<String>) {
     let text = match (kind, key) {
         (AggKind::DateHistogram { zone, .. }, _) => plan.typed.text_in(as_f64(key), zone),
-        (AggKind::Terms { .. } | AggKind::Histogram { .. }, Key::Long(_) | Key::Double(_)) => {
-            plan.text(as_f64(key))
-        }
+        (
+            AggKind::Terms { .. } | AggKind::RareTerms(_) | AggKind::Histogram { .. },
+            Key::Long(_) | Key::Double(_),
+        ) => plan.text(as_f64(key)),
         _ => None,
     };
     let shown = match kind {
-        AggKind::Terms { .. } => plan.typed.key_value(key),
+        AggKind::Terms { .. } | AggKind::RareTerms(_) => plan.typed.key_value(key),
+        AggKind::Grid(cells) => match key {
+            Key::Long(cell) => Some(cells.grid.name(*cell).into()),
+            _ => None,
+        },
         _ => None,
     };
     (shown.unwrap_or_else(|| key_value(key)), text)
@@ -330,6 +346,7 @@ pub fn java_double(value: f64) -> String {
 
 mod buckets;
 pub mod fill;
+mod found;
 pub(super) mod metrics;
 mod ranges;
 

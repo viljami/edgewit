@@ -1,7 +1,7 @@
 //! One aggregation's view of one segment: the columns it reads, opened once, buffers reused from document to
 //! document, and for bucket aggregations the rule that maps a value to its slot (see [`super::keyed`]).
 
-use std::{cell::RefCell, collections::HashMap, sync::Arc};
+use std::{cell::RefCell, sync::Arc};
 
 use tantivy::{
     DocId, SegmentOrdinal, SegmentReader,
@@ -13,11 +13,13 @@ use super::{
     include::Accept,
     objects::Step,
     plan::Plan,
-    request::Agg,
+    request::{Agg, AggKind},
     state::bucket_key,
     values::{Key, Val},
 };
+use known::Known;
 use slotting::{Rule, Slotting, slotting};
+use texts::Texts;
 
 use crate::search::column::{
     Columns,
@@ -31,6 +33,8 @@ pub struct Reader {
     slotting: Slotting,
     /// The document's values, for aggregations without slots.
     pub values: Vec<Val>,
+    /// What the column's texts are, by their ordinals.
+    pub known: Known,
     /// The document's slots and the value or ordinal each came from.
     pub slots: Vec<(usize, i64)>,
     /// Documents counted per slot while a block is added, zero between blocks.
@@ -43,7 +47,7 @@ pub struct Reader {
     raws: Vec<i64>,
     ords: Vec<Option<u64>>,
     /// The text of each ordinal a bucket was made for.
-    texts: RefCell<HashMap<i64, Arc<str>>>,
+    texts: RefCell<Texts>,
     /// The column's spans (see [`spans`]), when whole blocks of documents may share a bucket.
     spans: Option<Arc<Vec<Span>>>,
     /// Whether a `reverse_nested` is inside, which must see all of a document's objects in a bucket at once.
@@ -92,6 +96,7 @@ impl Reader {
                 Ok(Self {
                     segment,
                     slotting,
+                    known: Known::of(agg, &plan.typed, columns.only_text()),
                     spans,
                     columns,
                     values: Vec::new(),
@@ -119,7 +124,24 @@ impl Reader {
 
     /// Fills `values` with the values of `doc`, or the `missing` value when it has none.
     pub fn read_values(&mut self, plan: &Plan, doc: DocId) {
-        plan.values(&self.columns, doc, &mut self.values);
+        let texts = self.columns.only_text();
+        if self.known.read(texts, doc, &mut self.values) {
+            plan.finish(&mut self.values);
+        } else {
+            plan.values(&self.columns, doc, &mut self.values);
+        }
+    }
+
+    /// Whether one of `values` is in the range at `place` of `agg`.
+    #[must_use]
+    pub fn takes(&self, agg: &Agg, plan: &Plan, place: usize, values: &[Val]) -> bool {
+        if let AggKind::IpRange(ranges) = &agg.kind {
+            return self.known.takes(ranges, place, values);
+        }
+        plan.ranges.get(place).is_some_and(|&(from, to)| {
+            let mut numbers = values.iter().filter_map(Val::number);
+            numbers.any(|x| from.is_none_or(|from| x >= from) && to.is_none_or(|to| x < to))
+        })
     }
 
     /// Fills `slots` with the distinct slots of `doc`, in order. False when this reader has no slots, `doc` has no
@@ -366,20 +388,17 @@ impl Reader {
 
     /// The text of ordinal `ord`.
     fn text(&self, ord: i64) -> Arc<str> {
-        let mut text = String::new();
-        if let (Some(column), Ok(ord)) = (self.columns.only_text(), u64::try_from(ord)) {
-            let _ = column.ord_to_str(ord, &mut text);
+        match (self.columns.only_text(), u64::try_from(ord)) {
+            (Some(column), Ok(ord)) => self.texts.borrow_mut().get(column, ord),
+            _ => "".into(),
         }
-        text.into()
     }
 
     /// The bucket key of a slot's value or ordinal `raw`.
     #[must_use]
     pub fn key(&self, agg: &Agg, raw: i64) -> Key {
         if let Slotting::Ordinals { .. } = self.slotting {
-            let mut texts = self.texts.borrow_mut();
-            let text = texts.entry(raw).or_insert_with(|| self.text(raw));
-            return Key::Text(Arc::clone(text));
+            return Key::Text(self.text(raw));
         }
         bucket_key(agg, &Val::Int(raw)).unwrap_or(Key::Long(raw))
     }
@@ -392,7 +411,9 @@ fn single<T: PartialOrd + Copy + std::fmt::Debug + Send + Sync + 'static>(
     column.get_cardinality() != Cardinality::Multivalued
 }
 
+mod known;
 mod slotting;
+mod texts;
 
 #[cfg(test)]
 mod tests;

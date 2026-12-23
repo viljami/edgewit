@@ -230,7 +230,7 @@ impl Pipeline {
 
 mod arrange;
 mod buckets;
-mod class;
+pub(super) mod class;
 mod parent;
 mod parse;
 mod path;

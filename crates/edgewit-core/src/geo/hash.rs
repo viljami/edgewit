@@ -1,5 +1,8 @@
 //! Geohashes: names of cells of the Earth's surface, a letter longer for each cell inside another.
 
+use num_traits::AsPrimitive;
+use serde_json::Value;
+
 use super::{Point, Refusal};
 
 /// The geohash alphabet.
@@ -14,25 +17,51 @@ const POLE_TO_POLE: f64 = std::f64::consts::PI * 6_356_752.314_245;
 /// The geohash of `length` letters that `point` is in. A coordinate out of range is on the edge.
 #[must_use]
 pub fn of(point: Point, length: usize) -> String {
+    name(number(
+        point,
+        u8::try_from(length.min(LONGEST)).unwrap_or_default(),
+    ))
+}
+
+/// The geohash of `length` letters (12 at most) that `point` is in, as the number OpenSearch has for it: 5 bits for each
+/// letter, and the length in the last 4.
+#[must_use]
+pub fn number(point: Point, length: u8) -> i64 {
     // 32 bits of each coordinate, as Lucene stores a point.
-    let place = |degrees: f64, range: f64| {
+    let place = |degrees: f64, range: f64| -> u64 {
         let step = range / 4_294_967_296.0;
-        ((degrees / step).floor() + 2_147_483_648.0).clamp(0.0, 4_294_967_295.0)
+        ((degrees / step).floor() + 2_147_483_648.0)
+            .clamp(0.0, 4_294_967_295.0)
+            .as_()
     };
-    let length = length.min(LONGEST);
-    let (x_bits, y_bits) = bits(length);
-    let cell = |place: f64, bits: u32| whole((place / f64::from(1_u32 << (32 - bits))).floor());
-    let x = if x_bits == 0 {
-        0
-    } else {
-        cell(place(point.lon, 360.0), x_bits)
+    let both = spread(place(point.lon, 360.0)) << 1 | spread(place(point.lat, 180.0));
+    let letters = both.checked_shr(64 - 5 * u32::from(length)).unwrap_or(0);
+    (letters << 4 | u64::from(length)).cast_signed()
+}
+
+/// The 32 bits of `place` with a zero before each.
+fn spread(place: u64) -> u64 {
+    [
+        (16, 0x0000_ffff_0000_ffff),
+        (8, 0x00ff_00ff_00ff_00ff),
+        (4, 0x0f0f_0f0f_0f0f_0f0f),
+        (2, 0x3333_3333_3333_3333),
+        (1, 0x5555_5555_5555_5555),
+    ]
+    .into_iter()
+    .fold(place, |bits, (by, mask)| (bits << by | bits) & mask)
+}
+
+/// The geohash that `number` stands for.
+#[must_use]
+pub fn name(number: i64) -> String {
+    let number = number.cast_unsigned();
+    let letters = number >> 4;
+    let letter = |place: u64| {
+        let index = usize::try_from(letters >> (5 * place) & 31).unwrap_or_default();
+        char::from(BASE32[index])
     };
-    let y = if y_bits == 0 {
-        0
-    } else {
-        cell(place(point.lat, 180.0), y_bits)
-    };
-    named(x, y, length)
+    (0..number & 15).rev().map(letter).collect()
 }
 
 /// The cells around the one named `hash`: up to eight, fewer at a pole.
@@ -131,26 +160,27 @@ fn whole(number: f64) -> i64 {
     format!("{number:.0}").parse().unwrap_or(0)
 }
 
-/// The south-west corner of the cell when `text` is a geohash, which a `missing` value means by one.
-#[must_use]
-pub fn corner(text: &str) -> Option<Point> {
-    let [lat, lon] = cell(text).ok()?;
-    Some(Point {
+/// The place that the geohash `text` stands for: the south-west corner of its cell.
+///
+/// # Errors
+///
+/// [`Refusal::Malformed`] in OpenSearch's words.
+pub fn corner(text: &str) -> Result<Point, Refusal> {
+    let [lat, lon] = cell(text)?;
+    Ok(Point {
         lat: lat.0,
         lon: lon.0,
     })
 }
 
-/// The centre of a geohash cell.
-///
-/// # Errors
-///
-/// [`Refusal::Malformed`] in OpenSearch's words.
-pub fn centre(text: &str) -> Result<Point, Refusal> {
-    let [lat, lon] = cell(text)?;
-    Ok(Point {
-        lat: f64::midpoint(lat.0, lat.1),
-        lon: f64::midpoint(lon.0, lon.1),
+/// The north-east corner of the cell when `value` is a geohash, as text or as `{"geohash": …}`.
+#[must_use]
+pub fn far_corner(value: &Value) -> Option<Point> {
+    let text = value.get("geohash").unwrap_or(value).as_str()?;
+    let [lat, lon] = cell(text.trim()).ok()?;
+    Some(Point {
+        lat: lat.1,
+        lon: lon.1,
     })
 }
 
