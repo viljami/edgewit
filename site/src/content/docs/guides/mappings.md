@@ -115,6 +115,29 @@ Aggregations count in milliseconds, as in OpenSearch.
 
 To sort `date` and `date_nanos` indices together, add `"numeric_type": "date_nanos"` to the sort.
 
+## A second name for a field
+
+Dashboards that ask for `source.ip` work on an index that calls it `client_addr` once the mapping has an `alias`:
+
+```json
+PUT /access-logs/_mapping
+{
+  "properties": {
+    "source": {
+      "properties": {
+        "ip": { "type": "alias", "path": "client_addr" }
+      }
+    }
+  }
+}
+```
+
+It finds the documents that are there already. Queries, sorts, aggregations, `highlight` and `fields` take either name, and the
+answer uses the one you asked with. Documents keep the field's own name: `_source` shows `client_addr`, and a document with a
+`source.ip` is refused.
+
+After a rename, point the alias at the new field with the same request and another `path`.
+
 ## Date formats
 
 A date field's `format` takes OpenSearch's
