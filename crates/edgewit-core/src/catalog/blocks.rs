@@ -36,3 +36,6 @@ pub(crate) fn check_blocks(
 ) -> Result<(), IndexError> {
     blocks::check(names.iter().filter_map(|name| indices.get(name)), level)
 }
+
+#[cfg(test)]
+mod tests;
