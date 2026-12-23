@@ -11,7 +11,7 @@
 
 | Field types | `geo_shape`, `flat_object`, `scaled_float`, `half_float`, `unsigned_long`, `date_nanos`, `binary`, `alias`, `match_only_text`, `wildcard`, `knn_vector` |
 
-| Analysis | the filters that add words (`synonym`, `synonym_graph`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter`, `word_delimiter_graph`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, decompounders) and `condition`, `predicate_token_filter`, `min_hash`, `delimited_payload`, `hunspell`, `dutch_stem`, `french_stem`, `german_stem`, `russian_stem`; the `light_` and `minimal_` stemmers of most languages, `kstem`; the tokenizers `classic`, `thai` and `uax_url_email`; the `thai` and `snowball` analyzers; normalizers; word lists from files (`*_path`) |
+| Analysis | the filters `condition`, `predicate_token_filter`, `min_hash`, `delimited_payload`, `delimited_term_freq`, `type_as_payload`, `concatenate_graph`, `dictionary_decompounder`, `hyphenation_decompounder`, `hunspell`, `dutch_stem`, `french_stem`, `german_stem`, `russian_stem`; the `light_` and `minimal_` stemmers of most languages, `kstem`; the tokenizers `classic`, `thai` and `uax_url_email`; the `thai` and `snowball` analyzers; normalizers; word lists from files (`*_path`) |
 
 | Index APIs | legacy `_template`, `_segments`, `_search_shards`, `_termvectors`, `/{index}/_source/{id}` |
 
