@@ -156,6 +156,9 @@ Chinese and Japanese are written without spaces, so `cjk` has no stems. It index
 Japanese or Korean characters: `東京都` becomes `東京` and `京都`. A search for one character finds only a character that
 stands alone.
 
+To choose the stop words, keep some words from being stemmed, or build an analyzer from your own parts, see
+[Custom analyzers](../custom-analyzers/).
+
 ## Fields you do not search
 
 Three parameters decide what a field can be used for. They work as in OpenSearch (3.52.1):
