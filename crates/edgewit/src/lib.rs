@@ -88,6 +88,7 @@ pub mod sm_jobs;
 pub mod snapshot_clone;
 pub mod snapshot_create;
 pub mod snapshot_status;
+pub mod snapshot_takers;
 pub mod snapshots;
 pub mod sql;
 pub mod state;
@@ -140,6 +141,7 @@ pub fn app_in_cluster(
     cluster: Option<Arc<cluster::Cluster>>,
 ) -> Router {
     primary_term::follow(&engine, cluster.as_ref());
+    snapshot_takers::follow(&engine, &node, cluster.as_ref());
     shard_limit::follow(&engine, &node, cluster.as_ref());
     let guarded = (Arc::clone(&engine), Arc::clone(&node));
     let standalone = cluster.is_none();

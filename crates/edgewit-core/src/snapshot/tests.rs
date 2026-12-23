@@ -102,6 +102,7 @@ fn a_snapshot_keeps_its_shards_and_description() {
         shards_total: 1,
         shards_failed: 0,
         in_progress: false,
+        taker: None,
     };
     layout::write_info(
         &crate::snapshot::store::FsStore::new(location.path()),
@@ -186,6 +187,7 @@ fn a_name_that_leaves_the_repository_reaches_nothing() {
         shards_total: 0,
         shards_failed: 0,
         in_progress: false,
+        taker: None,
     };
     layout::write_info(&sibling, &info).unwrap();
     std::fs::create_dir_all(root.path().join("repo")).unwrap();
@@ -359,6 +361,7 @@ fn deleting_a_snapshot_being_written_leaves_the_rest_to_its_writer() {
         shards_total: 0,
         shards_failed: 0,
         in_progress: true,
+        taker: None,
     };
     layout::write_info(&store, &info).unwrap();
 
