@@ -254,7 +254,7 @@ async fn an_https_provider_is_checked(
     let config = json!({"openid_connect_url": discovery, "openid_connect_idp": tls});
     let authc = authc(dir.path(), "openid", &config);
     let provider = &Providers::new(&authc).expect("providers").0["id"];
-    let why = provider.fetch().await.expect_err("refused");
+    let why = provider.place.fetch().await.expect_err("refused");
     assert_eq!(why.contains("without https://"), expected, "{why}");
 }
 
@@ -290,4 +290,50 @@ async fn a_token_of_the_provider_signs_in() {
         let answer = request.add_header("authorization", bearer).await;
         answer.assert_status(expected);
     }
+}
+
+/// A provider that takes connections and never answers, and how many it took.
+async fn hanging() -> (Providers, Arc<AtomicUsize>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let asked = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&asked);
+    tokio::spawn(async move {
+        let mut open = Vec::new();
+        while let Ok((connection, _)) = listener.accept().await {
+            count.fetch_add(1, Ordering::Relaxed);
+            open.push(connection);
+        }
+    });
+    (discovered(&url), asked)
+}
+
+/// Each would wait for as long as the provider may take, one after the other.
+#[tokio::test(start_paused = true)]
+async fn all_who_wait_for_a_provider_that_hangs_wait_once() {
+    let (providers, asked) = hanging().await;
+    let token = Signer::new("a").token();
+    let start = tokio::time::Instant::now();
+
+    let all = futures_util::future::join_all((0..20).map(|_| takes(&providers, &token))).await;
+
+    assert_eq!(all, [false; 20]);
+    assert!(start.elapsed() < 2 * SHORTEST, "{:?}", start.elapsed());
+    assert_eq!(asked.load(Ordering::Relaxed), 1);
+}
+
+/// Else anyone could keep the keys from everyone: ask with a token of any key, and hang up.
+#[tokio::test]
+async fn a_client_that_hangs_up_does_not_end_what_others_wait_for() {
+    let (answers, key) = (Answers::default(), Signer::new("a"));
+    answers.set(&[&key]);
+    let providers = discovered(&answers.start().await);
+    let token = key.token();
+
+    {
+        let first = std::pin::pin!(takes(&providers, &token));
+        assert!(futures_util::poll!(first).is_pending());
+    }
+    assert!(takes(&providers, &token).await);
+    assert_eq!(answers.asked(), 1);
 }
