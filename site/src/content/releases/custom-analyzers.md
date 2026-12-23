@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 7.7.0
 ---
 
 [Custom analyzers](../../guides/custom-analyzers/): char filters, 12 tokenizers and the token filters that add no words.

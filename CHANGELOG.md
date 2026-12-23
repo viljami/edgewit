@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.7.0](https://github.com/viljami/edgewit/compare/v7.6.0...v7.7.0) - 2026-12-23
+
+### Added
+
+- custom analyzers
+- a write waits for an active primary up to its timeout
+- _cluster/stats, level=shards, _cat/nodeattrs and _cat/fielddata
+
+### Fixed
+
+- _recovery shows a copy done as soon as health counts it
+- a pattern tokenizer whose tokens overlap stops at the budget
+
 ## [7.6.0](https://github.com/viljami/edgewit/compare/v7.5.0...v7.6.0) - 2026-12-23
 
 ### Added

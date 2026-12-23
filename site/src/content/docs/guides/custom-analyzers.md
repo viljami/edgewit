@@ -4,7 +4,7 @@ description: Choose how text becomes words, with char filters, a tokenizer and t
 ---
 
 An analyzer turns text into the words a search can find. You can build one per field from three kinds of parts, as in
-OpenSearch (vNEXT):
+OpenSearch (7.7.0):
 
 1. **Char filters** change the text: `html_strip`, `mapping`, `pattern_replace`.
 
