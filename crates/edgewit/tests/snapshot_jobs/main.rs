@@ -1,12 +1,14 @@
 //! Jobs that take snapshots through the node's own API, on the test's clock: snapshot management policies
-//! (ADR 0072), ISM's snapshot action (ADR 0073) and the actions that change an index (ADR 0152).
+//! (ADR 0072), ISM's snapshot action (ADR 0073) the actions that change an index (ADR 0152)
+//! and the disk budget (ADR 0158).
 
 mod actions;
+mod budget;
 mod ism;
 mod sm;
 mod streams;
 
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
 use axum::Router;
 use axum_test::TestServer;
@@ -21,13 +23,19 @@ pub(crate) struct Node {
     app: Router,
     pub(crate) merges: Arc<ForceMerges>,
     pub(crate) server: TestServer,
-    _dirs: (TempDir, TempDir),
+    /// The bytes ISM finds free on a disk of 1 TiB, instead of the real disk.
+    pub(crate) free: Option<u64>,
+    dirs: (TempDir, TempDir),
 }
 
 impl Node {
     /// The engine and the API, for a job's blocking tick.
     pub(crate) fn parts(&self) -> (Arc<Engine>, Router) {
         (Arc::clone(&self.engine), self.app.clone())
+    }
+
+    pub(crate) fn data_dir(&self) -> PathBuf {
+        self.dirs.0.path().to_owned()
     }
 }
 
@@ -53,7 +61,8 @@ pub(crate) async fn node() -> Node {
         app,
         merges: Arc::default(),
         server,
-        _dirs: (data, repo),
+        free: None,
+        dirs: (data, repo),
     }
 }
 

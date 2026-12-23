@@ -13,6 +13,7 @@ mod central;
 mod conditions;
 mod data_streams;
 mod disk;
+mod disk_budget;
 mod dynamic;
 mod elections;
 mod failover;

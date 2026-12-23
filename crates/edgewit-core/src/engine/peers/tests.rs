@@ -4,7 +4,7 @@
 use std::{path::Path, sync::Arc};
 
 use rstest::rstest;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::Peers;
 use crate::{
@@ -159,6 +159,30 @@ fn new_ism_actions_need_every_node(
         r#"{{"policy":{{"description":"d","default_state":"s","states":[{{"name":"s","actions":[{{"{action}":{{}}}}]}}]}}}}"#
     );
     let policy = Policy::parse("p", body.as_bytes(), 0).unwrap();
+
+    let reason = engine.check_policy(&policy).err().map(|error| error.reason);
+
+    assert_eq!(reason.as_deref(), refused);
+}
+
+#[rstest]
+#[case::budget((7, 13), json!({"max_total_size": "1gb"}), Some("the ISM condition [max_total_size] needs every node of the cluster to run Edgewit 7.14 or later"))]
+#[case::free_space((7, 13), json!({"min_free_disk": "5%"}), Some("the ISM condition [min_free_disk] needs every node of the cluster to run Edgewit 7.14 or later"))]
+#[case::an_old_condition((7, 13), json!({"min_size": "1gb"}), None)]
+#[case::new_nodes_only((7, 14), json!({"max_total_size": "1gb"}), None)]
+fn a_disk_budget_needs_every_node(
+    #[case] version: (u64, u64),
+    #[case] conditions: Value,
+    #[case] refused: Option<&str>,
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path(), version);
+    let transitions = json!([{"state_name": "s", "conditions": conditions}]);
+    let states = json!([{"name": "s", "transitions": transitions}]);
+    let body = json!({"policy": {"description": "d", "default_state": "s", "states": states}});
+    let policy = Policy::parse("p", body.to_string().as_bytes(), 0).unwrap();
+    let rendered = policy.render(0);
+    assert_eq!(rendered["states"][0]["transitions"], transitions);
 
     let reason = engine.check_policy(&policy).err().map(|error| error.reason);
 

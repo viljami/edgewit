@@ -14,8 +14,14 @@ pub const NOW: i64 = 1_700_000_000_000;
 pub async fn tick(node: &Node, now: i64) {
     let (engine, app) = node.parts();
     let merges = Arc::clone(&node.merges);
+    let (data, free) = (node.data_dir(), node.free);
     let failures = tokio::task::spawn_blocking(move || {
-        edgewit::sm_jobs::ism_tick(&engine, &app, &merges, now)
+        let storage = || {
+            let mut storage = edgewit::sm_jobs::local_storage(&engine, &data);
+            storage.disk = free.map(|free| (1 << 40, free)).or(storage.disk);
+            Ok(vec![storage])
+        };
+        edgewit::sm_jobs::ism_tick(&engine, &app, &merges, &storage, now)
     })
     .await
     .unwrap();
