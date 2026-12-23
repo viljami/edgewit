@@ -278,6 +278,11 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.routing.allocation.total_shards_per_node` | `-1` | The most shard copies one node of a cluster holds; `-1` is no limit (7.9.0) |
 | `cluster.routing.allocation.enable` | `all` | Which copies may be put on a node: `all`, `primaries`, `new_primaries` or `none`. See [Restarting a node](../clustering/#restarting-a-node) |
 | `cluster.routing.search_replica.strict` | `true` | Whether searches of an index with search replicas read only those (10.0.0) |
+| `cluster.routing.use_adaptive_replica_selection` | `true` | Whether searches read the [copy likely to answer first](../clustering/#searches-on-every-copy); `false` takes the copies in turn (vNEXT) |
+| `cluster.routing.weighted.fail_open` | `true` | Whether a shard with copies only in [zones of weight 0](../clustering/#share-searches-between-zones) is read there (vNEXT) |
+| `cluster.routing.weighted.strict` | `true` | Whether weights refuse the preferences `_only_nodes` and `_prefer_nodes` (vNEXT) |
+| `cluster.routing.weighted.default_weight` | `1.0` | The weight of a node without the awareness attribute (vNEXT) |
+| `cluster.routing.ignore_weighted_routing` | `false` | Whether searches ignore the weights (vNEXT) |
 | `cluster.routing.rebalance.enable` | `all` | Which copies may move only to even out the nodes: `all`, `primaries`, `replicas` or `none` |
 | `cluster.blocks.read_only` | `false` | [Refuses every change](#protect-a-node-from-its-clients) |
 | `cluster.blocks.read_only_allow_delete` | `false` | Refuses every change but deleting an index |

@@ -135,9 +135,10 @@ made, as after any timeout, so give documents your own `_id`: sending the write 
 
 ## Searches on every copy
 
-A search reads one copy of each shard: the primary or an in-sync replica, taking each in turn, so replicas carry
-search load too. `preference` picks the copy as in OpenSearch: `_primary`, `_replica`, `_primary_first`,
-`_replica_first`, `_local`, `_only_local`, `_only_nodes:<ids>`, `_prefer_nodes:<ids>`, or any string of your own,
+A search reads one copy of each shard, the primary or an in-sync replica, so replicas carry search load too. It reads the
+one likely to answer first (vNEXT): each node remembers how fast the others answered and how many searches waited there,
+and shows it under `_nodes/stats/adaptive_selection`. `preference` picks the copy as in OpenSearch: `_primary`, `_replica`, `_primary_first`,
+`_replica_first`, `_local`, `_only_local`, `_only_nodes:<nodes>` (ids, names, patterns such as `edgewit-*`, or attributes such as `zone:a`), `_prefer_nodes:<ids>`, or any string of your own,
 which reads the same copies every time (handy to page through results without them shifting):
 
 ```sh
@@ -341,6 +342,47 @@ Filters match `_name`, `_id`, `_host`, `_ip` or any `node.attr.*` attribute, for
 
 `GET /_cluster/allocation/explain` says why a copy is unassigned or stays where it is, and `POST /_cluster/reroute`
 moves, cancels or allocates copies by hand, with `dry_run` to check first.
+
+## Share searches between zones
+
+Weights take the searches off a zone before you work on it (vNEXT). With the zones set as awareness attributes, as above:
+
+```sh
+curl -XPUT localhost:9200/_cluster/routing/awareness/zone/weights -H 'content-type: application/json' \
+  -d '{"weights": {"a": "1", "b": "1", "c": "0"}, "_version": -1}'
+```
+
+Zones `a` and `b` now answer half of the searches each. Zone `c` answers none; its copies still follow every write, so it
+can take searches again at once.
+
+- `GET` on the same path shows the weights and their `_version`. A change names the version it replaces; the first is `-1`.
+- `DELETE` with `{"_version": 0}` gives every zone its share back.
+- A shard whose only copies are in `c` is still read there. Set `cluster.routing.weighted.fail_open` to `false` to have it
+  fail instead.
+- `_only_nodes` and `_prefer_nodes` are refused while weights are set, unless `cluster.routing.weighted.strict` is `false`.
+
+`GET /_cluster/health?level=awareness_attributes` shows the shards, nodes and weight of each zone.
+
+## Take a zone out of service
+
+Before you shut a zone down, let its nodes leave in order (vNEXT). The zones are listed in
+`cluster.routing.allocation.awareness.force.zone.values`, and `c` has the weight 0 as above:
+
+```sh
+curl -XPUT 'localhost:9200/_cluster/decommission/awareness/zone/c?delay_timeout=60s'
+curl localhost:9200/_cluster/decommission/awareness/zone/_status
+```
+
+The status goes through three steps:
+
+1. `INIT`: the nodes stop voting. If the cluster manager is among them, a node of another zone takes over.
+2. `DRAINING`: they finish what they were asked, for `delay_timeout` (120 seconds by default, none with `no_delay=true`).
+3. `SUCCESSFUL`: they no longer count as nodes of the cluster, and their primaries are on the other zones.
+
+Now you can stop them. `DELETE /_cluster/decommission/awareness` brings the zone back: its nodes copy what they missed, vote
+again, and get searches once you raise the weight.
+
+A shard with no copy in another zone is out as well until the zone is back, so give indices replicas first.
 
 ## What runs where
 
