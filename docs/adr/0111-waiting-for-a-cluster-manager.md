@@ -17,7 +17,8 @@ requests, and the moment after a manager is lost. OpenSearch waits for a manager
 - **It is sent again only when it cannot have changed anything:** there was no manager, the node believed to be the
   manager could not be connected to, or that node answered that it is not the manager. A manager that loses its
   election while it makes the change says so too when Raft refused the change before writing it to its log, and puts
-  its own metadata back (amended in 7.2.2, issue 393; before, that answered 503). A change that was in Raft's log may
+  its own metadata back (amended in 7.2.2, issue 393; before, that answered 503; the cluster's first change is put back
+  too since vNEXT, where the request sent again could answer that the index exists). A change that was in Raft's log may
   still be committed by the next manager, so it answers 503 and is not sent again. A request that was sent and got
   no answer is never sent again; it answers 503 as before, because the change may have been made.
 - **It waits before it takes the lock on metadata changes and before it joins the manager's queue,** so it holds up no
