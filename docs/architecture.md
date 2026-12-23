@@ -54,7 +54,7 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 | `mapping` (+ `mapping/merge`, `mapping/dynamic`) | `Mappings` model, parsing, rendering; `merge` adds fields for `PUT _mapping`; `dynamic` infers the fields a document adds under `dynamic: true` (ADR 0026) | T-53–T-56, T-60, T-171 |
 | `name` | Index name rules | T-40 split |
 
-`crates/edgewit` adds `indices` (`/{index}`), `mappings` (`/{index}/_mapping`) and `cat` (`/_cat/indices`). `health`
+`crates/edgewit` adds `indices` (`/{index}`), `mappings` (`/{index}/_mapping` and `/_mapping/field`) and `cat` (`/_cat/indices`). `health`
 counts one active primary per shard and one unassigned copy per replica (ADR 0019).
 
 ## Documents (M3, ADR 0006)
