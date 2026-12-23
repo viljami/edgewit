@@ -218,7 +218,9 @@ async fn a_scroll_and_a_point_in_time_follow_their_preference() {
     let at = cluster.logs(LOGS).await;
     let nodes = cluster.get(at, "/_nodes/_local").await;
     let empty = nodes["nodes"].as_object().expect("nodes").keys().next();
-    let nowhere = format!("_only_nodes:{}", empty.expect("this node"));
+    let empty = empty.expect("this node");
+    let nowhere = format!("_only_nodes:{empty}");
+    let reason = format!("no data nodes with criteria [{empty}] found for shard: [logs][0]");
 
     let scroll = |preference: &str| format!("/logs/_search?scroll=1m&preference={preference}");
     let (status, one) = cluster
@@ -230,10 +232,11 @@ async fn a_scroll_and_a_point_in_time_follow_their_preference() {
         "{one}"
     );
     // The coordinating node holds none of the shards.
-    let (_, none) = cluster
+    let (status, none) = cluster
         .call(at, Method::POST, &scroll(&nowhere), None)
         .await;
-    assert_eq!(none["error"]["reason"], "all shards failed", "{none}");
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{none}");
+    assert_eq!(none["error"]["reason"], reason);
 
     let pit = |preference: &str| {
         format!("/logs/_search/point_in_time?keep_alive=1m&preference={preference}")
@@ -247,5 +250,6 @@ async fn a_scroll_and_a_point_in_time_follow_their_preference() {
         "{one}"
     );
     let (status, none) = cluster.call(at, Method::POST, &pit(&nowhere), None).await;
-    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{none}");
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{none}");
+    assert_eq!(none["error"]["reason"], reason);
 }

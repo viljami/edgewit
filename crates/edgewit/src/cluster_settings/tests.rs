@@ -53,6 +53,8 @@ fn values_are_kept_as_text_and_null_removes() {
 #[case::not_a_bool(json!({"persistent": {"action.destructive_requires_name": "yes"}}), "persistent", "Failed to parse value [yes] as only [true] or [false] are allowed.")]
 #[case::below_minimum(json!({"persistent": {"cluster.max_shards_per_node": 0}}), "persistent", "Failed to parse value [0] for setting [cluster.max_shards_per_node] must be >= 1")]
 #[case::not_a_number(json!({"persistent": {"search.max_buckets": "many"}}), "persistent", "Failed to parse value [many] for setting [search.max_buckets]")]
+#[case::not_a_fraction(json!({"persistent": {"cluster.routing.weighted.default_weight": "x"}}), "persistent", "Failed to parse value [x] for setting [cluster.routing.weighted.default_weight]")]
+#[case::a_fraction_below_minimum(json!({"persistent": {"cluster.routing.weighted.default_weight": 0.9}}), "persistent", "Failed to parse value [0.9] for setting [cluster.routing.weighted.default_weight] must be >= 1.0")]
 #[case::not_an_option(json!({"persistent": {"cluster.routing.allocation.enable": "some"}}), "persistent", "Illegal allocation.enable value [SOME]")]
 #[case::not_a_rebalance_option(json!({"persistent": {"cluster.routing.rebalance.enable": "x"}}), "persistent", "Illegal rebalance.enable value [X]")]
 #[case::not_a_watermark(json!({"persistent": {"cluster.routing.allocation.disk.watermark.low": "lots"}}), "persistent", "failed to parse setting [cluster.routing.allocation.disk.watermark.low] with value [lots] as a size in bytes: unit is missing or unrecognized")]

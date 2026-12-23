@@ -1,5 +1,6 @@
-//! `GET /{index}/_settings?include_defaults=true`: the settings an index was not given.
+//! `include_defaults=true`: the settings an index or the cluster was not given.
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-settings/>
+//! <https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-settings/>
 
 use serde_json::json;
 
@@ -60,6 +61,28 @@ async fn defaults_are_filtered_by_name_like_settings() {
             400,
             "illegal_argument_exception".to_owned(),
             "Failed to parse value [x] as only [true] or [false] are allowed.".to_owned()
+        )
+    );
+}
+
+/// Which copy a search reads cannot be seen on one node, so `edgewit/tests/cluster/adaptive.rs` covers that.
+#[tokio::test]
+async fn searches_choose_the_fastest_copies_by_default() {
+    let name = "cluster.routing.use_adaptive_replica_selection";
+    let path = "/_cluster/settings?include_defaults=true&flat_settings=true";
+    let body = json!({"transient": {name: "sometimes"}}).to_string();
+
+    let settings = ok("GET", path, None).await;
+    let refusal = refused("PUT", "/_cluster/settings", Some(&body)).await;
+
+    assert_eq!(settings["defaults"][name], "true");
+    let reason = "Failed to parse value [sometimes] as only [true] or [false] are allowed.";
+    assert_eq!(
+        refusal,
+        (
+            400,
+            "illegal_argument_exception".to_owned(),
+            reason.to_owned()
         )
     );
 }

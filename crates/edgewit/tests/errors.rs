@@ -72,13 +72,14 @@ fn index_error(kind: ErrorKind) -> IndexError {
             IndexError::invalid_alias("_a", ": must not start with '_', '-', or '+'")
         }
         ErrorKind::AliasesNotFoundException => IndexError::aliases_not_found("a"),
-        ErrorKind::ResourceNotFoundException
+        ErrorKind::UnsupportedWeightedRoutingStateException
+        | ErrorKind::PreferenceBasedSearchNotAllowedException
+        | ErrorKind::DecommissioningFailedException
+        | ErrorKind::IllegalStateException
+        | ErrorKind::ResourceNotFoundException
         | ErrorKind::IndexTemplateMissingException
         | ErrorKind::InvalidIndexTemplateException
-        | ErrorKind::IndexManagementException => IndexError::of(kind, "index template [t] problem"),
-        ErrorKind::IllegalStateException => {
-            IndexError::of(kind, "alias [a] has more than one write index [x,y]")
-        }
+        | ErrorKind::IndexManagementException => IndexError::of(kind, "a problem with [t]"),
         ErrorKind::SearchPhaseExecutionException => {
             IndexError::parsing("unknown query [nope]", AT).on_shard("logs")
         }
@@ -113,9 +114,8 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::RejectedExecutionException | ErrorKind::SearchException => {
             IndexError::of(kind, "Trying to create too many scroll contexts.")
         }
-        ErrorKind::NamedObjectNotFoundException => IndexError::of(kind, "unknown field [match]"),
-        ErrorKind::ClassNotFoundException => {
-            IndexError::of(kind, "org.tartarus.snowball.ext.ZzStemmer")
+        ErrorKind::NamedObjectNotFoundException | ErrorKind::ClassNotFoundException => {
+            IndexError::of(kind, "unknown name [match]")
         }
         ErrorKind::ChangesExpiredException => IndexError::changes_expired("logs", 0, 12),
         ErrorKind::SecurityException => IndexError::security("a sort on masked field [ssn]"),
@@ -138,6 +138,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::already_exists(ErrorKind::ResourceAlreadyExistsException, StatusCode::BAD_REQUEST)]
 #[case::illegal_argument(ErrorKind::IllegalArgumentException, StatusCode::BAD_REQUEST)]
 #[case::named_object_not_found(ErrorKind::NamedObjectNotFoundException, StatusCode::BAD_REQUEST)]
+#[case::decommissioning(ErrorKind::DecommissioningFailedException, StatusCode::BAD_REQUEST)]
 #[case::class_not_found(ErrorKind::ClassNotFoundException, StatusCode::BAD_REQUEST)]
 #[case::parse(ErrorKind::ParseException, StatusCode::BAD_REQUEST)]
 #[case::mapper_parsing(ErrorKind::MapperParsingException, StatusCode::BAD_REQUEST)]
@@ -203,6 +204,14 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::remote_tls(ErrorKind::SslException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::rejected(ErrorKind::RejectedExecutionException, StatusCode::TOO_MANY_REQUESTS)]
 #[case::changes_expired(ErrorKind::ChangesExpiredException, StatusCode::GONE)]
+#[case::weights(
+    ErrorKind::UnsupportedWeightedRoutingStateException,
+    StatusCode::CONFLICT
+)]
+#[case::named_nodes(
+    ErrorKind::PreferenceBasedSearchNotAllowedException,
+    StatusCode::FORBIDDEN
+)]
 #[case::security(ErrorKind::SecurityException, StatusCode::FORBIDDEN)]
 #[case::aggregation_execution(
     ErrorKind::AggregationExecutionException,
