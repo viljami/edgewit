@@ -141,3 +141,62 @@ async fn numbers_far_apart_are_in_buckets_of_their_own() {
     ]);
     assert_eq!(found["aggregations"]["widths"]["buckets"], expected);
 }
+
+/// Every shard has a sample of its own and sends what is significant in it, with its part of the background.
+#[tokio::test(flavor = "multi_thread")]
+async fn samples_and_significant_values_come_from_every_node() {
+    let cluster = Cluster::start().await;
+    visits(&cluster).await;
+    let body = json!({
+        "size": 0,
+        "query": {"range": {"n": {"gte": 14}}},
+        "aggs": {
+            "tags": {"significant_terms": {"field": "tag"}},
+            "words": {"significant_text": {"field": "tag", "background_filter": {"range": {"n": {"gte": 10}}}}},
+            "best": {"sampler": {"shard_size": 1}, "aggs": {"tags": {"significant_terms": {"field": "tag", "min_doc_count": 1}}}},
+            "one of each": {"diversified_sampler": {"field": "tag"}, "aggs": {"least": {"min": {"field": "n"}}}},
+        },
+    });
+
+    let (status, found) = cluster
+        .call(0, Method::POST, "/visits/_search", Some(&body.to_string()))
+        .await;
+
+    assert_eq!(status, StatusCode::OK, "{found}");
+    let found = &found["aggregations"];
+    let row = |of: &Value| {
+        let first = &of["buckets"][0];
+        json!([
+            of["doc_count"],
+            of["bg_count"],
+            first["key"],
+            first["doc_count"],
+            first["bg_count"]
+        ])
+    };
+    assert_eq!(
+        row(&found["tags"]),
+        json!([16, 30, "t1", 14, 14]),
+        "{found}"
+    );
+    assert_eq!(
+        row(&found["words"]),
+        json!([16, 20, "t1", 14, 14]),
+        "{found}"
+    );
+    assert_eq!(found["best"]["doc_count"], 3, "{found}");
+    assert_eq!(
+        row(&found["best"]["tags"]),
+        json!([3, 30, "t1", 3, 14]),
+        "{found}"
+    );
+    assert!(
+        found["one of each"]["doc_count"].as_u64() > Some(3),
+        "{found}"
+    );
+    assert_eq!(
+        found["one of each"]["least"],
+        json!({"value": 14.0}),
+        "{found}"
+    );
+}

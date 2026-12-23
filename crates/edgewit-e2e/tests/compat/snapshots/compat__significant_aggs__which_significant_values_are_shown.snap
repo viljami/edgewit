@@ -1,0 +1,83 @@
+---
+source: crates/edgewit-e2e/tests/compat/significant_aggs.rs
+expression: shown.await
+---
+{
+  "among floods and fires": {
+    "x": {
+      "bg_count": 60,
+      "buckets": [
+        {
+          "bg_count": 15,
+          "doc_count": 15,
+          "key": "storm",
+          "score": 0.5
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "of many documents": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 15,
+          "doc_count": 15,
+          "key": "storm",
+          "score": 1.5
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "of many documents of a shard": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 15,
+          "doc_count": 15,
+          "key": "storm",
+          "score": 1.5
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "some": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [],
+      "doc_count": 30
+    }
+  },
+  "the best": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 15,
+          "doc_count": 15,
+          "key": "storm",
+          "score": 1.5
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "the best of a shard": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 15,
+          "doc_count": 15,
+          "key": "storm",
+          "score": 1.5
+        }
+      ],
+      "doc_count": 30
+    }
+  }
+}
