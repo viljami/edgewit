@@ -1,4 +1,4 @@
-//! Signing in with a directory that runs in the test. What OpenSearch makes of a real one is in ADR 0175.
+//! Signing in with a directory that runs in the test. What OpenSearch makes of a real one is in ADR 0192.
 
 mod fake;
 
@@ -143,6 +143,21 @@ async fn users_from_elsewhere_get_roles_that_are_kept_for_an_hour() {
     tokio::time::resume();
     directories.with_roles(user("ann"), None).await;
     assert_eq!(fake.connections(), 3);
+}
+
+#[tokio::test]
+async fn a_directory_is_told_that_nothing_more_comes() {
+    let fake = Fake::start(None, false).await;
+    let config = settings(&format!("127.0.0.1:{}", fake.port), &json!({}));
+    let directories = there(&config, Some(&config));
+    directories.with_roles(user("ann"), None).await;
+    for _ in 0..100 {
+        if fake.goodbyes() > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!((fake.connections(), fake.goodbyes()), (1, 1));
 }
 
 #[tokio::test]

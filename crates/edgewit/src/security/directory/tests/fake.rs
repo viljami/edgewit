@@ -76,8 +76,8 @@ pub const ENTRIES: &[Known] = &[
 #[derive(Clone)]
 pub struct Fake {
     pub port: u16,
-    /// How many connections and how many searches it got.
-    counts: Arc<(AtomicUsize, AtomicUsize)>,
+    /// How many connections and how many searches it got, and how many clients said goodbye.
+    counts: Arc<(AtomicUsize, AtomicUsize, AtomicUsize)>,
 }
 
 impl Fake {
@@ -123,6 +123,10 @@ impl Fake {
 
     pub fn searches(&self) -> usize {
         self.counts.1.load(Ordering::Relaxed)
+    }
+
+    pub fn goodbyes(&self) -> usize {
+        self.counts.2.load(Ordering::Relaxed)
     }
 
     /// Answers until the client leaves, or gives the stream back for TLS.
@@ -182,6 +186,10 @@ impl Fake {
                         name: None,
                         value: None,
                     }));
+                }
+                LdapOp::UnbindRequest => {
+                    self.counts.2.fetch_add(1, Ordering::Relaxed);
+                    return None;
                 }
                 _ => return None,
             }
