@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 7.10.0
 ---
 
 [Synonyms](../../guides/custom-analyzers/#synonyms), n-grams, shingles and the other token filters that add words, with the

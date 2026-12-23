@@ -69,7 +69,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_analyze?pretty' -H 'content-t
 | Tokenizers | `standard`, `whitespace`, `letter`, `lowercase`, `keyword`, `pattern`, `simple_pattern`, `simple_pattern_split`, `char_group`, `ngram`, `edge_ngram`, `path_hierarchy` |
 | Filters on letters | `lowercase` (also `greek`, `irish`, `turkish`), `uppercase`, `asciifolding`, `scandinavian_folding`, `decimal_digit`, `cjk_width`, `trim`, `truncate`, `reverse`, `pattern_replace`, `elision`, `apostrophe`, `classic`, and the `*_normalization` of 9 languages |
 | Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, `cjk_bigram` |
-| Filters that add tokens (vNEXT) | `synonym_graph`, `synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter_graph`, `word_delimiter`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, with `flatten_graph` and `remove_duplicates` to tidy up after them |
+| Filters that add tokens (7.10.0) | `synonym_graph`, `synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter_graph`, `word_delimiter`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, with `flatten_graph` and `remove_duplicates` to tidy up after them |
 | Stemmers | `stemmer` and `snowball`, `porter_stem`, `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, with `keyword_marker` and `stemmer_override` for the words they get wrong |
 | Built-in analyzers with settings | `standard`, `stop`, `pattern`, `fingerprint`, and the 34 languages with `stopwords` and `stem_exclusion` |
 
@@ -81,7 +81,7 @@ you create the index.
 
 ## Synonyms
 
-Since vNEXT. Give the synonyms to the queries, not to the documents: you can then change them without a reindex, and
+Since 7.10.0. Give the synonyms to the queries, not to the documents: you can then change them without a reindex, and
 a synonym of several words is found as a phrase.
 
 ```sh
@@ -135,7 +135,7 @@ A query's text goes through the analyzer of its field. These change that, the fi
 
 1. `analyzer` in the query.
 
-1. For a phrase, `search_quote_analyzer` on the field (vNEXT). With one that keeps stop words, `"to be or not to be"` is
+1. For a phrase, `search_quote_analyzer` on the field (7.10.0). With one that keeps stop words, `"to be or not to be"` is
    found as it is written.
 
 1. `search_analyzer` on the field, for instance `standard` on a field indexed with `edge_ngram`, so that `int` finds
@@ -146,7 +146,7 @@ A query's text goes through the analyzer of its field. These change that, the fi
 An analyzer named `default` is for the fields that name none.
 
 A phrase does not run from one value of a field into the next: 100 positions lie between them. `position_increment_gap` on
-the field changes that (vNEXT).
+the field changes that (7.10.0).
 
 ## Changing an analyzer
 
