@@ -85,6 +85,11 @@ fn write_field(out: &mut String, letter: char, width: usize, parts: &Local, name
             return;
         }
     };
+    let is_year = matches!(letter, 'y' | 'u') && width >= 4;
+    if is_year && number > 0 && number.to_string().len() > width {
+        // A year past 9999 has a sign.
+        out.push('+');
+    }
     let _ = write!(out, "{number:0width$}");
 }
 

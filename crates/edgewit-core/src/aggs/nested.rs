@@ -4,8 +4,9 @@
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/reverse-nested/>
 
 use super::{
+    measure::{self, parts},
     request::{Agg, AggKind},
-    state::{State, metric_value},
+    state::State,
     top_hits,
     values::to_f64,
 };
@@ -151,23 +152,18 @@ pub fn target<'a>(
 #[must_use]
 pub fn value(aggs: &[Agg], states: &[State], path: &str) -> Option<f64> {
     let (step, rest) = path.split_once('>').unwrap_or((path, "_count"));
-    let (name, key) = match step.split_once("['") {
-        Some((name, key)) => (name, Some(key.strip_suffix("']")?)),
-        None => (step.strip_suffix(".doc_count").unwrap_or(step), None),
-    };
-    let place = aggs.iter().position(|agg| agg.name == name)?;
+    let place = aggs.iter().position(|agg| agg.name == step);
+    let place = place.or_else(|| {
+        let (name, _) = parts(step);
+        aggs.iter().position(|agg| agg.name == name)
+    })?;
     let State::Ranges(buckets) = &states[place] else {
         return None;
     };
-    let at = match (&aggs[place].kind, key) {
-        (AggKind::Filters(filters), Some(key)) => filters.place(key)?,
-        (kind, None) if kind.is_single() => 0,
-        _ => return None,
-    };
-    let bucket = buckets.get(at)?;
+    let bucket = buckets.first().filter(|_| aggs[place].kind.is_single())?;
     Some(if rest == "_count" {
         to_f64(i64::try_from(bucket.count).unwrap_or(i64::MAX))
     } else {
-        metric_value(&aggs[place].subs, &bucket.subs, rest)
+        measure::value(&aggs[place].subs, &bucket.subs, rest)
     })
 }

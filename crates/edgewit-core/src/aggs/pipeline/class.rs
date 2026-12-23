@@ -14,7 +14,14 @@ pub(super) fn builder(kind: &AggKind) -> &'static str {
         AggKind::Metric(Metric::Stats) => "metrics.StatsAggregationBuilder",
         AggKind::Metric(Metric::ExtendedStats) => "metrics.ExtendedStatsAggregationBuilder",
         AggKind::Metric(Metric::ValueCount) => "metrics.ValueCountAggregationBuilder",
+        AggKind::Percentiles { is_ranks: true, .. } => "metrics.PercentileRanksAggregationBuilder",
         AggKind::Percentiles { .. } => "metrics.PercentilesAggregationBuilder",
+        AggKind::MedianAbsoluteDeviation { .. } => {
+            "metrics.MedianAbsoluteDeviationAggregationBuilder"
+        }
+        AggKind::WeightedAvg(_) => "metrics.WeightedAvgAggregationBuilder",
+        AggKind::GeoBounds { .. } => "metrics.GeoBoundsAggregationBuilder",
+        AggKind::GeoCentroid => "metrics.GeoCentroidAggregationBuilder",
         AggKind::Cardinality { .. } => "metrics.CardinalityAggregationBuilder",
         AggKind::TopHits(_) => "metrics.TopHitsAggregationBuilder",
         AggKind::Filter(_) => "bucket.filter.FilterAggregationBuilder",
@@ -49,6 +56,8 @@ pub(super) fn result(agg: &Agg, result: &Value) -> &'static str {
         AggKind::Composite(composite) if composite.multi.is_some() => "InternalMultiTerms",
         AggKind::Composite(_) => "InternalComposite",
         AggKind::TopHits(_) => "InternalTopHits",
+        AggKind::GeoBounds { .. } => "InternalGeoBounds",
+        AggKind::GeoCentroid => "InternalGeoCentroid",
         _ => "InternalAggregation",
     }
 }

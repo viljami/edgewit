@@ -23,6 +23,7 @@ use super::{
     reader::Reader,
     request::AggKind,
     state::State,
+    weighted,
 };
 use crate::{
     breaker::Charge, catalog::IndexMeta, error::IndexError, search::compile::Context, stop,
@@ -100,12 +101,14 @@ impl Aggregating {
     ///
     /// # Errors
     ///
-    /// `circuit_breaking_exception` when they passed the memory searches may use.
+    /// `circuit_breaking_exception` when they passed the memory searches may use, and that of [`weighted::check`].
     pub fn states(&self) -> Result<Vec<State>, IndexError> {
-        std::mem::replace(
+        let states = std::mem::replace(
             &mut *self.states.lock().unwrap_or_else(PoisonError::into_inner),
             Ok(Vec::new()),
-        )
+        )?;
+        weighted::check(&self.aggs, &states)?;
+        Ok(states)
     }
 }
 

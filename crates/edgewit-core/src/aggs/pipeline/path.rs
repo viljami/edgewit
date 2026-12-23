@@ -11,9 +11,9 @@ use super::{
 };
 use crate::{
     aggs::{
-        composite,
+        composite, points,
         render::java_double,
-        request::{Agg, AggKind, Metric},
+        request::{Agg, AggKind, Measures, Metric},
     },
     error::{ErrorKind, IndexError},
 };
@@ -221,6 +221,18 @@ fn of_agg(agg: &Agg, subs: &[Agg], result: &Value, path: &[String]) -> Result<Fo
         }
         Values::None => {}
     }
+    if let AggKind::GeoBounds { .. } | AggKind::GeoCentroid = agg.kind {
+        return match path {
+            [] => Ok(Found::Other(class::result(agg, result))),
+            [key, ..] => match points::value(result, key) {
+                Some(value) => Ok(Found::Number(value)),
+                None => Err(IndexError::illegal_argument(format!(
+                    "Found unknown path element [{key}] in [{}]",
+                    agg.name
+                ))),
+            },
+        };
+    }
     if agg.kind.is_single() {
         return match (path, result) {
             ([], _) => Ok(Found::Other(class::result(agg, result))),
@@ -270,7 +282,8 @@ fn values(agg: &Agg) -> Values {
         }
         (AggKind::Percentiles { .. }, _)
         | (_, Some(Kind::Sibling(Sibling::Percentiles { .. }))) => Values::Percentiles,
-        (AggKind::Metric(_) | AggKind::Cardinality { .. }, _) | (_, Some(_)) => Values::One,
+        _ if agg.kind.measures() == Measures::One => Values::One,
+        (_, Some(_)) => Values::One,
         _ => Values::None,
     }
 }

@@ -1,6 +1,7 @@
 //! Java's `DecimalFormat`, which an aggregation's numeric `format` is: `#,##0.00`, `0.0%`, `0.##E0`.
 //! <https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/DecimalFormat.html>
 
+use super::values::{to_f64, to_i64};
 use crate::error::IndexError;
 
 /// A parsed pattern.
@@ -13,6 +14,8 @@ pub struct Decimal {
     multiplier: f64,
     /// The fewest digits before the decimal point.
     whole: usize,
+    /// How many `#` stand before those.
+    optional: usize,
     /// The fewest and the most digits after it.
     fraction: (usize, usize),
     /// Whether the decimal point shows without a digit after it.
@@ -39,8 +42,11 @@ impl Decimal {
     ///
     /// # Errors
     ///
-    /// Java's `illegal_argument_exception` for a malformed one, and Edgewit's for an exponent after a `#`.
+    /// Java's `illegal_argument_exception` for a malformed one.
     pub fn parse(pattern: &str) -> Result<Self, IndexError> {
+        if pattern.is_empty() {
+            return Ok(Self::every_digit());
+        }
         let malformed = |what: &str| IndexError::illegal_argument(format!("{what} \"{pattern}\""));
         let mut parts = Affixes::split(pattern).ok_or_else(|| malformed("Malformed pattern"))?;
         let (prefix, digits, suffix) = parts.next(pattern)?;
@@ -63,14 +69,9 @@ impl Decimal {
         }
         let total = digits.left + digits.zero + digits.right;
         let point = digits.point.unwrap_or(total);
-        if digits.exponent.is_some() && digits.left > 0 || pattern.is_empty() {
-            return Err(IndexError::illegal_argument(format!(
-                "the format [{pattern}] is not supported by Edgewit: it takes digits, and only `0` before the point \
-                 of an exponent"
-            )));
-        }
         Ok(Self {
             whole: point.saturating_sub(digits.left),
+            optional: digits.left,
             fraction: (
                 (digits.left + digits.zero).saturating_sub(point),
                 total - point,
@@ -83,6 +84,22 @@ impl Decimal {
             suffix,
             multiplier,
         })
+    }
+
+    /// What Java makes of an empty pattern: the shortest digits that tell the number apart, in groups of three.
+    fn every_digit() -> Self {
+        Self {
+            prefix: String::new(),
+            suffix: String::new(),
+            negative: None,
+            multiplier: 1.0,
+            whole: 0,
+            optional: 0,
+            fraction: (0, usize::MAX),
+            point: false,
+            group: 3,
+            exponent: None,
+        }
     }
 
     /// `value` as the pattern shows it.
@@ -105,28 +122,60 @@ impl Decimal {
     }
 
     fn digits(&self, magnitude: f64) -> String {
-        let Some(least) = self.exponent else {
-            return self.plain(magnitude);
+        match self.exponent {
+            Some(least) => self.scientific(magnitude, least),
+            None => self.plain(magnitude),
+        }
+    }
+
+    /// `magnitude` with an exponent of at least `least` digits, step for step as Java's `subformat` writes it: with more
+    /// `#` than `0` before the point, the exponent is a multiple of their number.
+    fn scientific(&self, magnitude: f64, least: usize) -> String {
+        let most = self.optional + self.whole;
+        let precision = (most + self.fraction.1).saturating_sub(1);
+        // Java rounds a double that a `long` holds as one, a tie up, and any other half to even.
+        let is_long = magnitude.fract() == 0.0 && magnitude < to_f64(i64::MAX);
+        let text = match is_long.then(|| rounded_up(to_i64(magnitude), precision)) {
+            Some(whole) => format!("{whole:.precision$e}"),
+            None => format!("{magnitude:.precision$e}"),
         };
-        let precision = self.whole.max(1) + self.fraction.1 - 1;
-        let scientific = format!("{magnitude:.precision$e}");
-        let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-        let shift = i32::try_from(self.whole.max(1) - 1).unwrap_or(0);
-        let exponent = exponent.parse::<i32>().unwrap_or(0) - shift;
-        let exponent = if magnitude == 0.0 { 0 } else { exponent };
-        let mantissa = mantissa.parse::<f64>().unwrap_or(0.0) * 10_f64.powi(shift);
+        let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
+        let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
+        let digits = digits.trim_end_matches('0');
+        // Where the point stands in `digits`.
+        let at = match digits {
+            "" => 0,
+            _ => exponent.parse::<i64>().unwrap_or(0) + 1,
+        };
+        let count = |n: usize| i64::try_from(n).unwrap_or(i64::MAX);
+        let is_multiple = most > 1 && self.optional > 0;
+        let exponent = if is_multiple {
+            (at - 1).div_euclid(count(most)) * count(most)
+        } else {
+            at - count(self.whole)
+        };
+        let whole = match (digits, is_multiple) {
+            ("", true) => 1,
+            ("", false) => self.whole,
+            _ => usize::try_from(at - exponent).unwrap_or(0),
+        };
+        let shown = digits.len().max(self.whole + self.fraction.0).max(whole);
+        let mut out = format!("{digits:0<shown$}");
+        if self.point || shown > whole {
+            out.insert(whole, '.');
+        }
+        let exponent = if digits.is_empty() { 0 } else { exponent };
         let sign = if exponent < 0 { "-" } else { "" };
-        format!(
-            "{}E{sign}{:0least$}",
-            self.plain(mantissa),
-            exponent.unsigned_abs()
-        )
+        format!("{out}E{sign}{:0least$}", exponent.unsigned_abs())
     }
 
     /// `magnitude` without an exponent. Both Java and Rust round the double's exact value, half to even.
     fn plain(&self, magnitude: f64) -> String {
         let (least, most) = self.fraction;
-        let text = format!("{magnitude:.most$}");
+        let text = match most {
+            usize::MAX => magnitude.to_string(),
+            _ => format!("{magnitude:.most$}"),
+        };
         let (whole, fraction) = text.split_once('.').unwrap_or((&text, ""));
         let mut fraction = fraction.to_owned();
         while fraction.len() > least && fraction.ends_with('0') {
@@ -150,6 +199,14 @@ impl Decimal {
         }
         out
     }
+}
+
+/// `n`, not negative, with zeros after its first digit and `precision` more, a tie rounded up.
+fn rounded_up(n: i64, precision: usize) -> i64 {
+    let extra = n.to_string().len().saturating_sub(precision + 1);
+    let step = 10_i64.pow(u32::try_from(extra).unwrap_or(0));
+    let up = i64::from(n % step >= step - step / 2 && step > 1);
+    (n / step + up).saturating_mul(step)
 }
 
 impl Digits {
@@ -256,5 +313,6 @@ impl Affixes {
     }
 }
 
+mod read;
 #[cfg(test)]
 mod tests;

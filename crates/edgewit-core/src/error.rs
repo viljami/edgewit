@@ -315,7 +315,8 @@ impl IndexError {
                         .as_ref()
                         .and_then(|detail| detail.cause.clone());
                     Box::new(Detail {
-                        cause: Some(inner.unwrap_or(cause)),
+                        cause: Some(inner.unwrap_or_else(|| cause.clone())),
+                        caused_by: Some(cause),
                         ..Detail::default()
                     })
                 }),

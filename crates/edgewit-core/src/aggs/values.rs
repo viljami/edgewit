@@ -13,6 +13,7 @@ use crate::{
     date_render,
     error::IndexError,
     fields,
+    geo::{self, Point, Refusal},
     mapping::FieldType,
     search::column::{Columns, Num},
 };
@@ -74,7 +75,15 @@ impl Typed {
                 texts.dedup();
                 out.extend(texts.into_iter().map(Val::Text));
             }
-            Self::GeoPoint => out.extend(columns.texts(doc).into_iter().map(Val::Text)),
+            Self::GeoPoint => {
+                let texts = columns.texts(doc);
+                let mut points: Vec<Point> = texts
+                    .iter()
+                    .filter_map(|text| Point::from_indexed(text))
+                    .collect();
+                points.sort_by(|a, b| a.lat.total_cmp(&b.lat).then(a.lon.total_cmp(&b.lon)));
+                out.extend(points.iter().map(|point| Val::Point(point.stored())));
+            }
             Self::Bool => out.extend(columns.bools(doc).map(|b| Val::Int(i64::from(b)))),
             Self::Integer | Self::Date(_) => out.extend(columns.numbers(doc).map(|n| match n {
                 Num::Int(n) => Val::Int(n),
@@ -95,7 +104,10 @@ impl Typed {
             _ => return None,
         };
         match self {
-            Self::Unmapped | Self::Keyword | Self::GeoPoint => Some(Val::Text(text)),
+            Self::Unmapped | Self::Keyword => Some(Val::Text(text)),
+            Self::GeoPoint => geo::corner(&text)
+                .or_else(|| geo::parse(&text.into(), "missing").ok())
+                .map(Val::Point),
             Self::Ip => crate::ip::encode(&text).map(Val::Text),
             Self::Bool => match text.as_str() {
                 "true" => Some(Val::Int(1)),
@@ -124,7 +136,13 @@ impl Typed {
             _ => return None,
         };
         match self {
-            Self::Unmapped | Self::Keyword | Self::GeoPoint => None,
+            Self::Unmapped | Self::Keyword => None,
+            Self::GeoPoint => match geo::parse(&text.into(), "missing") {
+                Err(Refusal::Malformed(why) | Refusal::OutOfRange(why)) => {
+                    Some(IndexError::parse(why))
+                }
+                Ok(_) => None,
+            },
             Self::Ip => Some(IndexError::illegal_argument(format!(
                 "'{text}' is not an IP string literal."
             ))),
@@ -189,6 +207,8 @@ pub enum Val {
     Int(i64),
     Float(f64),
     Text(String),
+    /// A `geo_point`.
+    Point(Point),
 }
 
 impl Val {
@@ -198,7 +218,7 @@ impl Val {
         match self {
             Self::Int(n) => Some(to_f64(*n)),
             Self::Float(f) => Some(*f),
-            Self::Text(_) => None,
+            Self::Text(_) | Self::Point(_) => None,
         }
     }
 
@@ -209,6 +229,7 @@ impl Val {
             Self::Int(n) => Key::Long(*n),
             Self::Float(f) => Key::Double(*f),
             Self::Text(text) => Key::Text(text.as_str().into()),
+            Self::Point(point) => Key::Text(point.indexed().into()),
         }
     }
 }

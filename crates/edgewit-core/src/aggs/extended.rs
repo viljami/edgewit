@@ -6,23 +6,33 @@ use serde_json::{Map, Value};
 
 use super::values::to_f64;
 
+/// `value` as text under `name`: a boolean's variance as a JSON boolean, for one; `None` for a plain number.
+pub type Text<'a> = &'a dyn Fn(&str, f64) -> Option<Value>;
+
 /// The statistics `extended_stats` adds to `stats`, as OpenSearch's `InternalExtendedStats` writes them: all
-/// `null` without values.
+/// `null` without values, and each as `text` shows it.
 pub fn fields(
     out: &mut Map<String, Value>,
-    count: u64,
-    sum: f64,
-    squares: f64,
+    (count, sum, squares): (u64, f64, f64),
     sigma: Option<f64>,
+    text: Text<'_>,
 ) {
     let n = to_f64(i64::try_from(count).unwrap_or(i64::MAX));
-    let value = |stat: &str| {
-        if count == 0 {
-            Value::Null
-        } else {
-            value(stat, n, sum, squares, sigma).map_or(Value::Null, super::render::number)
+    let shown = |out: &mut Map<String, Value>,
+                 texts: &mut Map<String, Value>,
+                 name: &str,
+                 stat: &str,
+                 suffix: &str| {
+        let value = value(stat, n, sum, squares, sigma).filter(|_| count > 0);
+        out.insert(
+            name.into(),
+            value.map_or(Value::Null, super::render::number),
+        );
+        if let Some(text) = value.and_then(|value| text(stat, value)) {
+            texts.insert(format!("{name}{suffix}"), text);
         }
     };
+    let mut texts = Map::new();
     for stat in [
         "sum_of_squares",
         "variance",
@@ -32,9 +42,10 @@ pub fn fields(
         "std_deviation_population",
         "std_deviation_sampling",
     ] {
-        out.insert(stat.into(), value(stat));
+        shown(out, &mut texts, stat, stat, "_as_string");
     }
     let mut bounds = Map::new();
+    let mut bound_texts = Map::new();
     for (name, stat) in [
         ("upper", "std_upper"),
         ("lower", "std_lower"),
@@ -43,9 +54,16 @@ pub fn fields(
         ("upper_sampling", "std_upper_sampling"),
         ("lower_sampling", "std_lower_sampling"),
     ] {
-        bounds.insert(name.into(), value(stat));
+        shown(&mut bounds, &mut bound_texts, name, stat, "");
     }
     out.insert("std_deviation_bounds".into(), Value::Object(bounds));
+    out.extend(texts);
+    if !bound_texts.is_empty() {
+        out.insert(
+            "std_deviation_bounds_as_string".into(),
+            Value::Object(bound_texts),
+        );
+    }
 }
 
 /// One of `extended_stats`' own statistics by the name a buckets path uses, from `n` values, their `sum` and the

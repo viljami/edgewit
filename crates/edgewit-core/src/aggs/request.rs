@@ -53,10 +53,22 @@ impl Metric {
 #[derive(Debug, Clone, PartialEq)]
 pub enum AggKind {
     Metric(Metric),
+    /// `percentiles`, or `percentile_ranks` of the values in `of` ([`super::digests`]).
     Percentiles {
-        percents: Vec<f64>,
+        of: Vec<f64>,
+        is_ranks: bool,
         keyed: bool,
+        compression: f64,
     },
+    MedianAbsoluteDeviation {
+        compression: f64,
+    },
+    /// Where the weights are read, by the aggregation [`super::weighted::weight`] inside it.
+    WeightedAvg(Box<Source>),
+    GeoBounds {
+        wraps: bool,
+    },
+    GeoCentroid,
     /// `precision`: the sketch precision `precision_threshold` gives (`distinct::precision`).
     Cardinality {
         precision: u32,
@@ -121,7 +133,12 @@ impl AggKind {
             Self::Metric(Metric::Stats) => "stats",
             Self::Metric(Metric::ExtendedStats) => "extended_stats",
             Self::Metric(Metric::ValueCount) => "value_count",
+            Self::Percentiles { is_ranks: true, .. } => "percentile_ranks",
             Self::Percentiles { .. } => "percentiles",
+            Self::MedianAbsoluteDeviation { .. } => "median_absolute_deviation",
+            Self::WeightedAvg(_) => "weighted_avg",
+            Self::GeoBounds { .. } => "geo_bounds",
+            Self::GeoCentroid => "geo_centroid",
             Self::Cardinality { .. } => "cardinality",
             Self::Terms { .. } => "terms",
             Self::Histogram { .. } => "histogram",
@@ -155,6 +172,21 @@ impl AggKind {
         ) || self.is_single()
     }
 
+    /// How many numbers it shows that buckets can be ordered by.
+    #[must_use]
+    pub fn measures(&self) -> Measures {
+        match self {
+            Self::Metric(Metric::Stats | Metric::ExtendedStats) | Self::Percentiles { .. } => {
+                Measures::Several
+            }
+            Self::Metric(_)
+            | Self::Cardinality { .. }
+            | Self::MedianAbsoluteDeviation { .. }
+            | Self::WeightedAvg(_) => Measures::One,
+            _ => Measures::None,
+        }
+    }
+
     /// Whether the aggregation has one bucket, shown as it is.
     #[must_use]
     pub fn is_single(&self) -> bool {
@@ -167,6 +199,16 @@ impl AggKind {
                 | Self::ReverseNested(_)
         )
     }
+}
+
+/// See [`AggKind::measures`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Measures {
+    /// Its `value`.
+    One,
+    /// Each under a name, such as `max` or `99.0`.
+    Several,
+    None,
 }
 
 /// Where an aggregation reads its values: a field, a value for documents without one, and a date `format`.
@@ -283,7 +325,7 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
                 } else if let Some(kind) = super::nested::parse(name, &entry.name, &part.value)? {
                     (kind, Source::default())
                 } else {
-                    body::body(name, &part.value)?
+                    body::body(name, &entry.name, &part.value)?
                 };
                 typed = Some((name, kind, source));
             }
@@ -312,6 +354,9 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
         ));
     }
     super::nested::check_subs(&kind, &subs)?;
+    if let AggKind::WeightedAvg(source) = &kind {
+        subs.push(super::weighted::weight(source));
+    }
     Ok(Agg {
         name: entry.name.clone(),
         kind,
