@@ -243,9 +243,9 @@ fn serde_round_trips_for_the_catalog() {
     "analyzer [nope] has not been configured in mappings"
 )]
 #[case::opensearch_only(
-    "thai",
+    "snowball",
     ErrorKind::MapperParsingException,
-    "analyzer [thai] is not supported by Edgewit"
+    "analyzer [snowball] is not supported by Edgewit"
 )]
 fn analyzers_that_the_index_does_not_have(
     #[case] name: &str,

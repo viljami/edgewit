@@ -29,6 +29,7 @@ mod analysis_word_filters;
 mod analyze;
 mod analyze_cjk;
 mod analyze_languages;
+mod analyze_thai;
 mod analyzed;
 mod auto_create;
 mod bulk;

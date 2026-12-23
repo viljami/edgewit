@@ -99,3 +99,17 @@ fn a_tokenizer_that_edgewit_does_not_have() {
         "tokenizer [uax_url_email] is not supported by Edgewit: see the compatibility page"
     );
 }
+
+/// The runs of `thai`, with a `|` between them. More of them are in the compat tests (`analyze_thai.rs`).
+#[rstest]
+#[case::places("a แมวนอน", &[("a", 0, 1), ("แมว", 2, 11), ("นอน", 11, 20)])]
+#[case::no_token("$5 ½ - a", &[("a", 8, 9)])]
+fn thai(#[case] text: &str, #[case] expected: &[(&str, usize, usize)]) {
+    let thai = Tokenizer::named("thai").unwrap().unwrap();
+    let expected: Vec<_> = expected
+        .iter()
+        .map(|&(word, start, end)| (word.to_owned(), start, end, "word"))
+        .collect();
+
+    assert_eq!(spans(&thai, text), expected);
+}
