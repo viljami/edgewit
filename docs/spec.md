@@ -60,7 +60,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 - **D4.** Every WAL record carries a CRC. A torn or partial record at the tail is discarded and logged. It was never acknowledged, so D2 still holds. Damage with a later append behind it is damage to acknowledged records: the node does not start, and the error names the file and the place (ADR 0135). An append that fails, as on a full disk, is cut off before the next one, so no acknowledged record stands behind a torn one (ADR 0132).
 - **D5.** A WAL segment is deleted only after the tantivy commit that covers it has been fsync'd. A commit that fails keeps the segment, and the next one covers its writes too (ADR 0132). A segment replica that installs its primary's commit writes the records the commit lacks to a new segment before it deletes the old ones.
 - **D6.** Visibility follows OpenSearch:
-  - Operations become searchable within `index.refresh_interval` (default `1s`).
+  - Operations become searchable within `index.refresh_interval` (default `1s`; a value that is not a time value of at least `-1` is OpenSearch's 400).
   - `?refresh=true` makes them searchable before the response returns.
   - `?refresh=wait_for` waits for the next refresh.
   - `GET /{index}/_doc/{id}` is real-time: it sees acknowledged operations immediately.
