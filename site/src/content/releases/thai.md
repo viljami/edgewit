@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 8.4.0
 ---
 
 [Thai](../../guides/mappings/#searching-in-your-language), the last of OpenSearch's 35 language analyzers, with a dictionary of
