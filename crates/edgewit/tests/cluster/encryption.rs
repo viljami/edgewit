@@ -8,7 +8,7 @@ use http::Method;
 use super::Cluster;
 
 /// The files under `dir` that hold something and are not encrypted.
-fn plain(dir: &Path) -> Vec<String> {
+pub fn plain(dir: &Path) -> Vec<String> {
     let mut found = Vec::new();
     for entry in fs::read_dir(dir).expect("list a directory") {
         let path = entry.expect("read an entry").path();

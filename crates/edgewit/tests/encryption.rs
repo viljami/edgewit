@@ -57,15 +57,20 @@ impl Place {
 
     /// The files in `data_dir` whose content `test` picks.
     fn files(&self, test: impl Fn(&[u8]) -> bool) -> Vec<String> {
+        self.files_in("data", test)
+    }
+
+    /// The files in the directory `name` whose content `test` picks.
+    fn files_in(&self, name: &str, test: impl Fn(&[u8]) -> bool) -> Vec<String> {
         let mut found = Vec::new();
-        let mut pending = vec![self.at("data")];
+        let mut pending = vec![self.at(name)];
         while let Some(dir) = pending.pop() {
             for entry in fs::read_dir(dir).expect("list a directory") {
                 let path = entry.expect("read an entry").path();
                 if path.is_dir() {
                     pending.push(path);
                 } else if test(&fs::read(&path).expect("read a file")) {
-                    let name = path.strip_prefix(self.at("data")).expect("in data_dir");
+                    let name = path.strip_prefix(self.at(name)).expect("in the directory");
                     found.push(name.display().to_string());
                 }
             }
@@ -286,6 +291,56 @@ fn a_repository_directory_that_holds_the_data_is_refused(place: Place) {
         ),
         "{refusal}"
     );
+}
+
+/// The stolen device's snapshots come back on another device that has the repository's key, and on no other.
+#[rstest]
+fn snapshots_are_encrypted_and_restored_elsewhere_with_their_key(place: Place) {
+    place.write_key("shared", &key(9));
+    let command = |shared: bool| {
+        let mut command = place.command(None);
+        command.env("EDGEWIT_PATH__REPO", place.at("repo"));
+        if shared {
+            command.env(
+                "EDGEWIT_ENCRYPTION__REPOSITORY_KEY_FILE",
+                place.at("shared"),
+            );
+        }
+        command
+    };
+    let register = |node: &Running| {
+        let body = r#"{"type":"fs","settings":{"location":"r"}}"#;
+        node.request("PUT", "/_snapshot/r", body)
+    };
+    let node = start(command(true));
+    node.fill();
+    assert!(register(&node).starts_with("HTTP/1.1 200"));
+    let taken = node.request("PUT", "/_snapshot/r/s?wait_for_completion=true", "");
+    assert!(taken.contains("SUCCESS"), "{taken}");
+    drop(node);
+    let plain = place.files_in("repo", |bytes| !bytes.starts_with(b"EDGEWIT\x01"));
+    assert_eq!(plain, ["r/_encryption.json"]);
+    fs::remove_dir_all(place.at("data")).expect("lose the device");
+
+    let without = start(command(false));
+    assert!(register(&without).starts_with("HTTP/1.1 200"));
+    let refused = without.request("GET", "/_snapshot/r/_all", "");
+    assert!(
+        refused.contains("set encryption.repository_key_file"),
+        "{refused}"
+    );
+    drop(without);
+
+    let node = start(command(true));
+    assert!(register(&node).starts_with("HTTP/1.1 200"));
+    let restored = node.request(
+        "POST",
+        "/_snapshot/r/s/_restore?wait_for_completion=true",
+        "",
+    );
+    assert!(restored.contains(r#""failed":0"#), "{restored}");
+    let found = node.request("GET", "/secretindex/_search?q=secretfield:secretvalue", "");
+    assert!(found.contains(r#""_id":"1""#), "{found}");
 }
 
 #[rstest]

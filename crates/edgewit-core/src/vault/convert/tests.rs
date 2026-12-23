@@ -5,7 +5,7 @@ use crate::vault::{Vault, content, keyring::Keyring, tests::master};
 
 fn vault() -> Vault {
     let dir = tempfile::tempdir().unwrap();
-    Vault::new(Keyring::create(dir.path(), &master(7)).unwrap())
+    Vault::new(Keyring::create(dir.path(), &master(7)).unwrap().keys())
 }
 
 #[test]
