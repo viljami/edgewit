@@ -38,11 +38,11 @@ with `"_routing": {"required": true}` refuses any write or single-document read 
   node and in a cluster.
 - Scroll and opening a point in time take `routing` and `preference` too (since 7.1.0; scroll accepted and ignored them
   before).
-- `_delete_by_query` and `_update_by_query` take `routing` and `preference` (since vNEXT) and read only those shards.
+- `_delete_by_query` and `_update_by_query` take `routing` and `preference` (since 7.6.0) and read only those shards.
   Each document keeps its routing: an update by query lost it before. A search or by query request with an empty
   `routing` reads no shard, as in OpenSearch.
-- `_reindex` takes `dest.routing` (since vNEXT): `keep`, `discard` or `=<value>`.
-- An ingest pipeline reads, sets and removes `_routing` (since vNEXT). In a cluster the request's routing
+- `_reindex` takes `dest.routing` (since 7.6.0): `keep`, `discard` or `=<value>`.
+- An ingest pipeline reads, sets and removes `_routing` (since 7.6.0). In a cluster the request's routing
   applies whatever the pipeline sets, because the pipeline runs on the node of the shard the request named.
 - Not yet: queries, sorts and aggregations on `_routing`; alias routing and
   `index.routing_partition_size`.

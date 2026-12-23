@@ -17,7 +17,7 @@ then 30 more for a cluster manager it could not reach, one write after the other
 - **A primary that has not heard from the cluster for 5 seconds stops waiting for its replicas,** half a second after
   sending, and does not wait for the manager to take one out of sync. The write fails with 503.
 - **Any other request of a node that is cut off ends when the node it was sent to leaves a probe unanswered** (added
-  in vNEXT, issue 327). A node cut off from everyone never learns that the others left, so its searches and forwarded
+  in 7.6.0, issue 327). A node cut off from everyone never learns that the others left, so its searches and forwarded
   requests waited 120 seconds. After 5 seconds without the manager it probes the node it waits for, once a second, and
   gives up when no answer comes within 2 seconds. A node at work on a long search answers the probe, so an election
   does not end the search. This holds for pages of a scroll or a point in time, `_validate/query` and the change feed
