@@ -18,6 +18,8 @@ OpenSearch counts the bytes of the writes in flight (indexing pressure) and refu
   OpenSearch's status, error type and text before any of it is written.
 - **A body without a length** (chunked) counts as it arrives. A `_bulk` refused part way keeps the batches written
   before, as any long bulk that fails does (ADR 0007).
+- **What a pipeline splits a document into counts too** (`split_document`, ADR 0184), from the split until the answer. A
+  small body can become many times its size. When there is no room the document gets the 429, not the whole `_bulk`.
 - **A refused body is read to its end and thrown away.** A client that is still sending would otherwise see a closed
   connection instead of the 429.
 - **The limit is `indexing_pressure.memory.limit`**, under OpenSearch's name in the configuration file, as
