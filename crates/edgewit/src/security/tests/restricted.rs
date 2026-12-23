@@ -1,5 +1,6 @@
 //! Document- and field-level security (ADR 0040): user `kirk` reads only his own documents of `people`, without
 //! their `ssn`, through every endpoint that reads documents; the endpoints that cannot apply that refuse him.
+//! `changes.rs` has the change feed.
 
 use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum_test::TestServer;
@@ -40,7 +41,7 @@ pub(super) async fn admin(server: &TestServer, method: &str, path: &str, body: &
 }
 
 /// The fixture with `people` (documents 1 and 3 of kirk, 2 of spock) and user `kirk` with [`own_documents`].
-async fn people() -> (Fixture, (HeaderName, HeaderValue)) {
+pub(super) async fn people() -> (Fixture, (HeaderName, HeaderValue)) {
     let fixture = fixture();
     let server = &fixture.server;
     let mappings = json!({"mappings": {"properties": {
@@ -391,23 +392,6 @@ async fn a_bulk_update_is_refused_and_other_operations_run() {
         "Update is not supported when FLS or DLS or Fieldmasking is activated"
     );
     assert_eq!(answer["items"][1]["index"]["status"], 201);
-}
-
-#[tokio::test]
-async fn the_change_feed_is_refused() {
-    let (fixture, (name, value)) = people().await;
-
-    let response = fixture
-        .server
-        .get("/_edgewit/people/_changes")
-        .add_header(name, value)
-        .await;
-
-    response.assert_status(StatusCode::FORBIDDEN);
-    assert_eq!(
-        reason(&response),
-        "indices:data/read/changes is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields) on [people]"
-    );
 }
 
 /// OpenSearch shows the name of every field with a value that did not fit; Edgewit leaves the hidden ones out.
