@@ -16,6 +16,11 @@ use tokio::task::JoinHandle;
 use super::nodes::Api;
 
 const WRITERS: usize = 6;
+
+/// The fewest requests a writer or searcher sends, however soon the load is told to stop: a slow machine may need
+/// longer for them than the test gives it.
+const ENOUGH: u64 = 5;
+
 const IDS_PER_WRITER: usize = 60;
 
 /// How long searches may fail in a row, or one write may wait for its acknowledgement: noticing that a node is gone,
@@ -30,7 +35,7 @@ pub type Record = Arc<Mutex<BTreeMap<String, Documents>>>;
 
 pub struct Load {
     stop: Arc<AtomicBool>,
-    tasks: Vec<JoinHandle<u64>>,
+    tasks: Vec<JoinHandle<()>>,
 }
 
 impl Load {
@@ -79,12 +84,11 @@ impl Load {
         Self { stop, tasks }
     }
 
-    /// Lets every request in flight end. Fails when a writer or searcher did, or did nothing.
+    /// Lets every request in flight end, and every writer and searcher send [`ENOUGH`]. Fails when one of them did.
     pub async fn stop(self) {
         self.stop.store(true, Ordering::Relaxed);
         for task in self.tasks {
-            let done = task.await.expect("a writer or searcher failed");
-            assert!(done >= 5, "a writer or searcher did only {done} requests");
+            task.await.expect("a writer or searcher failed");
         }
     }
 }
@@ -104,13 +108,13 @@ impl Writer {
     /// Indexes, overwrites and deletes its own ids, `batch` at a time, each until a node acknowledges it. An id whose
     /// write took more than one try is not written again: a try given up on may still be applied later, and changes
     /// nothing then.
-    async fn write(self, round: u64, batch: usize) -> u64 {
+    async fn write(self, round: u64, batch: usize) {
         let mut ids: Vec<String> = (0..IDS_PER_WRITER)
             .map(|slot| format!("w{}-{slot}", self.number))
             .collect();
         let mut slots = (0..IDS_PER_WRITER).cycle();
         let mut done = 0;
-        while !self.stop.load(Ordering::Relaxed) {
+        while done < ENOUGH || !self.stop.load(Ordering::Relaxed) {
             let slots: Vec<usize> = slots.by_ref().take(batch).collect();
             let mut waiting = BTreeMap::new();
             for &slot in &slots {
@@ -138,7 +142,6 @@ impl Writer {
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
         }
-        done
     }
 
     /// Sends `waiting` to node `at`, and records and takes out what it acknowledged. Returns why the rest was not.
@@ -213,12 +216,12 @@ impl Writer {
 
 /// Searches `indices` on each node in turn. A node that is down is passed over; an error or a missing shard may last
 /// no longer than a failover.
-async fn search(api: Api, indices: String, searcher: usize, stop: Arc<AtomicBool>) -> u64 {
+async fn search(api: Api, indices: String, searcher: usize, stop: Arc<AtomicBool>) {
     let body = json!({"size": 5, "sort": [{"n": "desc"}], "aggs": {"teams": {"terms": {"field": "team"}}}});
     let path = format!("/{indices}/_search");
     let mut done = 0;
     let mut failing_since: Option<Instant> = None;
-    while !stop.load(Ordering::Relaxed) {
+    while done < ENOUGH || !stop.load(Ordering::Relaxed) {
         done += 1;
         let at = searcher + usize::try_from(done).unwrap_or_default();
         if let Ok((status, answer)) = api.send(at, Method::POST, &path, Some(&body)).await {
@@ -239,5 +242,4 @@ async fn search(api: Api, indices: String, searcher: usize, stop: Arc<AtomicBool
         }
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    done
 }
