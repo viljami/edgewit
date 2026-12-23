@@ -43,7 +43,7 @@ impl Mappings {
     /// OpenSearch's `illegal_argument_exception` for the first field that would change.
     pub(super) fn merge_access(&mut self, update: &MappingUpdate) -> Result<(), IndexError> {
         for path in fields::leaves_of(&update.properties) {
-            let Some(field) = fields::lookup(self, &path) else {
+            let Some(field) = fields::lookup_in(&self.properties, &path) else {
                 continue;
             };
             let mut fixed: Vec<(&str, String, String)> = Vec::new();

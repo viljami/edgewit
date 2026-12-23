@@ -26,6 +26,7 @@ pub(super) fn render_properties(properties: &Properties, prefix: &str, options: 
                 FieldType::ScaledFloat(factor) => {
                     json!({ "type": field.name(), "scaling_factor": factor.get() })
                 }
+                FieldType::Alias(target) => json!({ "type": field.name(), "path": target }),
                 FieldType::Completion(field) => field.render(),
                 leaf => json!({ "type": leaf.name() }),
             };

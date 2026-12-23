@@ -27,7 +27,10 @@ impl On<'_> {
     pub(super) fn field(&self, spec: &SortSpec) -> Result<SortField, IndexError> {
         let (kind, dates) = self.kind(spec)?;
         Ok(SortField {
-            spec: spec.clone(),
+            spec: SortSpec {
+                field: self.mappings.target(&spec.field).to_owned(),
+                ..spec.clone()
+            },
             missing: missing(spec, kind)?,
             kind,
             dates,
@@ -149,7 +152,10 @@ fn kind_of(field: &FieldType) -> Option<SortKind> {
         FieldType::GeoPoint
         | FieldType::Text(_)
         | FieldType::Object(_)
-        | FieldType::Completion(_) => return None,
+        | FieldType::Completion(_)
+        | FieldType::Alias(_) => {
+            return None;
+        }
     })
 }
 

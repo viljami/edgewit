@@ -19,28 +19,42 @@ use crate::{
 pub struct Column {
     pub name: String,
     pub alias: Option<String>,
+    /// Where a source has its values: at its name, or at its target's for a field alias.
+    pub path: String,
     pub kind: FieldType,
     /// For a computed column, its expression and the fields it reads.
     pub computed: Option<Computed>,
 }
 
-/// An expression column (ADR 0050): the expression, and the name and type of each field it reads.
+/// An expression column (ADR 0050): the expression, and each field it reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Computed {
     pub expr: Expr,
-    pub fields: Vec<(String, FieldType)>,
+    pub fields: Vec<Column>,
 }
 
 impl Column {
     /// A column of a field, or of a value that is no expression, named `name`.
     #[must_use]
     pub fn plain(name: impl Into<String>, kind: FieldType) -> Self {
+        let name = name.into();
         Self {
-            name: name.into(),
+            path: name.clone(),
+            name,
             alias: None,
             kind,
             computed: None,
         }
+    }
+
+    /// The column of the field `name` of an index with `mappings`, if it has it.
+    #[must_use]
+    pub fn of_field(name: String, mappings: &Mappings) -> Option<Self> {
+        let kind = fields::lookup(mappings, &name)?.clone();
+        Some(Self {
+            path: mappings.target(&name).to_owned(),
+            ..Self::plain(name, kind)
+        })
     }
 }
 
@@ -68,10 +82,7 @@ pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<Column>, SqlE
     match &select.columns {
         Columns::All => Ok(hash_order(mappings.properties.keys().cloned().collect())
             .into_iter()
-            .filter_map(|name| {
-                let kind = mappings.properties.get(&name)?.clone();
-                Some(Column::plain(name, kind))
-            })
+            .filter_map(|name| Column::of_field(name, mappings))
             .collect()),
         Columns::Named(named) => {
             let columns = named
@@ -80,6 +91,7 @@ pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<Column>, SqlE
                     Ok(Column {
                         name: column.item.name().to_owned(),
                         alias: column.alias.clone(),
+                        path: mappings.target(column.item.name()).to_owned(),
                         kind: kind_of(&column.item, mappings)?,
                         computed: computed(&column.item, mappings),
                     })
@@ -100,10 +112,7 @@ fn computed(item: &Item, mappings: &Mappings) -> Option<Computed> {
     expression.expr.fields(&mut names);
     let fields = names
         .into_iter()
-        .filter_map(|name| {
-            let kind = fields::lookup(mappings, &name)?.clone();
-            Some((name, kind))
-        })
+        .filter_map(|name| Column::of_field(name, mappings))
         .collect();
     Some(Computed {
         expr: expression.expr.clone(),
@@ -187,13 +196,13 @@ pub fn row(columns: &[Column], source: &Value) -> Vec<Value> {
                     computed
                         .fields
                         .iter()
-                        .find(|(field, _)| field == name)
-                        .and_then(|(_, kind)| Some(cell(kind, value_at(source, name)?)))
+                        .find(|field| field.name == name)
+                        .and_then(|field| Some(cell(&field.kind, value_at(source, &field.path)?)))
                         .unwrap_or(Value::Null)
                 };
                 expression::evaluate(&computed.expr, &column.kind, Dialect::Sql, &field)
             }
-            None => value_at(source, &column.name)
+            None => value_at(source, &column.path)
                 .map_or(Value::Null, |value| cell(&column.kind, value)),
         })
         .collect()
@@ -241,7 +250,10 @@ pub fn cell(kind: &FieldType, value: &Value) -> Value {
             Value::String(_) | Value::Null | Value::Object(_) => value.clone(),
             other => other.to_string().into(),
         },
-        FieldType::Boolean | FieldType::Object(_) | FieldType::Completion(_) => value.clone(),
+        FieldType::Boolean
+        | FieldType::Object(_)
+        | FieldType::Completion(_)
+        | FieldType::Alias(_) => value.clone(),
     }
 }
 

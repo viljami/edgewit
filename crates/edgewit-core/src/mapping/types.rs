@@ -6,7 +6,6 @@ use crate::{decimal::Factor, error::IndexError};
 /// OpenSearch 3.10's field types that Edgewit does not support.
 /// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
 pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
-    "alias",
     "binary",
     "constant_keyword",
     "date_range",
@@ -86,6 +85,7 @@ impl FieldType {
             Self::Text(_) => "text",
             Self::Completion(_) => "completion",
             Self::Object(_) => "object",
+            Self::Alias(_) => super::alias::ALIAS,
         }
     }
 }

@@ -36,10 +36,10 @@ pub struct Reading<'a> {
 
 impl<'a> Reading<'a> {
     /// The fields the inner query and the order of the shown objects read, or `None` for every field.
-    fn fields(&self) -> Option<Vec<&'a str>> {
+    fn fields(&self, mappings: &'a Mappings) -> Option<Vec<&'a str>> {
         let mut fields = candidates::reads(&self.query.query)?;
         let sort = self.shown.iter().flat_map(|shown| &shown.sort);
-        fields.extend(sort.map(|spec| spec.field.as_str()));
+        fields.extend(sort.map(|spec| mappings.target(&spec.field)));
         Some(fields)
     }
 }
@@ -115,7 +115,12 @@ pub fn each(
     let weighed = read.scored && candidates::is_weighed(ctx.mappings, &read.query.query);
     let batch = || {
         let kept = read.shown.is_some();
-        Batch::new(ctx, &read.query.path, read.fields(), (!read.scored, kept))
+        Batch::new(
+            ctx,
+            &read.query.path,
+            read.fields(ctx.mappings),
+            (!read.scored, kept),
+        )
     };
     let few = ctx.nesting.scope.is_some() || ctx.searcher.num_docs() <= WEIGHED_DOCS;
     if weighed && few && ctx.peers.is_empty() {

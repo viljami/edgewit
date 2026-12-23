@@ -65,13 +65,17 @@ pub fn metadata(path: &str) -> Option<&'static str> {
     METADATA.into_iter().find(|name| *name == path)
 }
 
-/// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`].
+/// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`]. An alias
+/// is the field it stands for.
 #[must_use]
 pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
     if metadata(path).is_some() {
         return Some(&FieldType::Keyword);
     }
-    lookup_in(&mappings.properties, path)
+    match lookup_in(&mappings.properties, path)? {
+        FieldType::Alias(target) => lookup_in(&mappings.properties, target),
+        field => Some(field),
+    }
 }
 
 /// The field at a dotted `path` under `properties`.
@@ -151,6 +155,7 @@ pub fn with_doc_values<'a>(
     if let Some(name) = metadata(path) {
         return Err(no_fielddata(name, name));
     }
+    let path = mappings.target(path);
     match lookup(mappings, path) {
         Some(FieldType::Text(_)) => Err(fielddata_disabled(path)),
         Some(field @ FieldType::Completion(_)) => Err(no_fielddata(path, field.name())),

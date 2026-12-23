@@ -5,7 +5,7 @@ use std::{borrow::Cow, collections::HashMap};
 use serde_json::{Map, Value};
 
 use super::{
-    super::{query::Query, request::SearchRequest},
+    super::{aliased, query::Query, request::SearchRequest},
     FieldOptions, Highlight,
     terms::{self, Matcher},
 };
@@ -21,6 +21,8 @@ pub struct Marker<'a> {
     highlight: &'a Highlight,
     mappings: &'a Mappings,
     matchers: Vec<Matcher>,
+    /// The field aliases, and the fields they stand for.
+    aliases: Vec<(String, &'a str)>,
 }
 
 /// The markers of a search, one for each target with a hit, made once.
@@ -63,7 +65,8 @@ impl<'a> Marker<'a> {
         Self {
             highlight,
             mappings,
-            matchers: terms::of(query, mappings),
+            matchers: terms::of(&aliased::query(query, mappings), mappings),
+            aliases: mappings.aliases(),
         }
     }
 
@@ -87,11 +90,11 @@ impl<'a> Marker<'a> {
             let Some(field) = fields::lookup(self.mappings, path) else {
                 continue;
             };
-            self.field(path, field, values, &mut out);
+            self.named(path, field, values, &mut out);
             // The fields in a `text` field have its values too.
             if let FieldType::Text(outer) = field {
                 for (name, field) in &outer.fields {
-                    self.field(&format!("{path}.{name}"), field, values, &mut out);
+                    self.named(&format!("{path}.{name}"), field, values, &mut out);
                 }
             }
         }
@@ -128,10 +131,24 @@ impl<'a> Marker<'a> {
             .collect()
     }
 
-    /// Adds the fragments of the field at `path` to `out`, if it has any.
-    fn field(
+    /// Adds the fragments of the field at `path` to `out`, under its own name and those of its aliases.
+    fn named(
         &self,
         path: &str,
+        field: &FieldType,
+        values: &[Cow<'_, str>],
+        out: &mut Map<String, Value>,
+    ) {
+        let aliases = self.aliases.iter().filter(|(_, target)| *target == path);
+        for name in std::iter::once(path).chain(aliases.map(|(alias, _)| alias.as_str())) {
+            self.field((name, path), field, values, out);
+        }
+    }
+
+    /// Adds the fragments of the field at `path` to `out` as `name`, if it has any.
+    fn field(
+        &self,
+        (name, path): (&str, &str),
         field: &FieldType,
         values: &[Cow<'_, str>],
         out: &mut Map<String, Value>,
@@ -140,7 +157,7 @@ impl<'a> Marker<'a> {
             .highlight
             .fields
             .iter()
-            .find(|options| glob_matches(&options.pattern, path));
+            .find(|options| glob_matches(&options.pattern, name));
         let Some(options) = options.filter(|_| self.mappings.is_indexed(path)) else {
             return;
         };
@@ -202,7 +219,7 @@ impl<'a> Marker<'a> {
                 .collect()
         };
         if !fragments.is_empty() {
-            out.insert(path.to_owned(), fragments.into());
+            out.insert(name.to_owned(), fragments.into());
         }
     }
 

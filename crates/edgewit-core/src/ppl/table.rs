@@ -38,14 +38,11 @@ impl Table {
         catalog::flatten(&mappings.properties, "", &mut flat);
         let available: Vec<Column> = flat
             .into_iter()
-            .map(|(name, kind)| column(name, kind))
+            .filter_map(|(name, _)| Column::of_field(name, mappings))
             .collect();
         let columns = rows::hash_order(mappings.properties.keys().cloned().collect())
             .into_iter()
-            .filter_map(|name| {
-                let kind = mappings.properties.get(&name)?.clone();
-                Some(column(name, kind))
-            })
+            .filter_map(|name| Column::of_field(name, mappings))
             .collect();
         let rows = sources
             .iter()
@@ -53,7 +50,7 @@ impl Table {
                 available
                     .iter()
                     .filter_map(|field| {
-                        let value = rows::value_at(source, &field.name)?;
+                        let value = rows::value_at(source, &field.path)?;
                         Some((field.name.clone(), rows::cell(&field.kind, value)))
                     })
                     .collect()

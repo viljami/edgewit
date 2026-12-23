@@ -147,11 +147,11 @@ pub fn restrict(
     let by = if slice.field == ID {
         By::Id(ctx.schema.id)
     } else {
-        match fields::lookup(ctx.mappings, &slice.field) {
+        let field = ctx.mappings.target(&slice.field);
+        match fields::lookup(ctx.mappings, field) {
             None => {
                 return Err(IndexError::illegal_argument(format!(
-                    "field {} not found",
-                    slice.field
+                    "field {field} not found"
                 )));
             }
             Some(
@@ -166,11 +166,10 @@ pub fn restrict(
                 | FieldType::ScaledFloat(_)
                 | FieldType::Date(_)
                 | FieldType::DateNanos(_),
-            ) if ctx.mappings.has_doc_values(&slice.field) => By::Number(slice.field.clone()),
+            ) if ctx.mappings.has_doc_values(field) => By::Number(field.to_owned()),
             Some(_) => {
                 return Err(IndexError::illegal_argument(format!(
-                    "cannot load numeric doc values on {}",
-                    slice.field
+                    "cannot load numeric doc values on {field}"
                 )));
             }
         }

@@ -138,9 +138,13 @@ fn index_caps(meta: &IndexMeta, patterns: &[&str]) -> Vec<(String, Caps)> {
             continue;
         }
         if let Some(field) = fields::lookup(&meta.mappings, &leaf) {
-            out.insert(leaf.clone(), leaf_caps(&meta.mappings, &leaf, field));
+            out.insert(
+                leaf.clone(),
+                leaf_caps(&meta.mappings, meta.mappings.target(&leaf), field),
+            );
         }
-        let mut parent = leaf.as_str();
+        // Those of an alias are its target's, as in OpenSearch.
+        let mut parent = meta.mappings.target(&leaf);
         while let Some(dot) = parent.rfind('.') {
             parent = &parent[..dot];
             if let Some(FieldType::Object(_)) = fields::lookup(&meta.mappings, parent) {

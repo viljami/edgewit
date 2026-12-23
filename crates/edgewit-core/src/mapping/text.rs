@@ -320,6 +320,11 @@ fn multi_fields(
                 "Type [object] cannot be used in multi field [{name}]"
             )));
         }
+        if matches!(field, FieldType::Alias(_)) {
+            return Err(IndexError::mapper_parsing(
+                "Type [alias] cannot be used in multi field",
+            ));
+        }
         properties.insert(name.clone(), field);
     }
     Ok(properties)

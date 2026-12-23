@@ -129,7 +129,7 @@ impl Completion {
         }
         let keep = shape.size().min(shape.per_shard()?);
         let finds = self.finds(field, text)?;
-        let scan = scan::Scan::of(ctx, path, &finds);
+        let scan = scan::Scan::of(ctx, ctx.mappings.target(path), &finds);
         let mut best = Best::new(keep, self.skip_duplicates);
         loop {
             scan.run(&mut best).map_err(io)?;

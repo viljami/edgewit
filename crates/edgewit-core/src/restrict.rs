@@ -95,7 +95,12 @@ pub fn restrict_meta(mut meta: IndexMeta, restrictions: &Restrictions) -> IndexM
     };
     if let Some(rule) = &restriction.fields {
         meta.mappings = rule.mappings(&meta.mappings);
+        meta.mappings.drop_aliases(&|target| !rule.shows(target));
         meta.shown_fields = Some(Arc::clone(rule));
+    }
+    if let Some(masks) = &restriction.masks {
+        // What reads a masked field is refused by its name, which another name must not get around.
+        meta.mappings.drop_aliases(&|target| masks.0.masks(target));
     }
     meta.masked_fields.clone_from(&restriction.masks);
     meta.hidden_documents = restriction.query.is_some();

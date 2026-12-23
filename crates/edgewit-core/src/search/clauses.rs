@@ -12,6 +12,7 @@ use std::{
 };
 
 use super::{
+    aliased,
     boolean::minimum_should_match,
     by_word::{self, by_word},
     compile::{self, Compiled, Context, text},
@@ -36,6 +37,7 @@ use crate::{
 /// Those of [`compile::compile`], then Lucene's `too_many_clauses` for one `bool` or `too_many_nested_clauses` for the
 /// whole query past the limit.
 pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError> {
+    let query = &*aliased::query(query, ctx.mappings);
     let compiled = compile::compile(query, ctx)?;
     check(ctx, query)?;
     Ok(compiled)

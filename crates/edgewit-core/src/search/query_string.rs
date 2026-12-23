@@ -6,6 +6,7 @@
 use serde_json::Value;
 
 use super::{
+    aliased,
     compile::{Context, compile, shard_error},
     full_text::{LongSynonyms, no_null, text},
     fuzzy, limits,
@@ -251,6 +252,7 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
     if let (Some(minimum), Query::Bool(bool_query)) = (&query.minimum_should_match, &mut top) {
         bool_query.minimum_should_match = Some(minimum.clone());
     }
+    aliased::rename(&mut top, ctx.mappings);
     Ok(top)
 }
 
@@ -264,7 +266,9 @@ pub fn outline(mappings: &Mappings, query: &QueryString) -> Option<Query> {
         query,
         runs: &|_| true,
     };
-    expander.group(&clauses, None, 1.0).ok()
+    let mut outline = expander.group(&clauses, None, 1.0).ok()?;
+    aliased::rename(&mut outline, mappings);
+    Some(outline)
 }
 
 #[cfg(test)]

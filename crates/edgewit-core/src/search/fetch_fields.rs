@@ -109,7 +109,8 @@ pub fn render(
     // As OpenSearch fetches them: doc values first, then `fields`, which replaces a field both name.
     for (docvalues, chosen) in [(true, sorted), (false, wanted)] {
         for (path, (field, format)) in chosen {
-            if !docvalues && skipped.contains(&path) {
+            let target = mappings.target(&path);
+            if !docvalues && skipped.iter().any(|skipped| skipped == target) {
                 continue;
             }
             if let FieldType::Completion(_) = field {
@@ -119,7 +120,7 @@ pub fn render(
                 }
                 continue;
             }
-            let Some(found) = values.get(&path) else {
+            let Some(found) = values.get(target) else {
                 continue;
             };
             let mut found = found.clone();

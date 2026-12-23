@@ -42,8 +42,8 @@ Still missing:
 
 | Missing | Note |
 |---|---|
-| `geo_shape`, `flat_object`, `binary`, `alias`, `match_only_text`, `wildcard`, `knn_vector` | |
-| Date `format` names beyond the five built-ins, zone ids and localized offsets in patterns, `locale` | Java patterns are read since 3.35.0 (ADR 0075) |
+| `geo_shape`, `flat_object`, `binary`, `match_only_text`, `wildcard`, `knn_vector` | |
+| Zone ids and localized offsets in date patterns, `locale` | All 83 built-in names are read since vNEXT (ADR 0179), Java patterns since 3.35.0 (ADR 0075) |
 | The filters `condition`, `min_hash`, `delimited_payload`, `hunspell`, `kstem` and the decompounders, word lists from files | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155) |
 | Queries: `terms_set`, `script_score`, `more_like_this`, `geo_shape`, `geo_polygon`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |
 | Aggregations: `significant_terms`, `rare_terms`, `auto_date_histogram`, `variable_width_histogram`, `ip_range`, `geohash_grid`, `geotile_grid`, `geo_distance`, `children`, `sampler`, `diversified_sampler`, `scripted_metric`, `adjacency_matrix` | `composite` with `missing_bucket` leaves documents without a value out |

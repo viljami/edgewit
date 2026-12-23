@@ -14,7 +14,7 @@ use crate::{
     error::IndexError,
     fields::{self, Conflicts},
     java_number,
-    mapping::{DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties},
+    mapping::{DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties, alias},
 };
 
 /// The body of an index request as a JSON object.
@@ -156,6 +156,8 @@ impl Walk<'_> {
             (FieldType::Object(inner), Some(rest)) => self.field(inner, &full, at, rest, value),
             (_, Some(rest)) => Err(not_an_object(&full, rest, field.name())),
             (FieldType::Object(inner), None) => self.object_value(inner, &full, at, head, value),
+            (FieldType::Alias(_), None) if is_empty(value) => Ok(()),
+            (FieldType::Alias(_), None) => Err(alias::not_writable(&full)),
             (leaf, None) => self.leaf(leaf, &full, at, value),
         }
     }
@@ -345,8 +347,15 @@ pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
         }
         FieldType::Ip => value.as_str().and_then(crate::ip::encode).is_some(),
         FieldType::GeoPoint => crate::geo::parse(value, "").is_ok(),
-        FieldType::Object(_) | FieldType::Completion(_) => false,
+        FieldType::Object(_) | FieldType::Completion(_) | FieldType::Alias(_) => false,
     }
+}
+
+/// Whether `value` is an array with nothing in it.
+fn is_empty(value: &Value) -> bool {
+    value
+        .as_array()
+        .is_some_and(|items| items.iter().all(is_empty))
 }
 
 /// A whole number in `min..=max`, or a fraction whose whole part is, given as a JSON number or a string.

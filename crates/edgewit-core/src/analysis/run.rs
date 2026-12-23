@@ -239,7 +239,9 @@ fn analysis(request: &Request, mappings: Option<&Mappings>) -> Result<Analysis, 
             let name = text.analyzer.as_deref().unwrap_or("default");
             Ok(of(name, &text.index_analyzer(), true))
         }
-        Some(FieldType::Keyword) if let Some(normalizer) = mappings.normalizer(field) => {
+        Some(FieldType::Keyword)
+            if let Some(normalizer) = mappings.normalizer(mappings.target(field)) =>
+        {
             Ok(of(normalizer.whole().name(), normalizer.whole(), true))
         }
         Some(FieldType::Keyword) => {
