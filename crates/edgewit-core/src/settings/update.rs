@@ -4,7 +4,8 @@
 use serde_json::Value;
 
 use super::{
-    IndexSettings, PARTITION_SIZE, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis, flat, without_effect,
+    IndexSettings, PARTITION_SIZE, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis, flat,
+    without_effect,
 };
 use crate::{analysis::definitions, error::IndexError, mapping::Mappings};
 
@@ -18,6 +19,14 @@ pub struct Update {
 }
 
 impl Update {
+    /// The change of the setting `key` to `value`.
+    pub(super) fn one(key: String, value: &str) -> Self {
+        Self {
+            settings: vec![(key, Some(value.to_owned()))],
+            analysis: Vec::new(),
+        }
+    }
+
     /// The settings this update sets, by their `index.` key; `None` to reset one.
     #[must_use]
     pub fn entries(&self) -> &[(String, Option<String>)] {

@@ -405,19 +405,6 @@ impl IndexError {
         )
     }
 
-    /// OpenSearch's `cluster_block_exception` (429) for a write to `index` while it has the flood stage block
-    /// `index.blocks.read_only_allow_delete` (ADR 0056).
-    #[must_use]
-    pub fn flood_stage_blocked(index: &str) -> Self {
-        Self::of_kind(
-            ErrorKind::ClusterBlockException,
-            format!(
-                "index [{index}] blocked by: [TOO_MANY_REQUESTS/12/disk usage exceeded flood-stage watermark, index has \
-                 read-only-allow-delete block];"
-            ),
-        )
-    }
-
     /// OpenSearch's `cluster_block_exception` (403) for a write to the follower index `index` (ADR 0087).
     #[must_use]
     pub fn replication_blocked(index: &str) -> Self {

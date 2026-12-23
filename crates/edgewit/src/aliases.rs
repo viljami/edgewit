@@ -3,6 +3,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/update-alias/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-alias/>
 
+use edgewit_core::settings::{Level, blocks};
 use std::sync::Arc;
 
 use axum::{
@@ -322,14 +323,16 @@ async fn find(
     params::check(uri, query, &[params::EXPAND_WILDCARDS])?;
     let index = index.map(|expr| crate::wildcards::hidden_by_default(query, expr));
     let metas: Vec<IndexMeta> = blocking(move || {
-        Ok(match index {
+        let metas = match index {
             Some(expr) => catalog
                 .resolve_without_streams(&expr)?
                 .iter()
                 .filter_map(|name| catalog.get(name))
                 .collect(),
             None => catalog.list(),
-        })
+        };
+        blocks::check(&metas, Level::MetadataRead)?;
+        Ok(metas)
     })
     .await?;
     let Some(names) = names else {

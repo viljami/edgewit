@@ -1,6 +1,7 @@
 //! `POST /{index}/_update/{id}` (spec §5): partial updates with `doc`, `upsert`, `doc_as_upsert` and `detect_noop`.
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/update-document/>
 
+use edgewit_core::settings::Level;
 use std::sync::Arc;
 
 use axum::{
@@ -88,7 +89,7 @@ pub async fn update(
         auto_create.ensure_for_update(&engine, &index)?;
         let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         check_write(&meta, &index, Op::Change)?;
-        meta.settings.writable(&meta.name)?;
+        meta.settings.allow(&meta.name, Level::Write)?;
         meta.settings.followed(&meta.name)?;
         let mut mapped = false;
         for document in request.doc.iter().chain(&request.upsert) {

@@ -12,6 +12,7 @@ use super::Engine;
 use crate::{
     catalog::IndexMeta,
     error::{ErrorKind, IndexError},
+    settings::Level,
     shard::{Shard, WAL_DIR},
 };
 
@@ -51,8 +52,9 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// Those of [`Engine::open_indices`]. A copy that fails is in [`Ran::failed`].
+    /// Those of [`Engine::open_indices`], and `cluster_block_exception` for a block on metadata. A copy that fails is in [`Ran::failed`].
     pub fn force_merge(&self, expr: &str, max_segments: usize) -> Result<Ran, IndexError> {
+        self.catalog.resolve_for(expr, Level::MetadataWrite)?;
         self.on_copies(expr, |shard| shard.force_merge(max_segments).map(|_| ()))
     }
 

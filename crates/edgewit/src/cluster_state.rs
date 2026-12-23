@@ -157,6 +157,31 @@ fn index_metadata(meta: &IndexMeta) -> Value {
     })
 }
 
+/// The blocks of `metas`, by index and block id; an empty object without one.
+fn blocks(metas: &[IndexMeta]) -> Value {
+    let blocked: Map<String, Value> = metas
+        .iter()
+        .map(|meta| {
+            let mut blocks: Map<String, Value> = meta.settings.block_states().collect();
+            if meta.closed {
+                let closed = json!({
+                    "description": "index closed",
+                    "retryable": false,
+                    "levels": ["read", "write"],
+                });
+                blocks.insert("4".to_owned(), closed);
+            }
+            (meta.name.clone(), blocks)
+        })
+        .filter(|(_, blocks)| !blocks.is_empty())
+        .map(|(name, blocks)| (name, blocks.into()))
+        .collect();
+    if blocked.is_empty() {
+        return json!({});
+    }
+    json!({ "indices": blocked })
+}
+
 /// The cluster state as `metrics` select it (every part for `_all` or none), with the metadata and routing of the
 /// indices `expr` names.
 pub(crate) fn state(
@@ -202,23 +227,7 @@ pub(crate) fn state(
         out["cluster_manager_node"] = json!(manager);
     }
     if wants("blocks") {
-        let closed: Map<String, Value> = metas
-            .iter()
-            .filter(|meta| meta.closed)
-            .map(|meta| {
-                let block = json!({ "4": {
-                    "description": "index closed",
-                    "retryable": false,
-                    "levels": ["read", "write"],
-                }});
-                (meta.name.clone(), block)
-            })
-            .collect();
-        out["blocks"] = if closed.is_empty() {
-            json!({})
-        } else {
-            json!({ "indices": closed })
-        };
+        out["blocks"] = blocks(&metas);
     }
     if wants("nodes") {
         out["nodes"] = nodes(node, applied.as_deref());

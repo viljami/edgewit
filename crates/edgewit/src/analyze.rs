@@ -2,6 +2,7 @@
 //! (ADR 0044).
 //! <https://docs.opensearch.org/3.10/api-reference/analyze-apis/>
 
+use edgewit_core::settings::Level;
 use std::sync::Arc;
 
 use axum::{
@@ -100,6 +101,7 @@ async fn answer(
         let meta = match (catalog, index) {
             (Some(catalog), Some(index)) => {
                 let name = catalog.single_index(&index)?;
+                catalog.check_blocks(std::slice::from_ref(&name), Level::Read)?;
                 catalog.get(&name)
             }
             _ => None,

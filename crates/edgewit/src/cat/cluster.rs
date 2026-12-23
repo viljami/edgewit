@@ -3,6 +3,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/cat/cat-nodes/>
 //! <https://docs.opensearch.org/3.10/api-reference/cat/cat-shards/>
 
+use edgewit_core::settings::Level;
 use std::sync::Arc;
 
 use axum::{
@@ -249,6 +250,7 @@ async fn shards(
         };
         blocking(move || {
             let mut copies = Vec::new();
+            engine.catalog().resolve_for(&expr, Level::MetadataRead)?;
             for (meta, shard) in engine.targets(&expr)? {
                 let stats = Figures::of(&shard);
                 for _ in 0..meta.settings.number_of_replicas {
@@ -300,7 +302,7 @@ async fn cluster_copies(
 ) -> Result<Vec<ShardCopy>, Response> {
     let catalog = engine.catalog();
     let metas: Vec<IndexMeta> = catalog
-        .resolve(expr)
+        .resolve_for(expr, Level::MetadataRead)
         .map_err(|err| crate::error::OpenSearchError::from(err).into_response())?
         .iter()
         .filter_map(|name| catalog.get(name))

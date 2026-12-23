@@ -2,6 +2,7 @@
 //! its own shards: the size of an index, a rollup's source aggregations and its documents, and publishing the
 //! metadata a job changed.
 
+use crate::settings::blocks;
 use std::{fmt::Debug, sync::Arc};
 
 use serde_json::{Map, Value};
@@ -144,6 +145,7 @@ impl Engine {
     /// `illegal_argument_exception` for a partitioned index, or an alias with a routing, while such a node is in the cluster.
     pub(super) fn placed(&self, meta: &IndexMeta) -> Result<IndexMeta, IndexError> {
         self.check_routed(meta.aliases.values())?;
+        self.check_blocking(meta.settings.blocks.any())?;
         let mut meta = meta.clone();
         if self.all_place() {
             return Ok(meta);
@@ -173,6 +175,20 @@ impl Engine {
     ) -> Result<(), IndexError> {
         if aliases.into_iter().any(Alias::is_routed) && !self.all_place() {
             return Err(too_old("the routing of an alias"));
+        }
+        Ok(())
+    }
+
+    /// Checks that every node of the cluster knows the index blocks, when a request turns one `on`: an older node
+    /// would go on writing or reading.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` while such a node is in the cluster.
+    pub fn check_blocking(&self, on: bool) -> Result<(), IndexError> {
+        let older = |peers: Arc<dyn Peers>| !peers.all_have(blocks::SINCE);
+        if on && self.peers().is_some_and(older) {
+            return Err(too_old("[index.blocks.*]"));
         }
         Ok(())
     }

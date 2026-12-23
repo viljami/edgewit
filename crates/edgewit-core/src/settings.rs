@@ -52,7 +52,7 @@ pub struct IndexSettings {
     #[serde(default = "one")]
     pub number_of_shards: u32,
     /// The routing shards that place documents ([`Placement`]), when not OpenSearch's default. Indices created before
-    /// 7.7.0 with an `index.number_of_routing_shards` have none: their documents are where the default puts them.
+    /// 7.8.0 with an `index.number_of_routing_shards` have none: their documents are where the default puts them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub routing_shards: Option<u32>,
     /// `index.routing_partition_size`, when given ([`Placement`]).
@@ -94,6 +94,9 @@ pub struct IndexSettings {
     /// `index.blocks.read_only_allow_delete`: writes are refused, deletes allowed (ADR 0056).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub read_only_allow_delete: bool,
+    /// The other `index.blocks.*` (ADR 0150).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub blocks: Blocks,
     /// `index.routing.allocation.{require,include,exclude}.<attribute>`, by the part after `index.routing.allocation.`
     /// (ADR 0057).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -136,6 +139,7 @@ impl Default for IndexSettings {
             final_pipeline: None,
             delayed_timeout: None,
             read_only_allow_delete: false,
+            blocks: Blocks::default(),
             routing_allocation: std::collections::BTreeMap::new(),
             shards_per_node: None,
             follower_of: None,
@@ -187,18 +191,6 @@ impl IndexSettings {
     }
 
     /// How long a cluster waits for a node that left before it gives the node's replicas to other nodes:
-    /// Refuses a write of documents to index `name` while it has the flood stage block (ADR 0056); deletes go on.
-    ///
-    /// # Errors
-    ///
-    /// OpenSearch's `cluster_block_exception` (429).
-    pub fn writable(&self, name: &str) -> Result<(), IndexError> {
-        if self.read_only_allow_delete {
-            return Err(IndexError::flood_stage_blocked(name));
-        }
-        Ok(())
-    }
-
     /// `delayed_timeout`, one minute when unset (ADR 0051).
     #[must_use]
     pub fn delayed_timeout(&self) -> Duration {
@@ -303,7 +295,7 @@ impl IndexSettings {
                 }
                 None => _ = self.without_effect.remove(key),
             },
-            (key, value) if self.limits.set(key, value)? => {}
+            (key, value) if self.limits.set(key, value)? || self.blocks.set(key, value)? => {}
             // [`analysis`] has these as they were given.
             (key, _) if key.starts_with(definitions::PREFIX) => {}
             _ => return Err(unknown(key)),
@@ -441,6 +433,12 @@ fn boolean(value: &str) -> Result<bool, IndexError> {
     }
 }
 
+/// Whether `blocks` need not be stored.
+fn is_default(blocks: &Blocks) -> bool {
+    *blocks == Blocks::default()
+}
+
+pub mod blocks;
 pub mod defaults;
 mod follower;
 mod limits;
@@ -450,6 +448,7 @@ mod time;
 mod update;
 mod without_effect;
 
+pub use blocks::{Blocks, Level};
 pub use limits::Limits;
 pub use replicas::REPLICATION_TYPE;
 use replicas::auto_expand_bounds;

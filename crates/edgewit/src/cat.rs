@@ -13,6 +13,7 @@ pub mod segment_replication;
 pub mod segments;
 pub mod templates;
 
+use edgewit_core::settings::Level;
 use std::sync::Arc;
 
 use axum::{
@@ -228,7 +229,7 @@ async fn cluster_rows(
 ) -> Result<Vec<Row>, Response> {
     let catalog = engine.catalog();
     let metas: Vec<IndexMeta> = catalog
-        .resolve(expr)
+        .resolve_for(expr, Level::MetadataRead)
         .map_err(|err| OpenSearchError::from(err).into_response())?
         .iter()
         .filter_map(|name| catalog.get(name))
@@ -283,7 +284,7 @@ async fn cluster_rows(
 /// catalog alone answers and every count is zero. A closed index has no counts.
 fn rows(engine: &Engine, expr: &str) -> Result<Vec<Row>, edgewit_core::error::IndexError> {
     let catalog = engine.catalog();
-    let names = catalog.resolve(expr)?;
+    let names = catalog.resolve_for(expr, Level::MetadataRead)?;
     let metas: Vec<_> = names.iter().filter_map(|name| catalog.get(name)).collect();
     let recovered = engine.is_recovered();
     if recovered {

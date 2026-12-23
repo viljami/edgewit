@@ -2,6 +2,7 @@
 //! a new index takes its place, created and switched in one catalog commit (ADR 0015, ADR 0130).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/rollover/>
 
+use crate::settings::Level;
 use serde_json::{Map, Value};
 
 use crate::{
@@ -239,6 +240,7 @@ pub fn run(
             "rollover target [{target}] does not exist"
         )));
     }
+    catalog.resolve_for(target, Level::MetadataWrite)?;
     let old_index = catalog.write_index(target)?;
     let new_index = match (new_index, &stream) {
         (Some(name), _) => name.to_owned(),

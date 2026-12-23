@@ -223,7 +223,7 @@ pub fn targets_to_show(
     reader: &Reader,
     expression: &str,
 ) -> Result<(Vec<Target>, Filters), IndexError> {
-    let (targets, filters) = engine.search_targets(expression)?;
+    let (targets, filters) = engine.shown_targets(expression)?;
     let mut restrictions = reader.restrictions(targets.iter().map(|(meta, _)| meta))?;
     refuse_rollups(targets.iter().map(|(meta, _)| meta), &restrictions)?;
     for restriction in restrictions.values_mut() {

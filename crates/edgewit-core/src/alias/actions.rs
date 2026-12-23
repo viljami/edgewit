@@ -7,9 +7,10 @@ use serde_json::Value;
 
 use super::{Alias, validate_name};
 use crate::{
-    catalog::{IndexMeta, Indices, Reach, glob_matches, resolve_in},
+    catalog::{IndexMeta, Indices, Reach, check_blocks, glob_matches, resolve_in},
     data_stream,
     error::{ErrorKind, IndexError},
+    settings::Level,
 };
 
 /// One action of `POST /_aliases`.
@@ -146,7 +147,7 @@ fn strings(key: &str, value: &Value) -> Result<Vec<String>, IndexError> {
 ///
 /// `index_not_found_exception` for an action's missing index; `aliases_not_found_exception` when a remove with
 /// `must_exist: true` finds nothing, or when no action changed anything and a remove found nothing; the errors of
-/// `check_deletable` and of [`super::check`].
+/// `check_deletable`, [`check_blocks`] and [`super::check`].
 pub fn apply(
     indices: &mut Indices,
     actions: &[Action],
@@ -162,7 +163,9 @@ pub fn apply(
                 aliases,
                 alias,
             } => {
-                for index in resolve_list(indices, targets)? {
+                let names = resolve_list(indices, targets)?;
+                check_blocks(indices, &names, Level::MetadataWrite)?;
+                for index in names {
                     if let Some(meta) = indices.get_mut(&index) {
                         for name in aliases {
                             meta.aliases.insert(name.clone(), alias.clone());
@@ -177,6 +180,7 @@ pub fn apply(
                 must_exist,
             } => {
                 let names = resolve_list(indices, targets)?;
+                check_blocks(indices, &names, Level::MetadataWrite)?;
                 let removed = remove(indices, &names, aliases);
                 if !removed && *must_exist == Some(true) {
                     return Err(IndexError::aliases_not_found(&aliases.join(",")));
@@ -188,6 +192,7 @@ pub fn apply(
             }
             Action::RemoveIndex { indices: targets } => {
                 let names = resolve_list(indices, targets)?;
+                check_blocks(indices, &names, Level::MetadataWrite)?;
                 check_deletable(&names)?;
                 deleted.extend(names.iter().filter_map(|name| indices.remove(name)));
                 changed = true;

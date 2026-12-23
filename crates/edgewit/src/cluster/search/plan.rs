@@ -1,6 +1,7 @@
 //! Which node searches each shard: the copy a search reads it from, and the next copy when that one is not there
 //! (ADR 0137).
 
+use edgewit_core::settings::Level;
 use std::{
     collections::{BTreeMap, BTreeSet},
     future::Future,
@@ -121,7 +122,7 @@ pub(crate) fn plan(
     if !engine.is_recovered() {
         return Err(IndexError::recovering());
     }
-    let mut names = engine.catalog().resolve(index)?;
+    let mut names = engine.catalog().resolve_for(index, Level::Read)?;
     names.sort();
     let state = cluster.state();
     let routes = only.routes(engine, index);

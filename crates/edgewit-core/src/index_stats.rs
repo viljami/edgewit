@@ -3,6 +3,7 @@
 //! OpenSearch's count since its node started.
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/stats/>
 
+use crate::settings::Level;
 use serde_json::{Map, Value, json};
 
 use crate::{engine::Engine, error::IndexError, search::Target, shard::counters::Snapshot};
@@ -173,7 +174,8 @@ fn add(sum: &mut Value, more: &Value) {
 ///
 /// 404 `index_not_found_exception` for a missing concrete index; `i_o_exception`.
 pub fn stats(engine: &Engine, expr: &str, metrics: &[&str]) -> Result<Value, IndexError> {
-    let (targets, _) = engine.search_targets(expr)?;
+    engine.catalog().resolve_for(expr, Level::MetadataRead)?;
+    let targets = engine.targets(expr)?;
     let mut all = Value::Object(Map::new());
     let mut indices = Map::new();
     let mut shards = 0;
@@ -203,7 +205,7 @@ pub fn stats(engine: &Engine, expr: &str, metrics: &[&str]) -> Result<Value, Ind
 /// `i_o_exception` when an index cannot be read.
 pub fn node_totals(engine: &Engine, metrics: &[&str]) -> Result<Value, IndexError> {
     let every = crate::catalog::with_hidden("_all");
-    let (targets, _) = engine.search_targets(&every)?;
+    let targets = engine.targets(&every)?;
     let mut all = Value::Object(section(&Figures::default(), metrics));
     for target in &targets {
         add(&mut all, &Value::Object(of_shard(target, metrics)));

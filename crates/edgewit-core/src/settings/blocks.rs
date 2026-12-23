@@ -1,0 +1,264 @@
+//! The index blocks `index.blocks.*` (ADR 0150): what an index refuses while one is on.
+//! <https://docs.opensearch.org/3.10/api-reference/index-apis/blocks/>
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use super::{IndexSettings, READ_ONLY_ALLOW_DELETE, Update, boolean};
+use crate::{
+    catalog::IndexMeta,
+    error::{ErrorKind, IndexError},
+};
+
+/// The first version whose nodes know the blocks other than `read_only_allow_delete`.
+pub const SINCE: (u64, u64) = (7, 8);
+
+const PREFIX: &str = "index.blocks.";
+
+/// The blocks a client sets, as given; `None` for the default, off.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Blocks {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    metadata: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read_only: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    write: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    read: Option<bool>,
+}
+
+/// What a request does to an index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Level {
+    /// It writes documents.
+    Write,
+    /// It deletes documents: the flood stage block lets it through (ADR 0056).
+    Delete,
+    /// It reads documents.
+    Read,
+    /// It shows settings, mappings, aliases or statistics.
+    MetadataRead,
+    /// It changes settings, mappings, aliases or segments, or deletes the index.
+    MetadataWrite,
+}
+
+/// One kind of block.
+struct Kind {
+    /// The setting's name after `index.blocks.`.
+    name: &'static str,
+    id: u16,
+    description: &'static str,
+    /// What `GET /_cluster/state/blocks` says it blocks.
+    levels: &'static [&'static str],
+    /// What it refuses.
+    refuses: &'static [Level],
+}
+
+/// Every kind, in the order OpenSearch's messages name them.
+const KINDS: [Kind; 5] = [
+    Kind {
+        name: "read_only_allow_delete",
+        id: 12,
+        description: "disk usage exceeded flood-stage watermark, index has read-only-allow-delete block",
+        levels: &["metadata_write", "write"],
+        refuses: &[Level::Write],
+    },
+    Kind {
+        name: "metadata",
+        id: 9,
+        description: "index metadata (api)",
+        levels: &["metadata_read", "metadata_write"],
+        refuses: &[Level::MetadataRead, Level::MetadataWrite],
+    },
+    Kind {
+        name: "read_only",
+        id: 5,
+        description: "index read-only (api)",
+        levels: &["metadata_write", "write"],
+        refuses: &[Level::Write, Level::Delete, Level::MetadataWrite],
+    },
+    Kind {
+        name: "write",
+        id: 8,
+        description: "index write (api)",
+        levels: &["write"],
+        refuses: &[Level::Write, Level::Delete],
+    },
+    Kind {
+        name: "read",
+        id: 7,
+        description: "index read (api)",
+        levels: &["read"],
+        refuses: &[Level::Read],
+    },
+];
+
+/// Whether `change`, by its `index.` key, is one that a block on metadata lets through when it comes alone: it can
+/// lift the block.
+fn lifts(key: &str) -> bool {
+    key.strip_prefix(PREFIX).is_some_and(|name| {
+        KINDS.iter().any(|kind| {
+            kind.name == name && (kind.id == 12 || kind.refuses.contains(&Level::MetadataWrite))
+        })
+    })
+}
+
+impl Update {
+    /// The level this change needs: none when it only sets or lifts one block on metadata, as in OpenSearch.
+    #[must_use]
+    pub fn level(&self) -> Option<Level> {
+        match self.entries() {
+            [(key, _)] if lifts(key) => None,
+            _ => Some(Level::MetadataWrite),
+        }
+    }
+
+    /// Whether it turns on a block that nodes from before [`SINCE`] do not know.
+    #[must_use]
+    pub fn blocks(&self) -> bool {
+        self.entries().iter().any(|(key, value)| {
+            key.starts_with(PREFIX)
+                && key != READ_ONLY_ALLOW_DELETE
+                && value.as_deref() == Some("true")
+        })
+    }
+
+    /// The change `PUT /{index}/_block/{name}` makes.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `illegal_argument_exception` for an unknown block, and `action_request_validation_exception` for
+    /// the one that only the disk monitor sets.
+    pub fn block(name: &str) -> Result<Self, IndexError> {
+        let key = format!("{PREFIX}{name}");
+        if key == READ_ONLY_ALLOW_DELETE {
+            return Err(IndexError::validation(
+                "read_only_allow_delete block is for internal use only",
+            ));
+        }
+        if KINDS.iter().all(|kind| kind.name != name) {
+            return Err(IndexError::illegal_argument(format!(
+                "No block found with name {name}"
+            )));
+        }
+        Ok(Self::one(key, "true"))
+    }
+}
+
+impl Blocks {
+    fn get(&self, name: &str) -> Option<bool> {
+        match name {
+            "metadata" => self.metadata,
+            "read_only" => self.read_only,
+            "write" => self.write,
+            "read" => self.read,
+            _ => None,
+        }
+    }
+
+    /// Whether one is on.
+    #[must_use]
+    pub fn any(&self) -> bool {
+        KINDS.iter().any(|kind| self.get(kind.name) == Some(true))
+    }
+
+    /// Sets the setting `key`; `false` when it is not one of these.
+    pub(super) fn set(&mut self, key: &str, value: Option<&str>) -> Result<bool, IndexError> {
+        let block = match key.strip_prefix(PREFIX) {
+            Some("metadata") => &mut self.metadata,
+            Some("read_only") => &mut self.read_only,
+            Some("write") => &mut self.write,
+            Some("read") => &mut self.read,
+            _ => return Ok(false),
+        };
+        *block = value.map(boolean).transpose()?;
+        Ok(true)
+    }
+}
+
+impl IndexSettings {
+    fn has(&self, kind: &Kind) -> bool {
+        self.blocks.get(kind.name) == Some(true) || (kind.id == 12 && self.read_only_allow_delete)
+    }
+
+    /// Refuses what `level` says a request does to index `name` while a block is on that refuses it.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `cluster_block_exception`: 403, or 429 for the flood stage block alone (ADR 0056).
+    pub fn allow(&self, name: &str, level: Level) -> Result<(), IndexError> {
+        match self.refusal(name, level) {
+            Some(reason) => Err(IndexError::of(ErrorKind::ClusterBlockException, reason)),
+            None => Ok(()),
+        }
+    }
+
+    fn refusal(&self, name: &str, level: Level) -> Option<String> {
+        let blocks: Vec<String> = KINDS
+            .iter()
+            .filter(|kind| kind.refuses.contains(&level) && self.has(kind))
+            .map(|kind| {
+                let status = if kind.id == 12 {
+                    "TOO_MANY_REQUESTS"
+                } else {
+                    "FORBIDDEN"
+                };
+                format!("{status}/{}/{}", kind.id, kind.description)
+            })
+            .collect();
+        (!blocks.is_empty()).then(|| format!("index [{name}] blocked by: [{}];", blocks.join(", ")))
+    }
+
+    /// The blocks as `GET /{index}/_settings` shows them under `blocks`, those given only.
+    pub(crate) fn render_blocks(&self) -> Option<Value> {
+        let shown: serde_json::Map<String, Value> = KINDS
+            .iter()
+            .filter_map(|kind| {
+                let given = match kind.id {
+                    12 => self.read_only_allow_delete.then_some(true),
+                    _ => self.blocks.get(kind.name),
+                }?;
+                Some((kind.name.to_owned(), given.to_string().into()))
+            })
+            .collect();
+        (!shown.is_empty()).then(|| shown.into())
+    }
+
+    /// The blocks that are on as `GET /_cluster/state/blocks` shows them, by their ids.
+    pub fn block_states(&self) -> impl Iterator<Item = (String, Value)> {
+        KINDS.iter().filter(|kind| self.has(kind)).map(|kind| {
+            let state = serde_json::json!({
+                "description": kind.description,
+                "retryable": false,
+                "levels": kind.levels,
+            });
+            (kind.id.to_string(), state)
+        })
+    }
+}
+
+/// [`IndexSettings::allow`] for a request on all of `indices`: the error names each blocked one.
+///
+/// # Errors
+///
+/// Those of [`IndexSettings::allow`].
+pub fn check<'a>(
+    indices: impl IntoIterator<Item = &'a IndexMeta>,
+    level: Level,
+) -> Result<(), IndexError> {
+    let reasons: Vec<String> = indices
+        .into_iter()
+        .filter_map(|meta| meta.settings.refusal(&meta.name, level))
+        .collect();
+    if reasons.is_empty() {
+        return Ok(());
+    }
+    Err(IndexError::of(
+        ErrorKind::ClusterBlockException,
+        reasons.concat(),
+    ))
+}
+
+#[cfg(test)]
+mod tests;

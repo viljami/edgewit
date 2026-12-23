@@ -11,8 +11,10 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
-    catalog::{Catalog, glob_matches},
-    settings::{Update, defaults::missing_from},
+    catalog::{Catalog, IndexMeta, glob_matches},
+    engine::Engine,
+    error::IndexError,
+    settings::{IndexSettings, Level, Update, defaults::missing_from},
 };
 use serde_json::{Map, json};
 
@@ -86,7 +88,7 @@ async fn settings(
     let flat = params::boolean(query, "flat_settings")?.unwrap_or(false);
     let with_defaults = params::boolean(query, "include_defaults")?.unwrap_or(false);
     let indices = blocking(move || {
-        let names = catalog.resolve(&index)?;
+        let names = catalog.resolve_for(&index, Level::MetadataRead)?;
         Ok(names
             .iter()
             .filter_map(|name| catalog.get(name))
@@ -136,7 +138,7 @@ async fn settings(
     )
 )]
 pub async fn put(
-    State(catalog): State<Arc<Catalog>>,
+    State(engine): State<Arc<Engine>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -146,14 +148,29 @@ pub async fn put(
     params::check(&uri, &query, &[params::EXPAND_WILDCARDS])?;
     let pretty = render::is_pretty(&query)?;
     let update = Update::from_body(&body).map_err(OpenSearchError::from)?;
-    blocking(move || {
-        crate::security::audit::compliance::index_settings_changed(
-            &index,
-            &catalog,
-            update.entries(),
-        );
-        catalog.update_resolved(&index, |meta| meta.update_settings(&update))
-    })
-    .await?;
+    blocking(move || change(&engine, &index, &update, |_, _| ())).await?;
     Ok(render::json(&json!({ "acknowledged": true }), pretty))
+}
+
+/// Applies `update` to every index `expr` resolves to, or to none, and shows each index before the change and its new
+/// settings to `see`.
+///
+/// # Errors
+///
+/// Those of [`Catalog::update_resolved`] and [`Engine::check_blocking`].
+pub(crate) fn change(
+    engine: &Engine,
+    expr: &str,
+    update: &Update,
+    see: impl Fn(&IndexMeta, &IndexSettings),
+) -> Result<Vec<String>, IndexError> {
+    let catalog = engine.catalog();
+    engine.check_blocking(update.blocks())?;
+    crate::security::audit::compliance::index_settings_changed(expr, catalog, update.entries());
+    catalog.update_resolved(expr, update.level(), |meta| {
+        let before = meta.clone();
+        meta.update_settings(update)?;
+        see(&before, &meta.settings);
+        Ok(())
+    })
 }

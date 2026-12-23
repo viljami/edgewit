@@ -3,6 +3,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/get-documents/>
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/delete-document/>
 
+use edgewit_core::settings::Level;
 use std::sync::Arc;
 
 use axum::{
@@ -284,6 +285,7 @@ pub async fn delete(
         let (meta, shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         meta.settings.followed(&meta.name)?;
         check_write(&meta, &index, Op::Change)?;
+        meta.settings.allow(&meta.name, Level::Delete)?;
         active.wait(&meta, &shard)?;
         let delete = condition.guard(
             &meta,
@@ -370,7 +372,7 @@ async fn index_document(
         ingest.auto_create.ensure(&engine, &index)?;
         let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         check_write(&meta, &index, mode.op(&condition))?;
-        meta.settings.writable(&meta.name)?;
+        meta.settings.allow(&meta.name, Level::Write)?;
         meta.settings.followed(&meta.name)?;
         let fields = document::parse(source.as_bytes())?;
         if engine.map_dynamic(&meta, &id, &fields)?.is_some() {

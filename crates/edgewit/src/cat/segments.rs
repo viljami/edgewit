@@ -3,6 +3,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/cat/cat-segments/>
 //! <https://docs.opensearch.org/3.10/api-reference/cat/cat-recovery/>
 
+use edgewit_core::settings::Level;
 use std::sync::Arc;
 
 use axum::{
@@ -71,7 +72,7 @@ fn shards(
     let catalog = engine.catalog();
     let mut shards = Vec::new();
     for meta in catalog
-        .resolve(expr)?
+        .resolve_for(expr, Level::MetadataRead)?
         .iter()
         .filter_map(|name| catalog.get(name))
     {
