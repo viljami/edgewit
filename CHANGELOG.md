@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.3.0](https://github.com/viljami/edgewit/compare/v7.2.3...v7.3.0) - 2026-12-23
+
+### Added
+
+- time_zone in range and query_string
+
 ## [7.2.3](https://github.com/viljami/edgewit/compare/v7.2.2...v7.2.3) - 2026-12-23
 
 ### Fixed

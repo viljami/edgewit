@@ -53,7 +53,7 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
 ## Queries
 
 - **Structured:** `match_all`, `term` (with `case_insensitive`, 7.0.0), `terms`, `range` (both on the words of a `text` field too, 7.0.0; `gt`, `gte`, `lt`, `lte`, date math such as `now-7d`,
-  `format`, and `time_zone` since vNEXT), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). CIDR blocks in `term` on `ip` fields.
+  `format`, and `time_zone` since 7.3.0), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). CIDR blocks in `term` on `ip` fields.
 - **Compound:** `constant_score`, and [`nested`](../../guides/mappings/#lists-of-objects) with `score_mode` and `inner_hits`.
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
 - **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (3.55.0), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
@@ -64,7 +64,7 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
   `(groups)`, `AND`/`OR`/`NOT`, `+`/`-`, `[1 TO 5]`, `>=10`, `_exists_:field`, `fox*`, `/fo[xy]+/`, `quikc~`, `^boosts`.
   Free text over every field is lenient, as in OpenSearch: a word a number or date field cannot hold matches nothing
   there instead of failing the search (3.46.0). Neighbouring words are one text for each field: `city:(new york)` finds
-  the `keyword` value `new york` (5.2.0). `type` is `best_fields`, `most_fields` or `phrase` (7.0.0). `time_zone` moves its dates (vNEXT).
+  the `keyword` value `new york` (5.2.0). `type` is `best_fields`, `most_fields` or `phrase` (7.0.0). `time_zone` moves its dates (7.3.0).
 - **Simple query string:** `simple_query_string` with `+`, `|`, `-`, `"phrases"~2`, `fox*`, `quikc~1`, `(groups)` and `flags`,
   joined as OpenSearch joins them: `a | b + c` is `(a | b) + c` (7.0.0).
 - **Paging and sorting:** `from`/`size`, `sort` by field, `_doc` or `_score`, `search_after`, `_source` filtering,
