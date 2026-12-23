@@ -50,7 +50,11 @@ pub(super) fn set(
 fn has(field: &FieldType) -> bool {
     !matches!(
         field,
-        FieldType::Keyword | FieldType::Text(_) | FieldType::Boolean | FieldType::Object(_)
+        FieldType::Keyword
+            | FieldType::Text(_)
+            | FieldType::Completion(_)
+            | FieldType::Boolean
+            | FieldType::Object(_)
     )
 }
 

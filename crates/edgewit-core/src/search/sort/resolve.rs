@@ -131,7 +131,10 @@ fn kind_of(field: &FieldType) -> Option<SortKind> {
         }
         FieldType::Double => SortKind::Double,
         FieldType::Float => SortKind::Float,
-        FieldType::GeoPoint | FieldType::Text(_) | FieldType::Object(_) => return None,
+        FieldType::GeoPoint
+        | FieldType::Text(_)
+        | FieldType::Object(_)
+        | FieldType::Completion(_) => return None,
     })
 }
 

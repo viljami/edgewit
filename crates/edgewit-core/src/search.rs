@@ -162,9 +162,8 @@ fn suggested(
     let Some(suggest) = &request.suggest else {
         return Ok(None);
     };
-    let shards = targets
-        .iter()
-        .map(|target| suggest::on_shard(suggest, target))
+    let shards = (0..targets.len())
+        .map(|target| suggest::on_shard(suggest, (targets, target), request))
         .collect::<Result<_, _>>()?;
     suggest::reduce(suggest, shards)
 }

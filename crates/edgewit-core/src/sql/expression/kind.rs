@@ -195,6 +195,7 @@ fn core_name(kind: &FieldType) -> &'static str {
         FieldType::Ip => "IP",
         FieldType::GeoPoint => "GEO_POINT",
         FieldType::Object(_) => "STRUCT",
+        FieldType::Completion(_) => "UNKNOWN",
     }
 }
 

@@ -99,6 +99,22 @@ impl Matcher {
         Ok(Self { test, prefix })
     }
 
+    /// The terms that start with `prefix`.
+    #[must_use]
+    pub fn starting(prefix: &str) -> Self {
+        Self {
+            test: Test::Glob {
+                pieces: prefix
+                    .chars()
+                    .map(Piece::Char)
+                    .chain([Piece::Any])
+                    .collect(),
+                case_insensitive: false,
+            },
+            prefix: prefix.to_owned(),
+        }
+    }
+
     /// The terms between two texts, compared by bytes as OpenSearch compares terms.
     #[must_use]
     pub fn between(lower: Bound<String>, upper: Bound<String>) -> Self {

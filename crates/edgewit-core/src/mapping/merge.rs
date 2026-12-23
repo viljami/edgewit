@@ -58,6 +58,7 @@ fn bind_properties(properties: &mut Properties, analyzers: &Analyzers) -> Result
                 text.bind(analyzers)?;
                 bind_properties(&mut text.fields, analyzers)?;
             }
+            FieldType::Completion(field) => field.bind(analyzers)?,
             _ => {}
         }
     }
@@ -81,30 +82,40 @@ fn merge_properties(
     Ok(())
 }
 
+/// Refuses to change a parameter of the field at `path` that has other values in `to` than in `from`.
+fn unchanged(path: &str, from: &[(&str, String)], to: &[(&str, String)]) -> Result<(), IndexError> {
+    let pairs = from.iter().zip(to).filter(|(from, to)| from != to);
+    let changed: Vec<String> = pairs
+        .map(|((param, from), (_, to))| {
+            format!("\n\tCannot update parameter [{param}] from [{from}] to [{to}]")
+        })
+        .collect();
+    if changed.is_empty() {
+        return Ok(());
+    }
+    Err(IndexError::illegal_argument(format!(
+        "Mapper for [{path}] conflicts with existing mapper:{}",
+        changed.concat()
+    )))
+}
+
 fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result<(), IndexError> {
     match (current, added) {
         (FieldType::Object(current), FieldType::Object(added)) => {
             merge_properties(current, added, &format!("{path}."))
         }
         (FieldType::Text(current), FieldType::Text(added)) => {
-            let changed = current.fixed_params().into_iter().zip(added.fixed_params());
-            let changed: Vec<String> = changed
-                .filter(|(from, to)| from != to)
-                .map(|((param, from), (_, to))| {
-                    format!("\n\tCannot update parameter [{param}] from [{from}] to [{to}]")
-                })
-                .collect();
-            if !changed.is_empty() {
-                return Err(IndexError::illegal_argument(format!(
-                    "Mapper for [{path}] conflicts with existing mapper:{}",
-                    changed.concat()
-                )));
-            }
+            unchanged(path, &current.fixed_params(), &added.fixed_params())?;
             current.search_analyzer.clone_from(&added.search_analyzer);
             current
                 .search_quote_analyzer
                 .clone_from(&added.search_quote_analyzer);
             merge_properties(&mut current.fields, &added.fields, &format!("{path}."))
+        }
+        (FieldType::Completion(current), FieldType::Completion(added)) => {
+            unchanged(path, &current.fixed_params(), &added.fixed_params())?;
+            current.merge(added);
+            Ok(())
         }
         (FieldType::Object(_), _) | (_, FieldType::Object(_)) => Err(IndexError::illegal_argument(
             format!("can't merge a non object mapping [{path}] with an object mapping"),
