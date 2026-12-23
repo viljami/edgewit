@@ -2,6 +2,8 @@
 //! table rendering the other `_cat` APIs share ([`answer`]).
 //! <https://docs.opensearch.org/3.10/api-reference/cat/cat-indices/>
 
+pub mod allocation;
+pub mod attributes;
 pub mod cluster;
 pub mod count;
 pub mod node_info;
@@ -18,10 +20,15 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::state::ShardState;
-use edgewit_core::{catalog::IndexMeta, engine::Engine};
+use edgewit_core::{catalog::IndexMeta, engine::Engine, units::bytes_text};
 use serde_json::{Map, Value};
 
-use crate::{cluster::Cluster, error::OpenSearchError, indices::blocking, params, render};
+use crate::{
+    cluster::{Cluster, shards::Figures},
+    error::OpenSearchError,
+    indices::blocking,
+    params, render,
+};
 
 /// The parameters every `_cat` API takes besides the global ones.
 pub(crate) const PARAMS: &[&str] = &["format", "v", "h"];
@@ -89,10 +96,12 @@ enum Format {
     Json { pretty: bool },
 }
 
-/// An index, how many documents its last refresh made searchable, and its health when a cluster gives it.
+/// An index, what its last refresh made searchable (in its primaries, and the bytes of all copies), and its health
+/// when a cluster gives it.
 struct Row {
     meta: IndexMeta,
-    docs: u64,
+    primaries: Figures,
+    bytes: u64,
     health: Option<&'static str>,
 }
 
@@ -103,12 +112,19 @@ async fn indices(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(uri, query, &[PARAMS, &[params::EXPAND_WILDCARDS]].concat())?;
+    params::check(
+        uri,
+        query,
+        &[PARAMS, &["bytes", params::EXPAND_WILDCARDS]].concat(),
+    )?;
     let indices = match cluster {
         Some(cluster) => cluster_rows(&cluster, engine, &expr).await?,
         None => blocking(move || rows(&engine, &expr)).await?,
     };
-    answer(query, "indices", &COLUMNS, &indices, cell)
+    let bytes = bytes(query);
+    answer(query, "indices", &COLUMNS, &indices, |row, column| {
+        cell(row, column, &bytes)
+    })
 }
 
 /// A `_cat` answer: `rows` in the columns `h` selects from `all` (every one without `h`), as a text table or as JSON
@@ -120,8 +136,22 @@ pub(crate) fn answer<R>(
     rows: &[R],
     cell: impl Fn(&R, &str) -> Option<String>,
 ) -> Result<Response, Response> {
+    answer_of(query, api, (all, all), rows, cell)
+}
+
+/// As [`answer`], with only the columns `shown` without `h`.
+pub(crate) fn answer_of<R>(
+    query: &[(String, String)],
+    api: &str,
+    (shown, all): (&[&'static str], &[&'static str]),
+    rows: &[R],
+    cell: impl Fn(&R, &str) -> Option<String>,
+) -> Result<Response, Response> {
     let format = format(query)?;
-    let columns = select(all, params::last(query, "h"), api)?;
+    let columns = match params::last(query, "h") {
+        None => shown.to_vec(),
+        selected => select(all, selected, api)?,
+    };
     let rows: Vec<Vec<Option<String>>> = rows
         .iter()
         .map(|row| columns.iter().map(|column| cell(row, column)).collect())
@@ -136,6 +166,20 @@ pub(crate) fn answer<R>(
             text(&columns, &rows, header)
         }
     })
+}
+
+/// How `bytes` of a request shows a size: in whole units of the one it names, or as `4.5kb` without a known one.
+pub(crate) fn bytes(query: &[(String, String)]) -> impl Fn(u64) -> String + use<> {
+    let shift = match params::last(query, "bytes") {
+        Some("b") => Some(0),
+        Some("k" | "kb") => Some(10),
+        Some("m" | "mb") => Some(20),
+        Some("g" | "gb") => Some(30),
+        Some("t" | "tb") => Some(40),
+        Some("p" | "pb") => Some(50),
+        _ => None,
+    };
+    move |bytes| shift.map_or_else(|| bytes_text(bytes), |shift| (bytes >> shift).to_string())
 }
 
 /// Epoch seconds and `HH:MM:SS` in UTC, as the `epoch` and `timestamp` columns show the time of the answer.
@@ -179,14 +223,20 @@ async fn cluster_rows(
         .into_iter()
         .map(|meta| {
             let shards = 0..meta.settings.number_of_shards;
-            let docs = shards
-                .clone()
-                .filter_map(|number| {
-                    let primary = state.copies(&meta.uuid, number)?.primary.clone()?;
-                    reported.get(&(meta.uuid.clone(), number, primary))
-                })
-                .map(|(docs, _)| docs)
-                .sum();
+            let copies = |replicas: bool| {
+                shards
+                    .clone()
+                    .filter_map(|number| Some((number, state.copies(&meta.uuid, number)?)))
+                    .flat_map(move |(number, copies)| {
+                        let replicas = copies.replicas.iter().filter(move |_| replicas);
+                        let nodes = copies.primary.iter().chain(replicas);
+                        nodes.map(move |node| (number, node.clone()))
+                    })
+                    .filter_map(|(number, node)| reported.get(&(meta.uuid.clone(), number, node)))
+                    .copied()
+                    .sum::<Figures>()
+            };
+            let (primaries, bytes) = (copies(false), copies(true).bytes);
             let red = shards
                 .clone()
                 .any(|number| !matches!(state.shard(&meta.uuid, number), ShardState::Started(_)));
@@ -205,8 +255,9 @@ async fn cluster_rows(
                 } else {
                     "green"
                 }),
+                primaries,
+                bytes,
                 meta,
-                docs,
             }
         })
         .collect())
@@ -234,22 +285,24 @@ fn row(
     meta: IndexMeta,
     recovered: bool,
 ) -> Result<Option<Row>, edgewit_core::error::IndexError> {
-    let docs = if meta.closed || !recovered {
-        Ok(0)
+    let figures = if meta.closed || !recovered {
+        Ok(Figures::default())
     } else {
-        engine.doc_count(&meta)
+        let shards = engine.written(&meta);
+        shards.map(|shards| shards.iter().map(|(_, shard)| Figures::of(shard)).sum())
     };
-    let (meta, docs) = match docs {
-        Ok(docs) => (meta, docs),
+    let (meta, figures) = match figures {
+        Ok(figures) => (meta, figures),
         Err(error) => match engine.catalog().get(&meta.name) {
             Some(now) if now.uuid == meta.uuid && !now.closed => return Err(error),
-            Some(now) if now.uuid == meta.uuid => (now, 0),
+            Some(now) if now.uuid == meta.uuid => (now, Figures::default()),
             _ => return Ok(None),
         },
     };
     Ok(Some(Row {
         meta,
-        docs,
+        primaries: figures,
+        bytes: figures.bytes,
         health: None,
     }))
 }
@@ -301,11 +354,15 @@ fn select(
 }
 
 /// One cell. An index has its primaries assigned; it is yellow when it asks for replicas, which one node cannot
-/// assign (ADR 0019). Deleted documents and sizes stay zero. A closed index shows no counts or sizes.
-fn cell(Row { meta, docs, health }: &Row, column: &str) -> Option<String> {
+/// assign (ADR 0019). A closed index shows no counts or sizes.
+fn cell(row: &Row, column: &str, bytes: impl Fn(u64) -> String) -> Option<String> {
+    let Row {
+        meta, primaries, ..
+    } = row;
     let closed = meta.closed;
     Some(match column {
-        "health" => health
+        "health" => row
+            .health
             .unwrap_or_else(|| crate::health::index_status(meta))
             .to_owned(),
         "status" if closed => "close".to_owned(),
@@ -315,9 +372,10 @@ fn cell(Row { meta, docs, health }: &Row, column: &str) -> Option<String> {
         "pri" => meta.settings.number_of_shards.to_string(),
         "rep" => meta.settings.number_of_replicas.to_string(),
         _ if closed => return None,
-        "docs.count" => docs.to_string(),
-        "store.size" | "pri.store.size" => "0b".to_owned(),
-        _ => "0".to_owned(),
+        "docs.count" => primaries.docs.to_string(),
+        "docs.deleted" => primaries.deleted.to_string(),
+        "store.size" => bytes(row.bytes),
+        _ => bytes(primaries.bytes),
     })
 }
 

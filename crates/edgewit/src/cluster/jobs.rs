@@ -52,9 +52,9 @@ impl Peers for Gateway {
                 .copies(&meta.uuid, number)
                 .and_then(|copies| copies.primary.clone())
                 .and_then(|node| stats.get(&(meta.uuid.clone(), number, node)));
-            if let Some((shard_docs, shard_bytes)) = started {
-                docs += shard_docs;
-                bytes += shard_bytes;
+            if let Some(figures) = started {
+                docs += figures.docs;
+                bytes += figures.bytes;
             }
         }
         Ok((docs, bytes))

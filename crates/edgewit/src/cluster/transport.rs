@@ -31,6 +31,7 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
             post(super::search::secured::endpoint),
         )
         .route(super::shards::PATH, post(super::shards::endpoint))
+        .route(super::report::PATH, post(super::report::endpoint))
         .route(
             super::replication::REPLICATE,
             post(super::replication::replicate),

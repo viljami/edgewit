@@ -26,6 +26,7 @@ pub mod pit;
 pub mod reach;
 pub mod recovery;
 pub mod replication;
+pub mod report;
 pub mod route;
 pub mod running;
 pub mod scroll;

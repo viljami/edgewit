@@ -1,4 +1,4 @@
-//! `_cat/master`, `_cat/cluster_manager`, `_cat/pending_tasks`, `_cat/allocation`, `_cat/thread_pool`,
+//! `_cat/master`, `_cat/cluster_manager`, `_cat/pending_tasks`, `_cat/thread_pool`,
 //! `_cat/repositories` and `_cat/snapshots/{repository}`: the node and snapshot `_cat` APIs monitoring tools probe.
 //! <https://docs.opensearch.org/3.10/api-reference/cat/index/>
 
@@ -9,7 +9,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{engine::Engine, snapshot::layout, units::bytes_text};
+use edgewit_core::{engine::Engine, snapshot::layout};
 
 use super::{PARAMS, answer, cluster::host_of};
 use crate::{cluster::Cluster, indices::blocking, node::Node, params};
@@ -18,17 +18,6 @@ type Params = Query<Vec<(String, String)>>;
 
 const MANAGER: [&str; 4] = ["id", "host", "ip", "node"];
 const PENDING: [&str; 4] = ["insertOrder", "timeInQueue", "priority", "source"];
-const ALLOCATION: [&str; 9] = [
-    "shards",
-    "disk.indices",
-    "disk.used",
-    "disk.avail",
-    "disk.total",
-    "disk.percent",
-    "host",
-    "ip",
-    "node",
-];
 const THREAD_POOL: [&str; 5] = ["node_name", "name", "active", "queue", "rejected"];
 const REPOSITORIES: [&str; 2] = ["id", "type"];
 const SNAPSHOTS: [&str; 11] = [
@@ -191,96 +180,6 @@ pub async fn thread_pool(
                 count if *pool == "search" => searches[count].to_string(),
                 _ => "0".to_owned(),
             })
-        },
-    )
-}
-
-/// Handles `GET /_cat/allocation`: this node's shard copies and disk, and a row for unassigned replicas.
-///
-/// # Errors
-///
-/// A 400 for an unrecognized parameter or column.
-#[utoipa::path(get, path = "/_cat/allocation", responses((status = 200, description = "Shards and disk per node.")))]
-pub async fn allocation(
-    State(engine): State<Arc<Engine>>,
-    State(node): State<Arc<Node>>,
-    uri: Uri,
-    Query(query): Params,
-) -> Result<Response, Response> {
-    params::check(
-        &uri,
-        &query,
-        &[
-            PARAMS,
-            &[
-                "bytes",
-                "local",
-                "cluster_manager_timeout",
-                "master_timeout",
-            ],
-        ]
-        .concat(),
-    )?;
-    let (shards, unassigned, indices_bytes) = blocking(move || {
-        let open: Vec<_> = engine
-            .catalog()
-            .list()
-            .into_iter()
-            .filter(|meta| !meta.closed)
-            .collect();
-        let shards: u64 = open
-            .iter()
-            .map(|meta| u64::from(meta.settings.number_of_shards))
-            .sum();
-        let unassigned: u64 = open
-            .iter()
-            .map(|meta| {
-                u64::from(meta.settings.number_of_shards)
-                    * u64::from(meta.settings.number_of_replicas)
-            })
-            .sum();
-        let bytes = engine
-            .local_copies()?
-            .iter()
-            .map(|(_, shard)| shard.size_on_disk())
-            .sum::<u64>();
-        Ok((shards, unassigned, bytes))
-    })
-    .await?;
-    let disk = fs4::statvfs(&node.data_dir).ok();
-    let ip = node.publish_address().ip().to_string();
-    let mut rows = vec![Some(shards)];
-    if unassigned > 0 {
-        rows.push(None);
-    }
-    answer(
-        &query,
-        "allocation",
-        &ALLOCATION,
-        &rows,
-        |row, column| match row {
-            None => match column {
-                "shards" => Some(unassigned.to_string()),
-                "node" => Some("UNASSIGNED".to_owned()),
-                _ => None,
-            },
-            Some(shards) => {
-                let total = disk.as_ref().map(fs4::FsStats::total_space);
-                let avail = disk.as_ref().map(fs4::FsStats::available_space);
-                let used = total
-                    .zip(avail)
-                    .map(|(total, avail)| total.saturating_sub(avail));
-                Some(match column {
-                    "shards" => shards.to_string(),
-                    "disk.indices" => bytes_text(indices_bytes),
-                    "disk.used" => bytes_text(used?),
-                    "disk.avail" => bytes_text(avail?),
-                    "disk.total" => bytes_text(total?),
-                    "disk.percent" => (used? * 100).checked_div(total?)?.to_string(),
-                    "host" | "ip" => ip.clone(),
-                    _ => node.name.clone(),
-                })
-            }
         },
     )
 }

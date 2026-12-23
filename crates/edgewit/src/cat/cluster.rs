@@ -11,10 +11,16 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::state::ShardState;
-use edgewit_core::{catalog::IndexMeta, engine::Engine, units::bytes_text};
+use edgewit_core::{catalog::IndexMeta, engine::Engine};
 
 use super::{PARAMS, answer, epoch_and_time};
-use crate::{cluster::Cluster, health::Health, indices::blocking, node::Node, params};
+use crate::{
+    cluster::{Cluster, shards::Figures},
+    health::Health,
+    indices::blocking,
+    node::Node,
+    params,
+};
 
 /// `_cat/health`'s columns, in OpenSearch's order.
 const HEALTH: [&str; 15] = [
@@ -172,7 +178,7 @@ struct ShardCopy {
     primary: bool,
     state: &'static str,
     placed: Option<Placed>,
-    figures: Option<(u64, u64)>,
+    figures: Option<Figures>,
 }
 
 /// The node a shard copy is on.
@@ -233,7 +239,7 @@ async fn shards(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(uri, query, PARAMS)?;
+    params::check(uri, query, &[PARAMS, &["bytes"]].concat())?;
     let mut copies = if let Some(cluster) = cluster {
         cluster_copies(&cluster, engine, &expr).await?
     } else {
@@ -244,7 +250,7 @@ async fn shards(
         blocking(move || {
             let mut copies = Vec::new();
             for (meta, shard) in engine.targets(&expr)? {
-                let stats = (shard.searcher().num_docs(), shard.size_on_disk());
+                let stats = Figures::of(&shard);
                 for _ in 0..meta.settings.number_of_replicas {
                     copies.push(copy(&meta, shard.number(), false, "UNASSIGNED", None, None));
                 }
@@ -265,6 +271,7 @@ async fn shards(
     copies.sort_by(|a, b| {
         (&a.meta.name, a.shard, !a.primary).cmp(&(&b.meta.name, b.shard, !b.primary))
     });
+    let bytes = super::bytes(query);
     answer(
         query,
         "shards",
@@ -275,8 +282,8 @@ async fn shards(
             "shard" => Some(copy.shard.to_string()),
             "prirep" => Some(if copy.primary { "p" } else { "r" }.to_owned()),
             "state" => Some(copy.state.to_owned()),
-            "docs" => copy.figures.map(|(docs, _)| docs.to_string()),
-            "store" => copy.figures.map(|(_, bytes)| bytes_text(bytes)),
+            "docs" => copy.figures.map(|figures| figures.docs.to_string()),
+            "store" => copy.figures.map(|figures| bytes(figures.bytes)),
             "ip" => copy.placed.as_ref().map(|placed| placed.ip.clone()),
             "node" => copy.placed.as_ref().map(|placed| placed.node.clone()),
             _ => None,
@@ -357,7 +364,7 @@ fn copy(
     primary: bool,
     state: &'static str,
     placed: Option<Placed>,
-    figures: Option<(u64, u64)>,
+    figures: Option<Figures>,
 ) -> ShardCopy {
     ShardCopy {
         meta: meta.clone(),

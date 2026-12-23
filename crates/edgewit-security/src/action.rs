@@ -176,6 +176,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_cluster", "settings"] if reading => cluster(&["cluster:monitor/state"]),
         ["_cluster", "state", ..] => cluster(&["cluster:monitor/state"]),
         ["_cluster", "health", ..] => cluster(&["cluster:monitor/health"]),
+        ["_cluster", "stats", ..] => cluster(&["cluster:monitor/stats"]),
         ["_cluster", "allocation", "explain"] => cluster(&["cluster:monitor/allocation/explain"]),
         ["_cluster", "reroute"] => cluster(&["cluster:admin/reroute"]),
         ["_cluster", "pending_tasks"] => cluster(&["cluster:monitor/task"]),
@@ -277,7 +278,10 @@ fn cat(rest: &[&str]) -> Access {
             "cluster:monitor/nodes/stats",
         ]),
         ["plugins"] => cluster(&["cluster:monitor/nodes/info"]),
-        ["master" | "cluster_manager" | "allocation"] => cluster(&["cluster:monitor/state"]),
+        ["nodeattrs"] => cluster(&["cluster:monitor/state", "cluster:monitor/nodes/info"]),
+        ["fielddata", ..] => cluster(&["cluster:monitor/nodes/stats"]),
+        ["master" | "cluster_manager"] => cluster(&["cluster:monitor/state"]),
+        ["allocation", ..] => cluster(&["cluster:monitor/state", "cluster:monitor/nodes/stats"]),
         ["pending_tasks"] => cluster(&["cluster:monitor/task"]),
         ["thread_pool", ..] => {
             cluster(&["cluster:monitor/nodes/info", "cluster:monitor/nodes/stats"])

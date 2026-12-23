@@ -29,6 +29,18 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         ))
         .routes(documented(&[Method::GET], routes!(cat::templates::all)))
         .routes(documented(&[Method::GET], routes!(cat::plugins::plugins)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::attributes::nodeattrs),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::attributes::fielddata),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::attributes::fielddata_of),
+        ))
         .routes(documented(&[Method::GET], routes!(cat::node_info::master)))
         .routes(documented(
             &[Method::GET],
@@ -44,7 +56,11 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         ))
         .routes(documented(
             &[Method::GET],
-            routes!(cat::node_info::allocation),
+            routes!(cat::allocation::allocation),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::allocation::allocation_of),
         ))
         .routes(documented(
             &[Method::GET],
