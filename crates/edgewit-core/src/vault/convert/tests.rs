@@ -1,7 +1,11 @@
 use std::os::unix::fs::PermissionsExt;
 
 use super::*;
-use crate::vault::{Vault, content, keyring::Keyring, tests::master};
+use crate::vault::{
+    Vault, content,
+    keyring::Keyring,
+    tests::{files, master},
+};
 
 fn vault() -> Vault {
     let dir = tempfile::tempdir().unwrap();
@@ -115,4 +119,37 @@ fn a_damaged_file_stays_as_it_is() {
     let err = open_all(dir.path(), &[], &vault).unwrap_err();
     assert!(err.to_string().contains("a.json: "), "{err}");
     assert_eq!(fs::read(&path).unwrap(), sealed);
+}
+
+/// What a crash leaves half written, cut anywhere: files that nothing refers to go, the others stop the start.
+#[test]
+fn a_half_written_file_goes_when_nothing_refers_to_it() {
+    let (dir, vault) = (tempfile::tempdir().unwrap(), vault());
+    let index = dir.path().join("indices/tantivy");
+    fs::create_dir_all(&index).unwrap();
+    let meta = r#"{"segments":[{"segment_id":"66aa96b5-54bd-4f2d-a0a3-98dcb1969aa9"}]}"#;
+    fs::write(
+        index.join("meta.json"),
+        vault.seal(meta.as_bytes()).unwrap(),
+    )
+    .unwrap();
+    let sealed = vault.seal(&[7; 2 * CHUNK]).unwrap();
+    let whole = "66aa96b554bd4f2da0a398dcb1969aa9.pos";
+    let left = "00000000000000000000000000000001.pos";
+    for cut in [8, HEADER + 3, HEADER + SEALED_CHUNK] {
+        for name in [left, "a.json.tmp", "a.0.new"] {
+            fs::write(index.join(name), &sealed[..cut]).unwrap();
+        }
+        open_all(dir.path(), &[], &vault).unwrap();
+        assert_eq!(files(&index), [index.join("meta.json")], "cut at {cut}");
+        assert_eq!(fs::read(index.join("meta.json")).unwrap(), meta.as_bytes());
+
+        for name in [whole, "other.pos", "0000000000000000000000000000000x.pos"] {
+            fs::write(index.join(name), &sealed[..cut]).unwrap();
+            let err = open_all(dir.path(), &[], &vault).unwrap_err();
+            assert!(err.to_string().contains(name), "{err}");
+            assert_eq!(files(&index).len(), 2, "no copy stays: {name}");
+            fs::remove_file(index.join(name)).unwrap();
+        }
+    }
 }
