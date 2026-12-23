@@ -246,7 +246,7 @@ A user with this role finds only the tickets whose `owner` is their own name, an
   `dls`, as in OpenSearch.
 - **Refused for a restricted index**, with a 403, rather than answered in full: `_update` and updates in `_bulk` (as
   OpenSearch refuses them), `_delete_by_query`, `_update_by_query`, point in time, and, for a user with any
-  restriction, `_reindex`.
+  restriction, `_reindex`. `suggest` is refused for a role with `dls`: its words come from all documents.
 - **Writes stay open**, as in OpenSearch: give a restricted role `read`, not `crud`, unless its users should also write
   documents they cannot read back.
 

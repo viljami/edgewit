@@ -28,6 +28,8 @@
 
 | `rescore` | scores the best hits of each shard again | the same scores, limits and errors (7.13.0); a negative `window_size` is a 400 instead of a 500 |
 
+| `suggest` | `term`, `phrase` and `completion` | `term` and `phrase` with the same scores (vNEXT), without `collate`; a 403 for users whose roles hide documents (`dls`) |
+
 | Named queries | `matched_queries` in each hit, with scores for `?include_named_queries_score` | the same (7.13.0); the body takes `include_named_queries_score` too, where OpenSearch ignores it. Accepted without effect before |
 
 | Search windows | `index.max_result_window` and five more settings limit how much one search may ask for | the same limits, settings and errors (7.13.0); a pattern in `docvalue_fields` counts as one field, and `_reindex` and the by-query APIs are not limited |
