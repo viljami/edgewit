@@ -20,7 +20,7 @@ single node only. OpenSearch runs the pipelines on an ingest node first and rout
   user to the other nodes, because a pipeline may move a document only where the user may write.
 - **An operation that a pipeline breaks fails alone.** An id over 512 bytes or a bad index name becomes the error of its
   item, since as a line of a node's `_bulk` it would refuse the whole request.
-- **Rolling upgrades.** While a node older than 7.14 is in the cluster, the node with the shard runs the pipelines and
+- **Rolling upgrades.** While a node older than 7.13 is in the cluster, the node with the shard runs the pipelines and
   refuses to move a document, as before.
 
 ## Consequences
