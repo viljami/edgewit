@@ -36,8 +36,8 @@ with two edits takes about 7 ms and ten of them 67 ms; the `fuzzy` query went fr
 - **Documented divergences.** When two words of a query find the same term at different distances, OpenSearch adds
   both boosts to one clause and scores it with the document frequency of either word, by the order of a hash that
   changes when it restarts. Edgewit scores each with its own. `fuzzy_rewrite` takes what `rewrite` takes in ADR 0080.
-- `multi_match` of type `bool_prefix`, `phrase_prefix` and `cross_fields` stayed refused; the next section adds the first
-  two.
+- `multi_match` of type `bool_prefix`, `phrase_prefix` and `cross_fields` stayed refused; the next sections add
+  them.
 
 ## `phrase_prefix` and `bool_prefix` in `multi_match` and `query_string`
 
@@ -51,3 +51,18 @@ with two edits takes about 7 ms and ten of them 67 ms; the `fuzzy` query went fr
 - 7,623 of 7,632 queries of the four types gave OpenSearch 3.10.1's hits and scores. The other 9 look for a phrase, or for
   no word at all, on a field without positions with an `analyzer` given: OpenSearch refuses the first and Edgewit finds
   nothing.
+
+## `cross_fields`
+
+- **Fields that share an analyzer are one field** (`search::cross_fields`). Each word is one clause of a `bool`, found in
+  any of them, so `operator` and `minimum_should_match` count words. Groups with different analyzers, and fields that are
+  not `text`, are searched apart, and the best group counts. As in OpenSearch, a field without an `analyzer` in its
+  mapping is not grouped with one that says `standard`.
+- **A word weighs the same in each field.** Otherwise `smith`, rare as a first name, would score higher there than as a
+  last name. As Lucene's `BlendedTermQuery`, every field takes the document frequency of the field where the word is most
+  common, plus one for each field frequency above its own, and never more than the documents or the words of the
+  smallest field.
+- In a `query_string`, neighbouring words over one group are clauses that `minimum_should_match` counts.
+- 1,906 of 1,908 queries gave OpenSearch 3.10.1's hits and scores; the other 2 are the phrases on a `keyword` described
+  above.
+- `cutoff_frequency`, deprecated in OpenSearch, is accepted and has no effect in Edgewit, for every type.
