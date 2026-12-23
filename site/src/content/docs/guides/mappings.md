@@ -574,6 +574,20 @@ Each color shows how many items have it, their average price, and in how many or
 **Upgrading:** before 5.0.0 the conditions could hold on different objects of a document, so a search may now find fewer
 documents. Nothing has to be reindexed.
 
+## Look up one field
+
+`GET /{index}/_mapping/field/{fields}` shows the mapping of the fields you name, by full name or pattern (vNEXT):
+
+```json
+GET /logs-*/_mapping/field/message,host.*
+
+{ "logs-1": { "mappings": {
+  "message": { "full_name": "message", "mapping": { "message": { "type": "text" } } },
+  "host.name": { "full_name": "host.name", "mapping": { "name": { "type": "keyword" } } } } } }
+```
+
+Use it to compare one field over many indices. An index that does not have the field answers `"mappings": {}`.
+
 ## How large mappings may grow
 
 A client that puts values into field names (`{"user_4711": true}`) would add fields forever, and every field costs
