@@ -320,3 +320,38 @@ fn a_restricted_field_has_no_other_name(people: People, #[case] restriction: Res
 
     assert_eq!(seen.aliases(), [("o.own".to_owned(), "owner")]);
 }
+
+/// Else a role that leaves documents out by the other name would show them.
+#[rstest]
+#[case::hidden(&["~ssn"], None)]
+#[case::masked(&[], Some(Masked(Arc::new(MaskSsn))))]
+fn the_query_reads_the_other_name_of_a_restricted_field(
+    people: People,
+    #[case] fls: &[&str],
+    #[case] masks: Option<Masked>,
+) {
+    let (meta, shard) = people.engine.index_for("people", "1").unwrap();
+    let rules: Vec<_> = fls.iter().map(|&field| vec![field.to_owned()]).collect();
+    let without = query::Query::Bool(query::Bool {
+        must_not: vec![query::Query::Term {
+            field: "n".to_owned(),
+            value: json!("111"),
+            boost: 1.0,
+        }],
+        boost: 1.0,
+        ..query::Bool::default()
+    });
+    let restriction = Restriction {
+        masks,
+        ..Restriction::new(vec![without], &rules)
+    };
+    let restrictions = Restrictions::from([("people".to_owned(), restriction)]);
+
+    let targets = vec![(also_named(meta), shard)];
+    let (targets, filters) = apply(targets, BTreeMap::new(), &restrictions);
+    let node = json_tree::parse("{}").unwrap();
+    let mut parsed = request::search(Some(&node), None, None).unwrap();
+    parsed.filters = filters;
+
+    assert_eq!(ids(&search::search(&targets, &parsed).unwrap()), ["2", "3"]);
+}
