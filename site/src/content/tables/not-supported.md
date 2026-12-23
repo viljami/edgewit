@@ -7,7 +7,7 @@
 
 | Bucket aggregations | `ip_range`, `geohash_grid`, `significant_terms`, `rare_terms`, `sampler`, `adjacency_matrix`, `auto_date_histogram`, `variable_width_histogram` |
 
-| Metric and pipeline aggregations | `percentile_ranks`, `weighted_avg`, `median_absolute_deviation`, `geo_bounds`, `scripted_metric`; `bucket_sort`, `bucket_selector`, `serial_diff`, `min_bucket`, `max_bucket`, `avg_bucket`, `sum_bucket`, `stats_bucket` |
+| Metric aggregations | `percentile_ranks`, `weighted_avg`, `median_absolute_deviation`, `geo_bounds`, `scripted_metric`; the `holt` models of `moving_avg` |
 
 | Field types | `geo_shape`, `flat_object`, `scaled_float`, `half_float`, `unsigned_long`, `date_nanos`, `binary`, `alias`, `match_only_text`, `wildcard`, `knn_vector` |
 
@@ -17,7 +17,7 @@
 
 | Cluster APIs | `detailed` in `_cat/segment_replication` |
 
-| Scripts | Painless everywhere, `_scripts`, search templates; `moving_fn` and `bucket_script` take arithmetic |
+| Scripts | Painless everywhere, `_scripts`, search templates; pipeline aggregations take a subset |
 
 | Copying data | Repositories other than `fs`, `s3`, `azure` and `gcs`; searchable snapshots |
 
