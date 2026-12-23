@@ -21,7 +21,7 @@
 
 | Copying data | Repositories other than `fs`, `s3`, `azure` and `gcs`; searchable snapshots |
 
-| ISM | actions other than `rollover`, `delete` and `snapshot` |
+| ISM | the actions `allocation`, `shrink`, `alias`, `notification`, `rollup`, `transform`, `search_only`, `stop_replication` and `convert_index_to_remote` |
 
 | SQL and PPL | both in a cluster; date functions; expressions in `WHERE`, `GROUP BY` and `ORDER BY`; PPL commands not listed above |
 

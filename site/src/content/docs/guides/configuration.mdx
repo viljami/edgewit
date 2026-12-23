@@ -235,7 +235,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
   above, the new index takes writes again.
 - **Not copied:** aliases and `number_of_replicas`, which starts at 1. Index templates do not add to the new index.
 - The answer comes when every document can be searched. For a large index, `?wait_for_completion=false` answers a task to
-  [follow](../clustering/#tasks).
+  [follow](../clustering/#long-jobs-in-the-background).
 - Edgewit copies the documents, so the node needs disk space for both. Delete the old index afterwards.
 - A copy that fails leaves no index behind. If the node stops halfway, the new index stays with a `read` block: delete it
   and ask again.
