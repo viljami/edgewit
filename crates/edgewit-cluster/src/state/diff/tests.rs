@@ -15,7 +15,7 @@ fn shards(name: &str) -> IndexShards {
         shards: 1,
         replicas: 1,
         delayed_ms: 60_000,
-        filters: crate::state::filter::Filters::default(),
+        ..IndexShards::default()
     }
 }
 
@@ -52,6 +52,10 @@ const CATALOG: &str = r#"{
 }"#;
 
 #[rstest]
+#[case::shards_per_node(
+    metadata(&[], &[]),
+    Metadata { per_node: crate::state::limit::PerNode(3), ..metadata(&[], &[]) },
+)]
 #[case::index_added(
     metadata(&[("catalog.json", CATALOG)], &[("u1", "logs")]),
     metadata(

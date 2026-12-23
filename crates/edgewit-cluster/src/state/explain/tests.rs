@@ -5,7 +5,7 @@ use rstest::rstest;
 use super::{Ask, Deciders};
 use crate::state::{
     ClusterState, Command, Copies, IndexShards, Member, Metadata, awareness::Awareness,
-    disk::DiskUsage, filter::Filters,
+    disk::DiskUsage, filter::Filters, limit::PerNode,
 };
 
 fn member(id: &str, zone: &str) -> Member {
@@ -177,5 +177,62 @@ fn awareness_says_why_a_zone_is_full() {
             "there are too many copies of the shard allocated to nodes with attribute [zone]"
         ),
         "{refused:?}"
+    );
+}
+
+#[rstest]
+#[case::cluster(
+    (1, -1),
+    "too many shards [1] allocated to this node, cluster setting \
+     [cluster.routing.allocation.total_shards_per_node=1]"
+)]
+#[case::index(
+    (3, 1),
+    "too many shards [1] allocated to this node for index [logs], index setting \
+     [index.routing.allocation.total_shards_per_node=1]"
+)]
+fn a_node_at_its_limit_says_which(#[case] (cluster, index): (i32, i32), #[case] reason: &str) {
+    let mut state = state(|metadata| {
+        metadata.per_node = PerNode(cluster);
+        metadata.indices.get_mut("u1").unwrap().per_node = PerNode(index);
+    });
+    for member in state.members.values_mut() {
+        "99.0.0".clone_into(&mut member.version);
+    }
+    let copies = vec![primary_on_a(), Copies::default()];
+    state.allocation = BTreeMap::from([("u1".to_owned(), copies)]);
+
+    let on = |node: &str, ask: Ask<'_>| {
+        let (uuid, node) = ("u1".to_owned(), node.to_owned());
+        let deciders = Deciders::new(&state);
+        let decided = deciders.decide(&uuid, 1, &Copies::default(), &node, ask);
+        let limit = decided.into_iter().find(|one| one.name == "shards_limit");
+        limit.map(|limit| (limit.yes, limit.explanation)).unwrap()
+    };
+
+    let allocate = || Ask::Allocate { primary: true };
+    assert_eq!(on("a", allocate()), (false, reason.to_owned()));
+    assert!(on("a", Ask::Remain).0, "at the limit, not past it");
+    let within = format!(
+        "the shard count [0] for this node is under the index limit [{index}], index primary limit [-1], cluster \
+         level node limit [{cluster}] and cluster level primary node limit [-1]"
+    );
+    assert_eq!(on("b", allocate()), (true, within));
+}
+
+#[test]
+fn without_limits_the_decider_says_they_are_off() {
+    let state = state(|_| {});
+    let decided = Deciders::new(&state).decide(
+        &"u1".to_owned(),
+        0,
+        &primary_on_a(),
+        &"a".to_owned(),
+        Ask::Remain,
+    );
+    let limit = decided.iter().find(|one| one.name == "shards_limit");
+    assert_eq!(
+        limit.unwrap().explanation,
+        "total shard limits are disabled: [index: -1, index primary: -1, cluster: -1, cluster primary: -1] <= 0"
     );
 }

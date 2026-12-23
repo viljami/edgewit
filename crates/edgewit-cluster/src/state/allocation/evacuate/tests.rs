@@ -202,6 +202,7 @@ fn a_required_attribute_keeps_new_copies_on_the_nodes_that_have_it() {
         replicas: 1,
         delayed_ms: 0,
         filters,
+        ..IndexShards::default()
     };
     let metadata = Metadata {
         indices: BTreeMap::from([("u1".to_owned(), index)]),

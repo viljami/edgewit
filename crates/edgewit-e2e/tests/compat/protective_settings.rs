@@ -59,3 +59,47 @@ async fn destructive_requests_must_name_their_indices(#[case] method: &str, #[ca
         )
     );
 }
+
+const PER_NODE: &str = "cluster.routing.allocation.total_shards_per_node";
+const INDEX_PER_NODE: &str = "index.routing.allocation.total_shards_per_node";
+
+#[rstest]
+#[case::below_minus_one(json!(-2), "Failed to parse value [-2] for setting [{}] must be >= -1")]
+#[case::word(json!("x"), "Failed to parse value [x] for setting [{}]")]
+#[case::fraction(json!(1.5), "Failed to parse value [1.5] for setting [{}]")]
+#[tokio::test]
+async fn shards_per_node_is_a_whole_number_from_minus_one(
+    #[case] value: Value,
+    #[case] reason: &str,
+) {
+    let cluster = json!({"persistent": {PER_NODE: value}}).to_string();
+    let index = json!({"settings": {INDEX_PER_NODE: value}}).to_string();
+    let path = format!("/{}", unique_name("per-node"));
+
+    let of_cluster = refused("PUT", "/_cluster/settings", Some(&cluster)).await;
+    let of_index = refused("PUT", &path, Some(&index)).await;
+
+    let expected = |name: &str| {
+        let kind = "illegal_argument_exception".to_owned();
+        (400, kind, reason.replace("{}", name))
+    };
+    assert_eq!(of_cluster, expected(PER_NODE));
+    assert_eq!(of_index, expected(INDEX_PER_NODE));
+}
+
+#[tokio::test]
+async fn an_index_limit_of_shards_per_node_is_shown_and_changes_on_an_open_index() {
+    let name = unique_name("per-node");
+    let body = json!({"settings": {"number_of_replicas": 0, INDEX_PER_NODE: 2}});
+    assert!(put_index(&name, Some(&body)).await.status().is_success());
+    let path = format!("/{name}/_settings?flat_settings=true");
+    let shown = |settings: Value| settings[&name]["settings"][INDEX_PER_NODE].clone();
+
+    let created = shown(ok("GET", &path, None).await);
+    let change = json!({INDEX_PER_NODE: 3}).to_string();
+    ok("PUT", &format!("/{name}/_settings"), Some(&change)).await;
+    let changed = shown(ok("GET", &path, None).await);
+
+    delete_index_quietly(&name).await;
+    assert_eq!((created, changed), (json!("2"), json!("3")));
+}

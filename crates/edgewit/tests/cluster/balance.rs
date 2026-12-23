@@ -232,3 +232,46 @@ async fn writes_wait_for_copies_and_refresh_them() {
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_takes_no_more_shards_of_an_index_than_its_limit() {
+    let mut cluster = Cluster::start().await;
+    let coordinator = cluster.node("c1");
+    let body = r#"{"settings":{"number_of_shards":4,"number_of_replicas":0,
+        "index.routing.allocation.total_shards_per_node":1}}"#;
+    let path = "/logs?wait_for_active_shards=0";
+    let (status, created) = cluster
+        .call(coordinator, Method::PUT, path, Some(body))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{created}");
+
+    let waiting = cluster
+        .wait(coordinator, "/_cluster/health", |health| {
+            health["active_primary_shards"] == 3
+        })
+        .await;
+    assert_eq!(waiting["unassigned_shards"], 1, "{waiting}");
+    let explained = cluster
+        .get(coordinator, "/_cluster/allocation/explain")
+        .await;
+    let nodes = explained["node_allocation_decisions"].as_array().unwrap();
+    for node in nodes {
+        assert_eq!(
+            node["deciders"][0]["explanation"],
+            "too many shards [1] allocated to this node for index [logs], index setting \
+             [index.routing.allocation.total_shards_per_node=1]",
+            "{explained}"
+        );
+    }
+
+    cluster.add_data_node("n4");
+    cluster
+        .wait(coordinator, "/_cluster/health", |health| {
+            health["status"] == "green"
+        })
+        .await;
+    let rows = cluster
+        .get(coordinator, "/_cat/shards/logs?format=json")
+        .await;
+    assert!(copies_by_node(&rows).values().all(|copies| *copies == 1));
+}
