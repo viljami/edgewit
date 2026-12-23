@@ -110,15 +110,22 @@ fn a_gap_below_0_is_refused() {
     ("analyzer.a.tokenizer", json!("keyword")),
     ("analyzer.a.filter", json!("f")),
 ])]
+#[case::synonyms(&[
+    ("filter.f.type", json!("synonym")),
+    ("filter.f.synonyms", json!([(0..1001).map(|at| format!("w{at}")).collect::<Vec<_>>().join(",")])),
+    ("analyzer.a.tokenizer", json!("standard")),
+    ("analyzer.a.filter", json!("f")),
+])]
 fn an_index_that_exists_keeps_its_long_pieces(#[case] settings: &[(&str, Value)]) {
     let definitions = definitions(settings);
     let limits = Differences {
         ngrams: Some(1),
         shingles: Some(1),
+        synonyms: None,
     };
 
     assert!(Analyzers::build(&definitions, limits).is_err());
-    let analyzers = Analyzers::rebuild(&definitions, limits).unwrap();
+    let analyzers = Analyzers::rebuild(&definitions, limits, Differences::ANY).unwrap();
     assert_eq!(analyzers.differences(), limits);
 }
 
