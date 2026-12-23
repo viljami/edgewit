@@ -201,6 +201,7 @@ apply as they are. Any other setting is refused with OpenSearch's `settings_exce
 | `cluster.info.update.interval` | `30s` | How often disks are measured |
 | `cluster.routing.allocation.require.*`, `include.*`, `exclude.*` | none | Which nodes may hold copies; `exclude` drains a node |
 | `cluster.routing.allocation.awareness.*` | none | Spreads copies over zones |
+| `cluster.routing.allocation.total_shards_per_node` | `-1` | The most shard copies one node of a cluster holds; `-1` is no limit (vNEXT) |
 | `cluster.routing.allocation.enable` | `all` | Which copies may be put on a node: `all`, `primaries`, `new_primaries` or `none`. See [Restarting a node](../clustering/#restarting-a-node) |
 | `cluster.routing.rebalance.enable` | `all` | Which copies may move only to even out the nodes: `all`, `primaries`, `replicas` or `none` |
 | `cluster.blocks.read_only` | `false` | [Refuses every change](#protect-a-node-from-its-clients) |

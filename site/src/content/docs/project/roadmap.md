@@ -27,8 +27,6 @@ These come beside the list above, one at a time:
 
 1. **Traffic control.** Adaptive replica selection, weighted routing and zone decommission.
 
-Smaller gaps: balancing by shard size and `total_shards_per_node`.
-
 ## Smaller steps
 
 - **Change feed:** polls that skip unchanged documents, reads that wait for the next change, and document- and
