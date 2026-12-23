@@ -2,6 +2,7 @@
 
 Status: accepted. Spec §5 (aggregations). Milestone C14 of the clustering plan ("reads without refusals"), part 2b.
 Lifts the cluster refusal of `top_hits` and the `filters` aggregation (ADR 0022) for shards on more than one node.
+`filters` runs in the aggregation engine since ADR 0147, on every node.
 
 ## Context
 
