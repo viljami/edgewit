@@ -5,6 +5,7 @@ mod apis;
 mod auto_create;
 mod awareness;
 mod balance;
+mod bulk_refusals;
 mod by_query;
 mod ccr;
 mod central;
