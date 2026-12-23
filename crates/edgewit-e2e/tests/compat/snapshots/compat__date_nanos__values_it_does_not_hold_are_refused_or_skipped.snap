@@ -1,0 +1,11 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_nanos.rs
+expression: shown
+---
+{
+  "ignored": [
+    "i"
+  ],
+  "reason": "failed to parse field [n] of type [date_nanos] in document with id '1'. Preview of field's value: ''",
+  "status": 400
+}

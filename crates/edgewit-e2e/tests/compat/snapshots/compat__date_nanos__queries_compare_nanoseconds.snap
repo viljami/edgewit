@@ -1,0 +1,1158 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_nanos.rs
+expression: shown
+---
+[
+  {
+    "found": [
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "i"
+    ],
+    "query": {
+      "term": {
+        "n": "2020-02-03"
+      }
+    }
+  },
+  {
+    "found": [
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "i"
+    ],
+    "query": {
+      "terms": {
+        "n": [
+          "2020-02-03"
+        ]
+      }
+    }
+  },
+  {
+    "found": [
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "i"
+    ],
+    "query": {
+      "match": {
+        "n": "2020-02-03"
+      }
+    }
+  },
+  {
+    "found": [
+      "h"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gt": "2020-02-03"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gte": "2020-02-03"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lt": "2020-02-03"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lte": "2020-02-03"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "c"
+    ],
+    "query": {
+      "term": {
+        "n": "2020-02-03T10:20:30.123Z"
+      }
+    }
+  },
+  {
+    "found": [
+      "c"
+    ],
+    "query": {
+      "terms": {
+        "n": [
+          "2020-02-03T10:20:30.123Z"
+        ]
+      }
+    }
+  },
+  {
+    "found": [
+      "c"
+    ],
+    "query": {
+      "match": {
+        "n": "2020-02-03T10:20:30.123Z"
+      }
+    }
+  },
+  {
+    "found": [
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gt": "2020-02-03T10:20:30.123Z"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gte": "2020-02-03T10:20:30.123Z"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lt": "2020-02-03T10:20:30.123Z"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lte": "2020-02-03T10:20:30.123Z"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "d"
+    ],
+    "query": {
+      "term": {
+        "n": "2020-02-03T10:20:30.123456788Z"
+      }
+    }
+  },
+  {
+    "found": [
+      "d"
+    ],
+    "query": {
+      "terms": {
+        "n": [
+          "2020-02-03T10:20:30.123456788Z"
+        ]
+      }
+    }
+  },
+  {
+    "found": [
+      "d"
+    ],
+    "query": {
+      "match": {
+        "n": "2020-02-03T10:20:30.123456788Z"
+      }
+    }
+  },
+  {
+    "found": [
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gt": "2020-02-03T10:20:30.123456788Z"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gte": "2020-02-03T10:20:30.123456788Z"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lt": "2020-02-03T10:20:30.123456788Z"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lte": "2020-02-03T10:20:30.123456788Z"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "e",
+      "f"
+    ],
+    "query": {
+      "term": {
+        "n": "2020-02-03T10:20:30.123456789Z||-1h+1h"
+      }
+    }
+  },
+  {
+    "found": [
+      "e",
+      "f"
+    ],
+    "query": {
+      "terms": {
+        "n": [
+          "2020-02-03T10:20:30.123456789Z||-1h+1h"
+        ]
+      }
+    }
+  },
+  {
+    "found": [
+      "e",
+      "f"
+    ],
+    "query": {
+      "match": {
+        "n": "2020-02-03T10:20:30.123456789Z||-1h+1h"
+      }
+    }
+  },
+  {
+    "found": [
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gt": "2020-02-03T10:20:30.123456789Z||-1h+1h"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gte": "2020-02-03T10:20:30.123456789Z||-1h+1h"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lt": "2020-02-03T10:20:30.123456789Z||-1h+1h"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lte": "2020-02-03T10:20:30.123456789Z||-1h+1h"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "c",
+      "d",
+      "e",
+      "f",
+      "i"
+    ],
+    "query": {
+      "term": {
+        "n": "2020-02-03T10:20:30.123456789Z||/s"
+      }
+    }
+  },
+  {
+    "found": [
+      "c",
+      "d",
+      "e",
+      "f",
+      "i"
+    ],
+    "query": {
+      "terms": {
+        "n": [
+          "2020-02-03T10:20:30.123456789Z||/s"
+        ]
+      }
+    }
+  },
+  {
+    "found": [
+      "c",
+      "d",
+      "e",
+      "f",
+      "i"
+    ],
+    "query": {
+      "match": {
+        "n": "2020-02-03T10:20:30.123456789Z||/s"
+      }
+    }
+  },
+  {
+    "found": [
+      "g",
+      "h"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gt": "2020-02-03T10:20:30.123456789Z||/s"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gte": "2020-02-03T10:20:30.123456789Z||/s"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lt": "2020-02-03T10:20:30.123456789Z||/s"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lte": "2020-02-03T10:20:30.123456789Z||/s"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "c",
+      "d",
+      "e",
+      "f"
+    ],
+    "query": {
+      "term": {
+        "n": 1580725230123
+      }
+    }
+  },
+  {
+    "found": [
+      "c",
+      "d",
+      "e",
+      "f"
+    ],
+    "query": {
+      "terms": {
+        "n": [
+          1580725230123
+        ]
+      }
+    }
+  },
+  {
+    "found": [
+      "c",
+      "d",
+      "e",
+      "f"
+    ],
+    "query": {
+      "match": {
+        "n": 1580725230123
+      }
+    }
+  },
+  {
+    "found": [
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gt": 1580725230123
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gte": 1580725230123
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lt": 1580725230123
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lte": 1580725230123
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "h"
+    ],
+    "query": {
+      "term": {
+        "n": "2262-04-11T23:47:16.854775807Z"
+      }
+    }
+  },
+  {
+    "found": [
+      "h"
+    ],
+    "query": {
+      "terms": {
+        "n": [
+          "2262-04-11T23:47:16.854775807Z"
+        ]
+      }
+    }
+  },
+  {
+    "found": [
+      "h"
+    ],
+    "query": {
+      "match": {
+        "n": "2262-04-11T23:47:16.854775807Z"
+      }
+    }
+  },
+  {
+    "found": [],
+    "query": {
+      "range": {
+        "n": {
+          "gt": "2262-04-11T23:47:16.854775807Z"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "h"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gte": "2262-04-11T23:47:16.854775807Z"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lt": "2262-04-11T23:47:16.854775807Z"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "lte": "2262-04-11T23:47:16.854775807Z"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"query_shard_exception\",\"failed to create query: date[1969-12-31T23:59:59.999900Z] is before the epoch in 1970 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "term": {
+        "n": "1969-12-31T23:59:59.9999Z"
+      }
+    }
+  },
+  {
+    "found": "[\"query_shard_exception\",\"failed to create query: date[1969-12-31T23:59:59.999900Z] is before the epoch in 1970 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "terms": {
+        "n": [
+          "1969-12-31T23:59:59.9999Z"
+        ]
+      }
+    }
+  },
+  {
+    "found": "[\"query_shard_exception\",\"failed to create query: date[1969-12-31T23:59:59.999900Z] is before the epoch in 1970 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "match": {
+        "n": "1969-12-31T23:59:59.9999Z"
+      }
+    }
+  },
+  {
+    "found": "[\"illegal_argument_exception\",\"date[1969-12-31T23:59:59.999900Z] is before the epoch in 1970 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "range": {
+        "n": {
+          "gt": "1969-12-31T23:59:59.9999Z"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"illegal_argument_exception\",\"date[1969-12-31T23:59:59.999900Z] is before the epoch in 1970 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "range": {
+        "n": {
+          "gte": "1969-12-31T23:59:59.9999Z"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"illegal_argument_exception\",\"date[1969-12-31T23:59:59.999900Z] is before the epoch in 1970 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "range": {
+        "n": {
+          "lt": "1969-12-31T23:59:59.9999Z"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"illegal_argument_exception\",\"date[1969-12-31T23:59:59.999900Z] is before the epoch in 1970 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "range": {
+        "n": {
+          "lte": "1969-12-31T23:59:59.9999Z"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"query_shard_exception\",\"failed to create query: date[2262-04-11T23:47:16.854775808Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "term": {
+        "n": "2262-04-11T23:47:16.854775808Z"
+      }
+    }
+  },
+  {
+    "found": "[\"query_shard_exception\",\"failed to create query: date[2262-04-11T23:47:16.854775808Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "terms": {
+        "n": [
+          "2262-04-11T23:47:16.854775808Z"
+        ]
+      }
+    }
+  },
+  {
+    "found": "[\"query_shard_exception\",\"failed to create query: date[2262-04-11T23:47:16.854775808Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "match": {
+        "n": "2262-04-11T23:47:16.854775808Z"
+      }
+    }
+  },
+  {
+    "found": "[\"illegal_argument_exception\",\"date[2262-04-11T23:47:16.854775808Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "range": {
+        "n": {
+          "gt": "2262-04-11T23:47:16.854775808Z"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"illegal_argument_exception\",\"date[2262-04-11T23:47:16.854775808Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "range": {
+        "n": {
+          "gte": "2262-04-11T23:47:16.854775808Z"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"illegal_argument_exception\",\"date[2262-04-11T23:47:16.854775808Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "range": {
+        "n": {
+          "lt": "2262-04-11T23:47:16.854775808Z"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"illegal_argument_exception\",\"date[2262-04-11T23:47:16.854775808Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "range": {
+        "n": {
+          "lte": "2262-04-11T23:47:16.854775808Z"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"query_shard_exception\",\"failed to create query: date[3000-01-01T10:20:00Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "term": {
+        "n": "3000-01-01T10:20Z"
+      }
+    }
+  },
+  {
+    "found": "[\"query_shard_exception\",\"failed to create query: date[3000-01-01T10:20:00Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "terms": {
+        "n": [
+          "3000-01-01T10:20Z"
+        ]
+      }
+    }
+  },
+  {
+    "found": "[\"query_shard_exception\",\"failed to create query: date[3000-01-01T10:20:00Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "match": {
+        "n": "3000-01-01T10:20Z"
+      }
+    }
+  },
+  {
+    "found": "[\"illegal_argument_exception\",\"date[3000-01-01T10:20:59.999999999Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "range": {
+        "n": {
+          "gt": "3000-01-01T10:20Z"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"illegal_argument_exception\",\"date[3000-01-01T10:20:00Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "range": {
+        "n": {
+          "gte": "3000-01-01T10:20Z"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"illegal_argument_exception\",\"date[3000-01-01T10:20:00Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "range": {
+        "n": {
+          "lt": "3000-01-01T10:20Z"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"illegal_argument_exception\",\"date[3000-01-01T10:20:59.999999999Z] is after 2262-04-11T23:47:16.854775807 and cannot be stored in nanosecond resolution\"]",
+    "query": {
+      "range": {
+        "n": {
+          "lte": "3000-01-01T10:20Z"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "term": {
+        "n": "x"
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "terms": {
+        "n": [
+          "x"
+        ]
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "match": {
+        "n": "x"
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "range": {
+        "n": {
+          "gt": "x"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "range": {
+        "n": {
+          "gte": "x"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "range": {
+        "n": {
+          "lt": "x"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "range": {
+        "n": {
+          "lte": "x"
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "term": {
+        "n": true
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "terms": {
+        "n": [
+          true
+        ]
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "match": {
+        "n": true
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "range": {
+        "n": {
+          "gt": true
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "range": {
+        "n": {
+          "gte": true
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "range": {
+        "n": {
+          "lt": true
+        }
+      }
+    }
+  },
+  {
+    "found": "[\"parse_exception\",\"failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]]\"]",
+    "query": {
+      "range": {
+        "n": {
+          "lte": true
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "format": "dd/MM/yyyy",
+          "gte": "03/02/2020",
+          "lte": "03/02/2020"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {
+          "gte": "2020-02-03T12:20:30.123456789",
+          "time_zone": "+02:00"
+        }
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "range": {
+        "n": {}
+      }
+    }
+  },
+  {
+    "found": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i"
+    ],
+    "query": {
+      "exists": {
+        "field": "n"
+      }
+    }
+  },
+  {
+    "found": [
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "i"
+    ],
+    "query": {
+      "query_string": {
+        "query": "n:[2020-02-03 TO 2020-02-04}"
+      }
+    }
+  },
+  {
+    "found": [
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "i"
+    ],
+    "query": {
+      "query_string": {
+        "query": "n:2020-02-03",
+        "time_zone": "+02:00"
+      }
+    }
+  },
+  {
+    "found": "[\"query_shard_exception\",\"Can only use prefix queries on keyword and text fields - not on [n] which is of type [date_nanos]\"]",
+    "query": {
+      "prefix": {
+        "n": "2020"
+      }
+    }
+  }
+]
