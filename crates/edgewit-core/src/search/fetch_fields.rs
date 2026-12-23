@@ -15,8 +15,9 @@ use crate::{
     document::preview,
     error::IndexError,
     fields::{self, Indexed},
+    geo::shape,
     json_tree::{Field, Kind},
-    mapping::{FieldType, Mappings},
+    mapping::{FieldType, Mappings, ShapeField},
     moment::{Moment, Unit},
     search::column::Num,
     sql::rows::value_at,
@@ -135,6 +136,13 @@ pub fn render(
                 }
                 continue;
             }
+            if let FieldType::GeoShape(field) = field {
+                let shown = shapes(mappings, source, target, (field, format.as_deref()))?;
+                if !shown.is_empty() {
+                    out.insert(path, Value::Array(shown));
+                }
+                continue;
+            }
             let Some(found) = values.get(target) else {
                 continue;
             };
@@ -197,6 +205,20 @@ fn as_given(mappings: &Mappings, source: &str, path: &str) -> Vec<Value> {
     }
 }
 
+/// The shapes of the field at `path`, in the format asked for.
+fn shapes(
+    mappings: &Mappings,
+    source: &str,
+    path: &str,
+    (field, format): (&ShapeField, Option<&str>),
+) -> Result<Vec<Value>, IndexError> {
+    let given = as_given(mappings, source, path);
+    let given = given.iter().filter(|value| !value.is_null());
+    given
+        .map(|value| shape::shown(value, format, field.reading()))
+        .collect()
+}
+
 type Chosen<'a> = BTreeMap<String, (&'a FieldType, Option<String>)>;
 
 /// The mapped leaves each spec names, with their types and formats.
@@ -243,7 +265,13 @@ fn resolve<'a>(
                 "Field [{leaf}] of type [flat_object] doesn't support formats."
             )));
         }
-        if spec.format.is_some()
+        if let FieldType::GeoShape(_) = field {
+            if docvalues {
+                return Err(IndexError::illegal_argument(format!(
+                    "Field [{leaf}] of type [geo_shape] is not supported in [docvalue_fields] by Edgewit"
+                )));
+            }
+        } else if spec.format.is_some()
             && let FieldType::Binary(_) = field
         {
             if !docvalues {
@@ -278,6 +306,7 @@ fn key(value: &Indexed) -> (f64, String) {
         Indexed::Half(number) => (f64::from(*number), String::new()),
         Indexed::Bool(flag) => (if *flag { 1.0 } else { 0.0 }, String::new()),
         Indexed::Keyword(text) | Indexed::Text(text, _) => (0.0, text.clone()),
+        Indexed::Shape(_) => (0.0, String::new()),
     }
 }
 
@@ -302,6 +331,8 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
         Indexed::Keyword(text) if matches!(field, FieldType::Ip) => {
             crate::ip::decode(text).map_or(Value::Null, Value::String)
         }
+        // Shown as given, before this.
+        Indexed::Shape(_) => Value::Null,
         Indexed::Keyword(text) | Indexed::Text(text, _) => Value::String(text.clone()),
         Indexed::Long(number) => Value::from(*number),
         Indexed::Unsigned(number) => Value::from(*number),

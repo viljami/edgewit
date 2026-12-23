@@ -336,6 +336,8 @@ fn check_field(targets: &[Target], field: &str) -> Result<(), IndexError> {
                             | FieldType::Completion(_)
                             | FieldType::Binary(_)
                             | FieldType::DateNanos(_)
+                            | FieldType::GeoPoint
+                            | FieldType::GeoShape(_)
                     ) =>
             {
                 return Err(IndexError::illegal_argument(format!(

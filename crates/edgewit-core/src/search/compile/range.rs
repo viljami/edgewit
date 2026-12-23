@@ -86,7 +86,10 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
             }
         }
         FieldType::Object(_) => return Ok(Box::new(EmptyQuery)),
-        FieldType::GeoPoint | FieldType::Completion(_) | FieldType::Binary(_) => {
+        FieldType::GeoPoint
+        | FieldType::GeoShape(_)
+        | FieldType::Completion(_)
+        | FieldType::Binary(_) => {
             let kind = field.name();
             return Err(shard_error(
                 ctx,

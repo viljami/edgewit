@@ -125,6 +125,8 @@ async fn serve() -> ExitCode {
     tracing::info!("listening on {}{https}", config.bind);
     let cluster = cluster.map(|context| Arc::clone(&context.cluster));
     spawn_background(&engine, &node, &config, cluster);
+    // Outside users and roles, which check the documents it reads.
+    let app = edgewit::indexed_shapes::layer(app);
     let app = edgewit::wildcards::layer(app);
     // Outside users and roles, whose checks of a `_bulk`'s items read its body.
     let app = edgewit::pressure::layer(app, Arc::clone(&node.pressure));

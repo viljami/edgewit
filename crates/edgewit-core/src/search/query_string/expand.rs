@@ -367,7 +367,9 @@ impl Expander<'_> {
     /// it is lenient.
     fn terms(&self, field: Option<&str>, kind: PatternKind, pattern: &str, boost: f32) -> Query {
         let patterns = self
-            .weighted(field, |kind| !matches!(kind, FieldType::GeoPoint))
+            .weighted(field, |kind| {
+                !matches!(kind, FieldType::GeoPoint | FieldType::GeoShape(_))
+            })
             .into_iter()
             .map(|(name, weight)| {
                 let value = match fields::lookup(self.mappings, &name) {

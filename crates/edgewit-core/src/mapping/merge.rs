@@ -122,6 +122,10 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
             current.merge(added);
             Ok(())
         }
+        (FieldType::GeoShape(current), FieldType::GeoShape(added)) => {
+            current.merge(added);
+            Ok(())
+        }
         (FieldType::Object(_), _) | (_, FieldType::Object(_)) => Err(IndexError::illegal_argument(
             format!("can't merge a non object mapping [{path}] with an object mapping"),
         )),

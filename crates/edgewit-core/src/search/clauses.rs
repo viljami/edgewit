@@ -416,6 +416,7 @@ impl Counter<'_> {
                 self.values(field)
             }
             Query::Range(range) => self.values(&range.field),
+            Query::Shape(query) => self.values(&query.field),
             Query::Exists { field, .. } => self.values(field).min(1),
             Query::TermPattern(query) => self.values(&query.field).min(1),
             Query::PhrasePrefix(query) => {
@@ -472,6 +473,7 @@ impl Counter<'_> {
             | Query::Geo { boost, .. }
             | Query::ConstantScore { boost, .. } => *boost = 1.0,
             Query::Range(range) => range.boost = 1.0,
+            Query::Shape(query) => query.boost = 1.0,
             Query::Bool(query) => query.boost = 1.0,
             Query::MatchPhrase(query) => query.boost = 1.0,
             Query::TermPattern(query) => query.boost = 1.0,

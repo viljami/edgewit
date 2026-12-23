@@ -93,7 +93,10 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
             shape,
             boost,
         } => match fields::lookup(ctx.mappings, field) {
-            Some(FieldType::GeoPoint) => column(field, Test::Geo(*shape), *boost),
+            Some(FieldType::GeoPoint) => column(field, Test::Geo(shape.clone()), *boost),
+            Some(FieldType::GeoShape(_)) => {
+                constant(super::shape_query::meeting(field, shape), *boost)
+            }
             None => Box::new(EmptyQuery),
             Some(other) => {
                 return Err(shard_error(
@@ -105,6 +108,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
                 ));
             }
         },
+        Query::Shape(query) => super::shape_query::compile(ctx, query)?,
         Query::MultiMatch(query) => super::multi_match::compile(ctx, query)?,
         Query::Blended(query) => super::cross_fields::compile(ctx, query)?,
         Query::Places(query) => super::places::compile(ctx, query)?,
@@ -321,7 +325,7 @@ pub(super) fn term(
             constant(Box::new(query), boost)
         }
         FieldType::Ip => ip_term(ctx, path, value, boost)?,
-        FieldType::GeoPoint => return Err(exact_geo(ctx, path)),
+        FieldType::GeoPoint | FieldType::GeoShape(_) => return Err(exact_geo(ctx, path)),
         FieldType::Binary(_) => return Err(not_searched(ctx)),
         FieldType::Completion(_) => completion::lines(ctx, path, &[text(value)], boost),
         FieldType::Boolean => {
@@ -454,7 +458,7 @@ fn terms(
             });
             constant(Box::new(TermSetQuery::new(terms)), boost)
         }
-        FieldType::GeoPoint => return Err(exact_geo(ctx, path)),
+        FieldType::GeoPoint | FieldType::GeoShape(_) => return Err(exact_geo(ctx, path)),
         FieldType::Binary(_) => return Err(not_searched(ctx)),
         FieldType::Completion(_) => {
             let lines: Vec<String> = values.iter().map(text).collect();
