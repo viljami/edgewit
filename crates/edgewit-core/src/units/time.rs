@@ -46,11 +46,15 @@ pub fn time_value(name: &str, value: &str) -> Result<Option<Duration>, IndexErro
             Ok(count) => Ok(Some(Duration::from_nanos(count.saturating_mul(nanos)))),
             Err(_) => refused("negative durations are not supported"),
         },
-        Err(_) if number.parse::<f64>().is_ok() => Err(IndexError::illegal_argument(format!(
-            "failed to parse [{value}], fractional time values are not supported"
-        ))),
-        Err(_) => Err(IndexError::illegal_argument(format!(
-            "failed to parse [{value}]"
-        ))),
+        Err(_) => {
+            let fraction = if number.parse::<f64>().is_ok() {
+                ", fractional time values are not supported"
+            } else {
+                ""
+            };
+            let reason = format!("failed to parse [{value}]{fraction}");
+            let cause = IndexError::number_format(number);
+            Err(IndexError::illegal_argument(reason).with_caused_by(cause))
+        }
     }
 }
