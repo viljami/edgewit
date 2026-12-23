@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_refusals.rs
+expression: shown
+---
+{
+  "a field of bucket_selector": "400 parsing_exception Unexpected token VALUE_NUMBER in [x].",
+  "a field of bucket_sort": "400 x_content_parse_exception [1:69] [bucket_sort] unknown field [z]",
+  "a gap policy": "400 parsing_exception Invalid gap policy: [zz], accepted values: [insert_zeros, skip]",
+  "a lag as text": "400 parsing_exception Unknown key for a VALUE_STRING in [x]: [lag].",
+  "a lag of 0": "400 parsing_exception Lag must be a positive, non-zero integer.  Value supplied was0 in [x]: [lag].",
+  "a list as body": "400 parsing_exception Expected [START_OBJECT] under [max_bucket], but got a [START_ARRAY] in [a]",
+  "a number as path": "400 parsing_exception Unexpected token VALUE_NUMBER [buckets_path] in [a]",
+  "a path as sort": "400 x_content_parse_exception [1:76] [bucket_sort] sort doesn't support values of type: VALUE_STRING",
+  "an unknown field": "400 parsing_exception Unexpected token VALUE_NUMBER [x] in [a]",
+  "an unknown model": "400 parsing_exception no [moving_avg_model] registered for [zz]",
+  "no path": "400 parsing_exception Missing required field [buckets_path] for aggregation [a]",
+  "no path for cumulative_sum": "400 illegal_argument_exception Required [buckets_path]",
+  "no path for derivative": "400 parsing_exception Missing required field [buckets_path] for derivative aggregation [x]",
+  "no path for moving_avg": "400 parsing_exception Missing required field [buckets_path] for movingAvg aggregation [x]",
+  "no path for serial_diff": "400 parsing_exception Missing required field [buckets_path] for derivative aggregation [x]",
+  "no path to select": "400 parsing_exception Missing required field [buckets_path] for bucket_selector aggregation [x]",
+  "no script": "400 parsing_exception Missing required field [script] for bucket_selector aggregation [x]",
+  "no window": "400 illegal_argument_exception Required [window]",
+  "percents above 100": "400 illegal_argument_exception percents must only contain non-null doubles from 0.0-100.0 inclusive",
+  "sigma below 0": "400 illegal_argument_exception sigma must be a non-negative double"
+}

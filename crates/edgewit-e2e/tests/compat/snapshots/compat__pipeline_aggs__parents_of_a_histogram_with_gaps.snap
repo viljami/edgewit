@@ -1,0 +1,125 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_aggs.rs
+expression: shown
+---
+{
+  "a lag of two": [
+    null,
+    null,
+    {
+      "value": 5.0,
+      "value_as_string": "5.0"
+    },
+    null,
+    {
+      "value": 4.0,
+      "value_as_string": "4.0"
+    }
+  ],
+  "cumulative_sum": [
+    {
+      "value": -4.0,
+      "value_as_string": "-4.0"
+    },
+    {
+      "value": -4.0,
+      "value_as_string": "-4.0"
+    },
+    {
+      "value": -3.0,
+      "value_as_string": "-3.0"
+    },
+    {
+      "value": 4.0,
+      "value_as_string": "4.0"
+    },
+    {
+      "value": 9.0,
+      "value_as_string": "9.0"
+    }
+  ],
+  "derivative": [
+    null,
+    {
+      "normalized_value": null,
+      "value": null
+    },
+    {
+      "normalized_value": null,
+      "value": null
+    },
+    {
+      "normalized_value": 3.0,
+      "normalized_value_as_string": "3.00",
+      "value": 6.0,
+      "value_as_string": "6.00"
+    },
+    {
+      "normalized_value": -1.0,
+      "normalized_value_as_string": "-1.00",
+      "value": -2.0,
+      "value_as_string": "-2.00"
+    }
+  ],
+  "gaps as zeros": [
+    null,
+    {
+      "value": 4.0
+    },
+    {
+      "value": 1.0
+    },
+    {
+      "value": 6.0
+    },
+    {
+      "value": -2.0
+    }
+  ],
+  "moving_avg": [
+    null,
+    null,
+    {
+      "value": -4.0,
+      "value_as_string": "-4.0"
+    },
+    {
+      "value": -1.5,
+      "value_as_string": "-1.5"
+    },
+    {
+      "value": 4.0,
+      "value_as_string": "4.0"
+    }
+  ],
+  "moving_fn": [
+    {
+      "value": 0.0,
+      "value_as_string": "0.0"
+    },
+    null,
+    {
+      "value": -4.0,
+      "value_as_string": "-4.0"
+    },
+    {
+      "value": -3.0,
+      "value_as_string": "-3.0"
+    },
+    {
+      "value": 8.0,
+      "value_as_string": "8.0"
+    }
+  ],
+  "serial_diff": [
+    null,
+    null,
+    null,
+    {
+      "value": 6.0
+    },
+    {
+      "value": -2.0
+    }
+  ]
+}

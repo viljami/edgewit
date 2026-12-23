@@ -1,0 +1,22 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_refusals.rs
+expression: shown
+---
+{
+  "a bucket first": "400 action_request_validation_exception Validation Failed: 1: buckets_path aggregation does not exist for aggregation [a]: b['apple']>s;",
+  "a circle": "400 action_request_validation_exception Validation Failed: 1: Cyclical dependency found with pipeline aggregator [x];",
+  "a composite": "400 action_request_validation_exception Validation Failed: 1: The first aggregation in buckets_path must be a multi-bucket aggregation for aggregation [a] found :org.opensearch.search.aggregations.bucket.composite.CompositeAggregationBuilder for buckets path: b>s;",
+  "a histogram without gaps": "400 action_request_validation_exception Validation Failed: 1: parent histogram of moving_avg aggregation [x] must have min_doc_count of 0;",
+  "a metric": "400 action_request_validation_exception Validation Failed: 1: The first aggregation in buckets_path must be a multi-bucket aggregation for aggregation [a] found :org.opensearch.search.aggregations.metrics.SumAggregationBuilder for buckets path: b;",
+  "a single bucket": "400 action_request_validation_exception Validation Failed: 1: The first aggregation in buckets_path must be a multi-bucket aggregation for aggregation [a] found :org.opensearch.search.aggregations.bucket.filter.FilterAggregationBuilder for buckets path: b>s;",
+  "an empty path": "400 action_request_validation_exception Validation Failed: 1: Invalid path [];",
+  "an empty step": "500 aggregation_execution_exception Invalid path element [[x]] in path [b>[x]]",
+  "another sibling": "400 action_request_validation_exception Validation Failed: 1: buckets_path aggregation does not exist for aggregation [c]: a;",
+  "no buckets around": "400 illegal_argument_exception Required [script]",
+  "no buckets to sort": "400 action_request_validation_exception Validation Failed: 1: bucket_sort aggregation [x] must be declared inside of another aggregation;",
+  "no histogram around": "400 action_request_validation_exception Validation Failed: 1: derivative aggregation [y] must have a histogram, date_histogram or auto_date_histogram as parent but doesn't have a parent;2: serial_diff aggregation [x] must have a histogram, date_histogram or auto_date_histogram as parent;",
+  "no such aggregation": "400 action_request_validation_exception Validation Failed: 1: No aggregation found for path [q>s];",
+  "none inside": "400 action_request_validation_exception Validation Failed: 1: No aggregation [q] found for path [b>q];",
+  "nothing to sort": "400 action_request_validation_exception Validation Failed: 1: [x] is configured to perform nothing. Please set either of [sort, size, from] to use bucket_sort;",
+  "sub-aggregations": "400 illegal_argument_exception Aggregation [a] cannot define sub-aggregations"
+}

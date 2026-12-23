@@ -1,0 +1,62 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_refusals.rs
+expression: shown
+---
+{
+  "a bucket": "500 search_phase_execution_exception  < aggregation_execution_exception buckets_path must reference either a number value or a single value numeric metric aggregation, got: [Bucket] at aggregation [b]",
+  "a text": "500 search_phase_execution_exception  < aggregation_execution_exception buckets_path must reference either a number value or a single value numeric metric aggregation, got: [String] at aggregation [_key]",
+  "a time": "500 search_phase_execution_exception  < aggregation_execution_exception buckets_path must reference either a number value or a single value numeric metric aggregation, got: [ZonedDateTime] at aggregation [_key]",
+  "a value a sum has not": "400 search_phase_execution_exception  < illegal_argument_exception path not supported for [s]: [foo]",
+  "buckets": "500 search_phase_execution_exception  < aggregation_execution_exception buckets_path must reference either a number value or a single value numeric metric aggregation, got: [LongTerms] at aggregation [u]",
+  "nothing to sort by": "500 search_phase_execution_exception  < null_pointer_exception ",
+  "one bucket to sort": "500 search_phase_execution_exception  < class_cast_exception ",
+  "several values": "500 search_phase_execution_exception  < aggregation_execution_exception buckets_path must reference either a number value or a single value numeric metric aggregation, but [st] contains multiple values. Please specify which to use.",
+  "the same without an error": {
+    "a": {
+      "keys": [
+        "2.0"
+      ],
+      "value": 7.0
+    },
+    "h": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": -4.0,
+          "s": {
+            "value": -4.0
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": -2.0,
+          "s": {
+            "value": 0.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "s": {
+            "value": 1.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 2.0,
+          "s": {
+            "value": 7.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 4.0,
+          "s": {
+            "value": 5.0
+          }
+        }
+      ]
+    }
+  },
+  "values of buckets": "500 search_phase_execution_exception  < aggregation_execution_exception buckets_path must reference either a number value or a single value numeric metric aggregation, got: [Object[]] at aggregation [u]"
+}

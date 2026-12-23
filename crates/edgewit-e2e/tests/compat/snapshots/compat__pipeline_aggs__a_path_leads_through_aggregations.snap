@@ -1,0 +1,108 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_aggs.rs
+expression: shown
+---
+{
+  "a named bucket": {
+    "keys": [
+      "apple"
+    ],
+    "value": 1.0
+  },
+  "a pipeline inside": {
+    "keys": [
+      "4.0"
+    ],
+    "value": 9.0
+  },
+  "a single bucket": {
+    "keys": [
+      "apple"
+    ],
+    "value": 1.0
+  },
+  "anonymous filters": {
+    "keys": [
+      "0"
+    ],
+    "value": 7.0
+  },
+  "before its buckets, with meta": {
+    "keys": [
+      "apple"
+    ],
+    "meta": {
+      "unit": "kg"
+    },
+    "value": 6.0
+  },
+  "date_histogram": {
+    "keys": [
+      "01.01.",
+      "02.01.",
+      "03.01."
+    ],
+    "value": 1.0
+  },
+  "extended_stats": {
+    "keys": [
+      "apple"
+    ],
+    "value": 3.632993161855452
+  },
+  "filters": {
+    "keys": [
+      "all"
+    ],
+    "value": 9.0
+  },
+  "how many buckets": {
+    "keys": [
+      "apple"
+    ],
+    "value": 3.0
+  },
+  "key": {
+    "keys": [
+      "4.0"
+    ],
+    "value": 4.0
+  },
+  "keyed": {
+    "keys": [
+      "2.0"
+    ],
+    "value": 2.0
+  },
+  "multi_terms": {
+    "keys": [
+      "apple|1",
+      "apple|2",
+      "apple|3",
+      "avocado|2",
+      "banana|2",
+      "banana|3",
+      "cherry|-4"
+    ],
+    "value": 1.0
+  },
+  "percentiles": {
+    "keys": [
+      "banana"
+    ],
+    "value": 3.0
+  },
+  "range": {
+    "keys": [
+      "2.0-*"
+    ],
+    "value": 3.0
+  },
+  "stats": {
+    "keys": [
+      "avocado",
+      "banana"
+    ],
+    "value": 2.0
+  }
+}
