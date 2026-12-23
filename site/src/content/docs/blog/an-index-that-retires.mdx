@@ -1,0 +1,94 @@
+---
+title: 'An index that retires: from every write to one small copy'
+description: 'Index blocks, _clone, _split and _shrink, and the ISM actions that use them. A policy can now stop the writes to an index, merge it, drop its replicas and close it.'
+date: 2026-12-23T14:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'We deleted a third of 60,000 log lines and the index stayed as large as before. One policy later it was 33% smaller, and the requests behind it work by hand too: _block, _clone, _split and _shrink.'
+---
+
+`logs-01` had 60,000 lines on 4 shards and took 7.4 MB. We deleted the 20,047 lines of level `info`, a third of them.
+The index still took 7.4 MB.
+
+A delete only marks a document. The space comes back when its segment is written again, and an index that gets no more
+writes has no reason to write its segments again. It needs someone to tell it that its working life is over.
+
+## Say that it is finished
+
+```sh
+curl -X PUT localhost:9200/logs-01/_block/write
+
+curl -X PUT localhost:9200/logs-01/_doc/1 -H 'content-type: application/json' -d '{"n": 1}'
+# 403 cluster_block_exception: index [logs-01] blocked by: [FORBIDDEN/8/index write (api)];
+```
+
+An index takes four such blocks: `write`, `read`, `read_only` and `metadata`. Every node of a cluster refuses what they
+refuse, with the texts of OpenSearch.
+
+## Give it fewer shards
+
+Four shards let 4 nodes share the writes. For 40,000 lines that are only read, one will do:
+
+```sh
+curl -X POST localhost:9200/logs-01/_shrink/logs-01-small -H 'content-type: application/json' \
+  -d '{"settings": {"index.number_of_shards": 1}}'
+```
+
+| Request | Shards of the new index |
+|---|---|
+| `_shrink` | A factor: 4 to 2 or 1 |
+| `_split` | A multiple: 4 to 8 |
+| `_clone` | As many |
+
+OpenSearch links the old files into the new index. Edgewit copies the documents, so a big index takes longer, but its
+shards need not meet on one node first. Until the last document is in, nobody can read the new index, and a copy that
+fails leaves nothing behind.
+
+## Let a policy do it
+
+Nobody wants to send these requests every morning. ISM policies had three actions in Edgewit: `rollover`, `snapshot` and
+`delete`. Now they have ten:
+
+```json
+{
+  "name": "warm",
+  "actions": [
+    {"force_merge": {"max_num_segments": 1}},
+    {"replica_count": {"number_of_replicas": 0}}
+  ],
+  "transitions": [{"state_name": "gone", "conditions": {"min_rollover_age": "30d"}}]
+}
+```
+
+`GET /_plugins/_ism/explain/logs-01` told us how it went:
+
+```text
+Successfully set index to read-only [index=logs-01]
+Successfully called force merge [index=logs-01]
+Waiting for force merge to complete [index=logs-01]
+Successfully confirmed segments force merged [index=logs-01]
+```
+
+| `logs-01` | Lines | Size |
+|---|---|---|
+| Full | 60,000 | 7.4 MB |
+| After the delete | 39,953 | 7.4 MB |
+| After the policy | 39,953 | 5.0 MB |
+
+`read_only`, `read_write`, `index_priority`, `close` and `open` are the other five.
+
+## What the table taught us
+
+Our first run of it had 7.4 MB in every row. `_forcemerge` left a shard alone when it had one segment already, deleted
+lines and all. Writing this post found the mistake, and vNEXT writes such a segment again.
+
+## Checked against OpenSearch
+
+A policy step takes OpenSearch a minute, so we ran 13 policies against 3.10.1 once, wrote down each step, message and
+setting, and test Edgewit against those. The answers to the requests are compared in CI on every change.
+
+One name there is misleading: the action `read_only` sets the `write` block. With a real `read_only` block, the actions
+after it would all be refused.
+
+The [ingestion guide](../../guides/ingestion/#shrink-what-you-keep) has the actions, and the
+[configuration guide](../../guides/configuration/#block-an-index) the blocks and the copies.
