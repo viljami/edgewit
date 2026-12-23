@@ -26,13 +26,24 @@ struct Node {
     address: String,
     client: Client,
     log: PathBuf,
-    _child: Child,
+    child: Child,
     _dir: TempDir,
 }
 
 impl Node {
-    /// A node that may read from this machine, with the further variables `env`.
+    /// A node that may read from this machine, with the further variables `env`. Another process may take the port
+    /// before the node does; the node then ends, and the next one tries another port.
     async fn start(env: &[(&str, &Path)]) -> Self {
+        for _ in 0..5 {
+            if let Some(node) = Self::try_start(env).await {
+                return node;
+            }
+        }
+        panic!("every port was taken");
+    }
+
+    /// `None` when the node's port was taken.
+    async fn try_start(env: &[(&str, &Path)]) -> Option<Self> {
         let dir = tempfile::tempdir().expect("a temp dir");
         let port = TcpListener::bind("127.0.0.1:0")
             .and_then(|listener| listener.local_addr())
@@ -54,21 +65,29 @@ impl Node {
             .kill_on_drop(true)
             .spawn()
             .expect("spawn edgewit");
-        let node = Self {
+        let mut node = Self {
             address,
             client: Client::new(None),
             log,
-            _child: child,
+            child,
             _dir: dir,
         };
         let started = Instant::now();
-        // Documents are refused until the node has recovered, which is after it first answers.
-        while !matches!(node.send(Method::GET, "/_count", "").await, Ok((status, _)) if status.is_success())
+        // Documents are refused until the node has recovered, which is after it first answers. Before the node has the
+        // port, another one may answer on it.
+        let listening = format!("listening on {}", node.address);
+        while !(node.logged().contains(&listening)
+            && matches!(node.send(Method::GET, "/_count", "").await, Ok((status, _)) if status.is_success()))
         {
+            if node.child.try_wait().expect("the node's status").is_some() {
+                let logged = node.logged();
+                assert!(logged.contains("Address already in use"), "{logged}");
+                return None;
+            }
             assert!(started.elapsed() < PATIENCE, "{}", node.logged());
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
-        node
+        Some(node)
     }
 
     async fn send(
@@ -146,6 +165,13 @@ async fn every_batch_is_copied_and_the_scroll_is_closed() {
             "DELETE /_search/scroll"
         ]
     );
+}
+
+#[tokio::test]
+async fn elasticsearch_7_is_read_too() {
+    let (node, _source, (status, body)) = copied(3, Fault::Elasticsearch7).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(node.get("/copy/_count").await["count"], 3);
 }
 
 #[tokio::test]

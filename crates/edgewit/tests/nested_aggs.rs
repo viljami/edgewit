@@ -81,6 +81,34 @@ async fn objects_of_every_document_are_counted_over_blocks_segments_and_shards()
     );
 }
 
+/// `reverse_nested` with nothing inside it still counts the objects between.
+#[tokio::test]
+async fn objects_between_are_counted_without_an_aggregation_on_them() {
+    let server = server();
+    let mapping = json!({"mappings": {"properties": {"items": {"type": "nested", "properties": {
+        "parts": {"type": "nested", "properties": {"k": {"type": "keyword"}}},
+    }}}}});
+    server
+        .put("/orders")
+        .json(&mapping)
+        .await
+        .assert_status_ok();
+    let order = json!({"items": [
+        {"parts": [{"k": "a"}, {"k": "b"}, {"k": "c"}]}, {"parts": [{"k": "a"}]}, {"parts": []},
+    ]});
+    let created = server.put("/orders/_doc/1?refresh=true").json(&order).await;
+    created.assert_status(StatusCode::CREATED);
+    let body = json!({"aggs": {"parts": {"nested": {"path": "items.parts"}, "aggs": {
+        "items": {"reverse_nested": {"path": "items"}},
+    }}}});
+
+    let answer = server.post("/orders/_search").json(&body).await;
+
+    answer.assert_status_ok();
+    let parts = json!({"doc_count": 4, "items": {"doc_count": 2}});
+    assert_eq!(answer.json::<Value>()["aggregations"]["parts"], parts);
+}
+
 #[rstest]
 #[case::top_hits(json!({"x": {"top_hits": {}}}), "[top_hits] and [filters] under [nested] are not supported by Edgewit")]
 #[case::filters(
