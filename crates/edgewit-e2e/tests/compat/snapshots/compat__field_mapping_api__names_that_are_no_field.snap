@@ -1,0 +1,86 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_mapping_api.rs
+expression: steps
+---
+[
+  {
+    "body": {
+      "{index}": {
+        "mappings": {}
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/user",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {}
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/empty,lines",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {}
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/raw",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {}
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/TITLE",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {}
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/labels.a",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {}
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/nope,",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {}
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/%20day",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {}
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/_all",
+    "status": 200
+  }
+]

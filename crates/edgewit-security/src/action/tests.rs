@@ -65,6 +65,16 @@ fn resize() -> Access {
     index("indices:admin/mapping/put", "logs", false)
 )]
 #[case::get_mapping("GET", "/_mapping", index("indices:admin/mappings/get", "*", false))]
+#[case::field_mapping(
+    "GET",
+    "/logs/_mapping/field/a",
+    index("indices:admin/mappings/fields/get", "logs", false)
+)]
+#[case::field_mapping_of_every_index(
+    "GET",
+    "/_mapping/field/a",
+    index("indices:admin/mappings/fields/get", "*", false)
+)]
 #[case::cat_indices("GET", "/_cat/indices", index("indices:monitor/stats", "*", false))]
 #[case::cat_health("GET", "/_cat/health", cluster(&["cluster:monitor/health"]))]
 #[case::cat_segments(

@@ -1,0 +1,60 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_mapping_api.rs
+expression: log.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/day?include_defaults=x",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "request [/{index}/_mapping/field/day] contains unrecognized parameter: [cluster_manager_timeout]",
+        "root_cause": [
+          {
+            "reason": "request [/{index}/_mapping/field/day] contains unrecognized parameter: [cluster_manager_timeout]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/day?cluster_manager_timeout=1s",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "request [/_mapping/field/day] contains unrecognized parameter: [cluster_manager_timeout]",
+        "root_cause": [
+          {
+            "reason": "request [/_mapping/field/day] contains unrecognized parameter: [cluster_manager_timeout]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /_mapping/field/day?cluster_manager_timeout=1s",
+    "status": 400
+  }
+]
