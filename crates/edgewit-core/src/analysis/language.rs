@@ -4,7 +4,7 @@
 use waken_snowball::Algorithm;
 
 use super::{
-    filter::{ENGLISH_STOP_WORDS, Filter, normalization::Normalization},
+    filter::{ENGLISH_STOP_WORDS, Filter, Lowercase, normalization::Normalization, words::Words},
     stemmer::Stemmer,
     stop_words,
     tokenizer::{MAX_TOKEN_LENGTH, Tokenizer},
@@ -135,67 +135,74 @@ impl Language {
         }
     }
 
-    /// The filters after the tokenizer.
+    /// The filters after the tokenizer, with `stop_words` in place of the language's own, and without stemming the words in
+    /// `unstemmed`.
     #[must_use]
-    pub fn filters(self) -> Vec<Filter> {
+    pub fn filters(self, stop_words: Option<Words>, unstemmed: Words) -> Vec<Filter> {
         use Normalization::{
             Arabic, Bengali, Digits, German, Hindi, Indic, Persian, Romanian, Sorani,
         };
+        let lowercase = || Filter::Lowercase(Lowercase::Any);
+        let normalize = Filter::Normalize;
+        let elision = |articles: &[&str]| Filter::Elision(Words::new(articles, true));
+        let mut mark = Some(unstemmed)
+            .filter(|words| !words.is_empty())
+            .map(Filter::Mark);
         let mut filters = match self {
-            Self::Arabic => vec![Filter::Lowercase, Filter::Normalize(Digits)],
-            Self::Bengali => vec![
-                Filter::Lowercase,
-                Filter::Normalize(Digits),
-                Filter::Normalize(Indic),
-                Filter::Normalize(Bengali),
-            ],
-            Self::Catalan => vec![
-                Filter::Elision(&["d", "l", "m", "n", "s", "t"]),
-                Filter::Lowercase,
-            ],
-            Self::Cjk => vec![Filter::Cjk],
-            Self::English => vec![Filter::EnglishPossessive, Filter::Lowercase],
-            Self::French => vec![Filter::Elision(&FRENCH_ARTICLES), Filter::Lowercase],
-            Self::Greek => vec![Filter::GreekLowercase],
-            Self::Hindi => vec![
-                Filter::Lowercase,
-                Filter::Normalize(Digits),
-                Filter::Normalize(Indic),
-                Filter::Normalize(Hindi),
-            ],
+            Self::Arabic => vec![lowercase(), normalize(Digits)],
+            Self::Bengali | Self::Hindi => {
+                let own = if self == Self::Hindi { Hindi } else { Bengali };
+                let mut filters = vec![lowercase(), normalize(Digits)];
+                filters.extend(mark.take());
+                filters.extend([normalize(Indic), normalize(own)]);
+                filters
+            }
+            Self::Catalan => vec![elision(&["d", "l", "m", "n", "s", "t"]), lowercase()],
+            Self::Cjk => vec![Filter::CjkWidth, lowercase(), Filter::CjkBigram],
+            Self::English => vec![Filter::EnglishPossessive, lowercase()],
+            Self::French => vec![elision(&FRENCH_ARTICLES), lowercase()],
+            Self::Greek => vec![Filter::Lowercase(Lowercase::Greek)],
             // `h`, `n` and `t` are what the tokenizer leaves of a prefix such as `t-` in `t-athair`.
             Self::Irish => vec![
-                Filter::StopWords(&["H", "N", "T", "h", "n", "t"]),
-                Filter::Elision(&["b", "d", "m"]),
-                Filter::IrishLowercase,
+                Filter::Stop(Words::new(["h", "n", "t"], true)),
+                elision(&["b", "d", "m"]),
+                Filter::Lowercase(Lowercase::Irish),
             ],
-            Self::Italian => vec![Filter::Elision(&ITALIAN_ARTICLES), Filter::Lowercase],
+            Self::Italian => vec![elision(&ITALIAN_ARTICLES), lowercase()],
             Self::Persian => vec![
-                Filter::Lowercase,
-                Filter::Normalize(Digits),
-                Filter::Normalize(Arabic),
-                Filter::Normalize(Persian),
+                lowercase(),
+                normalize(Digits),
+                normalize(Arabic),
+                normalize(Persian),
             ],
-            Self::Sorani => vec![
-                Filter::Normalize(Sorani),
-                Filter::Lowercase,
-                Filter::Normalize(Digits),
-            ],
-            Self::Turkish => vec![Filter::Apostrophe, Filter::TurkishLowercase],
-            _ => vec![Filter::Lowercase],
+            Self::Sorani => vec![normalize(Sorani), lowercase(), normalize(Digits)],
+            Self::Turkish => vec![Filter::Apostrophe, Filter::Lowercase(Lowercase::Turkish)],
+            _ => vec![lowercase()],
         };
-        filters.push(Filter::StopWords(self.stop_words()));
+        filters.push(Filter::Stop(
+            stop_words.unwrap_or_else(|| Words::new(self.stop_words(), false)),
+        ));
         match self {
-            Self::Arabic => filters.push(Filter::Normalize(Arabic)),
-            Self::German => filters.push(Filter::Normalize(German)),
-            Self::Romanian => filters.push(Filter::Normalize(Romanian)),
+            Self::Arabic => filters.push(normalize(Arabic)),
+            Self::German => filters.extend(mark.take().into_iter().chain([normalize(German)])),
+            Self::Romanian => filters.push(normalize(Romanian)),
             _ => {}
+        }
+        filters.extend(mark);
+        if self == Self::Dutch {
+            filters.push(Filter::Overrides(
+                DUTCH_STEMS
+                    .iter()
+                    .map(|&(word, stem)| (word.to_owned(), stem.to_owned()))
+                    .collect(),
+            ));
         }
         filters.extend(self.stemmer().map(Filter::Stem));
         filters
     }
 
-    fn stop_words(self) -> &'static [&'static str] {
+    #[must_use]
+    pub fn stop_words(self) -> &'static [&'static str] {
         match self {
             Self::Arabic => &stop_words::ARABIC,
             Self::Armenian => &stop_words::ARMENIAN,
@@ -247,7 +254,7 @@ impl Language {
             Self::Catalan => Stemmer::Snowball(Algorithm::Catalan),
             Self::Czech => Stemmer::Czech,
             Self::Danish => Stemmer::Snowball(Algorithm::Danish),
-            Self::Dutch => Stemmer::Dutch,
+            Self::Dutch => Stemmer::Snowball(Algorithm::DutchPorter),
             Self::English => Stemmer::Porter,
             Self::Estonian => Stemmer::Snowball(Algorithm::Estonian),
             Self::Finnish => Stemmer::Snowball(Algorithm::Finnish),
@@ -276,7 +283,7 @@ impl Language {
 }
 
 /// `FrenchAnalyzer`'s articles and conjunctions that lose their last vowel.
-const FRENCH_ARTICLES: [&str; 13] = [
+pub const FRENCH_ARTICLES: [&str; 13] = [
     "l", "m", "t", "qu", "n", "s", "j", "d", "c", "jusqu", "quoiqu", "lorsqu", "puisqu",
 ];
 
@@ -284,4 +291,12 @@ const FRENCH_ARTICLES: [&str; 13] = [
 const ITALIAN_ARTICLES: [&str; 21] = [
     "c", "l", "all", "dall", "dell", "nell", "sull", "coll", "pell", "gl", "agl", "dagl", "degl",
     "negl", "sugl", "un", "m", "t", "s", "v", "d",
+];
+
+/// `DutchAnalyzer`'s words with a given stem.
+const DUTCH_STEMS: [(&str, &str); 4] = [
+    ("bromfiets", "bromfiets"),
+    ("ei", "eier"),
+    ("fiets", "fiets"),
+    ("kind", "kinder"),
 ];

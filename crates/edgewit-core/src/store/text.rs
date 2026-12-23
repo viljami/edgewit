@@ -10,7 +10,7 @@ use tantivy::{
     tokenizer::{Token, TokenStream, Tokenizer, TokenizerManager},
 };
 
-use crate::fields::Indexed;
+use crate::{analysis::Analyzer, fields::Indexed};
 
 /// The JSON field of analyzed `text` tokens.
 pub const TEXT: &str = "_text";
@@ -19,8 +19,6 @@ pub const NORMS: &str = "_norms";
 /// The tokenizer of [`TEXT`].
 pub const TOKENIZER: &str = "edgewit_positioned";
 
-/// Lucene's `position_increment_gap` for `text`: the positions between two values of one field.
-const POSITION_GAP: u32 = 100;
 /// Separates tokens in the encoded text.
 const TOKEN_SEP: char = '\u{1F}';
 /// Separates a token's position from its text.
@@ -42,16 +40,18 @@ pub fn register(index: &Index) {
 /// The `_text` and `_norms` values for the text values in `values`, or `None` when there are none.
 #[must_use]
 pub fn json_objects(values: &[(String, Indexed)]) -> Option<(OwnedValue, OwnedValue)> {
-    let mut by_path: BTreeMap<&str, Vec<(&str, crate::analysis::Analyzer)>> = BTreeMap::new();
+    // The values of a path are of one field, so they have one analyzer.
+    let mut by_path: BTreeMap<&str, (&Analyzer, Vec<&str>)> = BTreeMap::new();
     for (path, value) in values {
         if let Indexed::Text(text, analyzer) = value {
-            by_path.entry(path).or_default().push((text, *analyzer));
+            let (_, values) = by_path.entry(path).or_insert((analyzer, Vec::new()));
+            values.push(text);
         }
     }
     let mut texts = Vec::new();
     let mut norms = Vec::new();
-    for (path, values) in by_path {
-        let (encoded, length) = encode(&values);
+    for (path, (analyzer, values)) in by_path {
+        let (encoded, length) = encode(&values, analyzer);
         // A value with no tokens still has a length (0), so `exists` matches it, as Lucene's norms do.
         texts.push((path.to_owned(), OwnedValue::Str(encoded)));
         norms.push((path.to_owned(), OwnedValue::I64(i64::from(length))));
@@ -62,35 +62,23 @@ pub fn json_objects(values: &[(String, Indexed)]) -> Option<(OwnedValue, OwnedVa
     Some((OwnedValue::Object(texts), OwnedValue::Object(norms)))
 }
 
-/// One path's values as positioned tokens, and its length in tokens. Each value after the first starts
-/// [`POSITION_GAP`] positions after the last token before it, as Lucene places them.
-fn encode(values: &[(&str, crate::analysis::Analyzer)]) -> (String, u32) {
+/// One path's values as positioned tokens, and its length in tokens.
+fn encode(values: &[&str], analyzer: &Analyzer) -> (String, u32) {
     let mut encoded = String::new();
     let mut length = 0_u32;
-    // The position before the next value's first token, as Lucene's `FieldInvertState.position` (-1 at start).
-    let mut before = -1_i64;
-    for (index, (text, analyzer)) in values.iter().enumerate() {
-        if index > 0 {
-            before += i64::from(POSITION_GAP);
+    for token in analyzer.analyze_values(values).into_iter().flatten() {
+        if !encoded.is_empty() {
+            encoded.push(TOKEN_SEP);
         }
-        let mut last = before;
-        for token in analyzer.analyze(text) {
-            let position = before + 1 + i64::from(token.position);
-            if !encoded.is_empty() {
-                encoded.push(TOKEN_SEP);
-            }
-            encoded.push_str(&position.to_string());
-            encoded.push(POSITION_SEP);
-            encoded.extend(
-                token
-                    .text
-                    .chars()
-                    .filter(|&c| c != TOKEN_SEP && c != POSITION_SEP),
-            );
-            last = position;
-            length += 1;
-        }
-        before = last;
+        encoded.push_str(&token.position.to_string());
+        encoded.push(POSITION_SEP);
+        encoded.extend(
+            token
+                .text
+                .chars()
+                .filter(|&c| c != TOKEN_SEP && c != POSITION_SEP),
+        );
+        length += 1;
     }
     (encoded, length)
 }

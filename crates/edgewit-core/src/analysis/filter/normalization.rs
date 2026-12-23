@@ -1,5 +1,7 @@
 //! One spelling for letters and digits that a language writes in several ways, after Lucene 10.6: under the Apache licence 2.0, copyright The Apache Software Foundation.
 
+use super::letters;
+
 /// What a normalization filter replaces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Normalization {
@@ -19,24 +21,31 @@ pub enum Normalization {
     Persian,
     /// `RomanianNormalizationFilter`: `ş` and `ţ` with a cedilla become `ș` and `ț` with a comma.
     Romanian,
+    /// `ScandinavianNormalizationFilter`: see [`letters::scandinavian_normalization`].
+    Scandinavian,
+    /// `SerbianNormalizationFilter`: see [`letters::serbian_normalization`].
+    Serbian,
     /// `SoraniNormalizationFilter`.
     Sorani,
 }
 
 impl Normalization {
+    /// The normalization that OpenSearch has as the filter `name`. It has none for Romanian.
     #[must_use]
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Arabic => "arabic_normalization",
-            Self::Bengali => "bengali_normalization",
-            Self::Digits => "decimal_digit",
-            Self::German => "german_normalization",
-            Self::Hindi => "hindi_normalization",
-            Self::Indic => "indic_normalization",
-            Self::Persian => "persian_normalization",
-            Self::Romanian => "romanian_normalization",
-            Self::Sorani => "sorani_normalization",
-        }
+    pub fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "arabic_normalization" => Self::Arabic,
+            "bengali_normalization" => Self::Bengali,
+            "decimal_digit" => Self::Digits,
+            "german_normalization" => Self::German,
+            "hindi_normalization" => Self::Hindi,
+            "indic_normalization" => Self::Indic,
+            "persian_normalization" => Self::Persian,
+            "scandinavian_normalization" => Self::Scandinavian,
+            "serbian_normalization" => Self::Serbian,
+            "sorani_normalization" => Self::Sorani,
+            _ => return None,
+        })
     }
 
     #[must_use]
@@ -50,6 +59,8 @@ impl Normalization {
             Self::Indic => indic::normalize(word),
             Self::Persian => word.chars().filter_map(persian).collect(),
             Self::Romanian => word.replace('ş', "ș").replace('ţ', "ț"),
+            Self::Scandinavian => letters::scandinavian_normalization(word),
+            Self::Serbian => letters::serbian_normalization(word),
             Self::Sorani => sorani(word),
         }
     }

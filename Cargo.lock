@@ -896,6 +896,7 @@ dependencies = [
  "jiff",
  "md-5",
  "num-traits",
+ "regex-automata",
  "rstest",
  "serde",
  "serde_json",

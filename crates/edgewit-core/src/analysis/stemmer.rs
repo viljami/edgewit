@@ -4,11 +4,14 @@
 mod arabic_script;
 mod brazilian;
 mod galician;
+mod german;
 mod greek;
 mod indic;
 mod indonesian;
 mod latvian;
 mod light;
+pub mod named;
+mod older;
 mod rules;
 mod slavic;
 mod swedish;
@@ -23,13 +26,18 @@ pub enum Stemmer {
     Porter,
     /// A Snowball stemmer that agrees with Lucene's.
     Snowball(Algorithm),
-    /// Snowball's older Dutch stemmer, by Martin Porter, after Lucene's list of words with a given stem.
-    Dutch,
     /// Snowball's Norwegian stemmer as it was before it spared some words in `-ers` and took `ê`, `ò`, `ó` and `ô` for
     /// vowels.
     Norwegian,
     /// Snowball's older Swedish stemmer.
     Swedish,
+    /// Snowball's older German stemmer.
+    OlderGerman,
+    /// Snowball's stemmers for these languages without what is newer than Lucene's.
+    OlderEnglish,
+    OlderFrench,
+    OlderSpanish,
+    OlderTurkish,
     French,
     German,
     Italian,
@@ -49,14 +57,6 @@ pub enum Stemmer {
     Greek,
 }
 
-/// `DutchAnalyzer`'s words with a given stem.
-const DUTCH_STEMS: [(&str, &str); 4] = [
-    ("bromfiets", "bromfiets"),
-    ("ei", "eier"),
-    ("fiets", "fiets"),
-    ("kind", "kinder"),
-];
-
 impl Stemmer {
     /// The stem of `word`, which is in lower case.
     #[must_use]
@@ -64,10 +64,13 @@ impl Stemmer {
         match self {
             Self::Porter => porter::stem(word),
             Self::Snowball(algorithm) => snowball(algorithm, word),
-            Self::Dutch => given_stem(word)
-                .map_or_else(|| snowball(Algorithm::DutchPorter, word), ToOwned::to_owned),
             Self::Norwegian => norwegian(word),
             Self::Swedish => swedish::stem(word),
+            Self::OlderGerman => german::stem(word),
+            Self::OlderEnglish => older::english(word),
+            Self::OlderFrench => older::french(word),
+            Self::OlderSpanish => older::spanish(word),
+            Self::OlderTurkish => older::turkish(word),
             Self::French => light::french(word),
             Self::German => light::german(word),
             Self::Italian => light::italian(word),
@@ -87,23 +90,10 @@ impl Stemmer {
             Self::Greek => greek::stem(word),
         }
     }
-
-    /// Whether `word` has a given stem, which Lucene marks with the `keyword` attribute.
-    #[must_use]
-    pub fn is_given(self, word: &str) -> bool {
-        self == Self::Dutch && given_stem(word).is_some()
-    }
 }
 
 fn snowball(algorithm: Algorithm, word: &str) -> String {
     waken_snowball::stem(algorithm, word).into_owned()
-}
-
-fn given_stem(word: &str) -> Option<&'static str> {
-    DUTCH_STEMS
-        .iter()
-        .find(|(given, _)| *given == word)
-        .map(|(_, stem)| *stem)
 }
 
 /// Lucene takes the ending `-ers` off every word where endings count, and the `-s` alone off one where only that does.

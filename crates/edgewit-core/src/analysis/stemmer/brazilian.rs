@@ -67,7 +67,13 @@ const VERB_ENDINGS: [&str; 110] = [
 ];
 
 pub fn stem(word: &str) -> String {
-    let plain: String = word.chars().map(without_accent).collect();
+    const MARKS: [char; 8] = ['"', '\'', '-', ',', ';', '.', '?', '!'];
+    let lower = word.to_lowercase();
+    let mut plain = lower.strip_prefix(MARKS).unwrap_or(&lower);
+    if plain.chars().nth(1).is_some() {
+        plain = plain.strip_suffix(MARKS).unwrap_or(plain);
+    }
+    let plain: String = plain.chars().map(without_accent).collect();
     if !(3..30).contains(&plain.encode_utf16().count()) {
         return word.to_owned();
     }

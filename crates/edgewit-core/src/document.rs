@@ -196,10 +196,17 @@ impl Walk<'_> {
                     .try_for_each(|item| self.leaf(field, full, at, item))
             }
             _ if fits(field, value) => match field {
-                FieldType::Text(text) => text
-                    .fields
-                    .iter()
-                    .try_for_each(|(name, sub)| self.leaf(sub, &join(full, name), at, value)),
+                FieldType::Text(text) => {
+                    if let Some(value) = value.as_str()
+                        && self.mappings.is_indexed(full)
+                        && let Some(why) = text.index_analyzer().too_long(value)
+                    {
+                        return Err(too_long::error(full, &why));
+                    }
+                    text.fields
+                        .iter()
+                        .try_for_each(|(name, sub)| self.leaf(sub, &join(full, name), at, value))
+                }
                 _ => Ok(()),
             },
             _ => Err(IndexError::mapper_parsing(format!(
@@ -326,6 +333,7 @@ fn preview(value: &Value) -> String {
 }
 
 mod level;
+mod too_long;
 
 use level::Level;
 

@@ -1,0 +1,119 @@
+//! What the catalog holds about one index.
+
+use std::{
+    collections::BTreeMap,
+    io,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
+
+use crate::{
+    alias::Alias,
+    analysis::registry::Analyzers,
+    data_stream::Backing,
+    error::IndexError,
+    mapping::Mappings,
+    settings::{IndexSettings, Update},
+};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct IndexMeta {
+    pub name: String,
+    pub uuid: String,
+    /// Epoch milliseconds.
+    pub creation_date: u64,
+    /// Catalogs written before T-52 have none: they get OpenSearch's defaults, as every index had then.
+    #[serde(default)]
+    pub settings: IndexSettings,
+    /// Catalogs written before T-53 have none: they get the default, `dynamic: strict` without fields.
+    #[serde(default)]
+    pub mappings: Mappings,
+    /// The aliases that point to this index (T-147). Catalogs written before have none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub aliases: BTreeMap<String, Alias>,
+    /// Closed with `POST /{index}/_close`: its data stays, but it can be neither read nor written until opened.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
+    /// The data stream this is a backing index of (ADR 0130).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_stream: Option<Backing>,
+    /// For a search by a user with field-level security: the fields shown ([`crate::restrict`]). Never stored.
+    #[serde(skip)]
+    pub shown_fields: Option<std::sync::Arc<crate::restrict::FieldRule>>,
+    /// For a search by a user with field masking: the fields masked ([`crate::restrict::mask`]). Never stored.
+    #[serde(skip)]
+    pub masked_fields: Option<crate::restrict::Masked>,
+}
+
+impl Serialize for IndexMeta {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for IndexMeta {
+    /// Reads the index as it is stored, and builds the analyzers that its settings define for its mappings.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut meta = Self::deserialize(deserializer)?;
+        meta.rebuild_analyzers().map_err(|error| {
+            de::Error::custom(format!("index [{}]: {}", meta.name, error.reason))
+        })?;
+        Ok(meta)
+    }
+}
+
+impl IndexMeta {
+    /// Applies a `PUT /{index}/_settings` change.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`IndexSettings::update`], of [`IndexSettings::analyzers`] and of [`Mappings::bind`].
+    pub fn update_settings(&mut self, update: &Update) -> Result<(), IndexError> {
+        self.settings
+            .update(update, &self.name, &self.uuid, &self.mappings, self.closed)?;
+        if self.closed {
+            self.mappings.bind(&self.settings.analyzers()?)
+        } else {
+            self.rebuild_analyzers()
+        }
+    }
+
+    /// Builds the analyzers from the settings again, whose limits may be lower now than when the analyzers were defined.
+    fn rebuild_analyzers(&mut self) -> Result<(), IndexError> {
+        let limits = &self.settings.limits;
+        self.mappings.bind(&Analyzers::rebuild(
+            &self.settings.analysis,
+            limits.max_ngram_diff,
+        )?)
+    }
+
+    /// A new index named `name`, created now, with a fresh uuid: 16 random bytes as URL-safe base64 without
+    /// padding, like OpenSearch's (ADR 0005).
+    ///
+    /// # Errors
+    ///
+    /// When the system has no randomness or its clock is before 1970.
+    pub fn new(name: &str) -> io::Result<Self> {
+        let mut bytes = [0_u8; 16];
+        getrandom::fill(&mut bytes).map_err(io::Error::other)?;
+        let creation_date = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(io::Error::other)?
+            .as_millis();
+        Ok(Self {
+            name: name.to_owned(),
+            uuid: URL_SAFE_NO_PAD.encode(bytes),
+            creation_date: u64::try_from(creation_date).map_err(io::Error::other)?,
+            settings: IndexSettings::default(),
+            mappings: Mappings::default(),
+            aliases: BTreeMap::new(),
+            closed: false,
+            data_stream: None,
+            shown_fields: None,
+            masked_fields: None,
+        })
+    }
+}

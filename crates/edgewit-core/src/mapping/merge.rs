@@ -2,8 +2,10 @@
 //! change is OpenSearch's `illegal_argument_exception`.
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/put-mapping/>
 
+use std::sync::Arc;
+
 use super::{DEFAULT_DATE_FORMAT, FieldType, MappingUpdate, Mappings, Properties};
-use crate::error::IndexError;
+use crate::{analysis::registry::Analyzers, error::IndexError};
 
 impl Mappings {
     /// Applies `update`: its `dynamic` when given, and its fields, added at any depth. On an error `self` may be
@@ -30,8 +32,33 @@ impl Mappings {
                 current.insert(param.clone(), value.clone());
             }
         }
-        merge_properties(&mut self.properties, &update.properties, "")
+        merge_properties(&mut self.properties, &update.properties, "")?;
+        self.bind(&self.analyzers.clone())
     }
+
+    /// Gives each text field its analyzers from `analyzers`, those of the index.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` or `mapper_parsing_exception` for a name that the index has no analyzer for.
+    pub fn bind(&mut self, analyzers: &Arc<Analyzers>) -> Result<(), IndexError> {
+        self.analyzers = Arc::clone(analyzers);
+        bind_properties(&mut self.properties, analyzers)
+    }
+}
+
+fn bind_properties(properties: &mut Properties, analyzers: &Analyzers) -> Result<(), IndexError> {
+    for field in properties.values_mut() {
+        match field {
+            FieldType::Object(inner) => bind_properties(inner, analyzers)?,
+            FieldType::Text(text) => {
+                text.bind(analyzers)?;
+                bind_properties(&mut text.fields, analyzers)?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 fn merge_properties(
@@ -57,13 +84,11 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
             merge_properties(current, added, &format!("{path}."))
         }
         (FieldType::Text(current), FieldType::Text(added)) => {
-            if current.analyzer != added.analyzer {
-                let shown =
-                    |name: &Option<String>| name.clone().unwrap_or_else(|| "default".to_owned());
+            if current.index_name() != added.index_name() {
                 return Err(IndexError::illegal_argument(format!(
                     "Mapper for [{path}] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [{}] to [{}]",
-                    shown(&current.analyzer),
-                    shown(&added.analyzer)
+                    current.index_name(),
+                    added.index_name()
                 )));
             }
             current.search_analyzer.clone_from(&added.search_analyzer);

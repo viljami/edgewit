@@ -217,6 +217,18 @@ impl OpenSearchError {
         {
             cause.insert("caused_by".into(), caused_by.cause().into());
         }
+        if let Some(detail) = self
+            .detail
+            .as_ref()
+            .filter(|detail| !detail.suppressed.is_empty())
+        {
+            let suppressed: Vec<Value> = detail
+                .suppressed
+                .iter()
+                .map(|error| error.cause().into())
+                .collect();
+            cause.insert("suppressed".into(), suppressed.into());
+        }
         if self.kind != "search_phase_execution_exception" {
             return cause;
         }
@@ -264,6 +276,7 @@ impl OpenSearchError {
         };
         // As in OpenSearch: only the error itself names its cause.
         root_cause.remove("caused_by");
+        root_cause.remove("suppressed");
         if let Some(reason) = self.detail.and_then(|detail| detail.root_cause) {
             root_cause.insert("reason".into(), reason.into());
         }
@@ -293,6 +306,8 @@ struct Detail {
     metadata: Vec<(&'static str, String)>,
     /// Rendered as `caused_by`.
     caused_by: Option<OpenSearchError>,
+    /// Rendered as `suppressed`.
+    suppressed: Vec<OpenSearchError>,
 }
 
 /// Statuses follow OpenSearch (ADR 0005): `i_o_exception` is 500, as OpenSearch answers any exception it does not
@@ -349,6 +364,7 @@ fn status(error: &IndexError) -> StatusCode {
         | ErrorKind::JsonParseException
         | ErrorKind::ParsingException
         | ErrorKind::NumberFormatException
+        | ErrorKind::ClassNotFoundException
         | ErrorKind::QueryShardException
         | ErrorKind::TooManyClauses
         | ErrorKind::TooManyNestedClauses
@@ -384,12 +400,14 @@ impl From<IndexError> for OpenSearchError {
         let status = status(&error);
         let position = error.position().map(|pos| (pos.line, pos.col));
         let metadata = error.metadata().to_vec();
-        let (cause, caused_by) = error.detail.map_or((None, None), |detail| {
-            (
-                detail.cause.map(Self::from),
-                detail.caused_by.map(Self::from),
-            )
-        });
+        let (cause, caused_by, suppressed) =
+            error.detail.map_or((None, None, Vec::new()), |detail| {
+                (
+                    detail.cause.map(Self::from),
+                    detail.caused_by.map(Self::from),
+                    detail.suppressed.into_iter().map(Self::from).collect(),
+                )
+            });
         Self {
             status,
             kind: error.kind.as_str(),
@@ -401,6 +419,7 @@ impl From<IndexError> for OpenSearchError {
             detail: (position.is_some()
                 || cause.is_some()
                 || caused_by.is_some()
+                || !suppressed.is_empty()
                 || error.root_cause.is_some()
                 || !metadata.is_empty())
             .then(|| {
@@ -410,6 +429,7 @@ impl From<IndexError> for OpenSearchError {
                     cause,
                     metadata,
                     caused_by,
+                    suppressed,
                 })
             }),
         }

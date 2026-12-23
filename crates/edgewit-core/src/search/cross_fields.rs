@@ -77,16 +77,13 @@ fn groups<'m>(
     fields: &[(String, f32)],
     analyzer: Option<&'m str>,
 ) -> Vec<Group<'m>> {
-    let named = analyzer.and_then(|name| Some((Analyzer::named(name)?, name)));
+    let named = analyzer.and_then(|name| Some((mappings.analyzers.analyzer(name)?, name)));
     let mut groups: Vec<Group<'m>> = Vec::new();
     for (field, weight) in fields.iter().cloned() {
         let analyzer = match fields::lookup(mappings, &field) {
             None | Some(FieldType::Object(_)) => continue,
-            Some(_) if named.is_some() => named,
-            Some(FieldType::Text(text)) => Some((
-                text.search_analyzer(),
-                text.named_search_analyzer().unwrap_or("default"),
-            )),
+            Some(_) if named.is_some() => named.clone(),
+            Some(FieldType::Text(text)) => Some((text.search_analyzer(), text.search_name())),
             Some(_) => None,
         };
         let field = (field, weight);
@@ -104,7 +101,7 @@ fn groups<'m>(
 /// The words of `query` in the fields of `group`, one clause for each.
 fn words(mappings: &Mappings, query: &MultiMatch, group: &Group<'_>) -> Query {
     let whole = text(&query.query);
-    let words: Vec<String> = match group.analyzer {
+    let words: Vec<String> = match &group.analyzer {
         Some((analyzer, _)) => {
             let tokens = analyzer.analyze(&whole).into_iter();
             tokens.map(|token| token.text).collect()

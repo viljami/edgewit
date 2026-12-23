@@ -16,6 +16,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("index.mapping.nested_fields.limit", "50"),
     ("index.mapping.nested_objects.limit", "10000"),
     ("index.mapping.total_fields.limit", "1000"),
+    ("index.max_ngram_diff", "1"),
     ("index.max_regex_length", "1000"),
     ("index.max_terms_count", "65536"),
     ("index.priority", "1"),

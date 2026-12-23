@@ -291,7 +291,10 @@ struct Parser {
     flags: u32,
 }
 
+mod find;
 mod parse;
+
+pub use find::Finder;
 
 #[cfg(test)]
 mod tests;

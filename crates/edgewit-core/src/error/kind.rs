@@ -34,6 +34,8 @@ pub enum ErrorKind {
     AggregationInitializationException,
     /// A number parameter given as a string that is not one: Java's `NumberFormatException`.
     NumberFormatException,
+    /// A class that OpenSearch looks for by a name in a request, as the cause of another error.
+    ClassNotFoundException,
     /// A missing rollup job, as the index-management plugin reports it (404, ADR 0013).
     StatusException,
     /// OpenSearch's `status_exception` for a request it refuses, 400.
@@ -143,6 +145,7 @@ impl ErrorKind {
             Self::SocketTimeoutException => "socket_timeout_exception",
             Self::SslException => "s_s_l_exception",
             Self::NumberFormatException => "number_format_exception",
+            Self::ClassNotFoundException => "class_not_found_exception",
             Self::ParsingException => "parsing_exception",
             Self::QueryShardException => "query_shard_exception",
             Self::SearchPhaseExecutionException => "search_phase_execution_exception",

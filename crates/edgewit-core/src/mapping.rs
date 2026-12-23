@@ -1,12 +1,13 @@
 //! The typed mapping model (ADR 0005, T-53): what the create body's `mappings` may hold, and how `GET /{index}`
 //! shows it. <https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/>
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::{
+    analysis::registry::Analyzers,
     date_format::{self, FormatError},
     error::IndexError,
 };
@@ -86,6 +87,9 @@ pub struct Mappings {
     /// a release that did not keeps every value searchable until it is reindexed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub follows_options: bool,
+    /// The analyzers of the index, which its settings define.
+    #[serde(skip, default = "Analyzers::builtin")]
+    pub analyzers: Arc<Analyzers>,
 }
 
 impl Default for Mappings {
@@ -100,6 +104,7 @@ impl Default for Mappings {
             detection: Detection::default(),
             routing_required: false,
             follows_options: true,
+            analyzers: Analyzers::builtin(),
         }
     }
 }
@@ -270,6 +275,7 @@ impl Mappings {
             detection: update.detection,
             routing_required: update.routing_required.unwrap_or(false),
             follows_options: true,
+            analyzers: Analyzers::builtin(),
         })
     }
 

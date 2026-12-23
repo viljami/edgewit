@@ -1,12 +1,16 @@
 //! The create body's `settings` (spec §4, ADR 0005, T-52).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/create-index/>
 
-use std::{fmt::Display, str::FromStr, time::Duration};
+use std::{fmt::Display, str::FromStr, sync::Arc, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
+    analysis::{
+        definitions::{self, Definitions},
+        registry::Analyzers,
+    },
     error::IndexError,
     mapping::{FieldType, Mappings},
 };
@@ -95,6 +99,9 @@ pub struct IndexSettings {
     /// The settings kept only to be shown again, by their `index.` key ([`without_effect`], ADR 0104).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub without_effect: std::collections::BTreeMap<String, String>,
+    /// The analyzers the index defines, and what they are built from (ADR 0140).
+    #[serde(default, skip_serializing_if = "Definitions::is_empty")]
+    pub analysis: Definitions,
 }
 
 /// OpenSearch's default: one replica, no `refresh_interval` shown.
@@ -118,6 +125,7 @@ impl Default for IndexSettings {
             segment_replication: false,
             limits: Limits::default(),
             without_effect: std::collections::BTreeMap::new(),
+            analysis: Definitions::default(),
         }
     }
 }
@@ -194,44 +202,21 @@ impl IndexSettings {
         for (key, value) in flat(value) {
             settings.set(&key, value.as_deref())?;
         }
+        for (key, value) in analysis(value) {
+            settings.analysis.set(&key, &value);
+        }
         without_effect::check_routing_shards(&settings)?;
         settings.expand_replicas();
         Ok(settings)
     }
 
-    /// Applies a `PUT /{index}/_settings` change to the settings of index `name` (uuid `uuid`) with `mappings`.
+    /// The analyzers an index with these settings has.
     ///
     /// # Errors
     ///
-    /// OpenSearch's `illegal_argument_exception` for a setting fixed at creation (`number_of_shards`, and
-    /// `timestamp_field`, ADR 0012), those of [`IndexSettings::parse`] and of [`IndexSettings::check_mappings`].
-    pub fn update(
-        &mut self,
-        update: &Update,
-        name: &str,
-        uuid: &str,
-        mappings: &Mappings,
-    ) -> Result<(), IndexError> {
-        let fixed: Vec<&str> = update
-            .0
-            .iter()
-            .map(|(key, _)| key.as_str())
-            .filter(|key| {
-                [SHARDS, TIMESTAMP_FIELD, REPLICATION_TYPE].contains(key)
-                    || without_effect::is_fixed(key)
-            })
-            .collect();
-        if !fixed.is_empty() {
-            return Err(IndexError::illegal_argument(format!(
-                "Can't update non dynamic settings [[{}]] for open indices [[{name}/{uuid}]]",
-                fixed.join(", ")
-            )));
-        }
-        for (key, value) in &update.0 {
-            self.set(key, value.as_deref())?;
-        }
-        self.expand_replicas();
-        self.check_mappings(mappings)
+    /// Those of [`Analyzers::build`].
+    pub fn analyzers(&self) -> Result<Arc<Analyzers>, IndexError> {
+        Analyzers::build(&self.analysis, self.limits.max_ngram_diff)
     }
 
     /// Sets the `index.`-prefixed `key` to `value`, or back to its default for `None`.
@@ -293,6 +278,8 @@ impl IndexSettings {
                 None => _ = self.without_effect.remove(key),
             },
             (key, value) if self.limits.set(key, value)? => {}
+            // [`analysis`] has these as they were given.
+            (key, _) if key.starts_with(definitions::PREFIX) => {}
             _ => return Err(unknown(key)),
         }
         Ok(())
@@ -307,51 +294,6 @@ impl IndexSettings {
         {
             self.number_of_replicas = min;
         }
-    }
-}
-
-/// A `PUT /{index}/_settings` body: `index.`-prefixed keys and their values, `None` to reset one to its default.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Update(Vec<(String, Option<String>)>);
-
-impl Update {
-    /// The settings this update sets, by their `index.` key; `None` to reset one.
-    #[must_use]
-    pub fn entries(&self) -> &[(String, Option<String>)] {
-        &self.0
-    }
-
-    /// Parses a `PUT /{index}/_settings` body: settings in plain, nested or `index.`-prefixed form, optionally
-    /// wrapped in `settings`, as OpenSearch reads them.
-    ///
-    /// # Errors
-    ///
-    /// `parse_exception` for an empty body or invalid JSON, `action_request_validation_exception` when there is no
-    /// setting, `settings_exception` for an unknown one, and the value errors of [`IndexSettings::parse`] for the
-    /// settings that may change.
-    pub fn from_body(body: &[u8]) -> Result<Self, IndexError> {
-        if body.iter().all(u8::is_ascii_whitespace) {
-            return Err(IndexError::parse("request body is required"));
-        }
-        let value: Value = serde_json::from_slice(body)
-            .map_err(|err| IndexError::parse(format!("Failed to parse content to map: {err}")))?;
-        let value = value.get("settings").unwrap_or(&value);
-        let changes = if value.is_object() {
-            flat(value)
-        } else {
-            Vec::new()
-        };
-        if changes.is_empty() {
-            return Err(IndexError::validation("no settings to update"));
-        }
-        let mut scratch = IndexSettings::default();
-        for (key, value) in &changes {
-            if [SHARDS, TIMESTAMP_FIELD].contains(&key.as_str()) {
-                continue;
-            }
-            scratch.set(key, value.as_deref())?;
-        }
-        Ok(Self(changes))
     }
 }
 
@@ -381,6 +323,17 @@ fn flat(value: &Value) -> Vec<(String, Option<String>)> {
                 format!("index.{key}")
             };
             (key, value)
+        })
+        .collect()
+}
+
+/// The settings of `value` under `index.analysis.`, by the rest of their keys.
+fn analysis(value: &Value) -> Vec<(String, Value)> {
+    crate::template::body::flatten(value)
+        .into_iter()
+        .filter_map(|(key, value)| {
+            let key = key.strip_prefix(definitions::PREFIX)?;
+            Some((key.to_owned(), value))
         })
         .collect()
 }
@@ -467,11 +420,13 @@ mod follower;
 mod limits;
 mod replicas;
 mod time;
+mod update;
 mod without_effect;
 
 pub use limits::Limits;
 pub use replicas::REPLICATION_TYPE;
 use replicas::auto_expand_bounds;
+pub use update::Update;
 pub use without_effect::HIDDEN;
 
 #[cfg(test)]

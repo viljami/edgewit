@@ -1,9 +1,11 @@
-//! Chinese, Japanese and Korean, after Lucene 10.6's `CJKWidthFilter`, `LowerCaseFilter` and `CJKBigramFilter`: under the
-//! Apache licence 2.0, copyright The Apache Software Foundation. Words are not told apart: each pair of neighbouring
-//! characters is a token.
+//! Chinese, Japanese and Korean, after Lucene 10.6's `CJKWidthFilter` and `CJKBigramFilter`: under the Apache licence
+//! 2.0, copyright The Apache Software Foundation. Words are not told apart: each pair of neighbouring characters is a
+//! token.
 
-use super::{Token, lowercase};
-use crate::analysis::tokenizer::{HANGUL, HIRAGANA, IDEOGRAPHIC, KATAKANA};
+use crate::analysis::{
+    token::{Token, Tokens},
+    tokenizer::{HANGUL, HIRAGANA, IDEOGRAPHIC, KATAKANA},
+};
 
 const PAIR: &str = "<DOUBLE>";
 const SINGLE: &str = "<SINGLE>";
@@ -11,46 +13,46 @@ const SINGLE: &str = "<SINGLE>";
 /// A character and its byte range in the text.
 type Letter = (char, usize, usize);
 
-/// Lower case, with Latin letters and katakana in their usual width.
-pub fn normalize(word: &str) -> String {
-    lowercase(&usual_width(word))
-}
-
-/// `tokens` with each run of characters of these scripts cut into pairs; a character alone stays alone.
-pub fn pairs(tokens: Vec<Token>) -> Vec<Token> {
+/// Cuts each run of characters of these scripts into pairs; a character alone stays alone.
+pub fn pairs(tokens: &mut Tokens<'_>) {
     let mut found = Vec::new();
     let mut run: Vec<Letter> = Vec::new();
-    for token in tokens {
+    let trailing = tokens.end - tokens.list.last().map_or(0, |last| last.position + 1);
+    let mut next = 0;
+    let mut position = 0;
+    for token in std::mem::take(&mut tokens.list) {
         let is_cjk = [HANGUL, HIRAGANA, IDEOGRAPHIC, KATAKANA].contains(&token.kind);
         if !is_cjk || run.last().is_some_and(|(_, _, end)| *end != token.start) {
-            cut(&mut run, &mut found);
+            cut(&mut run, &mut found, &mut position);
         }
+        // A word that is missing before this one leaves its gap.
+        if !is_cjk {
+            position += token.position - next;
+        }
+        next = token.position + 1;
         if is_cjk {
-            run.extend(letters(&token));
+            run.extend(letters(&token, tokens.text));
         } else {
-            found.push(Token {
-                text: normalize(&token.text),
-                ..token
-            });
+            found.push(Token { position, ..token });
+            position += 1;
         }
     }
-    cut(&mut run, &mut found);
-    for (position, token) in (0..).zip(&mut found) {
-        token.position = position;
-    }
-    found
+    cut(&mut run, &mut found, &mut position);
+    tokens.end = position + trailing;
+    tokens.list = found;
 }
 
-/// The letters of `token`, each at its place, or all at the token's where two became one.
-fn letters(token: &Token) -> Vec<Letter> {
-    let text: Vec<char> = normalize(&token.text).chars().collect();
-    let places: Vec<(usize, usize)> = token
-        .text
+/// The letters of `token`, each at its place in `text`, or all at the token's when some are not as they were there.
+fn letters(token: &Token, text: &str) -> Vec<Letter> {
+    let letters = token.text.chars().count();
+    let places: Vec<(usize, usize)> = text[token.start..token.end]
         .char_indices()
         .map(|(at, c)| (token.start + at, token.start + at + c.len_utf8()))
         .collect();
-    let each = text.len() == places.len();
-    text.into_iter()
+    let each = letters == places.len();
+    token
+        .text
+        .chars()
         .enumerate()
         .map(|(at, c)| {
             let (start, end) = if each {
@@ -63,35 +65,31 @@ fn letters(token: &Token) -> Vec<Letter> {
         .collect()
 }
 
-fn cut(run: &mut Vec<Letter>, found: &mut Vec<Token>) {
+fn cut(run: &mut Vec<Letter>, found: &mut Vec<Token>, position: &mut u32) {
+    let mut push = |text: String, start: usize, end: usize, kind: &'static str| {
+        found.push(Token {
+            text,
+            position: *position,
+            start,
+            end,
+            kind,
+            keyword: false,
+        });
+        *position += 1;
+    };
     if let [(only, start, end)] = run.as_slice() {
-        found.push(token(only.to_string(), *start, *end, SINGLE));
+        push(only.to_string(), *start, *end, SINGLE);
     }
     for pair in run.windows(2) {
         if let [(first, start, _), (second, _, end)] = pair {
-            found.push(token(
-                [*first, *second].iter().collect(),
-                *start,
-                *end,
-                PAIR,
-            ));
+            push([*first, *second].iter().collect(), *start, *end, PAIR);
         }
     }
     run.clear();
 }
 
-fn token(text: String, start: usize, end: usize, kind: &'static str) -> Token {
-    Token {
-        text,
-        position: 0,
-        start,
-        end,
-        kind,
-    }
-}
-
 /// Full width Latin letters and half width katakana as the usual ones; a sound mark joins the katakana before it.
-fn usual_width(word: &str) -> String {
+pub fn usual_width(word: &str) -> String {
     let mut text = String::with_capacity(word.len());
     for c in word.chars() {
         let joined = match (text.chars().last(), c) {

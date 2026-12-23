@@ -152,10 +152,7 @@ pub async fn put(
             &catalog,
             update.entries(),
         );
-        catalog.update_resolved(&index, |meta| {
-            meta.settings
-                .update(&update, &meta.name, &meta.uuid, &meta.mappings)
-        })
+        catalog.update_resolved(&index, |meta| meta.update_settings(&update))
     })
     .await?;
     Ok(render::json(&json!({ "acknowledged": true }), pretty))

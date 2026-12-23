@@ -13,6 +13,8 @@ use crate::error::IndexError;
 const MAX_TERMS_COUNT: &str = "index.max_terms_count";
 /// The longest regular expression a query may have, in characters.
 const MAX_REGEX_LENGTH: &str = "index.max_regex_length";
+/// The most that `max_gram` and `min_gram` of an `ngram` tokenizer may differ.
+const MAX_NGRAM_DIFF: &str = "index.max_ngram_diff";
 const TOTAL_FIELDS: &str = "index.mapping.total_fields.limit";
 const DEPTH: &str = "index.mapping.depth.limit";
 const NESTED_FIELDS: &str = "index.mapping.nested_fields.limit";
@@ -31,6 +33,8 @@ pub struct Limits {
     pub max_terms_count: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_regex_length: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_ngram_diff: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mapping_total_fields: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -95,6 +99,7 @@ impl Limits {
         let (limit, min, ceiling) = match key {
             MAX_TERMS_COUNT => (&mut self.max_terms_count, 1, None),
             MAX_REGEX_LENGTH => (&mut self.max_regex_length, 1, None),
+            MAX_NGRAM_DIFF => (&mut self.max_ngram_diff, 0, None),
             TOTAL_FIELDS => (&mut self.mapping_total_fields, 0, None),
             DEPTH => (&mut self.mapping_depth, 1, Some(DEPTH_CEILING)),
             NESTED_FIELDS => (&mut self.mapping_nested_fields, 0, None),
@@ -104,9 +109,9 @@ impl Limits {
         };
         *limit = value
             .map(|value| {
-                // The two query limits are 32-bit in OpenSearch, the mapping limits 64-bit.
+                // The mapping limits are 64-bit in OpenSearch, the others 32-bit.
                 let parsed = match key {
-                    MAX_TERMS_COUNT | MAX_REGEX_LENGTH => whole::<i32, u64>(key, value, min)?,
+                    MAX_TERMS_COUNT | MAX_REGEX_LENGTH | MAX_NGRAM_DIFF => whole::<i32, u64>(key, value, min)?,
                     _ => whole::<i64, u64>(key, value, min)?,
                 };
                 match ceiling {
@@ -129,6 +134,7 @@ impl Limits {
         for (name, limit) in [
             ("max_terms_count", self.max_terms_count),
             ("max_regex_length", self.max_regex_length),
+            ("max_ngram_diff", self.max_ngram_diff),
         ] {
             if let Some(limit) = limit {
                 settings[name] = limit.to_string().into();

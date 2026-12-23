@@ -21,7 +21,7 @@ use crate::{
     error::IndexError,
     fields,
     json_tree::Node,
-    mapping::{FieldType, TextField},
+    mapping::{FieldType, Mappings},
 };
 
 mod automaton;
@@ -50,7 +50,7 @@ pub struct Fuzzy {
 }
 
 /// The letters a fuzzy term is written in, to be compared with the tokens of a `text` field.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Letters {
     /// As the request has it.
     AsGiven,
@@ -60,13 +60,16 @@ pub enum Letters {
     Of(Analyzer),
 }
 
-impl Letters {
-    pub(super) fn write(self, term: &str, field: &TextField) -> String {
-        match self {
-            Self::AsGiven => term.to_owned(),
-            Self::Field => field.search_analyzer().normalize(term),
-            Self::Of(analyzer) => analyzer.normalize(term),
-        }
+impl Fuzzy {
+    /// The term to look for in `field`.
+    #[must_use]
+    pub fn value_on(&self, mappings: &Mappings, field: &str) -> String {
+        let analyzer = match (fields::lookup(mappings, field), &self.letters) {
+            (Some(FieldType::Text(text)), Letters::Field) => text.search_analyzer(),
+            (Some(FieldType::Text(_)), Letters::Of(analyzer)) => analyzer.clone(),
+            _ => return self.value.clone(),
+        };
+        analyzer.normalize(&self.value)
     }
 }
 
@@ -162,10 +165,7 @@ fn targets<'q>(
             path,
             // Lucene scans the doc values of a field without an index, and scores every match the same.
             size: size.filter(|_| ctx.mappings.is_indexed(path)),
-            value: match fields::lookup(ctx.mappings, path) {
-                Some(FieldType::Text(text)) => query.letters.write(&query.value, text),
-                _ => query.value.clone(),
-            },
+            value: query.value_on(ctx.mappings, path),
             boost: query.boost * weight,
         });
     }

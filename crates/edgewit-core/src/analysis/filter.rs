@@ -1,16 +1,20 @@
-//! Lucene's token filters as OpenSearch names them: `lowercase`, `uppercase` and `stop`; and those that only the
-//! language analyzers use. A removed token leaves a gap
-//! in the positions, as Lucene's position increments do.
+//! Lucene's token filters as OpenSearch names them, and those that only the language analyzers use. A removed token leaves
+//! a gap in the positions, as Lucene's position increments do.
+//! <https://docs.opensearch.org/3.10/analyzers/token-filters/index/>
 
-use std::{borrow::Cow, sync::LazyLock};
+use std::collections::BTreeMap;
 
-use fancy_regex::{Captures, Regex};
-
-use super::{Token, stemmer::Stemmer};
+use super::{budget::Budget, stemmer::Stemmer, token::Tokens};
+use crate::java_regex::{JavaRegex, Replacement};
 use normalization::Normalization;
+use words::Words;
 
 mod cjk;
+pub mod define;
+pub mod letters;
 pub mod normalization;
+mod whole;
+pub mod words;
 
 /// Lucene's `EnglishAnalyzer.ENGLISH_STOP_WORDS_SET`, the `stop` filter's default (`_english_`).
 pub const ENGLISH_STOP_WORDS: [&str; 33] = [
@@ -19,120 +23,151 @@ pub const ENGLISH_STOP_WORDS: [&str; 33] = [
     "they", "this", "to", "was", "will", "with",
 ];
 
+/// What `lowercase` does with the letters of some languages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lowercase {
+    Any,
+    Greek,
+    Irish,
+    Turkish,
+}
+
 /// A token filter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Filter {
-    Lowercase,
+    Lowercase(Lowercase),
     Uppercase,
-    /// Removes the tokens in `words`; with `ignore_case`, compared in lower case.
-    Stop {
-        words: Vec<String>,
-        ignore_case: bool,
+    /// Removes these tokens.
+    Stop(Words),
+    /// Removes the tokens that are not among these.
+    Keep(Words),
+    /// Keeps the tokens of these types, or with `exclude` those of other types.
+    KeepTypes {
+        types: Vec<String>,
+        exclude: bool,
     },
-    /// Removes the tokens in a language's sorted list.
-    StopWords(&'static [&'static str]),
+    /// Keeps the tokens of `min` to `max` UTF-16 units.
+    Length {
+        min: usize,
+        max: usize,
+    },
+    Limit {
+        max: usize,
+        all: bool,
+    },
+    Unique {
+        same_position: bool,
+    },
+    Fingerprint {
+        separator: char,
+        max: usize,
+    },
+    /// Cuts a token after `length` UTF-16 units, and also a pattern when an index defines the filter.
+    Truncate {
+        length: usize,
+        patterns: bool,
+    },
+    Trim,
+    Reverse,
+    Replace {
+        pattern: JavaRegex,
+        with: Replacement,
+        all: bool,
+    },
+    /// Lucene's `ClassicFilter`: takes the `'s` off what the `classic` tokenizer calls an apostrophe word, and the dots
+    /// off its acronyms. No tokenizer here has those types.
+    Classic,
+    AsciiFolding,
+    ScandinavianFolding,
     /// Lucene's `EnglishPossessiveFilter`: takes the `'s` off the end of a token.
     EnglishPossessive,
     /// Lucene's `ElisionFilter`: takes one of these articles and the apostrophe after it off the start of a token.
-    Elision(&'static [&'static str]),
+    Elision(Words),
     /// Lucene's `ApostropheFilter`: cuts a token at its first apostrophe.
     Apostrophe,
-    /// Lucene's `IrishLowerCaseFilter`.
-    IrishLowercase,
-    /// Lucene's `TurkishLowerCaseFilter`.
-    TurkishLowercase,
-    /// Lucene's `GreekLowerCaseFilter`: lower case without accents, and with one form of sigma.
-    GreekLowercase,
-    /// What Lucene does with Chinese, Japanese and Korean: see [`cjk`].
-    Cjk,
+    /// Lucene's `CJKWidthFilter` and `CJKBigramFilter`: see [`cjk`].
+    CjkWidth,
+    CjkBigram,
     Normalize(Normalization),
+    /// Marks these words, which no stemmer changes then.
+    Mark(Words),
+    /// Marks the words that match.
+    MarkPattern(JavaRegex),
+    /// Gives these words a stem, and marks them.
+    Overrides(BTreeMap<String, String>),
     Stem(Stemmer),
 }
 
 impl Filter {
-    /// The filter OpenSearch names `name`, with its defaults.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        Some(match name {
-            "lowercase" => Self::Lowercase,
-            "uppercase" => Self::Uppercase,
-            "stop" => Self::english_stop(),
-            _ => return None,
-        })
-    }
-
-    /// `stop` with the English stop words.
-    #[must_use]
-    pub fn english_stop() -> Self {
-        Self::Stop {
-            words: Self::english_stop_words(),
-            ignore_case: false,
-        }
-    }
-
-    /// [`ENGLISH_STOP_WORDS`], owned.
-    #[must_use]
-    pub fn english_stop_words() -> Vec<String> {
-        ENGLISH_STOP_WORDS
-            .iter()
-            .map(|&word| word.to_owned())
-            .collect()
-    }
-
-    #[must_use]
-    pub fn name(&self) -> &'static str {
+    /// Changes `tokens` as this filter does.
+    pub fn apply(&self, tokens: &mut Tokens<'_>) {
         match self {
-            Self::Lowercase => "lowercase",
-            Self::Uppercase => "uppercase",
-            Self::Stop { .. } | Self::StopWords(_) => "stop",
-            Self::EnglishPossessive => "possessive_english",
-            Self::Elision(_) => "elision",
-            Self::Apostrophe => "apostrophe",
-            Self::IrishLowercase => "irish_lowercase",
-            Self::TurkishLowercase => "turkish_lowercase",
-            Self::GreekLowercase => "greek_lowercase",
-            Self::Cjk => "cjk_bigram",
-            Self::Normalize(normalization) => normalization.name(),
-            Self::Stem(_) => "stemmer",
-        }
-    }
-
-    /// `tokens` after this filter.
-    #[must_use]
-    pub fn apply(&self, tokens: Vec<Token>) -> Vec<Token> {
-        match self {
-            Self::Cjk => cjk::pairs(tokens),
-            Self::StopWords(words) => tokens
-                .into_iter()
-                .filter(|token| words.binary_search(&token.text.as_str()).is_err())
-                .collect(),
-            Self::Stop { words, ignore_case } => tokens
-                .into_iter()
-                .filter(|token| {
-                    if *ignore_case {
-                        let text = lowercase(&token.text);
-                        !words.iter().any(|word| lowercase(word) == text)
-                    } else {
-                        !words.contains(&token.text)
+            Self::Stop(words) => tokens.retain(|token| !words.contains(&token.text)),
+            Self::Keep(words) => tokens.retain(|token| words.contains(&token.text)),
+            Self::KeepTypes { types, exclude } => {
+                tokens.retain(|token| types.iter().any(|kind| kind == token.kind) != *exclude);
+            }
+            Self::Length { min, max } => {
+                tokens.retain(|token| (*min..=*max).contains(&token.text.encode_utf16().count()));
+            }
+            Self::Limit { max, all } => whole::limit(tokens, *max, *all),
+            Self::Unique { same_position } => whole::unique(tokens, *same_position),
+            Self::Fingerprint { separator, max } => whole::fingerprint(tokens, *separator, *max),
+            Self::CjkBigram => cjk::pairs(tokens),
+            Self::Mark(words) => {
+                for token in &mut tokens.list {
+                    token.keyword |= words.contains(&token.text);
+                }
+            }
+            Self::MarkPattern(pattern) => {
+                for token in &mut tokens.list {
+                    token.keyword |= pattern.matches(&token.text);
+                }
+            }
+            Self::Overrides(stems) => {
+                for token in tokens.list.iter_mut().filter(|token| !token.keyword) {
+                    if let Some(stem) = stems.get(&token.text) {
+                        token.text.clone_from(stem);
+                        token.keyword = true;
                     }
-                })
-                .collect(),
-            _ => tokens
-                .into_iter()
-                .map(|token| Token {
-                    text: self.change(&token.text),
-                    ..token
-                })
-                .collect(),
+                }
+            }
+            Self::Replace { pattern, with, all } => {
+                for token in &mut tokens.list {
+                    token.text = pattern.replace(&token.text, with, *all, &mut tokens.budget);
+                    if tokens.budget.is_spent() {
+                        break;
+                    }
+                }
+            }
+            Self::Stem(stemmer) => {
+                for token in tokens.list.iter_mut().filter(|token| !token.keyword) {
+                    token.text = stemmer.stem(&token.text);
+                }
+            }
+            _ => tokens.change(|word| self.change(word)),
         }
     }
 
-    /// The text this filter makes of `word`; the same, for a filter that only removes tokens.
+    /// The text this filter makes of `word`; the same, for a filter that does more than change letters.
     #[must_use]
     pub fn change(&self, word: &str) -> String {
         match self {
-            Self::Lowercase => lowercase(word),
-            Self::Uppercase => uppercase(word),
+            Self::Lowercase(Lowercase::Any) => letters::lowercase(word),
+            Self::Lowercase(Lowercase::Greek) => {
+                word.chars().map(letters::greek_lowercase).collect()
+            }
+            Self::Lowercase(Lowercase::Irish) => letters::irish_lowercase(word),
+            Self::Lowercase(Lowercase::Turkish) => letters::turkish_lowercase(word),
+            Self::Uppercase => letters::uppercase(word),
+            Self::Truncate { length, .. } => letters::truncate(word, *length),
+            Self::Trim => word.trim_matches(|c| c <= ' ').to_owned(),
+            Self::Reverse => word.chars().rev().collect(),
+            Self::Replace { pattern, with, all } => {
+                pattern.replace(word, with, *all, &mut Budget::default())
+            }
+            Self::AsciiFolding => letters::ascii(word),
+            Self::ScandinavianFolding => letters::scandinavian_folding(word),
             Self::EnglishPossessive => without_possessive(word),
             Self::Elision(articles) => without_article(word, articles),
             Self::Apostrophe => word
@@ -140,26 +175,59 @@ impl Filter {
                 .next()
                 .unwrap_or(word)
                 .to_owned(),
-            Self::IrishLowercase => irish_lowercase(word),
-            Self::TurkishLowercase => turkish_lowercase(word),
-            Self::GreekLowercase => word.chars().map(greek_lowercase).collect(),
-            Self::Cjk => cjk::normalize(word),
+            Self::CjkWidth => cjk::usual_width(word),
             Self::Normalize(normalization) => normalization.normalize(word),
-            Self::Stem(stemmer) => stemmer.stem(word),
-            Self::Stop { .. } | Self::StopWords(_) => word.to_owned(),
+            _ => word.to_owned(),
         }
     }
 
-    /// Whether Lucene also applies the filter to a pattern, such as `query_string`'s `Wor*`.
+    /// Whether the filter spends a [`Budget`].
+    #[must_use]
+    pub fn spends(&self) -> bool {
+        matches!(self, Self::Replace { .. })
+    }
+
+    /// The most bytes that the filter makes of a token of `bytes`, letters that take more in another case or stem aside.
+    #[must_use]
+    pub fn longest(&self, bytes: usize) -> usize {
+        match self {
+            Self::Replace { pattern, with, .. } => with.longest(pattern, bytes),
+            Self::Fingerprint { max, .. } => bytes.max(max.saturating_mul(4)),
+            Self::Overrides(stems) => stems.values().map(String::len).fold(bytes, usize::max),
+            _ => bytes,
+        }
+    }
+
+    /// Whether OpenSearch also applies the filter to a pattern, such as `query_string`'s `Wor*`, and lets a normalizer
+    /// have it.
     #[must_use]
     pub fn normalizes(&self) -> bool {
-        !matches!(
+        match self {
+            Self::Truncate { patterns, .. } => *patterns,
+            Self::Lowercase(_)
+            | Self::Uppercase
+            | Self::Trim
+            | Self::AsciiFolding
+            | Self::ScandinavianFolding
+            | Self::Elision(_)
+            | Self::CjkWidth
+            | Self::Normalize(_)
+            | Self::Stem(Stemmer::Persian) => true,
+            _ => false,
+        }
+    }
+
+    /// Whether the filter reads or sets Lucene's `KeywordAttribute`, which `_analyze` then shows.
+    #[must_use]
+    pub fn marks(&self) -> bool {
+        matches!(
             self,
-            Self::Stop { .. }
-                | Self::StopWords(_)
-                | Self::EnglishPossessive
-                | Self::Apostrophe
+            Self::Mark(_)
+                | Self::MarkPattern(_)
+                | Self::Overrides(_)
                 | Self::Stem(_)
+                | Self::Truncate { .. }
+                | Self::Normalize(Normalization::Bengali | Normalization::Hindi)
         )
     }
 }
@@ -171,71 +239,11 @@ fn without_possessive(word: &str) -> String {
         .to_owned()
 }
 
-fn without_article(word: &str, articles: &[&str]) -> String {
+fn without_article(word: &str, articles: &Words) -> String {
     word.split_once(['\'', '\u{2019}'])
-        .filter(|(article, _)| articles.contains(&lowercase(article).as_str()))
+        .filter(|(article, _)| articles.contains(article))
         .map_or(word, |(_, rest)| rest)
         .to_owned()
-}
-
-/// Lower case, with a hyphen after the `n` or `t` that Irish puts before a capital vowel: `nAthair` is `n-athair`.
-fn irish_lowercase(word: &str) -> String {
-    let mut chars = word.chars();
-    match (chars.next(), chars.next()) {
-        (
-            Some(prefix @ ('n' | 't')),
-            Some('A' | 'E' | 'I' | 'O' | 'U' | 'Á' | 'É' | 'Í' | 'Ó' | 'Ú'),
-        ) => format!("{prefix}-{}", lowercase(&word[1..])),
-        _ => lowercase(word),
-    }
-}
-
-/// Lower case, where `I` becomes `ı`, and `İ` and an `I` with a combining dot become `i`.
-fn turkish_lowercase(word: &str) -> String {
-    static WITH_DOT: LazyLock<Option<Regex>> =
-        LazyLock::new(|| Regex::new(r"I(\p{Mn}*\x{307}\p{Mn}*)").ok());
-    let dotted = WITH_DOT.as_ref().map_or(Cow::Borrowed(word), |with_dot| {
-        with_dot.replace_all(word, |found: &Captures<'_, str>| {
-            format!("i{}", found[1].replace('\u{307}', ""))
-        })
-    });
-    lowercase(&dotted.replace('I', "ı"))
-}
-
-fn greek_lowercase(c: char) -> char {
-    match c {
-        'ς' => 'σ',
-        'Ά' | 'ά' => 'α',
-        'Έ' | 'έ' => 'ε',
-        'Ή' | 'ή' => 'η',
-        'Ί' | 'Ϊ' | 'ί' | 'ϊ' | 'ΐ' => 'ι',
-        'Ύ' | 'Ϋ' | 'ύ' | 'ϋ' | 'ΰ' => 'υ',
-        'Ό' | 'ό' => 'ο',
-        'Ώ' | 'ώ' => 'ω',
-        _ => c.to_lowercase().next().unwrap_or(c),
-    }
-}
-
-/// Lucene's `LowerCaseFilter`: each char to its one-char lower case, as Java's `Character.toLowerCase` maps it.
-#[must_use]
-pub fn lowercase(word: &str) -> String {
-    word.chars()
-        .map(|c| c.to_lowercase().next().unwrap_or(c))
-        .collect()
-}
-
-/// Lucene's `UpperCaseFilter`: each char to its upper case, as Java's `Character.toUpperCase` maps it: a char whose
-/// upper case is more than one char, such as `ß`, stays as it is.
-fn uppercase(word: &str) -> String {
-    word.chars()
-        .map(|c| {
-            let mut upper = c.to_uppercase();
-            match (upper.next(), upper.next()) {
-                (Some(one), None) => one,
-                _ => c,
-            }
-        })
-        .collect()
 }
 
 #[cfg(test)]
