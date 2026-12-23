@@ -211,6 +211,35 @@ Lift a block with its setting: `PUT /logs-2026-11/_settings` with `{"index.block
 - `data.retention` waits while a block refuses deletes.
 - In a cluster, every node must run vNEXT or later before a block can be turned on.
 
+### Change the number of shards
+
+`number_of_shards` is fixed when an index is created. A new index can have another number. Once the old one takes no
+writes, `_shrink` copies it into fewer shards, `_split` into more and `_clone` into as many (vNEXT):
+
+```sh
+curl -X PUT localhost:9200/logs-2026-11/_block/write
+curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-Type: application/json' -d '{
+  "settings": { "index.number_of_shards": 1, "index.blocks.write": null },
+  "aliases": { "logs": {} }
+}'
+# {"acknowledged":true,"shards_acknowledged":true,"index":"logs-2026-11-small"}
+```
+
+| Request | Shards of the new index |
+|---|---|
+| `_clone` | As many |
+| `_split` | A multiple, such as 2 to 6. One shard splits into any number |
+| `_shrink` | A factor, such as 6 to 2, and 1 by default. `"max_shard_size": "50gb"` picks the smallest factor that keeps each shard under that size |
+
+- **Copied:** documents with their routing, settings and mappings. `settings` in the body wins, and `null` sets a default:
+  above, the new index takes writes again.
+- **Not copied:** aliases and `number_of_replicas`, which starts at 1. Index templates do not add to the new index.
+- The answer comes when every document can be searched. For a large index, `?wait_for_completion=false` answers a task to
+  [follow](../clustering/#tasks).
+- Edgewit copies the documents, so the node needs disk space for both. Delete the old index afterwards.
+- A copy that fails leaves no index behind. If the node stops halfway, the new index stays with a `read` block: delete it
+  and ask again.
+
 ## Cluster settings
 
 `PUT /_cluster/settings` changes these on a running node or cluster, `persistent` or `transient`, without a restart:
