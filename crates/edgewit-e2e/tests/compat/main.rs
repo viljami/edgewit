@@ -120,5 +120,6 @@ mod tasks;
 mod templates;
 mod term_pattern;
 mod text_terms;
+mod time_zone;
 mod update;
 mod update_by_query;
