@@ -45,7 +45,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 In the [benchmark](https://viljami.github.io/edgewit/reference/benchmarks/), on 2.7 million log lines, Edgewit is
 measured beside OpenSearch and Quickwit: memory, disk, ingest and 21 searches.
 
-What Edgewit leaves out, and where it differs on purpose, is on the
+Already on OpenSearch? [Can you adopt Edgewit?](https://viljami.github.io/edgewit/getting-started/adopting/) says which jobs
+it can take today. What Edgewit leaves out, and where it differs on purpose, is on the
 [compatibility page](https://viljami.github.io/edgewit/reference/compatibility/).
 
 ## Quick start
@@ -97,8 +98,8 @@ make oracle      # the compatibility tests against a real OpenSearch
 ## Contributing
 
 Questions and ideas go to [GitHub Discussions](https://github.com/viljami/edgewit/discussions), bugs to
-[issues](https://github.com/viljami/edgewit/issues). Please report security issues privately through
-[GitHub's vulnerability reporting](https://github.com/viljami/edgewit/security/advisories/new). See
+[issues](https://github.com/viljami/edgewit/issues). Please report security issues privately, as
+[`SECURITY.md`](SECURITY.md) says. See
 [contributing](https://viljami.github.io/edgewit/project/contributing/) and the
 [roadmap](https://viljami.github.io/edgewit/project/roadmap/).
 

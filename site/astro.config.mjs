@@ -48,6 +48,7 @@ export default defineConfig({
 					label: 'Getting started',
 					items: [
 						{ label: 'Why Edgewit', slug: 'getting-started/introduction' },
+						{ label: 'Can you adopt Edgewit?', slug: 'getting-started/adopting' },
 						{ label: 'Quick start', slug: 'getting-started/quick-start' },
 						{ label: 'Installation', slug: 'getting-started/installation' },
 					],
@@ -97,6 +98,7 @@ export default defineConfig({
 						{ label: 'Upgrading to 6.0', slug: 'project/upgrading-to-6' },
 						{ label: 'Upgrading to 7.0', slug: 'project/upgrading-to-7' },
 						{ label: 'Upgrading to 8.0', slug: 'project/upgrading-to-8' },
+						{ label: 'Support and security', slug: 'project/support' },
 						{ label: 'Contributing and discussion', slug: 'project/contributing' },
 					],
 				},
