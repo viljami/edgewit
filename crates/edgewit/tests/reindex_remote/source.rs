@@ -22,7 +22,7 @@ pub const PASSWORD: &str = "changeme-remote-7351";
 /// `edge:changeme-remote-7351`, as HTTP sends it.
 const LOGIN: &str = "Basic ZWRnZTpjaGFuZ2VtZS1yZW1vdGUtNzM1MQ==";
 
-/// What the remote does instead of answering well.
+/// What the remote does instead of answering well as OpenSearch.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Fault {
     #[default]
@@ -37,6 +37,8 @@ pub enum Fault {
     Page,
     /// Elasticsearch 6.
     Old,
+    /// Elasticsearch 7, the oldest that is read. It names no distribution.
+    Elasticsearch7,
     /// One shard could not be searched.
     LostShard,
     /// One shard has no copy that could be searched, which only the counts say.
@@ -137,6 +139,7 @@ async fn answer(State(data): State<Arc<Mutex<Data>>>, request: Request) -> Respo
         }
         (_, Fault::Page) => respond(StatusCode::OK, "text/html", "<html></html>".into()),
         ("/", Fault::Old) => json(json!({"version": {"number": "6.8.23"}})),
+        ("/", Fault::Elasticsearch7) => json(json!({"version": {"number": "7.0.0"}})),
         ("/", _) => json(json!({"version": {"number": "3.10.1", "distribution": "opensearch"}})),
         (_, Fault::Busy) if data.asked.len() < 4 => respond(
             StatusCode::TOO_MANY_REQUESTS,

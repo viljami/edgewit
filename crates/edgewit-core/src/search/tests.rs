@@ -297,6 +297,7 @@ fn best_fields_scores_the_best_field(items: Items) {
 #[case::unmapped(json!({"prefix": {"nope": "a"}}), &[])]
 #[case::regexp(json!({"regexp": {"t": "f.x"}}), &["1", "2"])]
 #[case::regexp_any_case(json!({"regexp": {"k": {"value": "A.*", "case_insensitive": true}}}), &["1", "4"])]
+#[case::boolean_any_case(json!({"term": {"flag": {"value": "true", "case_insensitive": true}}}), &["1", "5"])]
 #[case::regexp_in_query_string(json!({"query_string": {"query": "t:/F[aeiou]x/"}}), &["1", "2"])]
 fn term_patterns_find_terms(items: Items, #[case] query: Value, #[case] expected: &[&str]) {
     let mut ids = items.ids(&json!({"query": query}));
@@ -305,17 +306,22 @@ fn term_patterns_find_terms(items: Items, #[case] query: Value, #[case] expected
 }
 
 #[rstest]
-fn term_patterns_refuse_other_field_types(items: Items) {
-    let err = items
-        .search(&json!({"query": {"wildcard": {"n": "3*"}}}))
-        .unwrap_err();
+#[case::number(json!({"wildcard": {"n": "3*"}}), "wildcard", "[n] which is of type [long]")]
+#[case::boolean(json!({"prefix": {"flag": "tr"}}), "prefix", "[flag] which is of type [boolean]")]
+fn term_patterns_refuse_other_field_types(
+    items: Items,
+    #[case] query: Value,
+    #[case] kind: &str,
+    #[case] field: &str,
+) {
+    let err = items.search(&json!({"query": query})).unwrap_err();
     let cause = err
         .detail
         .and_then(|detail| detail.cause)
         .expect("shard failure");
     assert_eq!(
         cause.reason,
-        "Can only use wildcard queries on keyword and text fields - not on [n] which is of type [long]"
+        format!("Can only use {kind} queries on keyword and text fields - not on {field}")
     );
 }
 

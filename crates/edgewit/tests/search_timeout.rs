@@ -26,6 +26,23 @@ struct Node {
 impl Node {
     /// A node with the slow search's documents in `slow`.
     async fn start() -> Self {
+        // Another process may take the port before the node does.
+        for _ in 0..5 {
+            if let Some(node) = Self::try_start().await {
+                let created = node.send(Method::PUT, "/slow", "").await;
+                assert_eq!(created.expect("an answer").0, StatusCode::OK);
+                let answer = node
+                    .post("/slow/_bulk?refresh=true", &slow::documents())
+                    .await;
+                assert_eq!(answer["errors"], false);
+                return node;
+            }
+        }
+        panic!("the node ended at every start");
+    }
+
+    /// `None` when the node ended, as it does when its port was taken.
+    async fn try_start() -> Option<Self> {
         let dir = tempfile::tempdir().expect("create temp dir");
         let addr = TcpListener::bind("127.0.0.1:0")
             .and_then(|listener| listener.local_addr())
@@ -41,7 +58,7 @@ impl Node {
             .kill_on_drop(true)
             .spawn()
             .expect("spawn edgewit");
-        let node = Self {
+        let mut node = Self {
             addr,
             child,
             client: Client::new(None),
@@ -53,16 +70,13 @@ impl Node {
             node.try_post("/_refresh", "").await,
             Ok((StatusCode::OK, _))
         ) {
+            if node.child.try_wait().expect("the node's status").is_some() {
+                return None;
+            }
             assert!(started.elapsed() < Duration::from_secs(30), "never started");
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
-        let created = node.send(Method::PUT, "/slow", "").await;
-        assert_eq!(created.expect("an answer").0, StatusCode::OK);
-        let answer = node
-            .post("/slow/_bulk?refresh=true", &slow::documents())
-            .await;
-        assert_eq!(answer["errors"], false);
-        node
+        Some(node)
     }
 
     async fn try_post(&self, path: &str, body: &str) -> Result<(StatusCode, Value), String> {

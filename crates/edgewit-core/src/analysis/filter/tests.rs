@@ -78,3 +78,20 @@ fn filters_of_patterns(#[case] filter: Result<Option<Filter>, Refusal>, #[case] 
 fn filters_that_edgewit_does_not_have(#[case] settings: Value, #[case] reason: &str) {
     assert_eq!(define(&settings).unwrap_err().into_error().reason, reason);
 }
+
+/// Vowel signs written as two, on the letter KA, as Lucene's `IndicNormalizer` joins them.
+#[rstest]
+#[case::devanagari_candra_o("\u{915}\u{93E}\u{945}", "\u{915}\u{949}")]
+#[case::devanagari_o("\u{915}\u{93E}\u{947}", "\u{915}\u{94B}")]
+#[case::devanagari_au("\u{915}\u{93E}\u{948}", "\u{915}\u{94C}")]
+#[case::gujarati_candra_o("\u{A95}\u{ABE}\u{AC5}", "\u{A95}\u{AC9}")]
+#[case::gujarati_o("\u{A95}\u{ABE}\u{AC7}", "\u{A95}\u{ACB}")]
+#[case::gujarati_au("\u{A95}\u{ABE}\u{AC8}", "\u{A95}\u{ACC}")]
+#[case::telugu_ee("\u{C15}\u{C46}\u{C55}", "\u{C15}\u{C47}")]
+#[case::telugu_ai("\u{C15}\u{C46}\u{C56}", "\u{C15}\u{C48}")]
+#[case::kannada_ee("\u{C95}\u{CC6}\u{CD5}", "\u{C95}\u{CC7}")]
+#[case::kannada_ai("\u{C95}\u{CC6}\u{CD6}", "\u{C95}\u{CC8}")]
+fn indic_vowel_signs_become_one(#[case] written: &str, #[case] joined: &str) {
+    let filter = Filter::named("indic_normalization").unwrap().unwrap();
+    assert_eq!(after(filter, written), [(joined.to_owned(), 0)]);
+}

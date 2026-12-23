@@ -129,6 +129,26 @@ async fn forwarding_goes_on_when_the_manager_and_a_primary_die() {
         .await;
 }
 
+/// The other nodes know the rule too, but leave it to the manager.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_change_is_sent_once() {
+    let central = Central::start().await;
+    let cluster = start(&central).await;
+    let at = cluster.node("c1");
+    let rule = json!({"index": "logs", "target": "central"});
+    cluster.must(at, Method::PUT, RULE, Some(&rule)).await;
+    for n in 0..5 {
+        let path = format!("/logs/_doc/{n}?refresh=true");
+        let document = json!({"n": n});
+        cluster.must(at, Method::PUT, &path, Some(&document)).await;
+        cluster.arrived(at, "logs", &central, "logs").await;
+    }
+    cluster
+        .wait(at, RULE, |rule| rule["indices"][0]["sent"] == 5)
+        .await;
+    assert_eq!(central.operations(), 5);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_batch_sent_again_does_not_stop_the_rule() {
     let central = Central::start().await;

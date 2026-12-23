@@ -20,6 +20,8 @@ struct Data {
     /// Whether the next batch is stored but its answer lost.
     loses_answer: bool,
     documents: BTreeMap<(String, String), Stored>,
+    /// How many operations arrived, those of a document sent again included.
+    operations: usize,
     /// The `Authorization` of the last request.
     authorization: Option<String>,
 }
@@ -55,6 +57,10 @@ impl Central {
     /// The next batch is stored, but its answer is lost.
     pub fn lose_an_answer(&self) {
         self.data().loses_answer = true;
+    }
+
+    pub fn operations(&self) -> usize {
+        self.data().operations
     }
 
     pub fn authorization(&self) -> Option<String> {
@@ -95,6 +101,7 @@ async fn bulk(
             .and_then(|action| action.iter().next())
             .expect("an action");
         let source = (kind == "index").then(|| lines.next().expect("a source"));
+        data.operations += 1;
         assert_eq!(meta["version_type"], "external_gte", "{meta}");
         let version = meta["version"].as_u64().expect("a version");
         let name = |field: &str| meta[field].as_str().expect("a name").to_owned();
