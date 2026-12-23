@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.1.0](https://github.com/viljami/edgewit/compare/v8.0.0...v8.1.0) - 2026-12-23
+
+### Added
+
+- suggest, with the term and phrase suggesters
+- aliases of data streams
+
 ## [8.0.0](https://github.com/viljami/edgewit/compare/v7.14.0...v8.0.0) - 2026-12-23
 
 ### Added
