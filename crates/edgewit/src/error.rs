@@ -56,6 +56,16 @@ impl OpenSearchError {
         }
     }
 
+    /// A 500 `unsupported_operation_exception`: what OpenSearch answers a `_cat` API sorted by a column it does not have.
+    #[must_use]
+    pub fn unknown_sort_key(key: &str) -> Self {
+        Self {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            kind: "unsupported_operation_exception",
+            ..Self::illegal_argument(format!("Unable to sort by unknown sort key `{key}`"))
+        }
+    }
+
     /// A 413 for a request body over `limits.max_body_bytes`. `limits` sends it without a body, as OpenSearch does.
     #[must_use]
     pub fn too_large() -> Self {

@@ -12,7 +12,7 @@ use axum::{
 use edgewit_cluster::{Member, state::ShardState};
 use edgewit_core::{catalog::IndexMeta, engine::Engine};
 
-use super::{PARAMS, answer, cluster::host_of};
+use super::{cluster::host_of, columns::SEGMENT_REPLICATION, table::Cell};
 use crate::{
     cluster::{
         Cluster,
@@ -21,17 +21,6 @@ use crate::{
     error::OpenSearchError,
     params,
 };
-
-const COLUMNS: [&str; 8] = [
-    "shardId",
-    "target_node",
-    "target_host",
-    "checkpoints_behind",
-    "bytes_behind",
-    "current_lag",
-    "last_completed_lag",
-    "rejected_requests",
-];
 
 type Params = Query<Vec<(String, String)>>;
 type States = (State<Arc<Engine>>, State<Option<Arc<Cluster>>>);
@@ -73,7 +62,9 @@ async fn rows(
     query: &[(String, String)],
 ) -> Result<Response, Response> {
     const ALLOWED: [&str; 5] = ["active_only", "bytes", "detailed", "shards", "time"];
-    params::check(uri, query, &[PARAMS, &ALLOWED].concat())?;
+    if let Some(help) = SEGMENT_REPLICATION.check(uri, query, &ALLOWED)? {
+        return Ok(help);
+    }
     if params::boolean(query, "detailed")?.unwrap_or(false) {
         let refused = "Edgewit does not support [detailed] for _cat/segment_replication";
         return Err(OpenSearchError::illegal_argument(refused).into());
@@ -112,14 +103,9 @@ async fn rows(
             }
         }
     }
-    let cell = cells(query);
-    answer(
-        query,
-        "segment_replication",
-        &COLUMNS,
-        &rows,
-        |(shard, member, lag), column| Some(cell(shard, member, lag, column)),
-    )
+    SEGMENT_REPLICATION.answer(query, &rows, |(shard, member, lag), column| {
+        Some(cell(shard, member, lag, column))
+    })
 }
 
 /// Whether the replica still has a commit of its primary to copy.
@@ -127,19 +113,18 @@ fn behind(lag: &Lag) -> bool {
     lag.checkpoints > 0
 }
 
-/// The value of a column for a shard's replica, in the units `query` asks for.
-fn cells(query: &[(String, String)]) -> impl Fn(&str, &Member, &Lag, &str) -> String + use<> {
-    let (bytes, times) = (super::bytes(query), super::times(query));
-    move |shard, member, lag, column| match column {
-        "shardId" => shard.to_owned(),
-        "target_node" => member.name.clone(),
-        "target_host" => host_of(&member.http),
-        "checkpoints_behind" => lag.checkpoints.to_string(),
-        "bytes_behind" => bytes(lag.bytes),
-        "current_lag" => times(lag.current_ms),
-        "last_completed_lag" => times(lag.last_ms),
+/// The value of a column for a shard's replica.
+fn cell(shard: &str, member: &Member, lag: &Lag, column: &str) -> Cell {
+    match column {
+        "shardId" => shard.into(),
+        "target_node" => member.name.as_str().into(),
+        "target_host" => host_of(&member.http).into(),
+        "checkpoints_behind" => Cell::Number(lag.checkpoints),
+        "bytes_behind" => Cell::Bytes(lag.bytes),
+        "current_lag" => Cell::Millis(lag.current_ms),
+        "last_completed_lag" => Cell::Millis(lag.last_ms),
         // Edgewit refuses no write because of a replica's lag.
-        _ => "0".to_owned(),
+        _ => Cell::Number(0),
     }
 }
 

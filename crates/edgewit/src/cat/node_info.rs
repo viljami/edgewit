@@ -9,29 +9,22 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{engine::Engine, snapshot::layout};
+use edgewit_core::{engine::Engine, error::IndexError, snapshot::layout};
 
-use super::{PARAMS, answer, cluster::host_of};
-use crate::{cluster::Cluster, indices::blocking, node::Node, params};
+use super::{
+    cluster::host_of,
+    columns::{CLUSTER_MANAGER, PENDING_TASKS, REPOSITORIES, SNAPSHOTS, THREAD_POOL},
+    table::Cell,
+};
+use crate::{cluster::Cluster, error::OpenSearchError, indices::blocking, node::Node};
 
 type Params = Query<Vec<(String, String)>>;
 
-const MANAGER: [&str; 4] = ["id", "host", "ip", "node"];
-const PENDING: [&str; 4] = ["insertOrder", "timeInQueue", "priority", "source"];
-const THREAD_POOL: [&str; 5] = ["node_name", "name", "active", "queue", "rejected"];
-const REPOSITORIES: [&str; 2] = ["id", "type"];
-const SNAPSHOTS: [&str; 11] = [
-    "id",
-    "status",
-    "start_epoch",
-    "start_time",
-    "end_epoch",
-    "end_time",
-    "duration",
-    "indices",
-    "successful_shards",
-    "failed_shards",
-    "total_shards",
+/// The parameters of `_cat/snapshots`.
+const SNAPSHOTS_ACCEPT: [&str; 3] = [
+    "ignore_unavailable",
+    "cluster_manager_timeout",
+    "master_timeout",
 ];
 
 /// The thread pools listed: Edgewit runs requests on async workers and blocking threads, not OpenSearch's pools, and
@@ -69,21 +62,22 @@ fn manager(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(
+    if let Some(help) = CLUSTER_MANAGER.check(
         uri,
         query,
-        &[
-            PARAMS,
-            &["local", "cluster_manager_timeout", "master_timeout"],
-        ]
-        .concat(),
-    )?;
+        &["local", "cluster_manager_timeout", "master_timeout"],
+    )? {
+        return Ok(help);
+    }
     let rows = manager_row(node, cluster);
-    answer(query, "cluster_manager", &MANAGER, &rows, |row, column| {
-        MANAGER
-            .iter()
-            .position(|name| *name == column)
-            .map(|at| row[at].clone())
+    CLUSTER_MANAGER.answer(query, &rows, |[id, host, ip, name], column| {
+        let text = match column {
+            "id" => id,
+            "host" => host,
+            "ip" => ip,
+            _ => name,
+        };
+        Some(text.as_str().into())
     })
 }
 
@@ -128,22 +122,20 @@ pub async fn pending_tasks(
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
-    params::check(
-        &uri,
-        &query,
-        &[PARAMS, crate::pending_tasks::ALLOWED, &["time"]].concat(),
-    )?;
+    let accepted = [crate::pending_tasks::ALLOWED, &["time"]].concat();
+    if let Some(help) = PENDING_TASKS.check(&uri, &query, &accepted)? {
+        return Ok(help);
+    }
     let tasks = crate::pending_tasks::pending(cluster.as_ref());
-    let times = super::times(&query);
-    answer(&query, "pending_tasks", &PENDING, &tasks, |task, column| {
+    PENDING_TASKS.answer(&query, &tasks, |task, column| {
         Some(match column {
-            "insertOrder" => task.insert_order.to_string(),
+            "insertOrder" => Cell::Number(task.insert_order),
             "timeInQueue" => {
-                times(u64::try_from(task.time_in_queue.as_millis()).unwrap_or(u64::MAX))
+                let ms = task.time_in_queue.as_millis();
+                Cell::Millis(u64::try_from(ms).unwrap_or(u64::MAX))
             }
-            "priority" => task.priority.as_str().to_owned(),
-            "source" => task.source.clone(),
-            _ => return None,
+            "priority" => task.priority.as_str().into(),
+            _ => task.source.as_str().into(),
         })
     })
 }
@@ -159,30 +151,19 @@ pub async fn thread_pool(
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
-    params::check(
-        &uri,
-        &query,
-        &[
-            PARAMS,
-            &["local", "cluster_manager_timeout", "master_timeout", "size"],
-        ]
-        .concat(),
-    )?;
+    let accepted = ["local", "cluster_manager_timeout", "master_timeout", "size"];
+    if let Some(help) = THREAD_POOL.check(&uri, &query, &accepted)? {
+        return Ok(help);
+    }
     let searches = crate::search::pool::node().stats();
-    answer(
-        &query,
-        "thread_pool",
-        &THREAD_POOL,
-        &POOLS,
-        |pool, column| {
-            Some(match column {
-                "node_name" => node.name.clone(),
-                "name" => (*pool).to_owned(),
-                count if *pool == "search" => searches[count].to_string(),
-                _ => "0".to_owned(),
-            })
-        },
-    )
+    THREAD_POOL.answer(&query, &POOLS, |pool, column| {
+        Some(match column {
+            "node_name" => node.name.as_str().into(),
+            "name" => (*pool).into(),
+            count if *pool == "search" => Cell::Number(searches[count].as_u64()?),
+            _ => Cell::Number(0),
+        })
+    })
 }
 
 /// Handles `GET /_cat/repositories`.
@@ -196,33 +177,41 @@ pub async fn repositories(
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
-    params::check(
+    if let Some(help) = REPOSITORIES.check(
         &uri,
         &query,
-        &[
-            PARAMS,
-            &["local", "cluster_manager_timeout", "master_timeout"],
-        ]
-        .concat(),
-    )?;
+        &["local", "cluster_manager_timeout", "master_timeout"],
+    )? {
+        return Ok(help);
+    }
     let all = blocking(move || Ok(engine.repositories().all()?)).await?;
     let rows: Vec<(String, String)> = all
         .into_iter()
         .map(|(name, repository)| (name, repository.kind))
         .collect();
-    answer(
-        &query,
-        "repositories",
-        &REPOSITORIES,
-        &rows,
-        |(id, kind), column| {
-            Some(if column == "id" {
-                id.clone()
-            } else {
-                kind.clone()
-            })
-        },
+    REPOSITORIES.answer(&query, &rows, |(id, kind), column| {
+        let text = if column == "id" { id } else { kind };
+        Some(text.as_str().into())
+    })
+}
+
+/// Handles `GET /_cat/snapshots`, which only has `help`: the snapshots are those of a repository.
+///
+/// # Errors
+///
+/// A 400 for an unrecognized parameter, and without `help`.
+#[utoipa::path(
+    get,
+    path = "/_cat/snapshots",
+    responses(
+        (status = 200, description = "The columns, with `help`."),
+        (status = 400, description = "The repository is missing."),
     )
+)]
+pub async fn snapshots_of_none(uri: Uri, Query(query): Params) -> Result<Response, Response> {
+    let refused = || OpenSearchError::from(IndexError::validation("repository is missing"));
+    let help = SNAPSHOTS.check(&uri, &query, &SNAPSHOTS_ACCEPT)?;
+    Ok(help.ok_or_else(refused)?)
 }
 
 /// Handles `GET /_cat/snapshots/{repository}`.
@@ -242,78 +231,36 @@ pub async fn snapshots(
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
-    params::check(
-        &uri,
-        &query,
-        &[
-            PARAMS,
-            &[
-                "ignore_unavailable",
-                "cluster_manager_timeout",
-                "master_timeout",
-            ],
-        ]
-        .concat(),
-    )?;
+    if let Some(help) = SNAPSHOTS.check(&uri, &query, &SNAPSHOTS_ACCEPT)? {
+        return Ok(help);
+    }
     let infos = blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
         layout::list(&location, &repository)
     })
     .await?;
-    answer(&query, "snapshots", &SNAPSHOTS, &infos, |info, column| {
+    SNAPSHOTS.answer(&query, &infos, |info, column| {
         let (start, end) = (
             info.start_time_in_millis / 1000,
             info.end_time_in_millis / 1000,
         );
         Some(match column {
-            "id" => info.snapshot.clone(),
-            "status" => info.state().to_owned(),
-            "start_epoch" => start.to_string(),
-            "start_time" => super::time_of_day(start),
-            "end_epoch" => end.to_string(),
-            "end_time" => super::time_of_day(end),
-            "duration" => duration_text(
+            "id" => info.snapshot.as_str().into(),
+            "status" => info.state().into(),
+            "start_epoch" => Cell::Number(start),
+            "start_time" => super::time_of_day(start).into(),
+            "end_epoch" => Cell::Number(end),
+            "end_time" => super::time_of_day(end).into(),
+            "duration" => Cell::Millis(
                 info.end_time_in_millis
                     .saturating_sub(info.start_time_in_millis),
             ),
-            "indices" => info.indices.len().to_string(),
-            "successful_shards" => info
-                .shards_total
-                .saturating_sub(info.shards_failed)
-                .to_string(),
-            "failed_shards" => info.shards_failed.to_string(),
-            "total_shards" => info.shards_total.to_string(),
-            _ => return None,
+            "indices" => Cell::Number(super::number(info.indices.len())),
+            "successful_shards" => {
+                Cell::Number(info.shards_total.saturating_sub(info.shards_failed))
+            }
+            "failed_shards" => Cell::Number(info.shards_failed),
+            _ => Cell::Number(info.shards_total),
         })
     })
 }
-
-/// A duration as OpenSearch's `TimeValue` writes it: the largest unit it reaches, with one decimal when needed
-/// (`150ms`, `1.5s`, `2m`).
-#[must_use]
-pub(crate) fn duration_text(millis: u64) -> String {
-    const UNITS: [(u64, &str); 4] = [
-        (86_400_000, "d"),
-        (3_600_000, "h"),
-        (60_000, "m"),
-        (1000, "s"),
-    ];
-    for (size, unit) in UNITS {
-        if millis >= size {
-            let tenths = millis * 10 / size;
-            return if tenths.is_multiple_of(10) {
-                format!("{}{unit}", tenths / 10)
-            } else {
-                format!("{}.{}{unit}", tenths / 10, tenths % 10)
-            };
-        }
-    }
-    if millis == 0 {
-        "0s".to_owned()
-    } else {
-        format!("{millis}ms")
-    }
-}
-
-#[cfg(test)]
-mod tests;

@@ -3,11 +3,7 @@
 
 use axum::{extract::Query, http::Uri, response::Response};
 
-use super::{PARAMS, answer};
-use crate::params;
-
-/// `_cat/plugins`' columns, in OpenSearch's order.
-const COLUMNS: [&str; 3] = ["name", "component", "version"];
+use super::columns::PLUGINS;
 
 /// Handles `GET /_cat/plugins`.
 ///
@@ -23,7 +19,9 @@ pub async fn plugins(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    params::check(&uri, &query, PARAMS)?;
+    if let Some(help) = PLUGINS.check(&uri, &query, &[])? {
+        return Ok(help);
+    }
     let none: [(); 0] = [];
-    answer(&query, "plugins", &COLUMNS, &none, |(), _| None)
+    PLUGINS.answer(&query, &none, |(), _| None)
 }

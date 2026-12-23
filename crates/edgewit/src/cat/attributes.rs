@@ -11,18 +11,14 @@ use axum::{
 };
 use edgewit_cluster::Member;
 
-use super::{PARAMS, answer_of, cluster::host_of};
+use super::{
+    cluster::host_of,
+    columns::{FIELDDATA, NODEATTRS},
+};
 use crate::{
     cluster::{Cluster, report::myself},
     node::Node,
-    params,
 };
-
-/// The columns shown without `h`, then those only `h` shows.
-const COLUMNS: [&str; 7] = ["node", "host", "ip", "attr", "value", "id", "port"];
-const SHOWN: usize = 5;
-
-const FIELDDATA: [&str; 6] = ["id", "host", "ip", "node", "field", "size"];
 
 type Params = Query<Vec<(String, String)>>;
 
@@ -44,7 +40,9 @@ pub async fn nodeattrs(
         "master_timeout",
         "timeout",
     ];
-    params::check(&uri, &query, &[PARAMS, &ALLOWED].concat())?;
+    if let Some(help) = NODEATTRS.check(&uri, &query, &ALLOWED)? {
+        return Ok(help);
+    }
     let members: Vec<Member> = match &cluster {
         Some(cluster) => cluster.state().live_members().cloned().collect(),
         None => vec![myself(&node)],
@@ -56,10 +54,9 @@ pub async fn nodeattrs(
             attributes.map(move |(name, value)| (member, name, value))
         })
         .collect();
-    let columns = (&COLUMNS[..SHOWN], &COLUMNS[..]);
-    answer_of(&query, "nodeattrs", columns, &rows, |row, column| {
+    NODEATTRS.answer(&query, &rows, |row, column| {
         let (member, name, value) = row;
-        Some(match column {
+        let text = match column {
             "node" => member.name.clone(),
             "attr" => (*name).clone(),
             "value" => (*value).clone(),
@@ -67,20 +64,17 @@ pub async fn nodeattrs(
             "id" => member.id.chars().take(4).collect(),
             "port" => member.transport.rsplit(':').next()?.to_owned(),
             _ => host_of(&member.http),
-        })
+        };
+        Some(text.into())
     })
 }
 
 fn no_fielddata(uri: &Uri, query: &[(String, String)]) -> Result<Response, Response> {
-    params::check(uri, query, &[PARAMS, &["bytes", "fields"]].concat())?;
+    if let Some(help) = FIELDDATA.check(uri, query, &["bytes", "fields"])? {
+        return Ok(help);
+    }
     let none: [(); 0] = [];
-    answer_of(
-        query,
-        "fielddata",
-        (&FIELDDATA, &FIELDDATA),
-        &none,
-        |(), _| None,
-    )
+    FIELDDATA.answer(query, &none, |(), _| None)
 }
 
 /// Handles `GET /_cat/fielddata`: no row, as Edgewit loads no field data; values are read from disk.

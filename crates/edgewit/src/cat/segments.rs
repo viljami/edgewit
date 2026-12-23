@@ -20,52 +20,13 @@ use edgewit_core::{
     shard::maintenance::{Segment, segment_version},
 };
 
-use super::{PARAMS, answer};
-use crate::{indices::blocking, node::Node, params};
+use super::{
+    columns::{RECOVERY, SEGMENTS},
+    table::Cell,
+};
+use crate::{indices::blocking, node::Node};
 
 type Params = Query<Vec<(String, String)>>;
-
-const SEGMENTS: [&str; 14] = [
-    "index",
-    "shard",
-    "prirep",
-    "ip",
-    "segment",
-    "generation",
-    "docs.count",
-    "docs.deleted",
-    "size",
-    "size.memory",
-    "committed",
-    "searchable",
-    "version",
-    "compound",
-];
-
-const RECOVERY: [&str; 22] = [
-    "index",
-    "shard",
-    "time",
-    "type",
-    "stage",
-    "source_host",
-    "source_node",
-    "target_host",
-    "target_node",
-    "repository",
-    "snapshot",
-    "files",
-    "files_recovered",
-    "files_percent",
-    "files_total",
-    "bytes",
-    "bytes_recovered",
-    "bytes_percent",
-    "bytes_total",
-    "translog_ops",
-    "translog_ops_recovered",
-    "translog_ops_percent",
-];
 
 /// The shards of the open indices `expr` resolves to that this node serves, with their segments.
 fn shards(
@@ -96,15 +57,10 @@ async fn segments(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(
-        uri,
-        query,
-        &[
-            PARAMS,
-            &["bytes", "cluster_manager_timeout", "master_timeout"],
-        ]
-        .concat(),
-    )?;
+    let accepted = ["bytes", "cluster_manager_timeout", "master_timeout"];
+    if let Some(help) = SEGMENTS.check(uri, query, &accepted)? {
+        return Ok(help);
+    }
     let found = blocking(move || shards(&engine, &expr)).await?;
     let rows: Vec<(&IndexMeta, u32, usize, &Segment)> = found
         .iter()
@@ -116,31 +72,24 @@ async fn segments(
         })
         .collect();
     let ip = node.publish_address().ip().to_string();
-    let bytes = super::bytes(query);
     let version = segment_version();
-    answer(
-        query,
-        "segments",
-        &SEGMENTS,
-        &rows,
-        |(meta, number, at, segment), column| {
-            Some(match column {
-                "index" => meta.name.clone(),
-                "shard" => number.to_string(),
-                "prirep" => "p".to_owned(),
-                "ip" => ip.clone(),
-                "segment" => format!("_{at}"),
-                "generation" => at.to_string(),
-                "docs.count" => segment.docs.to_string(),
-                "docs.deleted" => segment.deleted.to_string(),
-                "size" => bytes(segment.bytes),
-                "size.memory" => "0".to_owned(),
-                "committed" | "searchable" => "true".to_owned(),
-                "version" => version.clone(),
-                _ => "false".to_owned(),
-            })
-        },
-    )
+    SEGMENTS.answer(query, &rows, |(meta, number, at, segment), column| {
+        Some(match column {
+            "index" => meta.name.as_str().into(),
+            "shard" => Cell::Number(u64::from(*number)),
+            "prirep" => "p".into(),
+            "ip" => ip.as_str().into(),
+            "segment" => format!("_{at}").into(),
+            "generation" => Cell::Number(super::number(*at)),
+            "docs.count" => Cell::Number(segment.docs),
+            "docs.deleted" => Cell::Number(segment.deleted),
+            "size" => Cell::Bytes(segment.bytes),
+            "size.memory" => Cell::Number(0),
+            "committed" | "searchable" => "true".into(),
+            "version" => version.as_str().into(),
+            _ => "false".into(),
+        })
+    })
 }
 
 /// Handles `GET /_cat/segments`.
@@ -194,59 +143,57 @@ async fn recovery(
         "cluster_manager_timeout",
         "master_timeout",
     ];
-    params::check(uri, query, &[PARAMS, &accepted].concat())?;
+    if let Some(help) = RECOVERY.check(uri, query, &accepted)? {
+        return Ok(help);
+    }
     let own = Arc::clone(&engine);
     let found = blocking(move || shards(&own, &expr)).await?;
     let ip = node.publish_address().ip().to_string();
-    let shown = super::bytes(query);
-    let times = super::times(query);
-    answer(
-        query,
-        "recovery",
-        &RECOVERY,
-        &found,
-        |(meta, number, segments), column| {
-            let bytes: u64 = segments.iter().map(|segment| segment.bytes).sum();
-            // An index created since this process started came from an empty store and copied nothing; one it
-            // opened at startup recovered every file of its own store.
-            let fresh = meta.creation_date >= node.started;
-            let restored = engine.restored_at(meta, *number).is_some_and(|at| {
-                at >= SystemTime::UNIX_EPOCH + Duration::from_millis(node.started)
-            });
-            let snapshot = meta.settings.searchable.as_ref();
-            // An index searched from a snapshot has every file, and copied none.
-            let fresh = fresh && snapshot.is_none();
-            let (kind, percent) = if snapshot.is_some() {
-                ("snapshot", "100.0%")
-            } else if restored {
-                ("remote_store", "100.0%")
-            } else if fresh {
-                ("empty_store", "0.0%")
+    RECOVERY.answer(query, &found, |(meta, number, segments), column| {
+        let bytes: u64 = segments.iter().map(|segment| segment.bytes).sum();
+        // An index created since this process started came from an empty store and copied nothing; one it
+        // opened at startup recovered every file of its own store.
+        let fresh = meta.creation_date >= node.started;
+        let restored = engine
+            .restored_at(meta, *number)
+            .is_some_and(|at| at >= SystemTime::UNIX_EPOCH + Duration::from_millis(node.started));
+        let snapshot = meta.settings.searchable.as_ref();
+        // An index searched from a snapshot has every file, and copied none.
+        let fresh = fresh && snapshot.is_none();
+        let (kind, percent) = if snapshot.is_some() {
+            ("snapshot", "100.0%")
+        } else if restored {
+            ("remote_store", "100.0%")
+        } else if fresh {
+            ("empty_store", "0.0%")
+        } else {
+            ("existing_store", "100.0%")
+        };
+        Some(match column {
+            "index" => meta.name.as_str().into(),
+            "shard" => Cell::Number(u64::from(*number)),
+            "time" => Cell::Millis(0),
+            "type" => kind.into(),
+            "stage" => "done".into(),
+            "target_host" => ip.as_str().into(),
+            "target_node" => node.name.as_str().into(),
+            "files" | "files_recovered" | "translog_ops" | "translog_ops_recovered" => {
+                Cell::Number(0)
+            }
+            "files_total" => Cell::Number(if fresh {
+                0
             } else {
-                ("existing_store", "100.0%")
-            };
-            Some(match column {
-                "index" => meta.name.clone(),
-                "shard" => number.to_string(),
-                "time" => times(0),
-                "type" => kind.to_owned(),
-                "stage" => "done".to_owned(),
-                "target_host" => ip.clone(),
-                "target_node" => node.name.clone(),
-                "files" | "files_recovered" | "translog_ops" | "translog_ops_recovered" => {
-                    "0".to_owned()
-                }
-                "files_total" => if fresh { 0 } else { segments.len() }.to_string(),
-                "bytes" | "bytes_recovered" => shown(0),
-                "bytes_total" => shown(if fresh { 0 } else { bytes }),
-                "files_percent" | "bytes_percent" => percent.to_owned(),
-                "translog_ops_percent" => "100.0%".to_owned(),
-                "repository" if let Some(of) = snapshot => of.repository.clone(),
-                "snapshot" if let Some(of) = snapshot => of.snapshot.clone(),
-                _ => "n/a".to_owned(),
-            })
-        },
-    )
+                super::number(segments.len())
+            }),
+            "bytes" | "bytes_recovered" => Cell::Bytes(0),
+            "bytes_total" => Cell::Bytes(if fresh { 0 } else { bytes }),
+            "files_percent" | "bytes_percent" => percent.into(),
+            "translog_ops_percent" => "100.0%".into(),
+            "repository" if let Some(of) = snapshot => of.repository.as_str().into(),
+            "snapshot" if let Some(of) = snapshot => of.snapshot.as_str().into(),
+            _ => "n/a".into(),
+        })
+    })
 }
 
 /// Handles `GET /_cat/recovery`: each shard this node holds recovered from its own store.
