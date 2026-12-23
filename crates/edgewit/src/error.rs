@@ -129,22 +129,6 @@ impl OpenSearchError {
         }
     }
 
-    /// A 502 for a sidecar plugin that did not answer (ADR 0051). OpenSearch has no such answer: its plugins run inside
-    /// the node.
-    #[must_use]
-    pub fn plugin_unavailable(reason: impl Into<String>) -> Self {
-        Self {
-            status: StatusCode::BAD_GATEWAY,
-            kind: "plugin_unavailable_exception",
-            reason: reason.into(),
-            index: None,
-            index_uuid: None,
-            resource_type: None,
-            shard: false,
-            detail: None,
-        }
-    }
-
     /// A 405 `method_not_allowed_exception`. The caller adds the `Allow` header.
     #[must_use]
     pub fn method_not_allowed(reason: impl Into<String>) -> Self {
