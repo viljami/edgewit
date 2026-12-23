@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.4.0](https://github.com/viljami/edgewit/compare/v8.3.0...v8.4.0) - 2026-12-23
+
+### Added
+
+- field aliases
+- all 83 built-in date formats and date_nanos
+- half_float, scaled_float and unsigned_long
+- the thai analyzer and tokenizer
+
+### Fixed
+
+- unsigned sort keys come last, so older nodes read the others
+- nodes that share a repository directory write the same file at once
+
 ## [8.3.0](https://github.com/viljami/edgewit/compare/v8.2.0...v8.3.0) - 2026-12-23
 
 ### Added
