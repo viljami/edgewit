@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use super::{
     Cluster, SETTLE,
     failover::{DOCUMENTS, signal},
+    slow,
 };
 
 /// Longer than a node may be silent before the cluster counts it as gone (5 s), and well below the 30 s after which
@@ -131,4 +132,64 @@ async fn a_primary_cut_off_from_the_cluster_refuses_writes_soon() {
     }
     // The refused writes are on the old primary alone until the copies are brought in line.
     same_on_every_copy(&cluster, primary, &replicas).await;
+}
+
+/// Without a cluster manager the node that is left still counts the others as live, so only their silence tells.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_coordinating_node_cut_off_from_the_cluster_answers_soon() {
+    let cluster = Cluster::start().await;
+    cluster.logs(DOCUMENTS).await;
+    let at = cluster.node("c1");
+    let opened = cluster
+        .call(at, Method::POST, "/logs/_search?scroll=5m&size=1", None)
+        .await;
+    let scroll = json!({"scroll_id": opened.1["_scroll_id"]}).to_string();
+
+    for name in ["n1", "n2", "n3"] {
+        signal(&cluster, cluster.node(name), "STOP");
+    }
+    let search = cluster.call(at, Method::GET, "/logs/_search", None);
+    let page = cluster.call(at, Method::POST, "/_search/scroll", Some(&scroll));
+    let (searched, paged, written) = tokio::join!(
+        timed(search),
+        timed(page),
+        timed(write(&cluster, at, "cut-off"))
+    );
+    for name in ["n1", "n2", "n3"] {
+        signal(&cluster, cluster.node(name), "CONT");
+    }
+
+    for ((status, body), took) in [searched, paged, written] {
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+        assert!(took < SOON, "the answer took {took:?}: {body}");
+    }
+}
+
+/// A node that is busy with a long search answers other requests: the cluster manager's silence alone does not end it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_long_search_on_a_live_node_outlives_the_cluster_manager() {
+    let mut cluster = Cluster::start().await;
+    let at = cluster.node("c1");
+    let index = r#"{"settings":{"number_of_shards":1,"number_of_replicas":0}}"#;
+    cluster.call(at, Method::PUT, "/slow", Some(index)).await;
+    let bulk = "/slow/_bulk?refresh=true";
+    let (_, bulk) = cluster
+        .call(at, Method::POST, bulk, Some(&slow::documents()))
+        .await;
+    assert_eq!(bulk["errors"], false);
+    let shards = cluster.get(at, "/_cat/shards/slow?format=json").await;
+    let holder = cluster.node(shards[0]["node"].as_str().expect("a node"));
+    let others = [0, 1, 2].into_iter().filter(|node| *node != holder);
+
+    // Without a majority there is no manager, for as long as the search runs.
+    for other in others {
+        cluster.stop(other).await;
+    }
+    let search = slow::search(&json!({"timeout": "12s"}));
+    let (answer, took) =
+        timed(cluster.call(at, Method::POST, "/slow/_search", Some(&search))).await;
+
+    assert_eq!(answer.0, StatusCode::OK, "{}", answer.1);
+    assert_eq!(answer.1["_shards"]["failed"], 0, "{}", answer.1);
+    assert!(took > Duration::from_secs(10), "it took only {took:?}");
 }

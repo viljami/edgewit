@@ -63,3 +63,58 @@ fn an_index_without_a_copy_here_is_still_named() {
 
     assert_eq!((ran.indices.len(), ran.done), (1, 0));
 }
+
+/// An engine that has just started over the indices `a0` to `a9`, each with one document and nothing to replay.
+fn started_again(dir: &std::path::Path) -> (Engine, Vec<IndexMeta>) {
+    let first = three_shards(dir);
+    let names = (0..10).map(|n| format!("a{n}"));
+    let metas: Vec<IndexMeta> = names.map(|name| IndexMeta::new(&name).unwrap()).collect();
+    for meta in &metas {
+        first.catalog().create(meta.clone()).unwrap();
+        let (_, shard) = first.index_for(&meta.name, "1").unwrap();
+        let index = |_: Option<&_>| Ok(crate::shard::Change::Index("{}".to_owned()));
+        shard.write("1", index).unwrap();
+    }
+    first.commit_all().unwrap();
+    drop(first);
+    let catalog = std::sync::Arc::new(Catalog::open(dir).unwrap());
+    let engine = Engine::new(catalog, dir, 15_000_000);
+    engine.recover().unwrap();
+    assert_eq!(engine.open_shards(), 0);
+    (engine, metas)
+}
+
+#[test]
+fn a_request_on_many_indices_opens_those_with_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, metas) = started_again(dir.path());
+    let indices = engine.catalog().list();
+    assert_eq!(indices.len(), 11, "[logs] was never written to");
+
+    engine.open_together(&indices, |uuid, number| engine.holds(uuid, number));
+
+    assert_eq!(engine.open_shards(), metas.len());
+    for meta in &metas {
+        assert_eq!(engine.doc_count(meta).unwrap(), 1);
+    }
+}
+
+#[test]
+fn an_index_that_takes_long_to_open_holds_up_no_other() {
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, metas) = started_again(dir.path());
+    let (slow, others) = metas.split_first().unwrap();
+    let (opened, some) = std::sync::mpsc::channel();
+
+    std::thread::scope(|scope| {
+        let opening = engine.gates.of(&slow.uuid);
+        // Two indices may share a gate, but hardly all of them.
+        for meta in others {
+            let (engine, opened) = (&engine, opened.clone());
+            scope.spawn(move || opened.send(engine.doc_count(meta).unwrap()));
+        }
+        let first = some.recv_timeout(std::time::Duration::from_secs(10));
+        drop(opening);
+        assert_eq!(first, Ok(1));
+    });
+}
