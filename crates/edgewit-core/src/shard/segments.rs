@@ -11,6 +11,7 @@ use std::{
 use tantivy::directory::TerminatingWrite as _;
 
 use crate::{
+    remote::is_deletes,
     store::{CommitPoint, StoredDoc},
     wal::{Op, Record},
 };
@@ -72,9 +73,19 @@ impl Shard {
     #[must_use]
     pub fn missing_files(&self, point: &CommitPoint, term: u64) -> Option<Vec<String>> {
         let inner = self.lock();
-        inner
-            .follows_to(point, term)
-            .then(|| inner.store.missing_files(point))
+        if !inner.follows_to(point, term) {
+            return None;
+        }
+        let mut missing = inner.store.missing_files(point);
+        if inner.segments_of != Some(term) {
+            let deletes = point.files.iter().map(|(name, _)| name);
+            let held: Vec<_> = deletes
+                .filter(|name| is_deletes(name) && !missing.contains(name))
+                .cloned()
+                .collect();
+            missing.extend(held);
+        }
+        Some(missing)
     }
 
     /// Writes segment file `name`, copied from the primary, into this copy's index: `next` gives its bytes, a part at
@@ -117,6 +128,7 @@ impl Shard {
         // Before the commit: after a crash between the two, the deletes this copy does not know are not taken as known.
         inner.history.save()?;
         inner.store.install(point)?;
+        inner.segments_of = Some(term);
         inner.pending.retain(|record| record.seq_no >= point.seq_no);
         inner.next_seq_no = inner.next_seq_no.max(point.seq_no);
         let pending = inner.pending.clone();

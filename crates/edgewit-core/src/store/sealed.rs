@@ -6,12 +6,13 @@ use std::{fmt, io, io::Write, ops::Range, path::Path, sync::Arc};
 use tantivy::{
     HasLen,
     directory::{
-        AntiCallToken, Directory, DirectoryLock, FileHandle, Lock, MmapDirectory, OwnedBytes,
-        TerminatingWrite, WatchCallback, WatchHandle, WritePtr,
+        AntiCallToken, Directory, DirectoryLock, FileHandle, Lock, OwnedBytes, TerminatingWrite,
+        WatchCallback, WatchHandle, WritePtr,
         error::{DeleteError, LockError, OpenReadError, OpenWriteError},
     },
 };
 
+use super::files::Files;
 use crate::vault::{
     self, Vault,
     format::{
@@ -25,7 +26,7 @@ use crate::vault::{
 ///
 /// `dir` cannot be opened.
 pub fn open(dir: &Path) -> io::Result<Box<dyn Directory>> {
-    let files = MmapDirectory::open(dir).map_err(io::Error::other)?;
+    let files = Files::open(dir)?;
     Ok(match vault::of(dir) {
         Some(vault) => Box::new(SealedDirectory { files, vault }),
         None => Box::new(files),
@@ -35,7 +36,7 @@ pub fn open(dir: &Path) -> io::Result<Box<dyn Directory>> {
 /// A directory whose files are sealed.
 #[derive(Debug, Clone)]
 struct SealedDirectory {
-    files: MmapDirectory,
+    files: Files,
     vault: Arc<Vault>,
 }
 

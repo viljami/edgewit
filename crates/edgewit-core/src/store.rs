@@ -436,6 +436,7 @@ impl std::fmt::Debug for Store {
 mod export;
 mod feed;
 mod fields_value;
+mod files;
 pub mod ignored;
 mod lookup;
 mod lost;

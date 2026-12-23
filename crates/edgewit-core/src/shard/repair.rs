@@ -282,6 +282,7 @@ impl Inner {
     /// Commits a part; with the last one the copy is one of `term` again.
     fn finish(&mut self, term: u64, repair: Option<Repair>) -> io::Result<()> {
         self.index_lost()?;
+        self.segments_of = None;
         self.store.commit_anyway(self.next_seq_no)?;
         match repair {
             None if self.history.term() != term => self.history.follow(term, Vec::new()),

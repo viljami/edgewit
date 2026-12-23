@@ -10,6 +10,7 @@ pub mod log;
 use std::{
     collections::HashSet,
     io,
+    path::Path,
     sync::Arc,
     time::{Duration, SystemTime},
 };
@@ -39,6 +40,13 @@ pub trait Commit {
     ///
     /// The file cannot be read, or a later commit merged it away.
     fn read(&self, name: &str, offset: u64, len: u64) -> io::Result<Vec<u8>>;
+}
+
+/// Whether segment file `name` holds deletes. Another copy may give the same name to other deletes: tantivy names them by
+/// the segment and the number of the last operation. Every other file has a random name.
+pub(crate) fn is_deletes(name: &str) -> bool {
+    let name = Path::new(name);
+    name.extension().is_some_and(|extension| extension == "del")
 }
 
 /// A segment file in the repository.
@@ -173,7 +181,10 @@ impl Segments {
             let mut stored = named
                 .iter()
                 .chain(dropped.iter().map(|dropped| &dropped.file));
-            let file = if let Some(file) = stored.find(|f| f.name == name && f.size == size) {
+            let again = |file: &&File| {
+                file.name == name && file.size == size && (file.term == term || !is_deletes(&name))
+            };
+            let file = if let Some(file) = stored.find(again) {
                 file.clone()
             } else {
                 let file = File { name, size, term };

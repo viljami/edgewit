@@ -101,6 +101,8 @@ struct Inner {
     pending: Vec<Record>,
     /// The repair whose last part has not arrived yet ([`repair::Repair`]).
     repair: Option<String>,
+    /// The term whose primary's commit this copy holds as it is: none after a repair, which writes files of its own.
+    segments_of: Option<u64>,
     /// This copy's files were removed or replaced ([`Shard::discard`]).
     discarded: bool,
 }
@@ -141,6 +143,7 @@ impl Shard {
             follows: false,
             pending: Vec::new(),
             repair: None,
+            segments_of: None,
             discarded: false,
         };
         // Deletes the last commit covered are kept too: a crash may have come before the history was saved.
