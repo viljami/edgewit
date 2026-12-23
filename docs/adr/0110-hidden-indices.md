@@ -36,6 +36,7 @@ shown to a user without permission on it.
 
 ## Consequences
 
-- **Documented divergence.** `expand_wildcards` with `closed`, `hidden` or `none` alone matches what `open` does.
+- **Documented divergence.** `expand_wildcards` with `closed`, `hidden` or `none` alone matches what `open` does (until ADR
+  0207).
 - A client that writes `**` itself reaches hidden indices, in OpenSearch it does not. It needs the same permissions.
 - Monitoring (`_nodes/stats`, `_prometheus/metrics`) counts hidden indices.
