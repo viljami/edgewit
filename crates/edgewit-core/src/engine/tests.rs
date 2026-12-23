@@ -321,7 +321,10 @@ fn documents_go_to_the_shard_opensearch_routes_them_to() {
     }
     let mut expected = [0_u64; 3];
     for id in 0..30 {
-        expected[usize::try_from(crate::routing::shard_of(&id.to_string(), 3)).unwrap()] += 1;
+        expected[usize::try_from(
+            crate::routing::Placement::new(3).shard(&id.to_string(), None),
+        )
+        .unwrap()] += 1;
     }
     assert_eq!(counts, expected);
     assert!(counts.iter().all(|count| *count > 0), "{counts:?}");

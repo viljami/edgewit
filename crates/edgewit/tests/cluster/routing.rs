@@ -186,3 +186,45 @@ async fn by_query_requests_follow_their_routing() {
             .map(|(whole, gone)| whole - gone)
     );
 }
+
+/// Every node finds a document of a partitioned index, whose shard its id and its routing pick together.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_partitioned_index_is_routed_alike_by_every_node() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(REPLICATED).await;
+    let body = r#"{"settings":{"number_of_shards":4,"number_of_replicas":1,"number_of_routing_shards":8,
+        "routing_partition_size":3},"mappings":{"_routing":{"required":true}}}"#;
+    let (status, created) = cluster.call(at, Method::PUT, "/parts", Some(body)).await;
+    assert_eq!(status, StatusCode::OK, "{created}");
+    let bulk = (0..20)
+        .map(|n| {
+            let action =
+                json!({"index": {"_index": "parts", "_id": n.to_string(), "routing": "t0"}});
+            format!("{action}\n{}\n", json!({"n": n}))
+        })
+        .collect::<Vec<_>>()
+        .concat();
+    let path = "/_bulk?refresh=true";
+    let (_, written) = cluster.call(at, Method::POST, path, Some(&bulk)).await;
+    assert_eq!(written["errors"], false, "{written}");
+    let docs: Vec<Value> = (0..20)
+        .map(|n| json!({"_index": "parts", "_id": n.to_string(), "routing": "t0"}))
+        .collect();
+    let docs = json!({"docs": docs}).to_string();
+    for node in 0..3 {
+        let count = cluster.get(node, "/parts/_count?routing=t0").await;
+        assert_eq!(count["count"], 20, "{count}");
+        assert_eq!(count["_shards"]["total"], 2, "{count}");
+        for n in 0..20 {
+            let found = cluster
+                .get(node, &format!("/parts/_doc/{n}?routing=t0"))
+                .await;
+            assert_eq!(found["found"], true, "node {node}: {found}");
+        }
+        let (_, mget) = cluster
+            .call(node, Method::POST, "/_mget", Some(&docs))
+            .await;
+        let mut found = mget["docs"].as_array().expect("docs").iter();
+        assert!(found.all(|doc| doc["found"] == true), "{mget}");
+    }
+}
