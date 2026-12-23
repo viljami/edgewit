@@ -175,14 +175,24 @@ curl -s 'localhost:9200/_cat/segment_replication/logs?v'
 ## Adding a node
 
 Start a new data node with the same `cluster.name` and seed hosts, and it joins. Once every copy is in sync, Edgewit
-moves copies onto it one at a time (a replica before a primary) until no node holds two more than another, and the
-cluster stays `green` throughout: `_cat/shards` shows the moving copy as `RELOCATING`, and
+moves copies onto it one at a time (a replica before a primary) until every node holds its share of the cluster's copies and of
+each index's, and the cluster stays `green` throughout: `_cat/shards` shows the moving copy as `RELOCATING`, and
 
 ```sh
 curl -s 'localhost:9200/_cluster/health?wait_for_no_relocating_shards=true&timeout=5m'
 ```
 
 answers once the moves are done. A moved copy is copied whole from its primary, and writes keep going while it moves.
+
+To keep one busy index from crowding a node, limit how many of its shards a node takes (vNEXT):
+
+```sh
+curl -X PUT 'localhost:9200/logs/_settings' -H 'content-type: application/json' \
+  -d '{"index.routing.allocation.total_shards_per_node": 2}'
+```
+
+Shards that fit on no node stay unassigned, so leave room for a node that fails.
+`cluster.routing.allocation.total_shards_per_node` does the same for all indices together.
 
 ## Restarting a node
 
@@ -358,8 +368,7 @@ curl -X POST 'localhost:9200/_tasks/<node id>:12/_cancel'
 
 ## What it does not do yet
 
-- **Balance by size.** Copies are balanced by count; disk watermarks, filters and awareness decide where a copy may go,
-  shard sizes do not. There is no `total_shards_per_node`.
+- **Limits on primaries.** `total_shards_per_node` counts every copy; there is no `total_primary_shards_per_node`.
 - **SQL and PPL.** `_plugins/_sql` and `_plugins/_ppl` answer on a single node only.
 - **Point in time** searches do not take `top_hits`, `filters` or `collapse` with `inner_hits`.
 - **Index definition files** are refused in a cluster; create indices through the API.
