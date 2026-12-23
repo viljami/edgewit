@@ -3,7 +3,7 @@
 
 | Queries | `script_score`, `terms_set`, `more_like_this`, `intervals`, `span_*`, `geo_polygon`, `geo_shape`, k-NN and neural queries; a scoring `rewrite` |
 
-| Search body | `rescore`, `suggest`, `profile`, `ext` |
+| Search body | `rescore`, `suggest`, `profile`, `ext`; `nested`, `_geo_distance` and `_script` in `sort` |
 
 | Bucket aggregations | `filter`, `global`, `missing`, `ip_range`, `geohash_grid`, `significant_terms`, `rare_terms`, `sampler`, `adjacency_matrix`, `auto_date_histogram`, `variable_width_histogram`; `include` and `exclude` in `terms` |
 
