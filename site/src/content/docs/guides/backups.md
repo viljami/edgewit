@@ -61,7 +61,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST \
 
 - **In the background:** without `wait_for_completion=true` a snapshot runs on its own. Follow it with
   `GET /_snapshot/nightly/2026-12-17/_status`.
-- **The global state** (cluster settings, templates and ingest pipelines) is part of a snapshot. It is restored only with
+- **The global state** (cluster settings, templates, ingest pipelines and synonyms sets) is part of a snapshot. It is restored only with
   `include_global_state: true`. ISM policies and rollup jobs are not in it.
 - **An existing index is never replaced.** Delete it first, or restore under another name as above.
 - **A damaged file fails the restore.** Every file of documents is named by its SHA-256 and checked against it when it is
