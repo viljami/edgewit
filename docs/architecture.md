@@ -108,6 +108,10 @@ memory (`objects`, `store::memory`), runs the inner query there and joins its sc
 again for the hits shown (ADR 0117). `aggs::nested` parses and checks the `nested` and `reverse_nested` aggregations, and
 `aggs::objects` runs them over the objects of each block of documents.
 
+`search::{match_none, dis_max, boosting, function_score}` are the compound queries besides `bool` (ADR 0146).
+`function_score::parse` reads the request, `field_value`, `random` and `decay` each hold one kind of function, `leaf` opens
+them on a segment, and `scorer` joins their values with the query's score.
+
 `search::fetch_fields` adds a hit's `fields` and `docvalue_fields` from its `_source`.
 
 ## OpenSearch Dashboards' requests (M12 to M14, ADR 0028)
