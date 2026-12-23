@@ -1,6 +1,7 @@
 # 0027. What Grafana's OpenSearch data source needs
 
 Status: accepted. Spec §5 (aggregations, Grafana), §9 M11. Builds on ADRs 0009, 0017 and 0026.
+`filters` runs in the aggregation engine since ADR 0147, on every node.
 
 ## Context
 
