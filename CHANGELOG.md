@@ -8,6 +8,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.13.0](https://github.com/viljami/edgewit/compare/v7.12.0...v7.13.0) - 2026-12-23
+
+### Added
+
+- rescore, matched_queries, explain in searches and search window settings
+- search a snapshot without restoring it
+- pipelines may move a document in a cluster
+- sort by missing values, modes and types
+- keep shards in object storage and bring a lost node's back
+- bucket_sort, bucket_selector, serial_diff and the pipelines beside buckets
+- filter, global and missing aggregations, include and exclude in terms
+- the geoip ingest processor
+- percentile_ranks, weighted_avg, median_absolute_deviation, geo_bounds and geo_centroid
+- the user_agent ingest processor
+
+### Changed
+
+- a follower's start keeps its state on the heap
+
+### Fixed
+
+- a cluster of 7.13 nodes moves documents in pipelines
+- a pipeline moves a document only where its user may write
+- a cluster of 7.13 nodes searches snapshots
+- Grafana moving averages work again
+
 ## [7.12.0](https://github.com/viljami/edgewit/compare/v7.11.0...v7.12.0) - 2026-12-23
 
 ### Added
