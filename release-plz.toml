@@ -101,3 +101,8 @@ version_group = "edgewit"
 name = "edgewit-testkit-mmdb"
 release = false
 git_only = false
+
+[[package]]
+name = "edgewit-metrics"
+release = false
+git_only = false
