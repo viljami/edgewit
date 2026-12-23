@@ -116,7 +116,8 @@ curl -s 'localhost:9200/_cat/shards?v'
   `green` otherwise.
 
 Without replicas, a shard exists only on its node. While that node is gone, searches report the shard in
-`_shards.failed` and writes to it answer `503`. The data comes back with the node.
+`_shards.failed`, and a write to it waits for the shard up to its `timeout` (one minute by default) before it answers
+`503`. The data comes back with the node.
 
 CI tests this for every change, on three nodes under constant writes. It cuts the cluster manager off from the others,
 slows a disk, kills each node during bulks, sets clocks an hour wrong, and kills and freezes nodes at random moments, at
