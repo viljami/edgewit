@@ -11,7 +11,7 @@ use crate::{
     },
     error::IndexError,
 };
-use translate::{Flag, Flags, translate};
+use translate::{Flag, Flags, LAST_LINE_END, WORD_BOUNDARY, translate};
 
 pub use replacement::Replacement;
 
@@ -23,6 +23,20 @@ mod translate;
 pub struct JavaRegex {
     source: String,
     regex: Regex,
+}
+
+/// Java's `pattern` in the syntax of `regex-automata`, for one without look-around or back references.
+///
+/// # Errors
+///
+/// `illegal_argument_exception` for syntax Edgewit does not read.
+pub(crate) fn plain(pattern: &str, ignore_case: bool) -> Result<String, IndexError> {
+    let mut flags = Flags::default();
+    flags.set(Flag::Insensitive, ignore_case);
+    // Both mean the same without look-around, but for a text that ends with a line end.
+    Ok(translate(pattern, flags)?
+        .replace(WORD_BOUNDARY, r"(?-u:\b)")
+        .replace(LAST_LINE_END, r"\z"))
 }
 
 impl PartialEq for JavaRegex {
