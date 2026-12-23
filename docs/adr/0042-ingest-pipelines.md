@@ -34,7 +34,9 @@ Milestone 1 (3.3.0) delivers a usable subset; milestone 2 adds the parsing proce
   expressions, `split` and `toString` rules and date patterns are followed so the output matches OpenSearch's.
 - **Refused with a 400:** `script`, `if` and any processor not listed, each by name, so a pipeline never runs half of
   what was asked.
-- **Permissions:** `cluster:admin/ingest/pipeline/get`, `put`, `delete` and `simulate`, as in OpenSearch.
+- **Permissions:** `cluster:admin/ingest/pipeline/get`, `put`, `delete` and `simulate`, as in OpenSearch. A document that a
+  pipeline moves needs `indices:data/write/bulk[s]` on its new index, and `indices:admin/create` when that is missing, as
+  OpenSearch checks each write again after its pipelines. Until vNEXT only the index of the request was checked.
 
 ## Consequences
 
