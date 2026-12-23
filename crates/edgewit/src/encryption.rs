@@ -1,4 +1,4 @@
-//! `encryption.*`: the key files that `data_dir` (ADR 0160) and snapshot repositories (ADR 0161) are encrypted with. The
+//! `encryption.*`: the key files that `data_dir` (ADR 0160) and snapshot repositories (ADR 0167) are encrypted with. The
 //! encryption itself is [`edgewit_core::vault`].
 
 use std::{
@@ -76,7 +76,7 @@ fn read<T>(
     Ok(key)
 }
 
-/// What seals snapshot repositories (ADR 0161), if `encryption.repository_key_file` is set.
+/// What seals snapshot repositories (ADR 0167), if `encryption.repository_key_file` is set.
 ///
 /// # Errors
 ///
