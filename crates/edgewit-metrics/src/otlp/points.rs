@@ -258,7 +258,7 @@ fn totals(count: u64, sum: Option<f64>, min: Option<f64>, max: Option<f64>) -> T
 fn temporality(number: u32) -> &'static str {
     match number {
         1 => "AGGREGATION_TEMPORALITY_DELTA",
-        2 => "AGGREGATION_TEMPORALITY_CUMULATIVE",
+        2 => document::CUMULATIVE,
         _ => "AGGREGATION_TEMPORALITY_UNSPECIFIED",
     }
 }

@@ -21,8 +21,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   `top_hits` and pipelines such as `bucket_sort` and `max_bucket`. `terms` counts are exact on any number of shards.
 - **Ingest:** streamed `_bulk`, dynamic mappings and templates, pipelines with 34 processors such as `grok`, and one that
   splits a document into many.
-- **Metrics straight from devices:** `/_otlp/v1/metrics` takes what an OpenTelemetry SDK or Collector sends, with nothing
-  in between (vNEXT).
+- **Metrics straight from devices:** `/_otlp/v1/metrics` takes what an OpenTelemetry SDK or Collector sends, and
+  `/_prometheus/api/v1/write` what a Prometheus does (vNEXT), with nothing in between.
 - **Index management:** aliases, also of data streams (8.1.0), templates, data streams (6.1.0), rollover, Index State Management with a disk budget, rollups and data retention.
 - **Clusters:** an elected manager (Raft), replicas with failover, disk watermarks, zones, rolling upgrades, and search
   and replication across clusters.
@@ -89,7 +89,7 @@ make oracle      # the compatibility tests against a real OpenSearch
 | `crates/edgewit-cluster` | Cluster state, shard allocation and Raft |
 | `crates/edgewit-security` | Users, roles and permissions as OpenSearch's security plugin has them |
 | `crates/edgewit-objectstore` | Snapshot repositories in S3, Azure and Google Cloud |
-| `crates/edgewit-metrics` | Reads OpenTelemetry metrics, one document for each data point |
+| `crates/edgewit-metrics` | Reads OpenTelemetry and Prometheus metrics, one document for each data point |
 | `crates/edgewit-crypto` | The TLS provider |
 | `crates/edgewit-sidecar` | Example: NATS JetStream and Apache Iggy into `_bulk` |
 | `crates/edgewit-e2e`, `crates/edgewit-testkit-snapshot`, `crates/edgewit-testkit-mmdb` | Compatibility and end-to-end tests, run against OpenSearch and Edgewit |

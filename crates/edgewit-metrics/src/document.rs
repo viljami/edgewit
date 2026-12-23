@@ -9,6 +9,9 @@ use serde_json::{Map, Value};
 /// Where Data Prepper ends the outermost buckets of a histogram, which have no end.
 const NO_BOUND: f64 = 3.402_823_466_385_288_6e38;
 
+/// The `aggregationTemporality` of a value that counts from a start on.
+pub(crate) const CUMULATIVE: &str = "AGGREGATION_TEMPORALITY_CUMULATIVE";
+
 #[derive(Debug, Default, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Document<'a> {

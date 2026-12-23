@@ -308,6 +308,8 @@ fn is_write(method: &Method, path: &str) -> bool {
             | [_, "_doc" | "_create" | "_update", _]
             | ["_otlp", "v1", "metrics"]
             | [_, "_otlp", "v1", "metrics"]
+            | ["_prometheus", "api", "v1", "write"]
+            | [_, "_prometheus", "api", "v1", "write"]
     )
 }
 

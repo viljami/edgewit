@@ -3,6 +3,7 @@
 
 pub mod document;
 pub mod otlp;
+pub mod remote_write;
 mod tally;
 pub mod wire;
 

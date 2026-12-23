@@ -165,6 +165,12 @@ pub fn push_integer(out: &mut Vec<u8>, number: u64, value: u64) {
     push_varint(out, value);
 }
 
+/// Appends the `double` field `number`.
+pub fn push_double(out: &mut Vec<u8>, number: u64, value: f64) {
+    push_varint(out, (number << 3) + 1);
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
 /// Appends the text or message field `number`.
 pub fn push_bytes(out: &mut Vec<u8>, number: u64, bytes: &[u8]) {
     push_varint(out, (number << 3) + 2);

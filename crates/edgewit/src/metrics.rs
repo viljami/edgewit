@@ -1,5 +1,6 @@
-//! Metrics straight from devices (ADR 0175): `POST /_otlp/v1/metrics` takes what an OpenTelemetry SDK or Collector
-//! sends, so none has to run a Data Prepper or a Logstash beside Edgewit.
+//! Metrics straight from devices: `POST /_otlp/v1/metrics` takes what an OpenTelemetry SDK or Collector sends (ADR 0175),
+//! and `POST /_prometheus/api/v1/write` what a Prometheus does (ADR 0190), so none has to run a Data Prepper or a
+//! Logstash beside Edgewit.
 //!
 //! A request becomes a `_bulk` that creates one document for each data point, in the data stream [`TARGET`] or in the
 //! index the path names. That `_bulk` goes through the node's own API, so ingest pipelines, a cluster's shards, blocks
@@ -8,6 +9,7 @@
 mod answer;
 mod batch;
 mod body;
+mod remote_write;
 mod store;
 mod template;
 
@@ -25,6 +27,7 @@ pub use edgewit_security::action::METRICS as TARGET;
 
 use crate::{documented, state::AppState};
 use answer::Format;
+use body::Coding;
 
 /// The node's API as its clients call it, for a handler that makes a request of its own. In a cluster it reaches every
 /// node.
@@ -41,6 +44,14 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
     router
         .routes(documented(&[Method::POST], routes!(otlp_metrics)))
         .routes(documented(&[Method::POST], routes!(otlp_metrics_into)))
+        .routes(documented(
+            &[Method::POST],
+            routes!(remote_write::remote_write),
+        ))
+        .routes(documented(
+            &[Method::POST],
+            routes!(remote_write::remote_write_into),
+        ))
 }
 
 /// Why none of a request's metrics were stored.
@@ -121,18 +132,18 @@ async fn export(state: &AppState, api: Api, target: &str, request: Request) -> R
         let refusal = Refusal::new(StatusCode::UNSUPPORTED_MEDIA_TYPE, reason);
         return Format::Json.refused(&refusal);
     };
+    let coding = match Coding::of(&parts.headers, Coding::Gzip) {
+        Ok(coding) => coding,
+        Err(refusal) => return format.refused(&refusal),
+    };
     let writer = store::Writer::new(state, api.0, target, &parts);
-    let stored = writer.store(
-        body::Coding::of(&parts.headers),
-        body,
-        move |bytes, sink| {
-            let now = store::now();
-            match format {
-                Format::Protobuf => otlp::from_protobuf(bytes, now, sink),
-                Format::Json => otlp::from_json(bytes, now, sink),
-            }
-        },
-    );
+    let stored = writer.store(coding, body, move |bytes, sink| {
+        let now = store::now();
+        match format {
+            Format::Protobuf => otlp::from_protobuf(bytes, now, sink),
+            Format::Json => otlp::from_json(bytes, now, sink),
+        }
+    });
     match stored.await {
         Ok(tally) => format.stored(&tally),
         Err(refusal) => format.refused(&refusal),

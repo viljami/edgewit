@@ -49,6 +49,8 @@ mimalloc = { version = "0.1.52", default-features = false }
 # The shard phase of a search between nodes (ADR 0022): a compact serde format that, unlike JSON, carries the
 # infinities aggregation states hold.
 postcard = { version = "1.1", default-features = false, features = ["alloc"] }
+# What a Prometheus sends by remote write (ADR 0190).
+snap = "1.1"
 # The ids of metrics (ADR 0175), a SHA-256 of what they say. Already in the tree through rustls.
 ring = "0.17.14"
 # HTTPS (ADR 0021): rustls with ring, both already in the tree; no OpenSSL, no C toolchain for aws-lc.

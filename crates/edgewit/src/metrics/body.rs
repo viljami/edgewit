@@ -4,7 +4,7 @@ use std::io::Read;
 
 use axum::{
     body::{Body, Bytes, to_bytes},
-    http::{HeaderMap, StatusCode, header::CONTENT_ENCODING},
+    http::{HeaderMap, HeaderValue, StatusCode, header::CONTENT_ENCODING},
 };
 use flate2::read::MultiGzDecoder;
 
@@ -15,25 +15,34 @@ use super::Refusal;
 pub enum Coding {
     Identity,
     Gzip,
-    /// One Edgewit does not read.
-    Unknown,
+    /// Snappy's block format, as Prometheus sends it.
+    Snappy,
 }
 
 impl Coding {
-    /// What `Content-Encoding` says.
-    pub fn of(headers: &HeaderMap) -> Self {
-        let Some(coding) = headers.get(CONTENT_ENCODING) else {
-            return Self::Identity;
-        };
-        match coding
-            .as_bytes()
-            .trim_ascii()
-            .to_ascii_lowercase()
-            .as_slice()
-        {
-            b"" | b"identity" => Self::Identity,
-            b"gzip" => Self::Gzip,
-            _ => Self::Unknown,
+    /// What `Content-Encoding` says, which must be nothing or `compressed`.
+    ///
+    /// # Errors
+    ///
+    /// 415 for any other.
+    pub fn of(headers: &HeaderMap, compressed: Self) -> Result<Self, Refusal> {
+        let written = headers.get(CONTENT_ENCODING).map(HeaderValue::as_bytes);
+        let written = written.unwrap_or_default().trim_ascii();
+        if written.is_empty() || written.eq_ignore_ascii_case(b"identity") {
+            Ok(Self::Identity)
+        } else if written.eq_ignore_ascii_case(compressed.name().as_bytes()) {
+            Ok(compressed)
+        } else {
+            let reason = format!("Content-Encoding must be [{}] or none", compressed.name());
+            Err(Refusal::new(StatusCode::UNSUPPORTED_MEDIA_TYPE, reason))
+        }
+    }
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Identity => "identity",
+            Self::Gzip => "gzip",
+            Self::Snappy => "snappy",
         }
     }
 
@@ -42,10 +51,7 @@ impl Coding {
         match self {
             Self::Identity => Ok(body),
             Self::Gzip => gunzip(&body, max),
-            Self::Unknown => Err(Refusal::new(
-                StatusCode::UNSUPPORTED_MEDIA_TYPE,
-                "Content-Encoding must be [gzip] or none",
-            )),
+            Self::Snappy => unsnap(&body, max),
         }
     }
 }
@@ -79,6 +85,16 @@ fn gunzip(body: &[u8], max: usize) -> Result<Bytes, Refusal> {
         return Err(too_large());
     }
     Ok(plain.into())
+}
+
+fn unsnap(body: &[u8], max: usize) -> Result<Bytes, Refusal> {
+    let not_snappy = |err| Refusal::from(format!("the body is not snappy: {err}"));
+    // The body says how large it was, so a small one cannot make a large one.
+    if snap::raw::decompress_len(body).map_err(not_snappy)? > max {
+        return Err(too_large());
+    }
+    let plain = snap::raw::Decoder::new().decompress_vec(body);
+    Ok(plain.map_err(not_snappy)?.into())
 }
 
 #[cfg(test)]
