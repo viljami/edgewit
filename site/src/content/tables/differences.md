@@ -83,7 +83,7 @@
 
 | `cutoff_frequency` in `match` and `multi_match` | deprecated: words more common than this count only when a rarer one matches | accepted, no effect |
 
-| `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax, `/regex/` and `term~` included; the same documents match, scores can differ where Lucene rewrites a query differently |
+| `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax, `/regex/` and `term~` included; the same documents match, scores can differ where Lucene rewrites a query differently; `ts:>"2026-01-01"`, `ts:>10:30` and `ts:>now/d` are read as bounds, which OpenSearch refuses or takes for further clauses |
 
 | `simple_query_string` | `+` and `\|` that change 1,000 times end the process | a 400 past 1000 changes or nested groups (7.0.0) |
 
