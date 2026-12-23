@@ -9,9 +9,6 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Normalizers.** Lowercase and accent-free `keyword` fields, from the same parts as [custom
-   analyzers](../../guides/custom-analyzers/).
-
 1. **Thai.** The last of OpenSearch's 35 [language analyzers](../../guides/mappings/#searching-in-your-language). It needs
    the Java runtime's dictionary.
 

@@ -75,8 +75,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_analyze?pretty' -H 'content-t
 
 `stopwords` takes your own words, and lists by name such as `_finnish_`.
 
-Not there yet: normalizers for `keyword` fields, word lists from files (`stopwords_path`, `synonyms_path`), and the
-filters under Analysis in [what is not supported](../../reference/compatibility/). Edgewit refuses each with a 400 when
+Not there yet: word lists from files (`stopwords_path`, `synonyms_path`), and the filters under Analysis in [what is not supported](../../reference/compatibility/). Edgewit refuses each with a 400 when
 you create the index.
 
 ## Synonyms
@@ -128,6 +127,43 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/cities/_search -H 'cont
 
 `ngram` finds the middle of a word too. Its `max_gram` may be 1 more than its `min_gram`; the index setting
 `max_ngram_diff` raises that.
+
+## Normalizers
+
+A `keyword` field keeps a value whole, which is what you want for sorting, aggregations and exact matches, but `Élan`,
+`élan` and `ELAN` are then three values. A normalizer makes them one (vNEXT):
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/brands -H 'content-type: application/json' -d '{
+  "settings": {"analysis": {
+    "normalizer": {"plain": {"type": "custom", "filter": ["lowercase", "asciifolding"]}}
+  }},
+  "mappings": {"properties": {"brand": {"type": "keyword", "normalizer": "plain"}}}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/brands/_bulk?refresh=true' -H 'content-type: application/x-ndjson' \
+  -d '{"index": {}}
+{"brand": "Élan"}
+{"index": {}}
+{"brand": "ELAN"}
+'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/brands/_search -H 'content-type: application/json' -d '{
+  "query": {"term": {"brand": "élan"}},
+  "aggs": {"brands": {"terms": {"field": "brand"}}}
+}'
+```
+
+It finds both documents and counts them in one bucket, `elan`. `_source` keeps what you sent; aggregations, sort values,
+`fields` and highlights show the normalized value.
+
+A normalizer takes the char filters `mapping` and `pattern_replace` and the filters that only change letters: `lowercase`,
+`uppercase`, `asciifolding`, `trim`, `truncate`, `elision`, `cjk_width`, `decimal_digit`, `scandinavian_folding` and the
+`*_normalization` ones. `"normalizer": "lowercase"` works without a definition.
+
+With `"split_queries_on_whitespace": true` on the field, a `match` for `elan rossignol` finds the documents with either
+brand. Without it, it looks for one brand of that name.
+
+A field's normalizer is fixed. To give one to an existing field, create a new index and copy the documents with
+`_reindex`. In a cluster, upgrade every node first.
 
 ## Queries have an analyzer too
 
