@@ -67,7 +67,12 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST \
   `include_global_state: true`. ISM policies and rollup jobs are not in it.
 - **An existing index is never replaced.** Delete it first, or restore under another name as above.
 - **A damaged file fails the restore.** Every file of documents is named by its SHA-256 and checked against it when it is
-  read (since 5.2.1). The error names the file, and no index comes back with documents silently missing.
+  read (since 5.2.1). The error names the file, and the restore deletes the indices it began (vNEXT), so you can try another
+  snapshot at once.
+- **A power cut during a snapshot** ends it: it is listed as `PARTIAL`, or `SUCCESS` if all of it was written (vNEXT). A
+  schedule goes on with the next one.
+- **A `PARTIAL` snapshot** lacks some shards. A restore refuses an index that lacks one; add `"partial": true` to restore the
+  shards that are there (vNEXT).
 - **Restored documents** start again at `_version` 1.
 - **Deleting a snapshot** removes only the data no other snapshot needs.
 - **In a cluster** each data node writes its own primaries, so the slowest node sets the pace.
