@@ -182,6 +182,46 @@ indices follow them, and so do the ones you reindex or restore from a snapshot. 
 create a new one with the same mappings and copy the documents with `_reindex`. To keep long strings searchable in a new
 index, give the field a higher `ignore_above`, or map it without one.
 
+## One bad value
+
+A sensor that sends `"n/a"` for a temperature loses the whole reading: the value does not fit a `float`, and the document
+is refused. With `ignore_malformed`, the value is skipped and the rest is indexed (vNEXT):
+
+```json
+PUT /readings
+{ "mappings": { "properties": {
+  "room": { "type": "keyword" },
+  "celsius": { "type": "float", "ignore_malformed": true } } } }
+
+PUT /readings/_doc/1?refresh=true
+{ "room": "attic", "celsius": "n/a" }
+
+GET /readings/_search
+{ "query": { "term": { "room": "attic" } } }
+```
+
+The hit says which fields lost a value, and `_source` still has it:
+
+```json
+{ "_index": "readings", "_id": "1", "_score": 1.0, "_ignored": ["celsius"],
+  "_source": { "room": "attic", "celsius": "n/a" } }
+```
+
+To find every such document, search for `{"exists": {"field": "_ignored"}}`, or for one field with
+`{"term": {"_ignored": "celsius"}}`.
+
+| Where | What it covers |
+|---|---|
+| `"ignore_malformed": true` on a number, `date`, `ip` or `geo_point` field | that field; it can be changed later |
+| `"index.mapping.ignore_malformed": true` in the settings | every field that does not say otherwise; it can be changed while the index is closed |
+
+- In a list, the values that fit are indexed: `[20.5, "n/a"]` is found by `20.5`. A `geo_point` with one bad point has none.
+- `_ignored` names numbers, dates, addresses and points. An object where a value belongs is skipped without a word, as in
+  OpenSearch, and so is what a `keyword`, `text` or `boolean` skips under the setting.
+- A value where an object belongs, such as `"user": "kirk"` when `user` has fields of its own, is still refused.
+
+In a cluster, upgrade every node before you use it.
+
 ## Lists of objects
 
 Values of an `object` field are the document's own, so a search cannot tell which of them were together. Map a list whose
