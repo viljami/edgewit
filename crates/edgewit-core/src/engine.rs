@@ -22,7 +22,6 @@ use crate::{
     settings::Level,
     settings::remote_store::check_replication,
     shard::{Shard, WAL_DIR},
-    template::IndexTemplate,
     wal,
 };
 
@@ -43,6 +42,7 @@ pub struct Engine {
     sm: crate::sm::store::Policies,
     templates: crate::template::Templates,
     components: crate::template::Templates,
+    legacy_templates: crate::template::legacy::LegacyTemplates,
     repositories: crate::snapshot::Repositories,
     ism: crate::ism::store::Store,
     /// In a cluster, the primaries allocated to this node (ADR 0022); `None` on a single node, which holds them all.
@@ -74,6 +74,7 @@ impl Engine {
             sm: crate::sm::store::Policies::new(data_dir),
             templates: crate::template::Templates::new(data_dir),
             components: crate::template::Templates::components(data_dir),
+            legacy_templates: crate::template::legacy::LegacyTemplates::new(data_dir),
             repositories: crate::snapshot::Repositories::new(data_dir),
             ism: crate::ism::store::Store::new(data_dir),
             local: RwLock::new(None),
@@ -341,34 +342,14 @@ impl Engine {
         expired
     }
 
-    /// A new index `name` as a create body defines it, with the matching index template under it (T-149). Creates
+    /// A new index `name` as a create body defines it, with the matching index templates under it (T-149). Creates
     /// nothing yet.
     ///
     /// # Errors
     ///
     /// The create body's errors, `illegal_argument_exception` when the template makes data streams, or `i_o_exception`.
     pub fn new_index(&self, name: &str, body: &[u8]) -> Result<IndexMeta, IndexError> {
-        let merged = match self
-            .templates
-            .matching(name, crate::template::hidden::asked(body))?
-        {
-            Some((
-                template,
-                IndexTemplate {
-                    data_stream: Some(_),
-                    ..
-                },
-            )) => {
-                return Err(IndexError::illegal_argument(format!(
-                    "cannot create index with name [{name}], because it matches with template [{template}] that \
-                     creates data streams only, use create data stream api instead"
-                )));
-            }
-            Some((_, template)) => {
-                crate::template::merge(&self.components.compose(template)?, body)
-            }
-            None => body.to_vec(),
-        };
+        let merged = self.templated(name, body)?;
         if self.catalog.remote().is_some() {
             check_replication(&merged)?;
         }
@@ -466,6 +447,7 @@ mod search_targets;
 mod searchable;
 mod segments;
 mod shards;
+mod templated;
 pub(crate) use cluster::dir_size;
 mod dynamic;
 mod gates;

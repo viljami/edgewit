@@ -77,17 +77,20 @@ impl IndexError {
     #[must_use]
     pub fn wrapped(self, prefix: &str) -> Self {
         let reason = format!("{prefix}{}", self.reason);
-        if matches!(
+        let is_plain = matches!(
             self.kind,
             ErrorKind::IllegalArgumentException | ErrorKind::NumberFormatException
-        ) {
-            return Self::mapper_parsing(reason);
+        );
+        let mut error = Self::mapper_parsing(reason);
+        if !is_plain {
+            error.kind = self.kind;
+            error.root_cause = Some(
+                self.root_cause
+                    .clone()
+                    .unwrap_or_else(|| self.reason.clone()),
+            );
         }
-        Self {
-            root_cause: Some(self.root_cause.unwrap_or(self.reason)),
-            reason,
-            ..self
-        }
+        error.with_caused_by(self)
     }
 
     #[must_use]
