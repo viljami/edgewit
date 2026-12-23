@@ -43,3 +43,11 @@ files it wrote at each refresh. On an edge cluster of small boards, indexing twi
 - **Documented divergences.** A replica's searches lag its primary by the time to copy the new segments; there is no
   `cluster.indices.replication.strategy` default for new indices; peer recovery copies documents, not files; and a
   rolling upgrade across a tantivy format change must keep primaries and replicas on the same format while it runs.
+
+## Amendment, vNEXT: files of deletes are of one primary
+
+Tantivy names a file of deletes by its segment and the number of the last operation, so two copies that write to one
+segment can give the same name to different deletes. The name and size then say nothing. A replica takes these files
+again from another primary, and after a repair, when it wrote files of its own. An upload to a repository (ADR 0142) does
+so once per primary term. All other files have random names, and a file replaced while a search reads it is read as the
+new one from the next search on.
