@@ -7,14 +7,42 @@ use tempfile::TempDir;
 use crate::{
     catalog::{Catalog, IndexMeta},
     engine::Engine,
-    error::ErrorKind,
+    error::{ErrorKind, IndexError},
     json_tree,
     mapping::Mappings,
     search::{self, request},
     shard::{Change, Decide},
 };
 
+mod buckets;
+
 const MEMORY: usize = 15 << 20;
+
+/// The aggregation `x` of type `name` with `body`.
+pub(super) fn agg(name: &str, body: &Value) -> Result<super::Agg, IndexError> {
+    let text = json!({"aggs": {"x": {name: body}}}).to_string();
+    let node = json_tree::parse(&text).unwrap();
+    let mut aggs = super::parse(node.fields().unwrap().first().unwrap())?;
+    Ok(aggs.remove(0))
+}
+
+/// What [`agg`] reads `body` as.
+pub(super) fn kind_of(name: &str, body: &Value) -> Result<super::request::AggKind, IndexError> {
+    agg(name, body).map(|agg| agg.kind)
+}
+
+/// The reason of the innermost cause of `refused`.
+pub(super) fn cause(refused: Result<super::request::AggKind, IndexError>) -> String {
+    let mut error = &refused.unwrap_err();
+    while let Some(cause) = error
+        .detail
+        .as_ref()
+        .and_then(|detail| detail.caused_by.as_ref())
+    {
+        error = cause;
+    }
+    error.reason.clone()
+}
 
 /// An engine with indices `a` and `b`, each holding numbered documents with a keyword and a number.
 struct Indices {
@@ -23,7 +51,7 @@ struct Indices {
 }
 
 impl Indices {
-    fn aggregate(&self, expr: &str, aggs: &Value) -> Result<Value, crate::error::IndexError> {
+    fn aggregate(&self, expr: &str, aggs: &Value) -> Result<Value, IndexError> {
         let body = json!({"size": 0, "aggs": aggs}).to_string();
         let node = json_tree::parse(&body).unwrap();
         let request = request::search(Some(&node), None, None)?;

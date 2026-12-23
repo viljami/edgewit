@@ -1,0 +1,864 @@
+---
+source: crates/edgewit-e2e/tests/compat/bucket_aggs.rs
+expression: "cells(\"geohash_grid\", 12).await"
+---
+{
+  "a fraction": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 62,
+          "key": "ud9"
+        },
+        {
+          "doc_count": 2,
+          "key": "4np"
+        },
+        {
+          "doc_count": 1,
+          "key": "c7h"
+        },
+        {
+          "doc_count": 1,
+          "key": "8e9"
+        },
+        {
+          "doc_count": 1,
+          "key": "7jd"
+        }
+      ]
+    }
+  },
+  "a missing place": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 76,
+          "key": "u"
+        },
+        {
+          "doc_count": 2,
+          "key": "4"
+        },
+        {
+          "doc_count": 1,
+          "key": "c"
+        },
+        {
+          "doc_count": 1,
+          "key": "8"
+        },
+        {
+          "doc_count": 1,
+          "key": "7"
+        }
+      ]
+    }
+  },
+  "a precision as text": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 62,
+          "key": "ud9"
+        },
+        {
+          "doc_count": 2,
+          "key": "4np"
+        },
+        {
+          "doc_count": 1,
+          "key": "c7h"
+        },
+        {
+          "doc_count": 1,
+          "key": "8e9"
+        },
+        {
+          "doc_count": 1,
+          "key": "7jd"
+        }
+      ]
+    }
+  },
+  "coarse": {
+    "x": {
+      "buckets": [
+        {
+          "centre": {
+            "count": 68,
+            "location": {
+              "lat": 58.51941174348159,
+              "lon": 23.41014701325227
+            }
+          },
+          "doc_count": 62,
+          "key": "ud",
+          "most": {
+            "value": 79.0
+          }
+        },
+        {
+          "centre": {
+            "count": 3,
+            "location": {
+              "lat": -16.573333363048732,
+              "lon": -45.08333335630596
+            }
+          },
+          "doc_count": 2,
+          "key": "4n",
+          "most": {
+            "value": 3.0
+          }
+        },
+        {
+          "centre": {
+            "count": 1,
+            "location": {
+              "lat": 62.99999997485429,
+              "lon": -118.00000000745058
+            }
+          },
+          "doc_count": 1,
+          "key": "c7",
+          "most": {
+            "value": 6.0
+          }
+        },
+        {
+          "centre": {
+            "count": 1,
+            "location": {
+              "lat": 20.99999996367842,
+              "lon": -156.00000000558794
+            }
+          },
+          "doc_count": 1,
+          "key": "8e",
+          "most": {
+            "value": 2.0
+          }
+        },
+        {
+          "centre": {
+            "count": 1,
+            "location": {
+              "lat": -13.00000002142042,
+              "lon": -42.00000001117587
+            }
+          },
+          "doc_count": 1,
+          "key": "7j",
+          "most": {
+            "value": 63.0
+          }
+        }
+      ]
+    }
+  },
+  "fine": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": "4npp5e9cbbuk"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9wrz043jk7"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9wrg2jcjh7"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9wpu0hchs3"
+        },
+        {
+          "doc_count": 1,
+          "key": "c7hn6ug18eny"
+        }
+      ]
+    }
+  },
+  "in a box": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": "ud9wrz"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9wrg"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9wpu"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9z28"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9y2x"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9y2e"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9y0x"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9y0s"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9xj1"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9xh1"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9x70"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9x5h"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9x51"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wyc"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wxy"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wxf"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wwy"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wwf"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wvv"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wvc"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wv1"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wuj"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wtn"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wtf"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wt4"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wsn"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9ws4"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wqg"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wpb"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wnz"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wnu"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wmz"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wmp"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wm5"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wkp"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wjz"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wgj"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wg1"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9we4"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9vbs"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9tzu"
+        }
+      ]
+    }
+  },
+  "in a box across the date line": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": "c7"
+        },
+        {
+          "doc_count": 1,
+          "key": "8e"
+        }
+      ]
+    }
+  },
+  "in a box as text": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 4,
+          "key": "ud9wr"
+        },
+        {
+          "doc_count": 3,
+          "key": "ud9wv"
+        },
+        {
+          "doc_count": 3,
+          "key": "ud9wt"
+        },
+        {
+          "doc_count": 3,
+          "key": "ud9wp"
+        },
+        {
+          "doc_count": 3,
+          "key": "ud9wm"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9y2"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9y0"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9x5"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9wx"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9ww"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9ws"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9wn"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9wg"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9z2"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9xj"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9xh"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9x7"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wy"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wu"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wq"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wk"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wj"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9we"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9vb"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9tz"
+        }
+      ]
+    }
+  },
+  "in a box by its sides": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 3,
+          "key": "ud9wv"
+        },
+        {
+          "doc_count": 3,
+          "key": "ud9wt"
+        },
+        {
+          "doc_count": 3,
+          "key": "ud9wm"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9x5"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9ws"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9wg"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9xj"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9xh"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9x7"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wu"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wk"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wj"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9we"
+        }
+      ]
+    }
+  },
+  "in half a box": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 62,
+          "key": "u"
+        },
+        {
+          "doc_count": 2,
+          "key": "4"
+        },
+        {
+          "doc_count": 1,
+          "key": "c"
+        },
+        {
+          "doc_count": 1,
+          "key": "8"
+        },
+        {
+          "doc_count": 1,
+          "key": "7"
+        }
+      ]
+    }
+  },
+  "no such field": {
+    "x": {
+      "buckets": []
+    }
+  },
+  "no such field but a place": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 80,
+          "key": "ud9wr"
+        }
+      ]
+    }
+  },
+  "the default precision": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 4,
+          "key": "ud9wr"
+        },
+        {
+          "doc_count": 3,
+          "key": "ud9wv"
+        },
+        {
+          "doc_count": 3,
+          "key": "ud9wt"
+        },
+        {
+          "doc_count": 3,
+          "key": "ud9wp"
+        },
+        {
+          "doc_count": 3,
+          "key": "ud9wm"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9zh"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9yu"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9y5"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9y4"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9y2"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9y1"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9y0"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9x5"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9wx"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9ww"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9ws"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9wn"
+        },
+        {
+          "doc_count": 2,
+          "key": "ud9wg"
+        },
+        {
+          "doc_count": 2,
+          "key": "4npp5"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9z7"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9z6"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9z5"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9z4"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9z2"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9z1"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9ys"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9yh"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9yg"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9y3"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9xj"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9xh"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9x7"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wy"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wu"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wq"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wk"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9wj"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9we"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9vu"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9vg"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9vf"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9vc"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9vb"
+        },
+        {
+          "doc_count": 1,
+          "key": "ud9tz"
+        },
+        {
+          "doc_count": 1,
+          "key": "c7hn6"
+        },
+        {
+          "doc_count": 1,
+          "key": "8e9p6"
+        },
+        {
+          "doc_count": 1,
+          "key": "7jdnh"
+        }
+      ]
+    }
+  },
+  "the largest": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 4,
+          "key": "ud9wr"
+        },
+        {
+          "doc_count": 3,
+          "key": "ud9wv"
+        }
+      ]
+    }
+  },
+  "with the first visit": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 31,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_score": null,
+                  "_source": {
+                    "x": 0.25
+                  },
+                  "sort": [
+                    0.25
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 31
+              }
+            }
+          },
+          "key": "ud9w"
+        },
+        {
+          "doc_count": 16,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "2",
+                  "_score": null,
+                  "_source": {
+                    "x": 0.5
+                  },
+                  "sort": [
+                    0.5
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 16
+              }
+            }
+          },
+          "key": "ud9y"
+        },
+        {
+          "doc_count": 8,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "35",
+                  "_score": null,
+                  "_source": {
+                    "x": 8.75
+                  },
+                  "sort": [
+                    8.75
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 8
+              }
+            }
+          },
+          "key": "ud9z"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,342 @@
+---
+source: crates/edgewit-e2e/tests/compat/bucket_aggs.rs
+expression: shown
+---
+{
+  "another separator": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 16,
+          "key": "first",
+          "most": {
+            "value": 19.0
+          }
+        },
+        {
+          "doc_count": 6,
+          "key": "first + low",
+          "most": {
+            "value": 14.0
+          }
+        },
+        {
+          "doc_count": 5,
+          "key": "first + third",
+          "most": {
+            "value": 16.5
+          }
+        },
+        {
+          "doc_count": 27,
+          "key": "low",
+          "most": {
+            "value": 14.5
+          }
+        },
+        {
+          "doc_count": 9,
+          "key": "low + third",
+          "most": {
+            "value": 14.25
+          }
+        },
+        {
+          "doc_count": 27,
+          "key": "third",
+          "most": {
+            "value": 19.5
+          }
+        }
+      ]
+    }
+  },
+  "in buckets": {
+    "t": {
+      "buckets": [
+        {
+          "doc_count": 53,
+          "key": 0,
+          "key_as_string": "false",
+          "x": {
+            "buckets": [
+              {
+                "doc_count": 11,
+                "key": "first"
+              },
+              {
+                "doc_count": 3,
+                "key": "first&low"
+              },
+              {
+                "doc_count": 18,
+                "key": "low"
+              }
+            ]
+          }
+        },
+        {
+          "doc_count": 27,
+          "key": 1,
+          "key_as_string": "true",
+          "x": {
+            "buckets": [
+              {
+                "doc_count": 5,
+                "key": "first"
+              },
+              {
+                "doc_count": 3,
+                "key": "first&low"
+              },
+              {
+                "doc_count": 5,
+                "key": "first&third"
+              },
+              {
+                "doc_count": 9,
+                "key": "low"
+              },
+              {
+                "doc_count": 9,
+                "key": "low&third"
+              },
+              {
+                "doc_count": 27,
+                "key": "third"
+              }
+            ]
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "names that look like pairs": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 27,
+          "key": "a"
+        },
+        {
+          "doc_count": 5,
+          "key": "a&a&b"
+        },
+        {
+          "doc_count": 21,
+          "key": "a&b"
+        },
+        {
+          "doc_count": 16,
+          "key": "b"
+        }
+      ]
+    }
+  },
+  "only what two share": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 6,
+          "key": "first&low"
+        },
+        {
+          "doc_count": 5,
+          "key": "first&third"
+        },
+        {
+          "doc_count": 9,
+          "key": "low&third"
+        }
+      ]
+    }
+  },
+  "pairs": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 16,
+          "key": "first"
+        },
+        {
+          "doc_count": 6,
+          "key": "first&low"
+        },
+        {
+          "doc_count": 5,
+          "key": "first&third"
+        },
+        {
+          "doc_count": 27,
+          "key": "low"
+        },
+        {
+          "doc_count": 9,
+          "key": "low&third"
+        },
+        {
+          "doc_count": 27,
+          "key": "third"
+        }
+      ]
+    }
+  },
+  "with the first visit": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 16,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_score": null,
+                  "_source": {
+                    "x": 0.25
+                  },
+                  "sort": [
+                    0.25
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 16
+              }
+            }
+          },
+          "key": "first"
+        },
+        {
+          "doc_count": 6,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_score": null,
+                  "_source": {
+                    "x": 0.25
+                  },
+                  "sort": [
+                    0.25
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 6
+              }
+            }
+          },
+          "key": "first&low"
+        },
+        {
+          "doc_count": 5,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "6",
+                  "_score": null,
+                  "_source": {
+                    "x": 1.5
+                  },
+                  "sort": [
+                    1.5
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 5
+              }
+            }
+          },
+          "key": "first&third"
+        },
+        {
+          "doc_count": 27,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_score": null,
+                  "_source": {
+                    "x": 0.0
+                  },
+                  "sort": [
+                    0.0
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 27
+              }
+            }
+          },
+          "key": "low"
+        },
+        {
+          "doc_count": 9,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_score": null,
+                  "_source": {
+                    "x": 0.0
+                  },
+                  "sort": [
+                    0.0
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 9
+              }
+            }
+          },
+          "key": "low&third"
+        },
+        {
+          "doc_count": 27,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_score": null,
+                  "_source": {
+                    "x": 0.0
+                  },
+                  "sort": [
+                    0.0
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 27
+              }
+            }
+          },
+          "key": "third"
+        }
+      ]
+    }
+  }
+}
