@@ -141,8 +141,7 @@ pub fn read(location: &dyn Store, ids: &[String]) -> io::Result<Vec<Record>> {
     let mut records = Vec::new();
     for id in ids {
         let bytes = location.read(&key(id)?)?.ok_or_else(|| missing(id))?;
-        // By its hash in a snapshot from before the repository was encrypted.
-        if location.chunk_id(&bytes)? != *id && hash(&bytes) != *id {
+        if !location.is_chunk(id, &bytes)? {
             return Err(damaged(id));
         }
         for line in bytes.lines() {

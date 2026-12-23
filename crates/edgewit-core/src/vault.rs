@@ -137,14 +137,8 @@ pub fn is_encrypted(data_dir: &Path) -> bool {
     data_dir.join(keyring::FILE).exists()
 }
 
-/// Opens the vault of `data_dir` with `master`, making its data key on the first start, and encrypts the files that are
-/// still plain, those Edgewit made. The directories `except` inside it stay plain. To be called before anything else opens `data_dir`.
-///
-/// # Errors
-///
-/// `master` is not the key `data_dir` was encrypted with, its data keys are gone, or a file cannot be read or written.
-pub fn unlock(data_dir: &Path, master: &MasterKey, except: &[PathBuf]) -> io::Result<()> {
-    crate::atomic_file::create_dir_all(data_dir)?;
+/// `data_dir` with its links resolved, and the directories `except` in every way a path may name them.
+fn places(data_dir: &Path, except: &[PathBuf]) -> io::Result<(PathBuf, Vec<PathBuf>)> {
     let resolved = data_dir.canonicalize()?;
     let mut plain = Vec::new();
     for dir in except {
@@ -153,19 +147,38 @@ pub fn unlock(data_dir: &Path, master: &MasterKey, except: &[PathBuf]) -> io::Re
         plain.extend(dir.strip_prefix(data_dir).map(|rest| resolved.join(rest)));
         plain.push(dir.clone());
     }
+    Ok((resolved, plain))
+}
+
+/// Fails when a file of `data_dir`, which has no data keys, is sealed: they are lost then.
+fn check_plain(data_dir: &Path, resolved: &Path, plain: &[PathBuf]) -> io::Result<()> {
+    match convert::find_sealed(resolved, plain)? {
+        None => Ok(()),
+        Some(path) => Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!(
+                "{} is encrypted, and {}, which holds its key, is missing",
+                path.display(),
+                data_dir.join(keyring::FILE).display()
+            ),
+        )),
+    }
+}
+
+/// Opens the vault of `data_dir` with `master`, making its data key on the first start, and encrypts the files that are
+/// still plain, those Edgewit made. The directories `except` inside it stay plain. To be called before anything else
+/// opens `data_dir`.
+///
+/// # Errors
+///
+/// `master` is not the key `data_dir` was encrypted with, its data keys are gone, or a file cannot be read or written.
+pub fn unlock(data_dir: &Path, master: &MasterKey, except: &[PathBuf]) -> io::Result<()> {
+    crate::atomic_file::create_dir_all(data_dir)?;
+    let (resolved, plain) = places(data_dir, except)?;
     let keyring = if let Some(keyring) = Keyring::load(data_dir, master)? {
         keyring
     } else {
-        if let Some(path) = convert::find_sealed(&resolved, &plain)? {
-            return Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                format!(
-                    "{} is encrypted, and {}, which holds its key, is missing",
-                    path.display(),
-                    data_dir.join(keyring::FILE).display()
-                ),
-            ));
-        }
+        check_plain(data_dir, &resolved, &plain)?;
         Keyring::create(data_dir, master)?
     };
     let vault = Arc::new(Vault::new(keyring.keys()));
@@ -178,7 +191,7 @@ pub fn unlock(data_dir: &Path, master: &MasterKey, except: &[PathBuf]) -> io::Re
                 data_dir.join(name).display()
             );
         }
-        keyring.set_converted(data_dir)?;
+        keyring.set_converted(data_dir, true)?;
     }
     tracing::info!(
         "{} is encrypted with {}",
@@ -192,6 +205,27 @@ pub fn unlock(data_dir: &Path, master: &MasterKey, except: &[PathBuf]) -> io::Re
         except: plain,
         vault,
     });
+    Ok(())
+}
+
+/// Decrypts every file in `data_dir`, then removes its data keys; as [`unlock`], a start that is stopped goes on at the
+/// next. Does nothing when `data_dir` is not encrypted.
+///
+/// # Errors
+///
+/// Those of [`unlock`].
+pub fn decrypt(data_dir: &Path, master: &MasterKey, except: &[PathBuf]) -> io::Result<()> {
+    crate::atomic_file::create_dir_all(data_dir)?;
+    let (resolved, plain) = places(data_dir, except)?;
+    let Some(keyring) = Keyring::load(data_dir, master)? else {
+        return check_plain(data_dir, &resolved, &plain);
+    };
+    // A start without `encryption.decrypt` then seals again what this one opened.
+    keyring.set_converted(data_dir, false)?;
+    let files = convert::open_all(&resolved, &plain, &Vault::new(keyring.keys()))?;
+    std::fs::remove_file(data_dir.join(keyring::FILE))?;
+    crate::atomic_file::sync_dir(data_dir)?;
+    tracing::info!("decrypted {files} files in {}", data_dir.display());
     Ok(())
 }
 

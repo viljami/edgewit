@@ -233,6 +233,14 @@ fn tls_and_warnings(
             config.encryption.repository_key_file.as_deref(),
             "encryption.repository_key_file",
         ),
+        (
+            config.encryption.old_key_file.as_deref(),
+            "encryption.old_key_file",
+        ),
+        (
+            config.encryption.repository_read_key_file.as_deref(),
+            "encryption.repository_read_key_file",
+        ),
     ];
     let exposed = secret_files.into_iter().filter_map(|(path, key)| {
         path.and_then(|path| edgewit::secret_file::exposure_warning(path, key))

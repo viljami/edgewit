@@ -74,6 +74,15 @@ pub trait Store: Send + Sync + Debug {
         Ok(blobs::hash(chunk))
     }
 
+    /// Whether `id` is a name of `chunk` here. In an encrypted repository it is by its hash in a snapshot from before.
+    ///
+    /// # Errors
+    ///
+    /// The names cannot be derived.
+    fn is_chunk(&self, id: &str, chunk: &[u8]) -> io::Result<bool> {
+        Ok(blobs::hash(chunk) == id)
+    }
+
     /// Every object whose key starts with `prefix/`.
     ///
     /// # Errors
@@ -131,6 +140,10 @@ impl<T: Store + ?Sized> Store for std::sync::Arc<T> {
 
     fn chunk_id(&self, chunk: &[u8]) -> io::Result<String> {
         (**self).chunk_id(chunk)
+    }
+
+    fn is_chunk(&self, id: &str, chunk: &[u8]) -> io::Result<bool> {
+        (**self).is_chunk(id, chunk)
     }
 
     fn list(&self, prefix: &str) -> io::Result<Vec<Object>> {

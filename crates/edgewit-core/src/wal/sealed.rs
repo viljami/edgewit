@@ -89,25 +89,58 @@ pub(super) fn read(
     match (&header, vault) {
         (Some(header), Some(vault)) if header.kind == Kind::Log => {
             let key = vault.open(header).map_err(named)?;
-            offset = HEADER;
-            while let Some((plain, len)) = frame(&key, &bytes[offset..]) {
-                read_records(&plain, records)?;
-                offset += len;
-            }
+            offset = frames(&key, &bytes, |plain| read_records(plain, records))?;
         }
         (Some(_), _) => return read_converted(vault, bytes, records).map_err(named),
         (None, _) => {}
     }
     if offset < bytes.len() {
-        // The first append wrote the header too. Whether one opens does not matter: behind a damaged header none does.
-        let later =
-            (offset.max(HEADER) + 1..bytes.len()).find(|&at| framed(&bytes[at..]).is_some());
-        if let Some(later) = later {
-            return Err(damaged(path, offset, later));
-        }
+        check_tail(path, &bytes, offset)?;
         cut_tail(path, file, offset, bytes.len())?;
     }
     Ok(offset as u64)
+}
+
+/// The encrypted segment at `path` as a plain one, without its torn tail if it has one. `bytes` is its content, which
+/// starts with `header`.
+///
+/// # Errors
+///
+/// It is damaged before an acknowledged append, or `vault` has no key for it.
+pub(crate) fn unseal(
+    path: &Path,
+    vault: &Vault,
+    header: &Header,
+    bytes: &[u8],
+) -> io::Result<Vec<u8>> {
+    let mut out = Vec::with_capacity(bytes.len());
+    let offset = frames(&vault.open(header)?, bytes, |plain| {
+        out.extend_from_slice(plain);
+        Ok(())
+    })?;
+    check_tail(path, bytes, offset)?;
+    Ok(out)
+}
+
+/// Calls `each` with the records of each append in `bytes`. Returns where the last whole one ends.
+fn frames(
+    key: &FileKey,
+    bytes: &[u8],
+    mut each: impl FnMut(&[u8]) -> io::Result<()>,
+) -> io::Result<usize> {
+    let mut offset = HEADER;
+    while let Some((plain, len)) = frame(key, &bytes[offset..]) {
+        each(&plain)?;
+        offset += len;
+    }
+    Ok(offset)
+}
+
+/// Fails when an append stands behind the one at `offset`, which cannot be read: that one was acknowledged.
+fn check_tail(path: &Path, bytes: &[u8], offset: usize) -> io::Result<()> {
+    // The first append wrote the header too. Whether one opens does not matter: behind a damaged header none does.
+    let later = (offset.max(HEADER) + 1..bytes.len()).find(|&at| framed(&bytes[at..]).is_some());
+    later.map_or(Ok(()), |later| Err(damaged(path, offset, later)))
 }
 
 /// Reads a plain segment that was encrypted whole when encryption was turned on. Its torn tail, if it has one, stays:

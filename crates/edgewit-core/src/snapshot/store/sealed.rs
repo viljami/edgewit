@@ -18,6 +18,9 @@ use crate::vault::{self, Vault, format::Header};
 /// The object that says that a repository is encrypted.
 pub const MARKER: &str = "_encryption.json";
 
+const NO_KEY: &str = "is encrypted: set encryption.repository_key_file";
+const OTHER_KEY: &str = "is encrypted with another key than encryption.repository_key_file holds";
+
 /// What [`MARKER`] holds.
 #[derive(Debug, Serialize, Deserialize)]
 struct Marker {
@@ -50,20 +53,19 @@ impl SealedStore {
         if self.checked.get().is_some() {
             return Ok(());
         }
-        let marker: Option<Marker> = match self.files.read(MARKER)? {
-            Some(bytes) => Some(serde_json::from_slice(&bytes).map_err(io::Error::other)?),
-            None => None,
-        };
-        match (&self.vault, marker) {
-            (None, Some(_)) => {
-                return Err(refused("is encrypted: set encryption.repository_key_file"));
+        let marker = self.files.read(MARKER)?;
+        let marker = marker.map(|bytes| serde_json::from_slice::<Marker>(&bytes));
+        let known = marker
+            .transpose()
+            .map_err(io::Error::other)?
+            .map(|marker| marker.key);
+        match (&self.vault, known) {
+            (None, Some(_)) => return Err(refused(NO_KEY)),
+            (Some(vault), Some(key)) if vault.keys.get(key).is_none() => {
+                return Err(refused(OTHER_KEY));
             }
-            (Some(vault), Some(marker)) if vault.keys.get(marker.key).is_none() => {
-                return Err(refused(
-                    "is encrypted with another key than encryption.repository_key_file holds",
-                ));
-            }
-            (Some(vault), None) => {
+            // Also once the key was changed: a node may have the new one alone.
+            (Some(vault), known) if known != Some(vault.keys.newest()) => {
                 let marker = Marker {
                     version: 1,
                     key: vault.keys.newest(),
@@ -83,10 +85,8 @@ impl SealedStore {
             return Ok(bytes);
         };
         match &self.vault {
-            None => Err(refused("is encrypted: set encryption.repository_key_file")),
-            Some(vault) if vault.keys.get(header.key_id).is_none() => Err(refused(
-                "is encrypted with another key than encryption.repository_key_file holds",
-            )),
+            None => Err(refused(NO_KEY)),
+            Some(vault) if vault.keys.get(header.key_id).is_none() => Err(refused(OTHER_KEY)),
             vault => vault::content(vault.as_deref(), bytes),
         }
     }
@@ -139,9 +139,22 @@ impl Store for SealedStore {
 
     fn chunk_id(&self, chunk: &[u8]) -> io::Result<String> {
         match &self.vault {
-            Some(vault) => Ok(blobs::hex(vault.keys.name(chunk)?.as_ref())),
+            Some(vault) => {
+                let newest = vault.keys.names(chunk).next().transpose()?;
+                let newest = newest.ok_or_else(|| io::Error::other("there is no key"))?;
+                Ok(blobs::hex(newest.as_ref()))
+            }
             None => self.files.chunk_id(chunk),
         }
+    }
+
+    fn is_chunk(&self, id: &str, chunk: &[u8]) -> io::Result<bool> {
+        for name in self.vault.iter().flat_map(|vault| vault.keys.names(chunk)) {
+            if blobs::hex(name?.as_ref()) == id {
+                return Ok(true);
+            }
+        }
+        self.files.is_chunk(id, chunk)
     }
 
     fn list(&self, prefix: &str) -> io::Result<Vec<Object>> {

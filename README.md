@@ -30,7 +30,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Security, on by default:** HTTPS, users, roles, document- and field-level security, field masking, API keys, audit
   logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing
-  (vNEXT). A second key encrypts snapshots, which come back on any device that has it.
+  (7.14.0). A second key encrypts snapshots, which come back on any device that has it (vNEXT).
 - **Limits that protect the node:** searches and writes that would take too much memory get OpenSearch's 429, from
   the node a client asks and from the nodes that hold the shards, and a search stops at its `timeout`.
 - **Tools:** Grafana's OpenSearch data source and OpenSearch Dashboards work, and CI tests both. Prometheus reads

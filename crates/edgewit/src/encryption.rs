@@ -10,7 +10,7 @@ use edgewit_core::{
     ingest::geo,
     vault::{
         self, Vault,
-        keyring::{Keys, MasterKey},
+        keyring::{Keyring, Keys, MasterKey},
     },
 };
 use serde::Deserialize;
@@ -25,6 +25,33 @@ pub struct Encryption {
     pub key_file: Option<PathBuf>,
     /// A file with the key that snapshot repositories are encrypted with, the same on every node that uses them.
     pub repository_key_file: Option<PathBuf>,
+    /// The file with the master key from before `key_file`.
+    pub old_key_file: Option<PathBuf>,
+    /// A file with another key that opens what repositories hold; nothing is written with it.
+    pub repository_read_key_file: Option<PathBuf>,
+    /// Decrypts `data_dir` at the start.
+    pub decrypt: bool,
+}
+
+impl Encryption {
+    /// The setting that does nothing without another one, and what it needs.
+    #[must_use]
+    pub fn check(&self) -> Option<(&'static str, String)> {
+        let missing = [
+            (
+                self.key_file.is_none() && (self.old_key_file.is_some() || self.decrypt),
+                "encryption.key_file",
+                "encryption.old_key_file and encryption.decrypt",
+            ),
+            (
+                self.repository_key_file.is_none() && self.repository_read_key_file.is_some(),
+                "encryption.repository_key_file",
+                "encryption.repository_read_key_file",
+            ),
+        ];
+        let (_, key, with) = missing.into_iter().find(|(missing, ..)| *missing)?;
+        Some((key, format!("is needed with {with}")))
+    }
 }
 
 /// What the key file at `path`, the value of `setting`, holds, read by `parse`.
@@ -64,11 +91,16 @@ pub fn of_repositories(config: &Config) -> Result<Option<Arc<Vault>>, String> {
         return Ok(None);
     };
     let setting = "encryption.repository_key_file";
-    let keys = read(path, setting, &config.data_dir, Keys::shared)?;
+    let mut keys = read(path, setting, &config.data_dir, Keys::shared)?;
+    if let Some(path) = &config.encryption.repository_read_key_file {
+        let setting = "encryption.repository_read_key_file";
+        keys = keys.after(read(path, setting, &config.data_dir, Keys::shared)?);
+    }
     Ok(Some(Arc::new(Vault::new(keys))))
 }
 
-/// Opens `data_dir` with the key in `encryption.key_file`, and encrypts what it holds on the first start with one.
+/// Opens `data_dir` with the key in `encryption.key_file`, and encrypts what it holds on the first start with one, or
+/// decrypts it with `encryption.decrypt`.
 /// Does nothing without a key file. To be called before anything reads `data_dir`, `node.json` excepted.
 ///
 /// # Errors
@@ -95,8 +127,21 @@ pub fn unlock(config: &Config) -> Result<(), String> {
         ));
     }
     let plain: Vec<PathBuf> = plain.into_iter().map(|(_, dir)| dir).collect();
-    vault::unlock(data_dir, &master, &plain)
-        .map_err(|err| format!("cannot open the encrypted data_dir: {err}"))
+    let failed = |err| format!("cannot open the encrypted data_dir: {err}");
+    if let Some(path) = &config.encryption.old_key_file {
+        let old = read(path, "encryption.old_key_file", data_dir, MasterKey::parse)?;
+        if Keyring::change(data_dir, &old, &master).map_err(failed)? {
+            tracing::info!("changed the key: encryption.old_key_file is not needed any more");
+        }
+    }
+    if config.encryption.decrypt {
+        vault::decrypt(data_dir, &master, &plain).map_err(failed)?;
+        tracing::warn!(
+            "data_dir is not encrypted: remove encryption.key_file and encryption.decrypt"
+        );
+        return Ok(());
+    }
+    vault::unlock(data_dir, &master, &plain).map_err(failed)
 }
 
 /// The directories whose files Edgewit shares, by the setting that names them, which stay plain also inside `data_dir`:

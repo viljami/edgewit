@@ -64,6 +64,12 @@ impl MasterKey {
         Ok(BASE64_STANDARD.encode([nonce.as_slice(), &sealed].concat()))
     }
 
+    /// `data_key` as [`FILE`] holds it.
+    fn wrapped(&self, id: u32, data_key: &[u8; KEY]) -> io::Result<Wrapped> {
+        let key = self.wrap(id, data_key)?;
+        Ok(Wrapped { id, key })
+    }
+
     /// The data key `id` that `wrapped` holds; `None` when this is not the key it was encrypted with.
     fn unwrap(&self, id: u32, wrapped: &str) -> Option<[u8; KEY]> {
         let bytes = BASE64_STANDARD.decode(wrapped).ok()?;
@@ -110,6 +116,15 @@ struct Stored {
     keys: Vec<Wrapped>,
 }
 
+impl Stored {
+    /// The data keys by id; `None` when `master` is not the key that encrypted them.
+    fn open(&self, master: &MasterKey) -> Option<Vec<(u32, [u8; KEY])>> {
+        let keys = self.keys.iter();
+        keys.map(|wrapped| Some((wrapped.id, master.unwrap(wrapped.id, &wrapped.key)?)))
+            .collect()
+    }
+}
+
 /// A data key, encrypted with the master key.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Wrapped {
@@ -137,6 +152,12 @@ impl Keys {
         Ok(Self(vec![(u32::from_le_bytes(id), key)]))
     }
 
+    /// These keys, and before them those of `old`, which only open what they sealed.
+    #[must_use]
+    pub fn after(self, old: Self) -> Self {
+        Self([old.0, self.0].concat())
+    }
+
     /// The id of the key that new files are sealed with.
     #[must_use]
     pub fn newest(&self) -> u32 {
@@ -152,15 +173,10 @@ impl Keys {
             .map(|(_, key)| key)
     }
 
-    /// A name for `content` that only those with the newest key can tell from its bytes.
-    ///
-    /// # Errors
-    ///
-    /// The key cannot be derived.
-    pub fn name(&self, content: &[u8]) -> io::Result<hmac::Tag> {
-        let key = self.0.last().map(|(_, key)| key);
-        let key = key.ok_or_else(|| io::Error::other("there is no key"))?;
-        Ok(hmac::sign(&signer(key, "content name")?, content))
+    /// The names of `content` that only those with a key can tell from its bytes, the newest key's first.
+    pub fn names(&self, content: &[u8]) -> impl Iterator<Item = io::Result<hmac::Tag>> {
+        let keys = self.0.iter().rev();
+        keys.map(|(_, key)| Ok(hmac::sign(&signer(key, "content name")?, content)))
     }
 }
 
@@ -184,37 +200,42 @@ impl Keyring {
     ///
     /// The file cannot be read or is of a newer format, or `master` is not the key that encrypted it.
     pub fn load(data_dir: &Path, master: &MasterKey) -> io::Result<Option<Self>> {
-        let path = data_dir.join(FILE);
-        let invalid = |reason: String| {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("{}: {reason}", path.display()),
-            )
+        let Some(stored) = read(data_dir)? else {
+            return Ok(None);
         };
-        let bytes = match std::fs::read(&path) {
-            Ok(bytes) => bytes,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(err) => return Err(err),
-        };
-        let stored: Stored =
-            serde_json::from_slice(&bytes).map_err(|err| invalid(err.to_string()))?;
-        if stored.version != VERSION || stored.keys.is_empty() {
-            return Err(invalid("this release does not know its format".to_owned()));
-        }
-        let mut keys = Vec::new();
-        for wrapped in &stored.keys {
-            let key = master.unwrap(wrapped.id, &wrapped.key).ok_or_else(|| {
-                invalid(
-                    "encryption.key_file does not hold the key this data was encrypted with"
-                        .to_owned(),
-                )
-            })?;
-            keys.push((wrapped.id, prk(&key)));
-        }
+        let keys = stored.open(master).ok_or_else(|| {
+            let reason = "encryption.key_file does not hold the key this data was encrypted with";
+            invalid(data_dir, reason)
+        })?;
+        let keys = keys.iter().map(|(id, key)| (*id, prk(key))).collect();
         Ok(Some(Self {
             stored,
             keys: Keys(keys),
         }))
+    }
+
+    /// Encrypts the data keys of `data_dir` with `new`, when it is `old` that encrypted them, and adds one: what is written
+    /// from now on does not open with a copy of the file from before. Returns whether it did.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read or written, or is of a newer format, or the system has no randomness.
+    pub fn change(data_dir: &Path, old: &MasterKey, new: &MasterKey) -> io::Result<bool> {
+        let Some(stored) = read(data_dir)? else {
+            return Ok(false);
+        };
+        if stored.open(new).is_some() {
+            return Ok(false);
+        }
+        let Some(mut keys) = stored.open(old) else {
+            return Ok(false);
+        };
+        let last = keys.iter().map(|(id, _)| *id).max().unwrap_or(0);
+        keys.push((last + 1, random()?));
+        let keys = keys.iter().map(|(id, key)| new.wrapped(*id, key));
+        let keys = keys.collect::<io::Result<_>>()?;
+        save(data_dir, &Stored { keys, ..stored })?;
+        Ok(true)
     }
 
     /// Makes the first data key of `data_dir` and saves it.
@@ -223,17 +244,12 @@ impl Keyring {
     ///
     /// The system has no randomness, or the file cannot be written.
     pub fn create(data_dir: &Path, master: &MasterKey) -> io::Result<Self> {
-        let mut key = [0; KEY];
-        getrandom::fill(&mut key).map_err(io::Error::other)?;
-        let id = 1;
+        let (id, key) = (1, random()?);
         let ring = Self {
             stored: Stored {
                 version: VERSION,
                 converted: false,
-                keys: vec![Wrapped {
-                    id,
-                    key: master.wrap(id, &key)?,
-                }],
+                keys: vec![master.wrapped(id, &key)?],
             },
             keys: Keys(vec![(id, prk(&key))]),
         };
@@ -247,16 +263,16 @@ impl Keyring {
         self.stored.converted
     }
 
-    /// Records that every file in `data_dir` is sealed.
+    /// Records whether every file in `data_dir` is sealed.
     ///
     /// # Errors
     ///
     /// The file cannot be written.
-    pub fn set_converted(&self, data_dir: &Path) -> io::Result<()> {
+    pub fn set_converted(&self, data_dir: &Path, converted: bool) -> io::Result<()> {
         save(
             data_dir,
             &Stored {
-                converted: true,
+                converted,
                 ..self.stored.clone()
             },
         )
@@ -272,6 +288,36 @@ impl Keyring {
 /// `key` as files' keys are derived from it. It is random, so it needs no extraction.
 fn prk(key: &[u8; KEY]) -> hkdf::Prk {
     hkdf::Prk::new_less_safe(hkdf::HKDF_SHA256, key)
+}
+
+/// A new data key.
+fn random() -> io::Result<[u8; KEY]> {
+    let mut key = [0; KEY];
+    getrandom::fill(&mut key).map_err(io::Error::other)?;
+    Ok(key)
+}
+
+/// What is wrong with [`FILE`].
+fn invalid(data_dir: &Path, reason: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("{}: {reason}", data_dir.join(FILE).display()),
+    )
+}
+
+/// [`FILE`] in `data_dir`, if it is there.
+fn read(data_dir: &Path) -> io::Result<Option<Stored>> {
+    let bytes = match std::fs::read(data_dir.join(FILE)) {
+        Ok(bytes) => bytes,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(err) => return Err(err),
+    };
+    let stored: Stored =
+        serde_json::from_slice(&bytes).map_err(|err| invalid(data_dir, &err.to_string()))?;
+    if stored.version != VERSION || stored.keys.is_empty() {
+        return Err(invalid(data_dir, "this release does not know its format"));
+    }
+    Ok(Some(stored))
 }
 
 fn save(data_dir: &Path, stored: &Stored) -> io::Result<()> {
