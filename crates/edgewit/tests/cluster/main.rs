@@ -172,7 +172,10 @@ impl Cluster {
             dir,
             _serial: serial,
         };
-        cluster.wait_for_nodes(0, 4).await;
+        // Each node answers from its own copy of the cluster state, which may lag behind.
+        for at in 0..cluster.nodes.len() {
+            cluster.wait_for_nodes(at, 4).await;
+        }
         cluster
     }
 
