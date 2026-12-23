@@ -13,6 +13,9 @@ pub const DEFAULT_SIZE: usize = 1000;
 /// The most changes one read may answer.
 pub const MAX_SIZE: usize = 10_000;
 
+/// How many bytes of documents one read answers: a read ends with the document that passes it, whatever its `size`.
+pub const MAX_BYTES: usize = 64 << 20;
+
 /// Where a follower is in one shard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Position {
@@ -125,7 +128,8 @@ impl fmt::Display for Cursor {
 /// What a read found in one shard.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShardRead {
-    /// The first changes from the position, at most the read's `size`, in `_seq_no` order.
+    /// The first changes from the position, at most the read's `size` and about its share of [`MAX_BYTES`], in `_seq_no`
+    /// order.
     pub records: Vec<Record>,
     /// The `_seq_no` of each of `records` that is a change the reader may not see. Such a record holds nothing else.
     pub hidden: HashSet<u64>,

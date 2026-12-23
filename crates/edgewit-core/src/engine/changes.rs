@@ -2,7 +2,7 @@
 
 use crate::{
     catalog::IndexMeta,
-    changes::{self, Cursor, Page, Position},
+    changes::{self, Cursor, MAX_BYTES, Page, Position},
     error::IndexError,
     restrict::{self, Restriction, Restrictions},
     search::among::among,
@@ -12,7 +12,7 @@ use crate::{
 use super::Engine;
 
 impl Engine {
-    /// The first `size` changes of the index `name` (or of an alias's only index) since the cursor `since`, and the
+    /// The first `size` changes, or fewer when they are large, of the index `name` (or of an alias's only index) since the cursor `since`, and the
     /// cursor to read from next. `restriction` gives what its reader may read of the index.
     ///
     /// # Errors
@@ -56,7 +56,7 @@ impl Engine {
         Ok((meta, cursor))
     }
 
-    /// The first `size` changes of shard `number` of `meta` from `position`, read from this node's copy, as a user
+    /// The first `size` changes, or fewer when they are large, of shard `number` of `meta` from `position`, read from this node's copy, as a user
     /// with `restriction` may read them (ADR 0171).
     ///
     /// # Errors
@@ -71,6 +71,9 @@ impl Engine {
         restriction: Option<&Restriction>,
     ) -> Result<Feed, IndexError> {
         let shard = self.open_shard(meta, number)?;
+        // The shards of an index share what one read may take.
+        let shards = meta.settings.number_of_shards.max(1) as usize;
+        let size = (size, MAX_BYTES / shards);
         let Some(restriction) = restriction else {
             return shard.feed(position, size, None);
         };

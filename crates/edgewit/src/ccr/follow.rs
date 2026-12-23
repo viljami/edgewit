@@ -26,7 +26,7 @@ pub const EVERY: Duration = Duration::from_secs(1);
 /// What one read of a leader led to.
 #[derive(Debug, PartialEq, Eq)]
 enum Step {
-    /// Changes were replayed up to `next`; `caught_up` when the page held every change the leader had.
+    /// Changes were replayed up to `next`; `caught_up` when that is every change the leader had.
     Replayed {
         next: String,
         visible: u64,
@@ -130,7 +130,8 @@ async fn step(context: &Arc<Context>, name: &str, follower: &Follower) -> Step {
             };
         }
     };
-    let caught_up = changes.len() < MAX_SIZE;
+    // A page of large documents ends early, so its length does not tell.
+    let caught_up = store::next_of(&next) >= visible;
     if !changes.is_empty() {
         let started = std::time::Instant::now();
         let replayed = replay(context, name, &changes).await;
