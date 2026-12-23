@@ -12,8 +12,11 @@ use super::{
     request::{Missing, SortMode, SortSpec},
 };
 use crate::{
+    aggs::zone::Zone,
+    date_math,
     error::{ErrorKind, IndexError},
     mapping::Mappings,
+    moment::Unit,
 };
 
 mod keys;
@@ -64,6 +67,34 @@ pub struct SortField {
     pub kind: SortKind,
     /// The key of a document without a value.
     pub missing: Key,
+    /// For a field of dates, how they are read.
+    pub dates: Option<Dates>,
+}
+
+/// How a sort reads a field of dates.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dates {
+    /// The field's own, which a text in `search_after` is in.
+    pub format: String,
+    /// What the field counts, as such a text does.
+    pub stored: Unit,
+    /// What the sort counts.
+    pub wanted: Unit,
+}
+
+impl Dates {
+    /// A `search_after` value: a number as it is, and anything else in the field's format.
+    fn after(&self, value: &Value) -> Result<i64, IndexError> {
+        if let Value::Number(number) = value {
+            return Ok(resolve::long(number));
+        }
+        let text = resolve::java_text(value);
+        if text.starts_with("now") {
+            return Err(IndexError::parse("could not read the current timestamp"));
+        }
+        let moment = date_math::moment(&text, &self.format, 0, false, &Zone::UTC)?;
+        self.stored.count(moment)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,9 +235,10 @@ impl SortField {
                 other => Key::Text(Some(other.to_string())),
             },
             SortKind::Index => Key::Index(value.as_str().ok_or_else(bad)?.to_owned()),
-            SortKind::Long | SortKind::Int => {
-                Key::Long(number().and_then(|n| n.as_i64()).ok_or_else(bad)?)
-            }
+            SortKind::Long | SortKind::Int => Key::Long(match &self.dates {
+                Some(dates) if !value.is_null() => dates.after(value)?,
+                _ => number().and_then(|n| n.as_i64()).ok_or_else(bad)?,
+            }),
             SortKind::Unsigned => Key::Unsigned(resolve::unsigned_key(
                 value,
                 ErrorKind::IllegalArgumentException,

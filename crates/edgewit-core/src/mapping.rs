@@ -178,6 +178,8 @@ pub enum FieldType {
     Boolean,
     /// The `format`, or `None` for OpenSearch's default [`DEFAULT_DATE_FORMAT`].
     Date(Option<String>),
+    /// The same, to the nanosecond ([`crate::moment`]).
+    DateNanos(Option<String>),
     /// An IPv4 or IPv6 address ([`crate::ip`]).
     Ip,
     /// A latitude and longitude ([`crate::geo`]).
@@ -339,11 +341,11 @@ fn parse_field(
                 *factor = scaled::factor(name, value)?;
                 true
             }
-            ("format", FieldType::Date(format)) => {
+            ("format", FieldType::Date(format) | FieldType::DateNanos(format)) => {
                 *format = date::format(name, value)?;
                 true
             }
-            ("print_format", FieldType::Date(_)) => {
+            ("print_format", FieldType::Date(_) | FieldType::DateNanos(_)) => {
                 options::print_format(options, path, name, value)?
             }
             (_, FieldType::Text(text)) => {

@@ -192,7 +192,7 @@ fn core_name(kind: &FieldType) -> &'static str {
         FieldType::Double | FieldType::ScaledFloat(_) => "DOUBLE",
         FieldType::Float | FieldType::HalfFloat => "FLOAT",
         FieldType::Boolean => "BOOLEAN",
-        FieldType::Date(_) => "TIMESTAMP",
+        FieldType::Date(_) | FieldType::DateNanos(_) => "TIMESTAMP",
         FieldType::Ip => "IP",
         FieldType::GeoPoint => "GEO_POINT",
         FieldType::Object(_) => "STRUCT",

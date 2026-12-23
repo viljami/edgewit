@@ -56,7 +56,7 @@ impl Typed {
             Some(FieldType::Double | FieldType::ScaledFloat(_)) => Self::Double,
             Some(FieldType::Float | FieldType::HalfFloat) => Self::Float,
             Some(FieldType::Boolean) => Self::Bool,
-            Some(date @ FieldType::Date(_)) => Self::Date(
+            Some(date @ (FieldType::Date(_) | FieldType::DateNanos(_))) => Self::Date(
                 format
                     .unwrap_or_else(|| fields::date_format(date))
                     .to_owned(),

@@ -26,6 +26,7 @@ use crate::{
     error::{ErrorKind, IndexError},
     fields::{self, Indexed},
     mapping::FieldType,
+    moment::Unit,
     store::FIELDS,
     unsigned::{self, Unsigned},
 };
@@ -245,7 +246,7 @@ fn number(ctx: &Context<'_>, field: &FieldType, value: &Value) -> Result<Num, In
     }
 }
 
-/// A query value as epoch milliseconds of a date field.
+/// A query value as the column of the date field `field` holds it.
 fn date(
     ctx: &Context<'_>,
     field: &FieldType,
@@ -253,7 +254,27 @@ fn date(
     round_up: bool,
 ) -> Result<i64, IndexError> {
     let format = fields::date_format(field);
-    date_math::resolve(&text(value), format, ctx.now, round_up, &Zone::UTC)
+    dated(ctx, field, format, value, (round_up, &Zone::UTC)).map_err(|error| {
+        // The root cause of a text that is no date is the parser's own error.
+        if error.kind == ErrorKind::ParseException {
+            error
+        } else {
+            shard_error(ctx, format!("failed to create query: {}", error.reason))
+        }
+    })
+}
+
+/// As [`date`], for a value in `format`; a partial date stands for its end when the first of the last is true, and is in
+/// that zone.
+fn dated(
+    ctx: &Context<'_>,
+    field: &FieldType,
+    format: &str,
+    value: &Value,
+    (round_up, zone): (bool, &Zone),
+) -> Result<i64, IndexError> {
+    let moment = date_math::moment(&text(value), format, ctx.now, round_up, zone)?;
+    Unit::of(field).unwrap_or(Unit::Millis).count(moment)
 }
 
 fn boolean_value(ctx: &Context<'_>, value: &Value) -> Result<bool, IndexError> {
@@ -298,7 +319,7 @@ pub(super) fn term(
             };
             column(path, Test::Bool(flag), score * boost)
         }
-        FieldType::Date(_) => {
+        FieldType::Date(_) | FieldType::DateNanos(_) => {
             let lower = date(ctx, field, value, false)?;
             let upper = date(ctx, field, value, true)?;
             column(
@@ -419,7 +440,7 @@ fn terms(
             let lines: Vec<String> = values.iter().map(text).collect();
             completion::lines(ctx, path, &lines, boost)
         }
-        FieldType::Boolean | FieldType::Date(_) | FieldType::Ip => {
+        FieldType::Boolean | FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Ip => {
             let clauses = values
                 .iter()
                 .map(|value| Ok((Occur::Should, term(ctx, path, value, 1.0)?)))

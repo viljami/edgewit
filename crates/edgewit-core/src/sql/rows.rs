@@ -162,7 +162,7 @@ fn kind_of(item: &Item, mappings: &Mappings) -> Result<FieldType, SqlError> {
 #[must_use]
 pub fn type_name(kind: &FieldType) -> &'static str {
     match kind {
-        FieldType::Date(_) => "timestamp",
+        FieldType::Date(_) | FieldType::DateNanos(_) => "timestamp",
         FieldType::Object(_) => "object",
         other => other.name(),
     }
@@ -217,7 +217,7 @@ pub fn cell(kind: &FieldType, value: &Value) -> Value {
         return items.first().map_or(Value::Null, |first| cell(kind, first));
     }
     match kind {
-        FieldType::Date(format) => {
+        FieldType::Date(format) | FieldType::DateNanos(format) => {
             date_format::millis(format.as_deref().unwrap_or(DEFAULT_DATE_FORMAT), value)
                 .map_or(Value::Null, |millis| timestamp(millis).into())
         }

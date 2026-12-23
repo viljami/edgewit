@@ -6,9 +6,13 @@ use crate::{
     date_format::{self, Fill, civil_from_days, days_from_civil, month_length},
     error::IndexError,
     java_time::Parsed,
+    moment::Moment,
 };
 
 const DAY: i64 = 86_400_000;
+
+/// The last nanosecond of a millisecond.
+const LAST_NANO: u32 = 999_999;
 
 /// `expr` in epoch milliseconds: an anchor (`now`, or a date in `format` followed by `||`) and then operations
 /// (`+1d`, `-2h`, `/M`). With `round_up`, a rounding goes to the last millisecond of its unit, and a partial date to
@@ -25,22 +29,40 @@ pub fn resolve(
     round_up: bool,
     zone: &Zone,
 ) -> Result<i64, IndexError> {
+    moment(expr, format, now, round_up, zone).map(|moment| moment.millis)
+}
+
+/// As [`resolve`], to the nanosecond: rounding up goes to the last one of its unit.
+///
+/// # Errors
+///
+/// Those of [`resolve`].
+pub fn moment(
+    expr: &str,
+    format: &str,
+    now: i64,
+    round_up: bool,
+    zone: &Zone,
+) -> Result<Moment, IndexError> {
     let instant = |text: &str, fill| {
-        date_format::read(format, text, fill)
-            .map(|parsed| match parsed {
-                Parsed::Offset(at, _) => at,
-                Parsed::Local(local) | Parsed::Instant(local) => zone.instant(local, 0),
+        date_format::read_exactly(format, text, fill)
+            .map(|read| Moment {
+                millis: match read.parsed {
+                    Parsed::Offset(at, _) => at,
+                    Parsed::Local(local) | Parsed::Instant(local) => zone.instant(local, 0),
+                },
+                nanos: read.nanos,
             })
             .ok_or_else(|| unparsable(text, format))
     };
     let (anchor, math) = if let Some(math) = expr.strip_prefix("now") {
-        (now, math)
+        (Moment::at(now), math)
     } else if let Some((date, math)) = expr.split_once("||") {
         (instant(date, Fill::Start)?, math)
     } else {
         return instant(expr, if round_up { Fill::End } else { Fill::Start });
     };
-    apply(anchor, math, round_up, zone)
+    moved(anchor, math, round_up, zone)
         .ok_or_else(|| IndexError::parse(format!("operator not supported for date math [{math}]")))
 }
 
@@ -54,7 +76,16 @@ pub fn unparsable(text: &str, format: &str) -> IndexError {
 /// The instant `time` after the operations `math` (`+1d`, `/M`) on its local time in `zone`; `None` when one does not
 /// parse.
 #[must_use]
-pub fn apply(mut time: i64, math: &str, round_up: bool, zone: &Zone) -> Option<i64> {
+pub fn apply(time: i64, math: &str, round_up: bool, zone: &Zone) -> Option<i64> {
+    moved(Moment::at(time), math, round_up, zone).map(|moment| moment.millis)
+}
+
+/// As [`apply`], to the nanosecond.
+fn moved(moment: Moment, math: &str, round_up: bool, zone: &Zone) -> Option<Moment> {
+    let Moment {
+        millis: mut time,
+        mut nanos,
+    } = moment;
     let mut rest = math;
     while let Some(op) = rest.chars().next() {
         rest = &rest[1..];
@@ -62,6 +93,7 @@ pub fn apply(mut time: i64, math: &str, round_up: bool, zone: &Zone) -> Option<i
             let unit = rest.chars().next()?;
             rest = &rest[1..];
             time = round(time, unit, round_up, zone)?;
+            nanos = if round_up { LAST_NANO } else { 0 };
             continue;
         }
         let sign = match op {
@@ -80,7 +112,10 @@ pub fn apply(mut time: i64, math: &str, round_up: bool, zone: &Zone) -> Option<i
         rest = &rest[1..];
         time = add(time, sign * amount, unit, zone)?;
     }
-    Some(time)
+    Some(Moment {
+        millis: time,
+        nanos,
+    })
 }
 
 /// Hours and less are added to the instant, days and more to the local time.

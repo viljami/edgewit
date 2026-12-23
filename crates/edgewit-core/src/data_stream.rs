@@ -438,7 +438,10 @@ pub(crate) fn check_timestamp(
     mappings: &Mappings,
     document: &serde_json::Map<String, Value>,
 ) -> Result<(), IndexError> {
-    let is_date = matches!(fields::lookup(mappings, field), Some(FieldType::Date(_)));
+    let is_date = matches!(
+        fields::lookup(mappings, field),
+        Some(FieldType::Date(_) | FieldType::DateNanos(_))
+    );
     if is_date && count(document, field) == 1 {
         return Ok(());
     }

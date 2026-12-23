@@ -13,7 +13,9 @@ pub(super) fn json_object(values: &[(String, Indexed)]) -> Option<OwnedValue> {
     for (path, value) in values {
         let value = match value {
             Indexed::Keyword(text) => OwnedValue::Str(text.clone()),
-            Indexed::Long(number) | Indexed::Date(number) => OwnedValue::I64(*number),
+            Indexed::Long(number) | Indexed::Date(number) | Indexed::Nanos(number) => {
+                OwnedValue::I64(*number)
+            }
             Indexed::Unsigned(number) => OwnedValue::U64(*number),
             Indexed::Double(number) => OwnedValue::F64(*number),
             Indexed::Half(number) => OwnedValue::F64(half(*number).unwrap_or_default()),

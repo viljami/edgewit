@@ -5,12 +5,13 @@
 use num_traits::AsPrimitive;
 use serde_json::{Number, Value};
 
-use super::{Key, SortField, SortKind};
+use super::{Dates, Key, SortField, SortKind};
 use crate::{
     aggs::render::java_double,
     error::{ErrorKind, IndexError},
     fields, ip, java_number,
     mapping::{FieldType, Mappings},
+    moment::Unit,
     search::request::{Missing, NumericType, SortMode, SortSpec},
     unsigned::{self, Refusal},
 };
@@ -24,25 +25,27 @@ pub(super) struct On<'a> {
 
 impl On<'_> {
     pub(super) fn field(&self, spec: &SortSpec) -> Result<SortField, IndexError> {
-        let kind = self.kind(spec)?;
+        let (kind, dates) = self.kind(spec)?;
         Ok(SortField {
             spec: spec.clone(),
             missing: missing(spec, kind)?,
             kind,
+            dates,
         })
     }
 
-    fn kind(&self, spec: &SortSpec) -> Result<SortKind, IndexError> {
+    /// What the values are, and how they are read when they are dates.
+    fn kind(&self, spec: &SortSpec) -> Result<(SortKind, Option<Dates>), IndexError> {
         let path = spec.field.as_str();
         let unmapped;
         let field = match path {
-            "_score" => return Ok(SortKind::Score),
+            "_score" => return Ok((SortKind::Score, None)),
             // Its parameters are read, and mean nothing.
-            "_doc" => return Ok(SortKind::Doc),
-            "_shard_doc" => return Ok(SortKind::ShardDoc),
+            "_doc" => return Ok((SortKind::Doc, None)),
+            "_shard_doc" => return Ok((SortKind::ShardDoc, None)),
             "_index" => {
                 self.check(spec, "_index", None)?;
-                return Ok(SortKind::Index);
+                return Ok((SortKind::Index, None));
             }
             _ => match fields::with_doc_values(self.mappings, path)? {
                 Some(FieldType::Object(_)) | None => {
@@ -59,20 +62,29 @@ impl On<'_> {
                 "can't sort on geo_point field without using specific sorting feature, like geo_distance",
             )
         })?;
-        match spec.numeric_type {
-            None => Ok(kind),
-            Some(NumericType::Long | NumericType::Date) if kind == SortKind::Unsigned => Ok(kind),
-            Some(NumericType::Long | NumericType::Date) => Ok(SortKind::Long),
-            Some(NumericType::Double) => Ok(SortKind::Double),
-            Some(NumericType::DateNanos) if matches!(field, FieldType::Date(_)) => {
-                Err(IndexError::illegal_argument(
-                    "[numeric_type] [date_nanos] in [sort] is not supported by Edgewit yet",
-                ))
+        let stored = Unit::of(field);
+        let wanted = match spec.numeric_type {
+            None | Some(NumericType::Long) => stored,
+            Some(NumericType::Date | NumericType::Double) => Some(Unit::Millis),
+            Some(NumericType::DateNanos) => Some(Unit::Nanos),
+        };
+        let dates = stored.zip(wanted).map(|(stored, wanted)| Dates {
+            format: fields::date_format(field).to_owned(),
+            stored,
+            wanted,
+        });
+        let kind = match spec.numeric_type {
+            None => kind,
+            Some(NumericType::Long | NumericType::Date) if kind == SortKind::Unsigned => kind,
+            Some(NumericType::DateNanos) if dates.is_none() => {
+                return Err(IndexError::illegal_argument(
+                    "trying to convert a known date time formatter to a nanosecond one, wrong field used?",
+                ));
             }
-            Some(NumericType::DateNanos) => Err(IndexError::illegal_argument(
-                "trying to convert a known date time formatter to a nanosecond one, wrong field used?",
-            )),
-        }
+            Some(NumericType::Long | NumericType::Date | NumericType::DateNanos) => SortKind::Long,
+            Some(NumericType::Double) => SortKind::Double,
+        };
+        Ok((kind, dates))
     }
 
     /// The type `unmapped_type` gives a field the index lacks.
@@ -127,7 +139,7 @@ fn kind_of(field: &FieldType) -> Option<SortKind> {
     Some(match field {
         FieldType::Keyword => SortKind::Keyword,
         FieldType::Ip => SortKind::Ip,
-        FieldType::Long | FieldType::Date(_) => SortKind::Long,
+        FieldType::Long | FieldType::Date(_) | FieldType::DateNanos(_) => SortKind::Long,
         FieldType::Integer | FieldType::Short | FieldType::Byte | FieldType::Boolean => {
             SortKind::Int
         }
@@ -229,7 +241,7 @@ pub(super) fn unsigned_key(value: &Value, no_number: ErrorKind) -> Result<u64, I
 }
 
 /// A string as it is, and a number or boolean as Java writes it.
-fn java_text(value: &Value) -> String {
+pub(super) fn java_text(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
         Value::Number(number) if number.is_f64() => java_double(double(number)),
@@ -239,7 +251,7 @@ fn java_text(value: &Value) -> String {
 
 /// Java's `Number.longValue`: a fraction is cut, what is too large stops at the end, and a whole number past the end
 /// of a long keeps its low bits.
-fn long(number: &Number) -> i64 {
+pub(super) fn long(number: &Number) -> i64 {
     number
         .as_i64()
         .or_else(|| number.as_u64().map(AsPrimitive::as_))

@@ -80,7 +80,7 @@ impl Reader {
                 let columns = if plan.path.is_empty() {
                     Columns::default()
                 } else {
-                    Columns::open(reader, &plan.path)?
+                    Columns::in_millis(reader, &plan.path, plan.dates)?
                 };
                 let slotting = slotting(agg, &plan.typed, &columns);
                 let spans = match (slotting, columns.only_i64()) {

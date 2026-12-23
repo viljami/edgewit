@@ -26,7 +26,13 @@ impl SegmentKeys {
             .iter()
             .map(|field| match field.kind {
                 SortKind::Score | SortKind::Doc | SortKind::ShardDoc | SortKind::Index => Ok(None),
-                _ => Columns::open(reader, &field.spec.field).map(Some),
+                _ => {
+                    let columns = Columns::open(reader, &field.spec.field)?;
+                    Ok(Some(match &field.dates {
+                        Some(dates) => columns.dates(dates.stored, dates.wanted)?,
+                        None => columns,
+                    }))
+                }
             })
             .collect::<tantivy::Result<_>>()?;
         Ok(Self {

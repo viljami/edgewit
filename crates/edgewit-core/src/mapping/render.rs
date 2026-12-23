@@ -17,7 +17,9 @@ pub(super) fn render_properties(properties: &Properties, prefix: &str, options: 
                 FieldType::Object(inner) => {
                     json!({ "properties": render_properties(inner, &format!("{path}."), options) })
                 }
-                FieldType::Date(Some(format)) => json!({ "type": "date", "format": format }),
+                FieldType::Date(Some(format)) | FieldType::DateNanos(Some(format)) => {
+                    json!({ "type": field.name(), "format": format })
+                }
                 FieldType::Text(text) => text.render(&|fields: &Properties| {
                     render_properties(fields, &format!("{path}."), options)
                 }),

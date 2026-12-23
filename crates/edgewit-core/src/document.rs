@@ -334,7 +334,9 @@ pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
         FieldType::Byte => integer(value, i8::MIN.into(), i8::MAX.into()),
         FieldType::Double | FieldType::ScaledFloat(_) => float(value, f64::MAX),
         FieldType::Float => float(value, f64::from(f32::MAX)),
-        FieldType::HalfFloat | FieldType::UnsignedLong => fields::coerce(field, value).is_some(),
+        FieldType::HalfFloat | FieldType::UnsignedLong | FieldType::DateNanos(_) => {
+            fields::coerce(field, value).is_some()
+        }
         FieldType::Boolean => {
             matches!(value, Value::Bool(_)) || matches!(value.as_str(), Some("true" | "false" | ""))
         }
