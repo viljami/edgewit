@@ -340,3 +340,34 @@ async fn an_auto_follow_rule_follows_the_indices_it_matches() {
         .await;
     assert_eq!(status["status"], "SYNCING", "{status}");
 }
+
+/// A document is stored as it was sent, line breaks included. In the follower's `_bulk` such a break would end the
+/// document early, and what follows it would be read as an action on any index.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_document_with_line_breaks_is_replayed_as_one_document() {
+    let cluster = Cluster::start().await;
+    let at = cluster.node("c1");
+    cluster.following(at).await;
+    cluster
+        .send(at, Method::PUT, "/private/_doc/1", r#"{"n":1}"#)
+        .await;
+
+    let action = "\r\n{\"delete\":{\"_index\":\"private\",\"_id\":\"1\"}}\r\n";
+    for (path, document) in [
+        ("/leader/_doc/10", action),
+        ("/leader/_doc/11", "{\n  \"n\": 11\n}"),
+    ] {
+        cluster.send(at, Method::PUT, path, document).await;
+    }
+
+    cluster
+        .wait(at, "/copy/_doc/11", |found| found["found"] == true)
+        .await;
+    let replayed = cluster.get(at, "/copy/_doc/10").await;
+    assert_eq!(
+        replayed["_source"],
+        json!({"delete": {"_index": "private", "_id": "1"}})
+    );
+    let private = cluster.get(at, "/private/_doc/1").await;
+    assert_eq!(private["found"], true, "{private}");
+}

@@ -62,6 +62,22 @@ fn a_page_becomes_bulks_of_at_most_the_batch_size_in_order() {
     assert_eq!(batches(&changes, &[1, 2], "to", 2), expected);
 }
 
+/// A document is stored as it was sent. The target would read what follows a line break as an action of its own.
+#[test]
+fn a_document_with_line_breaks_stays_on_its_line() {
+    let changes = [change(
+        0,
+        0,
+        "a",
+        Some("\r\n{\n  \"text\": \"a\\nb\"\r\n}\n"),
+    )];
+    let batch = &batches(&changes, &[1], "to", 10)[0];
+    let lines: Vec<&str> = batch.body.split_terminator('\n').collect();
+    assert_eq!((lines.len(), batch.operations), (2, 1), "{lines:?}");
+    let source: Value = serde_json::from_str(lines[1]).expect("a document");
+    assert_eq!(source, json!({"text": "a\nb"}));
+}
+
 #[test]
 fn large_documents_get_bulks_of_their_own() {
     let large = json!({"text": "x".repeat(6 << 20)}).to_string();
