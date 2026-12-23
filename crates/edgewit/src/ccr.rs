@@ -112,7 +112,7 @@ pub async fn start(
             )
     };
     let request = (&Method::PUT, uri.path());
-    Ok(changing(cluster, engine, node, request, change).await)
+    Ok(Box::pin(changing(cluster, engine, node, request, change)).await)
 }
 
 /// `leader_alias` and `leader_index` of a `_start` body, with the plugin's refusal when either is missing.
