@@ -250,6 +250,11 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
             "/_edgewit/_forward/{name}",
             "/_edgewit/_forward/{name}/_pause",
             "/_edgewit/_forward/{name}/_resume",
+            "/_plugins/_notifications/configs",
+            "/_plugins/_notifications/configs/{id}",
+            "/_plugins/_notifications/features",
+            "/_plugins/_notifications/channels",
+            "/_plugins/_notifications/feature/test/{id}",
             OPENAPI_PATH,
             DOCS_PATH
         ])
