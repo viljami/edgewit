@@ -52,6 +52,9 @@ pub struct SearchRequest {
     /// `timeout` (ADR 0115): [`Duration::MAX`] for `-1`, which has no limit whatever the node's default is; `None`
     /// when the request gives none.
     pub timeout: Option<Duration>,
+    /// Refuse the search when a shard is missing or it runs out of time (`allow_partial_search_results=false`); not
+    /// part of the body.
+    pub whole: bool,
 }
 
 /// The version fields each hit shows.
@@ -95,6 +98,7 @@ impl Default for SearchRequest {
             highlight: None,
             slice: None,
             timeout: None,
+            whole: false,
         }
     }
 }

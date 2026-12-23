@@ -2,7 +2,7 @@
 //! shard, asks each node for the query phase of its shards ([`shard_phase`], over the transport), and reduces the
 //! partials with the single node's reduce (`edgewit_core::search::partial`). A shard without a live node is
 //! reported as failed in `_shards`, as OpenSearch does with `allow_partial_search_results`; when every shard fails,
-//! the search fails.
+//! or one does and the client asked for all of them, the search fails.
 
 use std::{
     collections::{BTreeMap, HashSet},
@@ -216,7 +216,7 @@ pub async fn answer(
 ///
 /// # Errors
 ///
-/// `all shards failed` when no shard was searched, or what only the whole search can find.
+/// `all shards failed` when no shard was searched, one that says which are missing when the search wants all, or what only the whole search can find.
 pub async fn reduce(gathered: Gathered, parsed: SearchRequest) -> Result<Value, Response> {
     let Gathered {
         partials,
@@ -224,6 +224,9 @@ pub async fn reduce(gathered: Gathered, parsed: SearchRequest) -> Result<Value, 
         failed,
         late,
     } = gathered;
+    if parsed.whole && !failed.is_empty() {
+        return Err(crate::search::whole::missing(&failed));
+    }
     if partials.is_empty() && !failed.is_empty() {
         return Err(all_shards_failed("query"));
     }
