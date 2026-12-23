@@ -195,7 +195,7 @@ clear error instead, because OpenSearch mappings cannot change a field's type. S
 
 - Edgewit speaks plain HTTP unless `tls.cert_file` and `tls.key_file` are set. If the device's port is reachable
   from a network you do not trust, turn on HTTPS.
-- If someone could walk away with the device, [encrypt its disk](../../guides/encryption/) (vNEXT) with a key that is not
+- If someone could walk away with the device, [encrypt its disk](../../guides/encryption/) (7.14.0) with a key that is not
   on it.
 - Change a password by replacing its hash in `internal_users.yml` and restarting; the old one stops working at once.
 - Make `internal_users.yml` readable by the Edgewit user only (`chmod 600`, or a secret with `mode: 0400`).
