@@ -33,7 +33,12 @@ pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
     if path == ROUTING {
         return Some(&FieldType::Keyword);
     }
-    let mut properties = &mappings.properties;
+    lookup_in(&mappings.properties, path)
+}
+
+/// The field at a dotted `path` under `properties`.
+#[must_use]
+pub fn lookup_in<'a>(mut properties: &'a Properties, path: &str) -> Option<&'a FieldType> {
     let mut parts = path.split('.').peekable();
     while let Some(part) = parts.next() {
         let field = properties.get(part)?;
@@ -226,7 +231,19 @@ pub fn extract(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
         object(&mappings.properties, "", &document, &mut out);
     }
     out.retain(|(path, value)| !is_ignored(mappings, path, value));
+    normalize(mappings, &mut out);
     out
+}
+
+/// Writes each `keyword` value as its field's normalizer does.
+fn normalize(mappings: &Mappings, values: &mut [(String, Indexed)]) {
+    for (path, value) in values {
+        if let Indexed::Keyword(text) = value
+            && let Some(normalizer) = mappings.normalizer(path)
+        {
+            *text = normalizer.normalize(text);
+        }
+    }
 }
 
 fn is_ignored(mappings: &Mappings, path: &str, value: &Indexed) -> bool {
@@ -275,6 +292,7 @@ pub fn of_object(
             && is_indexed(mappings, path, value)
             && !is_left_out(path)
     });
+    normalize(mappings, &mut out);
     out
 }
 

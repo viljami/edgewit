@@ -145,7 +145,10 @@ pub fn compile(ctx: &Context<'_>, query: &PhrasePrefix) -> Result<Compiled, Inde
 /// How many positions the analyzer that `query` names makes of its text.
 fn positions(ctx: &Context<'_>, query: &PhrasePrefix) -> u32 {
     let named = query.analyzer.as_deref();
-    let analyzer = named.and_then(|name| ctx.mappings.analyzers.analyzer(name));
+    let analyzer = match named {
+        Some(name) => ctx.mappings.analyzers.analyzer(name),
+        None => ctx.mappings.keyword_analyzer(&query.field),
+    };
     let tokens = analyzer.map(|analyzer| analyzer.analyze(&query.query));
     let last = tokens.as_ref().and_then(|tokens| tokens.last());
     last.map_or(0, |last| last.position + 1)

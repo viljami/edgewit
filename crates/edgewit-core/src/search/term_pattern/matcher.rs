@@ -8,6 +8,8 @@ use super::{super::lucene_regex::Regex, Kind, TermPattern};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Piece {
     Char(char),
+    /// An escaped character, which has its own case only.
+    Exactly(char),
     One,
     Any,
 }
@@ -72,7 +74,7 @@ impl Matcher {
                 pieces.extend(query.value.chars().map(|c| Piece::Char(fold(c))));
                 pieces.push(Piece::Any);
             }
-            Kind::Wildcard => pieces = glob(&query.value, fold),
+            Kind::Wildcard => pieces = glob(&query.value, query.case_insensitive),
         }
         if query.case_insensitive {
             return Ok(Self::anywhere(Test::Glob {
@@ -160,16 +162,18 @@ impl Matcher {
     }
 }
 
-/// The elements of a wildcard pattern, its characters through `fold`.
-fn glob(pattern: &str, fold: impl Fn(char) -> char) -> Vec<Piece> {
+/// The elements of a wildcard pattern.
+fn glob(pattern: &str, case_insensitive: bool) -> Vec<Piece> {
     let mut pieces = Vec::new();
     let mut chars = pattern.chars();
     while let Some(c) = chars.next() {
         pieces.push(match c {
             '*' => Piece::Any,
             '?' => Piece::One,
-            '\\' => Piece::Char(fold(chars.next().unwrap_or('\\'))),
-            c => Piece::Char(fold(c)),
+            '\\' if case_insensitive => Piece::Exactly(chars.next().unwrap_or('\\')),
+            '\\' => Piece::Char(chars.next().unwrap_or('\\')),
+            c if case_insensitive => Piece::Char(c.to_ascii_lowercase()),
+            c => Piece::Char(c),
         });
     }
     pieces
@@ -207,6 +211,13 @@ fn walk(pieces: &[Piece], case_insensitive: bool, text: &str) -> bool {
                 if let Some(c) = next(at).filter(|c| fold(*c) == *want) {
                     piece += 1;
                     at += c.len_utf8();
+                    continue;
+                }
+            }
+            Some(Piece::Exactly(want)) => {
+                if text[at..].starts_with(*want) {
+                    piece += 1;
+                    at += want.len_utf8();
                     continue;
                 }
             }

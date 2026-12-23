@@ -20,7 +20,7 @@ use super::{
 };
 use crate::{
     error::IndexError,
-    fields,
+    fields, java_hash,
     json_tree::{Kind, Node},
     mapping::Mappings,
 };
@@ -224,7 +224,8 @@ fn resolve(mappings: &Mappings, query: &MultiMatch) -> Vec<(String, f32)> {
     expand(mappings, &query.fields)
 }
 
-/// `patterns` (every field when empty) expanded over the mapped fields, with their boosts.
+/// `patterns` (every field when empty) expanded over the mapped fields, with their boosts, in the order of OpenSearch's
+/// `HashMap`: it decides which field an error names, and whose analyzer fields searched as one use.
 pub(super) fn expand(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(String, f32)> {
     let all = [("*".to_owned(), 1.0)];
     let patterns = if patterns.is_empty() {
@@ -232,6 +233,8 @@ pub(super) fn expand(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(St
     } else {
         patterns
     };
+    let mut patterns: Vec<&(String, f32)> = patterns.iter().collect();
+    patterns.sort_by(|(a, _), (b, _)| a.cmp(b));
     let leaves = fields::leaves(mappings);
     // As in OpenSearch, a pattern reaches the metadata field too, but `*` is every mapped field.
     let routing = [fields::ROUTING.to_owned()];
@@ -254,6 +257,7 @@ pub(super) fn expand(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(St
             }
         }
     }
+    java_hash::in_map_order(&mut resolved, |(name, _)| name);
     resolved
 }
 

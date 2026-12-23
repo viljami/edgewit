@@ -67,7 +67,7 @@ impl Fuzzy {
         let analyzer = match (fields::lookup(mappings, field), &self.letters) {
             (Some(FieldType::Text(text)), Letters::Field) => text.search_analyzer(),
             (Some(FieldType::Text(_)), Letters::Of(analyzer)) => analyzer.clone(),
-            _ => return self.value.clone(),
+            _ => return mappings.normalize(field, self.value.clone()),
         };
         analyzer.normalize(&self.value)
     }

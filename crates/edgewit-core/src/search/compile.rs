@@ -235,10 +235,8 @@ pub(super) fn term(
     Ok(match field {
         FieldType::Text(_) => super::text::term(ctx, path, &text(value), boost),
         FieldType::Keyword => {
-            let query = TermQuery::new(
-                keyword_term(ctx, path, &text(value)),
-                IndexRecordOption::Basic,
-            );
+            let text = ctx.mappings.normalize(path, text(value));
+            let query = TermQuery::new(keyword_term(ctx, path, &text), IndexRecordOption::Basic);
             constant(Box::new(query), boost)
         }
         FieldType::Ip => ip_term(ctx, path, value, boost)?,
@@ -353,7 +351,8 @@ fn terms(
         FieldType::Keyword => {
             let terms = values
                 .iter()
-                .map(|value| keyword_term(ctx, path, &text(value)));
+                .map(|value| ctx.mappings.normalize(path, text(value)))
+                .map(|text| keyword_term(ctx, path, &text));
             constant(Box::new(TermSetQuery::new(terms)), boost)
         }
         FieldType::Text(_) => {

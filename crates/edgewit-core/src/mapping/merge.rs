@@ -25,6 +25,7 @@ impl Mappings {
             self.meta = Some(meta.clone());
         }
         self.detection.merge(&update.detection);
+        self.check_normalizers(&update.options)?;
         self.merge_access(update)?;
         for (path, given) in &update.options {
             let current = self.options.entry(path.clone()).or_default();
@@ -36,14 +37,16 @@ impl Mappings {
         self.bind(&self.analyzers.clone())
     }
 
-    /// Gives each text field its analyzers from `analyzers`, those of the index.
+    /// Gives each text field its analyzers from `analyzers`, those of the index, and checks that they have the normalizers
+    /// of the `keyword` fields.
     ///
     /// # Errors
     ///
     /// `illegal_argument_exception` or `mapper_parsing_exception` for a name that the index has no analyzer for.
     pub fn bind(&mut self, analyzers: &Arc<Analyzers>) -> Result<(), IndexError> {
         self.analyzers = Arc::clone(analyzers);
-        bind_properties(&mut self.properties, analyzers)
+        bind_properties(&mut self.properties, analyzers)?;
+        self.check_normalizers(&self.options)
     }
 }
 

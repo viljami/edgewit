@@ -208,8 +208,11 @@ fn analysis(request: &Request, mappings: Option<&Mappings>) -> Result<Analysis, 
         let analyzer = analyzer(&analyzers, name, indexed)?;
         return Ok(of(name, &analyzer, indexed));
     }
-    if request.normalizer.is_some() {
-        return Err(not_supported("[normalizer]", "Edgewit has no normalizers"));
+    if let Some(name) = &request.normalizer {
+        let normalizer = analyzers.normalizer(name).ok_or_else(|| {
+            IndexError::illegal_argument(format!("failed to find normalizer under [{name}]"))
+        })?;
+        return Ok(of(name, normalizer.whole(), indexed));
     }
     if request.tokenizer.is_some()
         || !request.filters.is_empty()
@@ -235,6 +238,9 @@ fn analysis(request: &Request, mappings: Option<&Mappings>) -> Result<Analysis, 
         Some(FieldType::Text(text)) => {
             let name = text.analyzer.as_deref().unwrap_or("default");
             Ok(of(name, &text.index_analyzer(), true))
+        }
+        Some(FieldType::Keyword) if let Some(normalizer) = mappings.normalizer(field) => {
+            Ok(of(normalizer.whole().name(), normalizer.whole(), true))
         }
         Some(FieldType::Keyword) => {
             let keyword = analyzer(&Analyzers::builtin(), "keyword", true)?;

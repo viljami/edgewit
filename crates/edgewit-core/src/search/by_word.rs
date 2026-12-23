@@ -27,7 +27,11 @@ use crate::{
 #[must_use]
 pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
     let field = fields::lookup(mappings, &query.field)?;
-    let analyzed_keyword = matches!(field, FieldType::Keyword) && query.analyzer.is_some();
+    let of_keyword = if matches!(field, FieldType::Keyword) {
+        keyword_analyzer(mappings, &query.field, query.analyzer.as_deref())
+    } else {
+        None
+    };
     let text = text(&query.query);
     if let Some(words) = stacked(
         mappings,
@@ -59,7 +63,7 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
             query.minimum_should_match.as_deref(),
         ));
     }
-    if query.fuzzy.is_none() && !query.last_is_prefix && !analyzed_keyword {
+    if query.fuzzy.is_none() && !query.last_is_prefix && of_keyword.is_none() {
         return None;
     }
     // OpenSearch takes the last word for a whole one when something follows it, such as a space.
@@ -75,7 +79,10 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
             words(mappings.analyzers.analyzer(name)?)
         }
         (FieldType::Text(field), None) => words(field.search_analyzer()),
-        (FieldType::Keyword, None) => vec![text],
+        (FieldType::Keyword, None) => match of_keyword {
+            Some(analyzer) => words(analyzer),
+            None => vec![text],
+        },
         _ => {
             return query
                 .fuzzy
@@ -83,7 +90,9 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
                 .then(|| word(query, text, query.boost));
         }
     };
-    let (last, before) = words.split_last()?;
+    let Some((last, before)) = words.split_last() else {
+        return matches!(field, FieldType::Keyword).then(|| no_words(query));
+    };
     let boost = if before.is_empty() { query.boost } else { 1.0 };
     // OpenSearch looks `_routing` up whole here too.
     let last = if last_is_prefix && query.field != fields::ROUTING {
@@ -109,6 +118,18 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
         Operator::Or => all.should = clauses,
     }
     Some(Query::Bool(all))
+}
+
+/// A query whose text has no words.
+fn no_words(query: &Match) -> Query {
+    if query.zero_terms_all {
+        Query::MatchAll { boost: query.boost }
+    } else {
+        Query::Ids {
+            values: Vec::new(),
+            boost: 1.0,
+        }
+    }
 }
 
 /// The query that the phrase `query` stands for, or `None` when each of its words has a place of its own in a `text`
@@ -184,11 +205,19 @@ fn words_of_keyword(
     analyzer: Option<&str>,
     text: &str,
 ) -> Option<Stacked> {
-    let field = fields::lookup(mappings, field)?;
-    let analyzer = mappings.analyzers.analyzer(analyzer?)?;
-    matches!(field, FieldType::Keyword)
+    let mapped = fields::lookup(mappings, field)?;
+    let analyzer = keyword_analyzer(mappings, field, analyzer)?;
+    matches!(mapped, FieldType::Keyword)
         .then(|| Stacked::single(&analyzer, text))
         .flatten()
+}
+
+/// The analyzer that a query names, else that of the `keyword` field.
+fn keyword_analyzer(mappings: &Mappings, field: &str, name: Option<&str>) -> Option<Analyzer> {
+    match name {
+        Some(name) => mappings.analyzers.analyzer(name),
+        None => mappings.keyword_analyzer(field),
+    }
 }
 
 /// Words searched in one field.

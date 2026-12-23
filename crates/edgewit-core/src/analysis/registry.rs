@@ -1,5 +1,5 @@
-//! The analyzers an index can name: Lucene's built-in ones and those it defines, which may take the name of a built-in one
-//! (OpenSearch's `AnalysisRegistry`).
+//! The analyzers and normalizers an index can name: the built-in ones and those it defines, which may take the name of a
+//! built-in one (OpenSearch's `AnalysisRegistry`).
 
 use std::{
     collections::BTreeMap,
@@ -13,7 +13,8 @@ use super::{
     definitions::Definitions,
     differences::Differences,
     filter::defined::Defined,
-    params::{Params, not_supported},
+    normalizer::{LOWERCASE, Normalizer},
+    params::Params,
     refusal::Refusal,
     tokenizer::Tokenizer,
 };
@@ -36,6 +37,7 @@ pub struct Analyzers {
     tokenizers: Parts<Tokenizer>,
     filters: Parts<Defined>,
     defined: BTreeMap<String, Analyzer>,
+    normalizers: BTreeMap<String, Normalizer>,
     differences: Differences,
 }
 
@@ -60,12 +62,6 @@ impl Analyzers {
         if definitions.is_empty() && differences.is_default() {
             return Ok(Self::builtin());
         }
-        if let Some(name) = definitions.components("normalizer")?.keys().next() {
-            return Err(not_supported(
-                &format!("the normalizer [{name}]"),
-                "Edgewit has no normalizers",
-            ));
-        }
         let mut built = Self {
             char_filters: parts(definitions, "char_filter", |name, kind, params| {
                 Ok(CharFilter::define(name, kind, params)?)
@@ -77,6 +73,7 @@ impl Analyzers {
                 Defined::define(name, kind, params, &differences)
             })?,
             defined: BTreeMap::new(),
+            normalizers: BTreeMap::new(),
             differences,
         };
         let mut failed = Vec::new();
@@ -86,6 +83,10 @@ impl Analyzers {
                 Err(Refusal::Definition(error)) => return Err(error),
                 Err(Refusal::Use(error)) => failed.push((name, error)),
             }
+        }
+        for (name, params) in definitions.components("normalizer")? {
+            let normalizer = Normalizer::define(name, &params, &built)?;
+            built.normalizers.insert(name.to_owned(), normalizer);
         }
         if !failed.is_empty() {
             return Err(cannot_build(failed));
@@ -118,6 +119,13 @@ impl Analyzers {
             .cloned()
             .or_else(|| (name == DEFAULT).then(Analyzer::standard))
             .or_else(|| builtin::named(name))
+    }
+
+    /// The normalizer `name`.
+    #[must_use]
+    pub fn normalizer(&self, name: &str) -> Option<&Normalizer> {
+        let own = self.normalizers.get(name);
+        own.or_else(|| (name == LOWERCASE).then(Normalizer::lowercase))
     }
 
     /// The analyzer that a synonym filter names to read its rules: one that OpenSearch has, or with `defined` one that the

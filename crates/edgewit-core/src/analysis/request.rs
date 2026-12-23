@@ -104,6 +104,9 @@ fn validate(request: &Request, indexed: bool) -> Result<(), IndexError> {
     if request.analyzer.is_some() && components {
         failures.push("cannot define extra components on a named analyzer");
     }
+    if request.normalizer.is_some() && components {
+        failures.push("cannot define extra components on a named normalizer");
+    }
     if failures.is_empty() {
         return Ok(());
     }

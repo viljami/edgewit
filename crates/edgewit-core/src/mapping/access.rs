@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::{MappingUpdate, Mappings};
+use super::{MappingUpdate, Mappings, normalizer};
 use crate::{error::IndexError, fields};
 
 impl Mappings {
@@ -34,24 +34,31 @@ impl Mappings {
             && limit().is_some_and(|limit| text.encode_utf16().count() as u64 > limit)
     }
 
-    /// The fields `update` maps that these mappings already have, which must keep their `index` and `doc_values`. One
-    /// that says nothing of `ignore_above` goes back to having none.
+    /// The fields `update` maps that these mappings already have, which must keep their `index`, `doc_values` and
+    /// `normalizer`. One that says nothing of `ignore_above` or `split_queries_on_whitespace` goes back to having none.
     ///
     /// # Errors
     ///
     /// OpenSearch's `illegal_argument_exception` for the first field that would change.
     pub(super) fn merge_access(&mut self, update: &MappingUpdate) -> Result<(), IndexError> {
-        if !self.follows_options {
-            return Ok(());
-        }
         for path in fields::leaves_of(&update.properties) {
-            if fields::lookup(self, &path).is_none() {
+            let Some(field) = fields::lookup(self, &path) else {
                 continue;
+            };
+            let mut fixed: Vec<(&str, String, String)> = Vec::new();
+            if self.follows_options {
+                let (current, given) = (self.options.get(&path), update.options.get(&path));
+                fixed.extend(["index", "doc_values"].map(|param| {
+                    let is_on = |options| (!is_off(options, param)).to_string();
+                    (param, is_on(current), is_on(given))
+                }));
             }
-            let (current, given) = (self.options.get(&path), update.options.get(&path));
-            let changed: Vec<String> = ["index", "doc_values"]
+            if fields::lookup_in(&update.properties, &path) == Some(field) {
+                let name = |options| normalizer::name_of(options, &path).to_owned();
+                fixed.push(("normalizer", name(&self.options), name(&update.options)));
+            }
+            let changed: Vec<String> = fixed
                 .into_iter()
-                .map(|param| (param, !is_off(current, param), !is_off(given, param)))
                 .filter(|(_, from, to)| from != to)
                 .map(|(param, from, to)| {
                     format!("\n\tCannot update parameter [{param}] from [{from}] to [{to}]")
@@ -63,7 +70,10 @@ impl Mappings {
                     changed.concat()
                 )));
             }
-            if let Some(options) = self.options.get_mut(&path) {
+            normalizer::reset(&mut self.options, &path);
+            if self.follows_options
+                && let Some(options) = self.options.get_mut(&path)
+            {
                 options.remove("ignore_above");
             }
         }

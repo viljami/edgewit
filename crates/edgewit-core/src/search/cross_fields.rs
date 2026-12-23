@@ -2,6 +2,8 @@
 //! any of them and `operator` and `minimum_should_match` count words, not fields.
 //! <https://docs.opensearch.org/3.10/query-dsl/full-text/multi-match/#cross-fields>
 
+use std::borrow::Cow;
+
 use serde_json::Value;
 use tantivy::query::EmptyQuery;
 
@@ -46,11 +48,17 @@ impl Blended {
     }
 }
 
-/// Fields with the same analyzer; those that are not `text` have none. As in OpenSearch, a field with no analyzer in its
+/// Fields whose analyzers have the same name; those that are neither `text` nor normalized have none. As in OpenSearch, a field with no analyzer in its
 /// mapping is not grouped with one that names the default.
 struct Group<'m> {
-    analyzer: Option<(Analyzer, &'m str)>,
+    analyzer: Option<(Analyzer, Cow<'m, str>)>,
     fields: Vec<(String, f32)>,
+}
+
+impl Group<'_> {
+    fn name(&self) -> Option<&str> {
+        self.analyzer.as_ref().map(|(_, name)| name.as_ref())
+    }
 }
 
 /// The query that `query` stands for: the best of its groups of fields.
@@ -91,17 +99,24 @@ fn groups<'m>(
     fields: &[(String, f32)],
     analyzer: Option<&'m str>,
 ) -> Vec<Group<'m>> {
-    let named = analyzer.and_then(|name| Some((mappings.analyzers.analyzer(name)?, name)));
+    let named: Option<(Analyzer, Cow<'m, str>)> =
+        analyzer.and_then(|name| Some((mappings.analyzers.analyzer(name)?, name.into())));
     let mut groups: Vec<Group<'m>> = Vec::new();
     for (field, weight) in fields.iter().cloned() {
         let analyzer = match fields::lookup(mappings, &field) {
             None | Some(FieldType::Object(_)) => continue,
             Some(_) if named.is_some() => named.clone(),
-            Some(FieldType::Text(text)) => Some((text.search_analyzer(), text.search_name())),
-            Some(_) => None,
+            Some(FieldType::Text(text)) => {
+                Some((text.search_analyzer(), text.search_name().into()))
+            }
+            Some(_) => {
+                let analyzer = mappings.keyword_analyzer(&field);
+                analyzer.map(|analyzer| (analyzer.clone(), analyzer.name().to_owned().into()))
+            }
         };
         let field = (field, weight);
-        match groups.iter_mut().find(|group| group.analyzer == analyzer) {
+        let name = analyzer.as_ref().map(|(_, name)| name.as_ref());
+        match groups.iter_mut().find(|group| group.name() == name) {
             Some(group) => group.fields.push(field),
             None => groups.push(Group {
                 analyzer,
@@ -244,8 +259,11 @@ fn any_field(
         .iter()
         .flat_map(|field| words.iter().map(move |word| (field, word)))
         .map(|((field, boost), word)| {
+            let is_keyword = fields::lookup(mappings, field) == Some(&FieldType::Keyword);
             Query::Match(Match {
                 lenient,
+                // The word is one already, also where the field splits a text.
+                analyzer: is_keyword.then(|| "keyword".to_owned()),
                 boost: *boost,
                 ..Match::new(field, Value::String(word.clone()))
             })

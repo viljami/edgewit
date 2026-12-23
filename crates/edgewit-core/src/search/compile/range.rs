@@ -17,6 +17,7 @@ use crate::{
     mapping::FieldType,
     search::{
         column::{Num, Test},
+        normalized,
         query::Range,
         term_pattern,
     },
@@ -58,7 +59,7 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
         }
         FieldType::Text(_) => return Ok(term_pattern::between(ctx, range)),
         FieldType::Keyword => {
-            let (lower, upper) = range.texts();
+            let (lower, upper) = normalized::range(ctx.mappings, range).texts();
             Test::Text(lower, upper)
         }
         FieldType::Ip => {

@@ -67,7 +67,10 @@ pub fn expand(
                 continue;
             }
             let candidate: Vec<char> = text.chars().collect();
-            if let Some(edits) = edits(rest, &candidate[prefix.len()..], rule) {
+            if let Some(edits) = edits(rest, &candidate[prefix.len()..], rule)
+                // Lucene finds nothing near an empty text.
+                && (edits == 0 || !query.is_empty())
+            {
                 found.insert(text.to_owned(), boost(edits, candidate.len(), query.len()));
             }
             // Holds no more than twice what it keeps, however many terms are near.
