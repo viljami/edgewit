@@ -24,9 +24,9 @@ The examples below leave out `-u "admin:$EDGEWIT_PASSWORD"` to stay short; add i
   A refused write is a `404` `index_not_found_exception` that names the pattern.
 - **Fields nobody mapped** get a type from their first value. Give the index or its template `"dynamic": false` to keep
   them in `_source` without indexing them, or `"strict"` to refuse them. See [Mappings](../mappings/).
-- **Templates must be composable:** `_index_template` and `_component_template`. The legacy `PUT /_template` is refused, so
-  turn off a shipper's option that writes one. Storage settings that change nothing in Edgewit, such as `index.codec`, are
-  accepted.
+- **Templates of both kinds work:** composable ones (`_index_template`) and, since vNEXT, the
+  [legacy `_template`](#legacy-templates) of older shippers. Storage settings that change nothing in
+  Edgewit, such as `index.codec`, are accepted.
 - **Index lifecycle** is ISM (`_plugins/_ism`), as in OpenSearch, not Elasticsearch's ILM. Turn ILM off in the shipper.
 - **Keep an index out of wildcards.** With `"index.hidden": true`, `logs-*` and `_all` skip the index. Its
   name and its aliases still reach it, and so does a request with `expand_wildcards=all`.
@@ -45,6 +45,25 @@ The examples below leave out `-u "admin:$EDGEWIT_PASSWORD"` to stay short; add i
   curl -X PUT "http://<host>:9200/stock/_doc/1?if_seq_no=7&if_primary_term=1" \
     -H 'Content-Type: application/json' -d '{"left": 4}'
   ```
+
+## Legacy templates
+
+Older shippers write `PUT /_template/{name}`, the kind of template that came before `_index_template`. Since vNEXT these
+work as in OpenSearch:
+
+```bash
+curl -X PUT "http://<host>:9200/_template/logs" -H 'Content-Type: application/json' -d '{
+  "index_patterns": ["logs-*"],
+  "order": 1,
+  "settings": {"number_of_shards": 1},
+  "mappings": {"properties": {"service": {"type": "keyword"}}}
+}'
+```
+
+- **All that match apply together.** Where two say something else about the same setting or field, the higher `order` wins,
+  and the body that creates the index wins over both.
+- **A composable template takes their place.** If one matches the new index, no legacy template is read.
+- **In a cluster,** upgrade every node before you store one.
 
 ## Tested with
 
