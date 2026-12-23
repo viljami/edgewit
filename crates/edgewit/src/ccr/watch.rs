@@ -12,7 +12,7 @@ use std::{
 use serde_json::{Value, json};
 
 use super::{
-    begin::{Start, begin},
+    begin::{self, Start},
     leader::{self, Answer, Ask},
     rules::{self, Rule},
 };
@@ -207,22 +207,19 @@ fn due(rule: &Rule, leaders: &[String], exists: impl Fn(&str) -> bool, stat: &St
         .collect()
 }
 
-/// Starts one follower as the manager, under the metadata lock, and publishes it.
+/// Starts one follower as the manager, under the metadata lock once the leader answered, and publishes it.
 async fn start_one(
     context: &Arc<Context>,
     remote: &crate::remote::Remote,
     start: Start,
 ) -> Result<(), String> {
+    let leader = match begin::ask(&context.cluster, remote, &start).await {
+        Ok(leader) => leader,
+        Err(response) => return Err(super::follow::reason(response).await),
+    };
     let _metadata = context.cluster.lock_metadata().await;
-    if let Err(response) = begin(
-        &context.cluster,
-        &context.engine,
-        &context.node.data_dir,
-        remote,
-        start,
-    )
-    .await
-    {
+    let dir = &context.node.data_dir;
+    if let Err(response) = begin::create(&context.engine, dir, &remote.alias, leader, start).await {
         return Err(super::follow::reason(response).await);
     }
     crate::cluster::sync::publish(&context.cluster, &context.engine, &context.node)

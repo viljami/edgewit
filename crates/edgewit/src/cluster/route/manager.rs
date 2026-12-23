@@ -7,14 +7,18 @@ use std::{sync::Arc, time::Duration};
 use axum::{
     body::{Body, to_bytes},
     extract::Request,
-    http::{HeaderValue, StatusCode},
+    http::{HeaderValue, Method, StatusCode},
     response::{IntoResponse, Response},
 };
+use edgewit_core::engine::Engine;
 use tokio::time::Instant;
 
 use super::{Context, FORWARD_TIMEOUT, Kind, STATE_VERSION, classify, run_here, send, unavailable};
 use crate::{
-    cluster::tasks::NOT_THE_MANAGER, error::OpenSearchError, manager_timeout::ManagerTimeout,
+    cluster::{Cluster, tasks::NOT_THE_MANAGER},
+    error::OpenSearchError,
+    manager_timeout::ManagerTimeout,
+    node::Node,
 };
 
 /// How often a waiting request looks for a cluster manager.
@@ -100,31 +104,48 @@ pub(super) async fn forwarded(context: &Context, request: Request) -> Response {
     as_manager(context, request).await
 }
 
-/// Carries out `request` as the manager: a metadata change as one task of its queue, on its own catalog and then
-/// published.
+/// Carries out `request` as the manager.
 async fn as_manager(context: &Context, request: Request) -> Response {
-    let path = request.uri().path();
-    if classify(request.method(), path) == Kind::Manager {
+    let (method, path) = (request.method().clone(), request.uri().path().to_owned());
+    if classify(&method, &path) != Kind::Metadata {
         return run_here(context, request).await;
     }
-    let (priority, source) =
-        crate::cluster::tasks::of_request(request.method().as_str(), request.uri().path());
-    let ticket = context.cluster.tasks.track(priority, source);
-    let _guard = context.cluster.lock_metadata().await;
-    ticket.start();
-    crate::cluster::tasks::as_task(change(context, request)).await
+    let (cluster, engine, node) = (&context.cluster, &context.engine, &context.node);
+    let change = run_here(context, request);
+    changing(cluster, engine, node, (&method, &path), change).await
 }
 
-/// Runs a metadata change here and publishes it.
-async fn change(context: &Context, request: Request) -> Response {
-    let mut response = run_here(context, request).await;
+/// Makes a metadata change on the cluster manager, this node: `change` runs as one task of its queue, for the request
+/// `method path`, on its own catalog, which is then published.
+pub(crate) async fn changing(
+    cluster: &Cluster,
+    engine: &Engine,
+    node: &Node,
+    (method, path): (&Method, &str),
+    change: impl Future<Output = Response>,
+) -> Response {
+    let (priority, source) = crate::cluster::tasks::of_request(method.as_str(), path);
+    let ticket = cluster.tasks.track(priority, source);
+    let _guard = cluster.lock_metadata().await;
+    ticket.start();
+    let published = async { publish(cluster, engine, node, change.await).await };
+    crate::cluster::tasks::as_task(published).await
+}
+
+/// Publishes the change that `response` says was made.
+async fn publish(
+    cluster: &Cluster,
+    engine: &Engine,
+    node: &Node,
+    mut response: Response,
+) -> Response {
     if !response.status().is_success() {
         return response;
     }
-    match crate::cluster::sync::publish(&context.cluster, &context.engine, &context.node).await {
+    match crate::cluster::sync::publish(cluster, engine, node).await {
         Ok(version) => {
             // Every node then knows the change: a client's next request to any node sees it.
-            if !context.cluster.wait_applied_everywhere(version).await {
+            if !cluster.wait_applied_everywhere(version).await {
                 tracing::warn!("a node has not applied cluster state {version} yet");
             }
             if let Ok(value) = HeaderValue::from_str(&version.to_string()) {

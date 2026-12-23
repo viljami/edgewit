@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    cluster::{Cluster, ccs::RemoteUser},
+    cluster::{Cluster, ccs::RemoteUser, route::changing},
     documented,
     error::OpenSearchError,
     indices::blocking,
@@ -101,8 +101,18 @@ pub async fn start(
         leader_index,
         user,
     };
-    begin::begin(cluster, &state.engine, &state.node.data_dir, &remote, start).await?;
-    Ok(render::json(&json!({"acknowledged": true}), pretty))
+    let leader = begin::ask(cluster, &remote, &start).await?;
+    let (engine, node) = (&state.engine, &state.node);
+    let change = async {
+        begin::create(engine, &node.data_dir, &alias, leader, start)
+            .await
+            .map_or_else(
+                |refused| refused,
+                |()| render::json(&json!({"acknowledged": true}), pretty),
+            )
+    };
+    let request = (&Method::PUT, uri.path());
+    Ok(changing(cluster, engine, node, request, change).await)
 }
 
 /// `leader_alias` and `leader_index` of a `_start` body, with the plugin's refusal when either is missing.

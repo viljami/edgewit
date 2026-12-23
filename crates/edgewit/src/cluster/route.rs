@@ -27,6 +27,7 @@ mod manager;
 mod sum;
 use document::{auto_id, document};
 pub use escape::{percent_decode, routing};
+pub(crate) use manager::changing;
 pub(super) use manager::{metadata, metadata_now};
 pub use sum::sum_into;
 
@@ -52,6 +53,9 @@ pub enum Kind {
     Local,
     /// Changes metadata: runs on the cluster manager.
     Metadata,
+    /// Changes metadata after it asked a remote cluster: runs on the cluster manager, which holds the metadata lock only
+    /// for the change ([`changing`]).
+    RemoteMetadata,
     /// Read from the cluster manager's own memory: its pending tasks.
     Manager,
     /// One document of `index` by `id` (still percent-encoded).
@@ -101,6 +105,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         ["_ingest", "pipeline", _] if matches!(*method, Method::PUT | Method::DELETE) => {
             Kind::Metadata
         }
+        ["_plugins", "_replication", _, "_start"] if write => Kind::RemoteMetadata,
         [
             "_index_template" | "_component_template" | "_data_stream",
             ..,
@@ -180,8 +185,10 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
     // Reads of this node's own state (health, `_cat`, `GET /`) answer at once; anything routed by the cluster state
     // waits until this node holds the current one.
     // A request for the manager waits for that itself, for as long as it asks to.
-    if !matches!(kind, Kind::Local | Kind::Metadata | Kind::Manager)
-        && !context.cluster.wait_caught_up().await
+    if !matches!(
+        kind,
+        Kind::Local | Kind::Metadata | Kind::RemoteMetadata | Kind::Manager
+    ) && !context.cluster.wait_caught_up().await
     {
         return unavailable("this node has not caught up with the cluster state");
     }
@@ -189,7 +196,7 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
         // A search fans out from its own handler, which sees the cluster ([`super::search`]).
         Kind::Local => run_here(context, request).await,
         Kind::Search => super::held::route::search(context, request).await,
-        Kind::Metadata | Kind::Manager => metadata(context, request).await,
+        Kind::Metadata | Kind::RemoteMetadata | Kind::Manager => metadata(context, request).await,
         Kind::Document { index, id } => {
             document(context, request, &index, &percent_decode(&id)).await
         }
@@ -216,7 +223,10 @@ pub async fn forwarded(context: &Arc<Context>, request: Request) -> Response {
     {
         return unavailable("this node has not caught up with the cluster state");
     }
-    if classify(request.method(), request.uri().path()) == Kind::Metadata {
+    if matches!(
+        classify(request.method(), request.uri().path()),
+        Kind::Metadata | Kind::RemoteMetadata
+    ) {
         return manager::forwarded(context, request).await;
     }
     run_here(context, request).await

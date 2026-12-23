@@ -1,6 +1,7 @@
 //! Starting a follower index (ADR 0087): what `_start` and the auto-follow rules (ADR 0089) both do. The leader's
 //! metadata is read, the follower is created with its shards and mappings, and `replication.json` gets the follower,
-//! bootstrapping. The caller holds the metadata lock and publishes afterwards.
+//! bootstrapping. A remote cluster may take a minute not to answer, so the leader is asked first ([`ask`]), and the caller
+//! takes the metadata lock only to create the follower ([`create`]), which it publishes afterwards.
 
 use std::{path::Path, sync::Arc};
 
@@ -31,30 +32,20 @@ pub struct Start {
     pub user: Option<RemoteUser>,
 }
 
-/// Makes `start.index` a follower of `start.leader_index` on `remote`.
+/// The metadata of `start.leader_index` on `remote`.
 ///
 /// # Errors
 ///
-/// 400 for a bad follower name, a follower index that exists or a replicated leader; 404 for a missing leader index;
-/// the leader's 403; 500 for a leader that does not answer.
-pub async fn begin(
-    cluster: &Cluster,
-    engine: &Arc<Engine>,
-    dir: &Path,
-    remote: &Remote,
-    start: Start,
-) -> Result<(), Response> {
-    let Start {
-        index,
-        leader_index,
-        user,
-    } = start;
-    edgewit_core::name::validate(&index).map_err(OpenSearchError::from)?;
+/// 400 for a bad follower name or a replicated leader; 404 for a missing leader index; the leader's 403; 500 for a
+/// leader that does not answer.
+pub async fn ask(cluster: &Cluster, remote: &Remote, start: &Start) -> Result<IndexMeta, Response> {
+    let leader_index = &start.leader_index;
+    edgewit_core::name::validate(&start.index).map_err(OpenSearchError::from)?;
     let ask = leader::Ask {
         index: leader_index.clone(),
         since: None,
         size: 0,
-        user: user.clone(),
+        user: start.user.clone(),
     };
     let leader = match leader::ask(cluster, remote, leader::INDEX, &ask).await {
         Ok(leader::Answer::Index(text)) => serde_json::from_str::<IndexMeta>(&text)
@@ -75,7 +66,27 @@ pub async fn begin(
         ))
         .into());
     }
-    let (engine, dir, alias) = (Arc::clone(engine), dir.to_path_buf(), remote.alias.clone());
+    Ok(leader)
+}
+
+/// Makes `start.index` a follower of `leader`, which is `start.leader_index` on the remote cluster `alias`.
+///
+/// # Errors
+///
+/// 400 for a follower index that exists.
+pub async fn create(
+    engine: &Arc<Engine>,
+    dir: &Path,
+    alias: &str,
+    leader: IndexMeta,
+    start: Start,
+) -> Result<(), Response> {
+    let Start {
+        index,
+        leader_index,
+        user,
+    } = start;
+    let (engine, dir, alias) = (Arc::clone(engine), dir.to_path_buf(), alias.to_owned());
     blocking(move || {
         if engine.catalog().contains(&index) {
             return Err(IndexError::illegal_argument(format!(
