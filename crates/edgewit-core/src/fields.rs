@@ -224,7 +224,9 @@ fn is_ignored(mappings: &Mappings, path: &str, value: &Indexed) -> bool {
     matches!(value, Indexed::Keyword(text) if mappings.ignores(path, text))
 }
 
-/// The values of [`extract`] that a shard indexes: a `text` field with `index: false` has none.
+/// The values of [`extract`] that a shard indexes: a `text` field with `index: false` has none, and neither has a
+/// `keyword` field without an index and doc values, which nothing reads. A keyword's terms are what a commit takes
+/// longest to write.
 #[must_use]
 pub fn indexed(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
     let mut out = extract(mappings, source);
@@ -233,7 +235,11 @@ pub fn indexed(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
 }
 
 fn is_indexed(mappings: &Mappings, path: &str, value: &Indexed) -> bool {
-    !matches!(value, Indexed::Text(..)) || mappings.is_indexed(path)
+    match value {
+        Indexed::Text(..) => mappings.is_indexed(path),
+        Indexed::Keyword(_) => mappings.is_indexed(path) || mappings.has_doc_values(path),
+        _ => true,
+    }
 }
 
 /// The values of `value`, an object of the field at `path`, as [`indexed`] gives them, without those inside the

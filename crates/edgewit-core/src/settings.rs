@@ -10,7 +10,7 @@ use crate::{
     error::IndexError,
     mapping::{FieldType, Mappings},
 };
-use time::{positive_time, time_value};
+use time::{positive_time, refresh_interval, time_value};
 
 const SHARDS: &str = "index.number_of_shards";
 const REPLICAS: &str = "index.number_of_replicas";
@@ -157,8 +157,7 @@ impl IndexSettings {
         const DEFAULT: Duration = Duration::from_secs(1);
         match self.refresh_interval.as_deref() {
             None => Some(DEFAULT),
-            Some("-1") => None,
-            Some(text) => Some(time_value(text).unwrap_or(DEFAULT)),
+            Some(text) => refresh_interval(REFRESH_INTERVAL, text).unwrap_or(Some(DEFAULT)),
         }
     }
 
@@ -252,7 +251,12 @@ impl IndexSettings {
             }
             (REPLICAS, None) => self.number_of_replicas = default.number_of_replicas,
             (REPLICAS, Some(value)) => self.number_of_replicas = at_least(REPLICAS, value, 0)?,
-            (REFRESH_INTERVAL, value) => self.refresh_interval = value.map(str::to_owned),
+            (REFRESH_INTERVAL, value) => {
+                if let Some(value) = value {
+                    refresh_interval(REFRESH_INTERVAL, value)?;
+                }
+                self.refresh_interval = value.map(str::to_owned);
+            }
             (REPLICATION_TYPE, value) => self.segment_replication = replicas::segment(value)?,
             (RETENTION, value) => self.retention_days = value.map(retention_days).transpose()?,
             (TIMESTAMP_FIELD, value) => self.timestamp_field = value.map(str::to_owned),
