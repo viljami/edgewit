@@ -1,8 +1,13 @@
-//! Runs snapshot management policies (ADR 0072) and ISM's snapshot action (ADR 0073) through this node's own API, so
-//! they take and delete snapshots as a client would: on a single node directly, in a cluster on the manager through
+//! Runs snapshot management policies (ADR 0072) and ISM's snapshot and force merge actions (ADR 0073, 0152) through
+//! this node's own API, so they work as a client's requests would: on a single node directly, in a cluster on the manager through
 //! the coordinating API.
 
-use std::{fmt::Write as _, sync::Arc, time::Duration};
+use std::{
+    collections::BTreeMap,
+    fmt::Write as _,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
+};
 
 use axum::{
     Router,
@@ -11,6 +16,7 @@ use axum::{
 };
 use edgewit_core::{
     engine::Engine,
+    ism::force_merge::{Merge, Merges},
     sm::{
         random_suffix,
         run::{Listed, Snapshots, step},
@@ -22,41 +28,116 @@ use tower::ServiceExt as _;
 /// How often the policies are checked. Schedules have minutes as their unit.
 pub const EVERY: Duration = Duration::from_secs(10);
 
-/// The snapshot API of a router: this node's own.
+/// The API of a router: this node's own.
 struct Api<'a> {
     router: &'a Router,
+}
+
+/// The force merges ISM started from this node, by index: running, or how they ended until ISM has asked.
+#[derive(Debug, Default)]
+pub struct ForceMerges(Mutex<BTreeMap<String, Merge>>);
+
+impl ForceMerges {
+    fn lock(&self) -> MutexGuard<'_, BTreeMap<String, Merge>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// What ISM needs from this node.
+struct IsmApi<'a> {
+    api: Api<'a>,
+    merges: &'a Arc<ForceMerges>,
+}
+
+impl Merges for IsmApi<'_> {
+    fn merge(&self, name: &str, max_segments: u32) -> Merge {
+        let mut merges = self.merges.lock();
+        match merges.get(name) {
+            Some(Merge::Running) => return Merge::Running,
+            Some(_) => return merges.remove(name).unwrap_or(Merge::Done),
+            None => merges.insert(name.to_owned(), Merge::Running),
+        };
+        let (merges, router) = (Arc::clone(self.merges), self.api.router.clone());
+        let name = name.to_owned();
+        tokio::spawn(async move {
+            let path = format!(
+                "/{}/_forcemerge?max_num_segments={max_segments}",
+                encode(&name)
+            );
+            let ended = match send(router, Method::POST, &path, None).await {
+                Ok(answer) => outcome(&answer),
+                Err(reason) => Merge::Failed(reason),
+            };
+            merges.lock().insert(name, ended);
+        });
+        Merge::Running
+    }
+}
+
+/// How the `_forcemerge` that gave `answer` ended: done when no copy of a shard failed.
+fn outcome(answer: &Value) -> Merge {
+    let shards = &answer["_shards"];
+    if shards["failed"].as_u64() == Some(0) {
+        return Merge::Done;
+    }
+    Merge::Failed(
+        shards["failures"][0]["reason"]["reason"]
+            .as_str()
+            .map_or_else(|| shards.to_string(), str::to_owned),
+    )
+}
+
+impl Snapshots for IsmApi<'_> {
+    fn create(&self, repository: &str, name: &str, body: &Value) -> Result<(), String> {
+        self.api.create(repository, name, body)
+    }
+
+    fn list(&self, repository: &str) -> Result<Vec<Listed>, String> {
+        self.api.list(repository)
+    }
+
+    fn delete(&self, repository: &str, names: &[String]) -> Result<(), String> {
+        self.api.delete(repository, names)
+    }
 }
 
 impl Api<'_> {
     /// Sends a request and reads its JSON answer, or the reason of its error.
     fn call(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Value, String> {
-        let mut request = Request::builder().method(method).uri(path);
-        if body.is_some() {
-            request = request.header(header::CONTENT_TYPE, "application/json");
-        }
-        let request = request
-            .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
-            .map_err(|err| err.to_string())?;
-        let router = self.router.clone();
-        tokio::runtime::Handle::current().block_on(async move {
-            let response = match router.oneshot(request).await {
-                Ok(response) => response,
-                Err(never) => match never {},
-            };
-            let ok = response.status().is_success();
-            let bytes = to_bytes(response.into_body(), usize::MAX)
-                .await
-                .map_err(|err| err.to_string())?;
-            let answer: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-            if ok {
-                return Ok(answer);
-            }
-            Err(answer["error"]["reason"].as_str().map_or_else(
-                || String::from_utf8_lossy(&bytes).into_owned(),
-                str::to_owned,
-            ))
-        })
+        tokio::runtime::Handle::current().block_on(send(self.router.clone(), method, path, body))
     }
+}
+
+/// Sends a request to `router` and reads its JSON answer, or the reason of its error.
+async fn send(
+    router: Router,
+    method: Method,
+    path: &str,
+    body: Option<&Value>,
+) -> Result<Value, String> {
+    let mut request = Request::builder().method(method).uri(path);
+    if body.is_some() {
+        request = request.header(header::CONTENT_TYPE, "application/json");
+    }
+    let request = request
+        .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
+        .map_err(|err| err.to_string())?;
+    let response = match router.oneshot(request).await {
+        Ok(response) => response,
+        Err(never) => match never {},
+    };
+    let ok = response.status().is_success();
+    let bytes = to_bytes(response.into_body(), usize::MAX)
+        .await
+        .map_err(|err| err.to_string())?;
+    let answer: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    if ok {
+        return Ok(answer);
+    }
+    Err(answer["error"]["reason"].as_str().map_or_else(
+        || String::from_utf8_lossy(&bytes).into_owned(),
+        str::to_owned,
+    ))
 }
 
 impl Snapshots for Api<'_> {
@@ -135,10 +216,12 @@ pub fn tick(engine: &Engine, api: &Router, now: i64) -> bool {
     changed
 }
 
-/// Steps every index an ISM policy manages once at `now` (ADR 0016), with snapshot actions through `api`. Blocking:
-/// it waits on the API. Answers a line for each index whose step failed.
-pub fn ism_tick(engine: &Engine, api: &Router, now: i64) -> Vec<String> {
-    edgewit_core::ism::run::run_all(engine, now, &Api { router: api })
+/// Steps every index an ISM policy manages once at `now` (ADR 0016), with snapshots and force merges through `api`;
+/// `merges` keeps the force merges from one run to the next. Blocking: it waits on the API. Answers a line for each
+/// index whose step failed.
+pub fn ism_tick(engine: &Engine, api: &Router, merges: &Arc<ForceMerges>, now: i64) -> Vec<String> {
+    let api = Api { router: api };
+    edgewit_core::ism::run::run_all(engine, now, &IsmApi { api, merges })
 }
 
 /// Runs the policies of a single node every [`EVERY`].

@@ -247,11 +247,13 @@ async fn outcome(response: impl Future<Output = Response>) -> Result<Map<String,
 }
 
 /// Runs the due rollup jobs every second and ISM every `ism_every`, while this node is the cluster manager, and
-/// publishes what they changed. Both wait while the cluster is read-only (ADR 0133). ISM's snapshot action goes through the coordinating API `api`.
+/// publishes what they changed. Both wait while the cluster is read-only (ADR 0133). ISM's snapshots and force
+/// merges go through the coordinating API `api`.
 pub async fn run(context: Arc<Context>, api: axum::Router, ism_every: Duration) {
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut ism_due = Instant::now() + ism_every;
+    let merges = Arc::default();
     loop {
         tick.tick().await;
         if !context.cluster.is_leader() {
@@ -273,9 +275,13 @@ pub async fn run(context: Arc<Context>, api: axum::Router, ism_every: Duration) 
         }
         ism_due = Instant::now() + ism_every;
         // It takes the metadata lock itself, once its snapshots are taken.
-        let (engine, router) = (Arc::clone(&context.engine), api.clone());
+        let (engine, router, merges) = (
+            Arc::clone(&context.engine),
+            api.clone(),
+            Arc::clone(&merges),
+        );
         let failures = join(tokio::task::spawn_blocking(move || {
-            crate::sm_jobs::ism_tick(&engine, &router, edgewit_core::search::now())
+            crate::sm_jobs::ism_tick(&engine, &router, &merges, edgewit_core::search::now())
         }))
         .await;
         for failure in failures {

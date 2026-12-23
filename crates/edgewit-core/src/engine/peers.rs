@@ -2,7 +2,6 @@
 //! its own shards: the size of an index, a rollup's source aggregations and its documents, and publishing the
 //! metadata a job changed.
 
-use crate::settings::blocks;
 use std::{fmt::Debug, sync::Arc};
 
 use serde_json::{Map, Value};
@@ -12,9 +11,10 @@ use crate::{
     alias::Alias,
     catalog::IndexMeta,
     error::IndexError,
+    ism::{self, Policy},
     progress::Progress,
     search::{self, Target, request},
-    settings::placement,
+    settings::{blocks, placement},
 };
 
 /// The cluster as seen by the engine of the node that runs ISM and rollups.
@@ -175,7 +175,7 @@ impl Engine {
             return Ok(meta);
         }
         if meta.settings.routing_partition_size.is_some() {
-            return Err(too_old("[index.routing_partition_size]"));
+            return Err(too_old("[index.routing_partition_size]", placement::SINCE));
         }
         meta.settings.routing_shards = None;
         Ok(meta)
@@ -198,7 +198,7 @@ impl Engine {
         aliases: impl IntoIterator<Item = &'a Alias>,
     ) -> Result<(), IndexError> {
         if aliases.into_iter().any(Alias::is_routed) && !self.all_place() {
-            return Err(too_old("the routing of an alias"));
+            return Err(too_old("the routing of an alias", placement::SINCE));
         }
         Ok(())
     }
@@ -212,9 +212,29 @@ impl Engine {
     pub fn check_blocking(&self, on: bool) -> Result<(), IndexError> {
         let older = |peers: Arc<dyn Peers>| !peers.all_have(blocks::SINCE);
         if on && self.peers().is_some_and(older) {
-            return Err(too_old("[index.blocks.*]"));
+            return Err(too_old("[index.blocks.*]", blocks::SINCE));
         }
         Ok(())
+    }
+
+    /// Checks that every node of the cluster can read `policy`: an older one knows only some of the ISM actions.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` for another action while such a node is in the cluster.
+    pub fn check_policy(&self, policy: &Policy) -> Result<(), IndexError> {
+        let new = policy
+            .states
+            .iter()
+            .flat_map(|state| &state.actions)
+            .find(|action| action.kind.is_new());
+        match (new, self.peers()) {
+            (Some(action), Some(peers)) if !peers.all_have(ism::SINCE) => Err(too_old(
+                &format!("the ISM action [{}]", action.name()),
+                ism::SINCE,
+            )),
+            _ => Ok(()),
+        }
     }
 
     /// The cluster, on a node of one.
@@ -227,9 +247,8 @@ impl Engine {
     }
 }
 
-/// The refusal of `what` while a node from before [`placement::SINCE`] is in the cluster.
-fn too_old(what: &str) -> IndexError {
-    let (major, minor) = placement::SINCE;
+/// The refusal of `what` while a node from before release `major`.`minor` is in the cluster.
+fn too_old(what: &str, (major, minor): (u64, u64)) -> IndexError {
     IndexError::illegal_argument(format!(
         "{what} needs every node of the cluster to run Edgewit {major}.{minor} or later"
     ))

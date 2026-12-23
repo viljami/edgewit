@@ -240,6 +240,14 @@ impl Store {
             }
             let mut changed = Changed::default();
             for meta in indices {
+                if meta.closed {
+                    changed.failed.push((
+                        meta.name.clone(),
+                        meta.uuid.clone(),
+                        "This index is closed".to_owned(),
+                    ));
+                    continue;
+                }
                 if registry.managed.get(&meta.name).is_some_and(|managed| managed.uuid == meta.uuid) {
                     changed.failed.push((
                         meta.name.clone(),

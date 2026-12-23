@@ -4,6 +4,8 @@
 //! policies and the managed indices; `run` steps them.
 //! <https://docs.opensearch.org/3.10/im-plugin/ism/policies/>
 
+mod actions;
+pub mod force_merge;
 pub mod indices;
 pub mod managed;
 mod parse;
@@ -86,6 +88,43 @@ pub enum ActionKind {
     Rollover(Rollover),
     Delete,
     Snapshot(Snapshot),
+    Close,
+    Open,
+    ReadOnly,
+    ReadWrite,
+    /// `number_of_replicas`.
+    ReplicaCount(u32),
+    /// `priority`.
+    IndexPriority(u32),
+    /// `max_num_segments`.
+    ForceMerge(u32),
+}
+
+/// The release that brought the actions of ADR 0152.
+pub const SINCE: (u64, u64) = (7, 10);
+
+impl ActionKind {
+    /// Whether releases before [`SINCE`] cannot read it.
+    pub(crate) fn is_new(&self) -> bool {
+        !matches!(self, Self::Rollover(_) | Self::Delete | Self::Snapshot(_))
+    }
+
+    /// OpenSearch's name of the action.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Rollover(_) => "rollover",
+            Self::Delete => "delete",
+            Self::Snapshot(_) => "snapshot",
+            Self::Close => "close",
+            Self::Open => "open",
+            Self::ReadOnly => "read_only",
+            Self::ReadWrite => "read_write",
+            Self::ReplicaCount(_) => "replica_count",
+            Self::IndexPriority(_) => "index_priority",
+            Self::ForceMerge(_) => "force_merge",
+        }
+    }
 }
 
 /// The snapshot action: a snapshot of the index in `repository`, named by the mustache template `snapshot`.
@@ -291,11 +330,7 @@ impl Action {
     /// OpenSearch's action name, as `explain` shows it.
     #[must_use]
     pub fn name(&self) -> &'static str {
-        match self.kind {
-            ActionKind::Rollover(_) => "rollover",
-            ActionKind::Delete => "delete",
-            ActionKind::Snapshot(_) => "snapshot",
-        }
+        self.kind.name()
     }
 
     fn render(&self) -> Value {
@@ -308,7 +343,14 @@ impl Action {
             json!({"count": self.retry.count, "backoff": self.retry.backoff, "delay": self.retry.delay}),
         );
         let body = match &self.kind {
-            ActionKind::Delete => json!({}),
+            ActionKind::Delete
+            | ActionKind::Close
+            | ActionKind::Open
+            | ActionKind::ReadOnly
+            | ActionKind::ReadWrite => json!({}),
+            ActionKind::ReplicaCount(replicas) => json!({"number_of_replicas": replicas}),
+            ActionKind::IndexPriority(priority) => json!({"priority": priority}),
+            ActionKind::ForceMerge(segments) => json!({"max_num_segments": segments}),
             ActionKind::Snapshot(snapshot) => {
                 json!({"repository": snapshot.repository, "snapshot": snapshot.snapshot})
             }
@@ -339,6 +381,14 @@ impl Action {
 }
 
 impl Transition {
+    /// Whether its condition is about the index's documents or size.
+    fn counts(&self) -> bool {
+        matches!(
+            self.conditions,
+            Some(Condition::MinDocCount(_) | Condition::MinSize(_))
+        )
+    }
+
     fn render(&self) -> Value {
         let mut out = json!({"state_name": self.state_name});
         if let Some(condition) = &self.conditions {

@@ -1,7 +1,10 @@
 //! Parsing an ISM policy's parts, with the index-management plugin's messages (ADR 0016).
 
+mod fields;
+
 use serde_json::{Map, Value};
 
+use self::fields::nothing;
 use super::{
     Action, ActionKind, Condition, IsmTemplate, Retry, Rollover, Snapshot, State, Transition,
 };
@@ -11,14 +14,7 @@ use crate::{error::IndexError, units};
 const UNSUPPORTED_ACTIONS: &[&str] = &[
     "alias",
     "allocation",
-    "close",
-    "force_merge",
-    "index_priority",
     "notification",
-    "open",
-    "read_only",
-    "read_write",
-    "replica_count",
     "rollup",
     "shrink",
     "transform",
@@ -127,12 +123,23 @@ pub(super) fn parse_action(value: &Value) -> Result<Action, IndexError> {
             "timeout" => parsed.timeout = Some(time("timeout", value)?),
             "retry" => parsed.retry = parse_retry(value)?,
             "custom_action" | "custom" => return Err(invalid_field(key, "Actions")),
-            "delete" => kind = Some(ActionKind::Delete),
+            "delete" => kind = Some(nothing(value, ActionKind::Delete)?),
+            "close" => kind = Some(nothing(value, ActionKind::Close)?),
+            "open" => kind = Some(nothing(value, ActionKind::Open)?),
+            "read_only" => kind = Some(nothing(value, ActionKind::ReadOnly)?),
+            "read_write" => kind = Some(nothing(value, ActionKind::ReadWrite)?),
+            "replica_count" => {
+                kind = Some(ActionKind::ReplicaCount(fields::REPLICAS.parse(value)?));
+            }
+            "index_priority" => {
+                kind = Some(ActionKind::IndexPriority(fields::PRIORITY.parse(value)?));
+            }
+            "force_merge" => kind = Some(ActionKind::ForceMerge(fields::SEGMENTS.parse(value)?)),
             "rollover" => kind = Some(ActionKind::Rollover(parse_rollover(value)?)),
             "snapshot" => kind = Some(ActionKind::Snapshot(parse_snapshot(value)?)),
             name if UNSUPPORTED_ACTIONS.contains(&name) => {
                 return Err(invalid(format!(
-                    "Edgewit runs the ISM actions [rollover], [delete] and [snapshot]; the [{name}] action is not supported"
+                    "Edgewit does not run the ISM action [{name}]"
                 )));
             }
             _ => return Err(invalid_field(key, "Actions")),
