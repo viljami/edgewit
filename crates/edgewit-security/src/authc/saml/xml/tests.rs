@@ -62,6 +62,14 @@ fn xml_is_written_in_one_way(#[case] text: &str, #[case] expected: &str) {
 }
 
 #[test]
+fn only_the_prefixes_asked_for_are_added() {
+    let document = read(r#"<a xmlns:b="urn:b" xmlns:c="urn:c"/>"#).expect("XML");
+    let form = Form::Exclusive(vec!["c".to_owned()]);
+    let written = form.write(document.root_element(), None);
+    assert_eq!(written, r#"<a xmlns:c="urn:c"></a>"#);
+}
+
+#[test]
 fn the_default_namespace_can_be_asked_for() {
     let text = r##"<p:a xmlns="urn:a" xmlns:p="urn:p"><m xmlns:e="http://www.w3.org/2001/10/xml-exc-c14n#" Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"><e:InclusiveNamespaces PrefixList="#default  p"/></m></p:a>"##;
     let document = read(text).expect("XML");
