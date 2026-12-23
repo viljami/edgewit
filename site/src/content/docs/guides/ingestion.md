@@ -229,8 +229,9 @@ refused when the pipeline is stored:
 
 With security on, a pipeline moves a document only to an index its user may write to. Other documents fail with a 403.
 
-In a cluster a pipeline may not change `_index` or `_id`, so `date_index_name` works on a single node only.
-There, a pipeline that sets `_routing` chooses the document's shard (7.6.0); in a cluster the request's `routing` does.
+A pipeline may set `_index`, `_id` and `_routing`, which `date_index_name` does for daily indices. In a cluster the node you
+write to runs the pipelines and then sends the document to its shard, so spread your writes over the nodes. This needs
+vNEXT on every node: with an older one in the cluster, a pipeline that sets `_index` or `_id` is a 400.
 
 ### Parsing log lines
 
