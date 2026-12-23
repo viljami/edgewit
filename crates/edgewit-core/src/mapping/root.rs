@@ -6,10 +6,14 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::templates::{self, DynamicTemplate};
+use super::{
+    FieldType, Properties,
+    templates::{self, DynamicTemplate},
+};
 use crate::{
     date_format::{self, FormatError},
     error::IndexError,
+    fields,
 };
 
 /// OpenSearch's `dynamic_date_formats` when a mapping gives none.
@@ -17,6 +21,27 @@ const DEFAULT_DATE_FORMATS: [&str; 2] = [
     "strict_date_optional_time",
     "yyyy/MM/dd HH:mm:ss||yyyy/MM/dd||epoch_millis",
 ];
+
+/// Refuses `properties`, those of the root, that name a metadata field.
+///
+/// # Errors
+///
+/// OpenSearch's `mapper_parsing_exception`.
+pub(super) fn check(properties: &Properties) -> Result<(), IndexError> {
+    let Some((name, field)) = properties
+        .iter()
+        .find(|(name, _)| fields::is_reserved(name))
+    else {
+        return Ok(());
+    };
+    Err(IndexError::mapper_parsing(
+        if matches!(field, FieldType::Object(_)) {
+            format!("Field [{name}] is defined both as an object and a field")
+        } else {
+            format!("Field [{name}] is defined more than once")
+        },
+    ))
+}
 
 /// What happens to a document field the mappings do not name (spec §4). `true` is the default, as in OpenSearch
 /// (ADR 0038).

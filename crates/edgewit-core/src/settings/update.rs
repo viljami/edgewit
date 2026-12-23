@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::{
     IndexSettings, PARTITION_SIZE, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis, flat,
-    without_effect,
+    lenient, without_effect,
 };
 use crate::{analysis::definitions, error::IndexError, mapping::Mappings};
 
@@ -77,7 +77,7 @@ impl IndexSettings {
     ///
     /// OpenSearch's `illegal_argument_exception` for a setting fixed at creation (`number_of_shards`, and
     /// `timestamp_field`, ADR 0012), those of [`IndexSettings::parse`] and of [`IndexSettings::check_mappings`].
-    /// The `index.analysis` settings change only while the index is `closed`.
+    /// The `index.analysis` settings and `index.mapping.ignore_malformed` change only while the index is `closed`.
     pub fn update(
         &mut self,
         update: &Update,
@@ -93,7 +93,7 @@ impl IndexSettings {
             .filter(|key| {
                 [SHARDS, TIMESTAMP_FIELD, REPLICATION_TYPE, PARTITION_SIZE].contains(key)
                     || without_effect::is_fixed(key)
-                    || (!closed && key.starts_with(definitions::PREFIX))
+                    || (!closed && (lenient::has(key) || key.starts_with(definitions::PREFIX)))
             })
             .collect();
         if !fixed.is_empty() {

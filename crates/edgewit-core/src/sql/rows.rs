@@ -229,7 +229,7 @@ pub fn cell(kind: &FieldType, value: &Value) -> Value {
             Value::Number(number) => number.as_f64().map_or(Value::Null, Value::from),
             other => other.clone(),
         },
-        FieldType::GeoPoint => geo::parse(value, "").map_or(
+        FieldType::GeoPoint => geo::parse_wrapped(value).map_or(
             Value::Null,
             |point| json!({"lat": point.lat, "lon": point.lon}),
         ),

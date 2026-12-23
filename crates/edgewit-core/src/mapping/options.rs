@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 use super::{Dynamic, Mappings, parse_dynamic};
 use crate::{
     date_format::{self, FormatError},
+    document::preview,
     error::IndexError,
 };
 
@@ -37,6 +38,20 @@ pub(super) fn object_param(
         .or_default()
         .insert(param.to_owned(), stored);
     Ok(true)
+}
+
+/// The error for the parameters of the object `name` that objects do not have.
+pub(super) fn unsupported(name: &str, params: &Map<String, Value>) -> IndexError {
+    let known = ["type", "properties", "dynamic", "enabled"];
+    let others: Vec<String> = params
+        .iter()
+        .filter(|(param, _)| !known.contains(&param.as_str()))
+        .map(|(param, value)| format!("[{param} : {}]", preview(value)))
+        .collect();
+    IndexError::mapper_parsing(format!(
+        "Mapping definition for [{name}] has unsupported parameters:  {}",
+        others.join(" ")
+    ))
 }
 
 /// Reads a date field's `print_format`, the format its dates are shown in, into `options`.

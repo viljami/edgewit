@@ -130,6 +130,26 @@ impl Reader {
         Ok(out)
     }
 
+    /// Those of `names`, fields of `meta`, that the user may read.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Reader::restriction`].
+    pub fn fields(
+        &self,
+        meta: &IndexMeta,
+        mut names: Vec<String>,
+    ) -> Result<Vec<String>, IndexError> {
+        if !names.is_empty()
+            && let Some(rule) = self
+                .restriction(meta)?
+                .and_then(|restriction| restriction.fields)
+        {
+            names.retain(|name| rule.shows(name));
+        }
+        Ok(names)
+    }
+
     /// The `_source` of document `id` of `meta` (on `shard`) as the user may read it, or `None` when the restriction
     /// hides the document. A document the restriction's query has to see is found once it is refreshed, as a search
     /// finds it.

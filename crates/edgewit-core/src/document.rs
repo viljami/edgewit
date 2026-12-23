@@ -10,7 +10,7 @@ use crate::{
     data_stream::{Backing, check_timestamp},
     date_format,
     error::IndexError,
-    java_number,
+    fields, java_number,
     mapping::{DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties},
 };
 
@@ -123,6 +123,12 @@ impl Walk<'_> {
             None => (key, None),
         };
         let full = join(path, head);
+        if fields::is_reserved(&full) {
+            return match rest {
+                Some(rest) => Err(not_an_object(&full, rest, &full)),
+                None => self.metadata(&full, value),
+            };
+        }
         let Some(field) = properties.get(head) else {
             // Under `true` and `*_allow_templates`, a field that could be mapped already was.
             return match self.mappings.dynamic_at(path) {
@@ -139,12 +145,7 @@ impl Walk<'_> {
         }
         match (field, rest) {
             (FieldType::Object(inner), Some(rest)) => self.field(inner, &full, at, rest, value),
-            (_, Some(_)) => Err(IndexError::mapper_parsing(format!(
-                "Could not dynamically add mapping for field [{full}.{}]. Existing mapping for [{full}] must be of \
-                 type object but found [{}].",
-                rest.unwrap_or_default(),
-                field.name()
-            ))),
+            (_, Some(rest)) => Err(not_an_object(&full, rest, field.name())),
             (FieldType::Object(inner), None) => self.object_value(inner, &full, at, head, value),
             (leaf, None) => self.leaf(leaf, &full, at, value),
         }
@@ -183,9 +184,13 @@ impl Walk<'_> {
         value: &Value,
     ) -> Result<(), IndexError> {
         if matches!(field, FieldType::GeoPoint) && !value.is_null() && !value.is_array()
-            || crate::fields::is_coordinates(field, value)
+            || fields::is_coordinates(field, value)
         {
-            return geo_point(full, value);
+            return if self.mappings.skips_malformed(full) {
+                Ok(())
+            } else {
+                geo_point(full, value)
+            };
         }
         match value {
             Value::Null => Ok(()),
@@ -195,6 +200,7 @@ impl Walk<'_> {
                     .iter()
                     .try_for_each(|item| self.leaf(field, full, at, item))
             }
+            Value::String(text) if text.is_empty() && fields::is_number(field) => Ok(()),
             _ if fits(field, value) => match field {
                 FieldType::Text(text) => {
                     if let Some(value) = value.as_str()
@@ -209,15 +215,54 @@ impl Walk<'_> {
                 }
                 _ => Ok(()),
             },
-            _ => Err(IndexError::mapper_parsing(format!(
-                "failed to parse field [{full}] of type [{}] in document with id '{}'. Preview of field's value: \
-                 '{}'",
-                field.name(),
-                self.id,
-                preview(value)
-            ))),
+            _ if self.mappings.skips_malformed(full) => Ok(()),
+            _ => Err(self.refusal(full, field.name(), value)),
         }
     }
+
+    /// The error for a `value` that the field at `full`, of the type `kind`, refuses.
+    fn refusal(&self, full: &str, kind: &str, value: &Value) -> IndexError {
+        let shown = match value.as_f64() {
+            // Java has made it a `float` by then.
+            Some(number) if kind == "float" && number.abs() > f64::from(f32::MAX) => {
+                let sign = if number < 0.0 { "-" } else { "" };
+                format!("{sign}Infinity")
+            }
+            _ => preview(value),
+        };
+        IndexError::mapper_parsing(format!(
+            "failed to parse field [{full}] of type [{kind}] in document with id '{}'. Preview of field's value: '{shown}'",
+            self.id,
+        ))
+    }
+
+    /// A `value` given to the metadata field `name`: an error, unless the index skips what does not fit.
+    fn metadata(&self, name: &str, value: &Value) -> Result<(), IndexError> {
+        if self.mappings.skips.malformed {
+            return Ok(());
+        }
+        if let Value::Array(items) = value {
+            return items.iter().try_for_each(|item| self.metadata(name, item));
+        }
+        let cause = format!(
+            "Field [{name}] is a metadata field and cannot be added inside a document. Use the index API request \
+             parameters."
+        );
+        Err(IndexError {
+            root_cause: Some(cause.clone()),
+            ..self
+                .refusal(name, name, value)
+                .with_caused_by(IndexError::mapper_parsing(cause))
+        })
+    }
+}
+
+/// The error for a field `rest` under the field at `full`, whose type `kind` has none.
+fn not_an_object(full: &str, rest: &str, kind: &str) -> IndexError {
+    IndexError::mapper_parsing(format!(
+        "Could not dynamically add mapping for field [{full}.{rest}]. Existing mapping for [{full}] must be of type \
+         object but found [{kind}]."
+    ))
 }
 
 fn join(path: &str, name: &str) -> String {
@@ -314,7 +359,7 @@ fn float(value: &Value, max: f64) -> bool {
 }
 
 /// The value as OpenSearch previews it: Java's `toString` of the parsed value (`{x=1}` for an object).
-fn preview(value: &Value) -> String {
+pub(crate) fn preview(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
         Value::Object(object) => {

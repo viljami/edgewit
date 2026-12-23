@@ -96,10 +96,19 @@ pub fn render(
     for (path, value) in fields::extract(mappings, source) {
         values.entry(path).or_default().push(value);
     }
+    // OpenSearch reads `fields` from `_source`, and leaves a field out when it skipped any value of it.
+    let skipped = if wanted.is_empty() {
+        Vec::new()
+    } else {
+        fields::ignored(mappings, source)
+    };
     let mut out = Map::new();
     // As OpenSearch fetches them: doc values first, then `fields`, which replaces a field both name.
     for (docvalues, chosen) in [(true, sorted), (false, wanted)] {
         for (path, (field, format)) in chosen {
+            if !docvalues && skipped.contains(&path) {
+                continue;
+            }
             let Some(found) = values.get(&path) else {
                 continue;
             };
@@ -139,12 +148,17 @@ fn resolve<'a>(
     if specs.is_empty() {
         return Ok(out);
     }
-    if docvalues
-        && specs
-            .iter()
-            .any(|spec| spec.field.starts_with('_') && glob_matches(&spec.field, fields::ROUTING))
-    {
-        fields::with_doc_values(mappings, fields::ROUTING)?;
+    if docvalues {
+        let is_named = |name| {
+            specs
+                .iter()
+                .any(|spec| spec.field.starts_with('_') && glob_matches(&spec.field, name))
+        };
+        for name in fields::METADATA {
+            if is_named(name) {
+                fields::with_doc_values(mappings, name)?;
+            }
+        }
     }
     for leaf in fields::leaves(mappings) {
         let Some(spec) = specs.iter().find(|spec| glob_matches(&spec.field, &leaf)) else {

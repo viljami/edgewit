@@ -44,6 +44,7 @@ impl CreateBody {
     pub fn read(body: &[u8]) -> Result<Self, IndexError> {
         let mut parsed = Self::read_parts(body)?;
         let analyzers = parsed.settings.analyzers()?;
+        parsed.mappings.skips = parsed.settings.lenient.skips();
         parsed.mappings.bind(&analyzers).map_err(|err| {
             let cause = (err.kind == ErrorKind::IllegalArgumentException).then(|| err.clone());
             let wrapped = err.wrapped("Failed to parse mapping [_doc]: ");

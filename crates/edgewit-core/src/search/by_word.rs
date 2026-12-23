@@ -94,8 +94,8 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
         return matches!(field, FieldType::Keyword).then(|| no_words(query));
     };
     let boost = if before.is_empty() { query.boost } else { 1.0 };
-    // OpenSearch looks `_routing` up whole here too.
-    let last = if last_is_prefix && query.field != fields::ROUTING {
+    // OpenSearch looks a metadata field up whole here too.
+    let last = if last_is_prefix && fields::metadata(&query.field).is_none() {
         Query::TermPattern(starting_with(&query.field, last.clone(), boost))
     } else {
         word(query, last.clone(), boost)

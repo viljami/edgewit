@@ -8,6 +8,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{analysis::registry::Analyzers, error::IndexError};
 
+pub use malformed::Skips;
 pub use options::Options;
 pub(super) use root::parse_dynamic;
 pub use root::{Detection, Dynamic};
@@ -86,6 +87,9 @@ pub struct Mappings {
     /// The analyzers of the index, which its settings define.
     #[serde(skip, default = "Analyzers::builtin")]
     pub analyzers: Arc<Analyzers>,
+    /// What the index leaves out of a document instead of refusing it, which its settings keep.
+    #[serde(skip)]
+    pub skips: Skips,
 }
 
 impl Default for Mappings {
@@ -101,6 +105,7 @@ impl Default for Mappings {
             routing_required: false,
             follows_options: true,
             analyzers: Analyzers::builtin(),
+            skips: Skips::default(),
         }
     }
 }
@@ -154,6 +159,7 @@ impl MappingUpdate {
                 "dynamic" => update.dynamic = Some(parse_dynamic(value)?),
                 "properties" => {
                     update.properties = parse_properties(value, "", &mut update.options)?;
+                    root::check(&update.properties)?;
                 }
                 "_meta" if value.is_object() => update.meta = Some(value.clone()),
                 "_routing" => update.routing_required = Some(routing::parse(value)?),
@@ -273,6 +279,7 @@ impl Mappings {
             routing_required: update.routing_required.unwrap_or(false),
             follows_options: true,
             analyzers: Analyzers::builtin(),
+            skips: Skips::default(),
         })
     }
 
@@ -416,8 +423,14 @@ fn parse_field(
                 normalizer::set(options, path, name, param, value)?
                     || options::leaf_param(options, path, param, value)?
             }
-            _ => options::leaf_param(options, path, param, value)?,
+            _ => {
+                malformed::set(options, path, (name, &field), param, value)?
+                    || options::leaf_param(options, path, param, value)?
+            }
         };
+        if !known && matches!(field, FieldType::Object(_)) {
+            return Err(options::unsupported(name, params));
+        }
         if !known {
             return Err(IndexError::mapper_parsing(format!(
                 "unknown parameter [{param}] on mapper [{name}] of type [{}]",
@@ -473,6 +486,7 @@ mod access;
 mod date;
 mod dynamic;
 mod limits;
+mod malformed;
 mod merge;
 mod normalizer;
 mod options;

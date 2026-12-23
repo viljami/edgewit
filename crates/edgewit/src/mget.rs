@@ -305,7 +305,7 @@ fn item(engine: &Engine, reader: &Reader, doc: &Doc) -> Value {
         let (meta, shard) =
             engine.read_index_routed(&doc.index, &doc.id, doc.routing.as_deref())?;
         let not_found = || json!({"_index": meta.name, "_id": doc.id, "found": false});
-        let Some(stored) = shard.get(&doc.id)? else {
+        let Some((stored, ignored)) = shard.get_shown(&doc.id)? else {
             return Ok(not_found());
         };
         let source: Map<String, Value> =
@@ -322,6 +322,10 @@ fn item(engine: &Engine, reader: &Reader, doc: &Doc) -> Value {
         });
         if let Some(routing) = &stored.routing {
             out["_routing"] = routing.as_str().into();
+        }
+        let ignored = reader.fields(&meta, ignored)?;
+        if !ignored.is_empty() {
+            out["_ignored"] = ignored.into();
         }
         out["found"] = true.into();
         if doc.source.enabled {

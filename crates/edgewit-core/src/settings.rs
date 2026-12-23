@@ -116,6 +116,9 @@ pub struct IndexSettings {
     /// The snapshot the index is searched from, without a copy of its own (ADR 0143).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub searchable: Option<searchable::Searchable>,
+    /// What the index leaves out of a document instead of refusing it ([`Lenient`]).
+    #[serde(flatten)]
+    pub lenient: Lenient,
     /// How large a query, the mappings and a document may be ([`Limits`]).
     #[serde(flatten)]
     pub limits: Limits,
@@ -152,6 +155,7 @@ impl Default for IndexSettings {
             segment_replication: false,
             remote_store: None,
             searchable: None,
+            lenient: Lenient::default(),
             limits: Limits::default(),
             without_effect: std::collections::BTreeMap::new(),
             analysis: Definitions::default(),
@@ -316,7 +320,10 @@ impl IndexSettings {
                 }
                 None => _ = self.without_effect.remove(key),
             },
-            (key, value) if self.limits.set(key, value)? || self.blocks.set(key, value)? => {}
+            (key, value)
+                if self.limits.set(key, value)?
+                    || self.blocks.set(key, value)?
+                    || self.lenient.set(key, value)? => {}
             // [`analysis`] has these as they were given.
             (key, _) if key.starts_with(definitions::PREFIX) => {}
             _ => return Err(unknown(key)),
@@ -462,6 +469,7 @@ fn is_default(blocks: &Blocks) -> bool {
 pub mod blocks;
 pub mod defaults;
 mod follower;
+mod lenient;
 mod limits;
 pub mod placement;
 pub mod remote_store;
@@ -472,6 +480,7 @@ mod update;
 mod without_effect;
 
 pub use blocks::{Blocks, Level};
+pub use lenient::Lenient;
 pub use limits::Limits;
 pub use replicas::REPLICATION_TYPE;
 use replicas::auto_expand_bounds;

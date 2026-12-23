@@ -67,6 +67,7 @@ pub fn index(meta: &IndexMeta) -> Value {
         settings["analysis"] = meta.settings.analysis.render();
     }
     meta.settings.limits.render(&mut settings);
+    meta.settings.lenient.render(&mut settings);
     if let Some(interval) = &meta.settings.refresh_interval {
         settings["refresh_interval"] = interval.as_str().into();
     }

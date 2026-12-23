@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::{MappingUpdate, Mappings, normalizer};
+use super::{MappingUpdate, Mappings, malformed, normalizer};
 use crate::{error::IndexError, fields};
 
 impl Mappings {
@@ -13,11 +13,11 @@ impl Mappings {
         !self.follows_options || !is_off(self.options.get(path), "index")
     }
 
-    /// Whether the field at `path` has doc values: `true` unless its mapping says `doc_values: false`; `_routing` has
-    /// none.
+    /// Whether the field at `path` has doc values: `true` unless its mapping says `doc_values: false`; a metadata
+    /// field has none.
     #[must_use]
     pub fn has_doc_values(&self, path: &str) -> bool {
-        path != fields::ROUTING
+        fields::metadata(path).is_none()
             && (!self.follows_options || !is_off(self.options.get(path), "doc_values"))
     }
 
@@ -35,7 +35,8 @@ impl Mappings {
     }
 
     /// The fields `update` maps that these mappings already have, which must keep their `index`, `doc_values` and
-    /// `normalizer`. One that says nothing of `ignore_above` or `split_queries_on_whitespace` goes back to having none.
+    /// `normalizer`. One that says nothing of `ignore_above`, `ignore_malformed` or `split_queries_on_whitespace` goes back to
+    /// having none.
     ///
     /// # Errors
     ///
@@ -71,6 +72,7 @@ impl Mappings {
                 )));
             }
             normalizer::reset(&mut self.options, &path);
+            malformed::reset(&mut self.options, &path);
             if self.follows_options
                 && let Some(options) = self.options.get_mut(&path)
             {

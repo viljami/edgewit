@@ -51,6 +51,7 @@ pub async fn get(
         seq_no,
         primary_term,
         routing,
+        ignored,
         source,
     }) = found
     else {
@@ -69,6 +70,9 @@ pub async fn get(
     });
     if let Some(routing) = routing {
         body["_routing"] = routing.into();
+    }
+    if !ignored.is_empty() {
+        body["_ignored"] = ignored.into();
     }
     body["found"] = true.into();
     body["_source"] = source;
@@ -127,6 +131,8 @@ struct Doc {
     primary_term: u64,
     /// The custom `routing` it was indexed with.
     routing: Option<String>,
+    /// The fields with values that did not fit them.
+    ignored: Vec<String>,
     source: Value,
 }
 
@@ -141,8 +147,9 @@ async fn lookup(
 ) -> Result<Found, OpenSearchError> {
     blocking(move || {
         let (meta, shard) = engine.read_index_routed(&index, &id, routing.as_deref())?;
-        let found = match shard.get(&id)? {
-            Some(doc) => {
+        let found = match shard.get_shown(&id)? {
+            Some((doc, ignored)) => {
+                let ignored = reader.fields(&meta, ignored)?;
                 let source: Map<String, Value> =
                     serde_json::from_str(&doc.source).map_err(std::io::Error::other)?;
                 reader
@@ -152,6 +159,7 @@ async fn lookup(
                         seq_no: doc.seq_no,
                         primary_term: shard.primary_term(),
                         routing: doc.routing,
+                        ignored,
                         source: Value::Object(source),
                     })
             }
