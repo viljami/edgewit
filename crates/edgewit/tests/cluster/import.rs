@@ -12,6 +12,7 @@ use edgewit_core::{
     settings::Update,
 };
 use http::Method;
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::Cluster;
@@ -65,10 +66,17 @@ fn single_node(data_dir: &Path) -> Engine {
     engine
 }
 
+/// Also when the node starts to encrypt what it holds as it joins (ADR 0160).
+#[rstest]
 #[tokio::test(flavor = "multi_thread")]
-async fn a_single_nodes_indices_move_into_the_cluster_it_joins() {
+async fn a_single_nodes_indices_move_into_the_cluster_it_joins(
+    #[values(false, true)] sealed: bool,
+) {
     let mut cluster = Cluster::start().await;
     drop(single_node(&cluster.dir.path().join("n4")));
+    if sealed {
+        super::encryption::encrypt(&mut cluster);
+    }
 
     let joined = cluster.add_data_node("n4");
     cluster.wait_for_nodes(0, 5).await;

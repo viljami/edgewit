@@ -132,3 +132,18 @@ fn a_part_the_disk_lost_is_read_again() {
     assert_eq!(read(&cache, "one"), b"one");
     assert_eq!(cache.stats().used, 3);
 }
+
+/// Under an encrypted `data_dir` (ADR 0160) the disk holds nothing of a snapshot that can be read.
+#[test]
+fn the_parts_are_encrypted_with_the_data_directory() {
+    let dir = crate::vault::tests::unlocked();
+    let place = dir.path().join("cache");
+    for _ in 0..2 {
+        let cache = Cache::open(&place, 1000).unwrap();
+        assert_eq!(read(&cache, "secret"), b"secret");
+        let part = fs::read_dir(&place).unwrap().next().unwrap().unwrap();
+        let bytes = fs::read(part.path()).unwrap();
+        assert!(bytes.starts_with(b"EDGEWIT\x01"));
+        assert_eq!(cache.stats().used, bytes.len() as u64);
+    }
+}
