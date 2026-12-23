@@ -15,9 +15,9 @@
 
 | `GET /_prometheus/metrics` | The Prometheus exporter plugin's metrics, under its names and labels: cluster and index health, node and index statistics, process, OS and file system |
 
-| `GET /_cluster/health/{index}`, `level=indices`, `level=shards` | Health of some indices, per index and per shard (shards: vNEXT) |
+| `GET /_cluster/health/{index}`, `level=indices`, `level=shards` | Health of some indices, per index and per shard (shards: 7.7.0) |
 
-| `GET /_cluster/stats`, `/_cluster/stats/{metric}/{index_metric}/nodes/{node_id}` | Shards, documents, field types, memory and disk of the whole cluster (vNEXT) |
+| `GET /_cluster/stats`, `/_cluster/stats/{metric}/{index_metric}/nodes/{node_id}` | Shards, documents, field types, memory and disk of the whole cluster (7.7.0) |
 
 | `GET /_cluster/pending_tasks` | The cluster manager's task queue |
 
@@ -65,7 +65,7 @@
 
 | `GET`, `POST /{index}/_explain/{id}` | Whether a document matches, and the explanation of its score (BM25 for text queries). In a cluster too, on the document's node (3.45.0) |
 
-| `GET`, `POST [/{index}]/_analyze` | The tokens of a text: the built-in analyzers, those of the index, a field's analyzer, or a `tokenizer` with `char_filter`s and `filter`s (vNEXT), with offsets, types, positions and `explain` |
+| `GET`, `POST [/{index}]/_analyze` | The tokens of a text: the built-in analyzers, those of the index, a field's analyzer, or a `tokenizer` with `char_filter`s and `filter`s (7.7.0), with offsets, types, positions and `explain` |
 
 | `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped` and `ignore_unavailable` |
 
