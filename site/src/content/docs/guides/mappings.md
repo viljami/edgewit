@@ -119,11 +119,12 @@ Use them to accept only the fields you planned for, with the types you chose, wi
 
 ## Searching in your language
 
-A language analyzer reduces words to their stem, so a search for `talo` finds `taloissamme`. Edgewit has 34 of
-OpenSearch's 35. The 35th, `thai`, is refused with a 400:
+A language analyzer reduces words to their stem, so a search for `talo` finds `taloissamme`. Edgewit has all 35 of
+OpenSearch's:
 
 | Since | Analyzers |
 |---|---|
+| vNEXT | `thai` |
 | 7.1.0 | `brazilian`, `cjk`, `galician`, `greek` |
 | 4.1.0 | `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`, `persian`, `sorani` |
 | 4.0.0 | `french`, `german`, `italian`, `portuguese`, `spanish`, `swedish` |
@@ -147,6 +148,10 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/articles/_search -H 'co
 The hit's highlight is `Kissoja <em>taloissamme</em>`. `_analyze` with `"analyzer": "finnish"` shows the stems of any
 text. Words such as `ja` and `the` are left out. `term`, `prefix` and `wildcard` queries look at the stems, not at the
 words you wrote, as in OpenSearch.
+
+Thai has no spaces between words, so `thai` finds them in a dictionary: a search for `แมว` (cat) finds `แมวนอนบนเก้าอี้`
+(the cat sleeps on the chair). OpenSearch has another dictionary, and splits some compounds that Edgewit keeps, and the
+other way round. If you search both, compare with `_analyze`.
 
 A field's analyzer is fixed when the field is mapped. To use one of these on existing data, create a new index and copy
 the documents with `_reindex`. In a cluster, upgrade every node first: a node of an older release does not know these

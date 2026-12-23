@@ -9,8 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Thai.** The last of OpenSearch's 35 [language analyzers](../../guides/mappings/#searching-in-your-language). It needs
-   the Java runtime's dictionary.
+1. **The remaining field types.** `date_nanos`, `alias`, `binary`, `match_only_text`, `wildcard`, `flat_object` and
+   `geo_shape`, so that more templates and saved mappings work unchanged.
 
 ## Clustering
 
