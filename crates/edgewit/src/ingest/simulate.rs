@@ -126,19 +126,23 @@ fn simulate(
     for doc in docs {
         let mut doc = document(doc)?;
         let mut env = Env {
-            pipelines: &lookup,
-            running: Vec::new(),
             trace: verbose.then(Vec::new),
+            ..Env::new(&lookup)
         };
         let outcome = pipeline.run(&id, &mut doc, &mut env);
-        results.push(match env.trace {
-            Some(trace) => json!({"processor_results": trace.iter().map(step).collect::<Vec<_>>()}),
-            None => match outcome {
-                Ok(Flow::Continue) => json!({"doc": render_doc(&doc)}),
-                Ok(Flow::Drop) => Value::Null,
-                Err(error) => json!({"error": error_body(error)}),
-            },
-        });
+        if let Some(trace) = env.trace {
+            let steps: Vec<Value> = trace.iter().map(step).collect();
+            results.push(json!({"processor_results": steps}));
+            continue;
+        }
+        let shown = |doc: &Document| json!({"doc": render_doc(doc)});
+        match outcome {
+            Ok(Flow::Continue) => results.push(shown(&doc)),
+            Ok(Flow::Drop) => results.push(Value::Null),
+            // An entry for each document that this one becomes.
+            Ok(Flow::Split(parts)) => results.extend(parts.iter().map(shown)),
+            Err(error) => results.push(json!({"error": error_body(error)})),
+        }
     }
     Ok(json!({"docs": results}))
 }

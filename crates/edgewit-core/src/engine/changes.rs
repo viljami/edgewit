@@ -57,7 +57,7 @@ impl Engine {
     }
 
     /// The first `size` changes of shard `number` of `meta` from `position`, read from this node's copy, as a user
-    /// with `restriction` may read them (ADR 0164).
+    /// with `restriction` may read them (ADR 0171).
     ///
     /// # Errors
     ///

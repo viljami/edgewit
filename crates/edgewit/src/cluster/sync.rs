@@ -134,7 +134,7 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
 /// # Errors
 ///
 /// The files cannot be read, or the cluster does not commit them; then the node's own metadata is put back to the
-/// cluster's ([`restore`]).
+/// cluster's ([`restore`]). A cluster that holds none yet has nothing to put back: see [`before_first_change`].
 pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<u64, String> {
     let mut metadata = collect(engine, node).map_err(|err| err.to_string())?;
     let state = cluster.state();
@@ -158,7 +158,9 @@ pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<
     if indices.any(|meta| meta.settings.remote_store.is_some() && created(&meta.uuid))
         && let Err(err) = crate::remote_store::members::check_all(&state, &cluster.local)
     {
-        restore(cluster, engine, node, &state);
+        if !state.metadata.files.is_empty() {
+            restore(cluster, engine, node, &state);
+        }
         return Err(err);
     }
     // Only what changed, once every node can apply it (ADR 0062).
@@ -173,10 +175,35 @@ pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<
             Ok(version)
         }
         Err(err) => {
-            restore(cluster, engine, node, &cluster.state());
+            let state = cluster.state();
+            if !state.metadata.files.is_empty() {
+                restore(cluster, engine, node, &state);
+            }
             Err(err)
         }
     }
+}
+
+/// What to [`restore`] when the cluster does not commit its first change: its state with this node's metadata as it is
+/// now, the files the node brought along included. `None` once the cluster holds metadata, which [`publish`] puts back.
+///
+/// # Errors
+///
+/// The metadata files cannot be read.
+pub fn before_first_change(
+    cluster: &Cluster,
+    engine: &Engine,
+    node: &Node,
+) -> io::Result<Option<ClusterState>> {
+    let state = cluster.state();
+    if !state.metadata.files.is_empty() {
+        return Ok(None);
+    }
+    let metadata = collect(engine, node)?;
+    Ok(Some(ClusterState {
+        metadata,
+        ..(*state).clone()
+    }))
 }
 
 /// Puts this node's metadata files back to what `state` holds, after a change the cluster did not commit.
@@ -287,13 +314,9 @@ fn write_files(data_dir: &Path, metadata: &Metadata) -> io::Result<Vec<&'static 
     Ok(changed)
 }
 
-/// Removes the metadata files the cluster does not hold, such as the one its first template made, and names them. Before
-/// the cluster's first change it holds none, and the files may be those the node brought along.
+/// Removes the metadata files the cluster does not hold, such as the one its first template made, and names them.
 fn remove_uncommitted(data_dir: &Path, metadata: &Metadata) -> io::Result<Vec<&'static str>> {
     let mut removed = Vec::new();
-    if metadata.files.is_empty() {
-        return Ok(removed);
-    }
     for name in all_files().filter(|name| !metadata.files.contains_key(**name)) {
         match std::fs::remove_file(data_dir.join(name)) {
             Ok(()) => removed.push(*name),

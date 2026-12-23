@@ -16,9 +16,10 @@ use axum::{
 };
 use edgewit_core::{
     bulk::{self, Item, Operation, Parser},
+    catalog::IndexMeta,
     engine::Engine,
     error::IndexError,
-    shard::Outcome,
+    shard::{Outcome, Shard},
 };
 use http_body_util::BodyExt;
 use serde_json::{Map, Value, json};
@@ -28,7 +29,10 @@ use crate::{
     documents::{INDEX_PARAMS, Refresh},
     error::OpenSearchError,
     indices::{blocking, reject_path},
-    ingest::{Ingest, apply::Done},
+    ingest::{
+        Ingest,
+        batch::{Batch, Place, has_failed, in_order},
+    },
     params, render,
 };
 
@@ -203,23 +207,13 @@ async fn run(
         engine,
         ingest,
         pipeline: params::last(query, "pipeline").map(str::to_owned),
-        refresh: refresh != Refresh::No,
+        refresh,
         active,
         replay,
     };
     let parser = Parser::new(index).with_routing(crate::documents::read::routing(query));
-    let (entries, ingest_took) = read(&writer, parser, body).await?;
-    let errors = entries.iter().any(|entry| match entry {
-        Entry::Item(item) | Entry::Done(Done::Failed(item)) => item.result.is_err(),
-        Entry::Done(Done::Dropped { .. }) => false,
-    });
-    let items: Vec<Value> = entries
-        .into_iter()
-        .map(|entry| match entry {
-            Entry::Item(item) => render_item(item, refresh),
-            Entry::Done(done) => done.render(),
-        })
-        .collect();
+    let (items, ingest_took) = read(&writer, parser, body).await?;
+    let errors = items.iter().any(has_failed);
     let millis = |elapsed: Duration| u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
     let mut answer = json!({"took": millis(started.elapsed()), "errors": errors, "items": items});
     if let Some(ingest_took) = ingest_took {
@@ -234,26 +228,19 @@ struct Writer {
     ingest: Ingest,
     /// The `pipeline` parameter: the pipeline of an `index` or `create` whose action names none.
     pipeline: Option<String>,
-    refresh: bool,
+    refresh: Refresh,
     active: Arc<ActiveShards>,
     /// Cross-cluster replication's replay, the one writer of follower indices (ADR 0087).
     replay: bool,
 }
 
-/// One entry of `items`.
-enum Entry {
-    Item(Item),
-    /// It ended before the write.
-    Done(Done),
-}
-
-/// Reads the body chunk by chunk and writes each full batch before reading on. Returns the entries, and how long
+/// Reads the body chunk by chunk and writes each full batch before reading on. Returns the items, and how long
 /// ingest pipelines took when any ran.
 async fn read(
     writer: &Writer,
     parser: Parser,
     mut body: Body,
-) -> Result<(Vec<Entry>, Option<Duration>), OpenSearchError> {
+) -> Result<(Vec<Value>, Option<Duration>), OpenSearchError> {
     let mut items = Vec::new();
     let mut ingest_took: Option<Duration> = None;
     let mut lines = Lines::new(parser);
@@ -352,11 +339,11 @@ pub(crate) fn ended(empty: bool, partial: bool, none: bool) -> Result<(), OpenSe
     Ok(())
 }
 
-/// Runs the ingest pipelines of `operations`, writes what they leave, and adds the entries to `items` in order.
+/// Runs the ingest pipelines of `operations`, writes what they leave, and adds their items to `items` in order.
 async fn write(
     writer: &Writer,
     operations: Vec<Operation>,
-    items: &mut Vec<Entry>,
+    items: &mut Vec<Value>,
     ingest_took: &mut Option<Duration>,
 ) -> Result<(), OpenSearchError> {
     if operations.is_empty() {
@@ -368,34 +355,42 @@ async fn write(
     let active = Arc::clone(&writer.active);
     let refresh = writer.refresh;
     let replay = writer.replay;
-    let (entries, took) = blocking(move || {
+    let (written, took) = blocking(move || {
         let mut batch = ingest.operations(&engine, operations, pipeline.as_deref());
         if !replay {
             batch.create_missing(&engine, &ingest.auto_create);
         }
-        let (positions, operations): (Vec<usize>, Vec<Operation>) = batch.write.into_iter().unzip();
-        let written = bulk::execute(&engine, operations, refresh, &|meta, shard| {
+        let took = batch.took;
+        let written = written(&engine, batch, refresh, &|meta, shard| {
             if !replay {
                 meta.settings.followed(&meta.name)?;
             }
             active.wait(meta, shard)
         })?;
-        let mut entries: Vec<(usize, Entry)> = positions
-            .into_iter()
-            .zip(written)
-            .map(|(position, item)| (position, Entry::Item(item)))
-            .collect();
-        let done = batch.done.into_iter();
-        entries.extend(done.map(|(position, done)| (position, Entry::Done(done))));
-        entries.sort_by_key(|(position, _)| *position);
-        Ok((entries, batch.took))
+        Ok((written, took))
     })
     .await?;
-    items.extend(entries.into_iter().map(|(_, entry)| entry));
+    items.extend(written);
     if let Some(took) = took {
         *ingest_took = Some(ingest_took.unwrap_or_default() + took);
     }
     Ok(())
+}
+
+/// Writes `batch`, each shard's part once `ready` lets it, and answers its items in order.
+pub(crate) fn written(
+    engine: &Engine,
+    batch: Batch,
+    refresh: Refresh,
+    ready: &dyn Fn(&IndexMeta, &Shard) -> Result<(), IndexError>,
+) -> Result<Vec<Value>, IndexError> {
+    let (places, operations): (Vec<Place>, Vec<Operation>) = batch.write.into_iter().unzip();
+    let items = bulk::execute(engine, operations, refresh != Refresh::No, ready)?;
+    let items = items.into_iter().map(|item| render_item(item, refresh));
+    let mut items: Vec<(Place, Value)> = places.into_iter().zip(items).collect();
+    let done = batch.done.into_iter();
+    items.extend(done.map(|(place, done)| (place, done.render())));
+    Ok(in_order(items, &batch.split))
 }
 
 /// One entry of `items`: `{"<action>": {...}}` with OpenSearch's fields and the item's HTTP status.

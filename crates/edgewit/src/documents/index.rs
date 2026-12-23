@@ -5,11 +5,12 @@ use std::sync::Arc;
 
 use axum::{
     body::Bytes,
-    http::{Method, Uri},
+    http::{Method, StatusCode, Uri},
     response::Response,
 };
 use edgewit_core::{
     alias::routing::of_document,
+    bulk::{Action, Operation, Payload},
     catalog::IndexMeta,
     data_stream::check_write,
     document::{self, Rules},
@@ -21,6 +22,7 @@ use edgewit_core::{
     shard::{Change, Written},
     store::StoredDoc,
 };
+use serde_json::Value;
 
 use super::{
     INDEX_PARAMS, Refresh, dropped, if_match,
@@ -32,7 +34,8 @@ use crate::{
     indices::{blocking, reject_path},
     ingest::{
         Ingest,
-        apply::{Prepared, Write},
+        apply::{Ingested, Prepared, ROOM, Write},
+        batch::{Batch, result, unconditional},
     },
     params, render,
 };
@@ -67,6 +70,8 @@ pub(crate) enum Ready {
         routing: Option<String>,
         source: String,
     },
+    /// A pipeline split it: what writes its parts, all at position 0.
+    Split(Batch),
     /// A pipeline dropped it: the index and id it had.
     Dropped(String, String),
 }
@@ -116,13 +121,17 @@ impl IndexRequest {
             source: &String::from_utf8_lossy(&self.body),
             pipeline: asked.pipeline.as_deref(),
         };
-        let (index, id, routing, source) = match ingest.prepare(engine, write)?.0 {
-            Prepared::Write {
-                index,
-                id,
-                routing,
-                source,
-            } => (index, id, routing, source),
+        let Ingested {
+            index,
+            id,
+            routing,
+            source,
+        } = match ingest.prepare(engine, write, &mut ROOM.clone())?.0 {
+            Prepared::Write(document) => document,
+            Prepared::Split(parts) => {
+                let batch = split(parts, asked)?;
+                return Ok(Ready::Split(batch.checked(engine, &ingest.auto_create)));
+            }
             Prepared::Dropped { index, id } => {
                 return Ok(Ready::Dropped(index, id.unwrap_or_default()));
             }
@@ -142,6 +151,45 @@ impl IndexRequest {
             source,
         })
     }
+}
+
+/// The writes of `parts`, which the document of a request that asks for `asked` was split into.
+fn split(parts: Vec<Ingested>, asked: &Asked) -> Result<Batch, IndexError> {
+    unconditional(asked.condition)?;
+    let whole = Operation {
+        action: match asked.mode {
+            Mode::Create => Action::Create,
+            Mode::Index => Action::Index,
+        },
+        index: String::new(),
+        id: None,
+        payload: Payload::Source(String::new()),
+        pipeline: None,
+        routing: None,
+        if_match: IfMatch::default(),
+    };
+    let mut batch = Batch::default();
+    batch.add(0, whole, Prepared::Split(parts));
+    Ok(batch)
+}
+
+/// The answer to an index request whose document was split, from the `item` for it: with the status of the part that it
+/// shows.
+pub(crate) fn split_response(item: Value, pretty: bool) -> Response {
+    let mut answer = result(item).unwrap_or_default();
+    let status = answer["status"]
+        .as_u64()
+        .and_then(|status| u16::try_from(status).ok());
+    let status = status.and_then(|status| StatusCode::from_u16(status).ok());
+    if let Some(error) = answer.get_mut("error") {
+        let cause = error.clone();
+        error["root_cause"] = Value::Array(vec![cause]);
+    } else if let Some(fields) = answer.as_object_mut() {
+        fields.remove("status");
+    }
+    let mut response = render::json(&answer, pretty);
+    *response.status_mut() = status.unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    response
 }
 
 /// Indexes the body as document `id` (generated when `None`), after its ingest pipelines.
@@ -164,6 +212,13 @@ pub(super) async fn run(
                 routing,
                 source,
             } => (index, id, routing, source),
+            Ready::Split(batch) => {
+                let mut items = crate::bulk::written(&engine, batch, refresh, &|meta, shard| {
+                    meta.settings.followed(&meta.name)?;
+                    asked.active.wait(meta, shard)
+                })?;
+                return Ok(Indexed::Split(items.pop().unwrap_or_default()));
+            }
             Ready::Dropped(index, id) => return Ok(Indexed::Dropped(index, id)),
         };
         let Asked {
@@ -199,6 +254,7 @@ pub(super) async fn run(
         Indexed::Written(meta, id, written) => {
             written_response(&meta, &id, written, refresh, pretty, None)
         }
+        Indexed::Split(item) => split_response(item, pretty),
         Indexed::Dropped(index, id) => render::json(&dropped(&index, &id), pretty),
     })
 }
@@ -206,6 +262,8 @@ pub(super) async fn run(
 /// What became of an indexed document.
 enum Indexed {
     Written(Box<IndexMeta>, String, Written),
+    /// An ingest pipeline split it: its item, as that of a `_bulk`.
+    Split(Value),
     /// An ingest pipeline dropped it: the index and id it had.
     Dropped(String, String),
 }

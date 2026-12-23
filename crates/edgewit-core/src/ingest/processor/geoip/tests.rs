@@ -20,11 +20,7 @@ fn run(options: &Value, a: &Value) -> Result<Value, String> {
     let processor =
         parse("geoip", &all, &Databases::new(dir.path())).map_err(|error| error.reason)?;
     let mut doc = document(&json!({"a": a}));
-    let mut env = Env {
-        pipelines: &|_| None,
-        running: Vec::new(),
-        trace: None,
-    };
+    let mut env = Env::new(&|_| None);
     let flow = processor
         .step
         .run(&mut doc, &mut env)

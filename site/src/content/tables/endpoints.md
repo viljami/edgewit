@@ -130,7 +130,7 @@
 
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
 
-| `PUT`, `GET`, `DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `GET`, `POST /_ingest/pipeline[/{id}]/_simulate`, `GET /_ingest/processor/grok` | Ingest pipelines, with `?pipeline=` on writes and `_bulk`, `dest.pipeline` in `_reindex`, `index.default_pipeline` and `index.final_pipeline`. See [Ingest pipelines](../../guides/ingestion/#ingest-pipelines) |
+| `PUT`, `GET`, `DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `GET`, `POST /_ingest/pipeline[/{id}]/_simulate`, `GET /_ingest/processor/grok` | Ingest pipelines, with `?pipeline=` on writes and `_bulk`, `dest.pipeline` in `_reindex`, `index.default_pipeline` and `index.final_pipeline`. A pipeline can [split a document into many](../../guides/ingestion/#one-document-into-many) (vNEXT). See [Ingest pipelines](../../guides/ingestion/#ingest-pipelines) |
 
 | `/_plugins/_rollup/jobs/…` | Index rollups |
 

@@ -1,4 +1,4 @@
-# 0164. The change feed: polls that read nothing, reads that wait, and restricted users
+# 0171. The change feed: polls that read nothing, reads that wait, and restricted users
 
 Status: accepted. Milestones 2, 3 and 5 of ADR 0074; milestone 4 is ADR 0088. Spec §5 and §6.
 

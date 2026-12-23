@@ -26,7 +26,12 @@ use super::{
     route::{Context, metadata, percent_decode, rewritten, routing, unavailable},
 };
 use crate::{
-    active_shards::WriteTimeout, auto_create::wanted, params, pressure::FromClient, render,
+    active_shards::WriteTimeout,
+    auto_create::wanted,
+    ingest::batch::{has_failed, in_order},
+    params,
+    pressure::FromClient,
+    render,
     security::audit::carried,
 };
 
@@ -49,6 +54,8 @@ struct Operation {
     creates: Option<String>,
     /// The item of one that its pipelines ended: it is not sent.
     ended: Option<Value>,
+    /// The place in the request of the operation it comes from: that of others too when its document was split.
+    position: usize,
 }
 
 /// The name an operation writes to, and the id and routing that select its shard.
@@ -70,6 +77,7 @@ impl Operation {
             shard: None,
             creates: None,
             ended: Some(item),
+            position: 0,
         }
     }
 
@@ -102,6 +110,7 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
     };
     let Parsed {
         mut operations,
+        split,
         ingest_took,
         pretty,
         timeout,
@@ -171,11 +180,9 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
     for item in items.iter_mut().filter(|item| moved(item)) {
         say_timeout(item, &timeout);
     }
-    let errors = items.iter().any(|item| {
-        item.as_object()
-            .and_then(|item| item.values().next())
-            .is_some_and(|result| result.get("error").is_some())
-    });
+    let places = operations.iter().map(|operation| (operation.position, 0));
+    let items = in_order(places.zip(items).collect(), &split);
+    let errors = items.iter().any(has_failed);
     let ingest_took = ingest_took.map(|took| u64::try_from(took.as_millis()).unwrap_or(u64::MAX));
     let mut body = json!({
         "took": took + ingest_took.unwrap_or_default(),
@@ -191,6 +198,8 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
 /// A `_bulk` request.
 struct Parsed {
     operations: Vec<Operation>,
+    /// The places in the request of those whose document was split.
+    split: BTreeSet<usize>,
     /// How long their pipelines took, when any ran here.
     ingest_took: Option<Duration>,
     /// Whether its answer is.
@@ -242,6 +251,7 @@ async fn parsed(
     }
     Ok(Parsed {
         operations: split.operations,
+        split: split.several,
         ingest_took: split.ingest_took,
         pretty,
         timeout: WriteTimeout::parse(&query)?,

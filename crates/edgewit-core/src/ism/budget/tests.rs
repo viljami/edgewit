@@ -183,6 +183,25 @@ fn the_written_index_and_the_newest_of_each_policy_stay() {
     assert_eq!(members(&engine), expected);
 }
 
+/// Clients can write to an alias of one index without `is_write_index`.
+#[rstest]
+#[case::one_index(None, &["a p stays", "b p", "c p stays"])]
+#[case::no_writes(Some(false), &["a p", "b p", "c p stays"])]
+fn the_only_index_of_an_alias_stays(#[case] is_write: Option<bool>, #[case] expected: &[&str]) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = managed(dir.path(), &[("a", 1, "p"), ("b", 2, "p"), ("c", 3, "p")]);
+    let alias = Alias {
+        is_write_index: is_write,
+        ..Alias::default()
+    };
+    let changed = engine.catalog().update(&["a".to_owned()], |meta| {
+        meta.aliases.insert("logs".to_owned(), alias.clone());
+        Ok(())
+    });
+    changed.unwrap();
+    assert_eq!(members(&engine), expected);
+}
+
 #[rstest]
 #[case::failed(|entry: &mut Managed| entry.failed = true)]
 #[case::ended(|entry: &mut Managed| entry.policy_completed = true)]

@@ -81,3 +81,29 @@ async fn a_change_the_cluster_did_not_commit_leaves_no_new_metadata_file() {
     assert!(!dir.path().join("templates.json").exists());
     assert!(matching().is_none());
 }
+
+/// Nothing is in the cluster state yet to put back, so the client's next try has to find the node as it was.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_first_change_of_a_cluster_is_undone_when_raft_refuses_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let context = alone(dir.path()).await;
+    let settings = r#"{"persistent": {}}"#;
+    std::fs::write(dir.path().join("cluster_settings.json"), settings).unwrap();
+    let create = || {
+        Request::builder()
+            .method(Method::PUT)
+            .uri("/logs")
+            .body(Body::empty())
+            .unwrap()
+    };
+
+    let first = as_manager(&context, create()).await;
+    let left = context.engine.catalog().list().len();
+    let second = as_manager(&context, create()).await;
+
+    assert_eq!(first.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(left, 0);
+    assert_eq!(second.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let brought = std::fs::read_to_string(dir.path().join("cluster_settings.json")).unwrap();
+    assert_eq!(brought, settings);
+}

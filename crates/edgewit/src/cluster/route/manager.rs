@@ -10,12 +10,13 @@ use axum::{
     http::{HeaderValue, Method, StatusCode},
     response::{IntoResponse, Response},
 };
+use edgewit_cluster::ClusterState;
 use edgewit_core::engine::Engine;
 use tokio::time::Instant;
 
 use super::{Context, FORWARD_TIMEOUT, Kind, STATE_VERSION, classify, run_here, send, unavailable};
 use crate::{
-    cluster::{Cluster, tasks::NOT_THE_MANAGER},
+    cluster::{Cluster, sync, tasks::NOT_THE_MANAGER},
     error::OpenSearchError,
     manager_timeout::ManagerTimeout,
     node::Node,
@@ -128,21 +129,35 @@ pub(crate) async fn changing(
     let ticket = cluster.tasks.track(priority, source);
     let _guard = cluster.lock_metadata().await;
     ticket.start();
-    let published = async { publish(cluster, engine, node, change.await).await };
+    let before = match sync::before_first_change(cluster, engine, node) {
+        Ok(before) => before,
+        Err(err) => return unavailable(&format!("cannot read the cluster metadata: {err}")),
+    };
+    let published = async { publish(cluster, engine, node, change.await, before).await };
     crate::cluster::tasks::as_task(published).await
 }
 
-/// Publishes the change that `response` says was made.
+/// Publishes the change that `response` says was made, or puts the metadata back to `before` when it is the cluster's
+/// first and is not committed.
 async fn publish(
     cluster: &Cluster,
     engine: &Engine,
     node: &Node,
     mut response: Response,
+    before: Option<ClusterState>,
 ) -> Response {
     if !response.status().is_success() {
         return response;
     }
-    match crate::cluster::sync::publish(cluster, engine, node).await {
+    let published = sync::publish(cluster, engine, node).await;
+    // Else the request, sent again, would find what it made the first time.
+    if published.is_err()
+        && let Some(before) = before
+        && cluster.state().metadata.files.is_empty()
+    {
+        sync::restore(cluster, engine, node, &before);
+    }
+    match published {
         Ok(version) => {
             // Every node then knows the change: a client's next request to any node sees it.
             if !cluster.wait_applied_everywhere(version).await {

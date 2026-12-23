@@ -34,7 +34,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_edgewit/logs/_changes?since=4
 The feed is an Edgewit-only endpoint. OpenSearch has no REST API for it: its cross-cluster replication reads the same
 `_seq_no` history over its internal transport. Design notes are in
 [ADR 0074](https://github.com/viljami/edgewit/blob/main/docs/adr/0074-change-feed.md) and
-[ADR 0164](https://github.com/viljami/edgewit/blob/main/docs/adr/0164-a-feed-that-waits.md).
+[ADR 0171](https://github.com/viljami/edgewit/blob/main/docs/adr/0171-a-feed-that-waits.md).
 
 ## What a read answers
 

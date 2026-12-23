@@ -24,6 +24,17 @@ pub fn run_with(
     source: &Value,
     stored: &[(&str, Value)],
 ) -> Result<Option<Value>, String> {
+    let mut parts = run_split(processors, source, stored)?;
+    assert!(parts.len() < 2, "{parts:?}");
+    Ok(parts.pop())
+}
+
+/// As [`run_with`], for a document that may be split: each of the documents it became.
+pub fn run_split(
+    processors: &Value,
+    source: &Value,
+    stored: &[(&str, Value)],
+) -> Result<Vec<Value>, String> {
     let processors = parse_list(processors, "processors", &Databases::default())
         .map_err(|error| error.reason)?;
     let pipelines: Vec<(String, Arc<Pipeline>)> = stored
@@ -41,15 +52,15 @@ pub fn run_with(
             .find(|(stored, _)| stored == id)
             .map(|(_, pipeline)| Arc::clone(pipeline))
     };
-    let mut env = Env {
-        pipelines: &lookup,
-        running: Vec::new(),
-        trace: None,
-    };
+    let mut env = Env::new(&lookup);
     let mut doc = document(source);
-    match run_all(&processors, &mut doc, &mut env) {
-        Ok(Flow::Continue) => Ok(Some(Value::Object(doc.into_ctx()))),
-        Ok(Flow::Drop) => Ok(None),
+    match run_all(&processors, &[], &mut doc, &mut env) {
+        Ok(Flow::Continue) => Ok(vec![Value::Object(doc.into_ctx())]),
+        Ok(Flow::Drop) => Ok(Vec::new()),
+        Ok(Flow::Split(parts)) => {
+            let parts = parts.into_iter().map(Document::into_ctx);
+            Ok(parts.map(Value::Object).collect())
+        }
         Err(failure) => Err(failure.error.reason),
     }
 }
@@ -121,13 +132,12 @@ fn the_trace_shows_each_processor_and_a_pipeline_processor_first() {
     );
     let lookup = |id: &str| (id == "inner").then(|| Arc::clone(&inner));
     let mut env = Env {
-        pipelines: &lookup,
-        running: Vec::new(),
         trace: Some(Vec::new()),
+        ..Env::new(&lookup)
     };
     let mut doc = document(&json!({}));
     assert_eq!(
-        run_all(&processors, &mut doc, &mut env).ok(),
+        run_all(&processors, &[], &mut doc, &mut env).ok(),
         Some(Flow::Continue)
     );
     let trace = env.trace.unwrap();

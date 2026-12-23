@@ -76,12 +76,17 @@ impl Step for ForEach {
         let mut outcome = Ok(Flow::Continue);
         for item in items {
             doc.ingest_mut().insert("_value".into(), item);
-            match run_all(&self.processor, doc, env) {
+            match run_all(&self.processor, &[], doc, env) {
                 Ok(Flow::Continue) => {
                     changed.push(doc.ingest_mut().remove("_value").unwrap_or(Value::Null));
                 }
                 Ok(Flow::Drop) => {
                     outcome = Ok(Flow::Drop);
+                    break;
+                }
+                Ok(Flow::Split(_)) => {
+                    let refused = "a document cannot be split in a [foreach] processor";
+                    outcome = Err(IndexError::illegal_argument(refused));
                     break;
                 }
                 Err(failure) => {

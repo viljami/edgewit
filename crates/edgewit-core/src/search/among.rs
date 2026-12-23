@@ -1,4 +1,4 @@
-//! Which of some documents a query matches: what a change feed asks of a document-level security query (ADR 0164).
+//! Which of some documents a query matches: what a change feed asks of a document-level security query (ADR 0171).
 
 use std::collections::{BTreeMap, HashSet};
 

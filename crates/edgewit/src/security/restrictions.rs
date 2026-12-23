@@ -3,7 +3,7 @@
 //! answered in full.
 //!
 //! Searches (`_search`, `_msearch`, `_count`, `_cat/count`, scrolls), `GET /{index}/_doc/{id}`, `_mget` and
-//! `_field_caps` and the change feed (ADR 0164) apply them. Updates are refused as OpenSearch refuses them. Every other request that reads documents
+//! `_field_caps` and the change feed (ADR 0171) apply them. Updates are refused as OpenSearch refuses them. Every other request that reads documents
 //! of a restricted index is refused with a 403 `security_exception`: `_reindex`, `_delete_by_query`,
 //! `_update_by_query`, `_clone`, `_split`, `_shrink` and point in time searches. In a cluster every node applies them to its own shards, from the
 //! user's identity the coordinating node sends ([`super::identity`]).
