@@ -81,6 +81,26 @@ impl Node {
         }
     }
 
+    /// The value as JSON without spaces, its fields in their order.
+    #[must_use]
+    pub fn to_text(&self) -> String {
+        match &self.kind {
+            Kind::Array(items) => {
+                let items: Vec<String> = items.iter().map(Self::to_text).collect();
+                format!("[{}]", items.join(","))
+            }
+            Kind::Object(fields) => {
+                let field = |field: &Field| {
+                    let name = Value::from(field.name.as_str());
+                    format!("{name}:{}", field.value.to_text())
+                };
+                let fields: Vec<String> = fields.iter().map(field).collect();
+                format!("{{{}}}", fields.join(","))
+            }
+            _ => self.to_value().to_string(),
+        }
+    }
+
     /// The fields of an object, `None` for any other value.
     #[must_use]
     pub fn fields(&self) -> Option<&[Field]> {
