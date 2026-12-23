@@ -72,6 +72,8 @@ pub enum State {
     Points(Box<Points>),
     /// No aggregation: what the shard suggests, which travels beside their states ([`crate::search::partial`]).
     Suggested(Vec<Vec<suggest::Entry>>),
+    /// The same of its `completion` suggestions, when there are any.
+    Completed(Vec<Vec<suggest::Completed>>),
 }
 
 /// A bucket: its document count and the states of the aggregations nested in it.
@@ -333,7 +335,7 @@ fn collect_one(
                 );
             }
         }
-        State::Empty | State::Suggested(_) => {}
+        State::Empty | State::Suggested(_) | State::Completed(_) => {}
         State::Weighted(weighted) => {
             if let (Some(weights), Some(plan)) = (reader.subs.first_mut(), plan.subs.first()) {
                 weights.read_values(plan, doc);

@@ -126,10 +126,14 @@ fn timed(
         super::pinned::holding(targets, || {
             let mut partials = phase()?;
             if let Some(suggest) = &request.suggest {
-                for (partial, target) in partials.iter_mut().zip(targets) {
-                    let entries = suggest::on_shard(suggest, target)?;
+                for (target, partial) in partials.iter_mut().enumerate().take(targets.len()) {
+                    let (entries, completed) =
+                        suggest::on_shard(suggest, (targets, target), request)?;
                     let states = partial.aggs.get_or_insert_default();
                     states.push(State::Suggested(entries));
+                    if !completed.is_empty() {
+                        states.push(State::Completed(completed));
+                    }
                 }
             }
             Ok::<_, IndexError>(partials)
@@ -149,15 +153,18 @@ fn suggested(
     let states = partials
         .iter_mut()
         .filter_map(|partial| partial.aggs.as_mut());
-    let entries = states
-        .filter_map(
-            |states| match states.pop_if(|state| matches!(state, State::Suggested(_))) {
-                Some(State::Suggested(entries)) => Some(entries),
-                _ => None,
-            },
-        )
-        .collect();
-    suggest::reduce(suggest, entries)
+    let shards = states.filter_map(|states| {
+        let completed = match states.pop_if(|state| matches!(state, State::Completed(_))) {
+            Some(State::Completed(completed)) => completed,
+            _ => Vec::new(),
+        };
+        match states.pop_if(|state| matches!(state, State::Suggested(_))) {
+            Some(State::Suggested(entries)) => Some((entries, completed)),
+            _ => None,
+        }
+    });
+    let shards = shards.collect();
+    suggest::reduce(suggest, shards)
 }
 
 /// [`placed_phase`], each shard read through one searcher.

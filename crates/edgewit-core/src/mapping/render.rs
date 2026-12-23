@@ -1,0 +1,36 @@
+//! The fields of a mapping as `GET` shows them.
+
+use serde_json::{Map, Value, json};
+
+use super::{FieldType, Options, Properties};
+
+/// `properties` as `GET` shows them, each field with its parameters from `options`; `prefix` is their parent's path
+/// and a dot, or empty at the root.
+pub(super) fn render_properties(properties: &Properties, prefix: &str, options: &Options) -> Value {
+    let fields: Map<String, Value> = properties
+        .iter()
+        .map(|(name, field)| {
+            let path = format!("{prefix}{name}");
+            let given = options.get(&path);
+            let mut shown = match field {
+                FieldType::Object(inner) if inner.is_empty() => json!({ "type": "object" }),
+                FieldType::Object(inner) => {
+                    json!({ "properties": render_properties(inner, &format!("{path}."), options) })
+                }
+                FieldType::Date(Some(format)) => json!({ "type": "date", "format": format }),
+                FieldType::Text(text) => text.render(&|fields: &Properties| {
+                    render_properties(fields, &format!("{path}."), options)
+                }),
+                FieldType::Completion(field) => field.render(),
+                leaf => json!({ "type": leaf.name() }),
+            };
+            if let (Some(given), Value::Object(shown)) = (given, &mut shown) {
+                for (param, value) in given {
+                    shown.insert(param.clone(), value.clone());
+                }
+            }
+            (name.clone(), shown)
+        })
+        .collect();
+    fields.into()
+}

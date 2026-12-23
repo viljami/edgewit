@@ -57,8 +57,10 @@ impl Typed {
                     .unwrap_or_else(|| fields::date_format(date))
                     .to_owned(),
             ),
-            // `plan` refuses text fields before this.
-            Some(FieldType::Object(_) | FieldType::Text(_)) | None => Self::Unmapped,
+            // `plan` refuses text and completion fields before this.
+            Some(FieldType::Object(_) | FieldType::Text(_) | FieldType::Completion(_)) | None => {
+                Self::Unmapped
+            }
         }
     }
 

@@ -8,8 +8,10 @@ use serde_json::{Map, Value, json};
 
 use crate::{analysis::registry::Analyzers, error::IndexError};
 
+pub use completion::CompletionField;
 pub use malformed::Skips;
 pub use options::Options;
+use render::render_properties;
 pub(super) use root::parse_dynamic;
 pub use root::{Detection, Dynamic};
 pub use templates::DynamicTemplate;
@@ -20,7 +22,6 @@ pub use text::{Seeks, TextField};
 const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
     "alias",
     "binary",
-    "completion",
     "constant_keyword",
     "date_nanos",
     "date_range",
@@ -216,6 +217,8 @@ pub enum FieldType {
     GeoPoint,
     Text(TextField),
     Object(Properties),
+    /// Texts to complete ([`crate::completion`]).
+    Completion(CompletionField),
 }
 
 impl FieldType {
@@ -234,6 +237,7 @@ impl FieldType {
             "date" => Self::Date(None),
             "ip" => Self::Ip,
             "geo_point" => Self::GeoPoint,
+            "completion" => Self::Completion(CompletionField::default()),
             "text" => Self::Text(TextField::default()),
             "object" => Self::Object(Properties::new()),
             _ => return None,
@@ -255,6 +259,7 @@ impl FieldType {
             Self::Date(_) => "date",
             Self::Ip => "ip",
             Self::GeoPoint => "geo_point",
+            Self::Completion(_) => "completion",
             Self::Text(_) => "text",
             Self::Object(_) => "object",
         }
@@ -419,6 +424,7 @@ fn parse_field(
                 text.set(param, value, path, options)?
                     || options::leaf_param(options, path, param, value)?
             }
+            (_, FieldType::Completion(field)) => field.set(param, value, path)?,
             (_, FieldType::Keyword) => {
                 normalizer::set(options, path, name, param, value)?
                     || options::leaf_param(options, path, param, value)?
@@ -452,37 +458,8 @@ fn unsupported_type(kind: &str, field: &str) -> IndexError {
     IndexError::mapper_parsing(reason)
 }
 
-/// `properties` as `GET` shows them, each field with its parameters from `options`; `prefix` is their parent's path
-/// and a dot, or empty at the root.
-fn render_properties(properties: &Properties, prefix: &str, options: &Options) -> Value {
-    let fields: Map<String, Value> = properties
-        .iter()
-        .map(|(name, field)| {
-            let path = format!("{prefix}{name}");
-            let given = options.get(&path);
-            let mut shown = match field {
-                FieldType::Object(inner) if inner.is_empty() => json!({ "type": "object" }),
-                FieldType::Object(inner) => {
-                    json!({ "properties": render_properties(inner, &format!("{path}."), options) })
-                }
-                FieldType::Date(Some(format)) => json!({ "type": "date", "format": format }),
-                FieldType::Text(text) => text.render(&|fields: &Properties| {
-                    render_properties(fields, &format!("{path}."), options)
-                }),
-                leaf => json!({ "type": leaf.name() }),
-            };
-            if let (Some(given), Value::Object(shown)) = (given, &mut shown) {
-                for (param, value) in given {
-                    shown.insert(param.clone(), value.clone());
-                }
-            }
-            (name.clone(), shown)
-        })
-        .collect();
-    fields.into()
-}
-
 mod access;
+mod completion;
 mod date;
 mod dynamic;
 mod limits;
@@ -490,6 +467,7 @@ mod malformed;
 mod merge;
 mod normalizer;
 mod options;
+mod render;
 mod root;
 pub mod routing;
 mod templates;

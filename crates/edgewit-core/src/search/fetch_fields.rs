@@ -15,6 +15,7 @@ use crate::{
     fields::{self, Indexed},
     json_tree::{Field, Kind},
     mapping::{FieldType, Mappings},
+    sql::rows::value_at,
 };
 
 /// One requested field or pattern, and the format its dates show in.
@@ -109,6 +110,13 @@ pub fn render(
             if !docvalues && skipped.contains(&path) {
                 continue;
             }
+            if let FieldType::Completion(_) = field {
+                let shown = as_given(mappings, source, &path);
+                if !shown.is_empty() {
+                    out.insert(path, Value::Array(shown));
+                }
+                continue;
+            }
             let Some(found) = values.get(&path) else {
                 continue;
             };
@@ -134,6 +142,21 @@ pub fn render(
         }
     }
     Ok(out)
+}
+
+/// The values of the `completion` field at `path` as the document has them, those of the field that it is a multi-field of
+/// included.
+fn as_given(mappings: &Mappings, source: &str, path: &str) -> Vec<Value> {
+    let whole = path.rsplit_once('.').and_then(|(outer, _)| {
+        let of = fields::lookup(mappings, outer)?;
+        matches!(of, FieldType::Text(_)).then_some(outer)
+    });
+    let source = serde_json::from_str(source).unwrap_or(Value::Null);
+    match value_at(&source, whole.unwrap_or(path)) {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::Array(items)) => items.clone(),
+        Some(value) => vec![value.clone()],
+    }
 }
 
 type Chosen<'a> = BTreeMap<String, (&'a FieldType, Option<String>)>;

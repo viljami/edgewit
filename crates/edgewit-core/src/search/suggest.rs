@@ -2,6 +2,7 @@
 //! coordinating node puts them together. ADR 0164.
 //! <https://docs.opensearch.org/3.10/search-plugins/searching-data/did-you-mean/>
 
+mod completion;
 mod distance;
 mod options;
 mod phrase;
@@ -13,10 +14,17 @@ mod words;
 use serde::{Deserialize, Serialize};
 use tantivy::Searcher;
 
+pub use completion::Completed;
 pub use reduce::reduce;
 
-use self::{options::Shape, phrase::Phrase, spelling::Spelling, words::Reading};
-use super::{Target, compile::Context, request::unknown_key};
+use self::{
+    completion::Completion, options::Shape, phrase::Phrase, spelling::Spelling, words::Reading,
+};
+use super::{
+    Target,
+    compile::Context,
+    request::{SearchRequest, unknown_key},
+};
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind, Node},
@@ -46,6 +54,8 @@ enum Suggester {
     Term(Spelling),
     /// For the whole text, the likely ones near it.
     Phrase(Box<Phrase>),
+    /// The texts that start with the text, and their documents.
+    Completion(Box<Completion>),
 }
 
 /// The suggestions for a part of a text.
@@ -138,7 +148,12 @@ fn suggestion(name: &str, params: &[Field]) -> Result<Suggestion, IndexError> {
             *of = Some(options::text(value));
         }
     }
-    let (shape, suggester) = found.ok_or_else(|| IndexError::parse("missing suggestion object"))?;
+    let (shape, mut suggester) =
+        found.ok_or_else(|| IndexError::parse("missing suggestion object"))?;
+    if let Suggester::Completion(completion) = &mut suggester {
+        completion.prefix.clone_from(&prefix);
+        completion.regex = regex.clone().filter(|_| text.is_none());
+    }
     Ok(Suggestion {
         name: name.to_owned(),
         text: text.or(prefix).or(regex),
@@ -159,10 +174,10 @@ fn suggester(field: &Field) -> Result<(Shape, Suggester), IndexError> {
             let (shape, phrase) = phrase::parse(params)?;
             Ok((shape, Suggester::Phrase(Box::new(phrase))))
         }
-        "completion" => Err(IndexError::parsing(
-            "[completion] suggestions are not supported by Edgewit yet",
-            field.pos,
-        )),
+        "completion" => {
+            let (shape, completion) = completion::parse(params)?;
+            Ok((shape, Suggester::Completion(Box::new(completion))))
+        }
         other => Err(IndexError::of(
             ErrorKind::NamedObjectNotFoundException,
             format!(
@@ -173,22 +188,37 @@ fn suggester(field: &Field) -> Result<(Shape, Suggester), IndexError> {
     }
 }
 
-/// What a shard suggests for each of `suggestions`: one entry for each part of its text.
+/// What a shard gives for each suggestion: entries, and the texts of completions unless there are none.
+pub type Suggested = (Vec<Vec<Entry>>, Vec<Vec<Completed>>);
+
+/// What the shard `target` of `targets` suggests for each suggestion of `request`: one entry for each part of its text, and
+/// for a completion the texts it finds.
 ///
 /// # Errors
 ///
 /// OpenSearch's `search_phase_execution_exception` for a field that is not mapped, an analyzer the index does not
 /// have, a suggestion without a text, and what each suggester refuses.
-pub fn on_shard(suggest: &Suggest, target: &Target) -> Result<Vec<Vec<Entry>>, IndexError> {
-    let (meta, shard) = target;
+pub fn on_shard(
+    suggest: &Suggest,
+    (targets, target): (&[Target], usize),
+    request: &SearchRequest,
+) -> Result<Suggested, IndexError> {
+    let (meta, shard) = &targets[target];
     let searcher: Searcher = shard.searcher();
     let ctx = Context::of((meta, shard), &searcher, 0);
-    suggest
+    let entries = suggest
         .suggestions
         .iter()
         .map(|suggestion| suggestion.entries(&ctx))
         .collect::<Result<_, _>>()
-        .map_err(|err| err.on_shard(&meta.name))
+        .map_err(|err| err.on_shard(&meta.name))?;
+    let mut each = suggest.suggestions.iter();
+    let completed = if each.any(|of| matches!(of.suggester, Suggester::Completion(_))) {
+        completion::on_shard(&suggest.suggestions, (targets, target), request)?
+    } else {
+        Vec::new()
+    };
+    Ok((entries, completed))
 }
 
 impl Suggestion {
@@ -209,6 +239,7 @@ impl Suggestion {
                 let ready = phrase.on(ctx, &shape.field, &reading)?;
                 ready.entry(text()?, shard_size).map(|entry| vec![entry])
             }
+            Suggester::Completion(_) => Ok(Vec::new()),
         }
     }
 }

@@ -328,7 +328,10 @@ fn check_field(targets: &[Target], field: &str) -> Result<(), IndexError> {
             }
             Some(kind)
                 if fields::metadata(field).is_some()
-                    || matches!(kind, FieldType::Text(_) | FieldType::Object(_)) =>
+                    || matches!(
+                        kind,
+                        FieldType::Text(_) | FieldType::Object(_) | FieldType::Completion(_)
+                    ) =>
             {
                 return Err(IndexError::illegal_argument(format!(
                     "unknown type for collapse field `{field}`, only keywords and numbers are accepted"

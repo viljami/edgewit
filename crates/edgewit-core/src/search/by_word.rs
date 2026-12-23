@@ -79,6 +79,11 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
             words(mappings.analyzers.analyzer(name)?)
         }
         (FieldType::Text(field), None) => words(field.search_analyzer()),
+        // Which the field's type refuses.
+        (FieldType::Completion(_), _) if query.last_is_prefix => {
+            let start = starting_with(&query.field, text, query.boost);
+            return Some(Query::TermPattern(start));
+        }
         (FieldType::Keyword, None) => match of_keyword {
             Some(analyzer) => words(analyzer),
             None => vec![text],
