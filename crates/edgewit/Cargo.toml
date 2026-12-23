@@ -46,6 +46,8 @@ mimalloc = { version = "0.1.52", default-features = false }
 # The shard phase of a search between nodes (ADR 0022): a compact serde format that, unlike JSON, carries the
 # infinities aggregation states hold.
 postcard = { version = "1.1", default-features = false, features = ["alloc"] }
+# Users and roles in LDAP and Active Directory (ADR 0192): the protocol alone, over the rustls below.
+ldap3 = { version = "0.12.1", default-features = false, features = ["tls-rustls-ring"] }
 # HTTPS (ADR 0021): rustls with ring, both already in the tree; no OpenSSL, no C toolchain for aws-lc.
 rustls = { version = "0.23.49", default-features = false, features = [
     "ring",
@@ -95,6 +97,7 @@ workspace = true
 h2 = "0.4"
 http = "1"
 edgewit-testkit-ports = { path = "../edgewit-testkit-ports" }
+edgewit-testkit-saml = { path = "../edgewit-testkit-saml" }
 edgewit-testkit-snapshot = { path = "../edgewit-testkit-snapshot" }
 axum-test = "21.1.0"
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
@@ -105,10 +108,15 @@ rsa = { version = "0.10", features = ["pkcs1v15"] }
 ring = "0.17.14"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 rstest = "0.26"
+# The directory that tests sign in with (ADR 0192).
+ldap3_proto = "0.9.0"
 serde_json = "1"
 tempfile = "3.27.0"
+tokio-util = { version = "0.7", features = ["codec"] }
 tower = { version = "0.5", features = ["util"] }
 tokio = { version = "1", features = [
+    # Time that passes at once, for what is kept for an hour (ADR 0173).
+    "test-util",
     "io-util",
     "macros",
     "net",

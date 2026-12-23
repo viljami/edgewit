@@ -13,10 +13,14 @@ pub mod audit;
 pub mod audit_api;
 pub mod bodies;
 pub mod dashboards_api;
+pub mod directory;
+pub mod fetch;
 pub mod identity;
 pub mod indices;
 pub(crate) mod on_behalf;
+pub mod provider;
 pub mod restrictions;
+pub mod saml;
 pub mod sign_in;
 pub mod store;
 pub mod tenancy;
@@ -43,6 +47,7 @@ use edgewit_security::{
 };
 use tokio::sync::Semaphore;
 
+use self::sign_in::SignedIn;
 use crate::{config, error::OpenSearchError};
 
 /// The environment variable with the password of the `admin` user created on the first start (spec §6).
@@ -83,6 +88,12 @@ pub struct Layer {
     pub restapi_roles: Vec<String>,
     /// How users sign in: the domains of `config.yml` (ADR 0172).
     pub authc: Authc,
+    /// The keys of the identity providers among them (ADR 0173).
+    providers: provider::Providers,
+    /// The directories among them (ADR 0192).
+    directories: directory::Directories,
+    /// The SAML identity providers among them (ADR 0193).
+    services: saml::Services,
     checks: Semaphore,
     /// Failed logins per client address, those the other nodes of a cluster saw included (ADR 0170).
     pub(crate) lockout: Lockout,
@@ -114,6 +125,9 @@ impl Layer {
             store,
             restapi_roles: settings.restapi_roles_enabled.clone(),
             authc: Authc::default(),
+            providers: provider::Providers::default(),
+            directories: directory::Directories::default(),
+            services: saml::Services::default(),
             checks: Semaphore::new(CONCURRENT_CHECKS),
             lockout: Lockout::default(),
             writes: tokio::sync::Mutex::new(()),
@@ -162,10 +176,16 @@ impl Layer {
     }
 
     /// This layer, signing users in as `authc` says (ADR 0172).
-    #[must_use]
-    pub fn with_authc(mut self, authc: Authc) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// A certificate or a key for the connection to an identity provider or a directory that cannot be read.
+    pub fn with_authc(mut self, authc: Authc) -> Result<Self, String> {
+        self.providers = provider::Providers::new(&authc)?;
+        self.services = saml::Services::new(&authc)?;
+        self.directories = directory::Directories::new(&authc)?;
         self.authc = authc;
-        self
+        Ok(self)
     }
 
     /// This layer, signing in API keys from `tokens` (ADR 0089).
@@ -257,12 +277,13 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
     if client.is_some_and(|client| layer.lockout.is_blocked(client, Instant::now())) {
         return sign_in::refuse_unchecked(&layer.authc);
     }
-    let credentials = sign_in::Credentials::take(&layer.authc, &mut request);
+    let credentials = sign_in::Credentials::take(&layer.authc, &mut request).await;
     let mut scope = layer
         .auditor
         .scope(&request, client.map(|client| client.to_string()));
     let subject = match layer.authenticate(&credentials, client).await {
-        Ok(subject) => subject,
+        Ok(SignedIn::Subject(subject)) => subject,
+        Ok(SignedIn::Token(token)) => return api::token(&token),
         Err(refusal) => {
             return sign_in::failed(&layer, scope, peer, request, (credentials, refusal)).await;
         }

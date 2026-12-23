@@ -23,6 +23,9 @@ md-5 = "0.10.6"
 regex = "1.13.2"
 # SHA-256 keys for the authentication cache. Already in the tree through rustls.
 ring = "0.17.14"
+# Reads the messages of SAML identity providers: a tree that borrows its text, with the place of each name in it, which
+# canonical XML needs. No DTD, so no entities that grow (ADR 0193).
+roxmltree = "0.21.3"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 # The security plugin's YAML files (`internal_users.yml`, `roles.yml`, …): a pure-Rust YAML reader.
@@ -35,5 +38,8 @@ subtle = { version = "2.6", default-features = false }
 zxcvbn = { version = "3.1.2", default-features = false }
 
 [dev-dependencies]
+edgewit-testkit-saml = { path = "../edgewit-testkit-saml" }
+# An RSA key that signs requests, made when the tests run (ADR 0193).
+rsa = { version = "0.10", features = ["pkcs1v15"] }
 rstest = "0.26"
 tempfile = "3.27.0"

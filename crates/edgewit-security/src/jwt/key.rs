@@ -7,10 +7,10 @@ use base64::{
     Engine as _,
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
 };
-use ring::{hmac, signature};
-use serde_json::Value;
+use ring::{digest, hmac, signature};
+use serde_json::{Map, Value};
 
-use crate::der::{BIT_STRING, OBJECT_ID, Reader, SEQUENCE};
+use crate::der::{BIT_STRING, CONTEXT_0, INTEGER, OBJECT_ID, Reader, SEQUENCE};
 
 /// The object ids of the keys, in DER: rsaEncryption, prime256v1 and secp384r1.
 const RSA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01];
@@ -85,6 +85,51 @@ impl Key {
             id: None,
             algorithm: None,
         })
+    }
+
+    /// The public key of the X.509 certificate `der`; `None` for one that signs nothing this module checks. The certificate
+    /// itself is not checked: who names it here trusts it.
+    #[must_use]
+    pub fn from_certificate(der: &[u8]) -> Option<Self> {
+        // RFC 5280 §4.1: the version, which only version 1 leaves out, then the serial number, the signature algorithm,
+        // the issuer, the validity and the subject come before the key.
+        let mut certificate = Reader(Reader(der).value(SEQUENCE)?);
+        let mut content = Reader(certificate.value(SEQUENCE)?);
+        let _version = content.value(CONTEXT_0);
+        content.value(INTEGER)?;
+        for _ in 0..4 {
+            content.value(SEQUENCE)?;
+        }
+        Some(Self {
+            material: public_key(content.0)?,
+            id: None,
+            algorithm: None,
+        })
+    }
+
+    /// The secret that the text `secret` stands for, long enough for HS512.
+    #[must_use]
+    pub fn from_secret(secret: &str) -> Self {
+        let sum = digest::digest(&digest::SHA512, secret.as_bytes());
+        Self {
+            material: Material::Secret(sum.as_ref().to_vec()),
+            id: None,
+            algorithm: None,
+        }
+    }
+
+    /// The JSON Web Token with these `claims`, signed with this secret; `None` for a public key, which signs nothing.
+    #[must_use]
+    pub fn token(&self, claims: &Map<String, Value>) -> Option<String> {
+        let Material::Secret(secret) = &self.material else {
+            return None;
+        };
+        let header = URL_SAFE_NO_PAD.encode(r#"{"alg":"HS512"}"#);
+        let claims = URL_SAFE_NO_PAD.encode(serde_json::to_vec(claims).ok()?);
+        let signed = format!("{header}.{claims}");
+        let key = hmac::Key::new(hmac::HMAC_SHA512, secret);
+        let signature = URL_SAFE_NO_PAD.encode(hmac::sign(&key, signed.as_bytes()));
+        Some(format!("{signed}.{signature}"))
     }
 
     /// The key of the JSON Web Key `jwk`; `None` for one that signs nothing this module checks.

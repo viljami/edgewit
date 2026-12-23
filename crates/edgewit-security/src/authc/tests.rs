@@ -5,7 +5,7 @@ use super::*;
 const META: &str = "_meta: {type: config, config_version: 2}\n";
 
 fn parsed(text: &str) -> Result<Authc, String> {
-    parse(&format!("{META}{text}"), &|name| {
+    parse(&format!("{META}{text}"), Path::new("/config"), &|name| {
         (name == "KEY").then(|| "Y2hhbmdlbWUtY2hhbmdlbWUtY2hhbmdlbWUtY2hhbmdlbWU=".to_owned())
     })
     .map_err(|err| err.0)
@@ -41,7 +41,7 @@ config:
 #[test]
 fn the_file_opensearch_ships_means_internal_users() {
     let authc = parsed(SHIPPED).expect("the shipped file");
-    assert_eq!(authc.unread, ["authz"]);
+    assert!(authc.unread.is_empty() && authc.roles.is_empty());
     let [domain] = authc.domains.as_slice() else {
         panic!("{:?}", authc.domains);
     };
@@ -90,7 +90,7 @@ config:
 )]
 #[case::no_key(
     "{authc: {j: {http_authenticator: {type: jwt}, authentication_backend: {type: noop}}}}",
-    "authc.j: signing_key is missing"
+    "authc.j: signing_key or jwks_uri is missing"
 )]
 #[case::unset(
     "{authc: {j: {http_authenticator: {type: jwt, config: {signing_key: '${env.NONE}'}}, authentication_backend: {type: noop}}}}",
@@ -104,7 +104,7 @@ fn what_edgewit_does_not_have_is_refused(#[case] dynamic: &str, #[case] why: &st
 
 #[test]
 fn a_file_needs_its_header_and_a_missing_file_means_internal_users() {
-    let refusal = parse("config: {}", &|_| None).expect_err("refused");
+    let refusal = parse("config: {}", Path::new(""), &|_| None).expect_err("refused");
     assert!(refusal.0.contains("config.yml has no _meta"), "{refusal}");
 
     let dir = tempfile::tempdir().expect("a directory");
@@ -112,10 +112,59 @@ fn a_file_needs_its_header_and_a_missing_file_means_internal_users() {
     assert!(matches!(authc.domains[0].method, Method::Internal));
     fs::write(dir.path().join(FILE), format!("{META}{SHIPPED}")).expect("a file");
     let authc = read(dir.path(), &|_| None).expect("the file");
-    assert_eq!(authc.unread, ["authz"]);
+    assert!(authc.unread.is_empty() && authc.roles.is_empty());
 
     fs::remove_file(dir.path().join(FILE)).expect("no file");
     fs::create_dir(dir.path().join(FILE)).expect("a directory in its place");
     let refusal = read(dir.path(), &|_| None).expect_err("refused");
     assert!(refusal.0.starts_with("cannot read "), "{refusal}");
+}
+
+#[test]
+fn directories_sign_users_in_and_give_roles() {
+    let authc = parsed(
+        "
+config:
+  dynamic:
+    authc:
+      a: {http_authenticator: {type: basic}, authentication_backend: {type: ldap, config: {hosts: ['ldap:389'], password: '${env.KEY}'}}}
+    authz:
+      off: {http_enabled: false, authorization_backend: {type: other}}
+      none: {authorization_backend: {type: noop}, http_enabled: true, transport_enabled: true, description: none}
+      own: {authorization_backend: {type: intern}}
+      groups: {authorization_backend: {type: ldap, config: {hosts: 'ldap:389'}}}
+",
+    )
+    .expect("a directory");
+    let Method::Ldap(ldap) = &authc.domains[0].method else {
+        panic!("{:?}", authc.domains);
+    };
+    assert_eq!(ldap.server.urls, ["ldap://ldap:389"]);
+    let [(name, roles)] = authc.roles.as_slice() else {
+        panic!("{:?}", authc.roles);
+    };
+    assert_eq!(name, "groups");
+    assert_eq!(roles.server.urls, ["ldap://ldap:389"]);
+}
+
+#[rstest]
+#[case::backend(
+    "{type: other}",
+    "authz.r: the authorization_backend [other] is not supported"
+)]
+#[case::setting(
+    "{type: ldap, config: {rolbase: x}}",
+    "authz.r: unknown setting rolbase"
+)]
+#[case::field(
+    "{type: noop}, skipped_users: [ann]",
+    "authz.r: unknown field `skipped_users`"
+)]
+fn roles_from_elsewhere_are_refused(#[case] backend: &str, #[case] why: &str) {
+    let text = format!(
+        "config: {{dynamic: {{authc: {{b: {{http_authenticator: {{type: basic}}}}}}, authz: {{r: \
+         {{authorization_backend: {backend}}}}}}}}}"
+    );
+    let refusal = parsed(&text).expect_err("refused");
+    assert!(refusal.contains(why), "{refusal}");
 }

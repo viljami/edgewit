@@ -129,17 +129,33 @@ impl Security {
         host: Option<IpAddr>,
     ) -> Option<Arc<Subject>> {
         let config = self.config();
+        let user = Self::verify(&config, name, password)?;
+        Some(self.admit(&config, (name, password), user, host))
+    }
+
+    /// The internal user `name` of `config`, if `password` is right. As slow as [`Self::authenticate`].
+    #[must_use]
+    pub fn verify(config: &SecurityConfig, name: &str, password: &str) -> Option<User> {
         let Some(internal) = config.internal_users.get(name) else {
             password::verify_decoy(password);
             return None;
         };
-        if !password::verify(password, &internal.hash) {
-            return None;
-        }
-        let user = User::internal(name, internal);
-        let subject = Arc::new(self.subject(&config, user, host));
-        self.remember(&config, self.key(name, password, host), &subject);
-        Some(subject)
+        password::verify(password, &internal.hash).then(|| User::internal(name, internal))
+    }
+
+    /// The subject of `user`, whom the name and password `credentials` signed in, remembered for [`Self::cached`].
+    /// `config` is the configuration from before the password was checked.
+    #[must_use]
+    pub fn admit(
+        &self,
+        config: &Arc<SecurityConfig>,
+        (name, password): (&str, &str),
+        user: User,
+        host: Option<IpAddr>,
+    ) -> Arc<Subject> {
+        let subject = Arc::new(self.subject(config, user, host));
+        self.remember(config, self.key(name, password, host), &subject);
+        subject
     }
 
     /// Caches `subject` under `key`, unless `config`, which its password was checked against, was replaced meanwhile:
