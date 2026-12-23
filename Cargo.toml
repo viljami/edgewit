@@ -7,7 +7,7 @@ members = ["crates/*"]
 exclude = ["crates/edgewit-sidecar"]
 
 [workspace.package]
-version = "7.9.1"
+version = "7.10.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/viljami/edgewit"
