@@ -336,7 +336,7 @@ fn security_layer(
         .map_err(|err| format!("security: {err}"))?;
     Ok(Arc::new(
         edgewit::security::Layer::new(security, Arc::clone(engine), store, &config.security)
-            .with_authc(authc)
+            .with_authc(authc)?
             .with_plugins(plugins)
             .with_tokens(
                 edgewit::security::tokens::Tokens::load(

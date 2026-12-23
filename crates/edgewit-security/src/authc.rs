@@ -6,13 +6,18 @@
 
 mod env;
 mod jwt;
+mod source;
 
 use std::{fs, io, path::Path};
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-pub use self::{env::Variables, jwt::Jwt};
+pub use self::{
+    env::Variables,
+    jwt::Jwt,
+    source::{Address, KeySource, Tls},
+};
 use crate::files::{self, LoadError};
 
 pub const FILE: &str = "config.yml";
@@ -30,7 +35,7 @@ pub struct Domain {
 pub enum Method {
     /// HTTP Basic with the name and password of an internal user.
     Internal,
-    Jwt(Jwt),
+    Jwt(Box<Jwt>),
 }
 
 /// The domains to try, in order.
@@ -132,18 +137,18 @@ fn on() -> bool {
 pub fn read(dir: &Path, variables: Variables<'_>) -> Result<Authc, LoadError> {
     let path = dir.join(FILE);
     match fs::read_to_string(&path) {
-        Ok(text) => parse(&text, variables),
+        Ok(text) => parse(&text, dir, variables),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Authc::default()),
         Err(err) => Err(LoadError(format!("cannot read {}: {err}", path.display()))),
     }
 }
 
-/// The domains of the file `text`.
+/// The domains of the file `text`, whose relative paths start in `dir`.
 ///
 /// # Errors
 ///
 /// See [`read`].
-pub fn parse(text: &str, variables: Variables<'_>) -> Result<Authc, LoadError> {
+pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, LoadError> {
     let refused = |why: String| LoadError(format!("{FILE}: {why}"));
     let mut value: Value =
         serde_saphyr::from_str(text).map_err(|err| refused(format!("not valid YAML: {err}")))?;
@@ -175,7 +180,10 @@ pub fn parse(text: &str, variables: Variables<'_>) -> Result<Authc, LoadError> {
         let file: DomainFile =
             serde_json::from_value(value).map_err(|err| refused(err.to_string()))?;
         if file.http_enabled {
-            domains.push((file.order, domain(name.clone(), file).map_err(refused)?));
+            domains.push((
+                file.order,
+                domain(name.clone(), file, dir).map_err(refused)?,
+            ));
         }
     }
     if domains.is_empty() {
@@ -190,7 +198,7 @@ pub fn parse(text: &str, variables: Variables<'_>) -> Result<Authc, LoadError> {
     })
 }
 
-fn domain(name: String, file: DomainFile) -> Result<Domain, String> {
+fn domain(name: String, file: DomainFile, dir: &Path) -> Result<Domain, String> {
     let Part {
         kind,
         challenge,
@@ -199,7 +207,11 @@ fn domain(name: String, file: DomainFile) -> Result<Domain, String> {
     let backend = file.authentication_backend.kind;
     let method = match (kind.as_str(), backend.as_str()) {
         ("basic", "intern" | "internal") => Method::Internal,
-        ("jwt", "noop") => Method::Jwt(Jwt::new(config.unwrap_or_default())?),
+        ("jwt" | "openid", "noop") => Method::Jwt(Box::new(Jwt::new(
+            kind == "openid",
+            config.unwrap_or_default(),
+            dir,
+        )?)),
         _ => {
             return Err(format!(
                 "the http_authenticator [{kind}] with the authentication_backend [{backend}] is not supported: set \

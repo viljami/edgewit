@@ -15,8 +15,10 @@ use axum::{
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use edgewit_security::{
     Subject, apitoken,
-    authc::{Authc, Method},
+    authc::{Authc, Jwt, Method},
+    jwt::{self, Token},
     lockout::Lockout,
+    user::User,
 };
 
 use super::{Layer, audit};
@@ -126,7 +128,10 @@ impl Layer {
                         |name| credentials.header(name),
                         credentials.query.as_deref(),
                     );
-                    let user = token.map(|token| jwt.user(token, now()));
+                    let user = match token {
+                        Some(token) => Some(self.token_user(&domain.name, jwt, token).await),
+                        None => None,
+                    };
                     if let Some(Err(why)) = &user {
                         tracing::debug!("{}: the token is refused: {why}", domain.name);
                     }
@@ -152,6 +157,13 @@ impl Layer {
             is_token,
             ..refusal(&self.authc)
         })
+    }
+
+    /// The user that `token` signs in through the domain `domain`.
+    async fn token_user(&self, domain: &str, jwt: &Jwt, token: &str) -> Result<User, jwt::Refusal> {
+        let token = Token::read(token)?;
+        let keys = self.providers.keys(domain, &token).await;
+        jwt.user(&token, &keys, now())
     }
 
     /// The internal user `name`, if `password` is right.

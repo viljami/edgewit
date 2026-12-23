@@ -16,6 +16,7 @@ pub mod dashboards_api;
 pub mod identity;
 pub mod indices;
 pub(crate) mod on_behalf;
+pub mod provider;
 pub mod restrictions;
 pub mod sign_in;
 pub mod store;
@@ -83,6 +84,8 @@ pub struct Layer {
     pub restapi_roles: Vec<String>,
     /// How users sign in: the domains of `config.yml` (ADR 0172).
     pub authc: Authc,
+    /// The keys of the identity providers among them (ADR 0173).
+    providers: provider::Providers,
     checks: Semaphore,
     /// Failed logins per client address, those the other nodes of a cluster saw included (ADR 0170).
     pub(crate) lockout: Lockout,
@@ -114,6 +117,7 @@ impl Layer {
             store,
             restapi_roles: settings.restapi_roles_enabled.clone(),
             authc: Authc::default(),
+            providers: provider::Providers::default(),
             checks: Semaphore::new(CONCURRENT_CHECKS),
             lockout: Lockout::default(),
             writes: tokio::sync::Mutex::new(()),
@@ -162,10 +166,14 @@ impl Layer {
     }
 
     /// This layer, signing users in as `authc` says (ADR 0172).
-    #[must_use]
-    pub fn with_authc(mut self, authc: Authc) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// A certificate or a key for the connection to an identity provider that cannot be read.
+    pub fn with_authc(mut self, authc: Authc) -> Result<Self, String> {
+        self.providers = provider::Providers::new(&authc)?;
         self.authc = authc;
-        self
+        Ok(self)
     }
 
     /// This layer, signing in API keys from `tokens` (ADR 0089).
