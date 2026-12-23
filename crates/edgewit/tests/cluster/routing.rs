@@ -136,3 +136,53 @@ async fn routed_documents_reach_their_routings_shard_from_any_node() {
         "{count}"
     );
 }
+
+/// A query's writes stay on the shards of their `routing` whichever nodes hold them, and each document keeps its own.
+#[tokio::test(flavor = "multi_thread")]
+async fn by_query_requests_follow_their_routing() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(REPLICATED).await;
+    let call = async |method: Method, path: &str, body: &str| {
+        cluster.call(at, method, path, Some(body)).await
+    };
+    let (status, bulk) = call(
+        Method::POST,
+        "/_bulk?routing=user-1&refresh=true",
+        &routed_documents(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{bulk}");
+    let routed = "routing=user-1&refresh=true";
+    let query = r#"{"query":{"term":{"tag":"routed"}}}"#;
+
+    let path = format!("/logs/_update_by_query?{routed}");
+    let (status, updated) = call(Method::POST, &path, query).await;
+    assert_eq!(
+        (status, &updated["updated"]),
+        (StatusCode::OK, &json!(6)),
+        "{updated}"
+    );
+    for preference in ["_primary", "_replica"] {
+        let path = format!("/logs/_search?preference={preference}&q=tag:routed");
+        let found = cluster.get(at, &path).await;
+        assert_eq!(routings(&found), vec![json!("user-1"); 6], "{found}");
+    }
+
+    let all = r#"{"query":{"match_all":{}}}"#;
+    let path = "/logs/_count?routing=user-1";
+    let on_shard = cluster.get(at, path).await["count"].clone();
+    let whole = cluster.get(at, "/logs/_count").await["count"].clone();
+    assert_ne!(on_shard, whole, "the routing leaves shards out");
+    let path = format!("/logs/_delete_by_query?{routed}");
+    let (status, deleted) = call(Method::POST, &path, all).await;
+    assert_eq!(status, StatusCode::OK, "{deleted}");
+    assert_eq!(deleted["deleted"], on_shard, "{deleted}");
+    let left = cluster.get(at, "/logs/_count").await["count"].clone();
+    assert_eq!(
+        left.as_u64(),
+        whole
+            .as_u64()
+            .zip(on_shard.as_u64())
+            .map(|(whole, gone)| whole - gone)
+    );
+}

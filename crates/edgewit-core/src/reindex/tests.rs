@@ -46,6 +46,7 @@ fn request(create: bool, max_docs: Option<u64>) -> Request {
         dest: "dst".into(),
         create,
         pipeline: None,
+        routing: Routing::default(),
     }
 }
 

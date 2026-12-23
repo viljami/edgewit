@@ -2,7 +2,10 @@
 
 use std::net::IpAddr;
 
-use edgewit_core::error::{ErrorKind, IndexError};
+use edgewit_core::{
+    error::{ErrorKind, IndexError},
+    reindex::Routing,
+};
 use rstest::rstest;
 use serde_json::{Map, Value, json};
 
@@ -29,6 +32,7 @@ fn request(remote: &Value, search: Value) -> Request {
         dest: "c".to_owned(),
         create: false,
         pipeline: None,
+        routing: Routing::default(),
     }
 }
 
