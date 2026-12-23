@@ -145,7 +145,7 @@ impl Ingest {
         };
         if routed && (index != write.index || id.as_deref() != write.id) {
             return Err(IndexError::illegal_argument(
-                "an ingest pipeline that changes [_index] or [_id] needs every node of the cluster to run Edgewit 7.14 or later",
+                "an ingest pipeline that changes [_index] or [_id] needs every node of the cluster to run Edgewit 7.13 or later",
             ));
         }
         if index != write.index
