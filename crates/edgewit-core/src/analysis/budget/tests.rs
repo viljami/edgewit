@@ -3,10 +3,12 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use crate::analysis::{TooLong, definitions::Definitions, registry::Analyzers};
+use crate::analysis::{
+    Analyzer, TooLong, definitions::Definitions, differences::Differences, registry::Analyzers,
+};
 
-/// Why an analyzer of `parts`, with a `keyword` tokenizer unless they have another, cannot index `text`.
-fn too_long(parts: &Value, text: &str) -> Option<TooLong> {
+/// An analyzer of `parts`, with a `keyword` tokenizer unless they have another.
+fn analyzer(parts: &Value) -> Analyzer {
     let mut definitions = Definitions::default();
     definitions.set("analyzer.a.tokenizer", &json!("keyword"));
     for (group, component) in parts.as_object().unwrap() {
@@ -20,8 +22,35 @@ fn too_long(parts: &Value, text: &str) -> Option<TooLong> {
             definitions.set(&format!("{group}.it.{key}"), value);
         }
     }
-    let analyzers = Analyzers::build(&definitions, None).unwrap();
-    analyzers.analyzer("a").unwrap().too_long(text)
+    let analyzers = Analyzers::build(&definitions, Differences::ANY).unwrap();
+    analyzers.analyzer("a").unwrap()
+}
+
+/// Why an analyzer of `parts` cannot index `text`.
+fn too_long(parts: &Value, text: &str) -> Option<TooLong> {
+    analyzer(parts).too_long(text)
+}
+
+/// Whether a text of `bytes` has to be analyzed to know that it fits.
+#[rstest]
+#[case::short_words(json!({"tokenizer": {"type": "standard"}}), 5_000_000, false)]
+#[case::longest_word_that_fits(json!({}), 32_766 / 4, false)]
+#[case::longer_word(json!({}), 32_766 / 4 + 1, true)]
+#[case::few_starts(json!({"tokenizer": {"type": "edge_ngram", "max_gram": 20}}), 20_000, false)]
+#[case::many_starts(json!({"tokenizer": {"type": "ngram", "min_gram": 1, "max_gram": 20}}), 1_000_000, true)]
+#[case::starts_of_every_path(
+    json!({"tokenizer": {"type": "path_hierarchy"}, "filter": {"type": "edge_ngram"}}), 100_000, true
+)]
+#[case::starts_of_every_rest(
+    json!({"tokenizer": {"type": "pattern", "pattern": "(?=(.*)).", "group": 1}, "filter": {"type": "edge_ngram"}}),
+    100_000,
+    true
+)]
+#[case::starts_of_words(
+    json!({"tokenizer": {"type": "pattern", "pattern": " "}, "filter": {"type": "edge_ngram"}}), 100_000, false
+)]
+fn texts_that_may_not_fit(#[case] parts: Value, #[case] bytes: usize, #[case] expected: bool) {
+    assert_eq!(analyzer(&parts).0.chain.may_be_too_long(bytes), expected);
 }
 
 /// Each would take gigabytes.

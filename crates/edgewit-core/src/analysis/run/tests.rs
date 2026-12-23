@@ -155,8 +155,8 @@ fn explain_of_a_named_analyzer_shows_only_the_attributes_asked_for() {
     "analyzer [thai] is not supported by Edgewit: see the compatibility page")]
 #[case(json!({"tokenizer": "thai", "text": "a"}), false,
     "tokenizer [thai] is not supported by Edgewit: see the compatibility page")]
-#[case(json!({"tokenizer": "keyword", "filter": ["synonym_graph"], "text": "a"}), false,
-    "filter [synonym_graph] is not supported by Edgewit: see the compatibility page")]
+#[case(json!({"tokenizer": "keyword", "filter": ["min_hash"], "text": "a"}), false,
+    "filter [min_hash] is not supported by Edgewit: see the compatibility page")]
 #[case(json!({"char_filter": ["nope"], "text": "a"}), false, "failed to find global char_filter under [nope]")]
 fn refused_as_opensearch_refuses_or_as_not_supported(
     #[case] body: Value,
@@ -173,4 +173,20 @@ fn a_field_without_a_mapping_uses_the_default_analyzer() {
         tokens(&body, true),
         [t("a", 0, 1, "<ALPHANUM>", 0), t("b", 2, 3, "<ALPHANUM>", 1)]
     );
+}
+
+/// Lucene's `keyword` attribute is there once a filter reads it, also one inside a `multiplexer`.
+#[rstest]
+#[case::stemmed("lowercase, porter_stem", json!(false))]
+#[case::changed("lowercase", Value::Null)]
+fn explain_shows_the_attributes_that_filters_read(#[case] filters: &str, #[case] keyword: Value) {
+    let body = json!({
+        "tokenizer": "whitespace", "explain": true, "text": "Foxes",
+        "filter": [{"type": "multiplexer", "filters": [filters], "preserve_original": false}],
+    });
+
+    let answer = answer(&body, false).unwrap();
+
+    let token = &answer["detail"]["tokenfilters"][0]["tokens"][0];
+    assert_eq!(token["keyword"], keyword, "{token}");
 }

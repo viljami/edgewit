@@ -1,3 +1,4 @@
+use rstest::rstest;
 use serde_json::json;
 
 use crate::settings::IndexSettings;
@@ -26,4 +27,37 @@ fn a_limit_that_was_set_is_kept() {
     assert_eq!(read, settings);
     assert_eq!(read.limits.depth(), 30);
     assert_eq!(read.limits.max_regex(), 5);
+}
+
+/// `GET` shows the limits that the index was given, and an analyzer may be as wide as its own limit says.
+#[test]
+fn limits_of_analyzers_are_shown_and_used() {
+    let parsed = IndexSettings::parse(&json!({"max_ngram_diff": 2, "max_shingle_diff": "4"}));
+
+    let limits = parsed.unwrap().limits;
+
+    let mut shown = json!({});
+    limits.render(&mut shown);
+    assert_eq!(
+        shown,
+        json!({"max_ngram_diff": "2", "max_shingle_diff": "4"})
+    );
+    let differences = limits.differences();
+    assert_eq!(
+        (differences.ngrams, differences.shingles),
+        (Some(2), Some(4))
+    );
+}
+
+/// OpenSearch reads these as 32-bit numbers.
+#[rstest]
+#[case("max_ngram_diff")]
+#[case("max_shingle_diff")]
+fn a_limit_of_analyzers_is_an_int(#[case] name: &str) {
+    let refused = IndexSettings::parse(&json!({name: 3_000_000_000_i64})).unwrap_err();
+
+    assert_eq!(
+        refused.reason,
+        format!("Failed to parse value [3000000000] for setting [index.{name}]")
+    );
 }

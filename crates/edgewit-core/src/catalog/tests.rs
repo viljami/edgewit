@@ -4,7 +4,7 @@ use rstest::{fixture, rstest};
 use tempfile::TempDir;
 
 use super::{Catalog, IndexMeta, glob_matches};
-use crate::error::ErrorKind;
+use crate::{error::ErrorKind, settings::Update};
 
 #[rstest]
 #[case::bare_star("*", "logs", true)]
@@ -163,4 +163,15 @@ fn count_follows_creates_and_deletes(catalog_with_a_b_c: (TempDir, Catalog)) {
     catalog.delete_resolved("c").expect("delete");
 
     assert_eq!(catalog.count(), 2);
+}
+
+/// `_analyze` checks a filter against the limits that an open index has now.
+#[test]
+fn an_open_index_has_its_new_limits_for_analyzers() {
+    let mut meta = IndexMeta::new("a").unwrap();
+    let update = Update::from_body(br#"{"index.max_ngram_diff": 5}"#).unwrap();
+
+    meta.update_settings(&update).unwrap();
+
+    assert_eq!(meta.mappings.analyzers.differences().ngrams(), 5);
 }

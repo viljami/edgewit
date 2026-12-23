@@ -1,0 +1,422 @@
+---
+source: crates/edgewit-e2e/tests/compat/text_parameters.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.362958
+          },
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": 0.3194031
+          }
+        ],
+        "max_score": 0.362958,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"query_string\":{\"fields\":[\"text\"],\"query\":\"\\\"the quick\\\"\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.362958
+          },
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": 0.3194031
+          }
+        ],
+        "max_score": 0.362958,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"query_string\":{\"fields\":[\"text\"],\"query\":\"the quick\",\"type\":\"phrase\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": 0.59815764
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.5276375
+          }
+        ],
+        "max_score": 0.59815764,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"query_string\":{\"fields\":[\"plain\"],\"query\":\"foxes \\\"brown foxes\\\"\",\"quote_analyzer\":\"stems\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": 1.0596106
+          }
+        ],
+        "max_score": 1.0596106,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"query_string\":{\"analyzer\":\"stems\",\"fields\":[\"plain\"],\"query\":\"foxes \\\"brown foxes\\\"\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 1.641781
+          },
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": 0.6385397
+          }
+        ],
+        "max_score": 1.641781,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"query_string\":{\"analyzer\":\"stop\",\"fields\":[\"plain\",\"tags.joined\"],\"query\":\"the \\\"fast fox\\\"\",\"quote_analyzer\":\"cars\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.362958
+          },
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": 0.3194031
+          }
+        ],
+        "max_score": 0.362958,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"simple_query_string\":{\"fields\":[\"text\"],\"query\":\"\\\"the quick\\\"\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.362958
+          },
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": 0.3194031
+          }
+        ],
+        "max_score": 0.362958,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"text\",\"plain\"],\"query\":\"the quick\",\"type\":\"phrase\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.362958
+          },
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": 0.3194031
+          }
+        ],
+        "max_score": 0.362958,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"text\",\"plain\"],\"query\":\"the qui\",\"type\":\"phrase_prefix\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.3499436
+          },
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": 0.30604824
+          },
+          {
+            "_id": "3",
+            "_index": "{index}",
+            "_score": 0.064746685
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.04789114
+          }
+        ],
+        "max_score": 0.3499436,
+        "total": {
+          "relation": "eq",
+          "value": 4
+        }
+      },
+      "timed_out": false,
+      "took": "[took]"
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"text\",\"plain\"],\"query\":\"the quick\",\"type\":\"cross_fields\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "[query_string] quote_analyzer [nope] not found",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[query_string] quote_analyzer [nope] not found",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"query_string\":{\"query\":\"fox AND\",\"quote_analyzer\":\"nope\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "[query_string] analyzer [nope] not found",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[query_string] analyzer [nope] not found",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"query_string\":{\"analyzer\":\"nope\",\"query\":\"fox AND\",\"quote_analyzer\":\"no\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "[simple_query_string] analyzer [nope] not found",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[simple_query_string] analyzer [nope] not found",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"simple_query_string\":{\"analyzer\":\"nope\",\"query\":\"\"}}}",
+    "status": 400
+  }
+]

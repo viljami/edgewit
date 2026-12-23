@@ -6,7 +6,10 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::Analyzers;
-use crate::{analysis::definitions::Definitions, error::IndexError};
+use crate::{
+    analysis::{definitions::Definitions, differences::Differences},
+    error::IndexError,
+};
 
 fn definitions(settings: &[(&str, Value)]) -> Definitions {
     let mut definitions = Definitions::default();
@@ -17,7 +20,7 @@ fn definitions(settings: &[(&str, Value)]) -> Definitions {
 }
 
 fn build(settings: &[(&str, Value)]) -> Result<Arc<Analyzers>, IndexError> {
-    Analyzers::build(&definitions(settings), None)
+    Analyzers::build(&definitions(settings), Differences::default())
 }
 
 fn words(analyzers: &Analyzers, name: &str, text: &str) -> Vec<String> {
@@ -83,16 +86,72 @@ fn a_gap_below_0_is_refused() {
     );
 }
 
-/// An index keeps its analyzers when `index.max_ngram_diff` is lowered after it was made.
-#[test]
-fn an_index_that_exists_keeps_its_ngrams() {
-    let ngrams = definitions(&[
-        ("tokenizer.t.type", json!("ngram")),
-        ("tokenizer.t.max_gram", json!(5)),
-        ("analyzer.a.tokenizer", json!("t")),
-    ]);
+/// An index keeps its analyzers when `index.max_ngram_diff` or `index.max_shingle_diff` is lowered after it was made.
+#[rstest]
+#[case::tokenizer(&[
+    ("tokenizer.t.type", json!("ngram")),
+    ("tokenizer.t.max_gram", json!(5)),
+    ("analyzer.a.tokenizer", json!("t")),
+])]
+#[case::filter(&[
+    ("filter.f.type", json!("ngram")),
+    ("filter.f.max_gram", json!(5)),
+    ("analyzer.a.tokenizer", json!("keyword")),
+    ("analyzer.a.filter", json!("f")),
+])]
+#[case::shingles(&[
+    ("filter.f.type", json!("shingle")),
+    ("filter.f.max_shingle_size", json!(5)),
+    ("analyzer.a.tokenizer", json!("keyword")),
+    ("analyzer.a.filter", json!("f")),
+])]
+fn an_index_that_exists_keeps_its_long_pieces(#[case] settings: &[(&str, Value)]) {
+    let definitions = definitions(settings);
+    let limits = Differences {
+        ngrams: Some(1),
+        shingles: Some(1),
+    };
 
-    assert!(Analyzers::build(&ngrams, Some(1)).is_err());
-    let analyzers = Analyzers::rebuild(&ngrams, Some(1)).unwrap();
-    assert_eq!(analyzers.max_ngram_difference(), 1);
+    assert!(Analyzers::build(&definitions, limits).is_err());
+    let analyzers = Analyzers::rebuild(&definitions, limits).unwrap();
+    assert_eq!(analyzers.differences(), limits);
+}
+
+/// A synonym filter can name the analyzer that reads its rules, whatever the order of their names.
+#[test]
+fn synonyms_are_read_by_the_analyzer_they_name() {
+    let analyzers = build(&[
+        ("analyzer.z.tokenizer", json!("whitespace")),
+        ("analyzer.z.filter", json!("uppercase")),
+        ("filter.f.type", json!("synonym")),
+        ("filter.f.synonyms", json!(["a => b"])),
+        ("filter.f.synonym_analyzer", json!("z")),
+        ("analyzer.a.tokenizer", json!("whitespace")),
+        ("analyzer.a.filter", json!("f")),
+    ])
+    .unwrap();
+
+    assert_eq!(words(&analyzers, "a", "a A"), ["a", "B"]);
+}
+
+#[test]
+fn analyzers_cannot_wait_for_each_other() {
+    let error = build(&[
+        ("filter.f.type", json!("synonym")),
+        ("filter.f.synonyms", json!(["a => b"])),
+        ("filter.f.synonym_analyzer", json!("b")),
+        ("filter.g.type", json!("synonym_graph")),
+        ("filter.g.synonyms", json!(["a => b"])),
+        ("filter.g.synonym_analyzer", json!("a")),
+        ("analyzer.a.tokenizer", json!("whitespace")),
+        ("analyzer.a.filter", json!("f")),
+        ("analyzer.b.tokenizer", json!("whitespace")),
+        ("analyzer.b.filter", json!("g")),
+    ])
+    .unwrap_err();
+
+    assert_eq!(
+        error.reason,
+        "Circular analyzer dependency detected via synonym_analyzer: [a, b]"
+    );
 }

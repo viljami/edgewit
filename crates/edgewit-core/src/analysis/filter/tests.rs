@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use super::Filter;
 use crate::analysis::{
     chain::{Chain, Component},
+    differences::Differences,
     params::Params,
     refusal::Refusal,
     tokenizer::Tokenizer,
@@ -14,7 +15,8 @@ use crate::analysis::{
 
 fn define(settings: &Value) -> Result<Option<Filter>, Refusal> {
     let kind = settings["type"].as_str().unwrap();
-    Filter::define("it", kind, &Params::new(settings.as_object().unwrap()))
+    let params = Params::new(settings.as_object().unwrap());
+    Filter::define("it", kind, &params, &Differences::default())
 }
 
 fn after(filter: Filter, text: &str) -> Vec<(String, u32)> {
@@ -71,9 +73,9 @@ fn filters_of_patterns(#[case] filter: Result<Option<Filter>, Refusal>, #[case] 
 
 /// What OpenSearch has and Edgewit does not is refused by name, never accepted and ignored.
 #[rstest]
-#[case(json!({"type": "synonym"}), "filter [synonym] is not supported by Edgewit: see the compatibility page")]
+#[case(json!({"type": "hunspell"}), "filter [hunspell] is not supported by Edgewit: see the compatibility page")]
 #[case(json!({"type": "keep", "keep_words_path": "a.txt"}), "[keep_words_path] is not supported by Edgewit: see the compatibility page")]
-#[case(json!({"type": "asciifolding", "preserve_original": true}), "[preserve_original] is not supported by Edgewit: see the compatibility page")]
+#[case(json!({"type": "cjk_bigram", "output_unigrams": true}), "[output_unigrams] is not supported by Edgewit: see the compatibility page")]
 #[case(json!({"type": "stemmer", "language": "kstem"}), "the stemmer [kstem] is not supported by Edgewit: see the compatibility page")]
 fn filters_that_edgewit_does_not_have(#[case] settings: Value, #[case] reason: &str) {
     assert_eq!(define(&settings).unwrap_err().into_error().reason, reason);
@@ -95,3 +97,5 @@ fn indic_vowel_signs_become_one(#[case] written: &str, #[case] joined: &str) {
     let filter = Filter::named("indic_normalization").unwrap().unwrap();
     assert_eq!(after(filter, written), [(joined.to_owned(), 0)]);
 }
+
+mod several;

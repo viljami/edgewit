@@ -1,0 +1,335 @@
+---
+source: crates/edgewit-e2e/tests/compat/stacked_words.rs
+expression: answers
+---
+[
+  {
+    "hits": [
+      [
+        "7",
+        0.38155496,
+        [
+          "ny <em>ny</em>"
+        ]
+      ],
+      [
+        "6",
+        0.2993201,
+        [
+          "<em>york</em> is new"
+        ]
+      ],
+      [
+        "9",
+        0.29888776,
+        [
+          "the wi fi of new <em>york</em> new <em>york</em>"
+        ]
+      ],
+      [
+        "2",
+        0.27541697,
+        [
+          "new trains in <em>york</em>"
+        ]
+      ],
+      [
+        "0",
+        0.23748657,
+        [
+          "a fast train to <em>ny</em>"
+        ]
+      ],
+      [
+        "1",
+        0.23748657,
+        [
+          "the quick train to new <em>york</em>"
+        ]
+      ]
+    ],
+    "is": "syn:york",
+    "query": {
+      "match": {
+        "syn": "york"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.1437924,
+        [
+          "a fast train <em>to</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "1",
+        1.1437924,
+        [
+          "the quick train <em>to</em> <em>new</em> <em>york</em>"
+        ]
+      ]
+    ],
+    "is": "syn:\"to new york\"",
+    "query": {
+      "match_phrase": {
+        "syn": "to new york"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "5",
+        0.9884803,
+        [
+          "wifi on the <em>fast</em> <em>train</em>"
+        ]
+      ],
+      [
+        "0",
+        0.9204136,
+        [
+          "a <em>fast</em> <em>train</em> to ny"
+        ]
+      ],
+      [
+        "1",
+        0.9204136,
+        [
+          "the <em>quick</em> <em>train</em> to new york"
+        ]
+      ]
+    ],
+    "is": "syn:\"quick train\"",
+    "query": {
+      "match_phrase": {
+        "syn": "quick train"
+      }
+    }
+  },
+  {
+    "hits": [],
+    "is": "syn:\"new york train\"~2 syn:\"big apple pie train\"~2 syn:\"ny train\"~2",
+    "query": {
+      "match_phrase": {
+        "syn": {
+          "analyzer": "graph",
+          "query": "ny train",
+          "slop": 2
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "4",
+        2.679906,
+        [
+          "<em>Wi-Fi</em> in the big apple"
+        ]
+      ],
+      [
+        "9",
+        1.069987,
+        [
+          "the <em>wi</em> <em>fi</em> of new york new york"
+        ]
+      ],
+      [
+        "5",
+        0.6678806,
+        [
+          "<em>wifi</em> on the fast train"
+        ]
+      ]
+    ],
+    "is": "(parts:wi-fi parts:wifi parts:\"wi fi\")",
+    "query": {
+      "match": {
+        "parts": "wi-fi"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "5",
+        0.6678806,
+        [
+          "<em>wifi</em> on the fast train"
+        ]
+      ],
+      [
+        "4",
+        0.6168107,
+        [
+          "<em>Wi-Fi</em> in the big apple"
+        ]
+      ]
+    ],
+    "is": "parts:wifi",
+    "query": {
+      "match": {
+        "parts": "wifi"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "4",
+        3.2967167,
+        [
+          "<em>Wi</em>-<em>Fi</em> <em>in</em> the big apple"
+        ]
+      ]
+    ],
+    "is": "spanNear([spanOr([parts:wi-fi, parts:wifi, spanNear([parts:wi, parts:fi], 0, true)]), parts:in], 0, true)",
+    "query": {
+      "match_phrase": {
+        "parts": "wi-fi in"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "9",
+        1.2529616,
+        [
+          "the wi fi of <em>new york</em> <em>new york</em>"
+        ]
+      ],
+      [
+        "6",
+        1.0972016,
+        [
+          "<em>york</em> is <em>new</em>"
+        ]
+      ],
+      [
+        "1",
+        1.0606,
+        [
+          "the quick train to <em>new york</em>"
+        ]
+      ],
+      [
+        "2",
+        1.0279533,
+        [
+          "<em>new</em> trains in <em>york</em>"
+        ]
+      ]
+    ],
+    "is": "Synonym(pairs:new pairs:new york) pairs:york",
+    "query": {
+      "match": {
+        "pairs": "new york"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "6",
+        2.4513981,
+        [
+          "<em>york is</em> <em>new</em>"
+        ]
+      ]
+    ],
+    "is": "+Synonym(pairs:new pairs:new york) +Synonym(pairs:york pairs:york is) +pairs:is",
+    "query": {
+      "match": {
+        "pairs": {
+          "operator": "and",
+          "query": "new york is"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "9",
+        2.5254612,
+        [
+          "the wi fi of <em>new york</em> <em>new york</em>"
+        ]
+      ],
+      [
+        "1",
+        2.2100387,
+        [
+          "the quick train to <em>new york</em>"
+        ]
+      ]
+    ],
+    "is": "pairs:\"(new new york) york\"",
+    "query": {
+      "match_phrase": {
+        "pairs": "new york"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "2",
+        0.5603586,
+        [
+          "new <em>trains</em> in york"
+        ]
+      ],
+      [
+        "0",
+        0.5355884,
+        [
+          "a fast <em>train</em> to ny"
+        ]
+      ],
+      [
+        "5",
+        0.5355884,
+        [
+          "wifi on the fast <em>train</em>"
+        ]
+      ],
+      [
+        "1",
+        0.51291525,
+        [
+          "the quick <em>train</em> to new york"
+        ]
+      ]
+    ],
+    "is": "starts:tr",
+    "query": {
+      "match": {
+        "starts": "tr"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "1",
+        1.3631303,
+        [
+          "the <em>quick</em> <em>train</em> to new york"
+        ]
+      ]
+    ],
+    "is": "starts:\"qu tr\"",
+    "query": {
+      "match_phrase": {
+        "starts": "qu tr"
+      }
+    }
+  }
+]

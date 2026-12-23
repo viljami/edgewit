@@ -1,0 +1,206 @@
+---
+source: crates/edgewit-e2e/tests/compat/stacked_words.rs
+expression: answers
+---
+[
+  {
+    "hits": [
+      [
+        "0",
+        0.6503226,
+        [
+          "a <em>fast</em> train to ny"
+        ]
+      ],
+      [
+        "5",
+        0.6503226,
+        [
+          "wifi on the <em>fast</em> train"
+        ]
+      ]
+    ],
+    "is": "t:\"fa*\"",
+    "query": {
+      "match_phrase_prefix": {
+        "t": {
+          "analyzer": "flat",
+          "query": "fa"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.6258066,
+        [
+          "a <em>fast</em> train to ny"
+        ]
+      ],
+      [
+        "5",
+        1.6258066,
+        [
+          "wifi on the <em>fast</em> train"
+        ]
+      ],
+      [
+        "1",
+        1.4972279,
+        [
+          "the <em>quick</em> train to new york"
+        ]
+      ],
+      [
+        "3",
+        1.387496,
+        [
+          "big apple pie and a <em>quick</em> coffee"
+        ]
+      ]
+    ],
+    "is": "(t:\"(fast* quick*)\")^2.5",
+    "query": {
+      "match_phrase_prefix": {
+        "t": {
+          "analyzer": "flat",
+          "boost": 2.5,
+          "query": "fast"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        2.6778197,
+        [
+          "a <em>fast</em> <em>train</em> to ny"
+        ]
+      ],
+      [
+        "5",
+        2.6778197,
+        [
+          "wifi on the <em>fast</em> <em>train</em>"
+        ]
+      ],
+      [
+        "1",
+        2.4660413,
+        [
+          "the <em>quick</em> <em>train</em> to new york"
+        ]
+      ]
+    ],
+    "is": "t:\"(fast quick) tr*\"",
+    "query": {
+      "match_phrase_prefix": {
+        "t": {
+          "analyzer": "flat",
+          "query": "fast tr"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        4.036262,
+        [
+          "a fast train <em>to</em> <em>ny</em>"
+        ]
+      ],
+      [
+        "1",
+        3.71705,
+        [
+          "the quick train <em>to</em> <em>new</em> <em>york</em>"
+        ]
+      ]
+    ],
+    "is": "spanNear([t:to, spanOr([spanNear([t:new, SpanMultiTermQueryWrapper(t:york*)], 0, true), spanNear([t:big, t:apple, SpanMultiTermQueryWrapper(t:pie*)], 0, true), SpanMultiTermQueryWrapper(t:ny*)])], 0, true)",
+    "query": {
+      "match_phrase_prefix": {
+        "t": {
+          "analyzer": "graph",
+          "query": "to ny"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        0.6128938,
+        [
+          "a <em>fast</em> train to <em>ny</em>"
+        ]
+      ],
+      [
+        "1",
+        0.6029875,
+        [
+          "the <em>quick</em> train to <em>new</em> <em>york</em>"
+        ]
+      ]
+    ],
+    "is": "t:\"fast new york*\"~3 t:\"fast big apple pie*\"~3 t:\"fast ny*\"~3 t:\"quick new york*\"~3 t:\"quick big apple pie*\"~3 t:\"quick ny*\"~3",
+    "query": {
+      "match_phrase_prefix": {
+        "t": {
+          "analyzer": "graph",
+          "query": "quick ny",
+          "slop": 3
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "9",
+        2.6923099,
+        [
+          "the wi fi of <em>new</em> <em>york</em> <em>new</em> york"
+        ]
+      ]
+    ],
+    "is": "spanNear([spanOr([spanNear([t:new, t:york], 0, true), spanNear([t:big, t:apple, t:pie], 0, true), t:ny]), SpanMultiTermQueryWrapper(t:n*)], 0, true)",
+    "query": {
+      "match_phrase_prefix": {
+        "t": {
+          "analyzer": "graph",
+          "max_expansions": 1,
+          "query": "ny n"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "1",
+        0.9601884,
+        [
+          "the quick train <em>to</em> <em>new</em> york"
+        ]
+      ]
+    ],
+    "is": "t:\"to n*\"",
+    "query": {
+      "match_phrase_prefix": {
+        "t": {
+          "analyzer": "graph",
+          "max_expansions": 1,
+          "query": "to n"
+        }
+      }
+    }
+  }
+]
