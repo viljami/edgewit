@@ -21,6 +21,7 @@ mod json;
 mod kv;
 mod list;
 mod set;
+mod split_document;
 mod text;
 mod user_agent;
 
@@ -32,12 +33,24 @@ use super::{Pipeline, config::Config, document::Document, geo::Databases, java};
 use crate::error::IndexError;
 
 /// What a document does after a processor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Flow {
     /// Goes on to the next processor.
     Continue,
     /// Is dropped: it is not indexed.
     Drop,
+    /// Is replaced by these, which are done with the processors that ran. Dropped ones are not among them.
+    Split(Vec<Document>),
+}
+
+impl Flow {
+    /// The documents it was split into.
+    pub fn parts(&mut self) -> &mut [Document] {
+        match self {
+            Self::Split(parts) => parts,
+            _ => &mut [],
+        }
+    }
 }
 
 /// What a processor does to a document.
@@ -89,9 +102,38 @@ pub struct Env<'a> {
     pub running: Vec<String>,
     /// Each processor's result, when a verbose `_simulate` asks for it.
     pub trace: Option<Vec<Trace>>,
+    /// How much the document may still be split into.
+    pub room: Room,
 }
 
-impl Env<'_> {
+/// How much one document may be split into: a small one with a long list could otherwise fill the memory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Room {
+    pub documents: usize,
+    pub bytes: usize,
+}
+
+impl Default for Room {
+    fn default() -> Self {
+        Self {
+            documents: 10_000,
+            bytes: 64 << 20,
+        }
+    }
+}
+
+impl<'a> Env<'a> {
+    /// For one document, with the stored `pipelines`.
+    #[must_use]
+    pub fn new(pipelines: &'a dyn Fn(&str) -> Option<Arc<Pipeline>>) -> Self {
+        Self {
+            pipelines,
+            running: Vec::new(),
+            trace: None,
+            room: Room::default(),
+        }
+    }
+
     fn record(&mut self, processor: &Processor, status: Status, doc: Option<&Document>) {
         if let Some(trace) = &mut self.trace {
             trace.push(Trace {
@@ -121,52 +163,80 @@ pub struct Failure {
     pub tag: Option<String>,
 }
 
-/// Runs `processors` on `doc` in order.
+/// Runs `processors` on `doc` in order. When one splits it, the rest run on each of the documents it becomes. What
+/// neither `ignore_failure` nor `on_failure` handles goes to `handlers`, which end the run of that document.
 ///
 /// # Errors
 ///
-/// The first failure that neither `ignore_failure` nor `on_failure` handles.
+/// The first failure without a handler. One of a document's parts fails the document.
 pub fn run_all(
     processors: &[Processor],
+    handlers: &[Processor],
     doc: &mut Document,
     env: &mut Env<'_>,
 ) -> Result<Flow, Box<Failure>> {
-    for processor in processors {
+    match run_until_split(processors, doc, env) {
+        Ok((Flow::Split(parts), rest)) => {
+            let mut done = Vec::with_capacity(parts.len());
+            for mut part in parts {
+                match run_all(rest, handlers, &mut part, env)? {
+                    Flow::Continue => done.push(part),
+                    Flow::Drop => {}
+                    Flow::Split(parts) => done.extend(parts),
+                }
+            }
+            Ok(Flow::Split(done))
+        }
+        Ok((flow, _)) => Ok(flow),
+        Err(failure) if handlers.is_empty() => Err(failure),
+        Err(failure) => handle(handlers, &failure, doc, env),
+    }
+}
+
+/// Runs `processors` on `doc` until one splits or drops it, or none is left. Returns also those that did not run.
+fn run_until_split<'p>(
+    processors: &'p [Processor],
+    doc: &mut Document,
+    env: &mut Env<'_>,
+) -> Result<(Flow, &'p [Processor]), Box<Failure>> {
+    let mut rest = processors.iter();
+    while let Some(processor) = rest.next() {
         // A `pipeline` processor shows before the processors of the pipeline it runs, without a document.
         if processor.kind == "pipeline" {
             env.record(processor, Status::Success, None);
         }
-        let error = match processor.step.run(doc, env) {
-            Ok(Flow::Continue) => {
-                if processor.kind != "pipeline" {
-                    env.record(processor, Status::Success, Some(doc));
+        let flow = match processor.step.run(doc, env) {
+            Ok(flow) => {
+                match &flow {
+                    Flow::Drop => env.record(processor, Status::Dropped, None),
+                    _ if processor.kind == "pipeline" => {}
+                    Flow::Continue => env.record(processor, Status::Success, Some(doc)),
+                    Flow::Split(_) => env.record(processor, Status::Success, None),
                 }
+                flow
+            }
+            Err(error) if processor.ignore_failure => {
+                env.record(processor, Status::ErrorIgnored(error), Some(doc));
                 continue;
             }
-            Ok(Flow::Drop) => {
-                env.record(processor, Status::Dropped, None);
-                return Ok(Flow::Drop);
+            Err(error) => {
+                env.record(processor, Status::Error(error.clone()), None);
+                let failure = Box::new(Failure {
+                    error,
+                    kind: processor.kind.clone(),
+                    tag: processor.tag.clone(),
+                });
+                if processor.on_failure.is_empty() {
+                    return Err(failure);
+                }
+                handle(&processor.on_failure, &failure, doc, env)?
             }
-            Err(error) => error,
         };
-        if processor.ignore_failure {
-            env.record(processor, Status::ErrorIgnored(error), Some(doc));
-            continue;
-        }
-        env.record(processor, Status::Error(error.clone()), None);
-        let failure = Box::new(Failure {
-            error,
-            kind: processor.kind.clone(),
-            tag: processor.tag.clone(),
-        });
-        if processor.on_failure.is_empty() {
-            return Err(failure);
-        }
-        if handle(&processor.on_failure, &failure, doc, env)? == Flow::Drop {
-            return Ok(Flow::Drop);
+        if flow != Flow::Continue {
+            return Ok((flow, rest.as_slice()));
         }
     }
-    Ok(Flow::Continue)
+    Ok((Flow::Continue, &[]))
 }
 
 /// Runs the `on_failure` processors `handlers` for `failure`, with the failure's `_ingest` fields set while they
@@ -195,15 +265,26 @@ pub fn handle(
         FAILURE_FIELDS[2].into(),
         failure.tag.clone().map_or(Value::Null, Value::from),
     );
-    let flow = run_all(handlers, doc, env)?;
-    let ingest = doc.ingest_mut();
+    let mut flow = run_all(handlers, &[], doc, env)?;
     for (field, value) in FAILURE_FIELDS.iter().zip(saved) {
-        match value {
-            Some(value) => ingest.insert((*field).to_owned(), value),
-            None => ingest.remove(*field),
-        };
+        set_back(field, value.as_ref(), doc, flow.parts());
     }
     Ok(flow)
+}
+
+/// Gives the `_ingest` field `field` its earlier `value` again, in `doc` and in the `parts` it was split into.
+pub(super) fn set_back(
+    field: &str,
+    value: Option<&Value>,
+    doc: &mut Document,
+    parts: &mut [Document],
+) {
+    for doc in std::iter::once(doc).chain(parts) {
+        match value {
+            Some(value) => doc.ingest_mut().insert(field.to_owned(), value.clone()),
+            None => doc.ingest_mut().remove(field),
+        };
+    }
 }
 
 /// Parses a list of processors, `[{"<type>": {options}}, ...]`, from the option `name`.
@@ -326,6 +407,7 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
         "date_index_name" => date_index::parse(config)?,
         "user_agent" => user_agent::parse(config)?,
         "geoip" => geoip::parse(config, databases)?,
+        "split_document" => split_document::parse(config)?,
         "script" => {
             return Err(config.error(
                 None,

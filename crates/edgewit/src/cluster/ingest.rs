@@ -18,13 +18,17 @@ use crate::{
     auto_create::AutoCreate,
     ccr,
     documents::{
-        dropped,
+        dropped, if_match,
         index::{self, IndexRequest},
         op_type::{self, Mode},
     },
     indices::blocking,
-    ingest::{Ingest, Stage},
+    ingest::{
+        Ingest, Stage,
+        batch::{Batch, Place, in_order},
+    },
     pressure::FromClient,
+    reindex::ndjson,
     render,
     security::Caller,
     sm_jobs::encode,
@@ -81,7 +85,7 @@ pub(super) struct Ready {
 ///
 /// The answer to a request that ends here: refused, failed in a pipeline, or dropped by one.
 pub(super) async fn document(
-    context: &Context,
+    context: &Arc<Context>,
     request: Request,
     index: &str,
     id: Option<&str>,
@@ -126,6 +130,7 @@ pub(super) async fn document(
             routing,
             source,
         } => (encode(&index), id, routing, source),
+        index::Ready::Split(batch) => return Err(split(context, parts, batch, pretty).await),
         index::Ready::Dropped(index, id) => {
             return Err(render::json(&dropped(&index, &id), pretty));
         }
@@ -149,6 +154,38 @@ pub(super) async fn document(
     })
 }
 
+/// Writes `batch`, the parts of the one document of a request with `parts`, as a `_bulk`: they go to several shards.
+async fn split(context: &Arc<Context>, mut parts: Parts, batch: Batch, pretty: bool) -> Response {
+    let drops = [if_match::PARAMS, &["routing", "pipeline", op_type::PARAM]].concat();
+    let Some(uri) = rewritten(&parts.uri, "/_bulk", &drops, &[]) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    parts.uri = uri;
+    parts.method = Method::POST;
+    parts.headers.remove(header::CONTENT_LENGTH);
+    mark(&mut parts.headers);
+    let done = batch.done.into_iter();
+    let mut items: Vec<(Place, Value)> = done.map(|(at, done)| (at, done.render())).collect();
+    if !batch.write.is_empty() {
+        let (places, operations): (Vec<Place>, Vec<Operation>) = batch.write.into_iter().unzip();
+        let body = Body::from(ndjson(&operations));
+        let answer = super::bulk::run(context, Request::from_parts(parts, body)).await;
+        if answer.status() != StatusCode::OK {
+            return answer;
+        }
+        let body = to_bytes(answer.into_body(), usize::MAX).await;
+        let mut answer: Value = body
+            .ok()
+            .and_then(|body| serde_json::from_slice(&body).ok())
+            .unwrap_or_default();
+        if let Value::Array(written) = answer["items"].take() {
+            items.extend(places.into_iter().zip(written));
+        }
+    }
+    let item = in_order(items, &batch.split).pop();
+    index::split_response(item.unwrap_or_default(), pretty)
+}
+
 /// The pipelines of a `_bulk` request.
 pub(super) struct Pipelines {
     pub ingest: Ingest,
@@ -156,46 +193,74 @@ pub(super) struct Pipelines {
     pub requested: Option<String>,
 }
 
+/// What the pipelines of a `_bulk` request took.
+pub(super) struct Spent {
+    /// How long they ran, when any did.
+    pub took: Option<Duration>,
+    /// The bytes that its documents may still be split into.
+    pub room: usize,
+}
+
+/// What the pipelines made of an operation.
+pub(super) enum Ran {
+    /// The operation to write, with its source when a pipeline ran.
+    Write(Box<Operation>, Option<String>),
+    /// Its document was split: the operation and source of each part, or its item when it ends here.
+    Split(Vec<Result<(Operation, String), Value>>),
+    /// The item of one that ends here: it failed, or was dropped.
+    Ended(Value),
+}
+
 impl Pipelines {
-    /// Runs the pipelines of `operation`, and adds the time they took to `took`. Returns the operation to write, with
-    /// its source when a pipeline ran.
-    ///
-    /// # Errors
-    ///
-    /// The item of an operation that ends here: it failed, or was dropped.
-    pub(super) fn run(
-        &self,
-        context: &Context,
-        operation: Operation,
-        took: &mut Option<Duration>,
-    ) -> Result<(Operation, Option<String>), Value> {
+    /// Runs the pipelines of `operation`, and adds what they took to `spent`.
+    pub(super) fn run(&self, context: &Context, operation: Operation, spent: &mut Spent) -> Ran {
         let (index, id) = (operation.index.clone(), operation.id.clone());
         let requested = self.requested.as_deref();
-        let mut batch = self
-            .ingest
-            .operations(&context.engine, vec![operation], requested);
+        let mut batch =
+            self.ingest
+                .operations_in(&context.engine, vec![operation], requested, &mut spent.room);
         let ran = batch.took.is_some();
         if let Some(more) = batch.took {
-            *took = Some(took.unwrap_or_default() + more);
+            spent.took = Some(spent.took.unwrap_or_default() + more);
         }
         let moved = batch
             .write
-            .first()
-            .is_some_and(|(_, now)| now.index != index || now.id != id);
+            .iter()
+            .any(|(_, now)| now.index != index || now.id != id);
         if moved {
-            batch.check_ids();
-            batch.create_missing(&context.engine, &self.ingest.auto_create);
+            batch = batch.checked(&context.engine, &self.ingest.auto_create);
+        }
+        if !batch.split.is_empty() {
+            let ended = batch.done.into_iter();
+            let ended = ended.map(|(place, done)| (place, Err(done.render())));
+            let written = batch.write.into_iter().map(|(place, mut operation)| {
+                let source = taken(&mut operation);
+                (place, Ok((operation, source)))
+            });
+            let mut parts: Vec<_> = written.chain(ended).collect();
+            parts.sort_by_key(|(place, _)| *place);
+            return Ran::Split(parts.into_iter().map(|(_, part)| part).collect());
         }
         if let Some((_, done)) = batch.done.pop() {
-            return Err(done.render());
+            return Ran::Ended(done.render());
         }
-        let Some((_, mut operation)) = batch.write.pop() else {
-            return Err(Value::Null);
-        };
-        let source = match &mut operation.payload {
-            Payload::Source(source) if ran => Some(std::mem::take(source)),
-            _ => None,
-        };
-        Ok((operation, source))
+        match batch.write.pop() {
+            Some((_, mut operation)) => {
+                let source = ran.then(|| taken(&mut operation));
+                Ran::Write(
+                    Box::new(operation),
+                    source.filter(|source| !source.is_empty()),
+                )
+            }
+            None => Ran::Ended(Value::Null),
+        }
+    }
+}
+
+/// Takes the source out of `operation`; empty when it has none.
+fn taken(operation: &mut Operation) -> String {
+    match &mut operation.payload {
+        Payload::Source(source) => std::mem::take(source),
+        _ => String::new(),
     }
 }

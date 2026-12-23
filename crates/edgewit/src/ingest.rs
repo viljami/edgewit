@@ -4,6 +4,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/ingest-apis/index/>
 
 pub mod apply;
+pub mod batch;
 pub mod simulate;
 
 use std::{convert::Infallible, sync::Arc};

@@ -1,6 +1,6 @@
 //! `GET /_edgewit/{index}/_changes`: the change feed (ADR 0074), an Edgewit-only endpoint. The operations of one
 //! index since a cursor, so another system can follow it, waiting for the next one if asked to, and as the user's
-//! document- and field-level security shows them (ADR 0164).
+//! document- and field-level security shows them (ADR 0171).
 
 use std::{sync::Arc, time::Duration};
 

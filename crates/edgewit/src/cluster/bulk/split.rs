@@ -1,6 +1,6 @@
 //! The operations of a `_bulk` body, read whole before any is sent to a node.
 
-use std::time::Duration;
+use std::{collections::BTreeSet, time::Duration};
 
 use axum::body::Bytes;
 use edgewit_core::{
@@ -13,14 +13,20 @@ use super::{Operation, Target, shard_of};
 use crate::{
     auto_create::wanted,
     bulk::ended,
-    cluster::{ingest::Pipelines, route::Context},
+    cluster::{
+        ingest::{Pipelines, Ran, Spent},
+        route::Context,
+    },
     documents::if_match,
     error::OpenSearchError,
+    ingest::apply::ROOM,
 };
 
 /// The operations of a body, and how long their pipelines took when any ran.
 pub(super) struct Split {
     pub operations: Vec<Operation>,
+    /// The places in the body of those whose document was split.
+    pub several: BTreeSet<usize>,
     pub ingest_took: Option<Duration>,
 }
 
@@ -39,7 +45,11 @@ pub(super) fn split(
     // What follows the last newline.
     let rest = lines.next_back().unwrap_or_default();
     let mut operations = Vec::new();
-    let mut ingest_took = None;
+    let mut spent = Spent {
+        took: None,
+        room: ROOM,
+    };
+    let (mut position, mut several) = (0, BTreeSet::new());
     let mut action: &[u8] = &[];
     for line in lines {
         let waited = parser.is_waiting();
@@ -61,21 +71,36 @@ pub(super) fn split(
         // A generated id has no version to compare with.
         let named = operation.id.is_some();
         let ran = match pipelines {
-            Some(pipelines) => pipelines.run(context, operation, &mut ingest_took),
-            None => Ok((operation, None)),
+            Some(pipelines) => pipelines.run(context, operation, &mut spent),
+            None => Ran::Write(Box::new(operation), None),
         };
-        operations.push(match ran {
-            Ok((operation, changed)) => {
-                let source = changed.map_or(source, Bytes::from);
-                place(context, operation, (action, named), source)?
+        let place = |part, source| place(context, part, (action, named), source);
+        let placed = match ran {
+            Ran::Write(operation, changed) => {
+                vec![place(*operation, changed.map_or(source, Bytes::from))?]
             }
-            Err(item) => Operation::ended(item),
-        });
+            Ran::Ended(item) => vec![Operation::ended(item)],
+            Ran::Split(parts) => {
+                several.insert(position);
+                let parts = parts.into_iter().map(|part| match part {
+                    Ok((part, source)) => place(part, source.into()),
+                    Err(item) => Ok(Operation::ended(item)),
+                });
+                parts.collect::<Result<_, _>>()?
+            }
+        };
+        operations.extend(
+            placed
+                .into_iter()
+                .map(|placed| Operation { position, ..placed }),
+        );
+        position += 1;
     }
     ended(body.is_empty(), !rest.is_empty(), operations.is_empty())?;
     Ok(Split {
         operations,
-        ingest_took,
+        several,
+        ingest_took: spent.took,
     })
 }
 
@@ -131,5 +156,6 @@ fn place(
         shard,
         creates,
         ended: None,
+        position: 0,
     })
 }

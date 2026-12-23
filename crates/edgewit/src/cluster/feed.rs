@@ -30,7 +30,7 @@ use crate::{
 /// The transport path of one shard's feed read.
 pub const PATH: &str = "/_cluster_internal/feed";
 
-/// The transport path of one shard's feed read for a user whose roles restrict the index (ADR 0164). A node too old to
+/// The transport path of one shard's feed read for a user whose roles restrict the index (ADR 0171). A node too old to
 /// know it answers 404, so the read fails rather than run without the restrictions.
 pub const PATH_AS: &str = "/_cluster_internal/feed_as";
 
