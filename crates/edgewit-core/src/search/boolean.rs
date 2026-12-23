@@ -41,7 +41,11 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
             .iter()
             .map(|clause| {
                 let clause = lone_clause(clause, true);
-                let parts = pure_disjunction(clause, ctx)?;
+                // What takes the parts out of a clause leaves its clock behind.
+                let parts = match ctx.profile {
+                    None => pure_disjunction(clause, ctx)?,
+                    Some(_) => None,
+                };
                 let whole = match (clause, &parts) {
                     (Query::Bool(_), Some(_)) => None,
                     _ => Some(compile(clause, ctx)?),
