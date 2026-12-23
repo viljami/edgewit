@@ -17,7 +17,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   with `inner_hits`, and `function_score`, which ranks by a rating, a date or a distance. BM25 scores as in OpenSearch,
   34 language analyzers, from Arabic to Turkish, Chinese, Japanese and Korean included, custom analyzers with
   synonyms and n-grams, and normalizers for `keyword` fields. Scroll, point in time, `collapse`, `post_filter` and highlighting. SQL and PPL on a single node.
-- **Aggregations:** `terms`, histograms, ranges, `filter`, `composite`, `multi_terms`, `nested`, percentiles, `cardinality`,
+- **Aggregations:** `terms`, histograms, ranges, `filter`, `composite`, `multi_terms`, `nested`, percentiles and their ranks, `weighted_avg`, `geo_bounds`, `cardinality`,
   `top_hits` and pipelines such as `bucket_sort` and `max_bucket`. `terms` counts are exact on any number of shards.
 - **Ingest:** streamed `_bulk`, dynamic mappings and templates, pipelines with 31 processors such as `grok`.
 - **Index management:** aliases, templates, data streams (6.1.0), rollover, Index State Management, rollups and data retention.
