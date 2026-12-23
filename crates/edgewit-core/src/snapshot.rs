@@ -25,6 +25,7 @@ pub mod blobs;
 pub mod layout;
 pub mod store;
 pub mod system;
+pub mod taker;
 
 use store::{FsStore, Store, sealed::SealedStore};
 
@@ -67,6 +68,7 @@ pub struct Repositories {
     pub(crate) deleted: Deleted,
     /// The parts of snapshots that this node searches (ADR 0143).
     pub cache: Place,
+    takers: OnceLock<Arc<dyn taker::Takers>>,
 }
 
 impl Repositories {
@@ -80,6 +82,7 @@ impl Repositories {
             system: OnceLock::new(),
             deleted: Deleted::default(),
             cache: Place::new(data_dir),
+            takers: OnceLock::new(),
         }
     }
 

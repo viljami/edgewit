@@ -229,3 +229,51 @@ async fn a_restored_index_is_the_one_in_the_snapshot() {
     let all = cluster.get(at, "/back/_count").await;
     assert_eq!(all["count"], 10, "{all}");
 }
+
+/// A snapshot that a node takes ends when the node leaves the cluster, and one that its earlier run took ended with that
+/// run (ADR 0171).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_snapshot_ends_when_the_node_that_takes_it_leaves() {
+    let mut cluster = Cluster::start_with(|dir| {
+        let repo = dir.join("repo").to_string_lossy().into_owned();
+        vec![("EDGEWIT_PATH__REPO".to_owned(), repo)]
+    })
+    .await;
+    let backups = r#"{"type":"fs","settings":{"location":"b"}}"#;
+    ok(
+        &cluster,
+        0,
+        Method::PUT,
+        "/_snapshot/backups",
+        Some(backups),
+    )
+    .await;
+    ok(&cluster, 2, Method::PUT, "/a", None).await;
+    let path = "/_snapshot/backups/one?wait_for_completion=true";
+    ok(&cluster, 2, Method::PUT, path, None).await;
+    // As a node leaves it that is killed before the first shard is in.
+    let one = cluster.dir.path().join("repo/b/one");
+    let bytes = std::fs::read(one.join("snapshot.json")).expect("description");
+    let mut info: Value = serde_json::from_slice(&bytes).expect("JSON");
+    info["in_progress"] = true.into();
+    std::fs::write(one.join("snapshot.json"), info.to_string()).expect("description");
+    std::fs::remove_dir_all(one.join("indices")).expect("shards");
+
+    let state = async |cluster: &Cluster, at| {
+        let found = ok(cluster, at, Method::GET, "/_snapshot/backups/one", None).await;
+        found["snapshots"][0]["state"].clone()
+    };
+    assert_eq!(state(&cluster, 0).await, "IN_PROGRESS", "its node is there");
+    cluster.stop(2).await;
+    cluster.wait_for_nodes(0, 3).await;
+    assert_eq!(state(&cluster, 0).await, "PARTIAL", "its node left");
+
+    // The node comes back, and says itself that it is not at work on it any more.
+    cluster.restart(2);
+    cluster.wait_for_nodes(0, 4).await;
+    let deadline = tokio::time::Instant::now() + super::SETTLE;
+    while state(&cluster, 0).await != "PARTIAL" {
+        assert!(tokio::time::Instant::now() < deadline, "still running");
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+}

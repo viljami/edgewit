@@ -30,6 +30,7 @@ use serde_json::{Value, json};
 
 use crate::{
     cluster::Cluster, error::OpenSearchError, indices::blocking, node::Node, params, render,
+    snapshot_create,
 };
 
 /// Documents per `_bulk` request.
@@ -79,28 +80,28 @@ pub async fn post(
     };
     let rename = rename(&body)?;
     let searched = searchable::asked(&body).map_err(OpenSearchError::from)?;
-    let (restored, shards) = blocking(move || {
+    let (restored, (shards, failed)) = blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
-        let info = layout::read_info(&location, &repository, &name)?;
+        let info = engine.repositories().snapshot(&location, &repository, &name)?;
         if info.in_progress {
-            return Err(IndexError::of(
-                ErrorKind::SnapshotRestoreException,
-                format!("[{repository}:{name}/{}] unsupported snapshot state [IN_PROGRESS]", info.uuid),
-            ));
+            return Err(whole::refused(&repository, &info, "unsupported snapshot state [IN_PROGRESS]"));
         }
         if searched {
             searchable::check((&node, cluster.as_deref()), (&repository, &info), &body)?;
         }
         let plan = plan(&info, &body, rename.as_ref(), &repository)?;
-        for Step { target, .. } in &plan {
+        let partial = snapshot_create::flag(&body, "partial", false)?;
+        let mut failed = 0;
+        for Step { source, target, .. } in &plan {
+            failed += whole::missing(&location, (&repository, &info), source, partial)?;
             if engine.catalog().get(target).is_some() {
-                return Err(IndexError::of(
-                    ErrorKind::SnapshotRestoreException,
-                    format!(
-                        "[{repository}:{name}/{}] cannot restore index [{target}] because an open index with same name \
+                return Err(whole::refused(
+                    &repository,
+                    &info,
+                    &format!(
+                        "cannot restore index [{target}] because an open index with same name \
                          already exists in the cluster. Either close or delete the existing index or restore the \
-                         index under a different name by providing a rename pattern and replacement name",
-                        info.uuid
+                         index under a different name by providing a rename pattern and replacement name"
                     ),
                 ));
             }
@@ -118,26 +119,34 @@ pub async fn post(
             }
         }
         let include_aliases = body["include_aliases"].as_bool().unwrap_or(true);
-        let mut shards = 0;
-        for Step { source, target, .. } in &plan {
-            let index_body = index_body(&info.indices[source], &body, include_aliases);
-            shards += if searched {
-                searchable::restore(&engine, (&repository, &info), (source, target), index_body)?
-            } else {
-                restore_index(&engine, &location, &info, source, target, &index_body)?
-            };
-        }
-        let restored = plan
-            .iter()
-            .filter(|step| step.of_stream)
-            .map(|step| (&step.source, step.target.as_str()));
-        adopt_streams(&engine, &info, restored, include_aliases)?;
-        Ok((plan.into_iter().map(|step| step.target).collect::<Vec<_>>(), shards))
+        let mut created = Vec::new();
+        let mut restore = || -> Result<u64, IndexError> {
+            let mut shards = 0;
+            for Step { source, target, .. } in &plan {
+                let index_body = index_body(&info.indices[source], &body, include_aliases);
+                shards += if searched {
+                    let of = (&*repository, &info);
+                    searchable::restore(&engine, of, (source, target), index_body)
+                        .inspect(|_| created.push(target.clone()))?
+                } else {
+                    restore_index(&engine, &location, &info, (source, target), &index_body, &mut created)?
+                };
+            }
+            let restored = plan
+                .iter()
+                .filter(|step| step.of_stream)
+                .map(|step| (&step.source, step.target.as_str()));
+            adopt_streams(&engine, &info, restored, include_aliases)?;
+            Ok(shards)
+        };
+        let shards = restore().inspect_err(|_| whole::undo(&engine, &created))?;
+        let restored: Vec<_> = plan.into_iter().map(|step| step.target).collect();
+        Ok((restored, (shards, failed)))
     })
     .await?;
     let answer = if wait {
         json!({"snapshot": {"snapshot": name_of(&uri), "indices": restored, "shards": {
-            "total": shards, "failed": 0, "successful": shards,
+            "total": shards + failed, "failed": failed, "successful": shards,
         }}})
     } else {
         json!({"accepted": true})
@@ -185,7 +194,8 @@ pub(crate) fn adopt_streams<'a>(
 
 /// Restores the snapshot index `source` as `target`: creates it from `body` unless it exists, then writes every
 /// document of the snapshot into it and gives it its blocks and
-/// pipelines, so running it again after a failure completes it. Returns the shards written.
+/// pipelines, so running it again after a failure completes it. Returns the shards written, and adds `target` to
+/// `created` when it did not exist.
 ///
 /// # Errors
 ///
@@ -194,9 +204,9 @@ pub(crate) fn restore_index(
     engine: &Engine,
     location: &dyn Store,
     info: &Info,
-    source: &str,
-    target: &str,
+    (source, target): (&str, &str),
     body: &Value,
+    created: &mut Vec<String>,
 ) -> Result<u64, IndexError> {
     let mut body = body.clone();
     let held = last::take(&mut body);
@@ -209,6 +219,7 @@ pub(crate) fn restore_index(
         None => {
             raise_limits(&mut body)?;
             create_as_is(engine, target, &body)?;
+            created.push(target.to_owned());
         }
     }
     let mut shards = 0;
@@ -435,3 +446,4 @@ fn write(
 
 pub(crate) mod last;
 mod searchable;
+mod whole;

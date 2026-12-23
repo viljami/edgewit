@@ -60,6 +60,7 @@ pub fn prepare(engine: &Engine, data_dir: &Path) -> io::Result<bool> {
         shards_total: 0,
         shards_failed: 0,
         in_progress: false,
+        taker: None,
     };
     layout::write_info(&store, &info)?;
     let names: Vec<&String> = info.indices.keys().collect();
@@ -135,7 +136,14 @@ fn restore(engine: &Engine, dir: &Path) -> Result<Vec<String>, IndexError> {
     while let Some(position) = plan.iter().position(|entry| !entry.kept) {
         let name = plan[position].name.clone();
         let body = crate::restore::own_body(&info.indices[&name]);
-        crate::restore::restore_index(engine, &store, &info, &name, &name, &body)?;
+        crate::restore::restore_index(
+            engine,
+            &store,
+            &info,
+            (&name, &name),
+            &body,
+            &mut Vec::new(),
+        )?;
         plan.remove(position);
         write_entries(dir, &plan)?;
     }
