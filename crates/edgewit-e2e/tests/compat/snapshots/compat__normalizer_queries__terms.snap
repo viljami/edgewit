@@ -1,0 +1,238 @@
+---
+source: crates/edgewit-e2e/tests/compat/normalizer_queries.rs
+expression: all_found(queries).await
+---
+[
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "ConstantScore(n:foo)",
+    "query": {
+      "term": {
+        "n": "FÓO"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ]
+    ],
+    "is": null,
+    "query": {
+      "term": {
+        "n": {
+          "case_insensitive": true,
+          "value": "FOO"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "7",
+        1.0,
+        {
+          "n": [
+            "<em>true</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "ConstantScore(n:true)",
+    "query": {
+      "term": {
+        "n": true
+      }
+    }
+  },
+  {
+    "hits": [],
+    "is": "ConstantScore(up:FOO BAR)",
+    "query": {
+      "term": {
+        "up": "foo bar"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        2.0,
+        {
+          "up": [
+            "<em>FOO</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        2.0,
+        {
+          "up": [
+            "<em>FOO</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "(ConstantScore(up:FOO))^2.0",
+    "query": {
+      "term": {
+        "up": {
+          "boost": 2,
+          "value": "Foo"
+        }
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "8",
+        1.0,
+        null
+      ]
+    ],
+    "is": "ConstantScore(twice:Baanaanaa)",
+    "query": {
+      "term": {
+        "twice": "Banana"
+      }
+    }
+  },
+  {
+    "hits": [],
+    "is": "ConstantScore(twice:Baaaanaaaanaaaa)",
+    "query": {
+      "term": {
+        "twice": "Baanaanaa"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "2",
+        1.0,
+        {
+          "words": [
+            "<em>foo bar</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "ConstantScore(words:foo bar)",
+    "query": {
+      "term": {
+        "words": "FOO BAR"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "3",
+        1.0,
+        {
+          "t.raw": [
+            "<em>elan</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "ConstantScore(t.raw:elan)",
+    "query": {
+      "term": {
+        "t.raw": "ELAN"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "4",
+        1.0,
+        {
+          "n": [
+            "<em>aandb</em>"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "n": [
+            "<em>aandb</em>",
+            "<em>zed</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "n:(aandb foo zed)",
+    "query": {
+      "terms": {
+        "n": [
+          "Zed",
+          "FOO",
+          "A&B",
+          "foo"
+        ]
+      }
+    }
+  }
+]

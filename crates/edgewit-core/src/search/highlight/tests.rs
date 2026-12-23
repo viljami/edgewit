@@ -22,6 +22,32 @@ fn marked(highlight_body: &str, query_body: &str, source: &Value) -> Option<Valu
     marker.render(source).map(Value::Object)
 }
 
+/// A value is shown as its field's normalizer writes it, and an empty one is not marked.
+#[rstest]
+#[case::normalized("n", json!("Foo Bar"), json!({"n": ["<em>foo bar</em>"]}))]
+#[case::each_value("n", json!(["Foo Bar", "x", "FOO bar"]), json!({"n": ["<em>foo bar</em>", "<em>foo bar</em>"]}))]
+#[case::plain_field("k", json!("foo bar"), json!({"k": ["<em>foo bar</em>"]}))]
+#[case::plain_field_in_other_letters("k", json!("Foo Bar"), Value::Null)]
+#[case::empty("n", json!(""), Value::Null)]
+fn keyword_values_are_shown_normalized(
+    #[case] field: &str,
+    #[case] value: Value,
+    #[case] expected: Value,
+) {
+    let mappings = Mappings::parse(&json!({"properties": {
+        "n": {"type": "keyword", "normalizer": "lowercase"}, "k": {"type": "keyword"},
+    }}))
+    .unwrap();
+    let highlight = highlight(r#"{"fields": {"*": {}}}"#).unwrap();
+    let query = json!({"terms": {field: ["foo bar", ""]}}).to_string();
+    let query = query::parse(&json_tree::parse(&query).unwrap()).unwrap();
+
+    let marker = Marker::new(&highlight, &query, &mappings);
+
+    let shown = marker.render(&json!({field: value}));
+    assert_eq!(shown.map_or(Value::Null, Value::Object), expected);
+}
+
 #[test]
 fn defaults_are_em_tags_and_five_fragments_of_100() {
     let parsed = highlight(r#"{"fields": {"*": {}}}"#).unwrap();

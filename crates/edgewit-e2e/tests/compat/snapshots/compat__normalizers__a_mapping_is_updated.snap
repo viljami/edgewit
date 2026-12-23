@@ -1,0 +1,235 @@
+---
+source: crates/edgewit-e2e/tests/compat/normalizers.rs
+expression: answers
+---
+[
+  {
+    "error": "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [normalizer] from [n] to [default]",
+    "then": {
+      "b": {
+        "normalizer": "lowercase",
+        "type": "keyword"
+      },
+      "f": {
+        "normalizer": "n",
+        "split_queries_on_whitespace": true,
+        "type": "keyword"
+      },
+      "g": {
+        "type": "keyword"
+      }
+    },
+    "update": {
+      "f": {
+        "type": "keyword"
+      }
+    }
+  },
+  {
+    "error": "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [normalizer] from [n] to [up]",
+    "then": {
+      "b": {
+        "normalizer": "lowercase",
+        "type": "keyword"
+      },
+      "f": {
+        "normalizer": "n",
+        "split_queries_on_whitespace": true,
+        "type": "keyword"
+      },
+      "g": {
+        "type": "keyword"
+      }
+    },
+    "update": {
+      "f": {
+        "normalizer": "up",
+        "type": "keyword"
+      }
+    }
+  },
+  {
+    "error": "Mapper for [g] conflicts with existing mapper:\n\tCannot update parameter [index] from [true] to [false]\n\tCannot update parameter [doc_values] from [true] to [false]\n\tCannot update parameter [normalizer] from [default] to [up]",
+    "then": {
+      "b": {
+        "normalizer": "lowercase",
+        "type": "keyword"
+      },
+      "f": {
+        "normalizer": "n",
+        "split_queries_on_whitespace": true,
+        "type": "keyword"
+      },
+      "g": {
+        "type": "keyword"
+      }
+    },
+    "update": {
+      "g": {
+        "doc_values": false,
+        "index": false,
+        "normalizer": "up",
+        "type": "keyword"
+      }
+    }
+  },
+  {
+    "error": "normalizer [zz] not found for field [g]",
+    "then": {
+      "b": {
+        "normalizer": "lowercase",
+        "type": "keyword"
+      },
+      "f": {
+        "normalizer": "n",
+        "split_queries_on_whitespace": true,
+        "type": "keyword"
+      },
+      "g": {
+        "type": "keyword"
+      }
+    },
+    "update": {
+      "g": {
+        "normalizer": "zz",
+        "type": "keyword"
+      }
+    }
+  },
+  {
+    "error": "normalizer [zz] not found for field [h]",
+    "then": {
+      "b": {
+        "normalizer": "lowercase",
+        "type": "keyword"
+      },
+      "f": {
+        "normalizer": "n",
+        "split_queries_on_whitespace": true,
+        "type": "keyword"
+      },
+      "g": {
+        "type": "keyword"
+      }
+    },
+    "update": {
+      "h": {
+        "normalizer": "zz",
+        "type": "keyword"
+      },
+      "i": {
+        "type": "keyword"
+      }
+    }
+  },
+  {
+    "error": null,
+    "then": {
+      "b": {
+        "normalizer": "lowercase",
+        "type": "keyword"
+      },
+      "f": {
+        "normalizer": "n",
+        "type": "keyword"
+      },
+      "g": {
+        "type": "keyword"
+      }
+    },
+    "update": {
+      "f": {
+        "normalizer": "n",
+        "type": "keyword"
+      }
+    }
+  },
+  {
+    "error": null,
+    "then": {
+      "b": {
+        "normalizer": "lowercase",
+        "type": "keyword"
+      },
+      "f": {
+        "normalizer": "n",
+        "type": "keyword"
+      },
+      "g": {
+        "type": "keyword"
+      },
+      "h": {
+        "normalizer": "up",
+        "split_queries_on_whitespace": true,
+        "type": "keyword"
+      }
+    },
+    "update": {
+      "h": {
+        "normalizer": "up",
+        "split_queries_on_whitespace": true,
+        "type": "keyword"
+      }
+    }
+  },
+  {
+    "document": {
+      "good1": "a"
+    },
+    "error": null
+  },
+  {
+    "document": {
+      "bad1": "a"
+    },
+    "error": "normalizer [zz] not found for field [bad1]"
+  },
+  {
+    "{index}": {
+      "mappings": {
+        "dynamic_templates": [
+          {
+            "good": {
+              "mapping": {
+                "normalizer": "up",
+                "type": "keyword"
+              },
+              "match": "good*"
+            }
+          },
+          {
+            "bad": {
+              "mapping": {
+                "normalizer": "zz",
+                "type": "keyword"
+              },
+              "match": "bad*"
+            }
+          }
+        ],
+        "properties": {
+          "b": {
+            "normalizer": "lowercase",
+            "type": "keyword"
+          },
+          "f": {
+            "normalizer": "n",
+            "type": "keyword"
+          },
+          "g": {
+            "type": "keyword"
+          },
+          "good1": {
+            "normalizer": "up",
+            "type": "keyword"
+          },
+          "h": {
+            "normalizer": "up",
+            "split_queries_on_whitespace": true,
+            "type": "keyword"
+          }
+        }
+      }
+    }
+  }
+]

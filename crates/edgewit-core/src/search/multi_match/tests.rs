@@ -65,3 +65,19 @@ fn refused(#[case] body: Value, #[case] kind: ErrorKind, #[case] reason: &str) {
     assert_eq!(err.kind, kind);
     assert_eq!(err.reason, reason);
 }
+
+/// The order of OpenSearch's `HashMap`; the boosts of a field that two patterns reach are multiplied.
+#[test]
+fn fields_come_in_the_order_of_a_java_map() {
+    let text = json!({"type": "text"});
+    let mappings =
+        Mappings::parse(&json!({"properties": {"d": text, "f": text, "t": text}})).unwrap();
+    let fields = [("f*", 2.0), ("t", 1.0), ("d", 1.0), ("f", 3.0)];
+    let fields = fields.map(|(name, boost)| (name.to_owned(), boost));
+
+    let expected = [("d", 1.0), ("t", 1.0), ("f", 6.0)];
+    assert_eq!(
+        expand(&mappings, &fields),
+        expected.map(|(name, boost)| (name.to_owned(), boost))
+    );
+}

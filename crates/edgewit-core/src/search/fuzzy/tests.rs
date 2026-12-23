@@ -128,6 +128,22 @@ fn a_word_too_long_for_an_automaton_finds_the_same() {
     assert_eq!(found, [(long, 1.0), (near, 1.0 - 1.0 / 200.0)]);
 }
 
+/// Lucene finds an empty term near a word, but no word near an empty text.
+#[rstest]
+#[case::empty("", &["", "a", "far away"], &[""])]
+#[case::no_empty_term("", &["a", "b"], &[])]
+#[case::word("a", &["", "b", "far away"], &["", "b"])]
+fn nothing_is_near_an_empty_text(
+    #[case] word: &str,
+    #[case] terms: &[&str],
+    #[case] expected: &[&str],
+) {
+    let found = found(terms, word, rule(1, true), None);
+
+    let found: Vec<&str> = found.iter().map(|(text, _)| text.as_str()).collect();
+    assert_eq!(found, expected);
+}
+
 /// Lucene ranks a term shorter than its edits last, and gives it a boost of 0.
 #[test]
 fn a_boost_is_never_negative() {

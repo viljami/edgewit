@@ -1,0 +1,279 @@
+---
+source: crates/edgewit-e2e/tests/compat/normalizer_queries.rs
+expression: all_found(queries).await
+---
+[
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "2",
+        1.0,
+        {
+          "n": [
+            "<em>foo bar</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "n:fo*",
+    "query": {
+      "prefix": {
+        "n": "FO"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "4",
+        1.0,
+        {
+          "n": [
+            "<em>aandb</em>"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "n": [
+            "<em>aandb</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "n:aand*",
+    "query": {
+      "prefix": {
+        "n": "A&"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "8",
+        1.0,
+        {
+          "twice": [
+            "<em>Baanaanaa</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "twice:Baa*",
+    "query": {
+      "prefix": {
+        "twice": "Ba"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "3",
+        1.0,
+        {
+          "n": [
+            "<em>elan</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "n:e*n",
+    "query": {
+      "wildcard": {
+        "n": "É*N"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "2",
+        1.0,
+        {
+          "n": [
+            "<em>foo bar</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "n:?oo*",
+    "query": {
+      "wildcard": {
+        "n": "?OO*"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "4",
+        1.0,
+        {
+          "n": [
+            "<em>aandb</em>"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "n": [
+            "<em>aandb</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "n:aand*",
+    "query": {
+      "wildcard": {
+        "n": "A&*"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "6",
+        1.0,
+        {
+          "n": [
+            "<em>a*b</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "n:a\\*b",
+    "query": {
+      "wildcard": {
+        "n": "A\\*B"
+      }
+    }
+  },
+  {
+    "hits": [],
+    "is": null,
+    "query": {
+      "wildcard": {
+        "up": {
+          "case_insensitive": true,
+          "value": "f\\oo"
+        }
+      }
+    }
+  },
+  {
+    "hits": [],
+    "is": "up:F\\oO",
+    "query": {
+      "wildcard": {
+        "up": "f\\oo"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "n": [
+            "<em>foo</em>"
+          ]
+        }
+      ],
+      [
+        "2",
+        1.0,
+        {
+          "n": [
+            "<em>foo bar</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "n:/fo+.*/",
+    "query": {
+      "regexp": {
+        "n": "FO+.*"
+      }
+    }
+  },
+  {
+    "hits": [
+      [
+        "0",
+        1.0,
+        {
+          "up": [
+            "<em>FOO</em>"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "up": [
+            "<em>FOO</em>"
+          ]
+        }
+      ]
+    ],
+    "is": "up:/F.O/",
+    "query": {
+      "regexp": {
+        "up": "f.o"
+      }
+    }
+  }
+]
