@@ -8,7 +8,7 @@ use tantivy::{DocAddress, DocId, Searcher, TantivyDocument, schema::Value as _};
 
 use super::{Nested, Nesting, candidates, is_under, levels};
 use crate::{
-    breaker::{self, Charge},
+    breaker::{self, Charge, Held},
     error::IndexError,
     fields::{self, Conflicts},
     mapping::Mappings,
@@ -49,7 +49,7 @@ pub struct Objects {
     path: String,
     found: Vec<Object>,
     /// Gives their memory back when they are dropped.
-    _charge: Charge,
+    _held: Held,
 }
 
 struct Object {
@@ -70,6 +70,7 @@ struct Whole {
 }
 
 impl Objects {
+    #[must_use]
     pub fn path(&self) -> &str {
         &self.path
     }
@@ -79,18 +80,22 @@ impl Objects {
         self.found.iter().map(|object| object.parent.doc_id)
     }
 
+    #[must_use]
     pub fn parent(&self, object: DocId) -> DocAddress {
         self.found[object as usize].parent
     }
 
+    #[must_use]
     pub fn offsets(&self, object: DocId) -> &[usize] {
         &self.found[object as usize].offsets
     }
 
+    #[must_use]
     pub fn id(&self, object: DocId) -> &str {
         &self.found[object as usize].of.id
     }
 
+    #[must_use]
     pub fn value(&self, object: DocId) -> &Value {
         &self.found[object as usize].value
     }
@@ -369,7 +374,7 @@ impl<'a> Batch<'a> {
         let objects = Objects {
             path: self.path.to_owned(),
             found: self.objects,
-            _charge: self.charge,
+            _held: self.charge.keep(),
         };
         Ok((searcher, objects))
     }

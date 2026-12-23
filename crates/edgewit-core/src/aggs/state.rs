@@ -112,12 +112,16 @@ impl State {
             },
             AggKind::Percentiles { compression, .. }
             | AggKind::MedianAbsoluteDeviation { compression } => Self::Percentiles(if shard {
+                breaker::grew(size_of::<Digest>());
                 vec![Digest::new(*compression)]
             } else {
                 Vec::new()
             }),
             AggKind::WeightedAvg(_) => Self::Weighted(Weighted::default()),
-            AggKind::GeoBounds { .. } | AggKind::GeoCentroid => Self::Points(Box::default()),
+            AggKind::GeoBounds { .. } | AggKind::GeoCentroid => {
+                breaker::grew(size_of::<Points>());
+                Self::Points(Box::default())
+            }
             AggKind::Cardinality { precision } => Self::Cardinality(Distinct::new(*precision)),
             // `top_hits` never reaches the engine (`top_hits::strip`).
             AggKind::TopHits(_) => Self::Cardinality(Distinct::new(0)),
@@ -130,22 +134,22 @@ impl State {
             | AggKind::Missing
             | AggKind::Global
             | AggKind::Nested(_)
-            | AggKind::ReverseNested(_) => Self::Ranges(vec![Bucket::new(&agg.subs, shard)]),
+            | AggKind::ReverseNested(_) => Self::ranges(1, agg, shard),
             AggKind::Filters(filters) => {
                 let buckets = filters.filters.len() + usize::from(filters.other.is_some());
-                Self::Ranges(
-                    (0..buckets)
-                        .map(|_| Bucket::new(&agg.subs, shard))
-                        .collect(),
-                )
+                Self::ranges(buckets, agg, shard)
             }
-            AggKind::Range { ranges, .. } => Self::Ranges(
-                ranges
-                    .iter()
-                    .map(|_| Bucket::new(&agg.subs, shard))
-                    .collect(),
-            ),
+            AggKind::Range { ranges, .. } => Self::ranges(ranges.len(), agg, shard),
         }
+    }
+
+    /// `count` empty buckets of `agg`; none once the search is past the memory limit and about to fail, because each may
+    /// hold as many again.
+    fn ranges(count: usize, agg: &Agg, shard: bool) -> Self {
+        breaker::grew(count * size_of::<Bucket>());
+        let count = if breaker::tripped() { 0 } else { count };
+        let buckets = (0..count).map(|_| Bucket::new(&agg.subs, shard));
+        Self::Ranges(buckets.collect())
     }
 
     /// Whether `states`, a shard's, hold one for each of `aggs`. A node of an older release leaves out those it knows
@@ -201,6 +205,9 @@ impl State {
             (Self::Points(points), Self::Points(more)) => points.merge(&more),
             (Self::Buckets(buckets), Self::Buckets(more)) => {
                 for (key, bucket) in more.into_sorted() {
+                    if breaker::tripped() {
+                        return;
+                    }
                     buckets
                         .bucket(key, || Bucket::new(&agg.subs, false))
                         .merge(bucket, agg);
