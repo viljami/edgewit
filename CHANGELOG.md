@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.12.0](https://github.com/viljami/edgewit/compare/v7.11.0...v7.12.0) - 2026-12-23
+
+### Added
+
+- normalizers and split_queries_on_whitespace on keyword fields
+
 ## [7.11.0](https://github.com/viljami/edgewit/compare/v7.10.0...v7.11.0) - 2026-12-23
 
 ### Added
