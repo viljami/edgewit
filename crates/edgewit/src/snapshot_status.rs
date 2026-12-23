@@ -105,7 +105,7 @@ pub async fn status(
     let ignore_unavailable = params::boolean(&query, "ignore_unavailable")?.unwrap_or(false);
     let snapshots = blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
-        crate::snapshots::find(&location, &repository, &names, ignore_unavailable)?
+        crate::snapshots::find(&engine, &location, &repository, &names, ignore_unavailable)?
             .iter()
             .map(|info| describe(&location, &repository, info))
             .collect::<Result<Vec<Value>, IndexError>>()
@@ -135,7 +135,7 @@ pub async fn running_in(
     let pretty = render::is_pretty(&query)?;
     let snapshots = blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
-        in_progress(&location, &repository)
+        in_progress(&engine, &location, &repository)
     })
     .await?;
     Ok(render::json(&json!({ "snapshots": snapshots }), pretty))
@@ -162,7 +162,7 @@ pub async fn running(
         let mut snapshots = Vec::new();
         for repository in engine.repositories().all()?.into_keys() {
             let (_, location) = engine.repositories().get(&repository)?;
-            snapshots.extend(in_progress(&location, &repository)?);
+            snapshots.extend(in_progress(&engine, &location, &repository)?);
         }
         Ok(snapshots)
     })
@@ -171,8 +171,14 @@ pub async fn running(
 }
 
 /// The status of each running snapshot in `location`.
-fn in_progress(location: &dyn Store, repository: &str) -> Result<Vec<Value>, IndexError> {
-    layout::list(location, repository)?
+fn in_progress(
+    engine: &Engine,
+    location: &dyn Store,
+    repository: &str,
+) -> Result<Vec<Value>, IndexError> {
+    engine
+        .repositories()
+        .snapshots(location, repository)?
         .iter()
         .filter(|info| info.in_progress)
         .map(|info| describe(location, repository, info))

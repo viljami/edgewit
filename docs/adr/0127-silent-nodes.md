@@ -22,6 +22,9 @@ then 30 more for a cluster manager it could not reach, one write after the other
   gives up when no answer comes within 2 seconds. A node at work on a long search answers the probe, so an election
   does not end the search. This holds for pages of a scroll or a point in time, `_validate/query` and the change feed
   too.
+- **A node that joins gives up on a manager that leaves a probe unanswered** (added in 9.0.1, issue 530). While the
+  others elect a manager, one of them may still name the silent one, and the request to join it waited 30 seconds. A
+  node elected in that time did none of the manager's duties, so nothing counted the silent node as gone.
 - **Contact is what Raft already measures:** for the manager the last answer from a majority of the nodes that elect
   it, for any other node the last message from the manager.
 

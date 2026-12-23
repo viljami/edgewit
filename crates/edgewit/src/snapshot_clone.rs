@@ -66,7 +66,7 @@ pub async fn clone(
     blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
         crate::snapshots::validate_name(&repository, &target)?;
-        let info = layout::read_info(&location, &repository, &source)?;
+        let info = engine.repositories().snapshot(&location, &repository, &source)?;
         // A running snapshot is not in the repository yet, so OpenSearch does not find it.
         if info.in_progress {
             return Err(layout::missing(&repository, &source));
@@ -79,6 +79,7 @@ pub async fn clone(
         }
         let mut clone = info.clone();
         clone.snapshot.clone_from(&target);
+        clone.taker = None;
         clone.uuid = edgewit_core::id::generate()?;
         clone
             .indices

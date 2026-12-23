@@ -6,6 +6,7 @@
 
 mod calls;
 mod node;
+mod snapshots;
 
 use std::fs;
 

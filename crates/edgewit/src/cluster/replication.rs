@@ -29,6 +29,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{Cluster, route::Context};
 
+pub mod resume;
+
 /// The transport path of a primary's writes.
 pub const REPLICATE: &str = "/_cluster_internal/replicate";
 /// The transport path of a primary's forced refresh, for its replicas.
@@ -132,7 +134,8 @@ impl Replicator for Replicas {
                         "replica of [{uuid}][{shard}] on [{node}] missed a write: {}",
                         err.message
                     );
-                    mark_stale(cluster, copies, uuid, shard, &node)?;
+                    mark_stale(cluster, copies, uuid, shard, &node)
+                        .inspect_err(|_| cluster.compared.forget(uuid, shard))?;
                 }
                 Err(_) => {}
             }
@@ -331,8 +334,8 @@ pub async fn propose(
     }
 }
 
-/// Copies each primary on this node to its replicas that are not in sync, one shard at a time each, on every state
-/// change, until the process ends.
+/// Compares each primary on this node with its in-sync replicas when it may have ended ahead of them ([`resume`]), and
+/// copies it to those that are not in sync, one shard at a time each, on every state change, until the process ends.
 pub async fn run(cluster: Arc<Cluster>, engine: Arc<Engine>) {
     let running: Arc<Mutex<HashSet<(String, u32, String)>>> = Arc::default();
     let mut states = cluster.subscribe();
@@ -350,11 +353,14 @@ pub async fn run(cluster: Arc<Cluster>, engine: Arc<Engine>) {
             let Some(copies) = state.copies(&uuid, shard) else {
                 continue;
             };
-            for node in copies
+            // The primary's own name stands for the comparison with those in sync.
+            let compared = cluster.compared.holds(&uuid, shard, copies.term);
+            let own = (!compared && !copies.in_sync.is_empty()).then_some(&cluster.local.id);
+            let behind = copies
                 .replicas
                 .iter()
-                .filter(|node| !copies.in_sync.contains(*node) && state.live.contains(*node))
-            {
+                .filter(|node| !copies.in_sync.contains(*node) && state.live.contains(*node));
+            for node in own.into_iter().chain(behind) {
                 let key = (uuid.clone(), shard, node.clone());
                 if !lock(&running).insert(key.clone()) {
                     continue;
@@ -365,9 +371,12 @@ pub async fn run(cluster: Arc<Cluster>, engine: Arc<Engine>) {
                     Arc::clone(&running),
                 );
                 tokio::task::spawn_blocking(move || {
-                    if let Err(err) =
+                    let done = if key.2 == cluster.local.id {
+                        resume::compare(&cluster, &engine, &key.0, key.1)
+                    } else {
                         super::recovery::copy_to(&cluster, &engine, &key.0, key.1, &key.2)
-                    {
+                    };
+                    if let Err(err) = done {
                         tracing::info!(
                             "copying [{}][{}] to [{}]: {}",
                             key.0,

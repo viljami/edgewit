@@ -42,6 +42,7 @@ mod remote_store;
 mod replicas;
 mod reroute;
 mod resize;
+mod resumed_primary;
 mod rollups;
 mod routing;
 mod search_timeout;
@@ -81,6 +82,9 @@ use tokio::{
 
 /// How long a cluster may take to form, elect a manager, or notice a node is gone.
 const SETTLE: Duration = Duration::from_secs(60);
+
+/// How many of the last lines of each node's log a failure shows.
+const LOG_LINES: usize = 15;
 
 /// One node: its name, ports, data directory, and process while it runs.
 struct Node {
@@ -244,10 +248,23 @@ impl Cluster {
             }
             assert!(
                 tokio::time::Instant::now() < deadline,
-                "GET {path} never settled: {answer:?}"
+                "GET {path} never settled: {answer:?}\n{}",
+                self.logs_end()
             );
             tokio::time::sleep(Duration::from_millis(200)).await;
         }
+    }
+
+    /// The last lines each node logged, for a failure: the logs are deleted with the cluster's directory.
+    fn logs_end(&self) -> String {
+        let ends = self.nodes.iter().map(|node| {
+            let log = std::fs::read(node.data_dir.with_extension("log")).unwrap_or_default();
+            let log = String::from_utf8_lossy(&log);
+            let lines: Vec<&str> = log.lines().collect();
+            let end = lines[lines.len().saturating_sub(LOG_LINES)..].join("\n");
+            format!("--- {}\n{end}", node.name)
+        });
+        ends.collect::<Vec<_>>().join("\n")
     }
 
     async fn wait_for_nodes(&self, at: usize, count: u64) -> Value {
