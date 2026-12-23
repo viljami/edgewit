@@ -289,4 +289,4 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_cluster/settings -H 'co
 - **`writer_memory_mb`** caps the indexing buffer of each index. Lower it toward 15 when memory is short; raise it for
   bulk loads.
 - **Disk:** each acknowledged write waits for an fsync, and all documents of a `_bulk` request share it. Use an SSD or a
-  good SD card, and [batches of about 1000 documents](../ingestion/).
+  good SD card, and [batches of about 1000 documents](../ingestion/). Searches do not wait for these syncs (vNEXT).
