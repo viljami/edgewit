@@ -132,7 +132,7 @@
 
 | `/_plugins/_rollup/jobs/…` | Index rollups |
 
-| `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions; `read_only`, `read_write`, `force_merge`, `replica_count`, `index_priority`, `close` and `open` (7.11.0); the conditions `max_total_size` and `min_free_disk` (vNEXT) |
+| `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions; `read_only`, `read_write`, `force_merge`, `replica_count`, `index_priority`, `close` and `open` (7.11.0); the conditions `max_total_size` and `min_free_disk` (7.14.0) |
 
 | `/_plugins/_sm/policies/…` | Snapshot management policies: snapshots on a cron schedule or interval, deleted by `max_age`, `max_count` and `min_count` |
 

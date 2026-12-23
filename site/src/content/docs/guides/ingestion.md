@@ -192,7 +192,7 @@ and let `hot` lead to it with `"state_name": "warm"` and `"min_rollover_age": "1
 ### Keep a disk from filling up
 
 Seven days of logs fit on the disk until a busy week. Two conditions of Edgewit's own delete the oldest indices by the
-space they take (vNEXT):
+space they take (7.14.0):
 
 ```sh
 curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/_ism/policies/budget -H 'content-type: application/json' -d '{
@@ -227,7 +227,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/_ism/policies/b
   newest. On a shared disk, use `max_total_size`.
 - Add `{"min_rollover_age": "7d"}` as a third transition, and whichever comes first deletes.
 - `GET /_plugins/_ism/explain/logs-web` shows the limit and the present figure in `info.conditions`.
-- In a cluster, every node must run vNEXT or later before a policy may name them.
+- In a cluster, every node must run 7.14.0 or later before a policy may name them.
 
 ## Ingest pipelines
 

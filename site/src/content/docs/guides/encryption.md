@@ -3,7 +3,7 @@ title: Encryption on disk
 description: Encrypt indices, the write-ahead log and users with one key file, so a stolen device shows nothing.
 ---
 
-A device in the field can be stolen, and its disk or SD card read somewhere else. Give Edgewit a key file (since vNEXT), and
+A device in the field can be stolen, and its disk or SD card read somewhere else. Give Edgewit a key file (since 7.14.0), and
 everything it writes to its data directory is encrypted: documents, index names, the write-ahead log, users, templates and
 pipelines.
 

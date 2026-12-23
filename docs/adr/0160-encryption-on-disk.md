@@ -52,5 +52,5 @@ running device, and someone who changes the disk and gives it back.
   device: turn swap off or encrypt it.
 - In a cluster each node has its own keys, and nodes with and without encryption work together. What they send each other is
   protected by `transport.tls.*`, as before.
-- A release before vNEXT cannot read the data (ADR 0134 already refuses it).
+- A release before 7.14.0 cannot read the data (ADR 0134 already refuses it).
 - Snapshots, and shards kept in a repository (ADR 0142), are not encrypted yet, nor can a key be changed: both come next.
