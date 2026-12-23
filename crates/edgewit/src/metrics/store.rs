@@ -26,7 +26,11 @@ use super::{
     template,
 };
 use crate::{
-    auto_create, node::Node, pressure::FromClient, security::Caller, sm_jobs::encode,
+    auto_create,
+    node::Node,
+    pressure::{FromClient, Held},
+    security::Caller,
+    sm_jobs::encode,
     state::AppState,
 };
 
@@ -92,13 +96,14 @@ impl Writer {
             Ok(made) => made?,
             Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
         };
-        let (lines, _held) = batch.into_parts();
+        let (lines, held) = batch.into_parts();
+        let held = Arc::new(held);
         if lines.is_empty() {
             return Ok(tally);
         }
         self.prepare().await?;
         let path = format!("/_bulk{}", self.query);
-        let answer = self.call(Method::POST, &path, lines).await?;
+        let answer = self.call(Method::POST, &path, lines, Some(&held)).await?;
         read_items(&answer, &mut tally)?;
         Ok(tally)
     }
@@ -121,13 +126,20 @@ impl Writer {
         let body = template::body(&self.target)
             .map_err(|err| Refusal::new(StatusCode::INTERNAL_SERVER_ERROR, err.to_string()))?;
         let body = body.to_string().into_bytes();
-        self.call(Method::PUT, &format!("/_index_template/{name}"), body)
+        self.call(Method::PUT, &format!("/_index_template/{name}"), body, None)
             .await?;
         Ok(())
     }
 
-    /// The answer to a request that this one's client is allowed to make.
-    async fn call(&self, method: Method, path: &str, body: Vec<u8>) -> Result<Vec<u8>, Refusal> {
+    /// The answer to a request that this one's client is allowed to make. A write counts what its pipelines make of the
+    /// documents in `held`, as that of any client does.
+    async fn call(
+        &self,
+        method: Method,
+        path: &str,
+        body: Vec<u8>,
+        held: Option<&Arc<Held>>,
+    ) -> Result<Vec<u8>, Refusal> {
         let uri: Uri = path
             .parse()
             .map_err(|err| Refusal::from(format!("[{path}] is no path: {err}")))?;
@@ -141,6 +153,9 @@ impl Writer {
         }
         if let Some(from_client) = self.from_client {
             request.extensions_mut().insert(from_client);
+        }
+        if let Some(held) = held {
+            request.extensions_mut().insert(Arc::clone(held));
         }
         let response: Response = match self.api.clone().oneshot(request).await {
             Ok(response) => response,
