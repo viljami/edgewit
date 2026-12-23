@@ -2,6 +2,7 @@
 //! its hits by the sort; they are merged across shards and indices, and paged with `from` and `size`. Search sees what the last
 //! refresh committed (D6).
 
+pub mod annotate;
 pub mod bm25;
 pub mod boolean;
 pub mod boosting;
@@ -28,6 +29,7 @@ pub mod limits;
 pub mod lucene_regex;
 pub mod match_none;
 pub mod multi_match;
+pub mod named;
 pub mod narrow;
 pub mod nested;
 mod normalized;
@@ -40,6 +42,7 @@ pub mod query;
 pub mod query_string;
 mod render_hit;
 pub mod request;
+pub mod rescore;
 pub mod simple_query_string;
 pub mod slice;
 pub mod sloppy;
@@ -70,7 +73,7 @@ use self::{
     one_shard::{Plan, collect_target},
     query::Query,
     render_hit::render_hit,
-    request::{MAX_RESULT_WINDOW, SearchRequest, SortSpec},
+    request::{SearchRequest, SortSpec},
     sort::{SortField, score_value},
 };
 use crate::{
@@ -152,7 +155,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     let now = now();
     let window = request.from.saturating_add(request.size);
     let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
-    let specs = sort_specs(first, request, window)?;
+    let specs = sort_specs(first, request)?;
     let keep = usize::try_from(window).unwrap_or(usize::MAX);
     let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
     let scoring = !field_sorted || request.track_scores;
@@ -228,6 +231,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         })
         .collect::<Result<Vec<_>, IndexError>>()?;
     inner_hits::add(targets, &request.hits_query(), &page, now, &mut rendered)?;
+    annotate::add(targets, request, &page, now, &mut rendered)?;
     charge.check("inner_hits")?;
     let show_max = request.size > 0 && scoring;
     Ok(SearchResult {
@@ -245,21 +249,9 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     })
 }
 
-/// The sort of the request, `_score` descending when it has none, after checking the result window and
-/// `search_after` as OpenSearch does.
-fn sort_specs(
-    first: &str,
-    request: &SearchRequest,
-    window: u64,
-) -> Result<Vec<SortSpec>, IndexError> {
-    if window > MAX_RESULT_WINDOW {
-        return Err(IndexError::illegal_argument(format!(
-            "Result window is too large, from + size must be less than or equal to: [{MAX_RESULT_WINDOW}] but was \
-             [{window}]. See the scroll api for a more efficient way to request large data sets. This limit can be \
-             set by changing the [index.max_result_window] index level setting."
-        ))
-        .on_shard(first));
-    }
+/// The sort of the request, `_score` descending when it has none, after checking `search_after`
+/// as OpenSearch does.
+fn sort_specs(first: &str, request: &SearchRequest) -> Result<Vec<SortSpec>, IndexError> {
     let specs = if request.sort.is_empty() {
         if request.search_after.is_some() {
             return Err(

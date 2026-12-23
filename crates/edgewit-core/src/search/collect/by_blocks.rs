@@ -194,6 +194,7 @@ impl Reading<'_> {
                         address: tantivy::DocAddress::new(child.ordinal, doc),
                         global,
                         target: child.target,
+                        rescored: 0,
                     });
                     if child.collected.hits.len() >= child.keep.saturating_mul(2).max(64) {
                         self.worst = prune(child);

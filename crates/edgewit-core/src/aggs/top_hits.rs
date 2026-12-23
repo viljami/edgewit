@@ -288,12 +288,20 @@ fn run(
     filters: &[Query],
     request: &SearchRequest,
 ) -> Result<Value, IndexError> {
+    let rescored = request.sort.is_empty();
     let request = SearchRequest {
         query: scoped(base, filters),
         filters: base.filters.clone(),
         narrow: base.narrow.of_bucket(),
+        rescore: if rescored {
+            base.rescore.clone()
+        } else {
+            Vec::new()
+        },
         track_total_hits: Some(u64::MAX),
         aggs: None,
+        named: base.named.clone(),
+        explain: request.explain.part_of(base),
         ..request.clone()
     };
     let result = search::search(targets, &request)?;

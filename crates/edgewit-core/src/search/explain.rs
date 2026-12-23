@@ -35,50 +35,61 @@ pub fn explain(
     filters: &Filters,
     id: &str,
 ) -> Result<Option<(bool, Value)>, IndexError> {
-    let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
     let query = &*filtered(query, filters, &meta.name);
     let searcher = shard.searcher();
-    let schema = shard.schema_fields();
     let one = [Query::Ids {
         values: vec![id.to_owned()],
         boost: 1.0,
     }];
     let ctx = compile::Context {
-        mappings: &meta.mappings,
-        searcher: &searcher,
-        schema,
-        now: now(),
-        index: &meta.name,
-        uuid: &meta.uuid,
-        limits: &meta.settings.limits,
-        peers: &[],
         nesting: Nesting::default().within(&one),
-        shard: shard.number(),
+        ..compile::Context::of((meta, shard), &searcher, now())
     };
-    let compiled = clauses::compile(query, &ctx)?;
-    let Some(address) = find(&searcher, &Term::from_field_text(schema.id, id)).map_err(io)? else {
+    // A query that does not build is refused, whether the document is there or not.
+    clauses::compile(query, &ctx)?;
+    let Some(address) = find(&searcher, &Term::from_field_text(ctx.schema.id, id)).map_err(io)?
+    else {
         return Ok(None);
     };
+    at(&ctx, query, address).map(Some)
+}
+
+/// Whether the document at `address` matches `query` on the shard of `ctx`, and why.
+///
+/// # Errors
+///
+/// Those of the query.
+pub fn at(
+    ctx: &compile::Context<'_>,
+    query: &Query,
+    address: DocAddress,
+) -> Result<(bool, Value), IndexError> {
+    let (searcher, mappings) = (ctx.searcher, ctx.mappings);
+    let compiled = clauses::compile(query, ctx)?;
     let weight = compiled
-        .weight(EnableScoring::enabled_from_searcher(&searcher))
+        .weight(EnableScoring::enabled_from_searcher(searcher))
         .map_err(io)?;
-    let query = &*expanded(query, &ctx);
+    let query = &*expanded(query, ctx);
     let reader = searcher.segment_reader(address.segment_ord);
     let doc = address.doc_id;
-    Ok(Some(match weight.explain(reader, doc) {
-        Ok(explanation) => (true, shown(query, &meta.mappings, tree(&explanation))),
+    Ok(match weight.explain(reader, doc) {
+        Ok(explanation) => (true, shown(query, mappings, tree(&explanation))),
         Err(_) => (
             false,
             json!({
                 "value": 0.0,
                 "description": match query {
                     Query::MatchNone => REASON.to_owned(),
-                    _ => format!("{} doesn't match id {doc}", describe(query, &meta.mappings)),
+                    _ => format!("{} doesn't match id {doc}", describe(query, mappings)),
                 },
                 "details": [],
             }),
         ),
-    }))
+    })
+}
+
+fn io(err: tantivy::TantivyError) -> IndexError {
+    IndexError::from(std::io::Error::other(err))
 }
 
 /// A leaf's description as Lucene's query shows it, where Edgewit's own scorer has no details to give: a `bool` of

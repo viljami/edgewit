@@ -2,7 +2,10 @@
 
 use tantivy::Searcher;
 
-use crate::{mapping::Mappings, search::nested::Nesting, settings::Limits, store::SchemaFields};
+use crate::{
+    catalog::IndexMeta, mapping::Mappings, search::nested::Nesting, settings::Limits, shard::Shard,
+    store::SchemaFields,
+};
 
 /// What a query needs to know about the shard it runs on.
 pub struct Context<'a> {
@@ -22,6 +25,25 @@ pub struct Context<'a> {
     pub nesting: Nesting<'a>,
     /// The shard's number in its index.
     pub shard: u32,
+}
+
+impl<'a> Context<'a> {
+    /// For a query that runs on `shard` of an index alone, through `searcher`.
+    #[must_use]
+    pub fn of((meta, shard): (&'a IndexMeta, &Shard), searcher: &'a Searcher, now: i64) -> Self {
+        Self {
+            mappings: &meta.mappings,
+            searcher,
+            schema: shard.schema_fields(),
+            now,
+            index: &meta.name,
+            uuid: &meta.uuid,
+            limits: &meta.settings.limits,
+            peers: &[],
+            nesting: Nesting::default(),
+            shard: shard.number(),
+        }
+    }
 }
 
 impl Context<'_> {
