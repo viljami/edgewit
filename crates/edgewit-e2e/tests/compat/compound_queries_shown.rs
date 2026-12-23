@@ -24,8 +24,15 @@ use crate::{
 async fn explanations_show_the_functions(#[case] name: &str, #[case] query: Value) {
     let index = index().await;
     let body = json!({"query": query}).to_string();
-    let (_, explained) = call("POST", &format!("/{index}/_explain/2"), Some(&body)).await;
+    let (_, mut explained) = call("POST", &format!("/{index}/_explain/2"), Some(&body)).await;
     delete_index_quietly(&index).await;
+    if name == "dis_max" {
+        // Lucene keeps the queries of a `dis_max` by their hashes, which change from one run to the next.
+        let queries = explained["explanation"]["details"].as_array_mut();
+        queries
+            .unwrap()
+            .sort_by_key(|query| query["description"].to_string());
+    }
     insta::with_settings!({snapshot_suffix => name}, {
         insta::assert_json_snapshot!(explained["explanation"]);
     });
