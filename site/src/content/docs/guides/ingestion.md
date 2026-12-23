@@ -129,6 +129,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/logs-web/_search?pretty'
 - **Start a new backing index** with `POST /logs-web/_rollover`. Writes go to `.ds-logs-web-000002` from then on, and a
   search of `logs-web` reads both (6.1.0).
 - **Delete it all** with `DELETE /_data_stream/logs-web`.
+- **In a cluster,** upgrade every node first: until then `data_stream` in a template is a 400.
 
 ### Keep seven days
 
@@ -188,7 +189,45 @@ and let `hot` lead to it with `"state_name": "warm"` and `"min_rollover_age": "1
 - A closed index has no document count and no size, so leave a state that closes it by age.
 - In a cluster, every node must run 7.11.0 or later before a policy may name them.
 
-In a cluster, upgrade every node first: until then `data_stream` in a template is a 400.
+### Keep a disk from filling up
+
+Seven days of logs fit on the disk until a busy week. Two conditions of Edgewit's own delete the oldest indices by the
+space they take (vNEXT):
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/_ism/policies/budget -H 'content-type: application/json' -d '{
+  "policy": {
+    "description": "At most 50 GB of logs, and a tenth of the disk free",
+    "default_state": "hot",
+    "states": [
+      {
+        "name": "hot",
+        "actions": [{"rollover": {"min_index_age": "1d", "min_size": "5gb"}}],
+        "transitions": [
+          {"state_name": "gone", "conditions": {"max_total_size": "50gb"}},
+          {"state_name": "gone", "conditions": {"min_free_disk": "10%"}}
+        ]
+      },
+      {"name": "gone", "actions": [{"delete": {}}], "transitions": []}
+    ],
+    "ism_template": {"index_patterns": ["logs-*"], "priority": 1}
+  }
+}'
+```
+
+| Condition | Met by |
+|---|---|
+| `"max_total_size": "50gb"` | The oldest indices of the policy, once all of them take more than 50 GB. Replicas count |
+| `"min_free_disk": "10%"` or `"20gb"` | The oldest indices of the policy on a disk with less free, as many as it takes |
+
+- The index that takes the writes stays, and so does the newest index of the policy.
+- One index goes at a time, so roll over at about a tenth of the budget: 5 GB for 50 GB.
+- The policy looks every `ism.job_interval_secs` (5 minutes by default). Leave room for what arrives in between.
+- `min_free_disk` counts every file on the disk. If another program fills it, the policy deletes all its indices but the
+  newest. On a shared disk, use `max_total_size`.
+- Add `{"min_rollover_age": "7d"}` as a third transition, and whichever comes first deletes.
+- `GET /_plugins/_ism/explain/logs-web` shows the limit and the present figure in `info.conditions`.
+- In a cluster, every node must run vNEXT or later before a policy may name them.
 
 ## Ingest pipelines
 

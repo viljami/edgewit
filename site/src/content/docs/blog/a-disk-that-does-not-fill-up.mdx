@@ -1,0 +1,67 @@
+---
+title: 'A disk that does not fill up'
+description: 'Two new conditions for ISM policies delete the oldest indices when the data reaches a size, or when the disk runs out of space.'
+date: 2026-12-23T18:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Eight days of logs, a budget of 10 MB, and one policy: the oldest six days went, the newest two stayed. OpenSearch users have asked for this for years.'
+---
+
+"Keep seven days of logs" is a guess about the disk. It holds until a service starts to log each request twice. Then the
+disk reaches 95%, every index stops taking writes, and somebody deletes indices by hand.
+
+What people want to say is "keep as much as fits". They asked
+[OpenSearch](https://github.com/opensearch-project/index-management/issues/44) and
+[Elasticsearch](https://github.com/elastic/elasticsearch/issues/49392) for it. Edgewit has it now.
+
+## Give the logs 10 MB
+
+We wrote eight days of logs into the data stream `logs-web`, 20,000 lines a day, with a rollover after each day. Every
+backing index took 4.3 MB, 34 MB in all. Then we gave them a budget:
+
+```json
+{
+  "name": "kept",
+  "transitions": [{"state_name": "gone", "conditions": {"max_total_size": "10mb"}}]
+},
+{
+  "name": "gone",
+  "actions": [{"delete": {}}]
+}
+```
+
+| `logs-web` | Backing indices | Lines | Size |
+|---|---|---|---|
+| Before | 1 to 8 | 160,000 | 34 MB |
+| After | 7 and 8 | 40,000 | 8.2 MB |
+
+`GET /_plugins/_ism/explain/logs-web` shows how much is left to spend:
+
+```json
+"info": {
+  "message": "Evaluating transition conditions [index=.ds-logs-web-000007]",
+  "conditions": {"max_total_size": {"condition": "10mb", "current": "8.2mb"}}
+}
+```
+
+## Or keep some of the disk free
+
+`"min_free_disk": "10%"` looks at the disk instead of the data. In a cluster it looks at each node's own disk, and only an
+index with a copy on the full one goes. It takes a size too: `"20gb"`.
+
+It counts every file, also those of other programs. On a disk that Edgewit shares, `max_total_size` is the safer one.
+
+## What stays
+
+- The index that takes the writes, and the newest index of the policy, whatever the limit says.
+- Everything, when a node does not say how full its disk is. The policy tries again on its next run.
+- Everything, when the limit cannot be reached: 500 GB free on a disk of 250 GB deletes nothing.
+
+## Why a condition
+
+We could have added a setting such as `max_disk_usage`. A policy already knows which indices belong together, what to do
+with them and how to show it. So the budget works with the rest of ISM: put a `snapshot` action before the `delete`, and
+the oldest day moves to the backup before it leaves the disk.
+
+OpenSearch refuses these two conditions, so take them out of a policy before you move it there. The
+[ingestion guide](../../guides/ingestion/#keep-a-disk-from-filling-up) has a complete policy.
