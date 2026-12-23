@@ -133,7 +133,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/logs-web/_search?pretty'
 
 ### Give a stream an alias
 
-An application that uses `logs` can move from an index to a data stream without a new name (vNEXT). The alias covers both,
+An application that uses `logs` can move from an index to a data stream without a new name (8.1.0). The alias covers both,
 and the stream takes the writes:
 
 ```sh
@@ -151,7 +151,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_aliases -H 'content-ty
 - **A rollover keeps the aliases.** `POST /logs/_rollover` rolls the stream over that takes the writes.
 - **`DELETE /logs-web/_alias/logs`** removes the alias from the stream. If the template has it too, remove it there as
   well, or the next backing index gets it again.
-- **In a cluster,** every node must run vNEXT or later first.
+- **In a cluster,** every node must run 8.1.0 or later first.
 
 OpenSearch 3.10.1 has no aliases of data streams.
 
