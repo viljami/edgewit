@@ -390,13 +390,10 @@ impl IndexError {
     /// OpenSearch's `unavailable_shards_exception`: shard `number` of `index` has no live node (ADR 0022).
     #[must_use]
     pub fn shard_unavailable(index: &str, number: u32) -> Self {
-        Self {
-            index: Some(index.to_owned()),
-            ..Self::of_kind(
-                ErrorKind::UnavailableShardsException,
-                format!("[{index}][{number}] primary shard is not active"),
-            )
-        }
+        Self::of_kind(
+            ErrorKind::UnavailableShardsException,
+            format!("[{index}][{number}] primary shard is not active"),
+        )
     }
 
     /// OpenSearch's `cluster_block_exception` (429) for a write to `index` while it has the flood stage block

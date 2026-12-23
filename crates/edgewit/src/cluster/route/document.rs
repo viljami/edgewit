@@ -5,7 +5,7 @@ use std::{sync::Arc, time::Duration};
 use axum::{
     body::{Body, to_bytes},
     extract::{Query, Request},
-    http::{Method, StatusCode, Uri},
+    http::{Method, StatusCode, Uri, request::Parts},
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::{Member, state::ShardState};
@@ -14,7 +14,9 @@ use serde_json::Value;
 use tokio::time::Instant;
 
 use super::{Context, forward, percent_decode, routing, run_here};
-use crate::{cluster::bulk, documents::if_match, error::OpenSearchError};
+use crate::{
+    active_shards::WriteTimeout, cluster::bulk, documents::if_match, error::OpenSearchError,
+};
 
 /// How long to wait for the cluster state that made a node refuse a document, and how often to look.
 const NEWER_STATE: Duration = Duration::from_secs(1);
@@ -30,7 +32,7 @@ pub(super) async fn document(
     let name = percent_decode(index);
     // As in OpenSearch, an update creates an index but no data stream.
     let updates = request.uri().path().contains("/_update/");
-    if creates(&request)
+    if writes(request.method(), request.uri())
         && !(updates && context.engine.streams_by_template(&name).unwrap_or(false))
         && let Err(response) = bulk::create_missing(context, request.headers(), [&*name]).await
     {
@@ -42,6 +44,15 @@ pub(super) async fn document(
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    // A write waits for an active primary, a read does not.
+    let waits = match Waits::of(&parts) {
+        Ok(waits) => waits,
+        Err(refused) => return refused.into_response(),
+    };
+    let deadline = Instant::now()
+        + waits
+            .as_ref()
+            .map_or(NEWER_STATE, |waits| waits.timeout.limit);
     let mut place = place(context, &name, routed).await;
     loop {
         let request = Request::from_parts(parts.clone(), Body::from(body.clone()));
@@ -53,17 +64,72 @@ pub(super) async fn document(
             }
             Some((_, Some(member))) => forward(context, member, request).await,
             Some((unavailable, None)) => {
-                return OpenSearchError::from(unavailable.clone()).into_response();
+                let response = OpenSearchError::from(unavailable.clone()).into_response();
+                if waits.is_none() {
+                    return response;
+                }
+                response
             }
         };
         let (response, refused) = not_active(response).await;
         if !refused {
             return response;
         }
-        let Some(newer) = moved(context, &name, routed, &place).await else {
-            return response;
+        let look_until = deadline.min(Instant::now() + NEWER_STATE);
+        let newer = moved(context, &name, routed, &place, look_until).await;
+        if Instant::now() >= deadline {
+            return match (waits, place) {
+                (Some(waits), Some((unavailable, _))) => waits.over(unavailable).into_response(),
+                _ => response,
+            };
+        }
+        // Sent again to the same place too: the node asked may have been the one behind.
+        place = newer.unwrap_or(place);
+    }
+}
+
+/// How a write waits for the primary of its shard.
+struct Waits {
+    timeout: WriteTimeout,
+    updates: bool,
+}
+
+impl Waits {
+    /// That of the request `parts`; `None` for a read.
+    ///
+    /// # Errors
+    ///
+    /// A 400 for a `timeout` that is not a time.
+    fn of(parts: &Parts) -> Result<Option<Self>, OpenSearchError> {
+        if parts.method != Method::DELETE && !writes(&parts.method, &parts.uri) {
+            return Ok(None);
+        }
+        // The node that runs the request refuses a query that cannot be read.
+        let query =
+            Query::try_from_uri(&parts.uri).map_or_else(|_| Vec::new(), |Query(query)| query);
+        Ok(Some(Self {
+            timeout: WriteTimeout::parse(&query)?,
+            updates: parts.uri.path().contains("/_update/"),
+        }))
+    }
+
+    /// OpenSearch's error once the time is over and the shard is still `unavailable`.
+    fn over(&self, unavailable: IndexError) -> OpenSearchError {
+        let shown = &self.timeout.shown;
+        let shard = unavailable
+            .reason
+            .strip_suffix(" primary shard is not active");
+        let reason = match shard {
+            Some(shard) if self.updates => format!(
+                "{shard} [1] shardIt, [0] active : Timeout waiting for [{shown}], request: indices:data/write/update"
+            ),
+            _ => format!("{} Timeout: [{shown}]", unavailable.reason),
         };
-        place = newer;
+        IndexError {
+            reason,
+            ..unavailable
+        }
+        .into()
     }
 }
 
@@ -88,9 +154,14 @@ async fn place(context: &Context, name: &str, routed: &str) -> Place {
 }
 
 /// The other place the document goes to by now, when a rollover or a move of the primary overtook the request that
-/// went to `old`: the node asked may have known of it before this one. `None` when it stays there.
-async fn moved(context: &Context, name: &str, routed: &str, old: &Place) -> Option<Place> {
-    let deadline = Instant::now() + NEWER_STATE;
+/// went to `old`: the node asked may have known of it before this one. `None` when it is still there at `deadline`.
+async fn moved(
+    context: &Context,
+    name: &str,
+    routed: &str,
+    old: &Place,
+    deadline: Instant,
+) -> Option<Place> {
     loop {
         let now = place(context, name, routed).await;
         if now != *old {
@@ -115,10 +186,9 @@ async fn not_active(response: Response) -> (Response, bool) {
     (Response::from_parts(parts, Body::from(body)), refused)
 }
 
-/// Whether `request`, on one document, may create its index (ADR 0124): a write, but no delete.
-fn creates(request: &Request) -> bool {
-    matches!(*request.method(), Method::PUT | Method::POST)
-        && !request.uri().path().contains("/_explain/")
+/// Whether a request on one document writes it, and may create its index (ADR 0124); a delete may not.
+fn writes(method: &Method, uri: &Uri) -> bool {
+    matches!(*method, Method::PUT | Method::POST) && !uri.path().contains("/_explain/")
 }
 
 /// `POST /{index}/_doc`: the coordinating node picks the id, so it knows the shard, and sends it as a `PUT`.
