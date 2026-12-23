@@ -50,6 +50,7 @@
 | `POST /{index}/_close`, `POST /{index}/_open` | Close and open indices |
 
 | `PUT /{index}/_block/{block}` | Turn on a [block](../../guides/configuration/#block-an-index): `write`, `read`, `read_only` or `metadata` (vNEXT) |
+| `POST`, `PUT /{index}/_clone/{target}`, `/_split/{target}`, `/_shrink/{target}` | [A new index of a finished one](../../guides/configuration/#change-the-number-of-shards), with as many, more or fewer shards (vNEXT) |
 
 | `POST [/{index}]/_flush`, `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear cache (Edgewit keeps none) |
 

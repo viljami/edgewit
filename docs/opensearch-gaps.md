@@ -29,7 +29,6 @@ Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`
 
 | Missing | Note |
 |---|---|
-| `POST /{index}/_shrink`, `_split`, `_clone` | Rare at the edge |
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
 | `GET /{index}/_termvectors`, `/_search_shards`, `/_segments`, `/_source/{id}`, legacy `_template`, `_rank_eval` | Occasional |
 | `POST /_search/template`, `_render/template`, `_msearch/template` | Mustache templates |

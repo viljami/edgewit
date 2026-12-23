@@ -13,7 +13,7 @@
 
 | Analysis | the filters that add words (`synonym`, `synonym_graph`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter`, `word_delimiter_graph`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, decompounders) and `condition`, `predicate_token_filter`, `min_hash`, `delimited_payload`, `hunspell`, `dutch_stem`, `french_stem`, `german_stem`, `russian_stem`; the `light_` and `minimal_` stemmers of most languages, `kstem`; the tokenizers `classic`, `thai` and `uax_url_email`; the `thai` and `snowball` analyzers; normalizers; word lists from files (`*_path`) |
 
-| Index APIs | legacy `_template`, `_shrink`, `_split`, `_clone`, `_segments`, `_search_shards`, `_termvectors`, `/{index}/_source/{id}` |
+| Index APIs | legacy `_template`, `_segments`, `_search_shards`, `_termvectors`, `/{index}/_source/{id}` |
 
 | Cluster APIs | `detailed` in `_cat/segment_replication` |
 
