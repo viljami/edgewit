@@ -165,6 +165,11 @@ fn resize() -> Access {
 #[case::simulate("POST", "/_ingest/pipeline/logs/_simulate", cluster(&["cluster:admin/ingest/pipeline/simulate"]))]
 #[case::simulate_inline("POST", "/_ingest/pipeline/_simulate", cluster(&["cluster:admin/ingest/pipeline/simulate"]))]
 #[case::delete_pit("DELETE", "/_search/point_in_time", cluster(&["indices:data/read/point_in_time/delete"]))]
+#[case::scale(
+    "POST",
+    "/logs/_scale",
+    index("indices:admin/scale/search_only", "logs", false)
+)]
 #[case::close("POST", "/logs/_close", index("indices:admin/close", "logs", false))]
 #[case::open("POST", "/logs/_open", index("indices:admin/open", "logs", false))]
 #[case::block(
