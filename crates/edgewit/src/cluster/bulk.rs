@@ -47,12 +47,18 @@ type Group = (Option<Member>, Vec<usize>);
 struct Operation {
     /// Its action line, and its source line when it has one.
     lines: [Bytes; 2],
-    /// The name it writes to, and the id or routing that selects its shard.
-    target: (String, String),
+    target: Target,
     /// The index uuid and shard number it writes to; `None` runs it here.
     shard: Option<(String, u32)>,
     /// The missing index it asks for (ADR 0124).
     creates: Option<String>,
+}
+
+/// The name an operation writes to, and the id and routing that select its shard.
+struct Target {
+    name: String,
+    id: String,
+    routing: Option<String>,
 }
 
 impl Operation {
@@ -66,11 +72,12 @@ impl Operation {
     }
 }
 
-/// The index uuid and shard number that a write of `routed` to `name` goes to now.
-fn shard_of(engine: &Engine, (name, routed): &(String, String)) -> Option<(String, u32)> {
+/// The index uuid and shard number that a write to `target` goes to now.
+fn shard_of(engine: &Engine, target: &Target) -> Option<(String, u32)> {
     let catalog = engine.catalog();
-    let meta = catalog.get(&catalog.write_index(name).ok()?)?;
-    let number = edgewit_core::routing::shard_of(routed, meta.settings.number_of_shards);
+    let meta = catalog.get(&catalog.write_index(&target.name).ok()?)?;
+    let placement = meta.settings.placement();
+    let number = placement.shard(&target.id, target.routing.as_deref());
     Some((meta.uuid, number))
 }
 

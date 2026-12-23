@@ -37,7 +37,7 @@ pub(super) async fn document(
         return response;
     }
     let routing = routing(request.uri());
-    let routed = routing.as_deref().unwrap_or(id);
+    let routed = (id, routing.as_deref());
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
@@ -70,15 +70,18 @@ pub(super) async fn document(
 /// Where a document goes: the node with its shard's started primary, and the error to answer when there is none.
 type Place = Option<(IndexError, Option<Member>)>;
 
+/// A document's id and custom routing, which select its shard.
+type Routed<'a> = (&'a str, Option<&'a str>);
+
 /// Where the document that `routed` selects in `name` goes now; `None` when `name` has no index to write to.
-async fn place(context: &Context, name: &str, routed: &str) -> Place {
+async fn place(context: &Context, name: &str, (id, routing): Routed<'_>) -> Place {
     let catalog = context.engine.catalog();
     let meta = catalog
         .write_index(name)
         .or_else(|_| catalog.single_index(name))
         .ok()
         .and_then(|name| catalog.get(&name))?;
-    let number = edgewit_core::routing::shard_of(routed, meta.settings.number_of_shards);
+    let number = meta.settings.placement().shard(id, routing);
     let state = bulk::placed(context, &meta.uuid).await;
     let member = match state.shard(&meta.uuid, number) {
         ShardState::Started(member) => Some(member.clone()),
@@ -89,7 +92,7 @@ async fn place(context: &Context, name: &str, routed: &str) -> Place {
 
 /// The other place the document goes to by now, when a rollover or a move of the primary overtook the request that
 /// went to `old`: the node asked may have known of it before this one. `None` when it stays there.
-async fn moved(context: &Context, name: &str, routed: &str, old: &Place) -> Option<Place> {
+async fn moved(context: &Context, name: &str, routed: Routed<'_>, old: &Place) -> Option<Place> {
     let deadline = Instant::now() + NEWER_STATE;
     loop {
         let now = place(context, name, routed).await;

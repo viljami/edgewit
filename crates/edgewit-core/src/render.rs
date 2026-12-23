@@ -20,6 +20,9 @@ pub fn index(meta: &IndexMeta) -> Value {
         "uuid": meta.uuid,
         "version": { "created": VERSION_CREATED },
     });
+    if let Some(size) = meta.settings.routing_partition_size {
+        settings["routing_partition_size"] = size.to_string().into();
+    }
     if let Some(expand) = &meta.settings.auto_expand_replicas {
         settings["auto_expand_replicas"] = expand.as_str().into();
     }

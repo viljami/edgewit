@@ -422,7 +422,7 @@ impl Engine {
     ///
     /// Those of [`Catalog::create`]; a failure to attach a policy is not one, the index exists by then.
     pub fn create_index(&self, meta: &IndexMeta) -> Result<(), IndexError> {
-        self.catalog.create(meta.clone())?;
+        self.catalog.create(self.placed(meta)?)?;
         if let Err(err) = self.ism.on_created(meta) {
             tracing::warn!(
                 "index [{}]: no ISM policy attached: {}",
@@ -484,12 +484,14 @@ fn index_from(name: &str, body: &[u8]) -> Result<IndexMeta, IndexError> {
         mappings,
         aliases,
     } = crate::create_body::CreateBody::parse(body)?;
-    Ok(IndexMeta {
+    let meta = IndexMeta {
         settings,
         mappings,
         aliases,
         ..IndexMeta::new(name)?
-    })
+    };
+    crate::settings::placement::check(&meta)?;
+    Ok(meta)
 }
 
 #[cfg(test)]

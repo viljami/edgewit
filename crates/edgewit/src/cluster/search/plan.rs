@@ -139,7 +139,7 @@ pub(crate) fn plan(
     };
     for meta in names.iter().filter_map(|name| engine.catalog().get(name)) {
         for number in (0..meta.settings.number_of_shards)
-            .filter(|n| only.keeps(meta.settings.number_of_shards, *n))
+            .filter(|n| only.keeps(meta.settings.placement(), *n))
         {
             let shard = (meta.uuid.as_str(), number);
             match plan.choice.copy(&state, &cluster.local.id, shard) {
