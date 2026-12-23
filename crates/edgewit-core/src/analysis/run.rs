@@ -10,7 +10,7 @@ use super::{
     builtin,
     chain::{Chain, Component},
     char_filter::CharFilter,
-    filter::Filter,
+    filter::defined::Defined,
     params::{Params, not_supported, text as setting},
     refusal::Refusal,
     registry::Analyzers,
@@ -155,6 +155,9 @@ fn render(
             fields.insert("type".to_owned(), token.kind.into());
             let position = position_base + i64::from(token.position);
             fields.insert("position".to_owned(), position.into());
+            if token.length > 1 {
+                fields.insert("positionLength".to_owned(), token.length.into());
+            }
             if request.explain {
                 let keyword = marks.then_some(token.keyword);
                 let frequency = analysis.chain.tokenizer.part.counts();
@@ -187,7 +190,7 @@ fn extras(
         fields.insert("keyword".to_owned(), keyword.into());
     }
     if shown("positionLength") {
-        fields.insert("positionLength".to_owned(), 1.into());
+        fields.insert("positionLength".to_owned(), token.length.into());
     }
     if frequency && shown("termFrequency") {
         fields.insert("termFrequency".to_owned(), 1.into());
@@ -279,13 +282,13 @@ impl Parts<'_> {
     /// OpenSearch's custom normalizer: the whole text as one token, through filters that keep it whole.
     fn build(&self, request: &Request) -> Result<Analysis, IndexError> {
         let normalizer = request.tokenizer.is_none();
-        let difference = self.analyzers.max_ngram_difference();
+        let differences = self.analyzers.differences();
         let tokenizer = match &request.tokenizer {
             Some(component) => self.find(
                 component,
                 "tokenizer",
                 |name| self.analyzers.tokenizer(name),
-                |_, kind, params| Tokenizer::define(kind, params, difference),
+                |_, kind, params| Tokenizer::define(kind, params, differences.ngrams()),
             )?,
             None => Component::new("keyword", Tokenizer::Keyword),
         };
@@ -307,8 +310,13 @@ impl Parts<'_> {
                 component,
                 "filter",
                 |name| self.analyzers.filter(name),
-                Filter::define,
+                |name, kind, params| Defined::define(name, kind, params, &differences),
             )?;
+            let part = filter
+                .part
+                .finish(&filter.name, &chain, self.analyzers, true)
+                .map_err(Refusal::into_error)?;
+            let filter = Component::new(filter.name, part);
             if normalizer && !filter.part.normalizes() {
                 return Err(IndexError::illegal_argument(format!(
                     "Custom normalizer may not use filter [{}]",
@@ -367,7 +375,7 @@ impl Parts<'_> {
 
 /// Whether OpenSearch has a component `name` only with settings of its own.
 fn needs_settings(name: &str) -> bool {
-    Filter::needs_settings(name) || CharFilter::needs_settings(name)
+    Defined::needs_settings(name) || CharFilter::needs_settings(name)
 }
 
 #[cfg(test)]

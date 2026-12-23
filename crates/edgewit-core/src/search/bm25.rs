@@ -19,13 +19,14 @@ use tantivy::{
     schema::IndexRecordOption,
 };
 
-use crate::store::NORMS;
+use crate::store::{NORMS, SHARED};
 
 mod explain;
 mod impacts;
 mod places;
 mod scored;
 mod scorer;
+pub mod spans;
 
 pub use scored::Scored;
 
@@ -158,6 +159,11 @@ impl Lengths {
                 }
             }
         }
+        if let Some(column) = norms(reader, &format!("{path}{SHARED}")) {
+            for doc in 0..reader.max_doc() {
+                lengths.total += u64::try_from(column.first(doc)).unwrap_or(0);
+            }
+        }
         let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
         // Merged-away segments leave entries behind: start over now and then rather than grow without end.
         if cache.len() >= 4096 {
@@ -186,15 +192,35 @@ fn norms(reader: &SegmentReader, path: &str) -> Option<Norms> {
 pub struct Clause {
     /// The terms and their positions relative to the first.
     pub terms: Vec<(Term, u32)>,
-    /// The other terms that its last place may hold, as the end of a `match_phrase_prefix` does.
-    pub others: Vec<Term>,
+    /// The other terms that a place may hold, each with the place's index in `terms`: synonyms, or the words that the end
+    /// of a `match_phrase_prefix` stands for.
+    pub others: Vec<(usize, Term)>,
     /// The clause's own boost; the query's boost multiplies it before the idf, as Lucene nests boosts.
     pub boost: f32,
     pub idf: f32,
-    /// How many documents hold each term, `others` included, for the explanation (`_explain`, ADR 0045).
+    /// How many documents hold each term, `others` included, for the explanation (`_explain`, ADR 0045); the most of
+    /// them for synonyms, which are one term to the score.
     pub doc_freqs: Vec<u64>,
     /// How far a phrase's terms may move from their places (`match_phrase`'s `slop`); 0 for the exact phrase.
     pub slop: u32,
+}
+
+impl Clause {
+    /// The term, when the clause is one alone.
+    #[must_use]
+    pub fn term(&self) -> Option<&Term> {
+        match (self.terms.as_slice(), self.others.as_slice()) {
+            ([(term, _)], []) => Some(term),
+            _ => None,
+        }
+    }
+
+    /// The terms that the place at `place` in `terms` may hold.
+    fn terms_at(&self, place: usize) -> impl Iterator<Item = &Term> {
+        let others = self.others.iter().filter(move |(at, _)| *at == place);
+        let first = self.terms.get(place).map(|(term, _)| term);
+        first.into_iter().chain(others.map(|(_, term)| term))
+    }
 }
 
 /// Documents matching at least `minimum` of `clauses` in the `text` field `path` of `_text`.
@@ -229,7 +255,7 @@ impl Weight for TextQuery {
         callback: &mut dyn FnMut(DocId, Score) -> Score,
     ) -> tantivy::Result<()> {
         if let [clause] = self.clauses.as_slice()
-            && let [(term, _)] = clause.terms.as_slice()
+            && let Some(term) = clause.term()
         {
             let norms = norms(reader, &self.path);
             if let Some(blocks) = impacts::blocks(reader, term, norms.as_ref())? {
@@ -259,10 +285,11 @@ impl Weight for TextQuery {
             let mut bounded = Vec::with_capacity(self.clauses.len());
             for (clause, docs) in self.clauses.iter().zip(self.clause_docs(reader, 1.0)?) {
                 let mut blocks = Vec::with_capacity(clause.terms.len());
-                // The blocks of one term do not bound a place that others may take.
-                let bounding = clause.terms.len() - usize::from(!clause.others.is_empty());
-                for (term, _) in &clause.terms[..bounding] {
-                    blocks.extend(impacts::blocks(reader, term, norms.as_ref())?);
+                for (at, (term, _)) in clause.terms.iter().enumerate() {
+                    // The blocks of one term do not bound a place that others may take.
+                    if clause.terms_at(at).count() == 1 {
+                        blocks.extend(impacts::blocks(reader, term, norms.as_ref())?);
+                    }
                 }
                 bounded.push(Bounded { docs, blocks });
             }
@@ -323,14 +350,10 @@ impl TextQuery {
                 IndexRecordOption::WithFreqs
             };
             let mut postings = Vec::with_capacity(clause.terms.len());
-            let last = clause.terms.len().saturating_sub(1);
-            for (place, (term, _)) in clause.terms.iter().enumerate() {
+            for place in 0..clause.terms.len() {
                 let mut found = Vec::new();
-                found.extend(index.read_postings(term, option)?);
-                if place == last {
-                    for other in &clause.others {
-                        found.extend(index.read_postings(other, option)?);
-                    }
+                for term in clause.terms_at(place) {
+                    found.extend(index.read_postings(term, option)?);
                 }
                 let Some(place) = Place::new(found) else {
                     postings.clear();

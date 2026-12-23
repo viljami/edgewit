@@ -11,6 +11,7 @@ pub mod builtin;
 pub mod chain;
 pub mod char_filter;
 pub mod definitions;
+pub mod differences;
 pub mod filter;
 pub mod language;
 pub mod offsets;
@@ -47,7 +48,7 @@ pub enum TooLong {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Analyzer(Arc<Built>);
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Built {
     name: String,
     chain: Chain,
@@ -80,6 +81,15 @@ impl Analyzer {
             patterns: None,
             custom: true,
             gap,
+        }))
+    }
+
+    /// This analyzer with `gap` positions between two values of a field.
+    #[must_use]
+    pub fn with_gap(&self, gap: i32) -> Self {
+        Self(Arc::new(Built {
+            gap,
+            ..Built::clone(&self.0)
         }))
     }
 
@@ -140,15 +150,30 @@ impl Analyzer {
         self.0.chain.run(text).list
     }
 
+    /// Whether the analyzer can put two tokens at one position, or have one span several.
+    #[must_use]
+    pub fn stacks(&self) -> bool {
+        self.0
+            .chain
+            .filters
+            .iter()
+            .any(|filter| filter.part.stacks())
+    }
+
+    /// The tokens of the text of a query, whether queries read them by position only, whatever they span, and whether the
+    /// last one ends where the analyzer stopped reading.
+    #[must_use]
+    pub fn analyze_query(&self, text: &str) -> (Vec<Token>, bool, bool) {
+        let tokens = self.0.chain.run(text);
+        let ends = ends_with_word(&tokens);
+        (tokens.list, tokens.flat, ends)
+    }
+
     /// Whether the last token of `text` ends where the analyzer stopped reading, so that a longer word may start
     /// with it.
     #[must_use]
     pub fn ends_with_word(&self, text: &str) -> bool {
-        let tokens = self.0.chain.run(text);
-        tokens
-            .list
-            .last()
-            .is_some_and(|last| last.end == tokens.end_offset)
+        ends_with_word(&self.0.chain.run(text))
     }
 
     /// The tokens of each value of a field, at the positions the index has them: `gap` positions are between two
@@ -189,6 +214,11 @@ impl Analyzer {
             .find(|token| token.len() > MAX_TERM_BYTES)
             .map(TooLong::Term)
     }
+}
+
+fn ends_with_word(tokens: &token::Tokens<'_>) -> bool {
+    let last = tokens.list.last();
+    last.is_some_and(|last| last.end == tokens.end_offset)
 }
 
 #[cfg(test)]

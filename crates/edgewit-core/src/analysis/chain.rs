@@ -6,6 +6,7 @@ use super::{
     char_filter::CharFilter,
     filter::Filter,
     offsets::Filtered,
+    refusal::Refusal,
     token::Tokens,
     tokenizer::Tokenizer,
 };
@@ -55,6 +56,7 @@ impl Chain {
                 list,
                 end_offset: text.len(),
                 reads: self.tokenizer.part.reads(),
+                flat: false,
                 budget,
             };
         }
@@ -77,6 +79,7 @@ impl Chain {
             list,
             end_offset: offset(filtered.text.len()),
             reads: self.tokenizer.part.reads(),
+            flat: false,
             budget,
         }
     }
@@ -92,17 +95,40 @@ impl Chain {
             spent = spent.saturating_add(text.saturating_mul(PLACED));
         }
         spent = spent.saturating_add(self.tokenizer.part.spends(text));
-        let mut token = self.tokenizer.part.longest(text);
+        let mut tokens = self.tokenizer.part.size(text);
         for filter in &self.filters {
-            token = filter.part.longest(token);
-            if filter.part.spends() {
-                spent = spent.saturating_add(cost(text, 0));
-                text = filter.part.longest(text);
-                spent = spent.saturating_add(text);
+            let (grown, spends) = filter.part.grows(tokens);
+            tokens = grown;
+            if spends {
+                spent = spent
+                    .saturating_add(cost(tokens.count, 0))
+                    .saturating_add(tokens.bytes);
             }
         }
         // Another case or a stem of a word can take a few times more bytes.
-        token > MAX_TERM_BYTES / 4 || spent > MAX_BYTES
+        tokens.longest > MAX_TERM_BYTES / 4 || spent > MAX_BYTES
+    }
+
+    /// The chain as it reads the rules of a synonym filter after it: without the synonyms of the ones before.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `illegal_argument_exception` for a filter that makes more words of one.
+    pub fn for_synonyms(&self) -> Result<Self, Refusal> {
+        let mut chain = self.clone();
+        chain.filters = self
+            .filters
+            .iter()
+            .map(|filter| {
+                Ok(filter
+                    .part
+                    .for_synonyms(&filter.name)?
+                    .map(|part| (filter, part)))
+            })
+            .filter_map(Result::transpose)
+            .map(|found| found.map(|(filter, part)| Component::new(filter.name.clone(), part)))
+            .collect::<Result<_, Refusal>>()?;
+        Ok(chain)
     }
 
     /// `pattern`, such as `query_string`'s `Wor*`, in the letters of the tokens: through the components that only change

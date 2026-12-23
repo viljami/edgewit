@@ -52,6 +52,23 @@ impl Params {
         })
     }
 
+    /// The lines of a list of words or rules, numbered from 1, without the comments, which start with `#`. A rule for `#`
+    /// itself, such as `# => ALPHA`, is none.
+    #[must_use]
+    pub fn lines(&self, name: &str) -> Option<Vec<(usize, String)>> {
+        let is_comment = |line: &str| {
+            line.strip_prefix('#')
+                .is_some_and(|rest| !rest.trim_start().starts_with("=>"))
+        };
+        let lines = self.list(name)?.into_iter().zip(1..);
+        Some(
+            lines
+                .filter(|(line, _)| !is_comment(line))
+                .map(|(line, number)| (number, line))
+                .collect(),
+        )
+    }
+
     /// # Errors
     ///
     /// OpenSearch's `settings_exception` for a value that is no Java `int`.

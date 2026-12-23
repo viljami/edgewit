@@ -11,7 +11,9 @@ use super::{
     dis_max::DisMax,
     full_text::{Match, Operator},
     multi_match::{self, MultiMatch},
+    places::{Place, Places},
     query::{Bool, Query},
+    stacked::{self, Clauses, Leaves, Stacked},
     text::{stats_of, term_among, term_doc_freq},
 };
 use crate::{
@@ -21,16 +23,27 @@ use crate::{
     mapping::{FieldType, Mappings},
 };
 
-/// One word in several `text` fields, weighed as if they were one: Lucene's `BlendedTermQuery`.
+/// One word, or any of its synonyms, in several `text` fields, weighed as if they were one: Lucene's
+/// `BlendedTermQuery`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Blended {
-    pub word: String,
+    pub words: Vec<String>,
     /// The fields and their boosts.
     pub fields: Vec<(String, f32)>,
     /// How much the fields that do not score best add to the score.
     pub tie_breaker: f32,
     /// A field that is not indexed matches nothing instead of failing.
     pub lenient: bool,
+}
+
+impl Blended {
+    /// Each word in each field, with the field's boost.
+    pub fn each(&self) -> impl Iterator<Item = (&str, &str, f32)> {
+        self.fields.iter().flat_map(|(field, boost)| {
+            let words = self.words.iter();
+            words.map(|word| (field.as_str(), word.as_str(), *boost))
+        })
+    }
 }
 
 /// Fields with the same analyzer; those that are not `text` have none. As in OpenSearch, a field with no analyzer in its
@@ -102,6 +115,11 @@ fn groups<'m>(
 /// The words of `query` in the fields of `group`, one clause for each.
 fn words(mappings: &Mappings, query: &MultiMatch, group: &Group<'_>) -> Query {
     let whole = text(&query.query);
+    if let Some((analyzer, _)) = &group.analyzer
+        && let Some(words) = Stacked::of(analyzer, &whole)
+    {
+        return words_at_places(mappings, query, group, &words);
+    }
     let words: Vec<String> = match &group.analyzer {
         Some((analyzer, _)) => {
             let tokens = analyzer.analyze(&whole).into_iter();
@@ -111,7 +129,7 @@ fn words(mappings: &Mappings, query: &MultiMatch, group: &Group<'_>) -> Query {
     };
     let mut clauses: Vec<Query> = words
         .into_iter()
-        .map(|word| any_field(mappings, query, group, word))
+        .map(|word| any_field(mappings, query, group, vec![word]))
         .collect();
     match clauses.len() {
         0 if query.zero_terms_all => Query::MatchAll { boost: query.boost },
@@ -136,8 +154,84 @@ fn words(mappings: &Mappings, query: &MultiMatch, group: &Group<'_>) -> Query {
     }
 }
 
-/// `word` in any field of `group`. Fields that are not `text` have no statistics to blend.
-fn any_field(mappings: &Mappings, query: &MultiMatch, group: &Group<'_>, word: String) -> Query {
+/// As [`words`], for words of which some share a place.
+fn words_at_places(
+    mappings: &Mappings,
+    query: &MultiMatch,
+    group: &Group<'_>,
+    words: &Stacked,
+) -> Query {
+    let leaves = AnyField {
+        mappings,
+        query,
+        group,
+    };
+    let how = Clauses {
+        operator: query.operator,
+        last_is_start: false,
+        long_synonyms: query.long_synonyms,
+    };
+    let minimum = query.minimum_should_match.as_deref();
+    stacked::whole(words.clauses(&leaves, how), 1.0, minimum)
+}
+
+/// Words searched in the fields of a group as if they were one.
+struct AnyField<'a> {
+    mappings: &'a Mappings,
+    query: &'a MultiMatch,
+    group: &'a Group<'a>,
+}
+
+impl AnyField<'_> {
+    /// The best of the phrase in each field.
+    fn places(&self, places: &[Place], slop: u32, max_expansions: Option<usize>) -> Query {
+        let fields = self.group.fields.iter();
+        let phrases = fields.map(|(field, weight)| {
+            Query::Places(Places {
+                field: field.clone(),
+                places: places.to_vec(),
+                slop,
+                max_expansions,
+                boost: self.query.boost * weight,
+            })
+        });
+        Query::DisMax {
+            queries: phrases.collect(),
+            tie_breaker: self.query.tie_breaker.unwrap_or(0.0),
+            boost: 1.0,
+        }
+    }
+}
+
+impl Leaves for AnyField<'_> {
+    fn word(&self, word: String) -> Query {
+        any_field(self.mappings, self.query, self.group, vec![word])
+    }
+
+    fn any(&self, words: Vec<String>) -> Query {
+        any_field(self.mappings, self.query, self.group, words)
+    }
+
+    fn start(&self, start: String) -> Query {
+        self.word(start)
+    }
+
+    fn phrase(&self, places: Vec<Place>, slop: u32) -> Query {
+        self.places(&places, slop, None)
+    }
+
+    fn phrase_start(&self, places: Vec<Place>, slop: u32) -> Query {
+        self.places(&places, slop, Some(self.query.max_expansions))
+    }
+}
+
+/// Any of `words` in any field of `group`. Fields that are not `text` have no statistics to blend.
+fn any_field(
+    mappings: &Mappings,
+    query: &MultiMatch,
+    group: &Group<'_>,
+    words: Vec<String>,
+) -> Query {
     let lenient = multi_match::lenient(query);
     let (blended, others): (Vec<_>, Vec<_>) = group
         .fields
@@ -147,18 +241,19 @@ fn any_field(mappings: &Mappings, query: &MultiMatch, group: &Group<'_>, word: S
             matches!(fields::lookup(mappings, field), Some(FieldType::Text(_)))
         });
     let mut queries: Vec<Query> = others
-        .into_iter()
-        .map(|(field, boost)| {
+        .iter()
+        .flat_map(|field| words.iter().map(move |word| (field, word)))
+        .map(|((field, boost), word)| {
             Query::Match(Match {
                 lenient,
-                boost,
-                ..Match::new(&field, Value::String(word.clone()))
+                boost: *boost,
+                ..Match::new(field, Value::String(word.clone()))
             })
         })
         .collect();
     if !blended.is_empty() {
         queries.push(Query::Blended(Blended {
-            word,
+            words,
             fields: blended,
             tie_breaker: query.tie_breaker.unwrap_or(0.0),
             lenient,
@@ -174,9 +269,10 @@ fn any_field(mappings: &Mappings, query: &MultiMatch, group: &Group<'_>, word: S
     }
 }
 
-/// A field that holds the word.
+/// A word and a field that holds it.
 struct Found<'q> {
     field: &'q str,
+    word: &'q str,
     boost: f32,
     doc_freq: u64,
     stats: Stats,
@@ -189,18 +285,19 @@ struct Found<'q> {
 /// `query_shard_exception` for a field that is not indexed, unless `query` is lenient.
 pub fn compile(ctx: &Context<'_>, query: &Blended) -> Result<Compiled, IndexError> {
     let mut found = Vec::new();
-    for (field, boost) in &query.fields {
+    for (field, word, boost) in query.each() {
         if let Err(refused) = searched(ctx, field) {
             if query.lenient {
                 continue;
             }
             return Err(refused);
         }
-        let doc_freq = term_doc_freq(ctx, field, &query.word);
+        let doc_freq = term_doc_freq(ctx, field, word);
         if doc_freq > 0 {
             found.push(Found {
                 field,
-                boost: *boost,
+                word,
+                boost,
                 doc_freq,
                 stats: stats_of(ctx, field),
             });
@@ -225,13 +322,7 @@ pub fn compile(ctx: &Context<'_>, query: &Blended) -> Result<Compiled, IndexErro
         .map(|found| {
             let stats = found.stats;
             let doc_freq = found.doc_freq.min(stats.doc_count);
-            term_among(
-                ctx,
-                found.field,
-                &query.word,
-                (doc_freq, stats),
-                found.boost,
-            )
+            term_among(ctx, found.field, found.word, (doc_freq, stats), found.boost)
         })
         .collect();
     if queries.len() <= 1 {

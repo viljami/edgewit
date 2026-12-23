@@ -6,7 +6,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use super::{
     budget::{Budget, cost},
-    filter::letters::lowercase,
+    filter::{growth::Size, letters::lowercase},
     params::Params,
     refusal::Refusal,
     token::{Reads, Token},
@@ -17,7 +17,7 @@ use grams::{Grams, Paths};
 use pattern::{Pattern, Simple};
 
 mod classes;
-mod grams;
+pub mod grams;
 pub mod pattern;
 
 /// The longest token a tokenizer emits by default, in chars; a longer one is split, as Lucene does at its default
@@ -140,10 +140,28 @@ impl Tokenizer {
     #[must_use]
     pub fn spends(&self, bytes: usize) -> usize {
         match self {
-            Self::Grams(grams) => cost(grams.most(bytes), self.longest(bytes)),
-            Self::Paths(_) => cost(bytes, self.longest(bytes)),
-            Self::Pattern(pattern) if pattern.overlaps() => cost(bytes + 1, bytes),
-            _ => 0,
+            Self::Grams(_) | Self::Paths(_) => {}
+            Self::Pattern(pattern) if pattern.overlaps() => {}
+            _ => return 0,
+        }
+        let size = self.size(bytes);
+        cost(size.count, size.longest)
+    }
+
+    /// What the tokens of a text of `bytes` are at most.
+    #[must_use]
+    pub fn size(&self, bytes: usize) -> Size {
+        let longest = self.longest(bytes);
+        let overlapping = match self {
+            Self::Grams(grams) => Some(grams.most(bytes)),
+            Self::Paths(_) => Some(bytes),
+            Self::Pattern(pattern) if pattern.overlaps() => Some(bytes + 1),
+            _ => None,
+        };
+        Size {
+            count: overlapping.unwrap_or(bytes),
+            bytes: overlapping.map_or(bytes, |count| count.saturating_mul(longest)),
+            longest,
         }
     }
 
@@ -181,6 +199,7 @@ impl Tokenizer {
                     start,
                     end,
                     kind,
+                    length: 1,
                     keyword: false,
                 }
             })

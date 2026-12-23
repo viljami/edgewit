@@ -16,6 +16,8 @@ use crate::{analysis::Analyzer, fields::Indexed};
 pub const TEXT: &str = "_text";
 /// The JSON field of `text` lengths, in tokens.
 pub const NORMS: &str = "_norms";
+/// Ends the name in [`NORMS`] of how many tokens of a path share the position of the one before.
+pub const SHARED: char = '\u{1E}';
 /// The tokenizer of [`TEXT`].
 pub const TOKENIZER: &str = "edgewit_positioned";
 
@@ -51,10 +53,16 @@ pub fn json_objects(values: &[(String, Indexed)]) -> Option<(OwnedValue, OwnedVa
     let mut texts = Vec::new();
     let mut norms = Vec::new();
     for (path, (analyzer, values)) in by_path {
-        let (encoded, length) = encode(&values, analyzer);
+        let (encoded, length, shared) = encode(&values, analyzer);
         // A value with no tokens still has a length (0), so `exists` matches it, as Lucene's norms do.
         texts.push((path.to_owned(), OwnedValue::Str(encoded)));
         norms.push((path.to_owned(), OwnedValue::I64(i64::from(length))));
+        if shared > 0 {
+            norms.push((
+                format!("{path}{SHARED}"),
+                OwnedValue::I64(i64::from(shared)),
+            ));
+        }
     }
     if texts.is_empty() {
         return None;
@@ -62,10 +70,12 @@ pub fn json_objects(values: &[(String, Indexed)]) -> Option<(OwnedValue, OwnedVa
     Some((OwnedValue::Object(texts), OwnedValue::Object(norms)))
 }
 
-/// One path's values as positioned tokens, and its length in tokens.
-fn encode(values: &[&str], analyzer: &Analyzer) -> (String, u32) {
+/// One path's values as positioned tokens, and its length: how many positions have tokens, and how many tokens share the
+/// position of the one before. Lucene leaves these out of the length of a document, but not of the average one.
+fn encode(values: &[&str], analyzer: &Analyzer) -> (String, u32, u32) {
     let mut encoded = String::new();
-    let mut length = 0_u32;
+    let (mut length, mut shared) = (0_u32, 0_u32);
+    let mut last = None;
     for token in analyzer.analyze_values(values).into_iter().flatten() {
         if !encoded.is_empty() {
             encoded.push(TOKEN_SEP);
@@ -78,9 +88,14 @@ fn encode(values: &[&str], analyzer: &Analyzer) -> (String, u32) {
                 .chars()
                 .filter(|&c| c != TOKEN_SEP && c != POSITION_SEP),
         );
-        length += 1;
+        if last == Some(token.position) {
+            shared += 1;
+        } else {
+            length += 1;
+        }
+        last = Some(token.position);
     }
-    (encoded, length)
+    (encoded, length, shared)
 }
 
 /// Reads back tokens that [`encode`] wrote.

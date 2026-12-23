@@ -77,7 +77,10 @@ impl IndexError {
     #[must_use]
     pub fn wrapped(self, prefix: &str) -> Self {
         let reason = format!("{prefix}{}", self.reason);
-        if self.kind == ErrorKind::IllegalArgumentException {
+        if matches!(
+            self.kind,
+            ErrorKind::IllegalArgumentException | ErrorKind::NumberFormatException
+        ) {
             return Self::mapper_parsing(reason);
         }
         Self {

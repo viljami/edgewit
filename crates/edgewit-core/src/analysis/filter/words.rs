@@ -44,21 +44,31 @@ impl Words {
     }
 }
 
-/// `stopwords`: a list whose members may be the names of lists, such as `_french_`, or `_none_`. `None` when it is not
+/// The words of `lines`.
+pub fn of_lines(lines: Vec<(usize, String)>) -> impl Iterator<Item = String> {
+    lines.into_iter().map(|(_, word)| word)
+}
+
+/// `name`, which is `stopwords` or its like: a list whose members may be the names of lists, such as `_french_`, or `_none_`. `None` when it is not
 /// given.
 ///
 /// # Errors
 ///
-/// Edgewit's `illegal_argument_exception` for `stopwords_path` and for the one list it does not have.
-pub fn stop_words(params: &Params, ignore_case: bool) -> Result<Option<Words>, Refusal> {
-    params.refuse(&["stopwords_path"])?;
-    let Some(given) = params.list("stopwords") else {
-        return Ok(params.has("stopwords").then(Words::default));
+/// Edgewit's `illegal_argument_exception` for a list in a file and for the one list it does not have.
+pub fn stop_words(
+    params: &Params,
+    name: &str,
+    ignore_case: bool,
+) -> Result<Option<Words>, Refusal> {
+    params.refuse(&[&format!("{name}_path")])?;
+    let Some(given) = params.lines(name) else {
+        return Ok(params.has(name).then(Words::default));
     };
+    let given: Vec<String> = of_lines(given).collect();
     if given.iter().any(|word| word == "_thai_") {
         return Err(crate::analysis::params::not_supported(
             "stop words [_thai_]",
-            "list the words in [stopwords]",
+            &format!("list the words in [{name}]"),
         )
         .into());
     }

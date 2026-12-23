@@ -13,8 +13,8 @@
 //!    match.
 //!
 //! Each changes the sums that are rounded to `f32` (see the parent module), so leaving one out moves scores by an ulp
-//! or two. Clauses are compared as Lucene compares them only where Edgewit can tell: terms of a text field, alone or
-//! as a disjunction.
+//! or two. Clauses are compared as Lucene compares them only where Edgewit can tell: words, synonyms and phrases on a
+//! text field, alone or as a disjunction.
 
 use std::collections::{HashMap, HashSet};
 
@@ -22,7 +22,7 @@ use tantivy::Term;
 
 use super::{
     super::{
-        bm25::{TextQuery, f32_of},
+        bm25::{Clause, TextQuery, f32_of},
         compile::Compiled,
     },
     SumBool,
@@ -55,9 +55,27 @@ impl Item {
     }
 }
 
-/// A clause as Lucene's `equals` sees it: the field and its terms with their boosts, sorted (a disjunction's order
-/// does not matter).
-type Key = (String, Vec<(Term, u32)>);
+/// What a word, its synonyms or a phrase look for: equal ones are one query to Lucene, whatever their boosts.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+struct Wanted {
+    terms: Vec<(Term, u32)>,
+    others: Vec<(usize, Term)>,
+    slop: u32,
+}
+
+impl Wanted {
+    fn of(clause: &Clause) -> Self {
+        Self {
+            terms: clause.terms.clone(),
+            others: clause.others.clone(),
+            slop: clause.slop,
+        }
+    }
+}
+
+/// A clause as Lucene's `equals` sees it: the field and what it looks for there with the boosts, sorted (a disjunction's
+/// order does not matter).
+type Key = (String, Vec<(Wanted, u32)>);
 
 /// The clauses of a `bool` as Lucene's rewrite sees them. `minimum` is Lucene's `minimumNumberShouldMatch`: the
 /// request's `minimum_should_match`, or 0 without one.
@@ -235,7 +253,7 @@ fn any_of(parts: Vec<Compiled>) -> Compiled {
 /// (summed in `f64`, as Lucene does). True when any merged.
 fn merge_repeats(items: &mut Vec<Item>) -> bool {
     // The first item of each term, and its boost so far.
-    let mut firsts: HashMap<(String, Term), (usize, f64)> = HashMap::new();
+    let mut firsts: HashMap<(String, Wanted), (usize, f64)> = HashMap::new();
     let mut repeats = Vec::new();
     for (index, item) in items.iter().enumerate() {
         let Some((path, word, boost)) = single(item) else {
@@ -273,14 +291,11 @@ fn merge_repeats(items: &mut Vec<Item>) -> bool {
     true
 }
 
-/// The field, term and boost of an item that is a single term of a text field.
-fn single(item: &Item) -> Option<(String, Term, f32)> {
+/// The field, what is looked for there and the boost of an item that is a single clause on a text field.
+fn single(item: &Item) -> Option<(String, Wanted, f32)> {
     let text = item.alone()?.downcast_ref::<TextQuery>()?;
     match text.clauses.as_slice() {
-        [clause] => match clause.terms.as_slice() {
-            [(word, _)] => Some((text.path.clone(), word.clone(), clause.boost)),
-            _ => None,
-        },
+        [clause] => Some((text.path.clone(), Wanted::of(clause), clause.boost)),
         _ => None,
     }
 }
@@ -314,20 +329,16 @@ fn filter_key(query: &Compiled) -> Option<Key> {
     Some((path, terms))
 }
 
-/// The [`Key`] of a text query of single terms, any one of which matches.
+/// The [`Key`] of a text query, any one of whose clauses matches.
 fn query_key(query: &Compiled) -> Option<Key> {
     let text = query.downcast_ref::<TextQuery>()?;
     if text.minimum > 1 {
         return None;
     }
-    let mut terms = text
-        .clauses
-        .iter()
-        .map(|clause| match clause.terms.as_slice() {
-            [(word, _)] => Some((word.clone(), clause.boost.to_bits())),
-            _ => None,
-        })
-        .collect::<Option<Vec<_>>>()?;
+    let clauses = text.clauses.iter();
+    let mut terms: Vec<(Wanted, u32)> = clauses
+        .map(|clause| (Wanted::of(clause), clause.boost.to_bits()))
+        .collect();
     terms.sort();
     Some((text.path.clone(), terms))
 }
@@ -346,7 +357,7 @@ fn conjunction_terms(query: &Compiled, any_boost: bool) -> Option<Vec<Compiled>>
         .fold(f32::INFINITY, f32::min);
     if text.clauses.len() < 2
         || text.minimum != text.clauses.len()
-        || text.clauses.iter().any(|clause| clause.terms.len() != 1)
+        || text.clauses.iter().any(|clause| clause.term().is_none())
         || !any_boost && smallest.to_bits() != 1.0_f32.to_bits()
     {
         return None;

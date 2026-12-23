@@ -4,11 +4,15 @@ use std::collections::BTreeMap;
 
 use super::{
     ENGLISH_STOP_WORDS, Filter, Lowercase,
+    grams::Grams,
     normalization::Normalization,
+    parts::Parts,
+    shingle::Shingles,
     words::{self, Words},
 };
 use crate::{
     analysis::{
+        differences::Differences,
         language::FRENCH_ARTICLES,
         params::{Params, not_supported},
         refusal::Refusal,
@@ -19,45 +23,38 @@ use crate::{
 };
 
 /// OpenSearch's token filters that Edgewit does not have.
-const OPENSEARCH_ONLY: [&str; 29] = [
-    "common_grams",
+const OPENSEARCH_ONLY: [&str; 15] = [
     "concatenate_graph",
     "condition",
     "delimited_payload",
     "delimited_term_freq",
     "dictionary_decompounder",
     "dutch_stem",
-    "edge_ngram",
-    "flatten_graph",
     "french_stem",
     "german_stem",
     "hunspell",
     "hyphenation_decompounder",
-    "keyword_repeat",
     "kstem",
     "min_hash",
-    "multiplexer",
-    "ngram",
-    "nGram",
-    "pattern_capture",
     "predicate_token_filter",
-    "remove_duplicates",
     "russian_stem",
-    "shingle",
-    "synonym",
-    "synonym_graph",
     "type_as_payload",
-    "word_delimiter",
-    "word_delimiter_graph",
 ];
 
 /// The filters that OpenSearch has no version of without a definition.
-const NEEDS_SETTINGS: [&str; 6] = [
+const NEEDS_SETTINGS: [&str; 13] = [
+    "dictionary_decompounder",
+    "hunspell",
+    "hyphenation_decompounder",
     "keep",
     "keep_types",
     "keyword_marker",
+    "pattern_capture",
     "pattern_replace",
+    "predicate_token_filter",
     "stemmer_override",
+    "synonym",
+    "synonym_graph",
     "condition",
 ];
 
@@ -75,7 +72,15 @@ impl Filter {
                 length: 10,
                 patterns: false,
             })),
-            _ => Self::define(name, name, &Params::default()),
+            "common_grams" => Ok(Some(Self::Common {
+                words: Words::default(),
+                query: false,
+            })),
+            "edge_ngram" => Ok(Some(Self::Grams(Grams::first_letter()))),
+            "nGram" | "edgeNGram" => Err(renamed(name)),
+            // The one type that no index can define.
+            "keyword_repeat" => Ok(Some(Self::Repeat)),
+            _ => Self::define(name, name, &Params::default(), &Differences::default()),
         }
     }
 
@@ -90,7 +95,12 @@ impl Filter {
     /// # Errors
     ///
     /// OpenSearch's error for settings it refuses, and Edgewit's for a filter or a setting that only OpenSearch has.
-    pub fn define(name: &str, kind: &str, params: &Params) -> Result<Option<Self>, Refusal> {
+    pub fn define(
+        name: &str,
+        kind: &str,
+        params: &Params,
+        differences: &Differences,
+    ) -> Result<Option<Self>, Refusal> {
         if let Some(normalization) = Normalization::named(kind) {
             return Ok(Some(Self::Normalize(normalization)));
         }
@@ -127,11 +137,10 @@ impl Filter {
             "classic" => Self::Classic,
             "asciifolding" => {
                 if params.flag("preserve_original", false)? {
-                    return Err(
-                        not_supported("[preserve_original]", "see the compatibility page").into(),
-                    );
+                    Self::Folded
+                } else {
+                    Self::AsciiFolding
                 }
-                Self::AsciiFolding
             }
             "scandinavian_folding" => Self::ScandinavianFolding,
             "elision" => Self::Elision(articles(params)?),
@@ -140,6 +149,28 @@ impl Filter {
             "cjk_bigram" => {
                 params.refuse(&["ignored_scripts", "output_unigrams"])?;
                 Self::CjkBigram
+            }
+            "ngram" | "nGram" => Self::Grams(Grams::define(params, Some(differences.ngrams()))?),
+            "edge_ngram" => Self::Grams(Grams::define(params, None)?),
+            // OpenSearch's words, though it is a filter.
+            "edgeNGram" => {
+                return Err(IndexError::illegal_argument(
+                    "The [edgeNGram] tokenizer name was deprecated pre 1.0. Please change the tokenizer name to \
+                     [edge_ngram] for indices created in versions 3.0 or higher instead.",
+                )
+                .into());
+            }
+            "shingle" => Self::Shingles(Shingles::define(params, differences.shingles())?),
+            "remove_duplicates" => Self::Once,
+            "pattern_capture" => captures(name, params)?,
+            "common_grams" => common(params)?,
+            "word_delimiter" => Self::Parts(Box::new(Parts::define(params, false)?)),
+            "word_delimiter_graph" => Self::PartsGraph(Box::new(Parts::define(params, true)?)),
+            "flatten_graph" => Self::Flatten,
+            "standard" => {
+                return Err(Refusal::on_use(
+                    "The [standard] token filter has been removed.",
+                ));
             }
             "keyword_marker" => marker(params)?,
             "stemmer_override" => Self::Overrides(overrides(params)?),
@@ -199,18 +230,21 @@ fn stop(params: &Params) -> Result<Words, Refusal> {
         .into());
     }
     let ignore_case = params.flag("ignore_case", false)?;
-    Ok(words::stop_words(params, ignore_case)?
+    Ok(words::stop_words(params, "stopwords", ignore_case)?
         .unwrap_or_else(|| Words::new(ENGLISH_STOP_WORDS, ignore_case)))
 }
 
 fn keep(params: &Params) -> Result<Words, Refusal> {
     params.refuse(&["keep_words_path"])?;
-    let words = params.list("keep_words").ok_or_else(|| {
+    let words = params.lines("keep_words").ok_or_else(|| {
         IndexError::illegal_argument(
             "keep requires either `keep_words` or `keep_words_path` to be configured",
         )
     })?;
-    Ok(Words::new(words, params.flag("keep_words_case", false)?))
+    Ok(Words::new(
+        words::of_lines(words),
+        params.flag("keep_words_case", false)?,
+    ))
 }
 
 fn keep_types(params: &Params) -> Result<Filter, Refusal> {
@@ -278,18 +312,21 @@ fn replace(name: &str, params: &Params) -> Result<Filter, Refusal> {
 
 fn articles(params: &Params) -> Result<Words, Refusal> {
     params.refuse(&["articles_path"])?;
-    let articles = params.list("articles").ok_or_else(|| {
+    let articles = params.lines("articles").ok_or_else(|| {
         IndexError::illegal_argument(
             "elision filter requires [articles] or [articles_path] setting",
         )
     })?;
-    Ok(Words::new(articles, params.flag("articles_case", false)?))
+    Ok(Words::new(
+        words::of_lines(articles),
+        params.flag("articles_case", false)?,
+    ))
 }
 
 fn marker(params: &Params) -> Result<Filter, Refusal> {
     params.refuse(&["keywords_path"])?;
     let ignore_case = params.flag("ignore_case", false)?;
-    let words = params.list("keywords");
+    let words = params.lines("keywords");
     if let Some(pattern) = params.string("keywords_pattern") {
         if words.is_some() {
             return Err(IndexError::illegal_argument(
@@ -304,19 +341,63 @@ fn marker(params: &Params) -> Result<Filter, Refusal> {
             "keyword filter requires either `keywords`, `keywords_path`, or `keywords_pattern` to be configured",
         )
     })?;
-    Ok(Filter::Mark(Words::new(words, ignore_case)))
+    Ok(Filter::Mark(Words::new(
+        words::of_lines(words),
+        ignore_case,
+    )))
+}
+
+/// `pattern_capture`.
+fn captures(name: &str, params: &Params) -> Result<Filter, Refusal> {
+    let patterns = params.list("patterns").ok_or_else(|| {
+        IndexError::illegal_argument(format!(
+            "required setting 'patterns' is missing for token filter [{name}]"
+        ))
+    })?;
+    Ok(Filter::Captures {
+        patterns: patterns
+            .iter()
+            .map(|pattern| JavaRegex::new(pattern, ""))
+            .collect::<Result<_, _>>()?,
+        original: params.flag("preserve_original", true)?,
+    })
+}
+
+/// `common_grams`.
+fn common(params: &Params) -> Result<Filter, Refusal> {
+    let ignore_case = params.flag("ignore_case", false)?;
+    let query = params.flag("query_mode", false)?;
+    let words = words::stop_words(params, "common_words", ignore_case)?.ok_or_else(|| {
+        IndexError::illegal_argument(
+            "missing or empty [common_words] or [common_words_path] configuration for common_grams token filter",
+        )
+    })?;
+    Ok(Filter::Common { words, query })
+}
+
+/// OpenSearch's error for a name that it no longer takes.
+fn renamed(name: &str) -> Refusal {
+    let new = if name == "nGram" {
+        "ngram"
+    } else {
+        "edge_ngram"
+    };
+    Refusal::on_use(format!(
+        "The [{name}] token filter name was deprecated in 6.4 and cannot be used in new indices. Please change the \
+         filter name to [{new}] instead."
+    ))
 }
 
 /// `rules` such as `running, ran => run`. Of two for one word the first counts.
 fn overrides(params: &Params) -> Result<BTreeMap<String, String>, Refusal> {
     params.refuse(&["rules_path"])?;
-    let rules = params.list("rules").ok_or_else(|| {
+    let rules = params.lines("rules").ok_or_else(|| {
         IndexError::illegal_argument(
             "stemmer override filter requires either `rules` or `rules_path` to be configured",
         )
     })?;
     let mut stems = BTreeMap::new();
-    for (line, rule) in (1..).zip(&rules) {
+    for (line, rule) in rules {
         let invalid = || {
             IndexError::illegal_argument(format!(
                 "Line [{line}]: Invalid keyword override rule: {rule}"

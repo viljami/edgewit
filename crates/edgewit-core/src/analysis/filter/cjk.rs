@@ -73,6 +73,7 @@ fn cut(run: &mut Vec<Letter>, found: &mut Vec<Token>, position: &mut u32) {
             start,
             end,
             kind,
+            length: 1,
             keyword: false,
         });
         *position += 1;

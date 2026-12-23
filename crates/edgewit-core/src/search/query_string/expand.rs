@@ -160,13 +160,17 @@ impl Expander<'_> {
                 text,
                 slop,
                 boost,
-            } => self.text(
-                field.as_deref().or(inherited),
-                text,
-                Type::Phrase,
-                (*slop).max(self.query.phrase_slop),
-                boost.unwrap_or(1.0),
-            ),
+            } => {
+                let slop = (*slop).max(self.query.phrase_slop);
+                let (field, boost) = (field.as_deref().or(inherited), boost.unwrap_or(1.0));
+                let mut phrase = self.text(field, text, Type::Phrase, slop, boost);
+                if let (Query::MultiMatch(phrase), Some(name)) =
+                    (&mut phrase, &self.query.quote_analyzer)
+                {
+                    phrase.analyzer = Some(name.clone());
+                }
+                phrase
+            }
             Node::Pattern {
                 field,
                 pattern,
@@ -324,6 +328,7 @@ impl Expander<'_> {
                 },
                 analyzer: self.query.analyzer.clone(),
                 lenient,
+                long_synonyms: self.query.long_synonyms,
                 boost: boost * weight,
                 ..Match::new(name, Value::String(text.to_owned()))
             });
@@ -343,6 +348,7 @@ impl Expander<'_> {
             zero_terms_all: false,
             lenient: Some(lenient),
             fuzzy: None,
+            long_synonyms: self.query.long_synonyms,
             max_expansions: MAX_EXPANSIONS,
             boost,
         })

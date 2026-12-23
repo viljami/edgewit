@@ -67,7 +67,9 @@ pub fn define(name: &str, kind: &str, params: &Params) -> Result<Option<Analyzer
         );
     }
     let stop = |default: Words| -> Result<Filter, Refusal> {
-        Ok(Filter::Stop(stop_words(params, false)?.unwrap_or(default)))
+        Ok(Filter::Stop(
+            stop_words(params, "stopwords", false)?.unwrap_or(default),
+        ))
     };
     let lowercase = || Filter::Lowercase(Lowercase::Any);
     // What a pattern goes through when it is not what the filters do.
@@ -127,7 +129,10 @@ pub fn define(name: &str, kind: &str, params: &Params) -> Result<Option<Analyzer
             let unstemmed = params.list("stem_exclusion").unwrap_or_default();
             (
                 language.tokenizer(),
-                language.filters(stop_words(params, false)?, Words::new(unstemmed, false)),
+                language.filters(
+                    stop_words(params, "stopwords", false)?,
+                    Words::new(unstemmed, false),
+                ),
             )
         }
     };

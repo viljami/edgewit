@@ -104,7 +104,7 @@ pub fn prune(
 ) -> tantivy::Result<bool> {
     if query.clauses.len() < 2
         || query.minimum != query.clauses.len()
-        || query.clauses.iter().any(|clause| clause.terms.len() != 1)
+        || query.clauses.iter().any(|clause| clause.term().is_none())
     {
         return Ok(false);
     }

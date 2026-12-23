@@ -3,22 +3,24 @@
 
 use super::{
     super::{
-        by_word::by_word,
+        by_word::{self, by_word},
         compile::text,
         full_text::MatchPhrase,
         fuzzy::{Fuzzy, Rule, edits},
         multi_match,
         phrase_prefix::PhrasePrefix,
+        places::Places,
         query::Query,
         query_string,
+        spans::Span,
         term_pattern::{self, Kind, TermPattern},
     },
     marker::Token,
-    phrase::Phrase,
+    phrase::{self, Phrase},
 };
 use crate::{
     fields,
-    mapping::{FieldType, Mappings},
+    mapping::{FieldType, Mappings, Seeks},
 };
 
 /// What a token must be to be marked.
@@ -30,6 +32,8 @@ pub enum Word {
     Fuzzy(String, Rule),
     /// A pattern or a range, by the rules of the query it comes from.
     Pattern(term_pattern::Matcher),
+    /// One of these.
+    Any(Vec<Word>),
 }
 
 impl Word {
@@ -47,6 +51,7 @@ impl Word {
                     && edits(&term[prefix..], &token[prefix..], *rule).is_some()
             }
             Self::Pattern(pattern) => pattern.matches(token),
+            Self::Any(words) => words.iter().any(|word| word.is(token)),
         }
     }
 }
@@ -62,6 +67,7 @@ pub struct Matcher {
 enum Find {
     Word(Word),
     Phrase(Phrase),
+    Span(Span),
 }
 
 impl Matcher {
@@ -74,6 +80,7 @@ impl Matcher {
                 }
             }
             Find::Phrase(phrase) => phrase.mark(tokens, marked),
+            Find::Span(span) => phrase::mark_spans(span, tokens, marked),
         }
     }
 }
@@ -112,20 +119,30 @@ impl Collector<'_> {
                     return self.collect(&words);
                 }
                 let analyzer = query.analyzer.as_deref();
-                for (token, _) in self.tokens(&query.field, analyzer, &text(&query.query)) {
+                for (token, _) in
+                    self.tokens(&query.field, analyzer, &text(&query.query), Seeks::Words)
+                {
                     self.word(&query.field, Word::Exact(token));
                 }
             }
-            Query::MatchPhrase(query) => self.match_phrase(query),
-            Query::PhrasePrefix(query) => self.phrase_prefix(query),
+            Query::MatchPhrase(query) => match by_word::phrase(self.mappings, query) {
+                Some(words) => self.collect(&words),
+                None => self.match_phrase(query),
+            },
+            Query::PhrasePrefix(query) => match by_word::phrase_prefix(self.mappings, query) {
+                Some(words) => self.collect(&words),
+                None => self.phrase_prefix(query),
+            },
+            Query::Places(query) => self.places(query),
+            Query::Spans(query) => self.add(&query.field, Find::Span(query.span.clone())),
             Query::MultiMatch(query) => {
                 for query in &multi_match::queries(self.mappings, query) {
                     self.collect(query);
                 }
             }
             Query::Blended(query) => {
-                for (field, _) in &query.fields {
-                    self.word(field, Word::Exact(query.word.clone()));
+                for (field, word, _) in query.each() {
+                    self.word(field, Word::Exact(word.to_owned()));
                 }
             }
             Query::Fuzzy(query) => self.fuzzy(query),
@@ -174,20 +191,31 @@ impl Collector<'_> {
     }
 
     /// What the query looks for in `field`: the tokens of `text`, or all of it in a field that is not `text`.
-    fn tokens(&self, field: &str, analyzer: Option<&str>, text: &str) -> Vec<(String, u32)> {
+    fn tokens(
+        &self,
+        field: &str,
+        analyzer: Option<&str>,
+        text: &str,
+        seeks: Seeks,
+    ) -> Vec<(String, u32)> {
         let Some(FieldType::Text(field)) = fields::lookup(self.mappings, field) else {
             return vec![(text.to_owned(), 0)];
         };
         let analyzer = self
             .mappings
-            .query_analyzer(field, analyzer)
-            .unwrap_or_else(|| field.search_analyzer());
+            .query_analyzer(field, analyzer, seeks)
+            .unwrap_or_else(|| field.analyzer_of(seeks));
         let tokens = analyzer.analyze(text).into_iter();
         tokens.map(|token| (token.text, token.position)).collect()
     }
 
     fn match_phrase(&mut self, query: &MatchPhrase) {
-        let tokens = self.tokens(&query.field, query.analyzer.as_deref(), &text(&query.query));
+        let tokens = self.tokens(
+            &query.field,
+            query.analyzer.as_deref(),
+            &text(&query.query),
+            Seeks::Phrase,
+        );
         let (words, places): (_, Vec<u32>) = tokens
             .into_iter()
             .map(|(token, place)| (Word::Exact(token), place))
@@ -201,20 +229,40 @@ impl Collector<'_> {
         if !matches!(mapped, Some(FieldType::Text(_))) {
             return;
         }
-        let mut tokens = self.tokens(&query.field, query.analyzer.as_deref(), &query.query);
+        let mut tokens = self.tokens(
+            &query.field,
+            query.analyzer.as_deref(),
+            &query.query,
+            Seeks::Phrase,
+        );
         let places: Vec<u32> = tokens.iter().map(|(_, place)| *place).collect();
         let Some((last, _)) = tokens.pop() else {
             return;
         };
-        let start = term_pattern::Matcher::new(&TermPattern {
-            kind: Kind::Prefix,
-            field: query.field.clone(),
-            value: last,
-            case_insensitive: false,
-            boost: 1.0,
-        });
+        let start = starting_with(&query.field, &last);
         let words = tokens.into_iter().map(|(token, _)| Word::Exact(token));
-        let words = words.chain(start.ok().map(Word::Pattern)).collect();
+        let words = words.chain(start).collect();
+        self.near(&query.field, words, &places, query.slop);
+    }
+
+    fn places(&mut self, query: &Places) {
+        let last = query.places.len().saturating_sub(1);
+        let (words, places): (_, Vec<u32>) = query
+            .places
+            .iter()
+            .enumerate()
+            .map(|(at, place)| {
+                let words = place.words.iter();
+                let words = if at == last && query.max_expansions.is_some() {
+                    words
+                        .filter_map(|word| starting_with(&query.field, word))
+                        .collect()
+                } else {
+                    words.cloned().map(Word::Exact).collect()
+                };
+                (Word::Any(words), place.position)
+            })
+            .unzip();
         self.near(&query.field, words, &places, query.slop);
     }
 
@@ -251,4 +299,16 @@ impl Collector<'_> {
             self.word(field, Word::Fuzzy(value, rule));
         }
     }
+}
+
+/// The words that start with `start`.
+fn starting_with(field: &str, start: &str) -> Option<Word> {
+    let matcher = term_pattern::Matcher::new(&TermPattern {
+        kind: Kind::Prefix,
+        field: field.to_owned(),
+        value: start.to_owned(),
+        case_insensitive: false,
+        boost: 1.0,
+    });
+    matcher.ok().map(Word::Pattern)
 }

@@ -152,6 +152,8 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         Query::MatchPhrase(_)
         | Query::MultiMatch(_)
         | Query::Blended(_)
+        | Query::Places(_)
+        | Query::Spans(_)
         | Query::Fuzzy(_)
         | Query::QueryString(_)
         | Query::PhrasePrefix(_) => true,
@@ -180,6 +182,8 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::Match(query) => vec![&query.field],
         Query::MatchPhrase(query) => vec![&query.field],
         Query::PhrasePrefix(query) => vec![&query.field],
+        Query::Places(query) => vec![&query.field],
+        Query::Spans(query) => vec![&query.field],
         Query::TermPattern(query) => vec![&query.field],
         Query::ConstantScore { filter, .. } => reads(filter)?,
         Query::DisMax { queries, .. } => read_by(queries)?,

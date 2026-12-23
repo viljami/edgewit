@@ -84,14 +84,23 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
             merge_properties(current, added, &format!("{path}."))
         }
         (FieldType::Text(current), FieldType::Text(added)) => {
-            if current.index_name() != added.index_name() {
+            let changed = current.fixed_params().into_iter().zip(added.fixed_params());
+            let changed: Vec<String> = changed
+                .filter(|(from, to)| from != to)
+                .map(|((param, from), (_, to))| {
+                    format!("\n\tCannot update parameter [{param}] from [{from}] to [{to}]")
+                })
+                .collect();
+            if !changed.is_empty() {
                 return Err(IndexError::illegal_argument(format!(
-                    "Mapper for [{path}] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [{}] to [{}]",
-                    current.index_name(),
-                    added.index_name()
+                    "Mapper for [{path}] conflicts with existing mapper:{}",
+                    changed.concat()
                 )));
             }
             current.search_analyzer.clone_from(&added.search_analyzer);
+            current
+                .search_quote_analyzer
+                .clone_from(&added.search_quote_analyzer);
             merge_properties(&mut current.fields, &added.fields, &format!("{path}."))
         }
         (FieldType::Object(_), _) | (_, FieldType::Object(_)) => Err(IndexError::illegal_argument(

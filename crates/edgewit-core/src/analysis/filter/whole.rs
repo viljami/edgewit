@@ -86,6 +86,7 @@ pub fn fingerprint(tokens: &mut Tokens<'_>, separator: char, max: usize) {
         start: 0,
         end: tokens.end_offset,
         kind: FINGERPRINT,
+        length: 1,
         keyword: false,
     });
 }

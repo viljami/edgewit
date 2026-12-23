@@ -8,7 +8,7 @@ use super::{FieldType, Mappings, Options, Properties, parse_field};
 use crate::{
     analysis::{
         Analyzer, builtin, params,
-        registry::{Analyzers, DEFAULT, DEFAULT_SEARCH},
+        registry::{Analyzers, DEFAULT, DEFAULT_SEARCH, DEFAULT_SEARCH_QUOTED},
     },
     error::IndexError,
 };
@@ -20,6 +20,12 @@ pub struct TextField {
     pub analyzer: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search_analyzer: Option<String>,
+    /// The analyzer for phrases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_quote_analyzer: Option<String>,
+    /// The positions between two values; the analyzer's when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position_increment_gap: Option<i32>,
     /// Multi-fields: the same value indexed again as other types, at `{field}.{name}`.
     #[serde(default, skip_serializing_if = "Properties::is_empty")]
     pub fields: Properties,
@@ -32,8 +38,18 @@ pub struct TextField {
 struct Bound {
     index: Option<Analyzer>,
     search: Option<Analyzer>,
+    phrase: Option<Analyzer>,
     /// Whether the index has a `default_search`, which queries have before the field's `analyzer`.
     default_search: bool,
+    /// Whether it has a `default_search_quoted`, which phrases have before the analyzer for other queries.
+    default_search_quoted: bool,
+}
+
+/// What a query looks for: a field may read the text of phrases with an analyzer of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Seeks {
+    Words,
+    Phrase,
 }
 
 impl PartialEq for Bound {
@@ -48,10 +64,15 @@ impl Mappings {
     /// The analyzer for the text of a query on `field`: the one the query names, else the field's; `None` when there is
     /// none with that name.
     #[must_use]
-    pub fn query_analyzer(&self, field: &TextField, name: Option<&str>) -> Option<Analyzer> {
+    pub fn query_analyzer(
+        &self,
+        field: &TextField,
+        name: Option<&str>,
+        seeks: Seeks,
+    ) -> Option<Analyzer> {
         match name {
             Some(name) => self.analyzers.analyzer(name),
-            None => Some(field.search_analyzer()),
+            None => Some(field.analyzer_of(seeks)),
         }
     }
 }
@@ -69,6 +90,16 @@ impl TextField {
         self.bound.search.clone().unwrap_or_else(Analyzer::standard)
     }
 
+    /// The analyzer for the text of a query that looks for words or for a phrase. That of a phrase is
+    /// `search_quote_analyzer`, else the index's `default_search_quoted`, else the one for words.
+    #[must_use]
+    pub fn analyzer_of(&self, seeks: Seeks) -> Analyzer {
+        match (seeks, &self.bound.phrase) {
+            (Seeks::Phrase, Some(phrase)) => phrase.clone(),
+            _ => self.search_analyzer(),
+        }
+    }
+
     /// The name of the analyzer for query text. As in OpenSearch, two fields have the same one when it has the same name.
     #[must_use]
     pub fn search_name(&self) -> &str {
@@ -76,6 +107,15 @@ impl TextField {
             Some(name) => name,
             None if self.bound.default_search => DEFAULT_SEARCH,
             None => self.index_name(),
+        }
+    }
+
+    /// The name of the analyzer for phrases when the field names none.
+    fn default_phrase_name(&self) -> &str {
+        if self.bound.default_search_quoted {
+            DEFAULT_SEARCH_QUOTED
+        } else {
+            self.search_name()
         }
     }
 
@@ -106,11 +146,21 @@ impl TextField {
         let index = find(self.index_name())?;
         let default_search = analyzers.default_search();
         self.bound.default_search = default_search.is_some();
-        self.bound.search = Some(match self.search_analyzer.as_deref() {
+        let search = match self.search_analyzer.as_deref() {
             Some(name) => find(name)?,
             None => default_search.unwrap_or_else(|| index.clone()),
+        };
+        let default_phrase = analyzers.default_search_quoted();
+        self.bound.default_search_quoted = default_phrase.is_some();
+        self.bound.phrase = Some(match self.search_quote_analyzer.as_deref() {
+            Some(name) => find(name)?,
+            None => default_phrase.unwrap_or_else(|| search.clone()),
         });
-        self.bound.index = Some(index);
+        self.bound.search = Some(search);
+        self.bound.index = Some(match self.position_increment_gap {
+            Some(gap) => index.with_gap(gap),
+            None => index,
+        });
         Ok(())
     }
 
@@ -122,13 +172,38 @@ impl TextField {
         path: &str,
         options: &mut Options,
     ) -> Result<bool, IndexError> {
+        const OWN: [&str; 4] = [
+            "analyzer",
+            "search_analyzer",
+            "search_quote_analyzer",
+            "position_increment_gap",
+        ];
+        if value.is_null() && OWN.contains(&param) {
+            return Err(IndexError::mapper_parsing(format!(
+                "[{param}] on mapper [{}] of type [text] must not have a [null] value",
+                last(path)
+            )));
+        }
         match param {
             "analyzer" => self.analyzer = Some(params::text(value)),
             "search_analyzer" => self.search_analyzer = Some(params::text(value)),
+            "search_quote_analyzer" => self.search_quote_analyzer = Some(params::text(value)),
+            "position_increment_gap" => self.position_increment_gap = gap(value, path)?,
             "fields" => self.fields = multi_fields(value, path, options)?,
             _ => return Ok(false),
         }
         Ok(true)
+    }
+
+    /// The parameters that an existing field keeps, as OpenSearch shows them when they would change.
+    pub(super) fn fixed_params(&self) -> [(&'static str, String); 2] {
+        [
+            ("analyzer", self.index_name().to_owned()),
+            (
+                "position_increment_gap",
+                self.position_increment_gap.unwrap_or(-1).to_string(),
+            ),
+        ]
     }
 
     /// The field as `GET /{index}/_mapping` shows it.
@@ -137,22 +212,87 @@ impl TextField {
         out.insert("type".to_owned(), "text".into());
         let index = self.index_name();
         let default = if self.bound.default_search {
-            "default_search"
+            DEFAULT_SEARCH
         } else {
             index
         };
-        let search = self.search_analyzer.as_deref().unwrap_or(default);
-        if index != DEFAULT || search != index {
+        let search = self.search_name();
+        let default_phrase = self.default_phrase_name();
+        let phrase = self
+            .search_quote_analyzer
+            .as_deref()
+            .unwrap_or(default_phrase);
+        if index != DEFAULT || search != index || phrase != index {
             out.insert("analyzer".to_owned(), index.into());
         }
-        if search != default {
+        if search != default || phrase != search {
             out.insert("search_analyzer".to_owned(), search.into());
+        }
+        if phrase != default_phrase {
+            out.insert("search_quote_analyzer".to_owned(), phrase.into());
+        }
+        if let Some(gap) = self.position_increment_gap {
+            out.insert("position_increment_gap".to_owned(), gap.into());
         }
         if !self.fields.is_empty() {
             out.insert("fields".to_owned(), render_properties(&self.fields));
         }
         out.into()
     }
+}
+
+/// `field`, unless it has a `position_increment_gap` and its other parameters leave its positions out.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception`.
+pub(super) fn checked(
+    field: FieldType,
+    path: &str,
+    options: &Options,
+) -> Result<FieldType, IndexError> {
+    let index = options.get(path).and_then(|options| options.get("index"));
+    if let FieldType::Text(text) = &field
+        && text.position_increment_gap.is_some()
+        && index == Some(&Value::Bool(false))
+    {
+        return Err(IndexError::illegal_argument(format!(
+            "Cannot set position_increment_gap on field [{}] without positions enabled",
+            last(path)
+        )));
+    }
+    Ok(field)
+}
+
+/// The last name in `path`, which is the one that OpenSearch's errors show.
+fn last(path: &str) -> &str {
+    path.rsplit('.').next().unwrap_or(path)
+}
+
+/// A field's `position_increment_gap`; `None` for -1, which stands for the analyzer's.
+fn gap(value: &Value, path: &str) -> Result<Option<i32>, IndexError> {
+    let gap = match value {
+        Value::Number(number) => {
+            let number = number.as_f64().unwrap_or_default();
+            if number.fract() != 0.0 {
+                let why = format!("{number} is not an integer value");
+                return Err(IndexError::illegal_argument(why));
+            }
+            // A whole number has no fraction in Rust's text of it either: `3.0` is `3`.
+            let whole = number.to_string().parse();
+            whole.map_err(|_| IndexError::illegal_argument("integer overflow"))?
+        }
+        other => {
+            let text = params::text(other);
+            text.parse().map_err(|_| IndexError::number_format(&text))?
+        }
+    };
+    if gap < -1 {
+        return Err(IndexError::mapper_parsing(format!(
+            "[position_increment_gap] on field [{path}] must be 0 or more in Edgewit, got [{gap}]"
+        )));
+    }
+    Ok((gap != -1).then_some(gap))
 }
 
 /// The `fields` object: leaf fields only, as OpenSearch refuses objects there.

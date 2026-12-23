@@ -4,15 +4,28 @@
 
 use std::collections::BTreeMap;
 
-use super::{budget::Budget, stemmer::Stemmer, token::Tokens};
+use super::{budget::Budget, refusal::Refusal, stemmer::Stemmer, token::Tokens};
 use crate::java_regex::{JavaRegex, Replacement};
+use grams::Grams;
 use normalization::Normalization;
+use parts::Parts;
+use shingle::Shingles;
+use synonyms::Synonyms;
 use words::Words;
 
 mod cjk;
 pub mod define;
+pub mod defined;
+mod flatten;
+pub mod grams;
+pub mod growth;
 pub mod letters;
+mod multiplexer;
 pub mod normalization;
+pub mod parts;
+mod several;
+pub mod shingle;
+mod synonyms;
 mod whole;
 pub mod words;
 
@@ -78,6 +91,8 @@ pub enum Filter {
     /// off its acronyms. No tokenizer here has those types.
     Classic,
     AsciiFolding,
+    /// `asciifolding` that keeps the word as it was too.
+    Folded,
     ScandinavianFolding,
     /// Lucene's `EnglishPossessiveFilter`: takes the `'s` off the end of a token.
     EnglishPossessive,
@@ -96,6 +111,31 @@ pub enum Filter {
     /// Gives these words a stem, and marks them.
     Overrides(BTreeMap<String, String>),
     Stem(Stemmer),
+    Grams(Grams),
+    Shingles(Shingles),
+    /// `keyword_repeat`.
+    Repeat,
+    /// `remove_duplicates`.
+    Once,
+    /// `pattern_capture`.
+    Captures {
+        patterns: Vec<JavaRegex>,
+        original: bool,
+    },
+    /// `common_grams`.
+    Common {
+        words: Words,
+        query: bool,
+    },
+    /// `word_delimiter`.
+    Parts(Box<Parts>),
+    /// `word_delimiter_graph`.
+    PartsGraph(Box<Parts>),
+    Synonyms(Box<Synonyms>),
+    /// `flatten_graph`.
+    Flatten,
+    /// `multiplexer`: what each of the chains makes of a word.
+    Several(Vec<Vec<Filter>>),
 }
 
 impl Filter {
@@ -145,6 +185,25 @@ impl Filter {
                     token.text = stemmer.stem(&token.text);
                 }
             }
+            Self::Folded => several::folded(tokens),
+            Self::Grams(grams) => grams.apply(tokens),
+            Self::Shingles(shingles) => shingles.apply(tokens),
+            Self::Repeat => several::twice(tokens),
+            Self::Once => several::once(tokens),
+            Self::Captures { patterns, original } => {
+                several::captures(tokens, patterns, *original);
+            }
+            Self::Common { words, query } => {
+                several::common(tokens, words);
+                if *query {
+                    several::common_for_query(tokens);
+                }
+            }
+            Self::Parts(parts) => parts::plain::apply(tokens, parts),
+            Self::PartsGraph(parts) => parts::graph::apply(tokens, parts),
+            Self::Synonyms(synonyms) => synonyms.apply(tokens),
+            Self::Flatten => flatten::apply(tokens),
+            Self::Several(chains) => multiplexer::apply(tokens, chains),
             _ => tokens.change(|word| self.change(word)),
         }
     }
@@ -166,7 +225,7 @@ impl Filter {
             Self::Replace { pattern, with, all } => {
                 pattern.replace(word, with, *all, &mut Budget::default())
             }
-            Self::AsciiFolding => letters::ascii(word),
+            Self::AsciiFolding | Self::Folded => letters::ascii(word),
             Self::ScandinavianFolding => letters::scandinavian_folding(word),
             Self::EnglishPossessive => without_possessive(word),
             Self::Elision(articles) => without_article(word, articles),
@@ -181,21 +240,45 @@ impl Filter {
         }
     }
 
-    /// Whether the filter spends a [`Budget`].
-    #[must_use]
-    pub fn spends(&self) -> bool {
-        matches!(self, Self::Replace { .. })
+    /// The filter as it reads the rules of a synonym filter after it; `None` when it leaves them alone.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `illegal_argument_exception`, with the filter's `name`, for one that makes more words of one.
+    pub fn for_synonyms(&self, name: &str) -> Result<Option<Self>, Refusal> {
+        match self {
+            Self::Folded => Ok(Some(Self::AsciiFolding)),
+            Self::Synonyms(synonyms) if !synonyms.is_graph() => Ok(None),
+            Self::Fingerprint { .. }
+            | Self::Grams(_)
+            | Self::Shingles(_)
+            | Self::Repeat
+            | Self::Common { .. }
+            | Self::Parts(_)
+            | Self::PartsGraph(_)
+            | Self::Several(_) => Err(Refusal::on_use(format!(
+                "Token filter [{name}] cannot be used to parse synonyms"
+            ))),
+            _ => Ok(Some(self.clone())),
+        }
     }
 
-    /// The most bytes that the filter makes of a token of `bytes`, letters that take more in another case or stem aside.
+    /// Whether the filter can put two tokens at one position, or have one span several.
     #[must_use]
-    pub fn longest(&self, bytes: usize) -> usize {
-        match self {
-            Self::Replace { pattern, with, .. } => with.longest(pattern, bytes),
-            Self::Fingerprint { max, .. } => bytes.max(max.saturating_mul(4)),
-            Self::Overrides(stems) => stems.values().map(String::len).fold(bytes, usize::max),
-            _ => bytes,
-        }
+    pub fn stacks(&self) -> bool {
+        matches!(
+            self,
+            Self::Folded
+                | Self::Grams(_)
+                | Self::Shingles(_)
+                | Self::Repeat
+                | Self::Captures { .. }
+                | Self::Common { .. }
+                | Self::Parts(_)
+                | Self::PartsGraph(_)
+                | Self::Synonyms(_)
+                | Self::Several(_)
+        )
     }
 
     /// Whether OpenSearch also applies the filter to a pattern, such as `query_string`'s `Wor*`, and lets a normalizer
@@ -208,6 +291,7 @@ impl Filter {
             | Self::Uppercase
             | Self::Trim
             | Self::AsciiFolding
+            | Self::Folded
             | Self::ScandinavianFolding
             | Self::Elision(_)
             | Self::CjkWidth
@@ -220,6 +304,9 @@ impl Filter {
     /// Whether the filter reads or sets Lucene's `KeywordAttribute`, which `_analyze` then shows.
     #[must_use]
     pub fn marks(&self) -> bool {
+        if let Self::Several(chains) = self {
+            return chains.iter().flatten().any(Self::marks);
+        }
         matches!(
             self,
             Self::Mark(_)
@@ -227,6 +314,9 @@ impl Filter {
                 | Self::Overrides(_)
                 | Self::Stem(_)
                 | Self::Truncate { .. }
+                | Self::Repeat
+                | Self::Parts(_)
+                | Self::PartsGraph(_)
                 | Self::Normalize(Normalization::Bengali | Normalization::Hindi)
         )
     }
