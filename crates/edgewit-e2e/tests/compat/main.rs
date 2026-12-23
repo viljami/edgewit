@@ -39,6 +39,7 @@ mod cluster_state;
 mod cluster_stats;
 mod component_templates;
 mod composite;
+mod compound_queries;
 mod create_body;
 mod dashboards;
 mod dashboards_objects;

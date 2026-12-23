@@ -64,6 +64,7 @@ fn fields_with_other_analyzers_are_searched_apart() {
     let Query::DisMax {
         queries,
         tie_breaker,
+        ..
     } = stands_for(&options)
     else {
         panic!("not a dis_max")

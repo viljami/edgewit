@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/compound_queries.rs
+expression: shown
+---
+{
+  "bad mode": "400 illegal_argument_exception | illegal_argument_exception: Illegal sort mode: x",
+  "bad scale of a date": "400 search_phase_execution_exception | query_shard_exception: failed to create query: failed to parse setting [DecayFunctionParser.scale] with value [2] as a time value: unit is missing or unrecognized",
+  "date": "2: 1.0, 7: 1.0, 1: 0.9576033, 3: 0.9576033, 0: 0.6771278, 4: 0.6771278, 5: 0.3385639, 6: 0.11970041",
+  "date math": "7: 1.0, 2: 0.9258747, 3: 0.9258747, 1: 0.5, 4: 0.5, 0: 0.14581613, 5: 0.14581613, 6: 0.022964602",
+  "date without a scale": "400 search_phase_execution_exception | parse_exception: [scale] must be set for date fields.",
+  "decay one": "400 search_phase_execution_exception | query_shard_exception: failed to create query: function_score : decay must be in the range [0..1].",
+  "missing value": "3: 1.0, 7: 1.0, 2: 0.8690433, 1: 0.5881985, 4: 0.5881985, 0: 0.3385639, 5: 0.3385639, 6: 0.0",
+  "no origin": "400 search_phase_execution_exception | parse_exception: both [scale] and [origin] must be set for numeric fields.",
+  "no scale": "400 search_phase_execution_exception | parse_exception: both [scale] and [origin] must be set for numeric fields.",
+  "nothing": "400 parsing_exception | parsing_exception: malformed score function score parameters.",
+  "number": "3: 1.0, 2: 0.8408964, 4: 0.8408964, 1: 0.5, 5: 0.5, 0: 0.2102241, 6: 0.2102241, 7: 0.0625",
+  "offset and decay": "2: 1.0, 3: 1.0, 4: 1.0, 1: 0.7400828, 5: 0.7400828, 0: 0.3, 6: 0.3, 7: 0.06660745",
+  "offset below zero": "400 search_phase_execution_exception | query_shard_exception: failed to create query: function_score : offset must be > 0.0",
+  "place": "2: 1.0, 7: 1.0, 3: 0.8071403, 1: 0.80714023, 4: 0.42442027, 0: 0.4244202, 5: 0.14539224, 6: 0.03244776",
+  "place with an offset": "2: 1.0, 7: 1.0, 3: 0.77138144, 1: 0.7713813, 4: 0.12746415, 0: 0.12746409, 5: 0.0037940156, 6: 0.000020342459",
+  "place without a scale": "400 search_phase_execution_exception | parse_exception: [origin] and [scale] must be set for geo fields.",
+  "scale zero": "400 search_phase_execution_exception | query_shard_exception: failed to create query: function_score : scale must be > 0.0.",
+  "several numbers, avg": "7: 1.0, 2: 0.88662064, 3: 0.7898892, 1: 0.6771278, 4: 0.6771278, 5: 0.558536, 0: 0.44331032, 6: 0.44331032",
+  "several numbers, max": "7: 1.0, 3: 0.6771278, 2: 0.5, 1: 0.3385639, 0: 0.2102241, 4: 0.2102241, 5: 0.029925102, 6: 0.001953125",
+  "several numbers, min": "2: 1.0, 6: 1.0, 7: 1.0, 0: 0.9576033, 1: 0.9576033, 3: 0.9576033, 4: 0.9576033, 5: 0.9576033",
+  "several numbers, sum": "7: 1.0, 2: 0.3385639, 3: 0.11970041, 1: 0.029925102, 4: 0.029925102, 5: 0.005290061, 0: 0.0006612576, 6: 0.0006612576",
+  "texts": "3: 1.0, 2: 0.8408964, 4: 0.8408964, 1: 0.5, 5: 0.5, 0: 0.2102241, 6: 0.2102241, 7: 0.0625",
+  "unknown parameter": "400 search_phase_execution_exception | parse_exception: parameter [x] not supported!",
+  "unmapped": "400 search_phase_execution_exception | parsing_exception: unknown field [zz]"
+}

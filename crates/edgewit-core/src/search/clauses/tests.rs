@@ -49,6 +49,7 @@ fn count(index: &Index, body: &Value) -> usize {
         limits: &meta.settings.limits,
         peers: &[],
         nesting: Nesting::default(),
+        shard: shard.number(),
     };
     let query = query::parse(&json_tree::parse(&body.to_string()).unwrap()).unwrap();
     let counter = Counter {

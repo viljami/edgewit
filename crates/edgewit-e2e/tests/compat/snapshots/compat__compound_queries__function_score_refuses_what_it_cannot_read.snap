@@ -1,0 +1,28 @@
+---
+source: crates/edgewit-e2e/tests/compat/compound_queries.rs
+expression: found
+---
+{
+  "a list": "400 parsing_exception | parsing_exception: [function_score] query malformed, no start_object after query name",
+  "a number for a function": "400 parsing_exception | parsing_exception: failed to parse [START_OBJECT]. malformed query, expected a [VALUE_NUMBER] while parsing functions but got a [function_score] instead",
+  "bad max_boost": "400 number_format_exception | number_format_exception: For input string: \"x\"",
+  "boost mode": "400 illegal_argument_exception | illegal_argument_exception: No enum constant org.opensearch.common.lucene.search.function.CombineFunction.BOGUS",
+  "empty function": "400 parsing_exception | parsing_exception: failed to parse [function_score] query. an entry in functions list is missing a function.",
+  "function then weight": "400 parsing_exception | parsing_exception: failed to parse [function_score] query. already found function [field_value_factor], now encountering [weight]. use [functions] array if you want to define several functions.",
+  "functions as an object": "400 parsing_exception | parsing_exception: unknown query [function_score] did you mean any of [random_score, script_score]?",
+  "functions then weight": "400 parsing_exception | parsing_exception: failed to parse [function_score] query. [you can either define [functions] array or a single function, not both. already found [functions] array, now encountering [weight].]",
+  "no function": "400 parsing_exception | parsing_exception: failed to parse [function_score] query. an entry in functions list is missing a function.",
+  "random with a broken seed": "400 parsing_exception | parsing_exception: random_score seed must be an int, long or string, not 'VALUE_NUMBER'",
+  "random with a list of seeds": "400 parsing_exception | parsing_exception: random_score seed must be an int/long or string, not 'VALUE_BOOLEAN'",
+  "random with an unknown parameter": "400 parsing_exception | parsing_exception: random_score query does not support [x]",
+  "score mode": "400 illegal_argument_exception | illegal_argument_exception: No enum constant org.opensearch.common.lucene.search.function.FunctionScoreQuery.ScoreMode.BOGUS",
+  "two functions": "400 parsing_exception | parsing_exception: failed to parse [function_score] query. already found function [field_value_factor], now encountering [random_score]. use [functions] array if you want to define several functions.",
+  "two functions in one": "400 parsing_exception | parsing_exception: failed to parse function_score functions. already found [field_value_factor], now encountering [random_score].",
+  "unknown function": "400 parsing_exception | parsing_exception: unknown query [function_score] did you mean any of [random_score, script_score]?",
+  "unknown list": "400 parsing_exception | parsing_exception: failed to parse [function_score] query. array [x] is not supported",
+  "unknown parameter": "400 parsing_exception | parsing_exception: failed to parse [function_score] query. field [x] is not supported",
+  "unknown single function": "400 parsing_exception | parsing_exception: unknown query [function_score] did you mean any of [random_score, script_score]?",
+  "unknown value in a function": "400 parsing_exception | parsing_exception: failed to parse [function_score] query. field [x] is not supported",
+  "weight below zero": "400 illegal_argument_exception | illegal_argument_exception: [weight] cannot be negative for a filtering function",
+  "weight then functions": "400 parsing_exception | parsing_exception: failed to parse [function_score] query. [you can either define [functions] array or a single function, not both. already found [field_value_factor], now encountering [functions].]"
+}
