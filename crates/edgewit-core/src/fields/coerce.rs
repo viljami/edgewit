@@ -3,7 +3,11 @@
 use serde_json::Value;
 
 use super::Indexed;
-use crate::{date_format, decimal, java_number, mapping::FieldType, unsigned};
+use crate::{
+    date_format, decimal, java_number,
+    mapping::{FieldType, binary},
+    unsigned,
+};
 
 /// One scalar value (not null, not an array, not an object) as `field` indexes it, with OpenSearch's coercions;
 /// `None` when it does not fit.
@@ -52,7 +56,15 @@ pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
             }
             _ => None,
         },
-        FieldType::Object(_) | FieldType::Completion(_) | FieldType::Alias(_) => None,
+        FieldType::Binary(true) => {
+            let bytes = binary::decode(value.as_str()?)?;
+            Some(Indexed::Keyword(binary::encode(&bytes)))
+        }
+        FieldType::Binary(false)
+        | FieldType::Object(_)
+        | FieldType::FlatObject
+        | FieldType::Completion(_)
+        | FieldType::Alias(_) => None,
     }
 }
 

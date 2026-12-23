@@ -53,8 +53,10 @@ fn has(field: &FieldType) -> bool {
         FieldType::Keyword
             | FieldType::Text(_)
             | FieldType::Completion(_)
+            | FieldType::Binary(_)
             | FieldType::Boolean
             | FieldType::Object(_)
+            | FieldType::FlatObject
     )
 }
 

@@ -57,7 +57,9 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
         return Ok(Box::new(EmptyQuery));
     };
     let test = match field {
-        FieldType::Text(_) | FieldType::Completion(_) if range.is_unbounded() => {
+        FieldType::Text(_) | FieldType::Completion(_) | FieldType::Binary(_)
+            if range.is_unbounded() =>
+        {
             return Ok(exists(ctx, path, range.boost));
         }
         FieldType::Text(_) => return Ok(term_pattern::between(ctx, range)),
@@ -84,7 +86,7 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
             }
         }
         FieldType::Object(_) => return Ok(Box::new(EmptyQuery)),
-        FieldType::GeoPoint | FieldType::Completion(_) => {
+        FieldType::GeoPoint | FieldType::Completion(_) | FieldType::Binary(_) => {
             let kind = field.name();
             return Err(shard_error(
                 ctx,

@@ -101,7 +101,10 @@ pub fn restrict_meta(mut meta: IndexMeta, restrictions: &Restrictions) -> IndexM
     }
     if let Some(masks) = &restriction.masks {
         // What reads a masked field is refused by its name, which another name must not get around.
-        meta.mappings.drop_aliases(&|target| masks.0.masks(target));
+        // An alias of a `flat_object` would name the masked values in it.
+        let mappings = meta.mappings.clone();
+        meta.mappings
+            .drop_aliases(&|target| masks.0.masks(target) || mappings.flat(target).is_some());
     }
     // The query of the role may name what was taken out.
     meta.mappings.restricted = Some(Restricted {
@@ -176,6 +179,20 @@ impl FieldRule {
         })
     }
 
+    /// Whether the `flat_object` at `path` can be read with everything in it. One that hides a part cannot be searched
+    /// at all, as a search of the field finds the values of every part.
+    fn shows_all_of(&self, path: &str) -> bool {
+        let inside = format!("{path}.");
+        let may_name = |pattern: &String| {
+            let start = pattern.split('*').next().unwrap_or_default();
+            start.starts_with(&inside) || start.len() < pattern.len() && inside.starts_with(start)
+        };
+        self.0.iter().any(|rule| match rule {
+            Rule::Show(patterns) => names(patterns, path),
+            Rule::Hide(patterns) => !names(patterns, path) && !patterns.iter().any(may_name),
+        })
+    }
+
     /// `source` without the fields that cannot be read. An object or array left empty goes too.
     #[must_use]
     pub fn source(&self, source: Map<String, Value>) -> Map<String, Value> {
@@ -234,6 +251,7 @@ impl FieldRule {
                     Some(FieldType::Text(text))
                 }
                 FieldType::Text(_) => None,
+                FieldType::FlatObject => self.shows_all_of(&path).then(|| field.clone()),
                 other => self.shows(&path).then(|| other.clone()),
             };
             if let Some(kept) = kept {

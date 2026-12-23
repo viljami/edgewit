@@ -133,18 +133,26 @@ fn index_caps(meta: &IndexMeta, patterns: &[&str]) -> Vec<(String, Caps)> {
             )
         })
         .collect();
-    for leaf in fields::leaves(&meta.mappings) {
+    // The paths inside a `flat_object` are in no mapping: only their names ask for them.
+    let inside = patterns
+        .iter()
+        .map(|path| (*path).to_owned())
+        .filter(|path| {
+            !path.contains('*') && meta.mappings.flat(&meta.mappings.target(path)).is_some()
+        });
+    for leaf in fields::leaves(&meta.mappings).into_iter().chain(inside) {
         if !matches(&leaf) {
             continue;
         }
         if let Some(field) = fields::lookup(&meta.mappings, &leaf) {
             out.insert(
                 leaf.clone(),
-                leaf_caps(&meta.mappings, meta.mappings.target(&leaf), field),
+                leaf_caps(&meta.mappings, &meta.mappings.target(&leaf), field),
             );
         }
         // Those of an alias are its target's, as in OpenSearch.
-        let mut parent = meta.mappings.target(&leaf);
+        let target = meta.mappings.target(&leaf);
+        let mut parent = &*target;
         while let Some(dot) = parent.rfind('.') {
             parent = &parent[..dot];
             if let Some(FieldType::Object(_)) = fields::lookup(&meta.mappings, parent) {
@@ -163,9 +171,11 @@ fn index_caps(meta: &IndexMeta, patterns: &[&str]) -> Vec<(String, Caps)> {
 /// `index: false` is not called searchable, though its doc values can be searched.
 fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
     Caps {
-        family: field.name(),
-        searchable: mappings.is_indexed(path) || matches!(field, FieldType::GeoPoint),
+        family: mappings.type_name(path, field),
+        searchable: mappings.is_indexed(path) && !matches!(field, FieldType::Binary(_))
+            || matches!(field, FieldType::GeoPoint),
         aggregatable: mappings.has_doc_values(path)
+            && mappings.flat(path).is_none()
             && !matches!(
                 field,
                 FieldType::Text(_) | FieldType::Object(_) | FieldType::Completion(_)

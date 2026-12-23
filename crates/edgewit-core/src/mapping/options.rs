@@ -40,9 +40,8 @@ pub(super) fn object_param(
     Ok(true)
 }
 
-/// The error for the parameters of the object `name` that objects do not have.
-pub(super) fn unsupported(name: &str, params: &Map<String, Value>) -> IndexError {
-    let known = ["type", "properties", "dynamic", "enabled"];
+/// The error for the parameters of the field `name` that are not `known` ones of its type.
+pub(super) fn unsupported(name: &str, params: &Map<String, Value>, known: &[&str]) -> IndexError {
     let others: Vec<String> = params
         .iter()
         .filter(|(param, _)| !known.contains(&param.as_str()))
@@ -112,6 +111,13 @@ pub(super) fn leaf_param(
         .or_default()
         .insert(param.to_owned(), stored);
     Ok(true)
+}
+
+/// The error for a `param` that the field `name` of type `kind` does not have.
+pub(super) fn unknown(param: &str, name: &str, kind: &str) -> IndexError {
+    IndexError::mapper_parsing(format!(
+        "unknown parameter [{param}] on mapper [{name}] of type [{kind}]"
+    ))
 }
 
 /// Marks the object at `path` as `nested`.

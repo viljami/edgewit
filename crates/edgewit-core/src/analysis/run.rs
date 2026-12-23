@@ -240,7 +240,7 @@ fn analysis(request: &Request, mappings: Option<&Mappings>) -> Result<Analysis, 
             Ok(of(name, &text.index_analyzer(), true))
         }
         Some(FieldType::Keyword)
-            if let Some(normalizer) = mappings.normalizer(mappings.target(field)) =>
+            if let Some(normalizer) = mappings.normalizer(&mappings.target(field)) =>
         {
             Ok(of(normalizer.whole().name(), normalizer.whole(), true))
         }

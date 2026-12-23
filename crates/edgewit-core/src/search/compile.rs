@@ -322,6 +322,7 @@ pub(super) fn term(
         }
         FieldType::Ip => ip_term(ctx, path, value, boost)?,
         FieldType::GeoPoint => return Err(exact_geo(ctx, path)),
+        FieldType::Binary(_) => return Err(not_searched(ctx)),
         FieldType::Completion(_) => completion::lines(ctx, path, &[text(value)], boost),
         FieldType::Boolean => {
             let flag = boolean_value(ctx, value)?;
@@ -377,6 +378,11 @@ fn exact_geo(ctx: &Context<'_>, path: &str) -> IndexError {
             "Geometry fields do not support exact searching, use dedicated geometry queries instead: [{path}]"
         ),
     )
+}
+
+/// OpenSearch's error for a term on a `binary` field.
+fn not_searched(ctx: &Context<'_>) -> IndexError {
+    shard_error(ctx, "Binary fields do not support searching".to_owned())
 }
 
 /// OpenSearch's error for a query value that is no address.
@@ -449,6 +455,7 @@ fn terms(
             constant(Box::new(TermSetQuery::new(terms)), boost)
         }
         FieldType::GeoPoint => return Err(exact_geo(ctx, path)),
+        FieldType::Binary(_) => return Err(not_searched(ctx)),
         FieldType::Completion(_) => {
             let lines: Vec<String> = values.iter().map(text).collect();
             completion::lines(ctx, path, &lines, boost)
