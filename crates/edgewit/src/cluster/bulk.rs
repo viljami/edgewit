@@ -1,6 +1,7 @@
 //! `_bulk` in a cluster (ADR 0022): the coordinating node reads the operations, gives each one without an `_id` a
 //! generated id, and sends each node the operations on its shards as one `_bulk`, all nodes at once. The items come
-//! back in the request's order. A body that does not parse runs here, so its error is the single node's.
+//! back in the request's order. The whole body is checked first, with the single node's parser and errors, so a
+//! request that is refused writes nothing on any node.
 //!
 //! An operation whose node no longer holds its primary (the primary moved, or this node routed with an older cluster
 //! state) is sent again once a newer state arrives, for up to [`RETRY_FOR`], as OpenSearch retries a write on its
@@ -15,17 +16,17 @@ use std::{
 
 use axum::{
     body::{Body, Bytes, to_bytes},
-    extract::Request,
+    extract::{Query, Request},
     http::{HeaderMap, Method, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::{ClusterState, Member, state::ShardState};
-use edgewit_core::engine::Engine;
+use edgewit_core::{bulk::Parser, engine::Engine};
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
 use super::route::{Context, forward, metadata, percent_decode, routing, run_here, unavailable};
-use crate::{auto_create::wanted, pressure::FromClient};
+use crate::{auto_create::wanted, pressure::FromClient, render};
 
 /// How long operations whose primary moved are sent again: OpenSearch's default bulk `timeout`.
 const RETRY_FOR: Duration = Duration::from_secs(60);
@@ -46,8 +47,8 @@ type Group = (Option<Member>, Vec<usize>);
 struct Operation {
     /// Its action line, and its source line when it has one.
     lines: [Bytes; 2],
-    /// The name it writes to, and the id or routing that selects its shard; `None` for one that is refused.
-    target: Option<(String, String)>,
+    /// The name it writes to, and the id or routing that selects its shard.
+    target: (String, String),
     /// The index uuid and shard number it writes to; `None` runs it here.
     shard: Option<(String, u32)>,
     /// The missing index it asks for (ADR 0124).
@@ -107,31 +108,22 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let default_index = parts
-        .uri
-        .path()
-        .trim_start_matches('/')
-        .split_once('/')
-        .map(|(index, _)| percent_decode(index));
-    let target = (default_index.as_deref(), routing(&parts.uri));
-    let Some(operations) =
-        split(context, &body, target.clone()).filter(|operations| !operations.is_empty())
-    else {
-        return run_here(context, Request::from_parts(parts, Body::from(body))).await;
+    let (mut operations, pretty) = match parsed(context, &parts, &body) {
+        Ok(parsed) => parsed,
+        Err(refused) => return refused,
     };
     let missing = operations
         .iter()
         .filter_map(|operation| operation.creates.as_deref());
     let missing: BTreeSet<&str> = missing.collect();
-    let mut operations = if missing.is_empty() {
-        operations
-    } else {
+    if !missing.is_empty() {
         if let Err(response) = create_missing(context, &parts.headers, missing).await {
             return response;
         }
-        // Now with the shards of the new indices.
-        split(context, &body, target).unwrap_or_default()
-    };
+        for operation in &mut operations {
+            operation.shard = shard_of(&context.engine, &operation.target);
+        }
+    }
     let shards = operations
         .iter()
         .filter_map(|operation| operation.shard.as_ref());
@@ -171,9 +163,7 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
         // A rollover may have given the name another index meanwhile.
         for position in &pending {
             let operation = &mut operations[*position];
-            if let Some(target) = &operation.target {
-                operation.shard = shard_of(&context.engine, target);
-            }
+            operation.shard = shard_of(&context.engine, &operation.target);
         }
     }
     let errors = items.iter().any(|item| {
@@ -182,12 +172,31 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
             .is_some_and(|result| result.get("error").is_some())
     });
     let body = json!({"took": took, "errors": errors, "items": items});
-    let mut response = Response::new(Body::from(body.to_string()));
-    response.headers_mut().insert(
-        axum::http::header::CONTENT_TYPE,
-        axum::http::HeaderValue::from_static("application/json; charset=UTF-8"),
-    );
-    response
+    render::json(&body, pretty)
+}
+
+/// The operations of a request, and whether its answer is `pretty`.
+///
+/// # Errors
+///
+/// The answer of a single node to a request that it refuses as a whole.
+fn parsed(
+    context: &Context,
+    parts: &Parts,
+    body: &Bytes,
+) -> Result<(Vec<Operation>, bool), Response> {
+    let index = parts
+        .uri
+        .path()
+        .trim_start_matches('/')
+        .split_once('/')
+        .map(|(index, _)| percent_decode(index));
+    let Query(query) = Query::<Vec<(String, String)>>::try_from_uri(&parts.uri)
+        .map_err(IntoResponse::into_response)?;
+    crate::bulk::check(&parts.method, index.as_deref(), &parts.uri, &query)?;
+    let pretty = render::is_pretty(&query)?;
+    let parser = Parser::new(index).with_routing(routing(&parts.uri));
+    Ok((split::split(context, body, parser)?, pretty))
 }
 
 /// The cluster state once it says where the shards of index `uuid` are and this node has applied it. The manager has a
@@ -404,71 +413,6 @@ pub(super) fn not_primary(error: &Value) -> bool {
         })
 }
 
-/// The operations of `body` with their shards, given the URL's index and `routing`, or `None` when the body does not
-/// parse as `_bulk`.
-fn split(
-    context: &Context,
-    body: &Bytes,
-    (default_index, default_routing): (Option<&str>, Option<String>),
-) -> Option<Vec<Operation>> {
-    let mut lines = body
-        .split(|byte| *byte == b'\n')
-        .filter(|line| !line.iter().all(u8::is_ascii_whitespace));
-    let mut operations = Vec::new();
-    while let Some(line) = lines.next() {
-        let Ok(Value::Object(mut action)) = serde_json::from_slice::<Value>(line) else {
-            return None;
-        };
-        if action.len() != 1 {
-            return None;
-        }
-        let (kind, meta) = action.iter_mut().next()?;
-        let kind = kind.clone();
-        let meta: &mut Map<String, Value> = meta.as_object_mut()?;
-        let source = match kind.as_str() {
-            "index" | "create" | "update" => Some(lines.next()?),
-            "delete" => None,
-            _ => return None,
-        };
-        let index = match meta.get("_index") {
-            Some(Value::String(index)) => index.clone(),
-            None => default_index?.to_owned(),
-            Some(_) => return None,
-        };
-        meta.insert("_index".to_owned(), Value::String(index.clone()));
-        let id = match meta.get("_id") {
-            Some(Value::String(id)) => Some(id.clone()),
-            None if kind != "delete" && kind != "update" => {
-                let id = edgewit_core::id::document().ok()?;
-                meta.insert("_id".to_owned(), Value::String(id.clone()));
-                Some(id)
-            }
-            _ => None,
-        };
-        let routing = match meta.get("routing") {
-            Some(Value::String(routing)) if !routing.is_empty() => Some(routing.clone()),
-            _ => default_routing.clone(),
-        };
-        let target = id.map(|id| (index.clone(), routing.unwrap_or(id)));
-        let shard = target
-            .as_ref()
-            .and_then(|target| shard_of(&context.engine, target));
-        let creates = (kind != "delete" && shard.is_none())
-            .then(|| index.clone())
-            .filter(|index| wanted(&context.engine, &context.node.settings, index));
-        let action = serde_json::to_vec(&action).ok()?;
-        operations.push(Operation {
-            lines: [
-                action.into(),
-                source.map_or_else(Bytes::new, |source| body.slice_ref(source)),
-            ],
-            target,
-            shard,
-            creates,
-        });
-    }
-    Some(operations)
-}
-
+mod split;
 #[cfg(test)]
 mod tests;

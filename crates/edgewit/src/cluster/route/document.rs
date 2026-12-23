@@ -4,17 +4,17 @@ use std::{sync::Arc, time::Duration};
 
 use axum::{
     body::{Body, to_bytes},
-    extract::Request,
+    extract::{Query, Request},
     http::{Method, StatusCode, Uri},
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::{Member, state::ShardState};
-use edgewit_core::error::IndexError;
+use edgewit_core::{error::IndexError, if_match::IfMatch};
 use serde_json::Value;
 use tokio::time::Instant;
 
 use super::{Context, forward, percent_decode, routing, run_here};
-use crate::{cluster::bulk, error::OpenSearchError};
+use crate::{cluster::bulk, documents::if_match, error::OpenSearchError};
 
 /// How long to wait for the cluster state that made a node refuse a document, and how often to look.
 const NEWER_STATE: Duration = Duration::from_secs(1);
@@ -123,6 +123,10 @@ fn creates(request: &Request) -> bool {
 
 /// `POST /{index}/_doc`: the coordinating node picks the id, so it knows the shard, and sends it as a `PUT`.
 pub(super) async fn auto_id(context: &Arc<Context>, request: Request, index: &str) -> Response {
+    if conditional(request.uri()) {
+        // Refused as on a single node: a document without an id has no version to compare with.
+        return run_here(context, request).await;
+    }
     let id = match edgewit_core::id::document() {
         Ok(id) => id,
         Err(err) => return OpenSearchError::from(IndexError::from(err)).into_response(),
@@ -143,6 +147,13 @@ pub(super) async fn auto_id(context: &Arc<Context>, request: Request, index: &st
     }
     parts.method = Method::PUT;
     document(context, Request::from_parts(parts, body), index, &id).await
+}
+
+/// Whether the write to `uri` carries a condition, or one that cannot be read.
+fn conditional(uri: &Uri) -> bool {
+    Query::<Vec<(String, String)>>::try_from_uri(uri).map_or(true, |Query(query)| {
+        if_match::parse(&query).map_or(true, |condition| condition != IfMatch::default())
+    })
 }
 
 /// Whether a write to `index` under a generated id must say that it creates: a data stream takes no other. Nodes
