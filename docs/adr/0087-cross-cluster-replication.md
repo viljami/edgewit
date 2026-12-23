@@ -39,6 +39,9 @@ answers every document written since a per-shard cursor and every delete since, 
   `cluster_block_exception` (`index [x] blocked by: [FORBIDDEN/1000/index read-only(cross-cluster-replication)];`).
   The replay's `_bulk` carries an internal header that only the cluster manager sets and every client request loses.
   `_stop` removes the setting, and the index becomes an ordinary index.
+- **A silent leader holds up nothing else (vNEXT).** A leader may take 60 seconds not to answer. `_start` and the
+  auto-follow rules ask it before they take the manager's metadata lock, and hold the lock only to create the follower
+  and publish it, so other changes to indices, mappings and templates go on meanwhile.
 - **The API and its errors are the plugin's.** `_start` (with `use_roles` checked, and `wait_for_restore` accepted
   while the answer comes at once, since the bootstrap runs under the manager that answers), `_pause` (with `reason`), `_resume`, `_stop` and `_status`, which answers `status`, `reason`,
   `leader_alias`, `leader_index`, `follower_index` and, while syncing, `syncing_details` (`leader_checkpoint`,
