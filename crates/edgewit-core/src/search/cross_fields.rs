@@ -57,6 +57,7 @@ pub fn rewrite(mappings: &Mappings, query: &MultiMatch) -> Query {
     Query::DisMax {
         queries,
         tie_breaker: query.tie_breaker.unwrap_or(0.0),
+        boost: 1.0,
     }
 }
 
@@ -172,6 +173,7 @@ fn any_field(mappings: &Mappings, query: &MultiMatch, group: &Group<'_>, word: S
     Query::DisMax {
         queries,
         tie_breaker: query.tie_breaker.unwrap_or(0.0),
+        boost: 1.0,
     }
 }
 
@@ -241,6 +243,7 @@ pub fn compile(ctx: &Context<'_>, query: &Blended) -> Result<Compiled, IndexErro
     Ok(Box::new(DisMax {
         queries,
         tie_breaker: query.tie_breaker,
+        boost: 1.0,
     }))
 }
 

@@ -66,7 +66,11 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::DisMax {
             queries,
             tie_breaker,
-        } => super::dis_max::compile(ctx, queries, *tie_breaker)?,
+            boost,
+        } => super::dis_max::compile(ctx, queries, *tie_breaker, *boost)?,
+        Query::MatchNone => Box::new(EmptyQuery),
+        Query::Boosting(query) => super::boosting::compile(ctx, query)?,
+        Query::FunctionScore(query) => super::function_score::compile(ctx, query)?,
         Query::Geo {
             field,
             shape,

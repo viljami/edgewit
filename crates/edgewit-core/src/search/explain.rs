@@ -14,6 +14,7 @@ use super::{
     Filters, clauses, compile,
     describe::{describe, expanded},
     filtered,
+    match_none::REASON,
     nested::Nesting,
     now,
     query::Query,
@@ -52,6 +53,7 @@ pub fn explain(
         limits: &meta.settings.limits,
         peers: &[],
         nesting: Nesting::default().within(&one),
+        shard: shard.number(),
     };
     let compiled = clauses::compile(query, &ctx)?;
     let Some(address) = find(&searcher, &Term::from_field_text(schema.id, id)).map_err(io)? else {
@@ -69,7 +71,10 @@ pub fn explain(
             false,
             json!({
                 "value": 0.0,
-                "description": format!("{} doesn't match id {doc}", describe(query, &meta.mappings)),
+                "description": match query {
+                    Query::MatchNone => REASON.to_owned(),
+                    _ => format!("{} doesn't match id {doc}", describe(query, &meta.mappings)),
+                },
                 "details": [],
             }),
         ),

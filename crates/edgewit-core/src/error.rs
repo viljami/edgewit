@@ -474,10 +474,12 @@ impl IndexError {
 
 impl From<std::io::Error> for IndexError {
     fn from(err: std::io::Error) -> Self {
-        Self::of_kind(ErrorKind::IoException, err.to_string())
+        carried::unpack(&err)
+            .unwrap_or_else(|| Self::of_kind(ErrorKind::IoException, err.to_string()))
     }
 }
 
+mod carried;
 mod kind;
 mod resource;
 mod search;

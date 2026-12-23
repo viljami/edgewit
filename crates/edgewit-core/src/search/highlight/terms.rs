@@ -143,6 +143,8 @@ impl Collector<'_> {
             }
             Query::DisMax { queries, .. } => queries.iter().for_each(|query| self.collect(query)),
             Query::ConstantScore { filter, .. } => self.collect(filter),
+            Query::Boosting(query) => self.collect(&query.positive),
+            Query::FunctionScore(query) => self.collect(&query.query),
             Query::Nested(nested) => self.collect(&nested.query),
             Query::Range(range) => {
                 let (low, high) = range.texts();
@@ -150,6 +152,7 @@ impl Collector<'_> {
                 self.word(&range.field, Word::Pattern(matcher));
             }
             Query::MatchAll { .. }
+            | Query::MatchNone
             | Query::Exists { .. }
             | Query::Ids { .. }
             | Query::Geo { .. } => {}

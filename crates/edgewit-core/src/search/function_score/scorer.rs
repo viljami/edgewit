@@ -1,0 +1,325 @@
+//! A `function_score` as a tantivy query: OpenSearch's `FunctionScoreQuery`, its sums in `f64` and its scores in `f32`.
+
+use tantivy::{
+    DocId, DocSet, Score, Searcher, SegmentReader, TantivyError,
+    query::{EnableScoring, Explanation, Query, Scorer, Weight},
+};
+
+use super::{
+    BoostMode, ScoreMode,
+    leaf::{Leaf, Source},
+};
+use crate::{
+    error::{ErrorKind, IndexError},
+    search::{
+        bm25::{Scored, f32_of},
+        boolean::{align, scores},
+        compile::Compiled,
+        describe::java_float,
+    },
+};
+
+/// A function of a `function_score` on a shard.
+pub struct Weighted {
+    pub filter: Option<Compiled>,
+    /// The filter as Lucene shows it.
+    pub shown: String,
+    pub source: Source,
+    pub weight: Option<f32>,
+    pub name: Option<String>,
+}
+
+impl Clone for Weighted {
+    fn clone(&self) -> Self {
+        Self {
+            filter: self.filter.as_ref().map(|filter| filter.box_clone()),
+            shown: self.shown.clone(),
+            source: self.source.clone(),
+            weight: self.weight,
+            name: self.name.clone(),
+        }
+    }
+}
+
+/// A `function_score` on a shard.
+pub struct Rescored {
+    pub query: Compiled,
+    pub functions: Vec<Weighted>,
+    pub score_mode: ScoreMode,
+    pub boost_mode: BoostMode,
+    pub max_boost: f32,
+    pub min_score: Option<f32>,
+    pub boost: f32,
+    pub searcher: Searcher,
+}
+
+impl Clone for Rescored {
+    fn clone(&self) -> Self {
+        Self {
+            query: self.query.box_clone(),
+            functions: self.functions.clone(),
+            searcher: self.searcher.clone(),
+            ..*self
+        }
+    }
+}
+
+impl std::fmt::Debug for Rescored {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Rescored")
+            .field("query", &self.query)
+            .field("functions", &self.functions.len())
+            .field("min_score", &self.min_score)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Query for Rescored {
+    fn weight(&self, scoring: EnableScoring<'_>) -> tantivy::Result<Box<dyn Weight>> {
+        if !scoring.is_scoring_enabled() && self.min_score.is_none() {
+            return self.query.weight(scoring);
+        }
+        // `min_score` needs the scores even when nobody else does.
+        let scoring = EnableScoring::enabled_from_searcher(&self.searcher);
+        let filters = self.functions.iter().map(|function| {
+            let filter = function.filter.as_ref();
+            filter.map(|filter| filter.weight(scoring)).transpose()
+        });
+        Ok(Box::new(RescoredWeight {
+            query: self.query.weight(scoring)?,
+            filters: filters.collect::<tantivy::Result<_>>()?,
+            rescored: self.clone(),
+        }))
+    }
+}
+
+struct RescoredWeight {
+    query: Box<dyn Weight>,
+    /// The filter of each function.
+    filters: Vec<Option<Box<dyn Weight>>>,
+    rescored: Rescored,
+}
+
+/// A function on a segment, with the documents of its filter.
+struct Function<'a> {
+    filter: Option<Box<dyn Scorer>>,
+    leaf: Leaf<'a>,
+    weight: Option<f32>,
+}
+
+impl Function<'_> {
+    fn takes(&mut self, doc: DocId) -> bool {
+        let filter = self.filter.as_mut();
+        filter.is_none_or(|filter| align(filter.as_mut(), doc) == doc)
+    }
+
+    fn weight(&self) -> f64 {
+        f64::from(self.weight.unwrap_or(1.0))
+    }
+
+    fn score(&self, doc: DocId) -> tantivy::Result<f64> {
+        Ok(self.leaf.score(doc)? * self.weight())
+    }
+}
+
+impl RescoredWeight {
+    fn functions(&self, reader: &SegmentReader) -> tantivy::Result<Vec<Function<'_>>> {
+        let functions = self.rescored.functions.iter().zip(&self.filters);
+        functions
+            .map(|(function, filter)| {
+                Ok(Function {
+                    filter: filter
+                        .as_ref()
+                        .map(|filter| filter.scorer(reader, 1.0))
+                        .transpose()?,
+                    leaf: function.source.open(reader)?,
+                    weight: function.weight,
+                })
+            })
+            .collect()
+    }
+
+    fn score_segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Scored> {
+        let mut functions = self.functions(reader)?;
+        let mut docs = scores(self.query.as_ref(), reader, boost * self.rescored.boost)?;
+        if !functions.is_empty() {
+            for (doc, score) in &mut docs {
+                let factor = self.rescored.score_mode.join(&mut functions, *doc)?;
+                let joined = self
+                    .rescored
+                    .boost_mode
+                    .join(*score, factor, self.rescored.max_boost);
+                if joined < 0.0 || joined.is_nan() {
+                    return Err(IndexError::of(
+                        ErrorKind::Exception,
+                        format!(
+                            "function score query returned an invalid score: {} for doc: {doc}",
+                            java_float(joined)
+                        ),
+                    )
+                    .into());
+                }
+                *score = joined;
+            }
+        }
+        if let Some(least) = self.rescored.min_score {
+            docs.retain(|(_, score)| *score >= least);
+        }
+        Ok(Scored::new(docs))
+    }
+}
+
+impl ScoreMode {
+    /// The factor that `functions` give `doc`: 1 when none takes it.
+    fn join(self, functions: &mut [Function<'_>], doc: DocId) -> tantivy::Result<f64> {
+        let mut joined: Option<f64> = None;
+        let mut weights = 0.0;
+        for function in functions {
+            if !function.takes(doc) {
+                continue;
+            }
+            let score = function.score(doc)?;
+            weights += function.weight();
+            joined = Some(match (self, joined) {
+                (Self::First, _) => return Ok(score),
+                (_, None) => score,
+                (Self::Multiply, Some(before)) => before * score,
+                (Self::Sum | Self::Avg, Some(before)) => before + score,
+                (Self::Max, Some(before)) => before.max(score),
+                (Self::Min, Some(before)) => before.min(score),
+            });
+        }
+        let Some(joined) = joined else {
+            return Ok(1.0);
+        };
+        Ok(match self {
+            Self::Sum | Self::Avg if weights == 0.0 => 1.0,
+            Self::Avg => joined / weights,
+            _ => joined,
+        })
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Multiply => "multiply",
+            Self::Sum => "sum",
+            Self::Avg => "avg",
+            Self::First => "first",
+            Self::Max => "max",
+            Self::Min => "min",
+        }
+    }
+}
+
+impl BoostMode {
+    /// The score of a document from the query's `score` and the functions' `factor`.
+    fn join(self, score: Score, factor: f64, max_boost: f32) -> Score {
+        let (score, factor) = (f64::from(score), factor.min(f64::from(max_boost)));
+        f32_of(match self {
+            Self::Multiply => score * factor,
+            Self::Replace => factor,
+            Self::Sum => score + factor,
+            Self::Avg => f64::midpoint(factor, score),
+            Self::Max => score.max(factor),
+            Self::Min => score.min(factor),
+        })
+    }
+
+    /// How `_explain` names what [`Self::join`] does.
+    fn shown(self) -> &'static str {
+        match self {
+            Self::Multiply => "function score, product of:",
+            Self::Replace => "min of:",
+            Self::Sum => "sum of",
+            Self::Avg => "avg of",
+            Self::Max => "max of:",
+            Self::Min => "min of",
+        }
+    }
+}
+
+impl Weight for RescoredWeight {
+    fn scorer(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Box<dyn Scorer>> {
+        Ok(Box::new(self.score_segment(reader, boost)?))
+    }
+
+    fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
+        let mut scorer = self.score_segment(reader, 1.0)?;
+        if scorer.seek(doc) != doc {
+            return Err(TantivyError::InvalidArgument(format!(
+                "document {doc} does not match"
+            )));
+        }
+        let query = self.query.explain(reader, doc)?;
+        if self.rescored.functions.is_empty() {
+            return Ok(query);
+        }
+        let mut functions = self.functions(reader)?;
+        let factor = f32_of(self.rescored.score_mode.join(&mut functions, doc)?);
+        let factor = self.explain_factor(self.functions(reader)?, doc, factor)?;
+        let max_boost = self.rescored.max_boost;
+        let mut least = Explanation::new("min of:", factor.value().min(max_boost));
+        least.add_detail(factor);
+        least.add_const("maxBoost", max_boost);
+        if self.rescored.boost_mode == BoostMode::Replace {
+            return Ok(least);
+        }
+        let mut joined = Explanation::new(self.rescored.boost_mode.shown(), scorer.score());
+        joined.add_detail(query);
+        joined.add_detail(least);
+        Ok(joined)
+    }
+}
+
+impl RescoredWeight {
+    /// The functions that take `doc`, which give it `factor`.
+    fn explain_factor(
+        &self,
+        functions: Vec<Function<'_>>,
+        doc: DocId,
+        factor: Score,
+    ) -> tantivy::Result<Explanation> {
+        let mut shown = Vec::new();
+        for (mut function, given) in functions.into_iter().zip(&self.rescored.functions) {
+            if !function.takes(doc) {
+                continue;
+            }
+            let mut explained = function.leaf.explain(doc, given.name.as_deref())?;
+            if let Some(weight) = function.weight {
+                let mut product = Explanation::new("product of:", explained.value() * weight);
+                product.add_detail(explained);
+                product.add_const("weight", weight);
+                explained = product;
+            }
+            if given.filter.is_some() {
+                let mut product =
+                    Explanation::new("function score, product of:", explained.value());
+                product.add_detail(Explanation::new_with_string(
+                    format!("match filter: {}", given.shown),
+                    1.0,
+                ));
+                product.add_detail(explained);
+                explained = product;
+            }
+            shown.push(explained);
+        }
+        let single = matches!(self.filters.as_slice(), [None]);
+        if single && shown.len() == 1 {
+            return Ok(shown.remove(0));
+        }
+        if shown.is_empty() {
+            return Ok(Explanation::new("No function matched", 1.0));
+        }
+        let mut all = Explanation::new_with_string(
+            format!(
+                "function score, score mode [{}]",
+                self.rescored.score_mode.name()
+            ),
+            factor,
+        );
+        for explained in shown {
+            all.add_detail(explained);
+        }
+        Ok(all)
+    }
+}

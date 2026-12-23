@@ -76,6 +76,15 @@ impl<'a> Nesting<'a> {
         Self { within, ..self }
     }
 
+    /// For queries whose scores decide what matches.
+    #[must_use]
+    pub fn scored(self) -> Self {
+        Self {
+            unscored: false,
+            ..self
+        }
+    }
+
     /// For queries nobody reads the scores of.
     #[must_use]
     pub fn unscored(self) -> Self {

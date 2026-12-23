@@ -57,12 +57,16 @@ pub enum Query {
         shape: crate::geo::Shape,
         boost: f32,
     },
-    /// Documents matching any of `queries`, scored by the best plus `tie_breaker` times the others: a pattern or a range
-    /// of `query_string` on several fields.
+    /// Documents matching any of `queries`, scored by the best plus `tie_breaker` times the others: `dis_max`, or a
+    /// pattern or a range of `query_string` on several fields.
     DisMax {
         queries: Vec<Query>,
         tie_breaker: f32,
+        boost: f32,
     },
+    MatchNone,
+    Boosting(Box<super::boosting::Boosting>),
+    FunctionScore(Box<super::function_score::FunctionScore>),
     Nested(super::nested::Nested),
     /// `constant_score`: `filter`, every match scored `boost`.
     ConstantScore {
@@ -149,6 +153,10 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
     let body = &first.value;
     match first.name.as_str() {
         "match_all" => match_all(body),
+        "match_none" => super::match_none::parse(body),
+        "dis_max" => super::dis_max::parse(body),
+        "boosting" => super::boosting::parse(body),
+        "function_score" => super::function_score::parse(body),
         "term" => term(body),
         "terms" => terms(body),
         "range" => range(body),
@@ -207,6 +215,33 @@ pub(super) fn boost(query: &str, node: &Node) -> Result<f32, IndexError> {
     number
         .map(to_f32)
         .ok_or_else(|| IndexError::parsing(format!("[{query}] failed to parse [boost]"), node.pos))
+}
+
+/// A number parameter as Java's `floatValue` reads it: a number, or a text holding one.
+pub(super) fn float(query: &str, param: &Field) -> Result<f32, IndexError> {
+    match &param.value.kind {
+        Kind::Array(_) | Kind::Object(_) => Err(unsupported(query, param)),
+        kind => {
+            let text = super::compile::text(&param.value.to_value());
+            let number = match kind {
+                Kind::Number(_) | Kind::String(_) => text.trim().parse().ok(),
+                _ => None,
+            };
+            number.ok_or_else(|| IndexError::number_format(&text))
+        }
+    }
+}
+
+/// The one query of `node`: a query, or a list whose last one OpenSearch takes.
+pub(super) fn one_of(node: &Node) -> Result<Option<Query>, IndexError> {
+    match &node.kind {
+        Kind::Array(items) => Ok(items
+            .iter()
+            .map(parse)
+            .collect::<Result<Vec<_>, _>>()?
+            .pop()),
+        _ => parse(node).map(Some),
+    }
 }
 
 /// The nearest `f32`, as Java's `floatValue` reads a boost.

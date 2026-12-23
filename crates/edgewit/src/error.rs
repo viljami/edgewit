@@ -336,6 +336,7 @@ fn status(error: &IndexError) -> StatusCode {
         | ErrorKind::IllegalArgumentException
         | ErrorKind::RoutingMissingException
         | ErrorKind::RefusedStatusException
+        | ErrorKind::RefusedException
         | ErrorKind::InvalidAliasNameException
         | ErrorKind::InvalidIndexTemplateException
         | ErrorKind::IndexManagementException

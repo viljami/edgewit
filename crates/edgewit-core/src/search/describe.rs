@@ -79,6 +79,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         Query::DisMax {
             queries,
             tie_breaker,
+            boost,
         } => {
             let shown: Vec<String> = queries
                 .iter()
@@ -89,8 +90,28 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             } else {
                 format!("~{}", java_float(*tie_breaker))
             };
-            format!("({}){tie}", shown.join(" | "))
+            boosted(format!("({}){tie}", shown.join(" | ")), *boost)
         }
+        Query::MatchNone => {
+            format!("MatchNoDocsQuery(\"{}\")", super::match_none::REASON)
+        }
+        Query::Boosting(query) => boosted(
+            format!(
+                "FunctionScoreQuery({}, scored by boost(queryboost(score({}))^{}))",
+                describe(&query.positive, mappings),
+                describe(&query.negative, mappings),
+                java_float(query.negative_boost)
+            ),
+            query.boost,
+        ),
+        Query::FunctionScore(query) => boosted(
+            format!(
+                "function score ({}, functions: [{}])",
+                describe(&query.query, mappings),
+                "{}".repeat(query.functions.len())
+            ),
+            query.boost,
+        ),
         Query::Blended(query) => {
             let fields = query.fields.iter();
             let shown: Vec<String> = fields

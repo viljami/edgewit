@@ -33,6 +33,7 @@ pub struct Source {
     searcher: Searcher,
     schema: SchemaFields,
     now: i64,
+    shard: u32,
     /// The number of the last index in memory: each has its own, counted down from the top, so that none is taken for a
     /// segment of the shard or for one before it.
     last: AtomicU32,
@@ -46,6 +47,7 @@ impl Source {
             searcher: ctx.searcher.clone(),
             schema: ctx.schema,
             now: ctx.now,
+            shard: ctx.shard,
             last: AtomicU32::new(SegmentOrdinal::MAX),
         }
     }
@@ -56,6 +58,7 @@ impl Source {
             searcher: &self.searcher,
             schema: self.schema,
             now: self.now,
+            shard: self.shard,
             index: &self.meta.name,
             uuid: &self.meta.uuid,
             limits: &self.meta.settings.limits,

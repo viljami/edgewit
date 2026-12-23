@@ -4,6 +4,7 @@
 
 pub mod bm25;
 pub mod boolean;
+pub mod boosting;
 pub mod by_word;
 pub mod clauses;
 pub mod collapse;
@@ -18,12 +19,14 @@ pub mod explain;
 pub mod fetch_fields;
 mod finish;
 pub mod full_text;
+pub mod function_score;
 pub mod fuzzy;
 pub mod geo_query;
 pub mod highlight;
 pub mod hit_count;
 pub mod limits;
 pub mod lucene_regex;
+pub mod match_none;
 pub mod multi_match;
 pub mod narrow;
 pub mod nested;

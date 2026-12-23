@@ -410,6 +410,7 @@ impl Expander<'_> {
             _ => Query::DisMax {
                 queries,
                 tie_breaker: self.query.tie_breaker(),
+                boost: 1.0,
             },
         }
     }
