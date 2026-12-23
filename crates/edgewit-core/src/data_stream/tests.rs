@@ -10,6 +10,7 @@ fn backing(stream: &str, generation: u64) -> IndexMeta {
         data_stream: Some(Backing {
             stream: stream.to_owned(),
             timestamp_field: TIMESTAMP.to_owned(),
+            aliases: BTreeMap::new(),
         }),
         ..IndexMeta::new(&backing_name(stream, generation)).unwrap()
     }
