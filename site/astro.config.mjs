@@ -65,6 +65,7 @@ export default defineConfig({
 						{ label: 'Custom analyzers', slug: 'guides/custom-analyzers' },
 						{ label: 'Search as you type', slug: 'guides/search-as-you-type' },
 						{ label: 'Highlighting', slug: 'guides/highlighting' },
+						{ label: 'Slow searches', slug: 'guides/slow-searches' },
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
 						{ label: 'Streaming data in', slug: 'guides/ingestion' },
 						{ label: 'Following an index', slug: 'guides/change-feed' },
