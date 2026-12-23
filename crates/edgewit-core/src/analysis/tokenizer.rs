@@ -19,6 +19,7 @@ use pattern::{Pattern, Simple};
 mod classes;
 pub mod grams;
 pub mod pattern;
+mod thai;
 
 /// The longest token a tokenizer emits by default, in chars; a longer one is split, as Lucene does at its default
 /// `max_token_length`.
@@ -27,6 +28,9 @@ pub const MAX_TOKEN_LENGTH: usize = 255;
 const NON_JOINER: char = '\u{200C}';
 /// As many bytes as [`NON_JOINER`], so that the offsets stay.
 const SPACES: &str = "   ";
+
+/// The Armenian hyphen, apostrophe and abbreviation mark, which end a word in Lucene.
+const ARMENIAN_BREAKS: [char; 3] = ['\u{58A}', '\u{55A}', '\u{55F}'];
 
 const WORD: &str = "word";
 const ALPHANUM: &str = "<ALPHANUM>";
@@ -59,6 +63,8 @@ pub enum Tokenizer {
     CharGroup(CharGroup),
     Grams(Grams),
     Paths(Paths),
+    /// The words of a dictionary: see [`thai`].
+    Thai,
 }
 
 impl Tokenizer {
@@ -98,7 +104,8 @@ impl Tokenizer {
             "ngram" => Self::Grams(Grams::define(false, params, max_difference)?),
             "edge_ngram" => Self::Grams(Grams::define(true, params, max_difference)?),
             "path_hierarchy" | "PathHierarchy" => Self::Paths(Paths::define(params)?),
-            "classic" | "thai" | "uax_url_email" => {
+            "thai" => Self::Thai,
+            "classic" | "uax_url_email" => {
                 return Err(super::params::not_supported(
                     &format!("tokenizer [{kind}]"),
                     "see the compatibility page",
@@ -115,7 +122,7 @@ impl Tokenizer {
     #[must_use]
     pub fn reads(&self) -> Reads {
         match self {
-            Self::Keyword | Self::Pattern(_) | Self::Grams(_) => Reads::All,
+            Self::Keyword | Self::Pattern(_) | Self::Grams(_) | Self::Thai => Reads::All,
             Self::Paths(paths) if paths.reverse() => Reads::All,
             Self::Paths(_) => Reads::Delimiter,
             Self::SimplePattern(pattern) if pattern.splits() => Reads::Delimiter,
@@ -131,7 +138,11 @@ impl Tokenizer {
             Self::Persian | Self::Letter | Self::Lowercase => MAX_TOKEN_LENGTH,
             Self::CharGroup(group) => group.max(),
             Self::Grams(grams) => grams.max(),
-            Self::Keyword | Self::Pattern(_) | Self::SimplePattern(_) | Self::Paths(_) => bytes,
+            Self::Keyword
+            | Self::Pattern(_)
+            | Self::SimplePattern(_)
+            | Self::Paths(_)
+            | Self::Thai => bytes,
         };
         units.saturating_mul(4).min(bytes)
     }
@@ -183,6 +194,7 @@ impl Tokenizer {
             Self::SimplePattern(pattern) => pattern.spans(text),
             Self::CharGroup(group) => group.spans(text),
             Self::Grams(grams) => grams.spans(text, budget),
+            Self::Thai => thai::spans(text),
             Self::Paths(paths) => return paths.tokens(text, budget),
         };
         (0_u32..)
@@ -256,6 +268,11 @@ type Span = (usize, usize, &'static str);
 /// emoji are kept, each ideograph is its own word, a run of Southeast Asian script is one word, and words over `max`
 /// chars are split.
 fn standard(text: &str, max: usize) -> Vec<Span> {
+    // Newer versions of Unicode than Lucene's keep words together at these; two spaces take as many bytes.
+    let spaced = text
+        .contains(ARMENIAN_BREAKS)
+        .then(|| text.replace(ARMENIAN_BREAKS, "  "));
+    let text = spaced.as_deref().unwrap_or(text);
     let mut spans = Vec::new();
     let mut southeast_asian: Option<(usize, usize)> = None;
     for (start, segment) in text.split_word_bound_indices() {
@@ -269,9 +286,7 @@ fn standard(text: &str, max: usize) -> Vec<Span> {
         }
         if segment.chars().any(is_ideograph) {
             split_ideographs(start, segment, max, &mut spans);
-        } else if segment.chars().any(char::is_alphanumeric)
-            && !segment.chars().all(is_other_number)
-        {
+        } else if segment.chars().any(is_word_char) && !segment.chars().all(is_other_number) {
             split_word(start, segment, max, &mut spans);
         } else if segment.chars().next().is_some_and(is_emoji) {
             spans.push((start, end, EMOJI));
@@ -289,13 +304,13 @@ fn kind(word: &str) -> &'static str {
         word.chars().any(is_script)
             && !word
                 .chars()
-                .any(|c| (c.is_alphanumeric() || is_connector(c)) && !is_script(c))
+                .any(|c| (is_word_char(c) || is_connector(c)) && !is_script(c))
     };
     if only(is_katakana) {
         KATAKANA
     } else if only(is_hangul) {
         HANGUL
-    } else if word.chars().any(char::is_alphabetic) {
+    } else if word.chars().any(is_letter) {
         ALPHANUM
     } else {
         NUM
@@ -370,7 +385,7 @@ fn split_word(start: usize, word: &str, max: usize, spans: &mut Vec<Span>) {
         } else {
             window.split_word_bounds().next().unwrap_or(window)
         };
-        if piece.chars().any(char::is_alphanumeric) {
+        if piece.chars().any(is_word_char) {
             spans.push((start + from, start + from + piece.len(), kind(piece)));
         }
         from += piece.len();
@@ -395,6 +410,15 @@ fn runs(text: &str, keep: fn(char) -> bool, max: usize) -> Vec<Span> {
         split_long(from, &text[from..], max, WORD, &mut spans);
     }
     spans
+}
+
+/// Letters, and the Armenian marks for emphasis, exclamation and question, which are written inside a word.
+fn is_letter(c: char) -> bool {
+    c.is_alphabetic() || matches!(c, '\u{55B}' | '\u{55C}' | '\u{55E}')
+}
+
+fn is_word_char(c: char) -> bool {
+    is_letter(c) || c.is_numeric()
 }
 
 /// Thai, Lao, Myanmar and Khmer, which Lucene's standard tokenizer keeps in runs (`<SOUTHEAST_ASIAN>`).

@@ -1,9 +1,10 @@
-//! The languages Edgewit has an analyzer for, each built from the filters Lucene builds it from (ADRs 0113, 0118, 0119, 0121, 0122
-//! and 0138).
+//! The languages Edgewit has an analyzer for, each built from the filters Lucene builds it from (ADRs 0113, 0118, 0119, 0121, 0122,
+//! 0138 and 0177).
 
 use waken_snowball::Algorithm;
 
 use super::{
+    char_filter::CharFilter,
     filter::{ENGLISH_STOP_WORDS, Filter, Lowercase, normalization::Normalization, words::Words},
     stemmer::Stemmer,
     stop_words,
@@ -45,11 +46,12 @@ pub enum Language {
     Sorani,
     Spanish,
     Swedish,
+    Thai,
     Turkish,
 }
 
 impl Language {
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 35] = [
         Self::Arabic,
         Self::Armenian,
         Self::Basque,
@@ -83,6 +85,7 @@ impl Language {
         Self::Sorani,
         Self::Spanish,
         Self::Swedish,
+        Self::Thai,
         Self::Turkish,
     ];
 
@@ -123,6 +126,7 @@ impl Language {
             Self::Sorani => "sorani",
             Self::Spanish => "spanish",
             Self::Swedish => "swedish",
+            Self::Thai => "thai",
             Self::Turkish => "turkish",
         }
     }
@@ -131,7 +135,17 @@ impl Language {
     pub fn tokenizer(self) -> Tokenizer {
         match self {
             Self::Persian => Tokenizer::Persian,
+            Self::Thai => Tokenizer::Thai,
             _ => Tokenizer::Standard(MAX_TOKEN_LENGTH),
+        }
+    }
+
+    /// What changes the text before the tokenizer.
+    #[must_use]
+    pub fn char_filters(self) -> Vec<CharFilter> {
+        match self {
+            Self::Thai => vec![CharFilter::Thai],
+            _ => Vec::new(),
         }
     }
 
@@ -140,7 +154,7 @@ impl Language {
     #[must_use]
     pub fn filters(self, stop_words: Option<Words>, unstemmed: Words) -> Vec<Filter> {
         use Normalization::{
-            Arabic, Bengali, Digits, German, Hindi, Indic, Persian, Romanian, Sorani,
+            Arabic, Bengali, Digits, German, Hindi, Indic, Persian, Romanian, Sorani, Thai,
         };
         let lowercase = || Filter::Lowercase(Lowercase::Any);
         let normalize = Filter::Normalize;
@@ -176,6 +190,12 @@ impl Language {
                 normalize(Persian),
             ],
             Self::Sorani => vec![normalize(Sorani), lowercase(), normalize(Digits)],
+            Self::Thai => vec![
+                lowercase(),
+                normalize(Digits),
+                normalize(Thai),
+                Filter::RepeatThai,
+            ],
             Self::Turkish => vec![Filter::Apostrophe, Filter::Lowercase(Lowercase::Turkish)],
             _ => vec![lowercase()],
         };
@@ -237,14 +257,15 @@ impl Language {
             Self::Sorani => &stop_words::SORANI,
             Self::Spanish => &stop_words::SPANISH,
             Self::Swedish => &stop_words::SWEDISH,
+            Self::Thai => &stop_words::THAI,
             Self::Turkish => &stop_words::TURKISH,
         }
     }
 
-    /// Chinese, Japanese and Korean have none.
+    /// Chinese, Japanese, Korean and Thai have none.
     fn stemmer(self) -> Option<Stemmer> {
         Some(match self {
-            Self::Cjk => return None,
+            Self::Cjk | Self::Thai => return None,
             Self::Arabic => Stemmer::Arabic,
             Self::Armenian => Stemmer::Snowball(Algorithm::Armenian),
             Self::Basque => Stemmer::Snowball(Algorithm::Basque),

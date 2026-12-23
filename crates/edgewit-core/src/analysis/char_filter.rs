@@ -22,6 +22,8 @@ pub enum CharFilter {
     /// Replaces the longest text that has a mapping.
     Mapping(BTreeMap<String, String>),
     Pattern(JavaRegex, Replacement),
+    /// One spelling for Thai marks and vowels, before the `thai` analyzer looks for words. No setting names it.
+    Thai,
 }
 
 impl CharFilter {
@@ -74,14 +76,14 @@ impl CharFilter {
     /// Whether the filter spends a [`Budget`].
     #[must_use]
     pub fn spends(&self) -> bool {
-        !matches!(self, Self::Html(_))
+        !matches!(self, Self::Html(_) | Self::Thai)
     }
 
     /// The most bytes that the filter makes of a text of `bytes`.
     #[must_use]
     pub fn longest(&self, bytes: usize) -> usize {
         match self {
-            Self::Html(_) => bytes,
+            Self::Html(_) | Self::Thai => bytes,
             Self::Mapping(mappings) => {
                 let longest = mappings.values().map(String::len).max().unwrap_or(0);
                 bytes.saturating_mul(longest.max(1))
@@ -94,6 +96,7 @@ impl CharFilter {
         let edits = match self {
             Self::Html(kept) => html::edits(&filtered.text, kept),
             Self::Mapping(mappings) => mapped(&filtered.text, mappings, &mut filtered.budget),
+            Self::Thai => thai::edits(&filtered.text),
             Self::Pattern(pattern, with) => {
                 pattern.edits(&filtered.text, with, &mut filtered.budget)
             }
@@ -186,6 +189,8 @@ fn mapped(text: &str, mappings: &BTreeMap<String, String>, budget: &mut Budget) 
     }
     edits
 }
+
+mod thai;
 
 #[cfg(test)]
 mod tests;

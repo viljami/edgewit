@@ -27,6 +27,7 @@ pub mod parts;
 mod several;
 pub mod shingle;
 mod synonyms;
+mod thai;
 mod whole;
 pub mod words;
 
@@ -116,6 +117,8 @@ pub enum Filter {
     Shingles(Shingles),
     /// `keyword_repeat`.
     Repeat,
+    /// Lucene's `ThaiRepeatFilter`: see [`thai`].
+    RepeatThai,
     /// `remove_duplicates`.
     Once,
     /// `pattern_capture`.
@@ -190,6 +193,7 @@ impl Filter {
             Self::Grams(grams) => grams.apply(tokens),
             Self::Shingles(shingles) => shingles.apply(tokens),
             Self::Repeat => several::twice(tokens),
+            Self::RepeatThai => thai::repeated(tokens),
             Self::Once => several::once(tokens),
             Self::Captures { patterns, original } => {
                 several::captures(tokens, patterns, *original);
@@ -328,7 +332,9 @@ impl Filter {
                 | Self::Repeat
                 | Self::Parts(_)
                 | Self::PartsGraph(_)
-                | Self::Normalize(Normalization::Bengali | Normalization::Hindi)
+                | Self::Normalize(
+                    Normalization::Bengali | Normalization::Hindi | Normalization::Thai
+                )
         )
     }
 }
