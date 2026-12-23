@@ -449,7 +449,7 @@ mod audit;
 mod changes;
 mod compliance;
 mod config_changes;
-mod fixture;
+pub mod fixture;
 mod hidden;
 mod lockout;
 mod masked;

@@ -5,7 +5,7 @@ use super::*;
 const META: &str = "_meta: {type: config, config_version: 2}\n";
 
 fn parsed(text: &str) -> Result<Authc, String> {
-    parse(&format!("{META}{text}"), &|name| {
+    parse(&format!("{META}{text}"), Path::new("/config"), &|name| {
         (name == "KEY").then(|| "Y2hhbmdlbWUtY2hhbmdlbWUtY2hhbmdlbWUtY2hhbmdlbWU=".to_owned())
     })
     .map_err(|err| err.0)
@@ -90,7 +90,7 @@ config:
 )]
 #[case::no_key(
     "{authc: {j: {http_authenticator: {type: jwt}, authentication_backend: {type: noop}}}}",
-    "authc.j: signing_key is missing"
+    "authc.j: signing_key or jwks_uri is missing"
 )]
 #[case::unset(
     "{authc: {j: {http_authenticator: {type: jwt, config: {signing_key: '${env.NONE}'}}, authentication_backend: {type: noop}}}}",
@@ -104,7 +104,7 @@ fn what_edgewit_does_not_have_is_refused(#[case] dynamic: &str, #[case] why: &st
 
 #[test]
 fn a_file_needs_its_header_and_a_missing_file_means_internal_users() {
-    let refusal = parse("config: {}", &|_| None).expect_err("refused");
+    let refusal = parse("config: {}", Path::new(""), &|_| None).expect_err("refused");
     assert!(refusal.0.contains("config.yml has no _meta"), "{refusal}");
 
     let dir = tempfile::tempdir().expect("a directory");

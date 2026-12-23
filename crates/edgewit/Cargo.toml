@@ -109,6 +109,8 @@ serde_json = "1"
 tempfile = "3.27.0"
 tower = { version = "0.5", features = ["util"] }
 tokio = { version = "1", features = [
+    # Time that passes at once, for what is kept for an hour (ADR 0173).
+    "test-util",
     "io-util",
     "macros",
     "net",
