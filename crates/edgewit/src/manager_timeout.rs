@@ -70,6 +70,8 @@ fn reads_state(method: &Method, path: &str) -> bool {
     }
     let segments: Vec<&str> = path.trim_matches('/').split('/').collect();
     match segments.as_slice() {
+        // Every node answers these from its own copy of the mappings.
+        ["_mapping", "field", ..] => false,
         [
             "_cluster",
             "decommission" | "health" | "routing" | "settings" | "state",

@@ -33,6 +33,7 @@ pub mod global_state;
 pub mod guards;
 pub mod health;
 pub mod index_blocks;
+mod index_options;
 pub mod indexed_shapes;
 pub mod indices;
 pub mod info;

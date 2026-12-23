@@ -1,13 +1,21 @@
-//! The routes of what indices are made with: component and legacy templates, ingest pipelines and synonyms sets.
+//! The routes of what indices are made with: mappings of single fields, component and legacy templates, ingest
+//! pipelines and synonyms sets.
 
 use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{component_templates, documented, ingest, legacy_templates, state::AppState, synonyms};
+use crate::{
+    component_templates, documented, ingest, legacy_templates, mappings, state::AppState, synonyms,
+};
 
-/// `_component_template`, `_template`, `_ingest` and `_synonyms`.
+/// `_mapping/field`, `_component_template`, `_template`, `_ingest` and `_synonyms`.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
+        .routes(documented(&[Method::GET], routes!(mappings::field::get)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(mappings::field::get_all),
+        ))
         .routes(documented(
             &[
                 Method::PUT,

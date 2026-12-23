@@ -4,10 +4,10 @@
 //! frozen indices). Those that say what a body says too are in [`super::in_body`].
 
 use axum::{body::Bytes, http::Uri, response::Response};
-use edgewit_core::{engine::Engine, error::IndexError};
+use edgewit_core::engine::Engine;
 use serde_json::{Map, Value, json};
 
-use crate::{error::OpenSearchError, params, render};
+use crate::{error::OpenSearchError, index_options, params, render};
 
 /// The parameters this module reads.
 pub(super) const PARAMS: &[&str] = &[
@@ -139,48 +139,18 @@ pub(super) fn plain_total(body: &mut Value) {
     }
 }
 
-/// The comma-separated `expr` without the concrete names that name nothing, when `ignore_unavailable` is set;
-/// `None` when nothing is left, so the search matches no index.
+/// [`index_options::available`] for a search, which also takes `ignore_throttled`.
 ///
 /// # Errors
 ///
-/// A 400 for a non-boolean index option, and with `allow_no_indices=false`
-/// a 404 for a wildcard that matches no index.
+/// Those of [`index_options::available`], and a 400 for an `ignore_throttled` that is not a boolean.
 pub(super) fn available(
     engine: &Engine,
     query: &[(String, String)],
     expr: &str,
 ) -> Result<Option<String>, OpenSearchError> {
-    let allow_no_indices = flag(query, "allow_no_indices")?.unwrap_or(true);
-    flag(query, "ignore_throttled")?;
-    let catalog = engine.catalog();
-    if !allow_no_indices
-        && let Some(empty) = expr.split(',').find(|part| {
-            part.contains('*') && catalog.resolve(part).is_ok_and(|names| names.is_empty())
-        })
-    {
-        return Err(IndexError::not_found(&edgewit_core::catalog::as_sent(empty)).into());
-    }
-    if !flag(query, "ignore_unavailable")?.unwrap_or(false) {
-        return Ok(Some(expr.to_owned()));
-    }
-    let kept: Vec<&str> = expr
-        .split(',')
-        .filter(|part| part.contains('*') || part.starts_with('-') || catalog.resolve(part).is_ok())
-        .collect();
-    Ok((!kept.is_empty()).then(|| kept.join(",")))
-}
-
-/// An index option's boolean, refused with OpenSearch's message for these options.
-fn flag(query: &[(String, String)], name: &str) -> Result<Option<bool>, OpenSearchError> {
-    match params::last(query, name) {
-        None => Ok(None),
-        Some("" | "true") => Ok(Some(true)),
-        Some("false") => Ok(Some(false)),
-        Some(_) => Err(OpenSearchError::illegal_argument(format!(
-            "Could not convert [{name}] to boolean"
-        ))),
-    }
+    index_options::flag(query, "ignore_throttled")?;
+    index_options::available(engine.catalog(), query, expr)
 }
 
 /// The answer of a search whose expression names no available index.
