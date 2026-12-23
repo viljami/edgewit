@@ -121,5 +121,97 @@ expression: t.finish().await
     "location": null,
     "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"cutoff_frequency\":0.1,\"fields\":[\"title\"],\"query\":\"fox\",\"type\":\"bool_prefix\"}},\"size\":20}",
     "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 110,
+        "line": 1,
+        "reason": "Fuzziness not allowed for type [cross_fields]",
+        "root_cause": [
+          {
+            "col": 110,
+            "line": 1,
+            "reason": "Fuzziness not allowed for type [cross_fields]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\"],\"fuzziness\":1,\"query\":\"fox\",\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "[multi_match] analyzer [nope] not found",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[multi_match] analyzer [nope] not found",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"analyzer\":\"nope\",\"fields\":[\"title\"],\"query\":\"fox\",\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: For input string: \"fox\"",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: For input string: \"fox\"",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search {\"_source\":false,\"query\":{\"multi_match\":{\"fields\":[\"title\",\"n\"],\"query\":\"fox\",\"type\":\"cross_fields\"}},\"size\":20}",
+    "status": 400
   }
 ]

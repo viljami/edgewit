@@ -330,6 +330,15 @@ async fn query_strings_combine_the_scores_of_several_fields(
 #[case::operator_ends_a_phrase(json!({"query": "new AND yor", "fields": ["t", "u"], "type": "phrase_prefix"}), &["1", "2", "4"])]
 #[case::quoted_words_are_whole(json!({"query": "\"new yor\"", "fields": ["t"], "type": "phrase_prefix"}), &[])]
 #[case::last_word_starts_one(json!({"query": "paris yor", "fields": ["t", "u"], "type": "bool_prefix"}), &["1", "2", "3", "4"])]
+#[case::each_word_in_any_field(json!({"query": "paris york", "fields": ["t", "u"], "type": "cross_fields"}), &["1", "2", "3", "4"])]
+#[case::every_word_in_any_field(
+    json!({"query": "new york city", "fields": ["t", "u"], "type": "cross_fields", "default_operator": "AND"}),
+    &["4"]
+)]
+#[case::minimum_of_words_in_any_field(
+    json!({"query": "new york city", "fields": ["t", "u"], "type": "cross_fields", "minimum_should_match": 2}),
+    &["1", "2", "4"]
+)]
 #[case::minimum_with_a_started_word(
     json!({"query": "new yor", "default_field": "t", "type": "bool_prefix", "minimum_should_match": 2}),
     &["1", "4"]

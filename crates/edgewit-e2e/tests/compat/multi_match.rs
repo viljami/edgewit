@@ -87,6 +87,33 @@ async fn multi_match_completes_the_last_word() {
     assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
 }
 
+/// `cross_fields` searches like fields as one: each word may be in any of them, weighed as if they were one field.
+#[tokio::test]
+async fn cross_fields_finds_each_word_in_any_field() {
+    let mut t = searchable("text-multi-cross").await;
+    let both = json!(["title", "body"]);
+    search_each(
+        &mut t,
+        &[
+            json!({"query": {"multi_match": {"query": "lazy fox", "fields": both, "type": "cross_fields"}}}),
+            json!({"query": {"multi_match": {"query": "lazy fox", "fields": both, "operator": "and", "type": "cross_fields"}}}),
+            json!({"query": {"multi_match": {"query": "quick brown dog", "fields": both, "minimum_should_match": 2, "type": "cross_fields"}}}),
+            json!({"query": {"multi_match": {"query": "lazy fox", "fields": ["title^3", "body"], "tie_breaker": 0.3, "type": "cross_fields"}}}),
+            json!({"query": {"multi_match": {"query": "lazy fox", "fields": both, "tie_breaker": 1, "type": "cross_fields"}}}),
+            json!({"query": {"multi_match": {"query": "lazy fox", "fields": ["title", "body", "notes"], "type": "cross_fields"}}}),
+            json!({"query": {"multi_match": {"query": "a fox", "fields": ["title", "body", "k"], "type": "cross_fields"}}}),
+            json!({"query": {"multi_match": {"query": "a", "fields": ["k", "title"], "analyzer": "standard", "type": "cross_fields"}}}),
+            json!({"query": {"multi_match": {"query": "the", "fields": both, "analyzer": "stop", "type": "cross_fields"}}}),
+            json!({"query": {"multi_match": {"query": "the", "fields": both, "analyzer": "stop", "zero_terms_query": "all", "type": "cross_fields"}}}),
+            json!({"query": {"multi_match": {"query": "fox", "fields": ["body"], "type": "cross_fields"}}}),
+            json!({"query": {"multi_match": {"query": "fox 3", "type": "cross_fields"}}}),
+            json!({"query": {"bool": {"must": [{"multi_match": {"query": "lazy fox", "fields": both, "type": "cross_fields"}}], "should": [{"match": {"body": "honey"}}]}}}),
+        ],
+    )
+    .await;
+    assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
+}
+
 #[tokio::test]
 async fn multi_match_refuses_what_a_type_does_not_take() {
     let mut t = searchable("text-multi-types").await;
@@ -99,6 +126,9 @@ async fn multi_match_refuses_what_a_type_does_not_take() {
             of("phrase_prefix", "fields", json!(["title", "k"])),
             of("bool_prefix", "slop", json!(1)),
             of("bool_prefix", "cutoff_frequency", json!(0.1)),
+            of("cross_fields", "fuzziness", json!(1)),
+            of("cross_fields", "analyzer", json!("nope")),
+            of("cross_fields", "fields", json!(["title", "n"])),
         ],
     )
     .await;

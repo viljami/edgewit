@@ -115,8 +115,7 @@ async fn aggregations_span_an_index_expression() {
     }
 }
 
-/// Edgewit has no language analyzers, no `cross_fields` and no scoring `rewrite` (ADR 0011); a
-/// query that asks for one is refused with a message that says so.
+/// Edgewit has no `thai` analyzer and no scoring `rewrite` (ADR 0011); a query that asks for one is refused with a message that says so.
 #[tokio::test]
 async fn match_refuses_what_edgewit_does_not_have() {
     let index = unique_name("search-match-unsupported");
@@ -128,10 +127,6 @@ async fn match_refuses_what_edgewit_does_not_have() {
     let path = format!("/{index}/_search");
 
     for (query, reason) in [
-        (
-            json!({"multi_match": {"query": "fox", "fields": ["t"], "type": "cross_fields"}}),
-            "[multi_match] query type [cross_fields] is not supported by Edgewit",
-        ),
         (
             json!({"match": {"t": {"query": "fox", "fuzziness": "AUTO", "fuzzy_rewrite": "top_terms_2"}}}),
             "[match] query rewrite [top_terms_2] is not supported by Edgewit",
