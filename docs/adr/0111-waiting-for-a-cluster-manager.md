@@ -24,7 +24,8 @@ requests, and the moment after a manager is lost. OpenSearch waits for a manager
   other request. It keeps its body in memory meanwhile, within `limits.max_body_bytes`.
 - **One layer reads the parameter for every such route,** on a single node too, and takes it off the request: it is
   accepted and checked where OpenSearch accepts it. The plugins' routes and the voting exclusions keep their own
-  parameter checks, as in OpenSearch.
+  parameter checks, as in OpenSearch. The layer covers reads of the cluster state too, whose timeout is checked and
+  otherwise changes nothing (amended in vNEXT, issue 315; before, many answered 400).
 - **The node's own background work does not wait.** It fails and comes back on its next round, as before.
 - **A write whose new fields cannot be mapped for want of a manager answers 503** `cluster_block_exception`, on its own
   and as a `_bulk` item, so clients send it again (amended in 4.1.0, issue 302; before, it answered 400 and log
