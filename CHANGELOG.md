@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.5.0](https://github.com/viljami/edgewit/compare/v7.4.0...v7.5.0) - 2026-12-23
+
+### Added
+
+- the limit on waiting searches covers what nodes ask each other for
+
+### Fixed
+
+- searches do not wait for the disk syncs of writes
+
 ## [7.4.0](https://github.com/viljami/edgewit/compare/v7.3.0...v7.4.0) - 2026-12-23
 
 ### Added
