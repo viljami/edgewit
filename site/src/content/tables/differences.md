@@ -69,7 +69,9 @@
 | Index blocks | `index.blocks.*`; a write block makes `_delete_by_query` and `_update_by_query` list each document under `failures` | the same blocks and errors (7.9.0), but these two requests answer with one error; the flood-stage block `read_only_allow_delete` also lets deletes of documents and changes of metadata through |
 | `_clone`, `_split`, `_shrink` | link the source's files into the new index; to shrink, one node needs a copy of every shard | copy the documents (7.9.0), so `_version` starts at 1 and there are no `index.resize.source.*` settings; the shards may be on any node; a source with a `read` block is refused, and a missing one is a 404 instead of a 500 |
 
-| Hidden indices | `index.hidden` makes wildcards skip an index; `expand_wildcards` picks open, closed and hidden indices | the same (3.56.0), except that `closed`, `hidden` or `none` without `open` match what `open` does |
+| Hidden indices | `index.hidden` makes wildcards skip an index; `expand_wildcards` picks open, closed and hidden indices | the same (3.56.0; `closed`, `hidden` and `none` without `open` since vNEXT) |
+
+| Closed indices | `_recovery` shows them; `_validate/query` checks nothing when it names one | `_recovery` leaves them out; `_validate/query` checks the open ones |
 
 | Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.priority` and `index.append_only.enabled` tune storage and recovery | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0) |
 

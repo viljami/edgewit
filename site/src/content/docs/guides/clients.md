@@ -37,6 +37,15 @@ The examples below leave out `-u "admin:$EDGEWIT_PASSWORD"` to stay short; add i
   curl "http://<host>:9200/logs-*/_search"                        # skips logs-archive
   curl "http://<host>:9200/logs-*/_search?expand_wildcards=all"   # searches it too
   ```
+- **Say which indices a wildcard reaches** (vNEXT). `expand_wildcards` takes `open`, `closed`, `hidden`, `all` and `none`, and
+  works on changes too:
+
+  ```bash
+  curl "http://<host>:9200/logs-*/_mapping?expand_wildcards=open,closed"       # closed indices too
+  curl -X DELETE "http://<host>:9200/logs-2025-*?expand_wildcards=closed"      # only the closed ones
+  curl "http://<host>:9200/logs-a,logs-b/_search?ignore_unavailable=true"      # leaves out a missing or closed one
+  curl "http://<host>:9200/logs-*/_count?allow_no_indices=false"               # a 404 when nothing matches
+  ```
 - **Change a document only if nobody else did.** Read it, then send its `_seq_no` and `_primary_term` back with the
   write. When someone changed it in between, the answer is a `409` and nothing is written: read it again.
 
