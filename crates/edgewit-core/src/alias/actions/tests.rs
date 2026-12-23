@@ -127,7 +127,7 @@ fn remove_index_deletes_and_gives_back_the_index() {
 #[rstest]
 #[case::alias_of_an_index(json!({"remove_index": {"index": "a", "alias": "x"}}), "[remove_index] unknown field [alias]")]
 #[case::aliases_of_an_index(json!({"remove_index": {"index": "a", "aliases": ["x"]}}), "[remove_index] unknown field [aliases]")]
-#[case::must_exist_on_add(json!({"add": {"index": "a", "alias": "x", "must_exist": true}}), "unknown field [must_exist]")]
+#[case::must_exist_on_add(json!({"add": {"index": "a", "alias": "x", "must_exist": true}}), "[add] unknown field [must_exist]")]
 #[case::setting_on_remove(json!({"remove": {"index": "a", "alias": "x", "routing": "1"}}), "[remove] unknown field [routing]")]
 fn a_key_of_another_action_is_refused(#[case] action: Value, #[case] reason: &str) {
     let body = json!({"actions": [action]}).to_string();

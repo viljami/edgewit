@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::{Alias, validate_name};
+use super::{Alias, KEYS, validate_name};
 use crate::{
     catalog::{IndexMeta, Indices, check_blocks, glob_matches},
     data_stream::{self, aliases::Targets},
@@ -82,7 +82,7 @@ fn parse_action(action: &Value) -> Result<Action, IndexError> {
             "alias" if kind != "remove_index" => aliases.push(string(key, value)?),
             "aliases" if kind != "remove_index" => aliases.extend(strings(key, value)?),
             "must_exist" if kind == "remove" => must_exist = value.as_bool(),
-            _ if kind == "add" => settings.push((key, value)),
+            name if kind == "add" && KEYS.contains(&name) => settings.push((key, value)),
             _ => {
                 return Err(IndexError::illegal_argument(format!(
                     "[{kind}] unknown field [{key}]"

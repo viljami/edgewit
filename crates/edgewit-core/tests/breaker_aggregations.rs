@@ -1,0 +1,132 @@
+//! What a search counts for each kind of aggregation (ADR 0174), found as the least limit it runs with. The limit is the
+//! process's, so this file holds one test and runs alone.
+
+use std::sync::Arc;
+
+use edgewit_core::{
+    breaker::{set_limit, stats},
+    catalog::{Catalog, IndexMeta},
+    engine::Engine,
+    json_tree,
+    mapping::Mappings,
+    search::{self, request},
+    shard::{Change, Decide},
+};
+use serde_json::{Value, json};
+
+const DOCUMENTS: usize = 300;
+
+/// An index whose documents have values of their own in every field.
+fn engine(dir: &std::path::Path) -> Engine {
+    let engine = Engine::new(Arc::new(Catalog::open(dir).unwrap()), dir, 15 << 20);
+    engine.recover().unwrap();
+    let mut meta = IndexMeta::new("a").unwrap();
+    meta.mappings = Mappings::parse(&json!({"properties": {
+        "k": {"type": "keyword"},
+        "n": {"type": "long"},
+        "point": {"type": "geo_point"},
+        "o": {"type": "nested", "properties": {"v": {"type": "keyword"}}},
+    }}))
+    .unwrap();
+    engine.catalog().create(meta).unwrap();
+    let (_, shard) = engine.index_for("a", "0").unwrap();
+    let docs = (0..DOCUMENTS).map(|n| {
+        let source = json!({"k": format!("k{n:03}"), "n": n, "point": [n % 180, n % 90], "o": [{"v": format!("v{n:03}")}]});
+        let change: Decide<'_> = Box::new(move |_| Ok(Change::Index(source.to_string())));
+        (n.to_string(), change)
+    });
+    for written in shard.write_batch(docs.collect()) {
+        written.unwrap();
+    }
+    engine.refresh("a").unwrap();
+    engine
+}
+
+/// Searches with `limit`; the reason when it is refused.
+fn refused(engine: &Engine, aggs: &Value, limit: u64) -> Option<String> {
+    set_limit(limit);
+    let node = json_tree::parse(&json!({"size": 0, "aggs": aggs}).to_string()).unwrap();
+    let request = request::search(Some(&node), None, None).unwrap();
+    let answer = search::search(&engine.targets("a").unwrap(), &request);
+    let error = answer.map(|_| ()).err()?;
+    assert_eq!(stats().1, 0, "a refused search gives everything back");
+    // The cause is in the failed shards, or in the error around them.
+    let text = format!("{error:?}");
+    let at = text.find("[request] Data too large").unwrap_or_default();
+    Some(text[at..].to_owned())
+}
+
+/// The least limit with which the reason to refuse `aggs` is no longer one that `holds`.
+fn least(engine: &Engine, aggs: &Value, holds: impl Fn(&str) -> bool) -> u64 {
+    let (mut low, mut high) = (0, 1 << 30);
+    while high - low > 64 {
+        let middle = u64::midpoint(low, high);
+        match refused(engine, aggs, middle) {
+            Some(reason) if holds(&reason) => low = middle,
+            _ => high = middle,
+        }
+    }
+    high
+}
+
+#[test]
+fn every_aggregation_counts_what_it_keeps() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let each = |inner: Value| json!({"a": {"terms": {"field": "k", "size": DOCUMENTS}, "aggs": {"b": inner}}});
+    let collected = |inner: Value| {
+        least(&engine, &each(inner), |reason| {
+            reason.contains("[aggregations]") || reason.contains("[nested]")
+        })
+    };
+    let shown = |inner: Value| least(&engine, &each(inner), |_| true);
+    let documents = u64::try_from(DOCUMENTS).unwrap();
+    let ranges: Vec<Value> = (0..100).map(|n| json!({"from": n})).collect();
+    let quantiles: Vec<usize> = (1..100).collect();
+    let filters: serde_json::Map<String, Value> = (0..100)
+        .map(|n| (n.to_string(), json!({"range": {"n": {"gte": n}}})))
+        .collect();
+    let small = json!({"avg": {"field": "n"}});
+    let least_of_all = collected(small.clone());
+
+    // Bytes for each of the terms' buckets, besides what an `avg` in it keeps.
+    for (name, inner, expected) in [
+        (
+            "range",
+            json!({"range": {"field": "n", "ranges": ranges}}),
+            100 * 32,
+        ),
+        (
+            "filters",
+            json!({"filters": {"filters": filters}}),
+            100 * 32,
+        ),
+        ("filter", json!({"filter": {"match_all": {}}}), 32),
+        ("geo_bounds", json!({"geo_bounds": {"field": "point"}}), 87),
+        ("percentiles", json!({"percentiles": {"field": "n"}}), 199),
+        ("terms", json!({"terms": {"field": "k"}}), 707),
+        (
+            "nested",
+            json!({"nested": {"path": "o"}, "aggs": {"c": {"terms": {"field": "o.v"}}}}),
+            1176,
+        ),
+    ] {
+        let grown = collected(inner) - least_of_all;
+        assert_eq!(grown / documents, expected, "{name}");
+    }
+
+    // What a metric shows inside its own result counts too.
+    let many = json!({"percentiles": {"field": "n", "percents": quantiles}});
+    let few = json!({"percentiles": {"field": "n", "percents": [50]}});
+    let grown = shown(many) - shown(few.clone());
+    assert_eq!(grown / documents, 11_808);
+    let grown = shown(few) - shown(small);
+    assert_eq!(grown / documents, 919);
+
+    // A search that is past the limit stops: these buckets would take 100 MB and more.
+    let inner = json!({"range": {"field": "n", "ranges": ranges}, "aggs": {"c": {"range": {"field": "n", "ranges": ranges}}}});
+    let reason = refused(&engine, &each(inner), 2 << 20).expect("past the limit");
+    let wanted = reason.split(&['[', '/'][..]).nth(5).unwrap();
+    let wanted: u64 = wanted.trim().parse().expect(&reason);
+    assert!(wanted < 8 << 20, "{reason}");
+}

@@ -38,6 +38,16 @@ pub struct Alias {
     pub search_routing: Option<String>,
 }
 
+/// The keys of an alias body, which an `add` action may have too.
+pub(crate) const KEYS: [&str; 6] = [
+    "filter",
+    "is_write_index",
+    "routing",
+    "index_routing",
+    "search_routing",
+    "is_hidden",
+];
+
 impl Alias {
     /// Parses an alias body (`{}`, `{"filter": …, "is_write_index": …}`) as the create body and `PUT /{index}/_alias`
     /// give it.

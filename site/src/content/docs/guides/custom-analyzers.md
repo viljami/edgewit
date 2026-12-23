@@ -144,6 +144,8 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/products/_search -H 'co
 - **For searches only.** A filter with a set goes into a `search_analyzer`. As the `analyzer` of a field it is a 400, because
   documents already indexed would not follow a change.
 - **A set in use cannot be deleted,** and has at most 10,000 rules. `PUT /_synonyms/shop` replaces them all.
+- **A rule has at most 1,000 equal words** (since vNEXT, also in the index settings). Beyond that it is a 400: each word would
+  stand for all others, a million times and more. A rule with `=>` can be longer.
 - **Backups:** a snapshot has the sets in its [global state](../backups/). Restore it, or create the set, before an index that
   uses it.
 
