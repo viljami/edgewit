@@ -24,8 +24,8 @@ Edgewit already holds what a feed needs. Each document is stored with the `_seq_
   each document whose last write has a `_seq_no` at or after its shard's position, and each delete since, with
   `_shard`, `_seq_no`, `_id`, `_version`, `op` (`index` or `delete`) and, for `index`, `_source` (left out with
   `_source=false`). They come in `(_seq_no, _shard)` order, at most `size` (default 1000, at most 10,000).
-- **The latest state, not every write.** A document written three times since `since` appears once, at its last
-  `_seq_no`. A follower that applies the changes in order ends with the index's documents, which is what a feed is
+- **The latest state, not every write.** A document written or deleted three times since `since` appears once, at its
+  last `_seq_no`, so what is read twice holds nothing older the second time. A follower that applies the changes in order ends with the index's documents, which is what a feed is
   for; it does not see intermediate versions. Expiry by `index.data.retention` (ADR 0012) takes no `_seq_no` and is
   not in the feed: followers apply their own retention.
 - **What a search sees.** The feed reads the shard as the last refresh left it (spec §3 D6), so a change appears
