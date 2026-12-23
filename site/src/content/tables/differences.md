@@ -110,6 +110,6 @@
 
 | `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
 
-| Ingest pipelines | every processor, `script` and `if` | 32 processors without scripts, `grok`, `dissect` and `user_agent` (with the built-in `regex_file` only) included; `script`, `if` and the others (such as `geoip`) are a 400; in a cluster a pipeline may not change `_index` or `_id`, so `date_index_name` does not run there; a `_routing` it sets is ignored; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
+| Ingest pipelines | every processor, `script` and `if` | 33 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and the others (such as `ip2geo`) are a 400; in a cluster a pipeline may not change `_index` or `_id`, so `date_index_name` does not run there; a `_routing` it sets is ignored; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
 
 | `time_zone` in a query | `europe/helsinki` and `EST` are a 400 in `range`, and an unknown zone is a 500 in `query_string` | both names are read; an unknown zone is a 400 (7.3.0) |

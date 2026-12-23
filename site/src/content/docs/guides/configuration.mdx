@@ -103,6 +103,7 @@ edgewit --config edgewit.toml
 | `cluster.initial_cluster_manager_nodes` | the same pattern | empty | The `node.name`s that bootstrap a new cluster |
 | `transport.port`, `transport.host`, `transport.publish_host` | the same pattern | `9300`, the host of `bind`, found from the seed hosts | Where other nodes reach this one |
 | `transport.tls.cert_file`, `transport.tls.key_file`, `transport.tls.ca_file` | `EDGEWIT_TRANSPORT__TLS__CERT_FILE`, … | unset | Mutual TLS between nodes; all three or none |
+| `ingest.geoip.database_path` | `EDGEWIT_INGEST__GEOIP__DATABASE_PATH` or `ingest.geoip.database_path` | `<data_dir>/ingest-geoip` | Directory of the [`geoip` processor](../ingestion/#places-of-ip-addresses)'s MaxMind databases |
 | `path.repo` | `EDGEWIT_PATH__REPO` (comma list) or `path.repo` | empty | Directories `fs` snapshot repositories may live in; none until set |
 | `forward.targets.<name>.url`, `.username`, `.password`, `.password_file`, `.ca_file` | `EDGEWIT_FORWARD__TARGETS__<NAME>__URL`, … | none | The OpenSearch clusters that [forwarding rules](../forwarding/) may send to (6.1.0) |
 | `reindex.remote.allowlist` | `EDGEWIT_REINDEX__REMOTE__ALLOWLIST` | none | The clusters `_reindex` may [copy from](../moving-from-opensearch/): `host:port` patterns with `*`, separated by commas in the variable (6.2.0) |
@@ -117,7 +118,7 @@ edgewit --config edgewit.toml
 - **OpenSearch's variables work too,** so the `environment:` block of an OpenSearch compose file carries over:
   `cluster.name`, `node.name`, `node.roles`, `node.attr.<name>`, `discovery.type`, `discovery.seed_hosts`,
   `cluster.initial_cluster_manager_nodes` (and its old name `cluster.initial_master_nodes`), `transport.port`,
-  `transport.host`, `transport.publish_host`, `path.repo`, `indexing_pressure.memory.limit`, `thread_pool.search.*` and
+  `transport.host`, `transport.publish_host`, `path.repo`, `ingest.geoip.database_path`, `indexing_pressure.memory.limit`, `thread_pool.search.*` and
   the [`plugins.security.*` settings](../users-and-roles/#settings) of audit logs and field masking. An `EDGEWIT_*`
   variable for the same key wins.
 - **`EDGEWIT_CONFIG`** names the config file.

@@ -217,7 +217,7 @@ Edgewit runs 31 processors:
 |---|---|
 | Fields | `set`, `append`, `remove`, `remove_by_pattern`, `rename`, `copy`, `dot_expander` |
 | Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `join`, `sort`, `gsub`, `date`, `html_strip` |
-| Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent` |
+| Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip` |
 | Ids and routing | `fingerprint`, `community_id`, `date_index_name` |
 | Flow | `pipeline`, `foreach`, `drop`, `fail` |
 
@@ -225,7 +225,7 @@ Each takes `ignore_failure` and `on_failure`, most take `ignore_missing`, and va
 refused when the pipeline is stored:
 
 - `script` processors and `if` conditions, since Edgewit has no Painless;
-- processors that are not in the table, such as `geoip`.
+- processors that are not in the table, such as `ip2geo`.
 
 In a cluster a pipeline may not change `_index` or `_id`, so `date_index_name` works on a single node only.
 There, a pipeline that sets `_routing` chooses the document's shard (7.6.0); in a cluster the request's `routing` does.
@@ -276,3 +276,47 @@ The document gets this `user_agent`, next to the `original` string:
 `properties` picks fields (`["name", "os"]`), `target_field` puts them elsewhere, and `"ecs": false` writes the flat
 fields of older dashboards (`major`, `os_name`, `os_major`). What no expression knows is called `Other`. The first
 document that needs the expressions makes the node load them, which takes 22 MB of memory.
+
+### Places of IP addresses
+
+`geoip` (vNEXT) adds the country, region, city and coordinates of an address, or the network it belongs to, from a
+MaxMind database. OpenSearch ships GeoLite2 files. Edgewit doesn't, because MaxMind's licence wants old copies replaced
+within 30 days, so bring your own:
+
+1. Download [GeoLite2](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data/) City, Country or ASN as `.mmdb`,
+   with a free MaxMind account.
+2. Put the files into `ingest-geoip` in the data directory, or into the directory `ingest.geoip.database_path` names. In a
+   cluster, every node needs them.
+3. Store a pipeline:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_ingest/pipeline/places -H 'content-type: application/json' -d '{
+  "processors": [
+    { "geoip": { "field": "client", "ignore_missing": true } },
+    { "geoip": { "field": "client", "target_field": "network", "database_file": "GeoLite2-ASN.mmdb", "ignore_missing": true } }
+  ]
+}'
+```
+
+A document with `"client": "81.2.69.142"` then holds:
+
+```json
+{
+  "geoip": {
+    "continent_name": "Europe",
+    "country_name": "United Kingdom",
+    "country_iso_code": "GB",
+    "region_iso_code": "GB-OXF",
+    "region_name": "Oxfordshire",
+    "city_name": "Abingdon",
+    "location": { "lat": 51.7095, "lon": -1.3614 }
+  },
+  "network": { "ip": "81.2.69.142", "asn": 20712, "organization_name": "Andrews & Arnold Ltd", "network": "81.2.64.0/18" }
+}
+```
+
+Map `geoip.location` as `geo_point` to search it by distance. An address the database doesn't know, such as `10.0.0.1`,
+leaves the document as it is. `field` may be a list: the first known address counts, or each with `"first_only": false`.
+
+To update a database, rename the new file over the old one (`mv`, not `cp`) and restart the node. If a file goes missing,
+its pipelines stay stored, and their documents are refused with the name of the file.
