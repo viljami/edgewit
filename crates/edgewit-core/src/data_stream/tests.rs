@@ -147,3 +147,32 @@ fn the_names_of_later_backing_indices_are_kept_free(#[case] name: &str, #[case] 
 
     assert_eq!(check_names(&indices).is_ok(), allowed);
 }
+
+#[test]
+fn a_backing_index_takes_no_alias() {
+    let indices = indices();
+    let names = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+
+    check_no_alias(&indices, &names(&["index", "none"])).unwrap();
+    let both = names(&[".ds-logs-app-000002", ".ds-logs-app-1000000", "index"]);
+    let refusal = check_no_alias(&indices, &both).unwrap_err();
+
+    assert_eq!(refusal.kind, ErrorKind::IllegalArgumentException);
+    assert_eq!(
+        refusal.reason,
+        "The provided expressions [.ds-logs-app-000002, .ds-logs-app-1000000] match a backing index belonging to data \
+         stream [logs-app]. Data streams and their backing indices don't support aliases."
+    );
+}
+
+/// The name fits an index, and with what a backing index adds to it no longer does.
+#[test]
+fn a_name_too_long_for_its_backing_index_is_refused() {
+    let stream = "s".repeat(250);
+    name::validate(&stream).unwrap();
+
+    let refusal = validate(&stream).unwrap_err();
+
+    assert_eq!(refusal.kind, ErrorKind::InvalidIndexNameException);
+    assert_eq!(refusal.index_uuid.as_deref(), Some("_na_"));
+}
