@@ -19,7 +19,7 @@ Done in 3.3.0, milestone 1 (ADR 0042): the pipeline API, `_simulate`, `?pipeline
 refused. Done in 3.4.0, milestone 2 (ADR 0043): `grok` and `_ingest/processor/grok`, `dissect`, `kv`, `csv`,
 `html_strip`, `date_index_name`, `fingerprint`, `community_id` and `dest.pipeline` in `_reindex`. Done in 7.13.0
 (ADR 0153, ADR 0154): `user_agent` and `geoip`. Done in 7.13.0 (ADR 0157): pipelines that move a
-document in a cluster. Edgewit's own since 9.0.0 (ADR 0172): `split_document`.
+document in a cluster. Edgewit's own since 9.0.0 (ADR 0184): `split_document`.
 
 ## 3. Index operations
 
