@@ -60,10 +60,11 @@ changelog_include = [
   "edgewit-testkit-snapshot",
 ]
 
-# New crates under crates/ must be added here too. release-plz looks for every crate it releases in the last release's
-# tag and fails when one is not there, so a new crate starts with `release = false`. After the first release that has it,
-# a crate that ships changes to `version_group = "edgewit"`, or its changes do not count towards a release; a test helper
-# stays as it is. Its version is the workspace's either way.
+# New crates under crates/ must be added here too. release-plz looks for every `git_only` crate in the last release's tag
+# and fails when one is not there, so a new crate starts with `release = false` and `git_only = false` (`release = false`
+# alone does not stop the look). After the first release that has it, a crate that ships changes to
+# `version_group = "edgewit"`, or its changes do not count towards a release; a test helper stays as it is. Its
+# version is the workspace's either way.
 [[package]]
 name = "edgewit-cluster"
 version_group = "edgewit"
@@ -99,3 +100,4 @@ version_group = "edgewit"
 [[package]]
 name = "edgewit-testkit-mmdb"
 release = false
+git_only = false
