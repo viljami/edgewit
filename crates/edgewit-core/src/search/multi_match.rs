@@ -15,7 +15,7 @@ use super::{
     },
     fuzzy,
     phrase_prefix::{MAX_EXPANSIONS, PhrasePrefix},
-    query::{Bool, Query, boost, object, unsupported},
+    query::{Bool, Query, boost, not_negative, object, unsupported},
     source::glob,
 };
 use crate::{
@@ -126,7 +126,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         let value = no_null("multi_match", param)?;
         match param.name.as_str() {
             "query" => parsed.query = value.to_value(),
-            "fields" => parsed.fields = field_list(value)?,
+            "fields" => parsed.fields = field_list("multi_match", value)?,
             "type" => parsed.kind = kind(value)?,
             "tie_breaker" => parsed.tie_breaker = Some(number(value)?),
             "operator" => parsed.operator = operator(value)?,
@@ -172,23 +172,33 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     ))
 }
 /// `fields`: one name or a list, each `name` or `name^boost`. A repeated name keeps its last boost.
-pub(super) fn field_list(node: &Node) -> Result<Vec<(String, f32)>, IndexError> {
+///
+/// # Errors
+///
+/// OpenSearch's for a boost that is no number, or below 0.
+pub(super) fn field_list(query: &str, node: &Node) -> Result<Vec<(String, f32)>, IndexError> {
     let names: Vec<String> = match &node.kind {
         Kind::Array(items) => items.iter().map(text).collect(),
         _ => vec![text(node)],
     };
     let mut fields: Vec<(String, f32)> = Vec::new();
     for name in names {
-        let (name, weight) = match name.rsplit_once('^') {
-            Some((name, weight)) => (
-                name.to_owned(),
-                weight
-                    .parse::<f32>()
-                    .map_err(|_| IndexError::number_format(weight))?,
-            ),
-            None => (name, 1.0),
+        let before = |name: &str| fields.iter().position(|(other, _)| other == name);
+        let (name, at, weight) = if let Some((name, weight)) = name.rsplit_once('^') {
+            let weight = weight
+                .parse()
+                .map_err(|_| IndexError::number_format(weight))?;
+            (name.to_owned(), before(name), not_negative(query, weight)?)
+        } else {
+            let at = before(&name);
+            // The query strings multiply by the weight from before when this one is bare.
+            let kept = at.filter(|_| query != "multi_match");
+            let weight = kept.map_or(1.0, |at| fields[at].1);
+            (name, at, weight)
         };
-        fields.retain(|(other, _)| *other != name);
+        if let Some(at) = at {
+            fields.remove(at);
+        }
         fields.push((name, weight));
     }
     Ok(fields)
