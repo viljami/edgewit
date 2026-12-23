@@ -11,7 +11,7 @@ use std::{sync::Arc, time::Instant};
 
 use axum::{
     body::Bytes,
-    extract::{FromRef, Query, State},
+    extract::{Query, State},
     http::{HeaderMap, StatusCode, Uri},
     response::Response,
 };
@@ -66,6 +66,7 @@ const PARAMS: &[&str] = &[
 )]
 pub async fn post(
     State(state): State<AppState>,
+    ingest: Ingest,
     uri: Uri,
     headers: HeaderMap,
     Query(query): Query<Vec<(String, String)>>,
@@ -77,7 +78,6 @@ pub async fn post(
     let wait = tasks::api::waits(&query)?;
     let started = Instant::now();
     let request = request::parse(&query, &body)?;
-    let ingest = Ingest::from_ref(&state);
     let engine = state.engine;
     let request = match request {
         request::Copy::Local(request) => request,

@@ -5,6 +5,7 @@
 //!   does not exist); `_mget`: each document `indices:data/read/mget[shard]`; `_msearch`: each search
 //!   `indices:data/read/search`. A denied item is taken out of the body before the request runs, and its 403
 //!   `security_exception` is put back in the answer at its place, so the allowed items run as they would have.
+//! - A document that an ingest pipeline moves to another index is checked again there ([`allow_write`]).
 //! - `_reindex`, `POST /_aliases` and `_plugins/_sql` are one request each: a denied index refuses all of it.
 //!
 //! The body is read whole first, which a `_bulk` otherwise streams (ADR 0007): with security on, a `_bulk` holds up to
@@ -23,10 +24,14 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
+use edgewit_core::{
+    catalog::Catalog,
+    error::{ErrorKind, IndexError},
+};
 use edgewit_security::{Subject, action::Body};
 use serde_json::Value;
 
-use super::{Layer, forbidden, indices};
+use super::{Layer, forbidden, indices, no_permissions};
 use crate::{error::OpenSearchError, render};
 
 /// Checks the items of `request`'s body and runs what is allowed.
@@ -78,6 +83,23 @@ fn missing(
         super::audit::missing_privileges(action, expression);
     }
     lacking
+}
+
+/// Refuses `subject` a write to `index` that it has no permission for.
+///
+/// # Errors
+///
+/// OpenSearch's `security_exception`, a 403.
+pub fn allow_write(catalog: &Catalog, subject: &Subject, index: &str) -> Result<(), IndexError> {
+    let lacking = indices::missing(catalog, &subject.privileges, items::BULK_ITEM, index, true);
+    if lacking.is_empty() {
+        return Ok(());
+    }
+    super::audit::missing_privileges(items::BULK_ITEM, index);
+    Err(IndexError::of(
+        ErrorKind::SecurityException,
+        no_permissions(&lacking, &subject.user),
+    ))
 }
 
 /// The 403 body of a denied item.

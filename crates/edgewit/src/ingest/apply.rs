@@ -22,7 +22,7 @@ use edgewit_core::{
 use serde_json::{Map, Value};
 
 use super::Ingest;
-use crate::auto_create::AutoCreate;
+use crate::{auto_create::AutoCreate, security::bodies};
 
 /// What a write does after its pipelines.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,8 +55,8 @@ impl Ingest {
     ///
     /// # Errors
     ///
-    /// A missing pipeline, a source that is not an object, a processor's failure, or a final pipeline that changes
-    /// the index.
+    /// A missing pipeline, a source that is not an object, a processor's failure, a final pipeline that changes the
+    /// index, or an index that the caller may not write to.
     pub fn prepare(
         &self,
         engine: &Engine,
@@ -138,6 +138,11 @@ impl Ingest {
             return Err(IndexError::illegal_argument(
                 "an ingest pipeline that changes [_index] or [_id] is not supported by Edgewit in a cluster",
             ));
+        }
+        if index != write.index
+            && let Some(caller) = &self.caller
+        {
+            bodies::allow_write(engine.catalog(), caller, &index)?;
         }
         let source = Value::Object(doc.into_ctx()).to_string();
         let prepared = Prepared::Write {

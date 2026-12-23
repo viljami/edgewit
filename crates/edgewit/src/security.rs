@@ -247,10 +247,11 @@ impl Layer {
 #[must_use]
 pub fn forbidden<'a>(actions: impl IntoIterator<Item = &'a str>, user: &User) -> OpenSearchError {
     let actions: Vec<&str> = actions.into_iter().collect();
-    OpenSearchError::security(format!(
-        "no permissions for [{}] and {user}",
-        actions.join(", ")
-    ))
+    OpenSearchError::security(no_permissions(&actions, user))
+}
+
+fn no_permissions(actions: &[&str], user: &User) -> String {
+    format!("no permissions for [{}] and {user}", actions.join(", "))
 }
 
 /// `router` behind the security layer: every route and the fallback.

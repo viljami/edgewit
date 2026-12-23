@@ -6,20 +6,21 @@
 pub mod apply;
 pub mod simulate;
 
-use std::sync::Arc;
+use std::{convert::Infallible, sync::Arc};
 
 use axum::{
     body::Bytes,
-    extract::{FromRef, Path, Query, State},
-    http::Uri,
+    extract::{FromRef, FromRequestParts, Path, Query, State},
+    http::{Uri, request::Parts},
     response::Response,
 };
 use edgewit_core::{error::IndexError, ingest::store::Pipelines};
+use edgewit_security::Subject;
 use serde_json::{Map, Value, json};
 
 use crate::{
     auto_create::AutoCreate, error::OpenSearchError, indices::blocking, params, render,
-    state::AppState,
+    security::Caller, state::AppState,
 };
 
 const PUT_PARAMS: &[&str] = &["timeout", "cluster_manager_timeout", "master_timeout"];
@@ -35,6 +36,8 @@ pub struct Ingest {
     pub clustered: bool,
     /// Creates the index a document goes to when it is missing (ADR 0124).
     pub(crate) auto_create: AutoCreate,
+    /// Who writes, when security is on: a pipeline may move a document only where they may write.
+    pub(crate) caller: Option<Arc<Subject>>,
 }
 
 impl FromRef<AppState> for Ingest {
@@ -43,7 +46,24 @@ impl FromRef<AppState> for Ingest {
             pipelines: Arc::clone(&state.node.pipelines),
             clustered: state.cluster.is_some(),
             auto_create: AutoCreate::from_ref(state),
+            caller: None,
         }
+    }
+}
+
+/// For a write: with its caller.
+impl FromRequestParts<AppState> for Ingest {
+    type Rejection = Infallible;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let caller = parts.extensions.get::<Caller>();
+        Ok(Self {
+            caller: caller.map(|caller| Arc::clone(&caller.0)),
+            ..Self::from_ref(state)
+        })
     }
 }
 

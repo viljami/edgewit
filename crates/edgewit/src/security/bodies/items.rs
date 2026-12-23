@@ -18,7 +18,7 @@ use crate::{
     security::restrictions::{UPDATE_REFUSED, restricted},
 };
 
-const BULK_ITEM: &str = "indices:data/write/bulk[s]";
+pub const BULK_ITEM: &str = "indices:data/write/bulk[s]";
 const MGET_ITEM: &str = "indices:data/read/mget[shard]";
 const SEARCH: &str = "indices:data/read/search";
 
