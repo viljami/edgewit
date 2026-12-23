@@ -1,6 +1,7 @@
 //! A cluster of real `edgewit` processes on loopback (ADR 0022): three cluster-manager-eligible data nodes and one
 //! coordinating-only node, formed from seed hosts and `cluster.initial_cluster_manager_nodes`.
 
+mod alerting;
 mod apis;
 mod auto_create;
 mod awareness;

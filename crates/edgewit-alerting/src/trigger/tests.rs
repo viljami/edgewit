@@ -1,0 +1,100 @@
+use rstest::rstest;
+
+use super::*;
+
+fn over_results() -> Value {
+    json!({
+        "id": "t1",
+        "name": "many",
+        "severity": "2",
+        "condition": {"script": {"source": "ctx.results[0].hits.total.value > 1", "lang": "painless"}},
+        "actions": [{
+            "id": "a1",
+            "name": "tell",
+            "destination_id": "c1",
+            "message_template": {"source": "m", "lang": "mustache"},
+            "throttle_enabled": false,
+        }],
+    })
+}
+
+fn over_buckets() -> Value {
+    json!({
+        "id": "t1",
+        "name": "many",
+        "severity": "2",
+        "condition": {
+            "buckets_path": {"c": "_count"},
+            "parent_bucket_path": "hosts",
+            "script": {"source": "params.c > 1", "lang": "painless"},
+            "gap_policy": "skip",
+        },
+        "actions": [],
+    })
+}
+
+fn parse(value: &Value) -> Result<Trigger, Refusal> {
+    let mut made = 0;
+    Trigger::parse(value, &mut || {
+        made += 1;
+        format!("made{made}")
+    })
+}
+
+#[rstest]
+#[case::over_results(json!({"query_level_trigger": over_results()}))]
+#[case::over_buckets(json!({"bucket_level_trigger": over_buckets()}))]
+fn a_trigger_is_shown_as_it_was_given(#[case] value: Value) {
+    assert_eq!(parse(&value).unwrap().render(), value);
+}
+
+#[test]
+fn a_trigger_without_its_kind_looks_at_results() {
+    let expected = json!({"query_level_trigger": over_results()});
+    assert_eq!(parse(&over_results()).unwrap().render(), expected);
+}
+
+#[test]
+fn a_trigger_gets_the_ids_and_severity_it_does_not_have() {
+    let mut value = over_results();
+    value["id"] = json!("");
+    value["severity"] = json!(null);
+    value["actions"][0]["id"] = json!(null);
+    let trigger = parse(&value).unwrap();
+    assert_ne!(trigger.id, trigger.actions[0].id);
+    assert!(trigger.id.starts_with("made") && trigger.actions[0].id.starts_with("made"));
+    assert_eq!(trigger.severity, "1");
+}
+
+#[rstest]
+#[case::kind(json!({"document_level_trigger": {}}),
+    "[document_level_trigger] is not supported by Edgewit: use query_level_trigger or bucket_level_trigger")]
+#[case::name(json!({"query_level_trigger": {}}), "[name] is missing")]
+#[case::condition(json!({"name": "x"}), "[condition] is missing")]
+#[case::script(json!({"name": "x", "condition": {}}), "[script] is missing")]
+#[case::language(
+    json!({"name": "x", "condition": {"script": {"source": "1", "lang": "mustache"}}}),
+    "Invalid script language. Allowed languages are [painless]"
+)]
+#[case::params(
+    json!({"name": "x", "condition": {"script": {"source": "true", "params": {"a": 1}}}}),
+    "[params] of a script is not supported by Edgewit"
+)]
+#[case::beyond_the_subset(
+    json!({"name": "x", "condition": {"script": {"source": "foo bar("}}}),
+    "The condition [foo bar(] of the trigger [x] is not supported by Edgewit: it may use ctx.results and the rest of \
+     ctx, numbers, texts, variables, arithmetic, comparisons, && || ! ?:, if, return and Math functions"
+)]
+fn a_trigger_that_cannot_be_used_is_refused(#[case] value: Value, #[case] reason: &str) {
+    assert_eq!(parse(&value), Err(Refusal::bad(reason)));
+}
+
+#[test]
+fn messages_see_the_trigger_without_its_messages() {
+    let model = parse(&over_results()).unwrap().model();
+    assert_eq!(model["name"], "many");
+    assert_eq!(
+        model["actions"],
+        json!([{"id": "a1", "name": "tell", "destination_id": "c1", "throttle_enabled": false}])
+    );
+}
