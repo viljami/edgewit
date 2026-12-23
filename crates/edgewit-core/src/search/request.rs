@@ -21,6 +21,10 @@ pub const MAX_RESULT_WINDOW: u64 = 10_000;
 /// `track_total_hits` when the request does not set it.
 const DEFAULT_TRACK_TOTAL_HITS: u64 = 10_000;
 
+mod sort;
+
+pub use sort::{Missing, NumericType, SortMode, SortSpec};
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SearchRequest {
     pub query: Query,
@@ -68,15 +72,6 @@ pub struct HitMeta {
     pub seq_no_primary_term: bool,
     /// `stored_fields: _none_`: neither `_id` nor `_source`.
     pub no_stored_fields: bool,
-}
-
-/// One `sort` entry as given: a field (or `_doc`, `_score`, `_index`), its order and where missing values go.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SortSpec {
-    pub field: String,
-    pub descending: bool,
-    /// `missing: _first` (the default is `_last`).
-    pub missing_first: bool,
 }
 
 impl Default for SearchRequest {
@@ -158,7 +153,7 @@ pub fn search(
             "query" => request.query = query::parse(&field.value)?,
             "from" => from = Some(integer(field)?),
             "size" => size = Some(integer(field)?),
-            "sort" => request.sort = sort(&field.value)?,
+            "sort" => request.sort = sort::parse(field)?,
             "search_after" => match &field.value.kind {
                 Kind::Array(items) => {
                     request.search_after = Some(items.iter().map(Node::to_value).collect());
@@ -299,69 +294,6 @@ fn timeout(field: &Field) -> Result<Duration, IndexError> {
         _ => field.value.to_value().to_string(),
     };
     Ok(units::time_value(&field.name, &text)?.unwrap_or(Duration::MAX))
-}
-
-fn sort(node: &Node) -> Result<Vec<SortSpec>, IndexError> {
-    match &node.kind {
-        Kind::Array(items) => items.iter().map(sort_entry).collect(),
-        _ => Ok(vec![sort_entry(node)?]),
-    }
-}
-
-fn sort_entry(node: &Node) -> Result<SortSpec, IndexError> {
-    let malformed = || {
-        IndexError::parsing(
-            "malformed sort format, expected a field name or an object",
-            node.pos,
-        )
-    };
-    if let Some(name) = node.as_str() {
-        return Ok(SortSpec {
-            descending: name == "_score",
-            field: name.to_owned(),
-            missing_first: false,
-        });
-    }
-    let fields = node.fields().ok_or_else(malformed)?;
-    let [field] = fields else {
-        return Err(malformed());
-    };
-    let mut spec = SortSpec {
-        field: field.name.clone(),
-        descending: field.name == "_score",
-        missing_first: false,
-    };
-    match &field.value.kind {
-        Kind::String(order) => spec.descending = descending(order)?,
-        Kind::Object(params) => {
-            for param in params {
-                match (param.name.as_str(), param.value.as_str()) {
-                    ("order", Some(order)) => spec.descending = descending(order)?,
-                    ("missing", Some(missing)) => spec.missing_first = missing == "_first",
-                    ("mode" | "unmapped_type" | "format" | "numeric_type", _) => {}
-                    _ => {
-                        return Err(IndexError::parsing(
-                            format!("[{}] unknown field [{}]", field.name, param.name),
-                            param.pos,
-                        ));
-                    }
-                }
-            }
-        }
-        _ => return Err(malformed()),
-    }
-    Ok(spec)
-}
-
-fn descending(order: &str) -> Result<bool, IndexError> {
-    match order.to_ascii_lowercase().as_str() {
-        "asc" => Ok(false),
-        "desc" => Ok(true),
-        _ => Err(IndexError::illegal_argument(format!(
-            "No enum constant org.opensearch.search.sort.SortOrder.{}",
-            order.to_ascii_uppercase()
-        ))),
-    }
 }
 
 #[cfg(test)]

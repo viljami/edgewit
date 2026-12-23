@@ -37,6 +37,7 @@ impl TopHits {
             || self.keep == 0
             || self.after.is_some()
             || !matches!(field.kind, SortKind::Long | SortKind::Int)
+            || !field.by_best()
         {
             return Ok(None);
         }
@@ -61,7 +62,7 @@ impl TopHits {
                 let value = span
                     .values
                     .map(|(low, high)| Key::Long(if field.spec.descending { high } else { low }));
-                let missing = span.missing.then(|| field.missing());
+                let missing = span.missing.then(|| field.missing.clone());
                 match (value, missing) {
                     (Some(value), Some(missing)) => {
                         if field.compare(&missing, &value) == Ordering::Less {
@@ -70,7 +71,7 @@ impl TopHits {
                             value
                         }
                     }
-                    (value, missing) => value.or(missing).unwrap_or_else(|| field.missing()),
+                    (value, missing) => value.or(missing).unwrap_or_else(|| field.missing.clone()),
                 }
             })
             .collect();

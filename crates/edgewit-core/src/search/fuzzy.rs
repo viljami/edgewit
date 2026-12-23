@@ -28,7 +28,7 @@ mod automaton;
 mod keyword;
 mod options;
 mod params;
-mod terms;
+pub mod terms;
 
 pub use options::{Fuzziness, Options, Rewrite};
 pub use params::Params;

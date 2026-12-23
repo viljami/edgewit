@@ -214,7 +214,8 @@ pub enum FieldType {
 
 impl FieldType {
     /// The type OpenSearch spells `name`; a date starts with the default format, an object without fields.
-    fn named(name: &str) -> Option<Self> {
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
         Some(match name {
             "keyword" => Self::Keyword,
             "long" => Self::Long,

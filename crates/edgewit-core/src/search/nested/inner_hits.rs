@@ -281,11 +281,7 @@ impl Page<'_> {
         let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
         let mut sort = self.request.sort.clone();
         if sort.is_empty() {
-            sort.push(request::SortSpec {
-                field: "_score".to_owned(),
-                descending: true,
-                missing_first: false,
-            });
+            sort.push(request::SortSpec::new("_score", true));
         }
         let fields = SortField::resolve(&sort, ctx.mappings, ctx.index, ctx.uuid)?;
         let [segment, ..] = ctx.searcher.segment_readers() else {

@@ -1,21 +1,23 @@
 //! Sort keys of hits (spec §5): by field, `_score`, `_doc` or `_index`, with OpenSearch's missing values and sort
-//! values. A multi-valued field sorts by its smallest value ascending and its largest descending.
+//! values. A multi-valued field sorts by its smallest value ascending and its largest descending, unless `mode` says
+//! otherwise.
 //! <https://docs.opensearch.org/3.10/search-plugins/searching-data/sort/>
 
 use std::cmp::Ordering;
 
 use serde_json::Value;
-use tantivy::{DocId, SegmentReader};
 
 use super::{
-    column::{Columns, Num},
-    request::SortSpec,
+    column::Num,
+    request::{Missing, SortMode, SortSpec},
 };
-use crate::{
-    error::{ErrorKind, IndexError},
-    fields,
-    mapping::{FieldType, Mappings},
-};
+use crate::{error::IndexError, mapping::Mappings};
+
+mod keys;
+mod mode;
+mod resolve;
+
+pub use keys::SegmentKeys;
 
 /// One sort value of a hit.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -29,11 +31,24 @@ pub enum Key {
     Index(String),
 }
 
+impl Key {
+    /// Where a key goes among keys of other kinds.
+    fn place(&self) -> u8 {
+        match self {
+            Self::Text(None) => 0,
+            Self::Text(Some(_)) => 2,
+            _ => 1,
+        }
+    }
+}
+
 /// How one sort entry reads and orders values on a shard.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SortField {
     pub spec: SortSpec,
     pub kind: SortKind,
+    /// The key of a document without a value.
+    pub missing: Key,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,62 +71,50 @@ pub enum SortKind {
     Float,
 }
 
+impl SortKind {
+    /// Whether the values are numbers, dates and booleans included.
+    #[must_use]
+    pub fn numeric(self) -> bool {
+        matches!(self, Self::Long | Self::Int | Self::Double | Self::Float)
+    }
+}
+
+/// The `mode` of an entry that gives none.
+fn best(descending: bool) -> SortMode {
+    if descending {
+        SortMode::Max
+    } else {
+        SortMode::Min
+    }
+}
+
 impl SortField {
     /// The sort entries of a request for one shard's mappings.
     ///
     /// # Errors
     ///
-    /// `query_shard_exception` "No mapping found for [f] in order to sort on" for a field the mappings lack.
+    /// `query_shard_exception` "No mapping found for [f] in order to sort on" for a field the mappings lack, unless
+    /// `unmapped_type` gives it a type; OpenSearch's for a parameter that does not fit the field.
     pub fn resolve(
         specs: &[SortSpec],
         mappings: &Mappings,
         index: &str,
         uuid: &str,
     ) -> Result<Vec<Self>, IndexError> {
-        specs
-            .iter()
-            .map(|spec| {
-                let kind = match spec.field.as_str() {
-                    "_score" => SortKind::Score,
-                    "_doc" => SortKind::Doc,
-                    "_shard_doc" => SortKind::ShardDoc,
-                    "_index" => SortKind::Index,
-                    path => match fields::with_doc_values(mappings, path)? {
-                        Some(FieldType::Keyword) => SortKind::Keyword,
-                        Some(FieldType::Ip) => SortKind::Ip,
-                        Some(FieldType::GeoPoint) => {
-                            return Err(IndexError::illegal_argument(
-                                "can't sort on geo_point field without using specific sorting feature, like \
-                                 geo_distance",
-                            ));
-                        }
-                        Some(FieldType::Long | FieldType::Date(_)) => SortKind::Long,
-                        Some(
-                            FieldType::Integer
-                            | FieldType::Short
-                            | FieldType::Byte
-                            | FieldType::Boolean,
-                        ) => SortKind::Int,
-                        Some(FieldType::Double) => SortKind::Double,
-                        Some(FieldType::Float) => SortKind::Float,
-                        Some(FieldType::Text(_) | FieldType::Object(_)) | None => {
-                            return Err(IndexError {
-                                index: Some(index.to_owned()),
-                                index_uuid: Some(uuid.to_owned()),
-                                ..IndexError::of(
-                                    ErrorKind::QueryShardException,
-                                    format!("No mapping found for [{path}] in order to sort on"),
-                                )
-                            });
-                        }
-                    },
-                };
-                Ok(Self {
-                    spec: spec.clone(),
-                    kind,
-                })
-            })
-            .collect()
+        let on = resolve::On {
+            mappings,
+            index,
+            uuid,
+        };
+        specs.iter().map(|spec| on.field(spec)).collect()
+    }
+
+    /// Whether a document sorts by its smallest value ascending, or its largest descending.
+    #[must_use]
+    pub fn by_best(&self) -> bool {
+        self.spec
+            .mode
+            .is_none_or(|mode| mode == best(self.spec.descending))
     }
 
     /// Orders two keys of this entry, in the order hits come out.
@@ -120,6 +123,9 @@ impl SortField {
         let natural = match (a, b) {
             (Key::Long(a), Key::Long(b)) => a.cmp(b),
             (Key::Double(a), Key::Double(b)) => a.total_cmp(b),
+            // An index may hold the field as whole numbers and another as decimals.
+            (Key::Long(a), Key::Double(b)) => Num::Int(*a).compare(Num::Float(*b)),
+            (Key::Double(a), Key::Long(b)) => Num::Float(*a).compare(Num::Int(*b)),
             (Key::Score(a), Key::Score(b)) => a.total_cmp(b),
             (Key::Doc(a), Key::Doc(b)) => a.cmp(b),
             (Key::Index(a), Key::Index(b)) => a.cmp(b),
@@ -127,13 +133,14 @@ impl SortField {
                 return match (a, b) {
                     (Some(a), Some(b)) => self.directed(a.as_bytes().cmp(b.as_bytes())),
                     (None, None) => Ordering::Equal,
-                    (None, Some(_)) if self.spec.missing_first => Ordering::Less,
+                    (None, Some(_)) if self.spec.missing == Missing::First => Ordering::Less,
                     (None, Some(_)) => Ordering::Greater,
-                    (Some(_), None) if self.spec.missing_first => Ordering::Greater,
+                    (Some(_), None) if self.spec.missing == Missing::First => Ordering::Greater,
                     (Some(_), None) => Ordering::Less,
                 };
             }
-            _ => Ordering::Equal,
+            // One index holds the field as text or lacks it, another as numbers: nothing, numbers, then text.
+            (a, b) => a.place().cmp(&b.place()),
         };
         self.directed(natural)
     }
@@ -143,26 +150,6 @@ impl SortField {
             ordering.reverse()
         } else {
             ordering
-        }
-    }
-
-    /// The value missing documents sort as: last unless `missing: _first`.
-    #[must_use]
-    pub fn missing(&self) -> Key {
-        let high = self.spec.descending == self.spec.missing_first;
-        match self.kind {
-            SortKind::Long => Key::Long(if high { i64::MAX } else { i64::MIN }),
-            SortKind::Int => Key::Long(if high {
-                i32::MAX.into()
-            } else {
-                i32::MIN.into()
-            }),
-            SortKind::Double | SortKind::Float => Key::Double(if high {
-                f64::INFINITY
-            } else {
-                f64::NEG_INFINITY
-            }),
-            _ => Key::Text(None),
         }
     }
 
@@ -205,7 +192,16 @@ impl SortField {
             SortKind::Double | SortKind::Float => match value.as_str() {
                 Some("Infinity") => Key::Double(f64::INFINITY),
                 Some("-Infinity") => Key::Double(f64::NEG_INFINITY),
-                _ => Key::Double(number().and_then(|n| n.as_f64()).ok_or_else(bad)?),
+                Some("NaN") => Key::Double(f64::NAN),
+                _ => {
+                    let value = number().and_then(|n| n.as_f64()).ok_or_else(bad)?;
+                    // A page shows a `float` by its shortest text, which names the `f32`.
+                    Key::Double(if self.kind == SortKind::Float {
+                        resolve::single(value)
+                    } else {
+                        value
+                    })
+                }
             },
             SortKind::Score => Key::Score(
                 number()
@@ -221,6 +217,7 @@ impl SortField {
     pub fn render(&self, key: &Key) -> Value {
         match key {
             Key::Long(n) => Value::from(*n),
+            Key::Double(n) if n.is_nan() => Value::from("NaN"),
             Key::Double(n) if n.is_infinite() => {
                 Value::String(if *n > 0.0 { "Infinity" } else { "-Infinity" }.to_owned())
             }
@@ -269,137 +266,6 @@ fn java_text(value: f32) -> String {
         lower
     } else {
         shortest
-    }
-}
-
-/// The columns one segment needs for the field entries of a sort.
-pub struct SegmentKeys {
-    columns: Vec<Option<Columns>>,
-    /// What `_shard_doc` adds to a document's doc id in its shard: the shard's place among the targets, in the high
-    /// 32 bits.
-    shard_base: u64,
-}
-
-impl SegmentKeys {
-    /// # Errors
-    ///
-    /// Any tantivy failure.
-    pub fn open(fields: &[SortField], reader: &SegmentReader) -> tantivy::Result<Self> {
-        let columns = fields
-            .iter()
-            .map(|field| match field.kind {
-                SortKind::Score | SortKind::Doc | SortKind::ShardDoc | SortKind::Index => Ok(None),
-                _ => Columns::open(reader, &field.spec.field).map(Some),
-            })
-            .collect::<tantivy::Result<_>>()?;
-        Ok(Self {
-            columns,
-            shard_base: 0,
-        })
-    }
-
-    /// These keys for a shard that is target `target` of the search, for `_shard_doc`.
-    #[must_use]
-    pub fn for_target(mut self, target: usize) -> Self {
-        self.shard_base = u64::try_from(target).unwrap_or(u64::MAX) << 32;
-        self
-    }
-
-    /// The keys of `doc`: `global` is its doc id across the shard, `index` the shard's index name.
-    #[must_use]
-    pub fn keys(
-        &self,
-        fields: &[SortField],
-        doc: DocId,
-        global: u64,
-        score: f32,
-        index: &str,
-    ) -> Vec<Key> {
-        fields
-            .iter()
-            .zip(&self.columns)
-            .map(|(field, columns)| {
-                key(
-                    field,
-                    columns.as_ref(),
-                    doc,
-                    self.shard_base | global,
-                    score,
-                    index,
-                )
-            })
-            .collect()
-    }
-
-    /// The columns of the first field of the sort, when it reads any.
-    #[must_use]
-    pub fn first_columns(&self) -> Option<&Columns> {
-        self.columns.first().and_then(Option::as_ref)
-    }
-
-    /// The key of `doc` for the first field of the sort alone, as [`keys`](Self::keys) gives it; `None` for no sort.
-    #[must_use]
-    pub fn first_key(
-        &self,
-        fields: &[SortField],
-        doc: DocId,
-        global: u64,
-        score: f32,
-        index: &str,
-    ) -> Option<Key> {
-        let field = fields.first()?;
-        let columns = self.columns.first().and_then(Option::as_ref);
-        Some(key(
-            field,
-            columns,
-            doc,
-            self.shard_base | global,
-            score,
-            index,
-        ))
-    }
-}
-
-/// The key of `doc` for `field`, read from its `columns`. `global` is the doc id across the shard, with the shard's
-/// place among the targets in the high bits; `_doc` keeps only the low 32.
-fn key(
-    field: &SortField,
-    columns: Option<&Columns>,
-    doc: DocId,
-    global: u64,
-    score: f32,
-    index: &str,
-) -> Key {
-    match (field.kind, columns) {
-        (SortKind::Score, _) => Key::Score(score),
-        (SortKind::Doc, _) => Key::Doc(global & u64::from(u32::MAX)),
-        (SortKind::ShardDoc, _) => Key::Doc(global),
-        (SortKind::Index, _) => Key::Index(index.to_owned()),
-        (SortKind::Keyword | SortKind::Ip, Some(columns)) => {
-            let texts = columns.texts(doc);
-            let pick = if field.spec.descending {
-                texts.into_iter().max()
-            } else {
-                texts.into_iter().min()
-            };
-            pick.map_or_else(|| field.missing(), |text| Key::Text(Some(text)))
-        }
-        (_, Some(columns)) => {
-            let numbers = columns
-                .numbers(doc)
-                .chain(columns.bools(doc).map(|flag| Num::Int(i64::from(flag))));
-            let pick = if field.spec.descending {
-                numbers.max_by(|a, b| a.compare(*b))
-            } else {
-                numbers.min_by(|a, b| a.compare(*b))
-            };
-            match (pick, field.kind) {
-                (None, _) => field.missing(),
-                (Some(Num::Int(n)), SortKind::Long | SortKind::Int) => Key::Long(n),
-                (Some(n), _) => Key::Double(n.as_f64()),
-            }
-        }
-        (_, None) => field.missing(),
     }
 }
 
