@@ -3,7 +3,7 @@ title: Search as you type
 description: Complete what people type in a search box with the completion field type and its suggester.
 ---
 
-A `completion` field keeps whole texts that a search box can offer. The suggester of the same name (8.4.0) finds those
+A `completion` field keeps whole texts that a search box can offer. The suggester of the same name (8.3.0) finds those
 that start with what was typed, the highest weight first.
 
 ## Offer texts
