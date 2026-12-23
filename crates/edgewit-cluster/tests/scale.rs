@@ -11,6 +11,7 @@ use edgewit_cluster::{
     ClusterState, Command, Member, Metadata,
     state::{IndexShards, diff::MetadataDiff},
 };
+use rstest::rstest;
 use serde_json::json;
 
 const NODES: u64 = 100;
@@ -21,13 +22,17 @@ const SHARDS: u32 = 5;
 /// magnitude above what it takes, so only a change in complexity fails it.
 const BUDGET: Duration = Duration::from_secs(2);
 
-fn member(id: &str, raft_id: u64) -> Member {
+/// A release whose nodes even out only the totals, and one whose nodes weigh each index's copies too (ADR 0141).
+const BY_TOTAL: &str = "3.23.0";
+const BY_INDEX: &str = "99.0.0";
+
+fn member(id: &str, raft_id: u64, version: &str) -> Member {
     Member {
         id: id.to_owned(),
         name: format!("node-{id}"),
         raft_id,
         roles: vec!["data".to_owned()],
-        version: "3.23.0".to_owned(),
+        version: version.to_owned(),
         ..Member::default()
     }
 }
@@ -99,32 +104,39 @@ fn load(state: &ClusterState) -> BTreeMap<String, usize> {
     load
 }
 
-/// 100 data nodes, then 2,000 indices of five shards.
-fn big_cluster() -> ClusterState {
+/// 100 data nodes of `version`, then 2,000 indices of five shards.
+fn big_cluster(version: &str) -> ClusterState {
     let mut state = ClusterState::default();
     for raft_id in 1..=NODES {
         timed(
             &mut state,
-            &Command::Join(member(&format!("n{raft_id:03}"), raft_id)),
+            &Command::Join(member(&format!("n{raft_id:03}"), raft_id, version)),
         );
     }
     timed(&mut state, &Command::Metadata(metadata(INDICES)));
     state
 }
 
-#[test]
-fn ten_thousand_shards_spread_evenly_over_a_hundred_nodes() {
-    let state = big_cluster();
+#[rstest]
+#[case::by_total(BY_TOTAL)]
+#[case::by_index(BY_INDEX)]
+fn ten_thousand_shards_spread_evenly_over_a_hundred_nodes(#[case] version: &str) {
+    let state = big_cluster(version);
     let load = load(&state);
     assert_eq!(load.len(), 100);
     assert_eq!(load.values().sum::<usize>(), 10_000);
     assert!(load.values().all(|count| *count == 100), "{load:?}");
 }
 
-#[test]
-fn nodes_joining_leaving_and_the_clock_apply_within_budget() {
-    let mut state = big_cluster();
-    timed(&mut state, &Command::Join(member("late", NODES + 1)));
+#[rstest]
+#[case::by_total(BY_TOTAL)]
+#[case::by_index(BY_INDEX)]
+fn nodes_joining_leaving_and_the_clock_apply_within_budget(#[case] version: &str) {
+    let mut state = big_cluster(version);
+    timed(
+        &mut state,
+        &Command::Join(member("late", NODES + 1, version)),
+    );
     let live: BTreeSet<String> = state
         .members
         .keys()
@@ -140,9 +152,11 @@ fn nodes_joining_leaving_and_the_clock_apply_within_budget() {
     assert_eq!(load.values().sum::<usize>(), 9_900);
 }
 
-#[test]
-fn a_new_index_publishes_a_diff_of_its_own_size() {
-    let mut state = big_cluster();
+#[rstest]
+#[case::by_total(BY_TOTAL)]
+#[case::by_index(BY_INDEX)]
+fn a_new_index_publishes_a_diff_of_its_own_size(#[case] version: &str) {
+    let mut state = big_cluster(version);
     let whole = metadata(INDICES + 1);
     let diff = MetadataDiff::between(&state.metadata, &whole);
     let whole_size = serde_json::to_vec(&Command::Metadata(whole.clone()))

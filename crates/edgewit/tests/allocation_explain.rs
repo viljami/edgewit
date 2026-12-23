@@ -70,6 +70,7 @@ async fn yes_decisions_are_listed_when_asked_for(server: AppServer) {
             "same_shard",
             "filter",
             "disk_threshold",
+            "shards_limit",
             "awareness"
         ]
     );
