@@ -66,6 +66,7 @@ counts one active primary per shard and one unassigned copy per replica (ADR 001
 | `shard` | One shard's documents: writes serialized under one lock, which searches never take (`reading`, `store::View`), `_version`/`_seq_no`, live map for real-time GET, tombstones, refresh = commit; writes with a generated id skip the lookup and the delete (`Write`, ADR 0083) |
 | `store` | The tantivy index: fixed schema (`_id`, `_source`, `_version`, `_seq_no`), commit payload with the next `_seq_no`; new indices store documents with zstd in 16 KiB blocks (ADR 0082) |
 | `wal` | Write-ahead log segments: CRC-framed JSON records, fsync per append, torn-tail truncation, truncate after commit |
+| `vault` | Encryption of `data_dir` (ADR 0160): `of(path)` says what a file is encrypted with; `format` is the file format, `keyring` the keys, `cache` decrypted index parts, `convert` the first encryption of existing files. `atomic_file`, `wal::sealed` and `store::sealed` use it; anything else that keeps a file goes through `atomic_file::{read, write}` |
 | `document` | A document body and its fields against the mapping, with OpenSearch's errors |
 | `date_format` | Whether a value is a date in a field's built-in `format` |
 | `update` | `_update` body parsing and the change it makes (merge, upsert, noop) |
@@ -321,7 +322,7 @@ from another node goes through `app_in_cluster`, whose `pressure::primary_layer`
 The binary's global allocator is mimalloc 3 (`main.rs`, ADR 0029), which reads the page size at runtime.
 
 `main` → `--version` short-circuit → `config::load(args, env)` (errors: stderr, exit 1) → `logging::init(level)` →
-`tls_and_warnings` (the TLS acceptor, and warnings for an open node, cleartext passwords and readable key files; errors: stderr, exit 1) → `Catalog::open(data_dir)` (errors: stderr,
+`tls_and_warnings` (the TLS acceptor, and warnings for an open node, cleartext passwords and readable key files; errors: stderr, exit 1) → `encryption::unlock` when `encryption.key_file` is set, which encrypts existing files first (errors: stderr, exit 1) → `Catalog::open(data_dir)` (errors: stderr,
 exit 1) → `definitions::read_dir` and `apply` when `index_definitions_dir` is set (errors: stderr, exit 1) → `Node::load` (errors: stderr, exit 1) → in a cluster, `cluster::launch::launch`, which first moves a single node's indices aside (`cluster::import::prepare`; errors: stderr, exit 1) → `protect` loads the security files and creates the first `admin` (no user at all: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
 recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh, retention, rollup, ISM and snapshot management schedulers → serve → after serving stops,
 `Engine::commit_all` (spec §3 D7).
