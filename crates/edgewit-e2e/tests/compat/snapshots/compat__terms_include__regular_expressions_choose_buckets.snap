@@ -1,0 +1,58 @@
+---
+source: crates/edgewit-e2e/tests/compat/terms_include.rs
+expression: shown
+---
+[
+  {
+    "buckets": "\"apple\": 2, \"avocado\": 1",
+    "terms": "{\"field\":\"k\",\"include\":\"a.*\"}"
+  },
+  {
+    "buckets": "\"Beet\": 1, \"banana\": 1",
+    "terms": "{\"field\":\"k\",\"include\":\"A.*|[bB].*\"}"
+  },
+  {
+    "buckets": "",
+    "terms": "{\"field\":\"k\",\"include\":\"\"}"
+  },
+  {
+    "buckets": "",
+    "terms": "{\"field\":\"k\",\"include\":\"~(a.*)\"}"
+  },
+  {
+    "buckets": "",
+    "terms": "{\"field\":\"k\",\"include\":\"@&~(a.*)\"}"
+  },
+  {
+    "buckets": "400 illegal_argument_exception: unexpected end-of-string",
+    "terms": "{\"field\":\"k\",\"include\":\"a(\"}"
+  },
+  {
+    "buckets": "400 illegal_argument_exception: The length of regex [1001] used in the request has exceeded the allowed maximum of [1000]. This maximum can be set by changing the [index.max_regex_length] index level setting.",
+    "terms": "a regular expression of 1001 characters"
+  },
+  {
+    "buckets": "\"Beet\": 1, \"banana\": 1, \"cherry\": 1",
+    "terms": "{\"exclude\":\"a.*\",\"field\":\"k\"}"
+  },
+  {
+    "buckets": "\"banana\": 1",
+    "terms": "{\"exclude\":\"a.*\",\"field\":\"k\",\"include\":\".*a.*\"}"
+  },
+  {
+    "buckets": "\"none\": 2",
+    "terms": "{\"field\":\"k\",\"include\":\"n.*\",\"missing\":\"none\"}"
+  },
+  {
+    "buckets": "",
+    "terms": "{\"field\":\"zz\",\"include\":\"a.*\"}"
+  },
+  {
+    "buckets": "500 aggregation_execution_exception: Aggregation [a] cannot support regular expression style include/exclude settings as they can only be applied to string fields. Use an array of numeric values for include/exclude clauses used to filter numeric fields",
+    "terms": "{\"field\":\"n\",\"include\":\"2\"}"
+  },
+  {
+    "buckets": "500 aggregation_execution_exception: Aggregation [a] cannot support regular expression style include/exclude settings as they can only be applied to string fields. Use an array of values for include/exclude clauses",
+    "terms": "{\"exclude\":\"10.*\",\"field\":\"ip\"}"
+  }
+]

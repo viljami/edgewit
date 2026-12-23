@@ -5,9 +5,14 @@ use tantivy::{
     schema::{JsonObjectOptions, Schema},
 };
 
-use super::*;
+use super::{slotting::width, *};
 use crate::{
-    aggs::{calendar, values::to_i64},
+    aggs::{
+        calendar::{self, DAY, HOUR},
+        keyed::MAX_SLOTS,
+        request::{Calendar, Interval},
+        values::{Typed, to_f64, to_i64},
+    },
     store::FIELDS,
 };
 

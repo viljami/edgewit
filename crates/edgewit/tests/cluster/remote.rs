@@ -102,6 +102,18 @@ async fn search_reaches_remote_clusters_and_skips_unavailable_ones() {
         "{found}"
     );
 
+    let high = json!({"range": {"n": {"gte": 7}}});
+    let body = json!({"size": 0, "aggs": {
+        "high": {"filter": high}, "split": {"filters": {"filters": [high], "other_bucket": true}},
+    }})
+    .to_string();
+    let (status, found) = cluster
+        .call(at, Method::POST, "/logs,self:logs/_search", Some(&body))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{found}");
+    let aggs = json!({"high": {"doc_count": 6}, "split": {"buckets": [{"doc_count": 6}, {"doc_count": 14}]}});
+    assert_eq!(found["aggregations"], aggs);
+
     let (status, failed) = cluster
         .call(
             at,
