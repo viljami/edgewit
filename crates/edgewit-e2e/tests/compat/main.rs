@@ -140,6 +140,7 @@ mod settings_defaults;
 mod shards;
 mod simple_query_string;
 mod slice;
+mod sort_parameters;
 mod sql;
 mod sql_cursor;
 mod sql_grouped;

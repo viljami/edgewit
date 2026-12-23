@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 mod narrowing;
+mod sorting;
 mod stopping;
 
 use super::*;

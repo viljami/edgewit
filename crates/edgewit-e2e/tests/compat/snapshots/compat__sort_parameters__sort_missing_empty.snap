@@ -1,0 +1,232 @@
+---
+source: crates/edgewit-e2e/tests/compat/sort_parameters.rs
+expression: answers
+---
+[
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \"\"",
+      null
+    ],
+    "sort": [
+      {
+        "n": {
+          "missing": "",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \"\"",
+      null
+    ],
+    "sort": [
+      {
+        "n": {
+          "missing": "",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \"\"",
+      null
+    ],
+    "sort": [
+      {
+        "i": {
+          "missing": "",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \"\"",
+      null
+    ],
+    "sort": [
+      {
+        "i": {
+          "missing": "",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "empty String",
+      null
+    ],
+    "sort": [
+      {
+        "d": {
+          "missing": "",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "empty String",
+      null
+    ],
+    "sort": [
+      {
+        "d": {
+          "missing": "",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "empty String",
+      null
+    ],
+    "sort": [
+      {
+        "f": {
+          "missing": "",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "empty String",
+      null
+    ],
+    "sort": [
+      {
+        "f": {
+          "missing": "",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \"\"",
+      null
+    ],
+    "sort": [
+      {
+        "at": {
+          "missing": "",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \"\"",
+      null
+    ],
+    "sort": [
+      {
+        "at": {
+          "missing": "",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \"\"",
+      null
+    ],
+    "sort": [
+      {
+        "b": {
+          "missing": "",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      400,
+      "number_format_exception",
+      "For input string: \"\"",
+      null
+    ],
+    "sort": [
+      {
+        "b": {
+          "missing": "",
+          "order": "desc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "2: [\"\"]",
+      "1: [\"B\"]",
+      "3: [\"a\"]",
+      "0: [\"b\"]",
+      "4: [\"mm\"]"
+    ],
+    "sort": [
+      {
+        "k": {
+          "missing": "",
+          "order": "asc"
+        }
+      }
+    ]
+  },
+  {
+    "answer": [
+      "3: [\"é\"]",
+      "0: [\"x\"]",
+      "4: [\"mm\"]",
+      "1: [\"B\"]",
+      "2: [\"\"]"
+    ],
+    "sort": [
+      {
+        "k": {
+          "missing": "",
+          "order": "desc"
+        }
+      }
+    ]
+  }
+]
