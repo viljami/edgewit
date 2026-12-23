@@ -11,7 +11,7 @@ use std::{
 use super::{Engine, SHARDS_DIR};
 use crate::{
     catalog::IndexMeta,
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     shard::{
         Checkpoint, PrimaryTerms, Repair, Shard, Source,
         replica::{Replication, Replicator},
@@ -66,7 +66,7 @@ impl Engine {
         self.open_held(meta, number, |_| true)
     }
 
-    /// As [`Engine::open_copy`], while `held` says this node holds the copy. `held` is asked again under the lock
+    /// As [`Engine::open_copy`], while `held` says this node holds the copy. `held` is asked again behind the gate
     /// that [`Engine::drop_copy`] takes, so a copy the cluster just gave away is never recreated while its files go.
     fn open_held(
         &self,
@@ -85,8 +85,8 @@ impl Engine {
             shard.use_mappings(&meta.mappings);
             return Ok(Arc::clone(shard));
         }
-        let mut shards = self.write_shards();
-        if let Some(shard) = shards.get(&key) {
+        let _gate = self.gates.of(&meta.uuid);
+        if let Some(shard) = self.read_shards().get(&key) {
             shard.use_mappings(&meta.mappings);
             return Ok(Arc::clone(shard));
         }
@@ -115,7 +115,7 @@ impl Engine {
         if meta.settings.segment_replication && !self.is_local(&meta.uuid, number) {
             shard.follow(true)?;
         }
-        shards.insert(key, Arc::clone(&shard));
+        self.write_shards().insert(key, Arc::clone(&shard));
         Ok(shard)
     }
 
@@ -325,11 +325,9 @@ impl Engine {
     ) -> Result<(), IndexError> {
         let (meta, _) = self.copy_of(uuid, number)?;
         {
-            // Under the lock every open takes, so no request opens the copy while its files go.
-            let mut shards = self.write_shards();
-            if let Some(old) = shards.remove(&(uuid.to_owned(), number)) {
-                old.discard();
-            }
+            // Behind the gate every open takes, so no request opens the copy while its files go.
+            let _gate = self.gates.of(uuid);
+            self.close_copy(uuid, number);
             self.remove_files(&meta, number)?;
         }
         let shard = self.open_copy(&meta, number)?;
@@ -364,10 +362,8 @@ impl Engine {
     /// copy ([`Engine::set_local_shards`] and [`Engine::set_replica_shards`]); a request that checked before that
     /// cannot open the copy again while its files go: it gets `unavailable_shards_exception`.
     pub fn drop_copy(&self, meta: &IndexMeta, number: u32) {
-        let mut shards = self.write_shards();
-        if let Some(old) = shards.remove(&(meta.uuid.clone(), number)) {
-            old.discard();
-        }
+        let _gate = self.gates.of(&meta.uuid);
+        self.close_copy(&meta.uuid, number);
         if let Err(err) = self.remove_files(meta, number) {
             tracing::warn!(
                 "cannot remove the files of [{}][{number}]: {err}",
@@ -376,7 +372,14 @@ impl Engine {
         }
     }
 
-    /// Deletes the files of shard `number` of `meta`; the caller holds the shards lock. The history goes first: what a
+    fn close_copy(&self, uuid: &str, number: u32) {
+        let old = self.write_shards().remove(&(uuid.to_owned(), number));
+        if let Some(old) = old {
+            old.discard();
+        }
+    }
+
+    /// Deletes the files of shard `number` of `meta`; the caller holds the index's gate. The history goes first: what a
     /// crash leaves of the others is then of no known term.
     fn remove_files(&self, meta: &IndexMeta, number: u32) -> io::Result<()> {
         let dir = self.shard_dir(meta, number);
@@ -391,32 +394,6 @@ impl Engine {
             }
         }
         Ok(())
-    }
-
-    /// Every copy this node holds of an open index, primaries and replicas, opened.
-    ///
-    /// # Errors
-    ///
-    /// A copy cannot be opened.
-    pub fn local_copies(&self) -> Result<Vec<(IndexMeta, Arc<Shard>)>, IndexError> {
-        let mut copies = Vec::new();
-        for meta in self.catalog.list().into_iter().filter(|meta| !meta.closed) {
-            for number in 0..meta.settings.number_of_shards {
-                if self.is_local(&meta.uuid, number) || self.is_replica(&meta.uuid, number) {
-                    match self.open_copy(&meta, number) {
-                        Ok(shard) => copies.push((meta.clone(), shard)),
-                        // Deleted or closed since the catalog was listed: no copy of it is here any more.
-                        Err(error)
-                            if matches!(
-                                error.kind,
-                                ErrorKind::IndexNotFoundException | ErrorKind::IndexClosedException
-                            ) => {}
-                        Err(error) => return Err(error),
-                    }
-                }
-            }
-        }
-        Ok(copies)
     }
 
     /// How many shards are open.

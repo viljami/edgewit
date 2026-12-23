@@ -6,7 +6,7 @@
 //! Document APIs wait for [`Engine::recover`]: until it ends they get `cluster_block_exception` (spec §3 D3).
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs, io,
     path::{Path, PathBuf},
     sync::{
@@ -35,6 +35,7 @@ pub struct Engine {
     writer_memory: usize,
     /// Open shards by index uuid and shard number.
     shards: RwLock<HashMap<(String, u32), Arc<Shard>>>,
+    gates: gates::Gates,
     recovered: AtomicBool,
     rollups: Jobs,
     sm: crate::sm::store::Policies,
@@ -65,6 +66,7 @@ impl Engine {
             indices_dir: data_dir.join(INDICES_DIR),
             writer_memory,
             shards: RwLock::new(HashMap::new()),
+            gates: gates::Gates::default(),
             recovered: AtomicBool::new(false),
             rollups: Jobs::new(data_dir),
             sm: crate::sm::store::Policies::new(data_dir),
@@ -113,13 +115,21 @@ impl Engine {
                 fs::remove_dir_all(entry.path())?;
             }
         }
+        let mut pending = HashSet::new();
         for meta in &known {
             for number in 0..meta.settings.number_of_shards {
-                if !(self.is_local(&meta.uuid, number) || self.is_replica(&meta.uuid, number))
-                    || !wal::has_records(&self.shard_dir(meta, number).join(WAL_DIR))?
+                if self.holds(&meta.uuid, number)
+                    && wal::has_records(&self.shard_dir(meta, number).join(WAL_DIR))?
                 {
-                    continue;
+                    pending.insert((meta.uuid.clone(), number));
                 }
+            }
+        }
+        let is_pending = |uuid: &str, number| pending.contains(&(uuid.to_owned(), number));
+        self.open_together(&known, is_pending);
+        for meta in &known {
+            for number in (0..meta.settings.number_of_shards).filter(|n| is_pending(&meta.uuid, *n))
+            {
                 self.open_copy(meta, number).map_err(|err| {
                     io::Error::other(format!(
                         "index [{}] shard [{number}]: {}",
@@ -221,8 +231,10 @@ impl Engine {
         expr: &str,
         keep: impl Fn(&str, u32) -> bool,
     ) -> Result<Vec<crate::search::Target>, IndexError> {
+        let indices = self.open_indices(expr)?;
+        self.open_together(&indices, &keep);
         let mut targets = Vec::new();
-        for meta in self.open_indices(expr)? {
+        for meta in indices {
             for number in (0..meta.settings.number_of_shards).filter(|n| keep(&meta.uuid, *n)) {
                 match self.open_copy(&meta, number) {
                     Ok(shard) => targets.push((meta.clone(), shard)),
@@ -271,9 +283,10 @@ impl Engine {
 
     /// Closes the shards of `deleted` indices and removes their directories.
     fn drop_shards(&self, deleted: &[IndexMeta]) {
-        let mut shards = self.write_shards();
         for meta in deleted {
-            shards.retain(|(uuid, _), _| *uuid != meta.uuid);
+            let _gate = self.gates.of(&meta.uuid);
+            self.write_shards()
+                .retain(|(uuid, _), _| *uuid != meta.uuid);
             let dir = self.indices_dir.join(&meta.uuid);
             if let Err(err) = fs::remove_dir_all(&dir)
                 && err.kind() != io::ErrorKind::NotFound
@@ -461,6 +474,7 @@ mod segments;
 mod shards;
 pub(crate) use cluster::dir_size;
 mod dynamic;
+mod gates;
 mod jobs;
 mod maintenance;
 /// A new index `name` as the create body `body` defines it, templates and all.
