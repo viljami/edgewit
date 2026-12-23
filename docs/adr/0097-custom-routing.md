@@ -49,4 +49,13 @@ with `"_routing": {"required": true}` refuses any write or single-document read 
   the routing shards an index uses are stored with it, apart from the setting that is shown. A snapshot is restored
   document by document, so the restored index follows its setting. While a cluster still has a node from before, a new
   index gets the default placement, and one with `routing_partition_size` is refused (400).
-- Not yet: queries, sorts and aggregations on `_routing`; alias routing.
+- Queries find documents by `_routing` (since vNEXT). Each shard indexes the routing as a `keyword` term without doc
+  values, so sorting, aggregating and collapsing on it are OpenSearch's 400s. Documents written before are found by it
+  once they are written again, which `_update_by_query` does. The score is 1.0, as on any `keyword` field in Edgewit;
+  OpenSearch scores it with BM25.
+- An alias takes `routing`, `index_routing` and `search_routing` (since vNEXT). They are kept on the index, with the
+  alias (ADR 0014). `index_routing` applies wherever a request names one document, after its pipelines ran; a request
+  with another `routing` is refused. `search_routing` applies wherever shards are chosen. When a search's `routing` and
+  its alias's have no value in common, every shard is read, as in OpenSearch: the alias's routing saves work, it is no
+  filter. A pattern that matches an alias, and `_explain`, leave the routing out, as in OpenSearch. While a cluster has
+  a node from before, an alias with a routing is refused (400): that node would write to other shards.
