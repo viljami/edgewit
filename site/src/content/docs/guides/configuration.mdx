@@ -81,6 +81,7 @@ edgewit --config edgewit.toml
 | `bind` | `EDGEWIT_BIND` | `0.0.0.0:9200` | Address and port to listen on, for HTTP/1.1 and HTTP/2 cleartext (h2c) |
 | `data_dir` | `EDGEWIT_DATA_DIR` | **required** (`/data` in the image) | Indices, write-ahead log and catalog |
 | `encryption.key_file` | `EDGEWIT_ENCRYPTION__KEY_FILE` | unset | A file with the key that [encrypts everything in `data_dir`](../encryption/) (vNEXT) |
+| `encryption.repository_key_file` | `EDGEWIT_ENCRYPTION__REPOSITORY_KEY_FILE` | unset | A file with the key that [encrypts snapshot repositories](../encryption/#encrypt-snapshots), the same on every node (vNEXT) |
 | `index_definitions_dir` | `EDGEWIT_INDEX_DEFINITIONS_DIR` | unset | [Index definition files](../index-definitions/) applied at startup |
 | `writer_memory_mb` | `EDGEWIT_WRITER_MEMORY_MB` | `50` | Writer memory per index in MiB; at least `15` (tantivy's minimum) |
 | `limits.max_body_bytes` | `EDGEWIT_LIMITS__MAX_BODY_BYTES` | `104857600` | Largest request body; larger requests get a 413 |
