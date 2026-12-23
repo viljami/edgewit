@@ -4,44 +4,19 @@
 use waken_snowball::Algorithm;
 
 use super::Stemmer;
-use crate::{
-    analysis::params::not_supported,
-    error::{ErrorKind, IndexError},
-};
+use crate::error::{ErrorKind, IndexError};
 
-/// The languages of the `stemmer` filter that Edgewit does not have, without the `_` in their names.
-const OPENSEARCH_ONLY: [&str; 18] = [
-    "kstem",
-    "lightenglish",
-    "lightfinish",
-    "lightfinnish",
-    "lighthungarian",
-    "lightnorwegian",
-    "lightnynorsk",
-    "lightrussian",
-    "lightswedish",
-    "minimalenglish",
-    "minimalfrench",
-    "minimalgalician",
-    "minimalgerman",
-    "minimalnorwegian",
-    "minimalnynorsk",
-    "minimalportuguese",
-    "portugueserslp",
-    "german2",
-];
+/// Snowball's languages that OpenSearch's `stemmer` finds by the name of a class only, so in one spelling.
+const CLASS_ONLY: [&str; 4] = ["nepali", "serbian", "tamil", "yiddish"];
 
 /// The stemmer that `stemmer` has for `language`: one of Lucene's own, or else Snowball's.
 ///
 /// # Errors
 ///
-/// OpenSearch's `illegal_argument_exception` for a language it does not know, and Edgewit's for one it does not have.
+/// OpenSearch's `illegal_argument_exception` for a language it does not know.
 pub fn of_stemmer(language: &str) -> Result<Stemmer, IndexError> {
-    let name = language.to_lowercase().replace('_', "");
-    if OPENSEARCH_ONLY.contains(&name.as_str()) {
-        return Err(missing(language));
-    }
-    Ok(match name.as_str() {
+    let lower = language.to_lowercase();
+    Ok(match lower.as_str() {
         "arabic" => Stemmer::Arabic,
         "bengali" => Stemmer::Bengali,
         "brazilian" => Stemmer::Brazilian,
@@ -53,15 +28,32 @@ pub fn of_stemmer(language: &str) -> Result<Stemmer, IndexError> {
         "hindi" => Stemmer::Hindi,
         "indonesian" => Stemmer::Indonesian,
         "latvian" => Stemmer::Latvian,
-        "lightfrench" => Stemmer::French,
-        "lightgerman" => Stemmer::German,
-        "lightitalian" => Stemmer::Italian,
-        "lightportuguese" => Stemmer::Portuguese,
-        "lightspanish" => Stemmer::Spanish,
+        "kstem" | "light_english" | "lightenglish" => Stemmer::Krovetz,
+        "light_finish" | "lightfinish" | "light_finnish" | "lightfinnish" => Stemmer::LightFinnish,
+        "light_french" | "lightfrench" => Stemmer::French,
+        "light_german" | "lightgerman" => Stemmer::German,
+        "light_hungarian" | "lighthungarian" => Stemmer::LightHungarian,
+        "light_italian" | "lightitalian" => Stemmer::Italian,
+        "light_norwegian" | "lightnorwegian" => Stemmer::LightNorwegian,
+        "light_nynorsk" | "lightnynorsk" => Stemmer::LightNynorsk,
+        "light_portuguese" | "lightportuguese" => Stemmer::Portuguese,
+        "light_russian" | "lightrussian" => Stemmer::LightRussian,
+        "light_spanish" | "lightspanish" => Stemmer::Spanish,
+        "light_swedish" | "lightswedish" => Stemmer::LightSwedish,
+        "minimal_english" | "minimalenglish" => Stemmer::MinimalEnglish,
+        "minimal_french" | "minimalfrench" => Stemmer::MinimalFrench,
+        "minimal_galician" => Stemmer::MinimalGalician,
+        "minimal_german" | "minimalgerman" => Stemmer::MinimalGerman,
+        "minimal_norwegian" => Stemmer::MinimalNorwegian,
+        "minimal_nynorsk" | "minimalnynorsk" => Stemmer::MinimalNynorsk,
+        "minimal_portuguese" | "minimalportuguese" => Stemmer::MinimalPortuguese,
+        "plural_english" | "pluralenglish" => Stemmer::PluralEnglish,
+        "portuguese_rslp" => Stemmer::PortugueseRslp,
         "persian" => Stemmer::Persian,
         "porter2" => Stemmer::OlderEnglish,
         "sorani" => Stemmer::Sorani,
-        _ => return of_snowball(language),
+        name if CLASS_ONLY.contains(&name) => return of_snowball(language),
+        name => return of_snowball(name).or_else(|_| of_snowball(language)),
     })
 }
 
@@ -69,10 +61,10 @@ pub fn of_stemmer(language: &str) -> Result<Stemmer, IndexError> {
 ///
 /// # Errors
 ///
-/// OpenSearch's `illegal_argument_exception` for a language it does not know, and Edgewit's for one it does not have.
+/// OpenSearch's `illegal_argument_exception` for a language it does not know.
 pub fn of_snowball(language: &str) -> Result<Stemmer, IndexError> {
     let mut chars = language.chars();
-    let first = chars.next().unwrap_or_default();
+    let first = chars.next().map(String::from).unwrap_or_default();
     let name = format!("{}{}", first.to_lowercase(), chars.as_str());
     let algorithm = match name.as_str() {
         "norwegian" => return Ok(Stemmer::Norwegian),
@@ -87,7 +79,7 @@ pub fn of_snowball(language: &str) -> Result<Stemmer, IndexError> {
         "estonian" => Algorithm::Estonian,
         "finnish" => Algorithm::Finnish,
         "french" => return Ok(Stemmer::OlderFrench),
-        "german" => return Ok(Stemmer::OlderGerman),
+        "german" | "german2" => return Ok(Stemmer::OlderGerman),
         "greek" => Algorithm::Greek,
         "hindi" => Algorithm::Hindi,
         "hungarian" => Algorithm::Hungarian,
@@ -105,7 +97,6 @@ pub fn of_snowball(language: &str) -> Result<Stemmer, IndexError> {
         "tamil" => Algorithm::Tamil,
         "turkish" => return Ok(Stemmer::OlderTurkish),
         "yiddish" => Algorithm::Yiddish,
-        "german2" => return Err(missing(language)),
         _ => {
             let class = format!("{}{}", first.to_uppercase(), chars.as_str());
             return Err(IndexError::illegal_argument(format!(
@@ -118,11 +109,4 @@ pub fn of_snowball(language: &str) -> Result<Stemmer, IndexError> {
         }
     };
     Ok(Stemmer::Snowball(algorithm))
-}
-
-fn missing(language: &str) -> IndexError {
-    not_supported(
-        &format!("the stemmer [{language}]"),
-        "see the compatibility page",
-    )
 }

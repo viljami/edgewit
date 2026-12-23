@@ -14,7 +14,8 @@ use synonyms::Synonyms;
 pub use synonyms::rule;
 use words::Words;
 
-mod cjk;
+pub(crate) mod cjk;
+mod compound;
 pub mod define;
 pub mod defined;
 mod flatten;
@@ -104,7 +105,8 @@ pub enum Filter {
     Apostrophe,
     /// Lucene's `CJKWidthFilter` and `CJKBigramFilter`: see [`cjk`].
     CjkWidth,
-    CjkBigram,
+    CjkBigram(cjk::Bigrams),
+    Compound(compound::Compound),
     Normalize(Normalization),
     /// Marks these words, which no stemmer changes then.
     Mark(Words),
@@ -113,6 +115,11 @@ pub enum Filter {
     /// Gives these words a stem, and marks them.
     Overrides(BTreeMap<String, String>),
     Stem(Stemmer),
+    /// Marks the words in `kept`, and stems the others.
+    StemOthers {
+        stemmer: Stemmer,
+        kept: Words,
+    },
     Grams(Grams),
     Shingles(Shingles),
     /// `keyword_repeat`.
@@ -157,12 +164,9 @@ impl Filter {
             Self::Limit { max, all } => whole::limit(tokens, *max, *all),
             Self::Unique { same_position } => whole::unique(tokens, *same_position),
             Self::Fingerprint { separator, max } => whole::fingerprint(tokens, *separator, *max),
-            Self::CjkBigram => cjk::pairs(tokens),
-            Self::Mark(words) => {
-                for token in &mut tokens.list {
-                    token.keyword |= words.contains(&token.text);
-                }
-            }
+            Self::CjkBigram(bigrams) => cjk::pairs(tokens, bigrams),
+            Self::Compound(compound) => compound.apply(tokens),
+            Self::Mark(words) => mark(tokens, words),
             Self::MarkPattern(pattern) => {
                 for token in &mut tokens.list {
                     token.keyword |= pattern.matches(&token.text);
@@ -184,10 +188,10 @@ impl Filter {
                     }
                 }
             }
-            Self::Stem(stemmer) => {
-                for token in tokens.list.iter_mut().filter(|token| !token.keyword) {
-                    token.text = stemmer.stem(&token.text);
-                }
+            Self::Stem(stemmer) => stem(tokens, *stemmer),
+            Self::StemOthers { stemmer, kept } => {
+                mark(tokens, kept);
+                stem(tokens, *stemmer);
             }
             Self::Folded => several::folded(tokens),
             Self::Grams(grams) => grams.apply(tokens),
@@ -254,6 +258,8 @@ impl Filter {
         match self {
             Self::Folded => Ok(Some(Self::AsciiFolding)),
             Self::Synonyms(synonyms) if !synonyms.is_graph() => Ok(None),
+            Self::Compound(_) => Ok(None),
+            Self::CjkBigram(bigrams) if !bigrams.stacks() => Ok(Some(self.clone())),
             Self::Fingerprint { .. }
             | Self::Grams(_)
             | Self::Shingles(_)
@@ -261,6 +267,7 @@ impl Filter {
             | Self::Common { .. }
             | Self::Parts(_)
             | Self::PartsGraph(_)
+            | Self::CjkBigram(_)
             | Self::Several(_) => Err(Refusal::on_use(format!(
                 "Token filter [{name}] cannot be used to parse synonyms"
             ))),
@@ -281,6 +288,9 @@ impl Filter {
     /// Whether the filter can put two tokens at one position, or have one span several.
     #[must_use]
     pub fn stacks(&self) -> bool {
+        if let Self::CjkBigram(bigrams) = self {
+            return bigrams.stacks();
+        }
         matches!(
             self,
             Self::Folded
@@ -289,6 +299,7 @@ impl Filter {
                 | Self::Repeat
                 | Self::Captures { .. }
                 | Self::Common { .. }
+                | Self::Compound(_)
                 | Self::Parts(_)
                 | Self::PartsGraph(_)
                 | Self::Synonyms(_)
@@ -328,6 +339,7 @@ impl Filter {
                 | Self::MarkPattern(_)
                 | Self::Overrides(_)
                 | Self::Stem(_)
+                | Self::StemOthers { .. }
                 | Self::Truncate { .. }
                 | Self::Repeat
                 | Self::Parts(_)
@@ -336,6 +348,18 @@ impl Filter {
                     Normalization::Bengali | Normalization::Hindi | Normalization::Thai
                 )
         )
+    }
+}
+
+fn mark(tokens: &mut Tokens<'_>, words: &Words) {
+    for token in &mut tokens.list {
+        token.keyword |= words.contains(&token.text);
+    }
+}
+
+fn stem(tokens: &mut Tokens<'_>, stemmer: Stemmer) {
+    for token in tokens.list.iter_mut().filter(|token| !token.keyword) {
+        token.text = stemmer.stem(&token.text);
     }
 }
 
