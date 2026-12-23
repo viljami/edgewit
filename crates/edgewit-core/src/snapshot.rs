@@ -59,7 +59,7 @@ pub struct Repositories {
     dir: PathBuf,
     allowed: RwLock<Vec<PathBuf>>,
     remote: RwLock<Option<Arc<dyn Remote>>>,
-    /// What encrypts every repository's files, if anything does (ADR 0161).
+    /// What encrypts every repository's files, if anything does (ADR 0167).
     vault: OnceLock<Arc<Vault>>,
     /// Those the node's configuration defines ([`system`]).
     system: OnceLock<BTreeMap<String, Repository>>,
