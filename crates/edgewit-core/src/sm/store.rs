@@ -210,7 +210,7 @@ impl Policies {
     ///
     /// When it cannot be read or parsed.
     pub fn load(&self) -> io::Result<()> {
-        let registry = match std::fs::read(self.dir.join(FILE)) {
+        let registry = match crate::atomic_file::read(&self.dir.join(FILE)) {
             Ok(bytes) => serde_json::from_slice(&bytes)?,
             Err(err) if err.kind() == io::ErrorKind::NotFound => Registry::default(),
             Err(err) => return Err(err),

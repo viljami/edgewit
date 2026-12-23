@@ -19,6 +19,7 @@ pub(crate) mod copies;
 pub mod data_streams;
 pub mod delete_by_query;
 pub mod documents;
+pub mod encryption;
 pub mod error;
 pub mod explain;
 pub mod field_caps;

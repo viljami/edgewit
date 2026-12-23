@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use tantivy::{
     Index, IndexReader, IndexSettings, IndexWriter, ReloadPolicy, TantivyDocument, Term,
     collector::{Count, DocSetCollector},
-    directory::{Directory, MmapDirectory},
+    directory::Directory,
     query::{BooleanQuery, Occur, Query, TermQuery},
     schema::{Field, IndexRecordOption, Value},
     store::{Compressor, ZstdCompressor},
@@ -120,8 +120,8 @@ impl Store {
 
     /// Whether the tantivy index in `dir` has the `_fields`, `_text` and `_norms` fields.
     fn has_fields(dir: &Path) -> io::Result<bool> {
-        let directory = MmapDirectory::open(dir).map_err(io::Error::other)?;
-        if !Index::exists(&directory).map_err(io::Error::other)? {
+        let directory = sealed::open(dir)?;
+        if !Index::exists(directory.as_ref()).map_err(io::Error::other)? {
             return Ok(true);
         }
         let index = Index::open(directory).map_err(io::Error::other)?;
@@ -133,8 +133,7 @@ impl Store {
 
     fn open_dir(dir: &Path, memory: usize) -> io::Result<(Self, u64)> {
         crate::atomic_file::create_dir_all(dir)?;
-        let directory = MmapDirectory::open(dir).map_err(io::Error::other)?;
-        Self::over(directory.into(), memory)
+        Self::over(sealed::open(dir)?, memory)
     }
 
     /// The store of the tantivy index in `directory`, created if missing; and as [`Store::open`].
@@ -460,6 +459,7 @@ pub mod memory;
 mod merge;
 mod order;
 mod schema;
+pub(crate) mod sealed;
 mod segments;
 #[cfg(test)]
 mod tests;

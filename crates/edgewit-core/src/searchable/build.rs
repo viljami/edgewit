@@ -1,12 +1,9 @@
 //! Making the segments of a snapshot's shard (ADR 0143): its documents are indexed on this node's disk, merged into one
 //! segment and uploaded beside the snapshot. The next restore finds them there.
 
-use std::{
-    fs,
-    io::{self, Read as _, Seek as _, SeekFrom},
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use std::{fs, io, path::Path, sync::Arc};
+
+use tantivy::directory::{Directory, FileHandle};
 
 use crate::{
     mapping::Mappings,
@@ -14,7 +11,7 @@ use crate::{
     settings::searchable::Searchable,
     shard::Shard,
     snapshot::{layout, store::Store},
-    store::CommitPoint,
+    store::{CommitPoint, sealed},
 };
 
 /// How many of a shard's chunks of documents are in memory at once.
@@ -24,24 +21,30 @@ const CHUNKS: usize = 16;
 /// tantivy adds to each file; a directory that is only read needs it.
 struct OnDisk<'a> {
     shard: &'a Shard,
-    dir: PathBuf,
+    files: Box<dyn Directory>,
+}
+
+impl OnDisk<'_> {
+    fn open(&self, name: &str) -> io::Result<Arc<dyn FileHandle>> {
+        let file = self.files.get_file_handle(Path::new(name));
+        file.map_err(io::Error::other)
+    }
 }
 
 impl Commit for OnDisk<'_> {
     fn point(&self) -> io::Result<CommitPoint> {
         let mut point = self.shard.commit_point()?;
         for (name, size) in &mut point.files {
-            *size = fs::metadata(self.dir.join(name))?.len();
+            *size = self.open(name)?.len() as u64;
         }
         Ok(point)
     }
 
     fn read(&self, name: &str, offset: u64, len: u64) -> io::Result<Vec<u8>> {
-        let mut file = fs::File::open(self.dir.join(name))?;
-        file.seek(SeekFrom::Start(offset))?;
-        let mut bytes = Vec::new();
-        file.take(len).read_to_end(&mut bytes)?;
-        Ok(bytes)
+        let file = self.open(name)?;
+        let at = |place: u64| usize::try_from(place).map_or(file.len(), |at| at.min(file.len()));
+        let bytes = file.read_bytes(at(offset)..at(offset + len))?;
+        Ok(bytes.to_vec())
     }
 }
 
@@ -80,7 +83,7 @@ pub fn build(
     shard.force_merge(1)?;
     segments.add_first(&OnDisk {
         shard: &shard,
-        dir: dir.join("tantivy"),
+        files: sealed::open(&dir.join("tantivy"))?,
     })?;
     drop(shard);
     fs::remove_dir_all(dir)

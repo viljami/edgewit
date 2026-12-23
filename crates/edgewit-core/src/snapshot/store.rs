@@ -181,7 +181,7 @@ impl Store for FsStore {
     }
 
     fn read(&self, key: &str) -> io::Result<Option<Vec<u8>>> {
-        match std::fs::read(self.path(key)?) {
+        match crate::atomic_file::read(&self.path(key)?) {
             Ok(bytes) => Ok(Some(bytes)),
             Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(err) => Err(err),
@@ -210,7 +210,9 @@ impl Store for FsStore {
 
     fn size(&self, key: &str) -> io::Result<Option<u64>> {
         match std::fs::metadata(self.path(key)?) {
-            Ok(metadata) if metadata.is_file() => Ok(Some(metadata.len())),
+            Ok(metadata) if metadata.is_file() => {
+                crate::atomic_file::content_len(&self.path(key)?).map(Some)
+            }
             Ok(_) => Ok(None),
             Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(err) => Err(err),

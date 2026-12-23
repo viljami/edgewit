@@ -39,6 +39,7 @@ fn main() -> ExitCode {
 fn open_catalog(config: &edgewit::config::Config) -> Result<Catalog, String> {
     let unusable = |err: std::io::Error| format!("cannot open data_dir: {err}");
     edgewit::node::claim(&config.data_dir).map_err(unusable)?;
+    edgewit::encryption::unlock(config)?;
     let catalog = Catalog::open(&config.data_dir).map_err(unusable)?;
     if let Some(dir) = &config.index_definitions_dir {
         apply_definitions(&catalog, dir).map_err(|err| err.to_string())?;
@@ -227,6 +228,7 @@ fn tls_and_warnings(
             config.transport.tls.key_file.as_deref(),
             "transport.tls.key_file",
         ),
+        (config.encryption.key_file.as_deref(), "encryption.key_file"),
     ];
     let exposed = secret_files.into_iter().filter_map(|(path, key)| {
         path.and_then(|path| edgewit::secret_file::exposure_warning(path, key))

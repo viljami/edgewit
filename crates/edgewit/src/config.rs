@@ -24,6 +24,7 @@ const KEYS: &[&str] = &[
     "data_dir",
     "index_definitions_dir",
     "writer_memory_mb",
+    "encryption.key_file",
     "limits.max_body_bytes",
     "limits.max_concurrent_streams",
     "limits.max_connections",
@@ -109,6 +110,8 @@ pub struct Config {
     pub writer_memory_mb: u64,
     #[serde(default)]
     pub limits: Limits,
+    #[serde(default)]
+    pub encryption: crate::encryption::Encryption,
     #[serde(default)]
     pub indexing_pressure: pressure::IndexingPressure,
     #[serde(default)]

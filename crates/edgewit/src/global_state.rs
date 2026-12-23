@@ -25,7 +25,7 @@ pub const FILES: &[&str] = &[
 /// A file cannot be read or written.
 pub fn save(data_dir: &Path, location: &dyn Store, snapshot: &str) -> io::Result<()> {
     for name in FILES {
-        match std::fs::read(data_dir.join(name)) {
+        match edgewit_core::atomic_file::read(&data_dir.join(name)) {
             Ok(bytes) => layout::write_global(location, snapshot, name, &bytes)?,
             Err(err) if err.kind() == io::ErrorKind::NotFound => {}
             Err(err) => return Err(err),
