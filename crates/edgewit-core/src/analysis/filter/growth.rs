@@ -51,7 +51,15 @@ impl Filter {
             }
             Self::Fingerprint { max, .. } => {
                 let longest = tokens.longest.max(max.saturating_mul(4));
-                (Size { longest, ..tokens }, false)
+                // One token, with separators between the words.
+                (
+                    Size {
+                        bytes: longest,
+                        longest,
+                        ..tokens
+                    },
+                    false,
+                )
             }
             Self::Overrides(stems) => {
                 let stem = stems.values().map(String::len).max().unwrap_or(0);
@@ -116,3 +124,6 @@ impl Filter {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
