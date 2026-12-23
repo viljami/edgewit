@@ -205,6 +205,10 @@ impl UnusableDataDir {
                 std::fs::create_dir(&path).expect("create directory");
                 std::fs::set_permissions(&path, Permissions::from_mode(0o555))
                     .expect("make directory read-only");
+                // Root may write to it all the same. Nobody makes files in /proc.
+                if std::fs::write(path.join("probe"), "").is_ok() {
+                    return PathBuf::from("/proc");
+                }
                 path
             }
         }
