@@ -44,7 +44,9 @@ pub fn layer<S: Clone + Send + Sync + 'static>(router: Router<S>) -> Router<S> {
 async fn take(mut request: Request, next: Next) -> Response {
     let path = request.uri().path();
     let kind = classify(request.method(), path);
-    if matches!(kind, Kind::Metadata | Kind::Manager) || reads_state(request.method(), path) {
+    if matches!(kind, Kind::Metadata | Kind::RemoteMetadata | Kind::Manager)
+        || reads_state(request.method(), path)
+    {
         match timeout_of(request.uri()) {
             Ok(Some(timeout)) => {
                 if common(request.uri())
