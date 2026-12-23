@@ -10,7 +10,10 @@ use tokio::{
     net::TcpStream,
 };
 
-use super::{Cluster, SETTLE};
+use super::{
+    Cluster, SETTLE,
+    failover::{DOCUMENTS, message_to_replica},
+};
 
 /// The status line of the answer to a `POST` of `path` on `port` that declares a body of `length` bytes and sends
 /// none of it.
@@ -62,7 +65,7 @@ async fn a_body_past_the_transport_limit_is_refused_before_it_is_read() {
 }
 
 /// The status and text the transport of node `at` answers a `POST` of `body` to `path` with.
-async fn post(
+pub async fn post(
     cluster: &Cluster,
     at: usize,
     path: &str,
@@ -157,4 +160,42 @@ async fn a_restricted_users_request_does_not_run_without_the_user(
     let (status, text) = post(&cluster, 0, &path, identity, &json!({})).await;
 
     assert_eq!(status, expected, "{text}");
+}
+
+/// A primary may know a newer cluster state than its replica: the replica takes the write only once it has caught up.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_replica_waits_for_the_cluster_state_its_primary_wrote_under() {
+    let cluster = Cluster::start().await;
+    let coordinator = cluster.logs(DOCUMENTS).await;
+    let (replica, mut write) = message_to_replica(&cluster, coordinator).await;
+    let version = async || {
+        let state = cluster.get(replica, "/_cluster/state/version").await;
+        state["version"].as_u64().expect("a version")
+    };
+    let newer = version().await + 5;
+    write["state_version"] = json!(newer);
+    let mut answer = std::pin::pin!(post(
+        &cluster,
+        replica,
+        "/_cluster_internal/replicate",
+        None,
+        &write
+    ));
+
+    let mut seconds = 1;
+    let (status, text) = loop {
+        let change = json!({"index": {"refresh_interval": format!("{seconds}s")}}).to_string();
+        tokio::select! {
+            biased;
+            answer = &mut answer => break answer,
+            _ = cluster.call(coordinator, Method::PUT, "/logs/_settings", Some(&change)) => seconds += 1,
+        }
+    };
+
+    assert_eq!(status, StatusCode::OK, "{text}");
+    let reached = version().await;
+    assert!(
+        reached >= newer,
+        "answered at version {reached}, before {newer}"
+    );
 }
