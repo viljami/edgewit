@@ -32,7 +32,9 @@ Status: accepted (M8). Spec §4 field types, §5 queries (M8).
     nearest `f32` where Lucene sums in `double` (`f32_of`);
   - Lucene's query rewrites, which change scores: repeated terms in a `match` become one clause with their count as
     boost, and a `bool` inlines a nested pure disjunction (including a `match` with several terms) into its own.
-    `search::boolean` sums `must` and `should` as Lucene does.
+    `search::boolean` sums `must` and `should` as Lucene does. A `bool` of one clause is that clause. Of 6,000 random
+    nested `bool` queries, 25 still have a score that differs in the last digit (issue 207); the hits and their order
+    agree.
   A random corpus of texts and queries scores the same in Edgewit and OpenSearch (180 queries, no differences).
 - **`match`.** Analyzed with the field's search analyzer (or `analyzer`), combined with `operator` and
   `minimum_should_match`, with `zero_terms_query` and `lenient`. On a field that is not `text`, `match` is a

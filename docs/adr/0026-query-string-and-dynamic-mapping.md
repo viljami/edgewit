@@ -79,6 +79,12 @@ documents into an index they never mapped, relying on OpenSearch's default `dyna
 - **`type` in `query_string`** takes the types `multi_match` has. `phrase` gives a run of words to each field as a phrase.
 - **`terms` and `range` on `text`** compare the indexed words. A range walks the field's sorted terms from its lower bound
   to its upper one, as `prefix` does.
+- **`>` and `<` are read as OpenSearch reads them:** not by the parser, but from the text looked for in a field. So
+  `n:(>5 AND <9)` works, `t:(>a b)` has the bound `a b`, `n:>5^2` has a boost, and `>5` with `fields` is a word.
+  Edgewit's parser still takes a quoted bound, a time and date math after `field:>`, because its earlier versions did
+  and OpenSearch has no better answer to them.
+- **The query's `analyzer` also gives the letters** of patterns, fuzzy terms and bounds, and `whitespace` and `keyword`
+  keep capitals. 792 queries over nine analyzers gave OpenSearch's hits, scores and highlights.
 - 309 of 361 queries of every shape gave OpenSearch 3.10.1's hits and scores. 51 of the others have a `type` that
   Edgewit refuses, and one has a `time_zone` in a `range`, which Edgewit does not take.
 
