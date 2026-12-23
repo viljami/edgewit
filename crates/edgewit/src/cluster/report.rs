@@ -8,7 +8,10 @@ use axum::{
     extract::State,
     response::{IntoResponse, Response},
 };
-use edgewit_cluster::{Member, state::ShardState};
+use edgewit_cluster::{
+    Member,
+    state::{Kind, ShardState},
+};
 use edgewit_core::{catalog::IndexMeta, engine::Engine, error::IndexError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -180,11 +183,9 @@ pub fn placed(node: &Node, cluster: Option<&Cluster>, metas: &[IndexMeta]) -> Ve
                 add(&node.id, true, true);
                 continue;
             };
-            let primary = [state.shard(&meta.uuid, shard)];
-            let primary = primary.into_iter().map(|copy| (copy, true));
-            let replicas = state.replicas(&meta.uuid, shard).into_iter();
-            for (copy, primary) in primary.chain(replicas.map(|copy| (copy, false))) {
-                match copy {
+            for copy in state.listed(&meta.uuid, shard) {
+                let primary = copy.kind == Kind::Primary;
+                match copy.state {
                     ShardState::Started(member) => add(&member.id, primary, true),
                     ShardState::Initializing(member) => add(&member.id, primary, false),
                     ShardState::Unassigned => {}

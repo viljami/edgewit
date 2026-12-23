@@ -77,3 +77,17 @@ fn indices_are_resolved_unless_both_are_off(
 ) {
     assert_eq!(rules(&audit).resolves_indices(), resolved);
 }
+
+#[rstest]
+#[case::on(json!({"compliance": {"external_config": true}}), true)]
+#[case::by_default(json!({}), false)]
+#[case::compliance_off(json!({"compliance": {"enabled": false, "external_config": true}}), false)]
+#[case::audit_logging_off(json!({"enabled": false, "compliance": {"external_config": true}}), false)]
+fn the_configuration_of_the_node_is_recorded_when_asked(
+    #[case] config: serde_json::Value,
+    #[case] recorded: bool,
+) {
+    let rules = Rules::new(serde_json::from_value(config).unwrap());
+
+    assert_eq!(rules.external_config(), recorded);
+}

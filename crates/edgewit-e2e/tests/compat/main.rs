@@ -149,6 +149,7 @@ mod scroll;
 mod search;
 mod search_body;
 mod search_queue;
+mod search_replicas;
 mod search_timeout;
 mod search_url;
 mod search_windows;

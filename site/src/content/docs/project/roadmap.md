@@ -14,9 +14,7 @@ on the [releases page](../releases/).
 
 ## Clustering
 
-These come beside the list above, one at a time:
-
-1. **Search replicas.** Nodes that only search, so heavy searches never slow writes down.
+This comes beside the list above:
 
 1. **Traffic control.** Adaptive replica selection, weighted routing and zone decommission.
 
@@ -24,8 +22,6 @@ These come beside the list above, one at a time:
 
 - **`nested` queries on large results:** one that matches 226,084 of a million documents takes 6 seconds today, because
   the objects are read from `_source`.
-
-- **Audit log:** the `COMPLIANCE_EXTERNAL_CONFIG` event.
 
 ## Later, if you need it
 

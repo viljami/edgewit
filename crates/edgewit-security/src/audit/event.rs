@@ -43,11 +43,12 @@ pub struct Event(Map<String, Value>);
 
 impl Event {
     /// An event of `category` recorded on `layer` for a request from `origin`, at `timestamp` (the plugin's
-    /// `yyyy-MM-dd'T'HH:mm:ss.SSSZZ` in UTC). Compliance events have no layer.
+    /// `yyyy-MM-dd'T'HH:mm:ss.SSSZZ` in UTC). Compliance events have no layer, and
+    /// that of the node's own configuration has no origin either: no request caused it.
     #[must_use]
     pub fn new(
         category: Category,
-        origin: Origin,
+        origin: Option<Origin>,
         layer: Option<Origin>,
         node: &Node,
         timestamp: String,
@@ -61,7 +62,9 @@ impl Event {
         event.set("audit_node_host_name", node.host_name.as_str());
         event.set("audit_node_name", node.name.as_str());
         event.set("audit_cluster_name", node.cluster_name.as_str());
-        event.set("audit_request_origin", origin.name());
+        if let Some(origin) = origin {
+            event.set("audit_request_origin", origin.name());
+        }
         if let Some(layer) = layer {
             event.set("audit_request_layer", layer.name());
         }

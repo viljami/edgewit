@@ -44,6 +44,7 @@ mod resize;
 mod resumed_primary;
 mod rollups;
 mod routing;
+mod search_replicas;
 mod search_timeout;
 mod searchable;
 mod secured;

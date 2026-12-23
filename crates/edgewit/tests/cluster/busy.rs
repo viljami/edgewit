@@ -40,7 +40,7 @@ async fn fill(cluster: &Cluster, index: &str, (shards, replicas): (u32, u32)) {
     let (_, bulk) = cluster
         .call(at, Method::POST, &bulk, Some(&slow::documents()))
         .await;
-    assert_eq!(bulk["errors"], false);
+    assert_eq!(bulk["errors"], false, "{bulk}");
 }
 
 async fn queue(cluster: &Cluster, at: usize) -> Value {

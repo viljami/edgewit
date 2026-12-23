@@ -7,7 +7,7 @@ use axum::Router;
 use edgewit_core::engine::Engine;
 use tokio::net::TcpListener;
 
-use super::{Cluster, discovery, jobs, replication, route, sync, transport};
+use super::{Cluster, discovery, jobs, replication, route, search_copies, sync, transport};
 use crate::{config::Config, node::Node};
 
 /// A started cluster node.
@@ -111,11 +111,7 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
             config.data_dir.clone(),
         ));
     }
-    engine.set_replicator(Arc::new(replication::Replicas {
-        cluster: Arc::clone(&cluster),
-    }));
-    tokio::spawn(replication::run(Arc::clone(&cluster), Arc::clone(&engine)));
-    tokio::spawn(sync::run(Arc::clone(&cluster), engine, node));
+    follow(&cluster, engine, node);
     tracing::info!(
         "node [{}] in cluster [{}]: transport on {transport_addr}, published as {}",
         cluster.local.name,
@@ -128,4 +124,14 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
         cluster,
         transport: transport_addr,
     })
+}
+
+/// Keeps this node's copies and metadata in step with the cluster, from now until the process ends.
+fn follow(cluster: &Arc<Cluster>, engine: Arc<Engine>, node: Arc<Node>) {
+    engine.set_replicator(Arc::new(replication::Replicas {
+        cluster: Arc::clone(cluster),
+    }));
+    tokio::spawn(replication::run(Arc::clone(cluster), Arc::clone(&engine)));
+    tokio::spawn(search_copies::run(Arc::clone(cluster), Arc::clone(&engine)));
+    tokio::spawn(sync::run(Arc::clone(cluster), engine, node));
 }

@@ -132,6 +132,7 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_refresh", []) => index("indices:admin/refresh", target),
         ("_flush", []) => index("indices:admin/flush", target),
         ("_close", []) => index("indices:admin/close", target),
+        ("_scale", []) => index("indices:admin/scale/search_only", target),
         ("_block", [_]) => index("indices:admin/block/add", target),
         ("_clone" | "_split" | "_shrink", [new]) => Access::Check(Required {
             indices: [target, new].map(|name| (RESIZE, name.to_owned())).to_vec(),

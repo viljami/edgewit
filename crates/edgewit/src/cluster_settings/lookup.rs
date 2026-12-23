@@ -26,6 +26,13 @@ impl Store {
         values.get(name).map(text)
     }
 
+    /// Whether the boolean setting `name`, or its default, is `true`.
+    #[must_use]
+    pub fn is_on(&self, name: &str) -> bool {
+        self.get(name)
+            .map_or_else(|| default_of(name) == "true", |text| text == "true")
+    }
+
     /// The blocks and guards in effect (ADR 0133).
     #[must_use]
     pub fn guards(&self) -> Guards {

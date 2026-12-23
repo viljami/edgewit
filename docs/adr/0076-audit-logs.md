@@ -20,8 +20,8 @@ The rest of the security plugin, in milestones, each usable alone:
 2. **Compliance audit**, in three parts. First, reads and writes of watched indices and fields (`COMPLIANCE_DOC_*`,
    below, in 3.44.0). Second, changes to the security configuration (`COMPLIANCE_INTERNAL_CONFIG_WRITE`) and to
    cluster and index settings (`CLUSTER_SETTINGS_CHANGED`, `INDEX_SETTINGS_CHANGED`), below. Third, the `webhook` and
-   `external_opensearch` sinks (below, in 3.45.0); `COMPLIANCE_EXTERNAL_CONFIG` and `resolve_bulk_requests` are left
-   for later.
+   `external_opensearch` sinks (below, in 3.45.0), and `COMPLIANCE_EXTERNAL_CONFIG` (below, in vNEXT); `resolve_bulk_requests` is left for
+   later.
 3. **Field masking**: `masked_fields`, hashed or replaced by regular expression (3.45.0, ADR 0040).
 4. **API keys**: `_plugins/_security/api/apitokens` and `Authorization: ApiKey` (OpenSearch 3.7; 3.45.0, ADR 0089).
 5. **Document- and field-level security in a cluster**: the coordinating node sends the user and its mapped roles with
@@ -145,6 +145,24 @@ Recorded as the plugin's `ComplianceConfig`, indexing listener and read callback
   `new_value`, `scope` (`persistent`, `transient` or `index`) and `operation` (`set` or `removed`). The values of a
   setting whose name holds `password`, `secret` or `token` show as `***REDACTED***`.
 
+## The configuration a node started with (milestone 2, third part)
+
+With `compliance.external_config` on (off in the shipped `audit.yml`), a node records `COMPLIANCE_EXTERNAL_CONFIG` once
+per process: at its start, or when a change of the audit configuration first turns the event on. OpenSearch 3.10.1 does
+the same: it recorded the event after the change and after a restart, and none when the setting went off and on again.
+
+- The event has the node's fields and `audit_request_body` only: no origin, layer or user, since no request caused it.
+- The body is `{"external_configuration": {…}}` with `opensearch_yml` (the settings from the file and the environment,
+  nested, every value as text), `os_environment`, `java_properties` (empty) and `sha256_checksum`, over what the event
+  shows. Equal checksums mean equal settings and environments, except for hidden values.
+- **Secrets are hidden**, as `***REDACTED***`: a value whose name holds `pass`, `secret`, `token`, `key`, `salt`,
+  `credential`, `webhook` or `authorization`; a value with `password=`, `secret=` or `token=` in it; a URL with a login; a
+  PEM private key. The list hides too much (`encryption.key_file` is only a path) rather than too little. The text is
+  built from the redacted values when the configuration is loaded, so no other part of the server holds an unredacted
+  copy for it.
+- The event comes before a new cluster takes writes. `internal_opensearch` therefore tries again each second, up to 60
+  times, while the cluster answers 503, and only then writes the event to the server log. Later events wait in the queue.
+
 ## Documented divergences
 
 - `audit_rest_request_params` holds the query parameters only; OpenSearch adds the path's named parameters (`index`).
@@ -161,7 +179,9 @@ Recorded as the plugin's `ComplianceConfig`, indexing listener and read callback
 - When an array has several longest common subsequences with its new value, a diff may list other operations than
   zjsonpatch for the same change.
 - `COMPLIANCE_INTERNAL_CONFIG_READ` is never recorded: Edgewit has no security index for a user to read, and the
-  plugin records only those reads. `COMPLIANCE_EXTERNAL_CONFIG` is not recorded yet (milestone 2, third part).
+  plugin records only those reads.
+- `COMPLIANCE_EXTERNAL_CONFIG` hides what may be a secret, and its `java_properties` are empty. The plugin shows every
+  setting and variable, the initial admin password among them.
 - A webhook or external cluster setting that cannot work (a webhook type without a URL, a user without a password, a
   client certificate missing, an unknown format) stops startup; the plugin logs it and drops or falls back.
 - `TEXT` and `SLACK` show a field that is not a string as JSON, where the plugin prints the Java object

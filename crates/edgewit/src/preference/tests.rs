@@ -11,14 +11,17 @@ fn copies() -> Vec<Candidate<'static>> {
         Candidate {
             node: "n1",
             primary: true,
+            search: false,
         },
         Candidate {
             node: "n2",
             primary: false,
+            search: false,
         },
         Candidate {
             node: "n3",
             primary: false,
+            search: false,
         },
     ]
 }
@@ -32,6 +35,7 @@ fn nodes(list: &[&str]) -> Vec<String> {
 #[case::primary_first("_primary_first", None, Pick::PrimaryFirst)]
 #[case::replica("_replica", None, Pick::Replica)]
 #[case::replica_first("_replica_first", None, Pick::ReplicaFirst)]
+#[case::search("_search_replica", None, Pick::Search)]
 #[case::local("_local", None, Pick::Local)]
 #[case::only_local("_only_local", None, Pick::OnlyNodes(Vec::new()))]
 #[case::only_nodes("_only_nodes:n1,n2", None, Pick::OnlyNodes(nodes(&["n1", "n2"])))]
@@ -122,4 +126,20 @@ fn a_custom_string_reads_the_same_copy_every_time() {
     for turn in 1..10 {
         assert_eq!(picked(&pick, &copies(), turn), first);
     }
+}
+
+#[test]
+fn a_copy_that_only_searches_is_asked_for_by_name() {
+    let mut copies = copies();
+    assert_eq!(Pick::Search.pick(&copies, "n1", 0, 0), None);
+    copies[2].search = true;
+    let picked = |pick: Pick, turn| pick.pick(&copies, "n1", 0, turn).map(|copy| copy.node);
+    for turn in 0..3 {
+        assert_eq!(picked(Pick::Search, turn), Some("n3"));
+    }
+    // As OpenSearch takes it for a replica.
+    assert_eq!(
+        [0, 1].map(|turn| picked(Pick::Replica, turn)),
+        [Some("n2"), Some("n3")]
+    );
 }

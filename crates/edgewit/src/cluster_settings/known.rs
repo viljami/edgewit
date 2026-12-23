@@ -37,6 +37,9 @@ pub(super) const MAX_CLAUSES: &str = "indices.query.bool.max_clause_count";
 /// The most memory the running searches may keep together.
 pub(super) const REQUEST_LIMIT: &str = "indices.breaker.request.limit";
 
+/// Whether a search without a preference reads only the copies that only search, of an index that has them (ADR 0144).
+pub const STRICT_SEARCH: &str = "cluster.routing.search_replica.strict";
+
 /// The settings Edgewit accepts, with OpenSearch 3.10.1's defaults.
 pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (auto_create::SETTING, Kind::AutoCreate, "true"),
@@ -45,6 +48,7 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (guards::ALLOW_DELETE, Kind::Bool, "false"),
     ("cluster.info.update.interval", Kind::Time, "30s"),
     (MAX_SHARDS, Kind::Int(1), "1000"),
+    (STRICT_SEARCH, Kind::Bool, "true"),
     (
         "cluster.routing.allocation.disk.threshold_enabled",
         Kind::Bool,

@@ -58,6 +58,9 @@ pub struct File {
     term: u64,
 }
 
+/// A commit in the repository: the primary term that made it and the next `_seq_no` it records.
+pub type Seen = (u64, u64);
+
 /// A commit in the repository.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Manifest {
@@ -74,7 +77,7 @@ pub struct Manifest {
 
 impl Manifest {
     /// The commit as a copy takes it.
-    fn point(&self) -> CommitPoint {
+    pub(crate) fn point(&self) -> CommitPoint {
         let files = self.files.iter();
         CommitPoint {
             seq_no: self.seq_no,

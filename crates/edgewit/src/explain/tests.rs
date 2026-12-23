@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use edgewit_cluster::{
     ClusterState,
-    state::{Copies, IndexShards},
+    state::{Copies, IndexShards, Kind},
 };
 use rstest::rstest;
 
@@ -57,7 +57,11 @@ fn target(primary: bool, node: Option<&str>) -> Target {
     Target {
         uuid: "u1".to_owned(),
         shard: 0,
-        primary,
+        kind: if primary {
+            Kind::Primary
+        } else {
+            Kind::Replica
+        },
         node: node.map(str::to_owned),
     }
 }

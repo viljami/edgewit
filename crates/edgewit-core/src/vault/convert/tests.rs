@@ -1,4 +1,4 @@
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 
 use super::*;
 use crate::vault::{
@@ -53,6 +53,49 @@ fn every_file_but_the_plain_ones_is_sealed_once() {
     assert!(find_sealed(dir.path(), &except).unwrap().is_some());
     assert_eq!(foreign(dir.path(), &except).unwrap(), ["a.pem", "certs"]);
     assert_eq!(seal_all(dir.path(), &except, &vault).unwrap(), 0);
+}
+
+/// `indices` is often a link to a larger disk. What the start leaves plain there, nobody seals later, and what it leaves
+/// sealed when encryption is turned off, nobody can read any more.
+#[test]
+fn files_behind_a_link_are_sealed_and_opened() {
+    let (dir, disk, vault) = (
+        tempfile::tempdir().unwrap(),
+        tempfile::tempdir().unwrap(),
+        vault(),
+    );
+    let root = dir.path().canonicalize().unwrap();
+    fs::create_dir_all(disk.path().join("indices/a")).unwrap();
+    fs::create_dir(disk.path().join("repo")).unwrap();
+    let files = ["indices/a/x.store", "users.json"].map(|name| disk.path().join(name));
+    let plain = ["repo/x", "a.pem"].map(|name| disk.path().join(name));
+    for path in files.iter().chain(&plain) {
+        fs::write(path, "secret").unwrap();
+    }
+    let link = |to: &str, from: &str| symlink(disk.path().join(to), root.join(from)).unwrap();
+    link("indices", "indices");
+    link("users.json", "users.json");
+    link("a.pem", "a.pem");
+    link("gone", "gone.json");
+    // The same files again, and what is to stay plain.
+    link("indices", "searchable");
+    link("indices", "indices/a/again");
+    link("repo", "indices/repo");
+    let except = [disk.path().join("repo").canonicalize().unwrap()];
+    let read = |path: &PathBuf| fs::read(path).unwrap();
+
+    assert_eq!(seal_all(&root, &except, &vault).unwrap(), 2);
+
+    for path in &files {
+        assert_eq!(content(Some(&vault), read(path)).unwrap(), b"secret");
+        assert_ne!(read(path), b"secret");
+    }
+    assert!(plain.iter().all(|path| read(path) == b"secret"));
+    assert!(root.join("users.json").is_symlink());
+    assert!(find_sealed(&root, &except).unwrap().is_some());
+
+    assert_eq!(open_all(&root, &except, &vault).unwrap(), 2);
+    assert!(files.iter().all(|path| read(path) == b"secret"));
 }
 
 #[test]

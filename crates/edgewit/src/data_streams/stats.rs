@@ -85,8 +85,7 @@ fn stats(
         let mut bytes = 0;
         for meta in &stream.indices {
             bytes += engine.stats_of(&meta.name)?.2;
-            total += u64::from(meta.settings.number_of_shards)
-                * (1 + u64::from(meta.settings.number_of_replicas));
+            total += u64::from(meta.settings.number_of_shards) * meta.settings.copies();
         }
         successful += Health::of_some(engine, cluster, &stream.indices).active;
         backing += stream.indices.len();

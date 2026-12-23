@@ -1,7 +1,6 @@
 //! Which node searches each shard: the copy a search reads it from, and the next copy when that one is not there
 //! (ADR 0137).
 
-use edgewit_core::settings::Level;
 use std::{
     collections::{BTreeMap, BTreeSet},
     future::Future,
@@ -10,12 +9,13 @@ use std::{
 
 use axum::response::Response;
 use edgewit_cluster::{ClusterState, Member};
-use edgewit_core::{catalog::IndexMeta, engine::Engine, error::IndexError};
+use edgewit_core::{catalog::IndexMeta, engine::Engine, error::IndexError, settings::Level};
 use tokio::time::Instant;
 
 use super::failed::{Elsewhere, FailedShard, Refusal, elsewhere};
 use crate::{
     cluster::Cluster,
+    cluster_settings::STRICT_SEARCH,
     preference::{Candidate, Only, Pick, Preference},
 };
 
@@ -68,6 +68,8 @@ pub(crate) struct Plan {
 struct Choice {
     pick: Pick,
     turn: usize,
+    /// `cluster.routing.search_replica.strict`.
+    strict: bool,
     /// The copies that were not there: node id, index uuid and shard number.
     missing: BTreeSet<(String, String, u32)>,
     /// The last refusal of each shard, by index uuid and number.
@@ -88,6 +90,7 @@ impl Choice {
         let primary = copies.primary.iter().map(|node| Candidate {
             node,
             primary: true,
+            search: false,
         });
         let replicas = copies
             .replicas
@@ -96,9 +99,22 @@ impl Choice {
             .map(|node| Candidate {
                 node,
                 primary: false,
+                search: false,
             });
+        let search = copies.search.started.iter().map(|node| Candidate {
+            node,
+            primary: false,
+            search: true,
+        });
+        let index = state.metadata.indices.get(uuid);
+        // A search that asks for no copy leaves the others to the writes.
+        let apart = self.strict
+            && self.pick == Pick::Any
+            && index.is_some_and(|index| index.search.copies > 0);
         let candidates: Vec<Candidate<'_>> = primary
             .chain(replicas)
+            .chain(search)
+            .filter(|copy| copy.search || !apart)
             .filter(|copy| state.live.contains(copy.node))
             .filter(|copy| {
                 let copy = (copy.node.to_owned(), uuid.to_owned(), number);
@@ -110,8 +126,8 @@ impl Choice {
     }
 }
 
-/// Which copy of each shard of `index` this node searches: among the live primary and in-sync replicas, as `pick`
-/// says (ADR 0024).
+/// Which copy of each shard of `index` this node searches: among the live primary, in-sync replicas and search copies,
+/// as `pick` says (ADR 0024).
 pub(crate) fn plan(
     cluster: &Cluster,
     engine: &Engine,
@@ -134,6 +150,7 @@ pub(crate) fn plan(
         choice: Choice {
             pick: pick.clone(),
             turn: Preference::turn(),
+            strict: cluster.settings.is_on(STRICT_SEARCH),
             missing: BTreeSet::new(),
             refusals: BTreeMap::new(),
             until: None,

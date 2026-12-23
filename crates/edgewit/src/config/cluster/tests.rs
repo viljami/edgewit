@@ -91,6 +91,10 @@ fn a_config_file_sets_them_under_their_own_tables() {
 #[case::unknown_discovery_type(&[("discovery.type", "multicast")], &["discovery.type", "[multicast]"])]
 #[case::bad_seed_host(&[("discovery.seed_hosts", "http://a")], &["discovery.seed_hosts", "[http://a]"])]
 #[case::no_data_role(&[("node.roles", "cluster_manager")], &["node.roles", "[data]"])]
+#[case::search_and_data(
+    &[("node.roles", "search,data"), ("discovery.seed_hosts", "a")],
+    &["node.roles", "search role cannot be combined with any other role on a node"]
+)]
 #[case::unknown_role(&[("node.roles", "data,cluster_manager,cook")], &["node.roles", "[cook]"])]
 #[case::colon_in_name(&[("cluster.name", "a:b")], &["cluster.name", "':'"])]
 #[case::transport_tls_without_ca(

@@ -5,7 +5,7 @@
 use serde_json::{Value, json};
 
 /// What the plugin writes instead of a secret setting's value.
-const REDACTED: &str = "***REDACTED***";
+pub(super) const REDACTED: &str = "***REDACTED***";
 
 /// The changes a request makes in `scope` (`persistent`, `transient` or `index`): each `(setting, new value)`, `None`
 /// for a removal, with its value now from `current`.

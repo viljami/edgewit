@@ -148,6 +148,9 @@ pub struct Config {
     pub forward: forward::Forward,
     #[serde(default)]
     pub reindex: reindex::Reindex,
+    /// What the audit event of this configuration shows, secrets hidden (ADR 0076).
+    #[serde(skip)]
+    pub audited: serde_json::Value,
 }
 
 /// `path.*`.
@@ -300,13 +303,7 @@ pub fn load(
         return Err(ConfigError(removed_auth("auth")));
     }
     let sources = env::apply(&env, &mut table)?;
-    // `toml::de::Error` keeps the key path private (only in its `Display`); `serde_path_to_error` exposes it so the
-    // error can name the env var and value. Already in the tree through axum, so it adds no crate.
-    let mut config: Config = serde_path_to_error::deserialize(Value::Table(table.clone()))
-        .map_err(|err| {
-            let key = err.path().to_string();
-            invalid(&table, &sources, &key, err.inner())
-        })?;
+    let mut config = parse(&table, &sources, &env)?;
     if config.data_dir.as_os_str().is_empty() {
         return Err(invalid(&table, &sources, "data_dir", "must not be empty"));
     }
@@ -392,6 +389,26 @@ pub fn load(
     }
     remote_store::read(&config.node.attr)
         .map_err(|err| ConfigError(format!("invalid config: {err}")))?;
+    Ok(config)
+}
+
+/// The configuration in `table`, read from the file and `env`, not validated yet; `sources` names the variable of a key.
+fn parse(
+    table: &Table,
+    sources: &HashMap<String, String>,
+    env: &[(String, String)],
+) -> Result<Config, ConfigError> {
+    // `toml::de::Error` keeps the key path private (only in its `Display`); `serde_path_to_error` exposes it so the
+    // error can name the env var and value. Already in the tree through axum, so it adds no crate.
+    let mut config: Config = serde_path_to_error::deserialize(Value::Table(table.clone()))
+        .map_err(|err| {
+            let key = err.path().to_string();
+            invalid(table, sources, &key, err.inner())
+        })?;
+    config.audited = edgewit_security::audit::external::body(
+        &serde_json::to_value(table).unwrap_or_default(),
+        env,
+    );
     Ok(config)
 }
 

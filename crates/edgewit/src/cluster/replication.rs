@@ -294,7 +294,7 @@ pub async fn replicate(
 }
 
 /// The transport endpoint of a primary's refresh: refreshes this node's replica, or copies the primary's new
-/// segments to a replica that follows them (ADR 0100).
+/// segments to a replica that follows them (ADR 0100), or the repository's to a copy that only searches (ADR 0144).
 pub async fn refresh(
     State(context): State<Arc<Context>>,
     Json(message): Json<ShardOf>,
@@ -302,7 +302,9 @@ pub async fn refresh(
     let (cluster, engine) = (Arc::clone(&context.cluster), Arc::clone(&context.engine));
     let refreshed = tokio::task::spawn_blocking(move || {
         let (uuid, shard) = (message.uuid.as_str(), message.shard);
-        if engine.follows(uuid, shard) {
+        if super::search_copies::holds(&cluster, uuid, shard) {
+            super::search_copies::follow(&cluster, &engine, uuid, shard)
+        } else if engine.follows(uuid, shard) {
             super::segments::follow(&cluster, &engine, uuid, shard)
         } else {
             engine.refresh_copy(uuid, shard).map_err(|err| err.reason)
