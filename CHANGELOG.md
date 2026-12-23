@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.1.0](https://github.com/viljami/edgewit/compare/v7.0.0...v7.1.0) - 2026-12-23
+
+### Added
+
+- scroll and point in time follow routing and preference
+- analyzers for Brazilian, CJK, Galician and Greek
+
 ## [7.0.0](https://github.com/viljami/edgewit/compare/v6.2.0...v7.0.0) - 2026-12-22
 
 ### Fixed
