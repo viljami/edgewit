@@ -154,6 +154,11 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
 #[case::delete_pit("DELETE", "/_search/point_in_time", cluster(&["indices:data/read/point_in_time/delete"]))]
 #[case::close("POST", "/logs/_close", index("indices:admin/close", "logs", false))]
 #[case::open("POST", "/logs/_open", index("indices:admin/open", "logs", false))]
+#[case::block(
+    "PUT",
+    "/logs/_block/write",
+    index("indices:admin/block/add", "logs", false)
+)]
 #[case::component_template("PUT", "/_component_template/c", cluster(&["cluster:admin/component_template/put"]))]
 #[case::flush("POST", "/logs/_flush", index("indices:admin/flush", "logs", false))]
 #[case::forcemerge("POST", "/_forcemerge", index("indices:admin/forcemerge", "*", false))]

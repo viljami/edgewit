@@ -69,6 +69,7 @@ mod health_of;
 mod hidden;
 mod highlight_keyword;
 mod highlight_phrase;
+mod index_blocks;
 mod index_names;
 mod index_settings_common;
 mod indexing_pressure;
