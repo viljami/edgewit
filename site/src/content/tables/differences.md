@@ -36,7 +36,7 @@
 
 | `script_fields` | Painless | only an empty `script_fields` is accepted |
 
-| Encryption on disk | none; the file system or a cloud service encrypts | `encryption.key_file` encrypts everything in the data directory (7.14.0, see [Encryption on disk](../../guides/encryption/)). `encryption.repository_key_file` encrypts snapshot repositories of every type (vNEXT); `crypto_settings` of a repository is not read |
+| Encryption on disk | none; the file system or a cloud service encrypts | `encryption.key_file` encrypts everything in the data directory (7.14.0, see [Encryption on disk](../../guides/encryption/)). `encryption.repository_key_file` encrypts snapshot repositories of every type (8.2.0); `crypto_settings` of a repository is not read |
 
 | Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection) |
 
@@ -141,4 +141,4 @@
 
 | Searchable snapshots | search the snapshot's own Lucene files; without a warm node the shards stay unassigned; the snapshots may be 5 times the size of the cache | the first restore of a snapshot makes its segments, kept beside it in the repository; without a warm node the restore is a 400; no limit relative to the cache |
 
-| Failed logins in a cluster | each node counts and blocks a client address on its own | every node counts the failures of all nodes, so a blocked client is blocked everywhere (vNEXT, see [Failed logins](../../guides/authentication/#failed-logins)) |
+| Failed logins in a cluster | each node counts and blocks a client address on its own | every node counts the failures of all nodes, so a blocked client is blocked everywhere (8.2.0, see [Failed logins](../../guides/authentication/#failed-logins)) |
