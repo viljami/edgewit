@@ -1,0 +1,271 @@
+{
+ "resourceMetrics": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "key": "service.name",
+      "value": {
+       "stringValue": "greenhouse"
+      }
+     },
+     {
+      "key": "cores",
+      "value": {
+       "intValue": "4"
+      }
+     }
+    ],
+    "droppedAttributesCount": 1
+   },
+   "scopeMetrics": [
+    {
+     "scope": {
+      "name": "sensors",
+      "version": "1.2",
+      "attributes": [
+       {
+        "key": "wired",
+        "value": {
+         "boolValue": true
+        }
+       }
+      ],
+      "droppedAttributesCount": 2
+     },
+     "metrics": [
+      {
+       "name": "temperature",
+       "description": "Air temperature",
+       "unit": "Cel",
+       "gauge": {
+        "dataPoints": [
+         {
+          "timeUnixNano": "1766500000123456789",
+          "asDouble": 21.5,
+          "attributes": [
+           {
+            "key": "room",
+            "value": {
+             "stringValue": "north"
+            }
+           },
+           {
+            "key": "height",
+            "value": {
+             "doubleValue": 1.5
+            }
+           },
+           {
+            "key": "tags",
+            "value": {
+             "arrayValue": {
+              "values": [
+               {
+                "stringValue": "a"
+               },
+               {
+                "stringValue": "b"
+               }
+              ]
+             }
+            }
+           },
+           {
+            "key": "at",
+            "value": {
+             "kvlistValue": {
+              "values": [
+               {
+                "key": "row",
+                "value": {
+                 "intValue": "-3"
+                }
+               }
+              ]
+             }
+            }
+           },
+           {
+            "key": "raw",
+            "value": {
+             "bytesValue": "AP8="
+            }
+           }
+          ]
+         },
+         {
+          "timeUnixNano": "1766500000123456789",
+          "asInt": "-7",
+          "flags": 4
+         }
+        ]
+       },
+       "metadata": [
+        {
+         "key": "origin",
+         "value": {
+          "stringValue": "dht22"
+         }
+        }
+       ]
+      },
+      {
+       "name": "openings",
+       "unit": "1",
+       "sum": {
+        "dataPoints": [
+         {
+          "startTimeUnixNano": "1766499940000000000",
+          "timeUnixNano": "1766500000123456789",
+          "exemplars": [
+           {
+            "timeUnixNano": "1766500000123456789",
+            "spanId": "00f067aa0ba902b7",
+            "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+            "asInt": "1",
+            "filteredAttributes": [
+             {
+              "key": "door",
+              "value": {
+               "stringValue": "east"
+              }
+             }
+            ]
+           }
+          ],
+          "asInt": "42"
+         }
+        ],
+        "aggregationTemporality": 2,
+        "isMonotonic": true
+       }
+      },
+      {
+       "name": "latency",
+       "unit": "ms",
+       "histogram": {
+        "dataPoints": [
+         {
+          "startTimeUnixNano": "1766499940000000000",
+          "timeUnixNano": "1766500000123456789",
+          "count": "6",
+          "sum": 170.5,
+          "bucketCounts": [
+           "1",
+           "0",
+           "3",
+           "2"
+          ],
+          "explicitBounds": [
+           5.0,
+           10.0,
+           50.0
+          ],
+          "exemplars": [
+           {
+            "timeUnixNano": "1766500000123456789",
+            "asDouble": 100.5
+           }
+          ],
+          "attributes": [
+           {
+            "key": "path",
+            "value": {
+             "stringValue": "/"
+            }
+           }
+          ],
+          "flags": 6,
+          "min": 2.0,
+          "max": 120.0
+         }
+        ],
+        "aggregationTemporality": 1
+       }
+      },
+      {
+       "name": "pressure",
+       "exponentialHistogram": {
+        "dataPoints": [
+         {
+          "attributes": [
+           {
+            "key": "pump",
+            "value": {
+             "intValue": "2"
+            }
+           }
+          ],
+          "timeUnixNano": "1766500000123456789",
+          "count": "9",
+          "sum": 12.0,
+          "scale": -1,
+          "zeroCount": "1",
+          "positive": {
+           "offset": -2,
+           "bucketCounts": [
+            "4",
+            "0",
+            "300"
+           ]
+          },
+          "negative": {
+           "offset": 1,
+           "bucketCounts": [
+            "1"
+           ]
+          },
+          "flags": 2,
+          "exemplars": [
+           {
+            "asDouble": 3.5
+           }
+          ],
+          "min": -5.0,
+          "max": 3.5,
+          "zeroThreshold": 0.03125
+         }
+        ],
+        "aggregationTemporality": 2
+       }
+      },
+      {
+       "name": "wait",
+       "summary": {
+        "dataPoints": [
+         {
+          "timeUnixNano": "1766500000123456789",
+          "count": "3",
+          "sum": 6.0,
+          "quantileValues": [
+           {
+            "quantile": 0.5,
+            "value": 2.0
+           },
+           {
+            "quantile": 0.99,
+            "value": "NaN"
+           }
+          ],
+          "attributes": [
+           {
+            "key": "gate",
+            "value": {
+             "stringValue": "b"
+            }
+           }
+          ],
+          "flags": 8
+         }
+        ]
+       }
+      }
+     ],
+     "schemaUrl": "https://example.org/scope"
+    }
+   ],
+   "schemaUrl": "https://example.org/resource"
+  }
+ ]
+}
