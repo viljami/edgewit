@@ -4,6 +4,31 @@ use super::Decimal;
 
 /// What Java 21's `new DecimalFormat(pattern).format(value)` gives.
 #[rstest]
+#[case::plain("0.0", "12.5", Some(12.5))]
+#[case::groups("#,##0.0", "1,000.5", Some(1000.5))]
+#[case::a_comma_without_groups("0", "1,000", Some(1.0))]
+#[case::only_the_start("0", "100x", Some(100.0))]
+#[case::exponent("0", "1E2", Some(100.0))]
+#[case::negative_exponent("0", "15E-1x", Some(1.5))]
+#[case::no_exponent("0", "1Ex", Some(1.0))]
+#[case::negative("0", "-50", Some(-50.0))]
+#[case::percent("0%", "50%", Some(0.5))]
+#[case::no_percent_sign("0%", "50", None)]
+#[case::text_before("'a'0", "a5", Some(5.0))]
+#[case::negative_after_text("'a'0", "-a5", Some(-5.0))]
+#[case::negative_form("0;(0)", "(5)", Some(-5.0))]
+#[case::word("0", "many", None)]
+#[case::point("0", ".", None)]
+#[case::two_points("0", "1.5.2", Some(1.5))]
+fn reads_what_a_pattern_starts_with(
+    #[case] pattern: &str,
+    #[case] text: &str,
+    #[case] expected: Option<f64>,
+) {
+    assert_eq!(Decimal::parse(pattern).unwrap().read(text), expected);
+}
+
+#[rstest]
 #[case::two_places("0.00", 25.0, "25.00")]
 #[case::half_to_even_down("0", 2.5, "2")]
 #[case::half_to_even_up("0", 3.5, "4")]
@@ -27,6 +52,10 @@ use super::Decimal;
 #[case::negative_pattern("0;(0)", -3.0, "(3)")]
 #[case::negative_pattern_of_a_positive("0;(0)", 3.0, "3")]
 #[case::exponent("0.##E0", 260.0, "2.6E2")]
+#[case::a_tie_of_a_whole_number_goes_up("0E0", 25.0, "3E1")]
+#[case::a_tie_of_a_fraction_goes_to_even("0E0", 2.5, "2E0")]
+#[case::a_tie_past_a_long_goes_to_even("0E0", 2.5e21, "2E21")]
+#[case::a_whole_number_below_a_tie("0E0", 24.0, "2E1")]
 #[case::small_exponent("0.0E00", 0.001_25, "1.3E-03")]
 #[case::zero_exponent("0.0E0", 0.0, "0.0E0")]
 #[case::two_digits_before_the_point("00.0E0", 12345.0, "12.3E3")]
@@ -52,10 +81,80 @@ fn a_malformed_pattern_is_refused(#[case] pattern: &str, #[case] reason: &str) {
     assert_eq!(Decimal::parse(pattern).unwrap_err().reason, reason);
 }
 
-#[test]
-fn patterns_without_a_like_are_refused_as_unsupported() {
-    for pattern in ["##0.0E0", ""] {
-        let err = Decimal::parse(pattern).unwrap_err();
-        assert!(err.reason.contains("not supported by Edgewit"), "{pattern}");
-    }
+/// Exponents and the empty pattern over several magnitudes, one line per pattern, as Java 21 writes them.
+#[rstest]
+#[case::empty(
+    "",
+    "0 -0 1 1.5 12 123 1,234.5678 12,345 94,047 257.66301369863015 .5 .00012345 .0000000001 1,000,000,000,000,000,000,000 999.96 99,999.99 -1,234.5"
+)]
+#[case::multiples_of_three(
+    "##0.0E0",
+    "0.0E0 -0.0E0 1.0E0 1.5E0 12E0 123E0 1.235E3 12.35E3 94.05E3 257.7E0 500E-3 123.4E-6 100E-12 1.0E21 1.0E3 100E3 -1.234E3"
+)]
+#[case::optional_places(
+    "##0.###E0",
+    "0E0 -0E0 1E0 1.5E0 12E0 123E0 1.23457E3 12.345E3 94.047E3 257.663E0 500E-3 123.45E-6 100E-12 1E21 999.96E0 100E3 -1.2345E3"
+)]
+#[case::multiples_of_two(
+    "#0.0E00",
+    "0.0E00 -0.0E00 1.0E00 1.5E00 12E00 1.23E02 12.3E02 1.23E04 9.4E04 2.58E02 50E-02 1.23E-04 1.0E-10 10E20 10E02 10E04 -12.3E02"
+)]
+#[case::no_digit_before_the_point(
+    "#E0",
+    "E0 -E0 .1E1 .2E1 .1E2 .1E3 .1E4 .1E5 .9E5 .3E3 .5E0 .1E-3 .1E-9 .1E22 .1E4 .1E6 -.1E4"
+)]
+#[case::two_optional_digits(
+    "##E0",
+    "0E0 -0E0 1E0 1.5E0 12E0 1.2E2 12E2 1.2E4 9.4E4 2.6E2 50E-2 1.2E-4 1E-10 10E20 10E2 10E4 -12E2"
+)]
+#[case::hash_and_point(
+    "#.##E0",
+    "0E0 -0E0 1E0 1.5E0 1.2E1 1.23E2 1.23E3 1.23E4 9.4E4 2.58E2 5E-1 1.23E-4 1E-10 1E21 1E3 1E5 -1.23E3"
+)]
+#[case::three_digits(
+    "000E0",
+    "000E0 -000E0 100E-2 150E-2 120E-1 123E0 123E1 123E2 940E2 258E0 500E-3 123E-6 100E-12 100E19 100E1 100E3 -123E1"
+)]
+#[case::multiples_of_four(
+    "###0.#E0",
+    "0E0 -0E0 1E0 1.5E0 12E0 123E0 1234.6E0 1.2345E4 9.4047E4 257.66E0 5000E-4 1.2345E-4 100E-12 10E20 999.96E0 10E4 -1234.5E0"
+)]
+#[case::groups_do_not_count(
+    "#,##0.0E0",
+    "0.0E0 -0.0E0 1.0E0 1.5E0 12E0 123E0 1234.6E0 1.2345E4 9.4047E4 257.66E0 5000E-4 1.2345E-4 100E-12 10E20 999.96E0 10E4 -1234.5E0"
+)]
+#[case::a_point_that_always_shows(
+    "##0.E0",
+    "0.E0 -0.E0 1.E0 1.5E0 12.E0 123.E0 1.23E3 12.3E3 94.E3 258.E0 500.E-3 123.E-6 100.E-12 1.E21 1.E3 100.E3 -1.23E3"
+)]
+#[case::four_digits(
+    "0000.00E0",
+    "0000.00E0 -0000.00E0 1000.00E-3 1500.00E-3 1200.00E-2 1230.00E-1 1234.57E0 1234.50E1 9404.70E1 2576.63E-1 5000.00E-4 1234.50E-7 1000.00E-13 1000.00E18 9999.60E-1 1000.00E2 -1234.50E0"
+)]
+#[case::percent(
+    "%##0.0E0",
+    "%0.0E0 -%0.0E0 %100E0 %150E0 %1.2E3 %12.3E3 %123.5E3 %1.235E6 %9.405E6 %25.77E3 %50E0 %12.34E-3 %10E-9 %100E21 %100E3 %10E6 -%123.5E3"
+)]
+fn shows_exponents_as_java_does(#[case] pattern: &str, #[case] shown: &str) {
+    let values = [
+        0.0,
+        -0.0,
+        1.0,
+        1.5,
+        12.0,
+        123.0,
+        1234.5678,
+        12345.0,
+        94047.0,
+        257.663_013_698_630_15,
+        0.5,
+        0.000_123_45,
+        1e-10,
+        1e21,
+        999.96,
+        99999.99,
+        -1234.5,
+    ];
+    let format = Decimal::parse(pattern).unwrap();
+    assert_eq!(values.map(|value| format.show(value)).join(" "), shown);
 }

@@ -94,6 +94,7 @@ mod mapping_ignore_above;
 mod mapping_index_false;
 mod mappings;
 mod match_fuzziness;
+mod metric_aggs;
 mod mget;
 mod msearch;
 mod multi_match;

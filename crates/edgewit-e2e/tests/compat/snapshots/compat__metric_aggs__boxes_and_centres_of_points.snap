@@ -1,0 +1,226 @@
+---
+source: crates/edgewit-e2e/tests/compat/metric_aggs.rs
+expression: shown
+---
+{
+  "a format": "400 x_content_parse_exception: [1:41] [geo_bounds] unknown field [format]",
+  "a missing geohash": {
+    "x": {
+      "bounds": {
+        "bottom_right": {
+          "lat": -59.00000000372529,
+          "lon": 168.75
+        },
+        "top_left": {
+          "lat": 84.375,
+          "lon": -165.00000005587935
+        }
+      }
+    }
+  },
+  "a missing point": {
+    "x": {
+      "bounds": {
+        "bottom_right": {
+          "lat": -59.00000000372529,
+          "lon": 167.99999996088445
+        },
+        "top_left": {
+          "lat": 80.0,
+          "lon": -165.00000005587935
+        }
+      }
+    }
+  },
+  "a number": "400 illegal_argument_exception: Field [n] of type [long] is not supported for aggregation [geo_bounds]",
+  "an order": "500 aggregation_execution_exception: Invalid aggregation order path [x.top]. Buckets can only be sorted on a sub-aggregator path that is built out of zero or more single-bucket aggregations within the path and a final single-bucket or a metrics aggregation at the path end.",
+  "bounds": {
+    "x": {
+      "bounds": {
+        "bottom_right": {
+          "lat": -59.00000000372529,
+          "lon": 167.99999996088445
+        },
+        "top_left": {
+          "lat": 56.99999999720603,
+          "lon": -165.00000005587935
+        }
+      }
+    }
+  },
+  "centre": {
+    "x": {
+      "count": 45,
+      "location": {
+        "lat": -11.33333335351199,
+        "lon": -12.88888893276453
+      }
+    }
+  },
+  "centre of nothing": {
+    "x": {
+      "count": 0
+    }
+  },
+  "in a path": {
+    "lat": {
+      "keys": [
+        "a"
+      ],
+      "value": -6.000000013969839
+    },
+    "t": {
+      "buckets": [
+        {
+          "c": {
+            "count": 15,
+            "location": {
+              "lat": -6.000000013969839,
+              "lon": -5.333333378657699
+            }
+          },
+          "doc_count": 20,
+          "g": {
+            "bounds": {
+              "bottom_right": {
+                "lat": -54.0000000083819,
+                "lon": 162.99999992363155
+              },
+              "top_left": {
+                "lat": 56.99999999720603,
+                "lon": -148.00000006332994
+              }
+            }
+          },
+          "key": "a"
+        },
+        {
+          "c": {
+            "count": 15,
+            "location": {
+              "lat": -14.000000026077032,
+              "lon": -5.333333378657699
+            }
+          },
+          "doc_count": 20,
+          "g": {
+            "bounds": {
+              "bottom_right": {
+                "lat": -58.00000002142042,
+                "lon": -13.000000063329937
+              },
+              "top_left": {
+                "lat": 52.99999998416752,
+                "lon": 15.999999968335032
+              }
+            }
+          },
+          "key": "b"
+        },
+        {
+          "c": {
+            "count": 15,
+            "location": {
+              "lat": -14.000000020489097,
+              "lon": -28.000000040978193
+            }
+          },
+          "doc_count": 20,
+          "g": {
+            "bounds": {
+              "bottom_right": {
+                "lat": -59.00000000372529,
+                "lon": 150.99999996833503
+              },
+              "top_left": {
+                "lat": 48.999999971129,
+                "lon": -160.00000001862645
+              }
+            }
+          },
+          "key": "c"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    },
+    "top": {
+      "keys": [
+        "a"
+      ],
+      "value": 56.99999999720603
+    }
+  },
+  "in buckets": {
+    "t": {
+      "buckets": [
+        {
+          "doc_count": 20,
+          "key": "a",
+          "x": {
+            "count": 15,
+            "location": {
+              "lat": -6.000000013969839,
+              "lon": -5.333333378657699
+            }
+          }
+        },
+        {
+          "doc_count": 20,
+          "key": "b",
+          "x": {
+            "count": 15,
+            "location": {
+              "lat": -14.000000026077032,
+              "lon": -5.333333378657699
+            }
+          }
+        },
+        {
+          "doc_count": 20,
+          "key": "c",
+          "x": {
+            "count": 15,
+            "location": {
+              "lat": -14.000000020489097,
+              "lon": -28.000000040978193
+            }
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "no points": {
+    "x": {}
+  },
+  "only a missing point": {
+    "x": {
+      "bounds": {
+        "bottom_right": {
+          "lat": 80.0,
+          "lon": 10.0
+        },
+        "top_left": {
+          "lat": 80.0,
+          "lon": 10.0
+        }
+      }
+    }
+  },
+  "without wrapping": {
+    "x": {
+      "bounds": {
+        "bottom_right": {
+          "lat": -59.00000000372529,
+          "lon": 167.99999996088445
+        },
+        "top_left": {
+          "lat": 56.99999999720603,
+          "lon": -165.00000005587935
+        }
+      }
+    }
+  }
+}

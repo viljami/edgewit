@@ -1,0 +1,67 @@
+---
+source: crates/edgewit-e2e/tests/compat/metric_aggs.rs
+expression: shown
+---
+{
+  "a format": {
+    "x": {
+      "value": 112.77868852459017,
+      "value_as_string": "112.78"
+    }
+  },
+  "a keyword": "400 illegal_argument_exception: Expected numeric type on field [k], but got [keyword]",
+  "a keyword as weight": "400 illegal_argument_exception: Expected numeric type on field [k], but got [keyword]",
+  "an unknown option": "400 x_content_parse_exception: [1:40] [field_config] unknown field [boost]",
+  "in buckets": {
+    "t": {
+      "buckets": [
+        {
+          "doc_count": 20,
+          "key": "c",
+          "x": {
+            "value": 98.64444444444445
+          }
+        },
+        {
+          "doc_count": 20,
+          "key": "b",
+          "x": {
+            "value": 104.82352941176472
+          }
+        },
+        {
+          "doc_count": 20,
+          "key": "a",
+          "x": {
+            "value": 152.84615384615384
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "missing values": {
+    "x": {
+      "value": 85.47457627118644
+    }
+  },
+  "no field": "400 x_content_parse_exception: [1:51] [weighted_avg] failed to parse field [value]",
+  "no weights": {
+    "x": {
+      "value": null
+    }
+  },
+  "not an object": "400 x_content_parse_exception: [1:39] [weighted_avg] value doesn't support values of type: VALUE_STRING",
+  "only a missing value": {
+    "x": {
+      "value": 2.0
+    }
+  },
+  "plain": {
+    "x": {
+      "value": 112.77868852459017
+    }
+  },
+  "two weights": "500 aggregation_execution_exception: Encountered more than one weight for a single document. Use a script to combine multiple weights-per-doc into a single value."
+}

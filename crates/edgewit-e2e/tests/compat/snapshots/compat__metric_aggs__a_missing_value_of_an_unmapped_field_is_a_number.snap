@@ -1,0 +1,35 @@
+---
+source: crates/edgewit-e2e/tests/compat/metric_aggs.rs
+expression: shown
+---
+{
+  "avg": {
+    "x": {
+      "value": 7.0
+    }
+  },
+  "avg of a word": "400 number_format_exception: For input string: \"seven\"",
+  "date_histogram": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 60,
+          "key": 1767225600000,
+          "key_as_string": "2026-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "histogram": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 60,
+          "key": 200.0
+        }
+      ]
+    }
+  },
+  "histogram of a word": "400 number_format_exception: For input string: \"many\"",
+  "range bound": "400 number_format_exception: For input string: \"many\""
+}

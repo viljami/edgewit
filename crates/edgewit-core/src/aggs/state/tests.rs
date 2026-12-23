@@ -1,4 +1,5 @@
 use super::*;
+use crate::aggs::values::to_f64;
 use crate::aggs::{keyed::Keyed, values::Key};
 
 #[test]
