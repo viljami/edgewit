@@ -47,6 +47,11 @@ before it is acknowledged, and `wait_for_active_shards` only checks, before the 
   accepted on index, create, update, delete and `_bulk`: the write waits up to its `timeout` (one minute by default)
   for that many active copies (the primary and in-sync replicas on live nodes), then fails with OpenSearch's 503
   `unavailable_shards_exception` (per item in `_bulk`). A negative or non-numeric value is OpenSearch's 400.
+- **A write waits for its primary.** While the shard has no active primary, as during a failover or right after its
+  index was made, a write on one document or an item of a `_bulk` waits for one up to `timeout` (default `1m`, `0` and
+  `-1` do not wait), and is sent again when the primary moved. Then it answers OpenSearch's 503: `[logs][0] primary
+  shard is not active Timeout: [1m]`. Nothing was written until then, so sending it again is safe. A read of one
+  document does not wait.
 - **Transport TLS** keeps hyper-rustls: it is the adapter between hyper and rustls, on the same rustls with ring as the
   HTTP API, with no other TLS library.
 
