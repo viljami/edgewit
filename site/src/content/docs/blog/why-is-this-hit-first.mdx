@@ -1,0 +1,84 @@
+---
+title: 'Why is this hit first?'
+description: 'Named queries, explain, rescore, places of highlighted words and profile: ask a search why it answered what it did, and what took the time.'
+date: 2026-12-23T23:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Four questions people ask about a list of hits, and the search option that answers each.'
+---
+
+A list of hits invites questions. Why is this one here? Why is it first? Where is the word? Why did it take so long?
+Edgewit used to refuse or ignore the options that answer them. Here is one search that uses them, over five cafés:
+
+```json
+POST /cafes/_search
+{
+  "query": {"bool": {"should": [
+    {"match": {"review": {"query": "good coffee", "_name": "words"}}},
+    {"match_phrase": {"review": {"query": "good coffee", "_name": "side by side"}}}
+  ]}},
+  "rescore": {"window_size": 3, "query": {
+    "rescore_query": {"function_score": {"field_value_factor": {"field": "rating"}}},
+    "rescore_query_weight": 0.5
+  }}
+}
+```
+
+| Hit | `_score` | `matched_queries` |
+|---|---|---|
+| Good Life Coffee | 3.1615763 | side by side, words |
+| Kahiwa Coffee | 3.0661476 | side by side, words |
+| Kaffa Roastery | 2.680788 | words |
+| Kahvila Suomi | 0.12420814 | words |
+
+## Why is it here?
+
+A query with a `_name` appears in the `matched_queries` of the hits it matched (7.13.0). Kaffa's review says "good filter
+coffee": both words, not side by side.
+
+## Why is it first?
+
+`rescore` (7.13.0) took the three best hits and added half of each café's rating. The fourth kept its score of 0.12: the
+window was three. A second query that is slow, or that you only trust among good hits, runs on a few documents that way.
+
+`"explain": true` shows the sum. For the first hit it is a tree that starts like this:
+
+```text
+3.1615763  sum of:
+  0.76157606  product of:
+    0.76157606  sum of:
+      0.24827474  weight(review:good in 0) [PerFieldSimilarity], result of:
+        0.5389965   idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:
+          3  n, number of documents containing term
+          5  N, total number of documents with field
+```
+
+The numbers are OpenSearch's, to the last digit.
+
+## Where is the word?
+
+`highlight` puts tags around it. A viewer that draws its own marks wants places instead, so Edgewit has an option that
+OpenSearch lacks (vNEXT):
+
+```json
+"highlight": {"offsets": true, "fields": {"review": {}}}
+```
+
+```json
+"highlight_offsets": {"review": [
+  {"value": 0, "start_offset": 0, "end_offset": 4},
+  {"value": 0, "start_offset": 5, "end_offset": 11}
+]}
+```
+
+[Highlighting](../../guides/highlighting/) tells how to count them.
+
+## What took so long?
+
+`"profile": true` (vNEXT) lists every clause and aggregation with its time, on every shard. We tried it on 200,000
+products with a wildcard filter, a price range and two words. The first result was wrong: the words had taken 0.04 ms,
+and 15 ms belonged to nobody. Edgewit runs the words of a `match` as part of the `bool` around them, past the clock.
+Profiled clauses now stay apart, and the words show their 23.5 ms.
+
+The hits come from the search as it always runs. The clocks tick in a second and a third run, so asking never changes the
+answer. [Slow searches](../../guides/slow-searches/) explains how to read it.
