@@ -53,7 +53,7 @@ grant `cluster_monitor` (or the role `readall_and_monitor`); a check that only n
 
 A wrong password is logged at `warn` with the user name and the client's address, never the password. A client
 address that fails 10 times within an hour is blocked for 10 minutes: every request from it gets a `401`, even with
-the right password. These are the defaults of OpenSearch's `ip` auth failure listener. Requests without any
+the right password. In a cluster, a failure on one node counts on all of them (since vNEXT). These are the defaults of OpenSearch's `ip` auth failure listener. Requests without any
 credentials do not count.
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
