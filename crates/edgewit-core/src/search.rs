@@ -2,6 +2,7 @@
 //! its hits by the sort; they are merged across shards and indices, and paged with `from` and `size`. Search sees what the last
 //! refresh committed (D6).
 
+pub mod among;
 pub mod annotate;
 pub mod bm25;
 pub mod boolean;

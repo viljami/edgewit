@@ -3,7 +3,7 @@
 //! the lowest visible `_seq_no` of the reads since the follower was last caught up, so the shard can tell exactly
 //! whether it still keeps every delete the follower needs.
 
-use std::fmt;
+use std::{collections::HashSet, fmt};
 
 use crate::{error::IndexError, shard::Feed, wal::Record};
 
@@ -127,6 +127,8 @@ impl fmt::Display for Cursor {
 pub struct ShardRead {
     /// The first changes from the position, at most the read's `size`, in `_seq_no` order.
     pub records: Vec<Record>,
+    /// The `_seq_no` of each of `records` that is a change the reader may not see. Such a record holds nothing else.
+    pub hidden: HashSet<u64>,
     /// Whether the shard has more visible changes than `records`.
     pub more: bool,
     /// The next `_seq_no` the last refresh made visible.
@@ -144,6 +146,8 @@ pub struct Change {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Page {
     pub changes: Vec<Change>,
+    /// How many changes the reader may not see came between them.
+    pub hidden: usize,
     pub next: Cursor,
     /// The next visible `_seq_no` of each shard, summed: how far a reader that caught up would be.
     pub visible: u64,
@@ -214,12 +218,14 @@ pub fn page(since: &Cursor, reads: Vec<ShardRead>, size: usize) -> Page {
         })
         .collect();
     let visible = reads.iter().map(|read| read.visible).sum();
-    let mut records: Vec<Vec<Option<Record>>> = reads
+    let (mut records, hidden): (Vec<Vec<Option<Record>>>, Vec<HashSet<u64>>) = reads
         .into_iter()
-        .map(|read| read.records.into_iter().map(Some).collect())
-        .collect();
-    let changes = order
+        .map(|read| (read.records.into_iter().map(Some).collect(), read.hidden))
+        .unzip();
+    let read = order.len();
+    let changes: Vec<Change> = order
         .into_iter()
+        .filter(|(seq_no, shard, _)| !hidden[*shard as usize].contains(seq_no))
         .filter_map(|(_, shard, n)| {
             records[shard as usize][n]
                 .take()
@@ -227,6 +233,7 @@ pub fn page(since: &Cursor, reads: Vec<ShardRead>, size: usize) -> Page {
         })
         .collect();
     Page {
+        hidden: read - changes.len(),
         changes,
         next: Cursor(next),
         visible,

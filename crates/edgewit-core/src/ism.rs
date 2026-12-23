@@ -192,10 +192,10 @@ pub enum Condition {
     MinSize(String),
     MinRolloverAge(String),
     /// Edgewit's: the indices of the policy take more than this, and this index is the oldest of them, or old enough
-    /// that those after it alone take more (ADR 0158).
+    /// that those after it alone take more (ADR 0165).
     MaxTotalSize(String),
     /// Edgewit's: a disk with a copy of the index has less than this free, a size or a percentage, and the older
-    /// indices of the policy do not make up for it (ADR 0158).
+    /// indices of the policy do not make up for it (ADR 0165).
     MinFreeDisk(String),
 }
 

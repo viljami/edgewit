@@ -21,6 +21,7 @@ use crate::{
     },
     indices::blocking,
     remote::Remote,
+    security::restrictions::Reader,
 };
 
 /// The transport path of the leader index's metadata.
@@ -195,6 +196,8 @@ async fn read_changes(context: &Context, ask: &Ask) -> Result<Answer, Response> 
         &ask.index,
         ask.since.as_deref(),
         ask.size,
+        // The user's roles were checked to restrict nothing.
+        &Reader::default(),
     )
     .await?;
     let changes = page
