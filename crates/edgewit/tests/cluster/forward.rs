@@ -130,6 +130,38 @@ async fn forwarding_goes_on_when_the_manager_and_a_primary_die() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_batch_sent_again_does_not_stop_the_rule() {
+    let central = Central::start().await;
+    central.lose_an_answer();
+    let cluster = start(&central).await;
+    let at = cluster.node("c1");
+    let one = json!({"settings": {"number_of_shards": 1, "number_of_replicas": 0}});
+    cluster.must(at, Method::PUT, "/logs", Some(&one)).await;
+    let write = json!({"n": 1});
+    cluster
+        .must(at, Method::PUT, "/logs/_doc/a", Some(&write))
+        .await;
+    cluster.must(at, Method::DELETE, "/logs/_doc/a", None).await;
+    cluster
+        .must(at, Method::PUT, "/logs/_doc/a?refresh=true", Some(&write))
+        .await;
+
+    let rule = json!({"index": "logs", "target": "central"});
+    cluster.must(at, Method::PUT, RULE, Some(&rule)).await;
+    let forwarded = cluster
+        .wait(at, RULE, |rule| {
+            rule["indices"][0]["sent"] == 1 || rule["status"] == "stopped"
+        })
+        .await;
+
+    assert_eq!(forwarded["status"], "running", "{forwarded}");
+    assert_eq!(
+        central.documents("logs"),
+        cluster.documents(at, "logs").await
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_rule_waits_for_its_target_and_stops_at_a_document_it_refuses() {
     let central = Central::start().await;
     central.set_down(true);

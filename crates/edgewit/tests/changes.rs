@@ -133,6 +133,33 @@ async fn a_document_written_several_times_appears_once_at_its_last_write(server:
 }
 
 #[rstest]
+#[case::written_again(&[("delete", "a"), ("put", "a")], ("index", "a", 3))]
+#[case::deleted_twice(&[("delete", "a"), ("put", "a"), ("delete", "a")], ("delete", "a", 4))]
+#[tokio::test]
+async fn a_deleted_document_appears_once_at_its_last_operation(
+    server: AppServer,
+    #[case] operations: &[(&str, &str)],
+    #[case] (kind, id, seq_no): (&str, &str, u64),
+) {
+    index_with(&server, "logs", 1, &["a", "b"]).await;
+    for (operation, id) in operations {
+        let path = format!("/logs/_doc/{id}");
+        match *operation {
+            "delete" => server.delete(&path).await,
+            _ => server.put(&path).json(&json!({"n": 9})).await,
+        };
+    }
+    refresh(&server, "logs").await;
+
+    let answer = changes(&server, "/_edgewit/logs/_changes").await;
+
+    assert_eq!(
+        ops(&answer),
+        vec![op("index", "b", 1), op(kind, id, seq_no)]
+    );
+}
+
+#[rstest]
 #[tokio::test]
 async fn writes_appear_once_a_refresh_makes_them_visible(server: AppServer) {
     index_with(&server, "logs", 1, &["a"]).await;
