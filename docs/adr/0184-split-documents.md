@@ -1,4 +1,4 @@
-# 0172. A pipeline may split a document into many
+# 0184. A pipeline may split a document into many
 
 Status: accepted. Spec §4 (ingest pipelines). Builds on ADR 0042 (pipelines) and ADR 0157 (pipelines in a cluster).
 
