@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use tempfile::TempDir;
 
 use super::*;
@@ -74,4 +76,24 @@ fn a_shard_a_partial_snapshot_lacks_is_empty() {
     build(&store, &of, 1, &Mappings::default(), (&build_in, MEMORY)).unwrap();
     let commit = of.segments(store, 1).latest().unwrap().unwrap();
     assert_eq!((commit.seq_no, commit.files.len()), (0, 0));
+}
+
+/// Under an encrypted `data_dir` (ADR 0160) the segments are made encrypted, and uploaded as they were before that.
+#[test]
+fn segments_made_encrypted_are_uploaded_as_every_node_reads_them() {
+    let sealed = crate::vault::tests::unlocked();
+    let repo = TempDir::new().unwrap();
+    let records: Vec<Record> = (0..100).map(record).collect();
+    let (store, of, _) = snapshot(&repo, &records);
+    let build_in = sealed.path().join("build");
+    build(&store, &of, 0, &Mappings::default(), (&build_in, MEMORY)).unwrap();
+    let segments = of.segments(store, 0);
+    let commit = segments.latest().unwrap().unwrap();
+    assert_eq!(commit.seq_no, 100);
+    assert!(!commit.files.is_empty());
+    for file in &commit.files {
+        let bytes = segments.read(file, 0).unwrap().unwrap();
+        assert_eq!(bytes.len() as u64, file.size);
+        assert!(!bytes.starts_with(b"EDGEWIT\x01"));
+    }
 }

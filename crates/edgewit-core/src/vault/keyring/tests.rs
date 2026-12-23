@@ -1,0 +1,81 @@
+use rstest::rstest;
+
+use super::*;
+use crate::vault::tests::master;
+
+/// 32 times the byte 7.
+const HEX: &str = "0707070707070707070707070707070707070707070707070707070707070707";
+
+#[rstest]
+#[case::hex(HEX)]
+#[case::hex_with_a_newline(&format!("{HEX}\n"))]
+#[case::base64("BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=")]
+fn a_key_file_holds_32_bytes_as_text(#[case] text: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    Keyring::create(dir.path(), &master(7)).unwrap();
+    let key = MasterKey::parse(text).unwrap();
+    assert!(Keyring::load(dir.path(), &key).unwrap().is_some());
+}
+
+#[rstest]
+#[case::empty("")]
+#[case::password("changeme")]
+#[case::short(&HEX[2..])]
+#[case::odd(&HEX[1..])]
+#[case::long(&format!("{HEX}07"))]
+#[case::not_hex("zz07070707070707070707070707070707070707070707070707070707070707")]
+#[case::not_ascii("é707070707070707070707070707070707070707070707070707070707070707")]
+#[case::base64_of_16_bytes("BwcHBwcHBwcHBwcHBwcHBw==")]
+fn anything_else_is_refused_without_quoting_it(#[case] text: &str) {
+    assert_eq!(
+        MasterKey::parse(text).unwrap_err(),
+        "must hold 32 random bytes as 64 hexadecimal digits or in Base64, as `openssl rand -hex 32` prints them"
+    );
+}
+
+#[test]
+fn data_keys_are_random_and_saved_encrypted() {
+    let (one, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    assert!(Keyring::load(one.path(), &master(7)).unwrap().is_none());
+
+    for dir in [&one, &other] {
+        let ring = Keyring::create(dir.path(), &master(7)).unwrap();
+        assert_eq!(ring.newest(), 1);
+        assert!(ring.get(1).is_some());
+        assert!(ring.get(2).is_none());
+        assert!(!ring.is_converted());
+    }
+
+    let stored = |dir: &tempfile::TempDir| -> Stored {
+        serde_json::from_slice(&std::fs::read(dir.path().join(FILE)).unwrap()).unwrap()
+    };
+    let unwrap = |dir| master(7).unwrap(1, &stored(dir).keys[0].key).unwrap();
+    assert_ne!(unwrap(&one), unwrap(&other));
+    assert_eq!(master(8).unwrap(1, &stored(&one).keys[0].key), None);
+    assert_eq!(master(7).unwrap(2, &stored(&one).keys[0].key), None);
+}
+
+#[test]
+fn the_end_of_a_conversion_is_remembered() {
+    let dir = tempfile::tempdir().unwrap();
+    let ring = Keyring::create(dir.path(), &master(7)).unwrap();
+
+    ring.set_converted(dir.path()).unwrap();
+
+    let ring = Keyring::load(dir.path(), &master(7)).unwrap().unwrap();
+    assert!(ring.is_converted());
+}
+
+#[rstest]
+#[case::version(r#"{"version":2,"converted":true,"keys":[{"id":1,"key":""}]}"#)]
+#[case::no_keys(r#"{"version":1,"converted":true,"keys":[]}"#)]
+fn a_file_of_another_format_is_refused(#[case] text: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join(FILE), text).unwrap();
+    let err = Keyring::load(dir.path(), &master(7)).err().unwrap();
+    assert!(
+        err.to_string()
+            .ends_with("encryption.json: this release does not know its format"),
+        "{err}"
+    );
+}
