@@ -25,8 +25,6 @@ These come beside the list above, one at a time:
 - **`nested` queries on large results:** one that matches 226,084 of a million documents takes 6 seconds today, because
   the objects are read from `_source`.
 
-- **Audit log:** the `COMPLIANCE_EXTERNAL_CONFIG` event.
-
 ## Later, if you need it
 
 - Single sign-on with OpenID Connect, LDAP and SAML. [JSON Web Tokens](../../guides/single-sign-on/) work today.
