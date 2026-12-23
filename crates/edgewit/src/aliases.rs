@@ -154,7 +154,7 @@ pub async fn delete(
     Ok(acknowledged(pretty))
 }
 
-/// Handles `GET /_alias`: every index with its aliases.
+/// Handles `GET /_alias`: every index, and every data stream that has aliases, with its aliases.
 ///
 /// # Errors
 ///
@@ -325,7 +325,7 @@ async fn find(
     let metas: Vec<IndexMeta> = blocking(move || {
         let metas = match index {
             Some(expr) => catalog
-                .resolve_without_streams(&expr)?
+                .resolve_for_aliases(&expr)?
                 .iter()
                 .filter_map(|name| catalog.get(name))
                 .collect(),

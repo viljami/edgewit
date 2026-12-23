@@ -221,11 +221,11 @@ impl Catalog {
     /// Those of [`Catalog::resolve`], `aliases_not_found_exception` when nothing matched, or `i_o_exception`.
     pub fn remove_aliases(&self, expr: &str, patterns: &str) -> Result<(), IndexError> {
         let mut indices = self.lock();
-        let names = resolve_in(&indices, expr, Reach::Aliases)?;
-        check_blocks(&indices, &names, Level::Placement)?;
+        let targets = data_stream::aliases::targets(&indices, expr)?;
+        actions::check_targets(&indices, &targets)?;
         let mut next = indices.clone();
         let patterns: Vec<String> = patterns.split(',').map(str::to_owned).collect();
-        if !actions::remove(&mut next, &names, &patterns) {
+        if !actions::remove(&mut next, &targets, &patterns) {
             return Err(IndexError::aliases_not_found(&patterns.join(",")));
         }
         self.replace(&mut indices, next)

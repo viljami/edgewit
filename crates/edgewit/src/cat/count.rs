@@ -3,7 +3,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/cat/cat-aliases/>
 
 use edgewit_core::settings::{Level, blocks};
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use axum::{
     Extension,
@@ -11,7 +11,11 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{alias::Alias, engine::Engine, search};
+use edgewit_core::{
+    alias::{self, Alias},
+    engine::Engine,
+    search,
+};
 
 use super::{PARAMS, answer, epoch_and_time};
 use crate::{
@@ -182,13 +186,15 @@ async fn aliases(
     let mut rows: Vec<Row> = blocking(move || {
         let metas = engine.catalog().list();
         blocks::check(&metas, Level::MetadataRead)?;
-        Ok(metas
+        // Every backing index of a data stream shows the aliases of that stream.
+        let owners: BTreeMap<_, _> = metas.iter().flat_map(alias::owners).collect();
+        Ok(owners
             .into_iter()
-            .flat_map(|meta| {
-                meta.aliases.into_iter().map(move |(alias, config)| Row {
-                    alias,
-                    index: meta.name.clone(),
-                    config,
+            .flat_map(|(owner, aliases)| {
+                aliases.into_iter().map(move |(alias, config)| Row {
+                    alias: alias.clone(),
+                    index: owner.to_owned(),
+                    config: config.clone(),
                 })
             })
             .collect())

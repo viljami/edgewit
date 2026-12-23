@@ -1,14 +1,12 @@
 //! `POST /_aliases` (T-147): add, remove and `remove_index` actions, applied together or not at all.
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/update-alias/>
 
-use std::collections::BTreeSet;
-
 use serde_json::Value;
 
 use super::{Alias, validate_name};
 use crate::{
-    catalog::{IndexMeta, Indices, Reach, check_blocks, glob_matches, resolve_in},
-    data_stream,
+    catalog::{IndexMeta, Indices, check_blocks, glob_matches},
+    data_stream::{self, aliases::Targets},
     error::{ErrorKind, IndexError},
     settings::Level,
 };
@@ -163,14 +161,19 @@ pub fn apply(
                 aliases,
                 alias,
             } => {
-                let names = resolve_list(indices, targets)?;
-                check_blocks(indices, &names, Level::Placement)?;
-                for index in names {
-                    if let Some(meta) = indices.get_mut(&index) {
+                let mut targets = resolve(indices, targets)?;
+                if targets.indices.is_empty() {
+                    targets.streams.append(&mut targets.matched);
+                }
+                for index in &targets.indices {
+                    if let Some(meta) = indices.get_mut(index) {
                         for name in aliases {
                             meta.aliases.insert(name.clone(), alias.clone());
                         }
                     }
+                }
+                for name in aliases {
+                    data_stream::aliases::add(indices, &targets.streams, name, alias)?;
                 }
                 changed = true;
             }
@@ -179,9 +182,8 @@ pub fn apply(
                 aliases,
                 must_exist,
             } => {
-                let names = resolve_list(indices, targets)?;
-                check_blocks(indices, &names, Level::Placement)?;
-                let removed = remove(indices, &names, aliases);
+                let targets = resolve(indices, targets)?;
+                let removed = remove(indices, &targets, aliases);
                 if !removed && *must_exist == Some(true) {
                     return Err(IndexError::aliases_not_found(&aliases.join(",")));
                 }
@@ -191,8 +193,11 @@ pub fn apply(
                 changed |= removed;
             }
             Action::RemoveIndex { indices: targets } => {
-                let names = resolve_list(indices, targets)?;
-                check_blocks(indices, &names, Level::Placement)?;
+                let targets = resolve(indices, targets)?;
+                if let Some(stream) = targets.streams.first() {
+                    return Err(IndexError::not_found(stream));
+                }
+                let names: Vec<String> = targets.indices.into_iter().collect();
                 check_deletable(&names)?;
                 deleted.extend(names.iter().filter_map(|name| indices.remove(name)));
                 changed = true;
@@ -206,30 +211,55 @@ pub fn apply(
     Ok(deleted)
 }
 
-/// Removes the aliases matching any of `patterns` (names, `*` globs, `_all`) from each of `names`. Returns whether
+/// Removes the aliases matching any of `patterns` (names, `*` globs, `_all`) from each of `targets`. Returns whether
 /// any was removed.
-pub(crate) fn remove(indices: &mut Indices, names: &[String], patterns: &[String]) -> bool {
-    let mut removed = false;
-    for name in names {
+///
+/// A data stream named as it is also loses those its template gave its backing indices.
+pub(crate) fn remove(indices: &mut Indices, targets: &Targets, patterns: &[String]) -> bool {
+    let picked = |alias: &str| {
+        patterns
+            .iter()
+            .any(|pattern| pattern == "_all" || glob_matches(pattern, alias))
+    };
+    let mut removed = data_stream::aliases::remove(indices, &targets.streams, picked);
+    removed |= data_stream::aliases::remove(indices, &targets.matched, picked);
+    let backing = data_stream::aliases::backing(indices, &targets.streams);
+    for name in targets.indices.iter().chain(&backing) {
         if let Some(meta) = indices.get_mut(name) {
             let before = meta.aliases.len();
-            meta.aliases.retain(|alias, _| {
-                !patterns
-                    .iter()
-                    .any(|pattern| pattern == "_all" || glob_matches(pattern, alias))
-            });
+            meta.aliases.retain(|alias, _| !picked(alias));
             removed |= meta.aliases.len() != before;
         }
     }
     removed
 }
 
-/// The indices an action's `index` or `indices` name: names, aliases or globs, but no backing index of a data stream.
-fn resolve_list(indices: &Indices, targets: &[String]) -> Result<Vec<String>, IndexError> {
-    let mut names = BTreeSet::new();
+/// What an action's `index` or `indices` name: names, aliases or globs of indices, or data streams, but no backing index
+/// of one.
+fn resolve(indices: &Indices, targets: &[String]) -> Result<Targets, IndexError> {
+    let mut found = Targets::default();
     for target in targets {
-        names.extend(resolve_in(indices, target, Reach::Aliases)?);
+        let more = data_stream::aliases::targets(indices, target)?;
+        found.indices.extend(more.indices);
+        found.streams.extend(more.streams);
+        found.matched.extend(more.matched);
+        found.unmatched = found.unmatched.or(more.unmatched);
     }
-    data_stream::check_no_alias(indices, &names)?;
-    Ok(names.into_iter().collect())
+    data_stream::check_no_alias(indices, &found.indices)?;
+    check_targets(indices, &found)?;
+    Ok(found)
+}
+
+/// Checks that every wildcard of `targets` matches something, and that no block refuses a change of their aliases.
+///
+/// # Errors
+///
+/// `index_not_found_exception` for the wildcard, or those of [`check_blocks`].
+pub(crate) fn check_targets(indices: &Indices, targets: &Targets) -> Result<(), IndexError> {
+    if let Some(glob) = &targets.unmatched {
+        return Err(IndexError::not_found(glob));
+    }
+    let mut names = data_stream::aliases::backing(indices, &targets.streams);
+    names.extend(targets.indices.iter().cloned());
+    check_blocks(indices, &names, Level::Placement)
 }

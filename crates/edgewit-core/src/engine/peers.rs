@@ -8,8 +8,9 @@ use serde_json::{Map, Value};
 
 use super::Engine;
 use crate::{
-    alias::Alias,
+    alias::{Action, Alias},
     catalog::IndexMeta,
+    data_stream::aliases,
     error::IndexError,
     ism::{self, Policy},
     progress::Progress,
@@ -194,12 +195,31 @@ impl Engine {
     /// # Errors
     ///
     /// `illegal_argument_exception` for one with a routing while such a node is in the cluster.
-    pub(super) fn check_routed<'a>(
+    fn check_routed<'a>(
         &self,
         aliases: impl IntoIterator<Item = &'a Alias>,
     ) -> Result<(), IndexError> {
         if aliases.into_iter().any(Alias::is_routed) && !self.all_place() {
             return Err(too_old("the routing of an alias", placement::SINCE));
+        }
+        Ok(())
+    }
+
+    /// Checks that every node of the cluster knows the aliases `actions` add: an older one would write to other shards
+    /// for a routing, and not hand the alias of a data stream on when that is rolled over.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` while such a node is in the cluster.
+    pub(super) fn check_added(&self, actions: &[Action]) -> Result<(), IndexError> {
+        for action in actions {
+            if let Action::Add { alias, .. } = action {
+                self.check_routed([alias])?;
+            }
+        }
+        let older = |peers: Arc<dyn Peers>| !peers.all_have(aliases::SINCE);
+        if self.peers().is_some_and(older) && self.catalog.gives_streams_aliases(actions)? {
+            return Err(too_old("an alias of a data stream", aliases::SINCE));
         }
         Ok(())
     }
