@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::config::security::Security as Settings;
 
 /// The password of every test user.
-const PASSWORD: &str = "test-password";
+pub(super) const PASSWORD: &str = "test-password";
 
 /// A password the default policy accepts, and obviously fake.
 const NEW_PASSWORD: &str = "changeme-Correct-Horse-7";
@@ -61,7 +61,7 @@ fn as_user(user: &str) -> (HeaderName, HeaderValue) {
     as_login(user, PASSWORD)
 }
 
-fn as_login(user: &str, password: &str) -> (HeaderName, HeaderValue) {
+pub(super) fn as_login(user: &str, password: &str) -> (HeaderName, HeaderValue) {
     let value = format!("Basic {}", STANDARD.encode(format!("{user}:{password}")));
     (
         header::AUTHORIZATION,

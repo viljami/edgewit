@@ -105,8 +105,11 @@ rsa = { version = "0.10", features = ["pkcs1v15"] }
 ring = "0.17.14"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 rstest = "0.26"
+# The directory that tests sign in with (ADR 0175).
+ldap3_proto = "0.9.0"
 serde_json = "1"
 tempfile = "3.27.0"
+tokio-util = { version = "0.7", features = ["codec"] }
 tower = { version = "0.5", features = ["util"] }
 tokio = { version = "1", features = [
     # Time that passes at once, for what is kept for an hour (ADR 0173).
