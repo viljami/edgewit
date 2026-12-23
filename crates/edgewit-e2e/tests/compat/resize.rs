@@ -297,7 +297,9 @@ async fn it_runs_as_a_task() {
 async fn other_methods_are_refused() {
     let (status, answer) = call("GET", "/a/_clone/b", None).await;
     assert_eq!(status, 405);
-    let allowed =
-        "Incorrect HTTP method for uri [/a/_clone/b] and method [GET], allowed: [POST, PUT]";
-    assert!(answer.to_string().contains(allowed), "{answer}");
+    // OpenSearch lists the methods in another order after some of its starts.
+    let refused = "Incorrect HTTP method for uri [/a/_clone/b] and method [GET], allowed: ";
+    let answer = answer.to_string();
+    let listed = |allowed: &str| answer.contains(&format!("{refused}{allowed}"));
+    assert!(listed("[POST, PUT]") || listed("[PUT, POST]"), "{answer}");
 }
