@@ -9,6 +9,7 @@ use crate::analyzed::places_and_types;
 #[rstest]
 #[case::standard(json!({"type": "standard"}), "The 2 QUICK Brown-Foxes jumped, don't 1.5", &["The 0-3 @0 <ALPHANUM>", "2 4-5 @1 <NUM>", "QUICK 6-11 @2 <ALPHANUM>", "Brown 12-17 @3 <ALPHANUM>", "Foxes 18-23 @4 <ALPHANUM>", "jumped 24-30 @5 <ALPHANUM>", "don't 32-37 @6 <ALPHANUM>", "1.5 38-41 @7 <NUM>"])]
 #[case::standard_max_token_length(json!({"type": "standard", "max_token_length": 5}), "jumped 1234567 a", &["jumpe 0-5 @0 <ALPHANUM>", "d 5-6 @1 <ALPHANUM>", "12345 7-12 @2 <NUM>", "67 12-14 @3 <NUM>", "a 15-16 @4 <ALPHANUM>"])]
+#[case::standard_armenian(json!({"type": "standard"}), "հայ\u{58A}եր դ\u{55A}ա բ\u{55F}գ այ\u{55E}ո \u{55B} 1\u{55C}2", &["հայ 0-3 @0 <ALPHANUM>", "եր 4-6 @1 <ALPHANUM>", "դ 7-8 @2 <ALPHANUM>", "ա 9-10 @3 <ALPHANUM>", "բ 11-12 @4 <ALPHANUM>", "գ 13-14 @5 <ALPHANUM>", "այ\u{55E}ո 15-19 @6 <ALPHANUM>", "\u{55B} 20-21 @7 <ALPHANUM>", "1\u{55C}2 22-25 @8 <ALPHANUM>"])]
 #[case::letter(json!({"type": "letter"}), "You're the 1st! ৰাজা", &["You 0-3 @0 word", "re 4-6 @1 word", "the 7-10 @2 word", "st 12-14 @3 word", "ৰ 16-17 @4 word", "জ 18-19 @5 word"])]
 #[case::lowercase(json!({"type": "lowercase"}), "THE 2 Brown-Foxes ÄÖ", &["the 0-3 @0 word", "brown 6-11 @1 word", "foxes 12-17 @2 word", "äö 18-20 @3 word"])]
 #[case::whitespace(json!({"type": "whitespace"}), "The 2 QUICK\tBrown-Foxes.\u{a0}x", &["The 0-3 @0 word", "2 4-5 @1 word", "QUICK 6-11 @2 word", "Brown-Foxes.\u{a0}x 12-26 @3 word"])]

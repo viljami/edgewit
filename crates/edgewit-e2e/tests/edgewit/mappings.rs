@@ -46,8 +46,8 @@ async fn create_keeps_dynamic_on_object_field() {
     "type [wildcard] on field [addr] is not supported by Edgewit"
 )]
 #[case::opensearch_only_analyzer(
-    r#"{"mappings":{"properties":{"t":{"type":"text","analyzer":"thai"}}}}"#,
-    "analyzer [thai] is not supported by Edgewit"
+    r#"{"mappings":{"properties":{"t":{"type":"text","analyzer":"snowball"}}}}"#,
+    "analyzer [snowball] is not supported by Edgewit"
 )]
 #[case::built_in_date_format(
     r#"{"mappings":{"properties":{"d":{"type":"date","format":"basic_date"}}}}"#,

@@ -115,7 +115,7 @@ async fn aggregations_span_an_index_expression() {
     }
 }
 
-/// Edgewit has no `thai` analyzer and no scoring `rewrite` (ADR 0011); a query that asks for one is refused with a message that says so.
+/// Edgewit has no `snowball` analyzer and no scoring `rewrite` (ADR 0011); a query that asks for one is refused with a message that says so.
 #[tokio::test]
 async fn match_refuses_what_edgewit_does_not_have() {
     let index = unique_name("search-match-unsupported");
@@ -141,12 +141,12 @@ async fn match_refuses_what_edgewit_does_not_have() {
         assert_eq!(body["error"]["reason"], reason);
     }
 
-    let thai = json!({"query": {"match": {"t": {"query": "fox", "analyzer": "thai"}}}});
-    let (status, body) = send(Method::POST, &path, thai.to_string()).await;
+    let snowball = json!({"query": {"match": {"t": {"query": "fox", "analyzer": "snowball"}}}});
+    let (status, body) = send(Method::POST, &path, snowball.to_string()).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
     assert_eq!(
         body["error"]["root_cause"][0]["reason"],
-        "[match] analyzer [thai] is not supported by Edgewit"
+        "[match] analyzer [snowball] is not supported by Edgewit"
     );
     delete_index_quietly(&index).await;
 }
