@@ -20,7 +20,7 @@ and a `geo_bounding_box` that is flat or upside down.
 
 ## Checked
 
-34 queries with stop words, 14 with a `boost` below 0 and 4 boxes are compat tests on OpenSearch 3.10.1. 10,000 random query strings ran on
+35 queries with stop words, 14 with a `boost` below 0 and 4 boxes are compat tests on OpenSearch 3.10.1. 10,000 random query strings ran on
 both servers, and 118 still differ in a score, a hit or an error, for the reasons below.
 
 ## Consequences
