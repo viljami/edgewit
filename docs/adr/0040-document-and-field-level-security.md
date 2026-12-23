@@ -23,7 +23,9 @@ roles for it. OpenSearch's security plugin applies them to every read of a restr
   The `dls` queries are joined with OR, and a field is shown when any `fls` rule shows it. A grant without `dls` or
   `fls` does not lift another's restriction: OpenSearch's default, `plugins.security.dfm_empty_overrides_all: false`.
 - **Documents.** The joined query is one more per-index filter of the search, beside an alias filter, so hits, totals,
-  aggregations, `top_hits`, scroll pages and counts see only the documents it matches.
+  aggregations, `top_hits`, scroll pages and counts see only the documents it matches. It reads the fields that `fls`
+  hides too, for a role may leave documents out by a field that its users are not to see. Until vNEXT it did not, so a
+  `must_not` on a hidden field left nothing out.
 - **Fields.** A hidden field leaves the index's mappings for that search: a query, `exists`, sort, aggregation,
   `fields` or `docvalue_fields` on it finds an unmapped field, and `query_string` or `multi_match` over `*` does not
   reach it. It also leaves `_source` (hits, `top_hits`, highlights, gets), and `_field_caps` does not list it. The rule
@@ -79,7 +81,8 @@ field's values, hashed or rewritten, instead of hiding them.
   A grant without masks does not lift another's (`dfm_empty_overrides_all: false`), as for `dls` and `fls`.
 - **Where values are masked:** string values in `_source`, wherever a hit or a document is shown (searches,
   `_msearch`, scrolls, `top_hits`, `fields`, highlights, gets and `_mget`), after `fls`. Numbers, booleans and dates
-  stay as they are, as in OpenSearch. The masks travel with the index's metadata in the search's targets, beside the
+  stay as they are, as in OpenSearch. Where the mapping has a value and a document an object, which
+  `index.mapping.ignore_conflicts` takes (ADR 0163), every string in the object is masked. The masks travel with the index's metadata in the search's targets, beside the
   `fls` rule.
 - **What still reads the real values**, as in OpenSearch: queries. A term query on a masked field's real value matches,
   so a user can test a guess; give masked fields to users who may know the values exist, and hide with `fls` what
