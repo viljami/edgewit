@@ -1,12 +1,15 @@
 //! Steps each managed index through its policy (ADR 0016), one step per run as OpenSearch's ISM runner does:
 //! initialize the policy, run the state's next action, check the state's transitions, enter the next state.
 
-use std::collections::BTreeMap;
+mod transition;
+
+use std::{cell::OnceCell, collections::BTreeMap};
 
 use serde_json::{Map, Value, json};
 
 use super::{
-    Action, ActionKind, Condition, Policy, Retry, Rollover, Transition, actions,
+    Action, ActionKind, Rollover, actions,
+    budget::{Disks, Usage},
     force_merge::{self, Merges},
     managed::{ActionMeta, Managed, Phase, Step},
     snapshot,
@@ -29,11 +32,30 @@ enum Outcome {
 }
 
 /// What the actions that go on between runs need from the node.
-pub trait Api: Snapshots + Merges {}
+pub trait Api: Snapshots + Merges + Disks {}
 
-impl<T: Snapshots + Merges> Api for T {}
+impl<T: Snapshots + Merges + Disks> Api for T {}
 
-/// Steps every managed index once as of `now_ms`; snapshots and force merges go through `api`. Entries of
+/// One run over the managed indices.
+struct Run<'a> {
+    engine: &'a Engine,
+    now_ms: i64,
+    api: &'a dyn Api,
+    /// What the indices take, once a transition asks.
+    usage: OnceCell<Usage>,
+}
+
+impl Run<'_> {
+    fn usage(&self) -> Result<&Usage, IndexError> {
+        if let Some(usage) = self.usage.get() {
+            return Ok(usage);
+        }
+        let usage = Usage::of(self.engine, self.api)?;
+        Ok(self.usage.get_or_init(|| usage))
+    }
+}
+
+/// Steps every managed index once as of `now_ms`; snapshots, force merges and the sizes of disks go through `api`. Entries of
 /// deleted indices are dropped. Returns a line for each index whose step failed.
 ///
 /// A repository may take minutes not to answer, so the snapshot actions run first, while others may change metadata:
@@ -54,12 +76,18 @@ pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
         let meta = engine.catalog().get(name);
         meta.filter(|meta| meta.uuid == entry.uuid)
     };
+    let run = Run {
+        engine,
+        now_ms,
+        api,
+        usage: OnceCell::new(),
+    };
     let mut snapshotted = BTreeMap::new();
     for (name, entry) in managed {
         if takes_snapshot(&entry)
             && let Some(meta) = index_of(&name, &entry)
         {
-            let next = step(engine, &meta, entry.clone(), now_ms, api);
+            let next = step(&run, &meta, entry.clone());
             snapshotted.insert(name, (entry, next));
         }
     }
@@ -78,7 +106,7 @@ pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
                     // Its next run takes the snapshot.
                     _ => continue,
                 },
-                Some(meta) => step(engine, &meta, entry, now_ms, api),
+                Some(meta) => step(&run, &meta, entry),
             };
             let result = match next {
                 Ok(Outcome::Keep(next)) => store.record(&name, &uuid, Some(*next)),
@@ -131,13 +159,13 @@ pub(super) fn message(text: &str) -> Map<String, Value> {
     info
 }
 
-fn step(
-    engine: &Engine,
-    meta: &IndexMeta,
-    mut managed: Managed,
-    now_ms: i64,
-    api: &dyn Api,
-) -> Result<Outcome, IndexError> {
+fn step(run: &Run<'_>, meta: &IndexMeta, mut managed: Managed) -> Result<Outcome, IndexError> {
+    let Run {
+        engine,
+        now_ms,
+        api,
+        ..
+    } = *run;
     let Some(policy) = managed.policy.clone() else {
         let Some((policy, seq_no)) = engine.ism().policy(&managed.policy_id)? else {
             managed.failed = true;
@@ -197,7 +225,7 @@ fn step(
         }
         return act(engine, meta, managed, action, now_ms, api);
     }
-    transition(engine, meta, &policy, &mut managed, now_ms)?;
+    transition::run(run, meta, &policy, &mut managed)?;
     Ok(Outcome::Keep(Box::new(managed)))
 }
 
@@ -220,7 +248,7 @@ fn timed_out(managed: &mut Managed, action: &Action, now_ms: i64) -> bool {
 }
 
 /// The time value `text` in milliseconds.
-fn millis(text: &str) -> i64 {
+pub(super) fn millis(text: &str) -> i64 {
     units::time_ms(text)
         .and_then(|ms| i64::try_from(ms).ok())
         .unwrap_or(i64::MAX)
@@ -288,7 +316,7 @@ fn action_done(step: &Step) -> bool {
 }
 
 /// The step that checks a state's transitions.
-const TRANSITION_STEP: &str = "attempt_transition_step";
+pub(super) const TRANSITION_STEP: &str = "attempt_transition_step";
 
 /// Counts a failed attempt; past the action's `retries` the index's policy fails.
 pub(super) fn count_failure(managed: &mut Managed, retries: u64) {
@@ -299,79 +327,6 @@ pub(super) fn count_failure(managed: &mut Managed, retries: u64) {
             action.failed = true;
         }
     }
-}
-
-/// Checks the state's transitions in order; the first one met sets the state to enter on the next run.
-fn transition(
-    engine: &Engine,
-    meta: &IndexMeta,
-    policy: &Policy,
-    managed: &mut Managed,
-    now_ms: i64,
-) -> Result<(), IndexError> {
-    let name = &meta.name;
-    let state_name = managed
-        .state
-        .as_ref()
-        .map(|state| state.name.clone())
-        .unwrap_or_default();
-    let Some(state) = policy.state(&state_name) else {
-        return Ok(());
-    };
-    if state.transitions.is_empty() {
-        managed.policy_completed = true;
-        managed.info = message(&format!("Policy has completed. [index={name}]"));
-        return Ok(());
-    }
-    let (docs, bytes) = if !state.transitions.iter().any(Transition::counts) {
-        (0, 0)
-    } else if meta.closed {
-        managed.step = Some(Step {
-            name: TRANSITION_STEP.to_owned(),
-            start_time: now_ms,
-            status: "failed".to_owned(),
-        });
-        managed.info = message(&format!("Failed to transition index [index={name}]"));
-        managed.info.insert("cause".to_owned(), "closed".into());
-        count_failure(managed, Retry::default().count);
-        return Ok(());
-    } else {
-        let (_, docs, bytes) = engine.stats_of(name)?;
-        (docs, bytes)
-    };
-    let age = now_ms.saturating_sub(i64::try_from(meta.creation_date).unwrap_or(i64::MAX));
-    let since_rollover = managed.rollover_time.map(|at| now_ms.saturating_sub(at));
-    let met = |condition: &Option<Condition>| match condition {
-        None | Some(Condition::Always) => true,
-        Some(Condition::MinIndexAge(text)) => age >= millis(text),
-        Some(Condition::MinDocCount(min)) => docs >= *min,
-        Some(Condition::MinSize(text)) => bytes >= units::bytes(text).unwrap_or(u64::MAX),
-        Some(Condition::MinRolloverAge(text)) => {
-            since_rollover.is_some_and(|since| since >= millis(text))
-        }
-    };
-    let chosen = state
-        .transitions
-        .iter()
-        .find(|transition| met(&transition.conditions));
-    let (text, status) = match chosen {
-        Some(transition) => (
-            format!("Transitioning to {} [index={name}]", transition.state_name),
-            "completed",
-        ),
-        None => (
-            format!("Evaluating transition conditions [index={name}]"),
-            "condition_not_met",
-        ),
-    };
-    managed.info = message(&text);
-    managed.transition_to = chosen.map(|transition| transition.state_name.clone());
-    managed.step = Some(Step {
-        name: TRANSITION_STEP.to_owned(),
-        start_time: now_ms,
-        status: status.to_owned(),
-    });
-    Ok(())
 }
 
 /// The rollover action: rolls the index's `rollover_alias` over when the index is its write index and a condition is

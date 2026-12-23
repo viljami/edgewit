@@ -218,24 +218,39 @@ impl Engine {
         Ok(())
     }
 
-    /// Checks that every node of the cluster can read `policy`: an older one knows only some of the ISM actions.
+    /// Checks that every node of the cluster can read `policy`: an older one knows only some of the ISM actions and
+    /// conditions.
     ///
     /// # Errors
     ///
-    /// `illegal_argument_exception` for another action while such a node is in the cluster.
+    /// `illegal_argument_exception` for another one while such a node is in the cluster.
     pub fn check_policy(&self, policy: &Policy) -> Result<(), IndexError> {
         let new = policy
             .states
             .iter()
             .flat_map(|state| &state.actions)
             .find(|action| action.kind.is_new());
-        match (new, self.peers()) {
-            (Some(action), Some(peers)) if !peers.all_have(ism::SINCE) => Err(too_old(
-                &format!("the ISM action [{}]", action.name()),
-                ism::SINCE,
-            )),
-            _ => Ok(()),
+        let Some(peers) = self.peers() else {
+            return Ok(());
+        };
+        if let Some(action) = new
+            && !peers.all_have(ism::SINCE)
+        {
+            let what = format!("the ISM action [{}]", action.name());
+            return Err(too_old(&what, ism::SINCE));
         }
+        let budget = policy
+            .states
+            .iter()
+            .flat_map(|state| &state.transitions)
+            .find_map(|transition| transition.conditions.as_ref()?.budget());
+        if let Some(name) = budget
+            && !peers.all_have(ism::budget::SINCE)
+        {
+            let what = format!("the ISM condition [{name}]");
+            return Err(too_old(&what, ism::budget::SINCE));
+        }
+        Ok(())
     }
 
     /// The cluster, on a node of one.

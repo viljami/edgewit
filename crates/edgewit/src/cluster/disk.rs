@@ -15,6 +15,8 @@ use edgewit_cluster::{
     state::disk::{DiskUsage, Level},
 };
 
+use edgewit_core::ism::budget::Storage;
+
 use super::{Cluster, route::Context};
 use crate::node::Node;
 
@@ -77,8 +79,8 @@ pub async fn run(context: Arc<Context>) {
     }
 }
 
-/// Asks every live data node for its disk usage, and records it when it [`changed`].
-async fn measure(cluster: &Cluster, node: &Node) -> Result<(), String> {
+/// Every live data node's disk usage by node id, but for nodes that do not answer.
+async fn ask(cluster: &Cluster, node: &Node) -> BTreeMap<String, DiskUsage> {
     let state = cluster.state();
     let asks = state
         .live_members()
@@ -96,15 +98,41 @@ async fn measure(cluster: &Cluster, node: &Node) -> Result<(), String> {
             };
             usage.map(|usage| (member.id.clone(), usage))
         });
-    let disks: BTreeMap<String, DiskUsage> = futures_util::future::join_all(asks)
-        .await
-        .into_iter()
-        .flatten()
-        .collect();
-    if changed(&state, &disks) {
+    let answers = futures_util::future::join_all(asks).await;
+    answers.into_iter().flatten().collect()
+}
+
+/// Asks for the disk usage of the nodes, and records it when it [`changed`].
+async fn measure(cluster: &Cluster, node: &Node) -> Result<(), String> {
+    let disks = ask(cluster, node).await;
+    if changed(&cluster.state(), &disks) {
         cluster.propose(Command::Disk(disks)).await?;
     }
     Ok(())
+}
+
+/// What the shard copies of each index take on every data node, and how full its disk is, as the nodes say now: the
+/// recorded usage may be from before the last index was deleted.
+///
+/// # Errors
+///
+/// This node cannot read its own shards.
+pub async fn storage(context: &Context) -> Result<Vec<Storage>, String> {
+    let (cluster, engine) = (&context.cluster, Arc::clone(&context.engine));
+    let (disks, copies) = tokio::join!(
+        ask(cluster, &context.node),
+        super::shards::gather(cluster, engine)
+    );
+    let copies = copies.map_err(|_| "this node cannot read its shards".to_owned())?;
+    let mut nodes: BTreeMap<String, Storage> = BTreeMap::new();
+    for ((uuid, _, node), figures) in copies {
+        let node = nodes.entry(node).or_default();
+        *node.indices.entry(uuid).or_default() += figures.bytes;
+    }
+    for (node, disk) in disks {
+        nodes.entry(node).or_default().disk = Some((disk.total, disk.free));
+    }
+    Ok(nodes.into_values().collect())
 }
 
 /// Whether `disks` differ from what `state` holds enough to record: another set of nodes, a node at another
