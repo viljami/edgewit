@@ -5,7 +5,10 @@ use std::path::Path;
 use rstest::rstest;
 use tantivy::Index;
 
-use super::super::{SEQ_NO, Store, StoredDoc, schema};
+use super::{
+    super::{SEQ_NO, Store, StoredDoc, schema},
+    column,
+};
 use crate::mapping::Mappings;
 
 const MEMORY: usize = 15 << 20;
@@ -71,6 +74,9 @@ fn a_read_finds_what_was_written_since(#[case] old: bool) {
     write(&mut store, 3, "a");
     write(&mut store, 4, "d");
     store.commit(5).expect("commit");
+    for reader in store.searcher().segment_readers() {
+        assert_eq!(column(reader).is_none(), old);
+    }
 
     for (from, expected) in [
         (0, vec![1, 2, 3, 4]),
