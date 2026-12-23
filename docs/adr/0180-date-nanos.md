@@ -26,4 +26,4 @@ Every answer of the compat tests comes from OpenSearch 3.10.1. All 83 named form
   - A decay function works. OpenSearch compares milliseconds with an origin in nanoseconds, so that every document gets a score of 0.
   - A sort of a `date` with `numeric_type: date_nanos` is refused as soon as a segment holds a date before 1970 or after 2262.
     OpenSearch refuses it when such a document matches.
-  - `null_value` and `locale` are refused, as on `date`.
+  - `locale` is refused, as on `date`. ADR 0203 adds `null_value`.

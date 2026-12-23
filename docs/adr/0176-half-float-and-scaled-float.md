@@ -31,4 +31,4 @@ OpenSearch shows the rounding in some places and not in others, and the two type
 - Nothing changes on disk for other fields. In a cluster, upgrade every node before mapping either type: an older node does not
   know them.
 - **Documented divergences:** `collapse`, `search_after` and the decay functions work on a `scaled_float`, where OpenSearch
-  refuses or fails. `coerce`, `null_value` and a `format` in `docvalue_fields` are refused, as for every number type.
+  refuses or fails. A `format` in `docvalue_fields` is refused, as for every number type. ADR 0203 adds `coerce` and `null_value`.
