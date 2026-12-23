@@ -19,7 +19,7 @@
 
 | Scripts | Painless everywhere, `_scripts`, search templates; pipeline aggregations take a subset |
 
-| Copying data | Repositories other than `fs`, `s3`, `azure` and `gcs`; searchable snapshots |
+| Copying data | Repositories other than `fs`, `s3`, `azure` and `gcs` |
 
 | ISM | the actions `allocation`, `shrink`, `alias`, `notification`, `rollup`, `transform`, `search_only`, `stop_replication` and `convert_index_to_remote` |
 

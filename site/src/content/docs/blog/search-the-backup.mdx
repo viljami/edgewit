@@ -1,0 +1,75 @@
+---
+title: 'Search the backup'
+description: 'Searchable snapshots: old indices stay in S3, Azure, Google Cloud or a shared directory and still answer searches, from nodes with a cache of the size you set.'
+date: 2026-12-23T18:00:00+02:00
+authors: edgewit
+tags: [release, clustering]
+excerpt: 'A million log lines from last year, on no data node. The snapshot answered the first search in 35 ms and the next one in 1 ms.'
+---
+
+Last year's logs are searched twice a year and take disk every day. Edgewit can now leave them in the snapshot repository
+and search them there.
+
+We took a snapshot of an index with 1,000,000 log lines, deleted the index, and restored it with one more key:
+
+```sh
+curl -X POST 'localhost:9200/_snapshot/old/2025/_restore?wait_for_completion=true' \
+  -H 'content-type: application/json' \
+  -d '{"indices": "logs-2025", "storage_type": "remote_snapshot"}'
+```
+
+```text
+index     shard prirep state   docs   store  node
+logs-2025 0     p      STARTED 499771 42.9mb warm-1
+logs-2025 1     p      STARTED 500229 43mb   warm-1
+```
+
+The two data nodes hold nothing of it. `warm-1` holds a cache.
+
+## What it costs
+
+Three nodes on one machine, the repository a directory on the same disk:
+
+| | |
+|---|---|
+| Full-text search, first time | 35 ms |
+| The same search again | 1 ms |
+| Errors of one week, newest first | 37 to 42 ms |
+| Count by level and by month, all documents | 55 to 71 ms |
+| Restore, first time | 16.1 s |
+| Restore, from then on | 0.014 s |
+
+Between the first search and the second is the download. From a store across a network it takes longer; the second search
+does not.
+
+## Why the first restore is slower
+
+An Edgewit snapshot holds documents, in chunks that snapshots share. That keeps a nightly backup small, and cannot be
+searched. So the first restore of this kind indexes the documents once more and puts the result beside the snapshot: 85 MB
+next to 228 MB here. Every later restore, in any cluster that uses the repository, finds it there.
+
+Snapshots you never search cost what they did before.
+
+## A cache, not a copy
+
+A node with the `warm` role downloads files in parts of 8 MB, as searches need them, and keeps them up to a limit:
+
+```yaml
+    environment:
+      node.roles: warm
+      node.search.cache.size: 50gb
+```
+
+When it is full, the part read longest ago goes. After a restart, the parts are still there. And as the node holds nothing
+that the repository lacks, losing it loses nothing: another warm node starts answering at once.
+
+A single node can have the role too, beside its others.
+
+## Where it differs from OpenSearch
+
+The request, the settings the index shows, the read-only error and the cache's statistics are OpenSearch's. OpenSearch
+searches the snapshot's own files, so its first restore is quick too. Without a warm node OpenSearch accepts the restore
+and leaves the shards unassigned; Edgewit refuses it and says what is missing.
+
+[Search a snapshot without restoring it](../../guides/backups/#search-a-snapshot-without-restoring-it) is the guide. The
+release is vNEXT.

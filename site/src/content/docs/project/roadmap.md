@@ -16,8 +16,7 @@ on the [releases page](../releases/).
 
 These come beside the list above, one at a time:
 
-1. **Searchable snapshots and search replicas.** Indices searched straight from a snapshot repository, and nodes that
-   only search.
+1. **Search replicas.** Nodes that only search, so heavy searches never slow writes down.
 
 1. **Traffic control.** Adaptive replica selection, weighted routing and zone decommission.
 

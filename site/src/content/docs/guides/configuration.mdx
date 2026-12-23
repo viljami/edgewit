@@ -97,6 +97,7 @@ edgewit --config edgewit.toml
 | `cluster.name` | `EDGEWIT_CLUSTER__NAME` or `cluster.name` | `edgewit` | Reported by `GET /`, `_cluster/health` and the node APIs. Not empty, no `:` |
 | `node.name` | `EDGEWIT_NODE__NAME` or `node.name` | `edgewit` | The node's name in `GET /` and the node APIs |
 | `node.roles` | `EDGEWIT_NODE__ROLES` or `node.roles` | `cluster_manager`, `data`, `ingest`, `remote_cluster_client` | OpenSearch's roles; one node must hold `data` and `cluster_manager`. Comma-separated in a variable |
+| `node.search.cache.size` | `EDGEWIT_NODE__SEARCH__CACHE__SIZE` or `node.search.cache.size` | `80%` on a node with the role `warm` alone, else none | The disk a `warm` node may use for the [snapshots it searches](../backups/#search-a-snapshot-without-restoring-it), such as `50%` or `100gb` (vNEXT) |
 | `node.attr.*` | `node.attr.<name>` | none | Free-form attributes, reported by `_nodes` and matched by allocation filters and awareness (such as `node.attr.zone`) |
 | `node.attr.remote_store.*` | `node.attr.remote_store.<name>` | none | The repositories that [keep every new index's shards](../clustering/#keep-shards-in-object-storage) (vNEXT) |
 | `discovery.type` | `EDGEWIT_DISCOVERY__TYPE` or `discovery.type` | `single-node`; `zen` when seed hosts or initial cluster managers are set | `single-node` or `zen` (a cluster). See [Running a cluster](../clustering/) |
