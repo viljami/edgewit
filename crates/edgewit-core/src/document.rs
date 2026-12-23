@@ -10,7 +10,8 @@ use crate::{
     data_stream::{Backing, check_timestamp},
     date_format,
     error::IndexError,
-    fields, java_number,
+    fields::{self, Conflicts},
+    java_number,
     mapping::{DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties},
 };
 
@@ -74,6 +75,7 @@ impl<'a> Rules<'a> {
 pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Result<(), IndexError> {
     let walk = Walk {
         mappings: rules.mappings,
+        conflicts: Conflicts::of(rules.mappings, document),
         rules,
         id,
         nested: Cell::new(0),
@@ -87,6 +89,8 @@ pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Resu
 
 struct Walk<'a> {
     mappings: &'a Mappings,
+    /// The fields that the index leaves out, whatever is in them.
+    conflicts: Conflicts,
     rules: &'a Rules<'a>,
     id: &'a str,
     /// The objects seen in `nested` fields.
@@ -128,6 +132,9 @@ impl Walk<'_> {
                 Some(rest) => Err(not_an_object(&full, rest, &full)),
                 None => self.metadata(&full, value),
             };
+        }
+        if self.conflicts.cover(&full) {
+            return Ok(());
         }
         let Some(field) = properties.get(head) else {
             // Under `true` and `*_allow_templates`, a field that could be mapped already was.
@@ -265,7 +272,7 @@ fn not_an_object(full: &str, rest: &str, kind: &str) -> IndexError {
     ))
 }
 
-fn join(path: &str, name: &str) -> String {
+pub(crate) fn join(path: &str, name: &str) -> String {
     if path.is_empty() {
         name.to_owned()
     } else {
@@ -300,7 +307,7 @@ fn geo_point(full: &str, value: &Value) -> Result<(), IndexError> {
 
 /// Whether one value (not null, not an array) fits `field`, with OpenSearch's coercions: numbers and booleans in
 /// strings, fractions truncated for integer types.
-fn fits(field: &FieldType, value: &Value) -> bool {
+pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
     match field {
         FieldType::Keyword | FieldType::Text(_) => !value.is_object(),
         FieldType::Long => integer(value, i64::MIN.into(), i64::MAX.into()),
