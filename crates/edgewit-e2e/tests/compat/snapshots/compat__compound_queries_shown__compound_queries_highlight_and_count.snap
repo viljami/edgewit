@@ -1,5 +1,5 @@
 ---
-source: crates/edgewit-e2e/tests/compat/compound_queries.rs
+source: crates/edgewit-e2e/tests/compat/compound_queries_shown.rs
 expression: shown
 ---
 {

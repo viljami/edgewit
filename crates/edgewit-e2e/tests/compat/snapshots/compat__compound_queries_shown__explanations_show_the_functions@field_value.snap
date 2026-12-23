@@ -1,9 +1,9 @@
 ---
-source: crates/edgewit-e2e/tests/compat/compound_queries.rs
+source: crates/edgewit-e2e/tests/compat/compound_queries_shown.rs
 expression: "explained[\"explanation\"]"
 ---
 {
-  "description": "avg of",
+  "description": "function score, product of:",
   "details": [
     {
       "description": "weight(t:fox in 2) [PerFieldSimilarity], result of:",
@@ -68,64 +68,9 @@ expression: "explained[\"explanation\"]"
       "description": "min of:",
       "details": [
         {
-          "description": "function score, score mode [sum]",
-          "details": [
-            {
-              "description": "function score, product of:",
-              "details": [
-                {
-                  "description": "match filter: ConstantScore(k:a)",
-                  "details": [],
-                  "value": 1.0
-                },
-                {
-                  "description": "product of:",
-                  "details": [
-                    {
-                      "description": "constant score 1.0 - no function provided",
-                      "details": [],
-                      "value": 1.0
-                    },
-                    {
-                      "description": "weight",
-                      "details": [],
-                      "value": 2.0
-                    }
-                  ],
-                  "value": 2.0
-                }
-              ],
-              "value": 2.0
-            },
-            {
-              "description": "function score, product of:",
-              "details": [
-                {
-                  "description": "match filter: t:dog",
-                  "details": [],
-                  "value": 1.0
-                },
-                {
-                  "description": "product of:",
-                  "details": [
-                    {
-                      "description": "constant score 1.0 - no function provided",
-                      "details": [],
-                      "value": 1.0
-                    },
-                    {
-                      "description": "weight",
-                      "details": [],
-                      "value": 5.0
-                    }
-                  ],
-                  "value": 5.0
-                }
-              ],
-              "value": 5.0
-            }
-          ],
-          "value": 7.0
+          "description": "field value function: log1p(doc['n'].value?:1.0 * factor=2.0)",
+          "details": [],
+          "value": 0.69897
         },
         {
           "description": "maxBoost",
@@ -133,8 +78,8 @@ expression: "explained[\"explanation\"]"
           "value": 340282350000000000000000000000000000000.0
         }
       ],
-      "value": 7.0
+      "value": 0.69897
     }
   ],
-  "value": 3.557235
+  "value": 0.08001123
 }
