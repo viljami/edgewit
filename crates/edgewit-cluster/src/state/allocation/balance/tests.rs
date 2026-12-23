@@ -53,19 +53,19 @@ impl Log {
         self.apply(&Command::Metadata(metadata));
     }
 
-    /// Adds index `old` with two shards, both kept on node `a`.
-    fn old_on_a(&mut self) {
+    /// Adds index `old` with `shards` shards, all kept on node `a`.
+    fn old_on_a(&mut self, shards: u32) {
         let mut metadata = self.state.metadata.clone();
         let name = "index.routing.allocation.require._name";
         let index = IndexShards {
             name: "old".to_owned(),
-            shards: 2,
+            shards,
             filters: Filters::from_settings("index.routing.allocation.", [(name, "node-a")]),
             ..IndexShards::default()
         };
         metadata.indices.insert("old".to_owned(), index);
         self.apply(&Command::Metadata(metadata));
-        assert_eq!(self.held("old")["a"], 2);
+        assert_eq!(self.held("old")["a"], shards as usize);
     }
 
     /// Brings every copy in sync until nothing moves any more; how many moves that took.
@@ -110,7 +110,7 @@ impl Log {
 #[test]
 fn a_new_index_is_spread_over_every_node_also_the_fuller_ones() {
     let mut log = Log::new(&["a", "b"]);
-    log.old_on_a();
+    log.old_on_a(2);
 
     log.index("new", 4, 0, -1);
 
@@ -137,7 +137,7 @@ fn each_index_is_evened_out_over_a_node_that_joins() {
 fn with_an_older_member_the_totals_alone_count() {
     let mut log = Log::new(&["a"]);
     log.apply(&Command::Join(member("b", "6.0.0")));
-    log.old_on_a();
+    log.old_on_a(2);
 
     log.index("new", 4, 0, 1);
 
@@ -177,4 +177,33 @@ fn a_lowered_limit_moves_copies_off() {
 
     let total = |node| log.held("one")[node] + log.held("two")[node];
     assert_eq!((total("a"), total("b")), (3, 3));
+}
+
+#[test]
+fn the_most_uneven_index_moves_first() {
+    let mut log = Log::new(&["a", "b"]);
+    for (index, shards) in [("aa", 4), ("mm", 8), ("zz", 4)] {
+        log.index(index, shards, 0, -1);
+    }
+    log.settle();
+
+    log.apply(&Command::Join(member("c", "99.0.0")));
+    let moving = |uuid: &str| {
+        log.state.allocation[uuid]
+            .iter()
+            .any(|c| c.moving.is_some())
+    };
+    assert_eq!(["aa", "mm", "zz"].map(moving), [false, true, false]);
+}
+
+#[test]
+fn a_copy_never_moves_to_a_node_that_holds_the_same_shard() {
+    let mut log = Log::new(&["a", "b"]);
+    log.old_on_a(4);
+    log.index("new", 1, 1, -1);
+
+    // `a` is far heavier, and `b` holds the other copy.
+    assert_eq!(log.settle(), 1, "the replica starts, and nothing moves");
+    assert_eq!(log.held("new"), BTreeMap::from([("a", 1), ("b", 1)]));
+    assert!(log.state.allocation["new"][0].moving.is_none());
 }
