@@ -21,3 +21,5 @@ serde_json = "1.0.157"
 tokio = { version = "1", features = ["io-util"] }
 
 [dev-dependencies]
+rstest = "0.26"
+tokio = { version = "1", features = ["io-util", "macros", "rt"] }
