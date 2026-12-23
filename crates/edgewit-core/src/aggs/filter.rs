@@ -14,7 +14,7 @@ use super::{
     adjacency::{self, Matrix},
     block,
     keyed::Keyed,
-    nested::is_nested,
+    nested::is_apart,
     plan::Plan,
     reader::Reader,
     request::{Agg, AggKind},
@@ -120,7 +120,7 @@ pub fn compile(aggs: &[Agg], ctx: &Context<'_>) -> Result<Vec<Box<dyn Weight>>, 
                 .map_err(std::io::Error::other)?;
             weights.push(weight);
         }
-        if !is_nested(&agg.kind) {
+        if !is_apart(&agg.kind) {
             weights.extend(compile(&agg.subs, ctx)?);
         }
     }
@@ -156,7 +156,7 @@ pub fn open<'a>(
                 })
             })
             .collect::<tantivy::Result<_>>()?;
-        if !is_nested(&agg.kind) {
+        if !is_apart(&agg.kind) {
             open(&agg.subs, &mut reader.subs, weights, segment)?;
         }
     }
@@ -169,7 +169,7 @@ pub fn mark(aggs: &[Agg], readers: &mut [Reader], docs: &[DocId]) {
         for matching in &mut reader.matching {
             matching.advance(docs);
         }
-        if !is_nested(&agg.kind) {
+        if !is_apart(&agg.kind) {
             mark(&agg.subs, &mut reader.subs, docs);
         }
     }

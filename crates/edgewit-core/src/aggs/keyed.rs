@@ -148,6 +148,14 @@ impl Keyed {
         })
     }
 
+    /// The key of each bucket with its place in [`Keyed::iter_mut`].
+    pub fn places(&self) -> impl Iterator<Item = (&Key, usize)> {
+        let place = |place: &u32| usize::try_from(*place).ok();
+        self.index
+            .iter()
+            .filter_map(move |(key, at)| Some((key, place(at)?)))
+    }
+
     /// Every bucket.
     pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Bucket> {
         self.buckets.iter_mut()

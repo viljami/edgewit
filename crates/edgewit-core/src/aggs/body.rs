@@ -3,7 +3,11 @@
 
 use serde_json::Value;
 
-use super::request::{AggKind, Calendar, Interval, Metric, Order, RangeSpec, Source};
+use super::{
+    request::{AggKind, Calendar, Interval, Metric, Order, RangeSpec, Source},
+    sample::DIVERSIFIED,
+    significant::{self, text::NAME as TEXT},
+};
 use crate::{
     error::IndexError,
     geo::cell::Grid,
@@ -33,7 +37,7 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
     for field in fields {
         match field.name.as_str() {
             "field" => source.field = Some(text(name, field)?),
-            "missing" => source.missing = Some(missing(name, field)?),
+            "missing" if name != TEXT => source.missing = Some(missing(name, field)?),
             "format" if formats(name) => source.format = Some(text(name, field)?),
             _ => rest.push(field),
         }
@@ -54,6 +58,8 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
         "geotile_grid" => super::grid::parse(Grid::Tile, called, &rest)?,
         "auto_date_histogram" => super::auto_dates::parse(called, &rest)?,
         "variable_width_histogram" => super::varied::parse(called, &rest)?,
+        _ if significant::is(name) => significant::parse(name, called, &rest)?,
+        DIVERSIFIED => super::sample::diversified(called, &rest)?,
         "rare_terms" => super::rare_terms::parse(called, &rest)?,
         "geo_distance" => super::geo_distance::parse(called, &rest)?,
         "extended_stats" => {
@@ -88,6 +94,7 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
     };
     if source.field.is_none() {
         let known = match kind {
+            _ if name == TEXT => "field",
             AggKind::GeoBounds { .. } | AggKind::IpRange(_) | AggKind::Grid(_) => "field",
             _ => "field, script",
         };
@@ -100,11 +107,12 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
 
 /// Whether `name` is a type that [`body`] reads.
 fn is_known(name: &str) -> bool {
-    const KNOWN: [&str; 23] = [
+    const KNOWN: [&str; 24] = [
         "auto_date_histogram",
         "cardinality",
         "date_histogram",
         "date_range",
+        DIVERSIFIED,
         "extended_stats",
         "geo_bounds",
         "geo_centroid",
@@ -125,7 +133,7 @@ fn is_known(name: &str) -> bool {
         "variable_width_histogram",
         "weighted_avg",
     ];
-    KNOWN.contains(&name) || Metric::named(name).is_some()
+    KNOWN.contains(&name) || significant::is(name) || Metric::named(name).is_some()
 }
 
 /// Whether an aggregation of type `name` takes a `format`.
@@ -133,6 +141,8 @@ fn formats(name: &str) -> bool {
     !matches!(
         name,
         "cardinality"
+            | DIVERSIFIED
+            | TEXT
             | "geo_bounds"
             | "geo_centroid"
             | "geo_distance"
@@ -202,12 +212,7 @@ pub(super) fn objects<'a>(agg: &str, field: &'a Field) -> Result<&'a [Node], Ind
 
 /// `field` of `agg` refused for what is wrong with `part` inside it.
 pub(super) fn invalid_in(agg: &str, field: &Field, part: &Field, cause: IndexError) -> IndexError {
-    IndexError::x_content(
-        part.value.pos,
-        agg,
-        &format!("failed to parse field [{}]", field.name),
-        Some(cause),
-    )
+    refused(agg, field, part.value.pos, cause)
 }
 
 /// `field` of `agg` refused for a value of another type than its own.

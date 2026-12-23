@@ -6,7 +6,7 @@ use crate::{
         request::{Agg, AggKind, Metric},
         values::Typed,
     },
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     mapping::{DEFAULT_DATE_FORMAT, FieldType},
 };
 
@@ -31,13 +31,22 @@ pub fn check(
             | AggKind::Grid(_),
             Typed::GeoPoint | Typed::Unmapped,
         ) => Typed::GeoPoint,
+        (AggKind::Sampler(_), typed)
+            if !matches!(typed, Typed::Ip | Typed::GeoPoint | Typed::Shape) =>
+        {
+            return Ok(typed.clone());
+        }
         (AggKind::IpRange(_), Typed::Ip | Typed::Unmapped) => Typed::Ip,
         (AggKind::WeightedAvg(_), Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape) => {
             return Err(not_a_number(path, field));
         }
-        (AggKind::Cardinality { .. } | AggKind::Terms { .. } | AggKind::RareTerms(_), typing)
-            if !matches!(typing, Typed::GeoPoint | Typed::Shape) =>
-        {
+        (
+            AggKind::Cardinality { .. }
+            | AggKind::Terms { .. }
+            | AggKind::RareTerms(_)
+            | AggKind::Significant(_),
+            typing,
+        ) if !matches!(typing, Typed::GeoPoint | Typed::Shape) => {
             return Ok(typed);
         }
         (
@@ -89,18 +98,23 @@ pub fn check_weight(path: &str, field: Option<&FieldType>) -> Result<(), IndexEr
     }
 }
 
-/// Refuses a `rare_terms` whose values, read as `typed`, may be fractions.
+/// Refuses a `rare_terms` or `significant_terms` whose values, read as `typed`, may be fractions.
 ///
 /// # Errors
 ///
-/// OpenSearch's `illegal_argument_exception`.
+/// OpenSearch's `illegal_argument_exception` and `unsupported_operation_exception`.
 pub fn check_whole(agg: &Agg, typed: &Typed) -> Result<(), IndexError> {
-    if matches!(agg.kind, AggKind::RareTerms(_)) && matches!(typed, Typed::Double | Typed::Float) {
-        return Err(IndexError::illegal_argument(
+    match agg.kind {
+        _ if !matches!(typed, Typed::Double | Typed::Float) => Ok(()),
+        AggKind::RareTerms(_) => Err(IndexError::illegal_argument(
             "RareTerms aggregation does not support floating point fields.",
-        ));
+        )),
+        AggKind::Significant(_) => Err(IndexError::of(
+            ErrorKind::UnsupportedOperationException,
+            "No support for examining floating point numerics",
+        )),
+        _ => Ok(()),
     }
-    Ok(())
 }
 
 fn not_a_number(path: &str, field: Option<&FieldType>) -> IndexError {

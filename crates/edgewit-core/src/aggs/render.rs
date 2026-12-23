@@ -11,7 +11,7 @@ use super::{
     plan::Plan,
     request::{Agg, AggKind, Order},
     state::{Bucket, State},
-    values::{Key, to_f64, to_i64},
+    values::{Key, Typed, to_f64, to_i64},
 };
 use crate::{
     breaker::{self, Charge},
@@ -67,6 +67,9 @@ fn one(agg: &Agg, plan: &Plan, mut state: State, charge: &Charge) -> Result<Valu
         (AggKind::Filters(filters), State::Ranges(found)) => {
             buckets::filters(agg, plan, filters, found, charge)?
         }
+        (AggKind::Sampler(_), State::Ranges(found)) if is_unmapped(agg, plan, &found) => {
+            json!({"doc_count": 0})
+        }
         (kind, State::Ranges(mut found)) if kind.is_single() => match found.pop() {
             Some(one) => buckets::bucket(agg, plan, one, charge)?,
             None => Value::Null,
@@ -77,9 +80,18 @@ fn one(agg: &Agg, plan: &Plan, mut state: State, charge: &Charge) -> Result<Valu
         (AggKind::Varied(asked), State::Varied(found)) => {
             found::varied(agg, plan, asked, *found, charge)?
         }
+        (AggKind::Significant(asked), State::Significant(found)) => {
+            significant::shown(agg, plan, asked, *found, charge)?
+        }
         (_, State::Buckets(buckets)) => bucketed(agg, plan, buckets.into_sorted(), charge)?,
         _ => Value::Null,
     })
+}
+
+/// Whether `found` is that of a `diversified_sampler` on a field that the index does not have.
+fn is_unmapped(agg: &Agg, plan: &Plan, found: &[Bucket]) -> bool {
+    let is_unknown = agg.source.field.is_some() && plan.typed == Typed::Unmapped;
+    is_unknown && found.iter().all(|bucket| bucket.count == 0)
 }
 
 /// `terms`, `histogram`, `date_histogram`, and the others that find their buckets.
@@ -198,13 +210,18 @@ pub(super) fn shown_key(kind: &AggKind, plan: &Plan, key: &Key) -> (Value, Optio
             plan.typed.text_in(as_f64(key), zone)
         }
         (
-            AggKind::Terms { .. } | AggKind::RareTerms(_) | AggKind::Histogram { .. },
+            AggKind::Terms { .. }
+            | AggKind::RareTerms(_)
+            | AggKind::Significant(_)
+            | AggKind::Histogram { .. },
             Key::Long(_) | Key::Double(_),
         ) => plan.text(as_f64(key)),
         _ => None,
     };
     let shown = match kind {
-        AggKind::Terms { .. } | AggKind::RareTerms(_) => plan.typed.key_value(key),
+        AggKind::Terms { .. } | AggKind::RareTerms(_) | AggKind::Significant(_) => {
+            plan.typed.key_value(key)
+        }
         AggKind::Grid(cells) => match key {
             Key::Long(cell) => Some(cells.grid.name(*cell).into()),
             _ => None,
@@ -358,6 +375,7 @@ pub mod fill;
 mod found;
 pub(super) mod metrics;
 mod ranges;
+mod significant;
 
 #[cfg(test)]
 mod tests;

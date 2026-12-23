@@ -30,16 +30,24 @@ impl Options {
     ///
     /// Its `illegal_argument_exception` for an unknown `execution_hint`, or a regular expression that is too long.
     pub fn check(&self, limits: &Limits) -> Result<(), IndexError> {
-        if let Some(hint) = &self.hint
-            && !matches!(hint.as_str(), "map" | "global_ordinals")
-        {
-            return Err(IndexError::illegal_argument(format!(
-                "Unknown `execution_hint`: [{hint}], expected any of [map, global_ordinals]"
-            )));
-        }
+        check_hint(self.hint.as_deref())?;
         self.picks
             .as_ref()
             .map_or(Ok(()), |picks| picks.check_length(limits))
+    }
+}
+
+/// Refuses an `execution_hint` that OpenSearch does not know.
+///
+/// # Errors
+///
+/// Its `illegal_argument_exception`.
+pub(super) fn check_hint(hint: Option<&str>) -> Result<(), IndexError> {
+    match hint {
+        None | Some("map" | "global_ordinals") => Ok(()),
+        Some(hint) => Err(IndexError::illegal_argument(format!(
+            "Unknown `execution_hint`: [{hint}], expected any of [map, global_ordinals]"
+        ))),
     }
 }
 
@@ -55,6 +63,7 @@ pub fn check(aggs: &[Agg], limits: &Limits) -> Result<(), IndexError> {
             AggKind::RareTerms(Rare {
                 picks: Some(picks), ..
             }) => picks.check_length(limits)?,
+            AggKind::Significant(asked) => asked.check(limits)?,
             _ => super::adjacency::check(agg, limits)?,
         }
         check(&agg.subs, limits)?;
