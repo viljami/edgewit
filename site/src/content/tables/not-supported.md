@@ -5,7 +5,7 @@
 
 | Search body | `ext`; `collate` in `suggest`; `explain` in `inner_hits`; `nested`, `_geo_distance` and `_script` in `sort` |
 
-| Bucket aggregations | `significant_terms`, `significant_text`, `sampler`, `diversified_sampler` |
+| Bucket aggregations | `children`, `parent`; `script` in `diversified_sampler`; `significant_terms`, `significant_text` and samplers under `nested`; `top_hits` in a sampler |
 
 | Metric aggregations | `scripted_metric`; `hdr` in `percentiles` and `percentile_ranks`; `script` in `weighted_avg`; the `holt` models of `moving_avg` |
 

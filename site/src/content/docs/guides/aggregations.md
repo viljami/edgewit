@@ -1,9 +1,9 @@
 ---
 title: Aggregations
-description: Put documents on a map, in rings around a place, in blocks of addresses, over time and by size, and find the values that few of them have.
+description: Put documents on a map, in rings around a place, in blocks of addresses, over time and by size, and find the values that few of them have or that set them apart.
 ---
 
-Eight bucket aggregations, all since vNEXT. The examples ask an index of six page views:
+Twelve bucket aggregations, all since vNEXT. Most examples ask an index of six page views:
 
 ```bash
 curl -X PUT localhost:9200/visits -H 'content-type: application/json' -d '{"mappings": {"properties": {
@@ -138,3 +138,73 @@ few. OpenSearch may miss a rare value; Edgewit counts them all.
 | `slow` | 2 |
 
 One view of the two slow ones failed. An index allows 100 filters (`index.max_adjacency_matrix_filters`).
+
+## What sets a result apart
+
+Ten messages to a help desk:
+
+```bash
+curl -X PUT localhost:9200/tickets -H 'content-type: application/json' -d '{"mappings": {"properties": {
+  "text": {"type": "text", "analyzer": "english"}, "by": {"type": "keyword"}
+}}}'
+curl -X POST 'localhost:9200/tickets/_bulk?refresh=true' -H 'content-type: application/x-ndjson' -d '
+{"index": {}}
+{"by": "ann", "text": "The printer is offline after the update"}
+{"index": {}}
+{"by": "ann", "text": "Printer prints blank pages since the update"}
+{"index": {}}
+{"by": "bo", "text": "My password does not work"}
+{"index": {}}
+{"by": "ann", "text": "The printer in room 4 is offline again"}
+{"index": {}}
+{"by": "cy", "text": "I cannot open the invoice"}
+{"index": {}}
+{"by": "cy", "text": "The invoice has the wrong address"}
+{"index": {}}
+{"by": "bo", "text": "The password reset mail does not arrive"}
+{"index": {}}
+{"by": "dee", "text": "Printer offline, the queue is full"}
+{"index": {}}
+{"by": "cy", "text": "How do I change my address"}
+{"index": {}}
+{"by": "dee", "text": "The screen stays black after the update"}
+'
+```
+
+What else do the messages about printers say? `significant_text` compares their words with those of the whole index. It
+reads each message again, so put it in a `sampler`, which passes on the 100 best matches of each shard.
+
+```json
+{
+  "query": {"match": {"text": "printer"}},
+  "aggs": {"best": {
+    "sampler": {"shard_size": 100},
+    "aggs": {"words": {"significant_text": {"field": "text", "min_doc_count": 2}}}
+  }}
+}
+```
+
+| `key` | `doc_count` | `bg_count` | `score` |
+|---|---|---|---|
+| `printer` | 4 | 4 | 1.5 |
+| `offlin` | 3 | 3 | 1.125 |
+| `updat` | 2 | 3 | 0.333 |
+
+Every message with "offline" is about a printer; of the three with "update", two are. The keys are the stems that the
+`english` analyzer makes. `min_doc_count` is 3 unless you say otherwise. `"filter_duplicate_text": true` skips passages
+that an earlier message had, such as a quoted reply.
+
+`significant_terms` does the same for keywords, numbers, dates and addresses:
+
+```json
+{
+  "query": {"match": {"text": "printer"}},
+  "aggs": {"who": {"significant_terms": {"field": "by", "min_doc_count": 2}}}
+}
+```
+
+The one bucket is `ann`, who wrote three of ten messages and three of the four about printers. `background_filter`
+compares with part of the index, such as last week's documents.
+
+`diversified_sampler` takes one document of each value of a `field`, or `max_docs_per_value` of them, so that one busy
+writer does not fill the sample.
