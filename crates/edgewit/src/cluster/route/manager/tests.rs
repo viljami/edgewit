@@ -49,3 +49,36 @@ async fn a_change_raft_refused_is_left_to_the_next_manager() {
     let answered = unless_refused(response).await;
     assert!(answered.is_none(), "{answered:?}");
 }
+
+/// The first template of a cluster makes a file that the cluster state does not hold yet.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_the_cluster_did_not_commit_leaves_no_new_metadata_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let context = alone(dir.path()).await;
+    let mut state = (*context.cluster.state()).clone();
+    state
+        .metadata
+        .files
+        .insert("cluster_settings.json".to_owned(), "{}".to_owned());
+    let request = Request::builder()
+        .method(Method::PUT)
+        .uri("/_index_template/logs")
+        .header("content-type", "application/json")
+        .body(Body::from(r#"{"index_patterns": ["logs-*"]}"#))
+        .unwrap();
+    let made = run_here(&context, request).await;
+    assert_eq!(made.status(), StatusCode::OK);
+    let matching = || {
+        context
+            .engine
+            .templates()
+            .matching("logs-1", false)
+            .unwrap()
+    };
+    assert!(matching().is_some());
+
+    crate::cluster::sync::restore(&context.cluster, &context.engine, &context.node, &state);
+
+    assert!(!dir.path().join("templates.json").exists());
+    assert!(matching().is_none());
+}
