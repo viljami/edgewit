@@ -294,6 +294,7 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 | Change feed (ADR 0074, 0088) | `changes` | `changes`, `cluster::feed` |
 | Segment replication (ADR 0100) | `shard` | `cluster::segments` |
 | Remote-backed storage (ADR 0142) | `remote`, `shard::remote`, `engine::remote`, `settings::remote_store`, `snapshot::system` | `config::remote_store`, `remote_store` |
+| Searchable snapshots (ADR 0143) | `searchable`, `engine::searchable`, `settings::searchable`, `store::schema` | `searchable`, `restore::searchable`; `state::searchable` in `edgewit-cluster` |
 | Limits on searches and writes (ADR 0103, 0115, 0120, 0125) | `breaker`, `stop` | `pressure`, `search::pool` |
 | Creating the index a write names (ADR 0124) | | `auto_create` |
 | Data streams (ADR 0130) | `data_stream`, `catalog::streams`, `engine::data_streams`, `template::data_stream` | `data_streams` |
