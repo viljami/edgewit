@@ -40,8 +40,7 @@ bucket, choose among the buckets, or stand beside them. OpenSearch has 15 pipeli
     it or answers its `script_exception`. Errors at run time have OpenSearch's types and Edgewit's words.
   - `lang: expression` takes a variable the script does not use, which OpenSearch refuses, and a `bucket_script` of
     `null` gives no value, where OpenSearch does not compile it.
-  - A `format` is checked when the request is parsed. An exponent with optional digits before it (`##0.0E0`) and an
-    empty format are a 400.
+  - A `format` is checked when the request is parsed.
   - The buckets of a keyed answer are a JSON object, whose keys Edgewit writes in order, whatever `bucket_sort` says.
   - A percentile that `percents` does not list is a 400 in a path.
   - `moving_avg` takes a `window` written as a text (`"5"`), as Grafana's data source sends it. OpenSearch refuses it.

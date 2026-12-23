@@ -103,6 +103,10 @@ reads a `buckets_path`, `parent` changes the buckets it stands in and `sibling` 
 `global` (ADR 0149); `include` decides which `terms` get a bucket, `empty_terms` adds those without documents, and
 `plan::order` checks the paths buckets are ordered by.
 
+`digests` answers `percentiles`, `percentile_ranks` and `median_absolute_deviation` from a `tdigest`, `points` holds
+`geo_bounds` and `geo_centroid`, `weighted` holds `weighted_avg`, and `measure` gives the one number of a metric that
+orders buckets. `decimal` writes and reads numbers in a `format` (ADR 0156).
+
 ## Grafana's requests (M11, ADR 0027)
 
 `edgewit-core::field_caps` answers `_field_caps` from the mappings (`crates/edgewit` `field_caps`);
