@@ -169,12 +169,12 @@ fn a_page_of_large_documents_ends_early() {
         let (_, page) = engine
             .changes("logs", since.as_deref(), MAX_SIZE, restriction)
             .unwrap();
-        if page.changes.is_empty() {
-            break;
-        }
         seen.extend(ids(&page));
         lengths.push(page.changes.len());
         since = Some(page.next.to_string());
+        if !page.more() {
+            break;
+        }
     }
 
     seen.sort_unstable();
