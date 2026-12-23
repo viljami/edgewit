@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 8.4.0
 ---
 
 Every [date format name](../../guides/mappings/#date-formats) of OpenSearch, such as `basic_date` and `week_date`, and ISO weeks in
