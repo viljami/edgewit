@@ -4,6 +4,7 @@ use rstest::{fixture, rstest};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+mod annotated;
 mod narrowing;
 mod sorting;
 mod stopping;

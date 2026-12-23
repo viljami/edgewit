@@ -1,0 +1,283 @@
+---
+source: crates/edgewit-e2e/tests/compat/rescore.rs
+expression: shown
+---
+{
+  "in the URL": [
+    [
+      "0",
+      "[index][1]",
+      null,
+      {
+        "description": "ConstantScore(k:fox)",
+        "details": [],
+        "value": 1.0
+      }
+    ]
+  ],
+  "in the body": [
+    [
+      "4",
+      "[index][1]",
+      0.43328914,
+      {
+        "description": "weight(t:cow) [PerFieldSimilarity], result of:",
+        "details": [
+          {
+            "description": "score(freq=1.0), computed as boost * idf * tf from:",
+            "details": [
+              {
+                "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+                "details": [
+                  {
+                    "description": "n, number of documents containing term",
+                    "details": [],
+                    "value": 6
+                  },
+                  {
+                    "description": "N, total number of documents with field",
+                    "details": [],
+                    "value": 14
+                  }
+                ],
+                "value": 0.83624804
+              },
+              {
+                "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+                "details": [
+                  {
+                    "description": "freq, occurrences of term within document",
+                    "details": [],
+                    "value": 1.0
+                  },
+                  {
+                    "description": "k1, term saturation parameter",
+                    "details": [],
+                    "value": 1.2
+                  },
+                  {
+                    "description": "b, length normalization parameter",
+                    "details": [],
+                    "value": 0.75
+                  },
+                  {
+                    "description": "dl, length of field",
+                    "details": [],
+                    "value": 2.0
+                  },
+                  {
+                    "description": "avgdl, average length of field",
+                    "details": [],
+                    "value": 2.857143
+                  }
+                ],
+                "value": 0.5181347
+              }
+            ],
+            "value": 0.43328914
+          }
+        ],
+        "value": 0.43328914
+      }
+    ]
+  ],
+  "rescored": [
+    [
+      "8",
+      "[index][1]",
+      26.0,
+      {
+        "description": "sum of:",
+        "details": [
+          {
+            "description": "product of:",
+            "details": [
+              {
+                "description": "product of:",
+                "details": [
+                  {
+                    "description": "k:(cat fox)",
+                    "details": [],
+                    "value": 1.0
+                  },
+                  {
+                    "description": "primaryWeight",
+                    "details": [],
+                    "value": 2.0
+                  }
+                ],
+                "value": 2.0
+              },
+              {
+                "description": "primaryWeight",
+                "details": [],
+                "value": 1.0
+              }
+            ],
+            "value": 2.0
+          },
+          {
+            "description": "product of:",
+            "details": [
+              {
+                "description": "min of:",
+                "details": [
+                  {
+                    "description": "field value function: none(doc['n'].value?:1.0 * factor=1.0)",
+                    "details": [],
+                    "value": 8.0
+                  },
+                  {
+                    "description": "maxBoost",
+                    "details": [],
+                    "value": 340282350000000000000000000000000000000.0
+                  }
+                ],
+                "value": 8.0
+              },
+              {
+                "description": "secondaryWeight",
+                "details": [],
+                "value": 3.0
+              }
+            ],
+            "value": 24.0
+          }
+        ],
+        "value": 26.0
+      }
+    ],
+    [
+      "2",
+      "[index][0]",
+      8.0,
+      {
+        "description": "sum of:",
+        "details": [
+          {
+            "description": "product of:",
+            "details": [
+              {
+                "description": "product of:",
+                "details": [
+                  {
+                    "description": "k:(cat fox)",
+                    "details": [],
+                    "value": 1.0
+                  },
+                  {
+                    "description": "primaryWeight",
+                    "details": [],
+                    "value": 2.0
+                  }
+                ],
+                "value": 2.0
+              },
+              {
+                "description": "primaryWeight",
+                "details": [],
+                "value": 1.0
+              }
+            ],
+            "value": 2.0
+          },
+          {
+            "description": "product of:",
+            "details": [
+              {
+                "description": "min of:",
+                "details": [
+                  {
+                    "description": "field value function: none(doc['n'].value?:1.0 * factor=1.0)",
+                    "details": [],
+                    "value": 2.0
+                  },
+                  {
+                    "description": "maxBoost",
+                    "details": [],
+                    "value": 340282350000000000000000000000000000000.0
+                  }
+                ],
+                "value": 2.0
+              },
+              {
+                "description": "secondaryWeight",
+                "details": [],
+                "value": 3.0
+              }
+            ],
+            "value": 6.0
+          }
+        ],
+        "value": 8.0
+      }
+    ],
+    [
+      "5",
+      "[index][0]",
+      2.0,
+      {
+        "description": "product of:",
+        "details": [
+          {
+            "description": "product of:",
+            "details": [
+              {
+                "description": "k:(cat fox)",
+                "details": [],
+                "value": 1.0
+              },
+              {
+                "description": "primaryWeight",
+                "details": [],
+                "value": 2.0
+              }
+            ],
+            "value": 2.0
+          },
+          {
+            "description": "primaryWeight",
+            "details": [],
+            "value": 1.0
+          }
+        ],
+        "value": 2.0
+      }
+    ],
+    [
+      "6",
+      "[index][0]",
+      2.0,
+      {
+        "description": "product of:",
+        "details": [
+          {
+            "description": "product of:",
+            "details": [
+              {
+                "description": "k:(cat fox)",
+                "details": [],
+                "value": 1.0
+              },
+              {
+                "description": "primaryWeight",
+                "details": [],
+                "value": 2.0
+              }
+            ],
+            "value": 2.0
+          },
+          {
+            "description": "primaryWeight",
+            "details": [],
+            "value": 1.0
+          }
+        ],
+        "value": 2.0
+      }
+    ]
+  ],
+  "the URL wins": [
+    null
+  ]
+}
