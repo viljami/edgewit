@@ -212,3 +212,50 @@ async fn a_cat_api_refuses_what_opensearch_refuses(
 
     assert_eq!(answer, (status, kind.to_owned(), reason.to_owned()));
 }
+
+/// How `path` shows its one size with each `bytes`.
+#[rstest]
+#[case::indices("/_cat/indices/{index}?h=store.size")]
+#[case::shards("/_cat/shards/{index}?h=store")]
+#[tokio::test]
+async fn bytes_shows_sizes_in_one_unit(#[case] path: &str) {
+    let name = unique_name("cat-bytes");
+    let body = json!({"settings": {"number_of_replicas": 0}});
+    assert_eq!(put_index(&name, Some(&body)).await.status(), StatusCode::OK);
+    let long = json!({"text": "word ".repeat(2000)}).to_string();
+    let bulk = format!("/{name}/_bulk?refresh=true");
+    let doc = format!("{{\"index\":{{}}}}\n{long}\n");
+    ok("POST", &bulk, Some(&doc)).await;
+    let path = path.replace("{index}", &name);
+
+    let mut shown = Vec::new();
+    for unit in ["b", "k", "kb", "gb"] {
+        let answer = ok("GET", &format!("{path}&bytes={unit}&format=json"), None).await;
+        let size = answer[0].as_object().and_then(|row| row.values().next());
+        let size = size.and_then(Value::as_str).map(str::parse::<u64>);
+        shown.push(size.expect("a size").expect("a whole number"));
+    }
+
+    delete_index_quietly(&name).await;
+    assert!(shown[0] > 0, "{shown:?}");
+    assert_eq!(shown[1], shown[0] / 1024, "{shown:?}");
+    assert_eq!(shown[2], shown[1], "{shown:?}");
+    assert_eq!(shown[3], 0, "{shown:?}");
+}
+
+#[tokio::test]
+async fn cat_nodeattrs_and_fielddata_show_their_columns() {
+    let attributes = ok("GET", "/_cat/nodeattrs?v", None).await;
+    let fielddata = ok("GET", "/_cat/fielddata/a,b?v", None).await;
+
+    let header = |answer: &Value| {
+        let line = answer.as_str().and_then(|text| text.lines().next());
+        let columns = line.expect("a header line").split_whitespace();
+        columns.map(str::to_owned).collect::<Vec<_>>()
+    };
+    assert_eq!(header(&attributes), ["node", "host", "ip", "attr", "value"]);
+    assert_eq!(
+        header(&fielddata),
+        ["id", "host", "ip", "node", "field", "size"]
+    );
+}

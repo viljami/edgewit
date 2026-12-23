@@ -42,6 +42,7 @@ mod silent;
 #[path = "../common/slow.rs"]
 mod slow;
 mod snapshots;
+mod stats;
 mod tasks;
 mod tls;
 mod transport;

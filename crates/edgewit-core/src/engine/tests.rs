@@ -144,9 +144,9 @@ fn counting_documents_makes_no_files_for_an_index_never_written_to() {
     let second = engine(dir.path());
     second.recover().unwrap();
 
-    assert_eq!(second.doc_count(&idle).unwrap(), 0);
+    assert_eq!(docs(&second, &idle), 0);
     assert!(!dir.path().join("indices").join(&idle.uuid).exists());
-    assert_eq!(second.doc_count(&written).unwrap(), 1);
+    assert_eq!(docs(&second, &written), 1);
 }
 
 #[test]
@@ -478,4 +478,13 @@ fn record(id: &str) -> crate::wal::Record {
         source: Some(r#"{"n":2}"#.to_owned()),
         routing: None,
     }
+}
+
+/// The searchable documents of the shards of `meta` that have files.
+fn docs(engine: &Engine, meta: &IndexMeta) -> u64 {
+    let shards = engine.written(meta).unwrap();
+    shards
+        .iter()
+        .map(|(_, shard)| shard.searcher().num_docs())
+        .sum()
 }

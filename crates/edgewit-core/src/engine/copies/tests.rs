@@ -95,7 +95,7 @@ fn a_request_on_many_indices_opens_those_with_files() {
 
     assert_eq!(engine.open_shards(), metas.len());
     for meta in &metas {
-        assert_eq!(engine.doc_count(meta).unwrap(), 1);
+        assert_eq!(docs(&engine, meta), 1);
     }
 }
 
@@ -111,10 +111,19 @@ fn an_index_that_takes_long_to_open_holds_up_no_other() {
         // Two indices may share a gate, but hardly all of them.
         for meta in others {
             let (engine, opened) = (&engine, opened.clone());
-            scope.spawn(move || opened.send(engine.doc_count(meta).unwrap()));
+            scope.spawn(move || opened.send(docs(engine, meta)));
         }
         let first = some.recv_timeout(std::time::Duration::from_secs(10));
         drop(opening);
         assert_eq!(first, Ok(1));
     });
+}
+
+/// The searchable documents of the shards of `meta` that have files.
+fn docs(engine: &Engine, meta: &IndexMeta) -> u64 {
+    let shards = engine.written(meta).unwrap();
+    shards
+        .iter()
+        .map(|(_, shard)| shard.searcher().num_docs())
+        .sum()
 }
