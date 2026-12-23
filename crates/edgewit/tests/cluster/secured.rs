@@ -25,6 +25,11 @@ const ROLES: &str = r#"own_documents:
     - index_patterns: ["notes-*"]
       dls: '{"term": {"owner": "${user.name}"}}'
       allowed_actions: [read, "indices:admin/data_stream/get"]
+    - index_patterns: [orders]
+      dls: '{"term": {"owner": "${user.name}"}}'
+      fls: ['~items.hidden_note']
+      masked_fields: ['items.secret_sku']
+      allowed_actions: [read]
 forwards:
   cluster_permissions: ["cluster:admin/edgewit/forward/*"]
   index_permissions:
@@ -260,4 +265,124 @@ async fn a_role_on_a_data_stream_covers_its_backing_indices() {
         let (status, answer) = cluster.call(coordinator, method, path, None).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{path}: {answer}");
     }
+}
+
+/// `orders`, three shards: documents 1..4, the odd ones kirk's, each with `nested` `items` whose `secret_sku` the role
+/// masks and whose `hidden_note` the role hides.
+async fn orders(cluster: &Cluster, at: usize) {
+    let index = json!({
+        "settings": {"number_of_shards": 3, "number_of_replicas": 0},
+        "mappings": {"properties": {
+            "owner": {"type": "keyword"},
+            "items": {"type": "nested", "properties": {
+                "name": {"type": "keyword"},
+                "secret_sku": {"type": "keyword"},
+                "hidden_note": {"type": "keyword"},
+                "price": {"type": "integer"}
+            }}
+        }}
+    });
+    let (status, created) = cluster
+        .call(at, Method::PUT, "/orders", Some(&index.to_string()))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{created}");
+    let mut lines = Vec::new();
+    for n in 1..=4 {
+        let owner = if n % 2 == 1 { "kirk" } else { "spock" };
+        lines.push(json!({"index": {"_index": "orders", "_id": n.to_string()}}).to_string());
+        lines.push(
+            json!({"owner": owner, "items": [
+                {"name": "shirt", "secret_sku": format!("SKU-{n}A"), "hidden_note": format!("hn-{n}A"), "price": 10},
+                {"name": "hat", "secret_sku": format!("SKU-{n}B"), "hidden_note": format!("hn-{n}B"), "price": 20}
+            ]})
+            .to_string(),
+        );
+    }
+    let bulk = lines.join("\n") + "\n";
+    let (status, answer) = cluster
+        .call(at, Method::POST, "/_bulk?refresh=true", Some(&bulk))
+        .await;
+    assert_eq!(
+        (status, &answer["errors"]),
+        (StatusCode::OK, &json!(false)),
+        "{answer}"
+    );
+    cluster
+        .wait(at, "/_cluster/health", |health| health["status"] == "green")
+        .await;
+}
+
+/// A nested object as kirk may read it: `secret_sku` hashed, `hidden_note` gone, the rest shown.
+fn assert_restricted_item(item: &Value) {
+    assert!(
+        item.get("hidden_note").is_none(),
+        "fls leaked hidden_note: {item}"
+    );
+    let sku = item["secret_sku"].as_str().expect("secret_sku");
+    assert_eq!(sku.len(), 64, "secret_sku not masked: {item}");
+    assert!(
+        !sku.starts_with("SKU-"),
+        "secret_sku leaked in the clear: {item}"
+    );
+    assert!(item.get("name").is_some(), "name should be shown: {item}");
+}
+
+/// `inner_hits` runs on the data node, which reads `_source` and applies the user's field-level security and masks
+/// there, then the coordinating-only node streams the objects back. A restricted user's `inner_hits` and `_field_caps`
+/// must carry those limits across nodes, as a plain search does (ADR 0040, ADR 0117).
+#[tokio::test(flavor = "multi_thread")]
+async fn inner_hits_and_field_caps_stay_restricted_across_nodes() {
+    let mut cluster = Cluster::start_as(secured, Some(login("admin"))).await;
+    let coordinator = cluster.node("c1");
+    orders(&cluster, coordinator).await;
+
+    cluster.auth = Some(login("kirk"));
+    let body = json!({
+        "query": {"nested": {"path": "items", "query": {"match_all": {}}, "inner_hits": {}}}
+    })
+    .to_string();
+    let (status, searched) = cluster
+        .call(coordinator, Method::POST, "/orders/_search", Some(&body))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{searched}");
+
+    // DLS: only kirk's documents (1 and 3), across all three shards.
+    assert_eq!(ids(&searched["hits"]["hits"]), ["1", "3"], "{searched}");
+    let mut inner_objects = 0;
+    for hit in searched["hits"]["hits"].as_array().expect("hits") {
+        assert_eq!(hit["_source"]["owner"], "kirk", "{hit}");
+        let objects = hit["inner_hits"]["items"]["hits"]["hits"]
+            .as_array()
+            .expect("inner hits");
+        assert!(!objects.is_empty(), "inner_hits missing: {hit}");
+        for object in objects {
+            assert_restricted_item(&object["_source"]);
+            inner_objects += 1;
+        }
+    }
+    assert_eq!(
+        inner_objects, 4,
+        "two kirk documents, two items each: {searched}"
+    );
+
+    // A nested query on the masked field still matches its real value (as in OpenSearch), but reveals nothing.
+    let by_sku = json!({
+        "query": {"nested": {"path": "items", "query": {"term": {"items.secret_sku": "SKU-1A"}}}}
+    })
+    .to_string();
+    let (_, matched) = cluster
+        .call(coordinator, Method::POST, "/orders/_search", Some(&by_sku))
+        .await;
+    assert_eq!(ids(&matched["hits"]["hits"]), ["1"], "{matched}");
+
+    // FLS: the hidden nested field is absent from _field_caps on the coordinating node.
+    let caps = cluster
+        .get(coordinator, "/orders/_field_caps?fields=items.*")
+        .await;
+    let fields = caps["fields"].as_object().expect("fields");
+    assert!(
+        !fields.contains_key("items.hidden_note"),
+        "fls-hidden field leaked through _field_caps: {caps}"
+    );
+    assert!(fields.contains_key("items.name"), "{caps}");
 }
