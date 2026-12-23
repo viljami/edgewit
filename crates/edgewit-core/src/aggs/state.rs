@@ -74,6 +74,8 @@ pub enum State {
     Suggested(Vec<Vec<suggest::Entry>>),
     /// The same of its `completion` suggestions, when there are any.
     Completed(Vec<Vec<suggest::Completed>>),
+    /// And what the shard's part of the search took, as JSON, when the request has `profile`.
+    Profiled(String),
 }
 
 /// A bucket: its document count and the states of the aggregations nested in it.
@@ -335,7 +337,7 @@ fn collect_one(
                 );
             }
         }
-        State::Empty | State::Suggested(_) | State::Completed(_) => {}
+        State::Empty | State::Suggested(_) | State::Completed(_) | State::Profiled(_) => {}
         State::Weighted(weighted) => {
             if let (Some(weights), Some(plan)) = (reader.subs.first_mut(), plan.subs.first()) {
                 weights.read_values(plan, doc);

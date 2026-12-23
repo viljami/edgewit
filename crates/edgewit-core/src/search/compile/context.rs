@@ -3,7 +3,11 @@
 use tantivy::Searcher;
 
 use crate::{
-    catalog::IndexMeta, mapping::Mappings, search::nested::Nesting, settings::Limits, shard::Shard,
+    catalog::IndexMeta,
+    mapping::Mappings,
+    search::{nested::Nesting, profile::Clauses},
+    settings::Limits,
+    shard::Shard,
     store::SchemaFields,
 };
 
@@ -25,6 +29,8 @@ pub struct Context<'a> {
     pub nesting: Nesting<'a>,
     /// The shard's number in its index.
     pub shard: u32,
+    /// With `profile`, what times each clause.
+    pub profile: Option<&'a Clauses>,
 }
 
 impl<'a> Context<'a> {
@@ -42,6 +48,7 @@ impl<'a> Context<'a> {
             peers: &[],
             nesting: Nesting::default(),
             shard: shard.number(),
+            profile: None,
         }
     }
 }

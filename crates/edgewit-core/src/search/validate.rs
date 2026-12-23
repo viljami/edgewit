@@ -42,16 +42,8 @@ pub fn validate(
         let query = &*filtered(query, filters, &meta.name);
         let searcher = shard.searcher();
         let ctx = compile::Context {
-            mappings: &meta.mappings,
-            searcher: &searcher,
-            schema: shard.schema_fields(),
-            now,
-            index: &meta.name,
-            uuid: &meta.uuid,
-            limits: &meta.settings.limits,
-            peers: &[],
             nesting: Nesting::default().within(&none),
-            shard: shard.number(),
+            ..compile::Context::of((meta, shard), &searcher, now)
         };
         let result =
             compile::compile(query, &ctx).map(|_| describe(&expanded(query, &ctx), &meta.mappings));

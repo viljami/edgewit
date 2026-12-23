@@ -39,6 +39,7 @@ pub mod partial;
 pub mod phrase_prefix;
 pub mod pinned;
 pub mod places;
+pub mod profile;
 pub mod query;
 pub mod query_string;
 mod render_hit;
@@ -119,6 +120,8 @@ pub struct SearchResult {
     pub aggregations: Option<Map<String, Value>>,
     /// The `suggest` object, when the request asked for any suggestion.
     pub suggest: Option<Map<String, Value>>,
+    /// What each shard's part took, when the request has `profile`.
+    pub profile: Option<Vec<Value>>,
     /// Whether the search stopped at its `timeout` with what it had found (ADR 0115).
     pub timed_out: bool,
     /// Whether a shard stopped at `terminate_after`; `None` when the answer does not say.
@@ -146,7 +149,12 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
         pinned::holding(targets, || {
             let found = search_pinned(targets, request)?;
             let suggest = suggested(targets, request)?;
-            Ok(SearchResult { suggest, ..found })
+            let profile = profile::all(targets, request)?;
+            Ok(SearchResult {
+                suggest,
+                profile,
+                ..found
+            })
         })
     });
     Ok(SearchResult {
@@ -210,6 +218,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
             place: target,
             peers: &peers,
             charge: &charge,
+            clocks: None,
         };
         let before = charge.held();
         let started = std::time::Instant::now();
@@ -267,6 +276,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         shards: targets.len(),
         aggregations: finish(targets, request, aggregated, &charge)?,
         suggest: None,
+        profile: None,
         timed_out: false,
         terminated_early: request.terminated_early(stopped),
     })
