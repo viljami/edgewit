@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "index_patterns": [
+        "P-*"
+      ],
+      "settings": {
+        "number_of_shards": 0
+      }
+    },
+    "400 Bad Request illegal_argument_exception: Failed to parse value [0] for setting [index.number_of_shards] must be >= 1"
+  ]
+]

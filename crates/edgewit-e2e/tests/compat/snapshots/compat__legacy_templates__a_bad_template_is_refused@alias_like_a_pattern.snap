@@ -1,0 +1,19 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "aliases": {
+        "P-x": {}
+      },
+      "index_patterns": [
+        "P-*",
+        "P-x"
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: alias [P-x] cannot be the same as any pattern in [P-*, P-x]"
+  ]
+]

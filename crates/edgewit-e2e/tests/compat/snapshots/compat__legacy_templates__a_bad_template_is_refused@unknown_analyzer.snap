@@ -1,0 +1,23 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "index_patterns": [
+        "P-*"
+      ],
+      "mappings": {
+        "properties": {
+          "x": {
+            "analyzer": "nope",
+            "type": "text"
+          }
+        }
+      }
+    },
+    "400 Bad Request mapper_parsing_exception: Failed to parse mapping [_doc]: analyzer [nope] has not been configured in mappings <- illegal_argument_exception: analyzer [nope] has not been configured in mappings"
+  ]
+]

@@ -1,0 +1,11 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {},
+    "400 Bad Request action_request_validation_exception: Validation Failed: 1: index patterns are missing;"
+  ]
+]
