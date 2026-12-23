@@ -12,6 +12,7 @@ use axum::{
     extract::State,
     response::{IntoResponse, Response},
 };
+use edgewit_cluster::ClusterState;
 use serde::{Deserialize, Serialize};
 
 use super::super::{Cluster, route::Context};
@@ -40,6 +41,16 @@ pub struct PeerRecovery {
     pub bytes: u64,
     /// The copy is in sync: the recovery is over.
     pub done: bool,
+}
+
+impl PeerRecovery {
+    /// Whether `state` has the copy in sync, or made it the primary.
+    fn is_over(&self, state: &ClusterState) -> bool {
+        let copies = state.copies(&self.uuid, self.shard);
+        copies.is_some_and(|copies| {
+            copies.in_sync.contains(&self.target) || copies.primary.as_ref() == Some(&self.target)
+        })
+    }
 }
 
 /// The recoveries this node took, by index uuid and shard number.
@@ -90,12 +101,7 @@ impl Recoveries {
         self.lock()
             .values()
             .map(|recovery| PeerRecovery {
-                done: state
-                    .copies(&recovery.uuid, recovery.shard)
-                    .is_some_and(|copies| {
-                        copies.in_sync.contains(&recovery.target)
-                            || copies.primary.as_ref() == Some(&recovery.target)
-                    }),
+                done: recovery.is_over(&state),
                 ..recovery.clone()
             })
             .collect()
@@ -132,5 +138,16 @@ pub async fn gather(cluster: &Cluster) -> Vec<PeerRecovery> {
     for answer in futures_util::future::join_all(remote).await {
         all.extend(answer.unwrap_or_default());
     }
+    settle(&cluster.state(), &mut all);
     all
 }
+
+/// Marks the recoveries `state` has over: a node may not have applied yet that its copy is in sync.
+fn settle(state: &ClusterState, recoveries: &mut [PeerRecovery]) {
+    for recovery in recoveries {
+        recovery.done |= recovery.is_over(state);
+    }
+}
+
+#[cfg(test)]
+mod tests;
