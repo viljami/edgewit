@@ -294,3 +294,21 @@ fn check_new_types(document: &Value) -> Result<(), IndexError> {
     .unwrap();
     check(&Rules::of(&meta), "1", document.as_object().unwrap())
 }
+
+/// Each value must fit the multi-fields too, and a list is read item by item.
+#[rstest]
+#[case::null(json!(null), None)]
+#[case::nulls(json!([null, "7"]), None)]
+#[case::list(json!(["7", "x"]), Some("failed to parse field [f.n] of type [long] in document with id '1'. Preview of field's value: 'x'"))]
+#[case::reserved(json!(["7\u{1f}"]), Some("failed to parse"))]
+fn values_fit_the_multi_fields(#[case] value: Value, #[case] refused: Option<&str>) {
+    let mut meta = IndexMeta::new("multi").unwrap();
+    meta.mappings = Mappings::parse(&json!({"properties": {"f": {"type": "keyword", "fields": {
+        "n": {"type": "long"},
+        "c": {"type": "completion"},
+    }}}}))
+    .unwrap();
+    let document = json!({ "f": value });
+    let checked = check(&Rules::of(&meta), "1", document.as_object().unwrap());
+    assert_eq!(checked.err().map(|error| error.reason).as_deref(), refused);
+}

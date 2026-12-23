@@ -1,0 +1,91 @@
+---
+source: crates/edgewit-e2e/tests/compat/refused_values.rs
+expression: refused
+---
+[
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [date] in document with id '1'. Preview of field's value: 'x'",
+      "illegal_argument_exception: failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]",
+      "date_time_parse_exception: Failed to parse with all enclosed parsers"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "x"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [date] in document with id '1'. Preview of field's value: '1.5x'",
+      "illegal_argument_exception: failed to parse date field [1.5x] with format [strict_date_optional_time||epoch_millis]",
+      "date_time_parse_exception: Failed to parse with all enclosed parsers"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "1.5x"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [date] in document with id '1'. Preview of field's value: '10.0.0.256'",
+      "illegal_argument_exception: failed to parse date field [10.0.0.256] with format [strict_date_optional_time||epoch_millis]",
+      "date_time_parse_exception: Failed to parse with all enclosed parsers"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "10.0.0.256"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [date] in document with id '1'. Preview of field's value: 'true'",
+      "illegal_argument_exception: failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]",
+      "date_time_parse_exception: Failed to parse with all enclosed parsers"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": true
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [date] in document with id '1'. Preview of field's value: '{a=1}'",
+      "illegal_state_exception: Can't get text on a START_OBJECT"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [date] in document with id '1'. Preview of field's value: 'x'",
+      "illegal_argument_exception: failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]",
+      "date_time_parse_exception: Failed to parse with all enclosed parsers"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": [
+      1,
+      "x"
+    ]
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [date] in document with id '1'. Preview of field's value: '1e400'",
+      "illegal_argument_exception: failed to parse date field [1e400] with format [strict_date_optional_time||epoch_millis]",
+      "date_time_parse_exception: Failed to parse with all enclosed parsers"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "1e400"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [date] in document with id '1'. Preview of field's value: '99999999999999999999'",
+      "illegal_argument_exception: failed to parse date field [99999999999999999999] with format [strict_date_optional_time||epoch_millis]",
+      "date_time_parse_exception: Failed to parse with all enclosed parsers"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "99999999999999999999"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [date] in document with id '1'. Preview of field's value: '2020-13-01'",
+      "illegal_argument_exception: failed to parse date field [2020-13-01] with format [strict_date_optional_time||epoch_millis]",
+      "date_time_parse_exception: Failed to parse with all enclosed parsers"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "2020-13-01"
+  }
+]

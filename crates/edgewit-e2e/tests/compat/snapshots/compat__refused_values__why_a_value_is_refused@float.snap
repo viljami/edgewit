@@ -1,0 +1,75 @@
+---
+source: crates/edgewit-e2e/tests/compat/refused_values.rs
+expression: refused
+---
+[
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [float] in document with id '1'. Preview of field's value: 'x'",
+      "number_format_exception: For input string: \"x\""
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "x"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [float] in document with id '1'. Preview of field's value: '1.5x'",
+      "number_format_exception: For input string: \"1.5x\""
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "1.5x"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [float] in document with id '1'. Preview of field's value: '10.0.0.256'",
+      "number_format_exception: multiple points"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "10.0.0.256"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [float] in document with id '1'. Preview of field's value: 'true'",
+      "input_coercion_exception: Current token (VALUE_TRUE) not numeric, cannot use numeric value accessors"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": true
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [float] in document with id '1'. Preview of field's value: '{a=1}'",
+      "input_coercion_exception: Current token (START_OBJECT) not numeric, cannot use numeric value accessors"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [float] in document with id '1'. Preview of field's value: 'x'",
+      "number_format_exception: For input string: \"x\""
+    ],
+    "root": "mapper_parsing_exception",
+    "value": [
+      1,
+      "x"
+    ]
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [float] in document with id '1'. Preview of field's value: '1e400'",
+      "illegal_argument_exception: [float] supports only finite values, but got [Infinity]"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "1e400"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [float] in document with id '1'. Preview of field's value: '2020-13-01'",
+      "number_format_exception: For input string: \"2020-13-01\""
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "2020-13-01"
+  }
+]

@@ -1,0 +1,147 @@
+---
+source: crates/edgewit-e2e/tests/compat/refused_values.rs
+expression: refused
+---
+[
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: 'x'",
+      "illegal_argument_exception: 'x' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "x"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '1.5x'",
+      "illegal_argument_exception: '1.5x' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "1.5x"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '10.0.0.256'",
+      "illegal_argument_exception: '10.0.0.256' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "10.0.0.256"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: 'true'",
+      "illegal_argument_exception: 'true' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": true
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '{a=1}'",
+      "illegal_state_exception: Can't get text on a START_OBJECT"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": {
+      "a": 1
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '1'",
+      "illegal_argument_exception: '1' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": [
+      1,
+      "x"
+    ]
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '1e400'",
+      "illegal_argument_exception: '1e400' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "1e400"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '99999999999999999999'",
+      "illegal_argument_exception: '99999999999999999999' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "99999999999999999999"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '70000'",
+      "illegal_argument_exception: '70000' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "70000"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '300'",
+      "illegal_argument_exception: '300' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "300"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '3000000000000'",
+      "illegal_argument_exception: '3000000000000' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": 3000000000000
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '70000'",
+      "illegal_argument_exception: '70000' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": 70000
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '300'",
+      "illegal_argument_exception: '300' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": 300
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '-1'",
+      "illegal_argument_exception: '-1' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": -1
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '-1'",
+      "illegal_argument_exception: '-1' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "-1"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '1.5'",
+      "illegal_argument_exception: '1.5' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": 1.5
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [ip] in document with id '1'. Preview of field's value: '2020-13-01'",
+      "illegal_argument_exception: '2020-13-01' is not an IP string literal."
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "2020-13-01"
+  }
+]

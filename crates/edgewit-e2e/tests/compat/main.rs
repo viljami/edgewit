@@ -145,6 +145,7 @@ mod query_string_letters;
 mod query_string_stop_words;
 mod refresh;
 mod refresh_interval;
+mod refused_values;
 mod regexp;
 mod reindex;
 mod remote_store;

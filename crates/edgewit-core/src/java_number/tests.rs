@@ -2,7 +2,7 @@
 
 use rstest::rstest;
 
-use super::{parse_double, parse_long};
+use super::{parse_double, parse_long, refusal};
 
 #[rstest]
 #[case::digits("5", Some(5))]
@@ -48,4 +48,14 @@ fn doubles(#[case] text: &str, #[case] double: Option<f64>) {
 #[test]
 fn nan_is_a_double() {
     assert!(parse_double("NaN").is_some_and(f64::is_nan));
+}
+
+#[rstest]
+#[case::letters("x", "For input string: \"x\"")]
+#[case::two_points("10.0.0", "multiple points")]
+#[case::signed(" -1..", "multiple points")]
+#[case::letter_first("1.x.2", "For input string: \"1.x.2\"")]
+#[case::blank(" ", "empty String")]
+fn what_java_says_of_no_number(#[case] text: &str, #[case] reason: &str) {
+    assert_eq!(refusal(text).reason, reason);
 }

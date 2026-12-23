@@ -1,0 +1,372 @@
+---
+source: crates/edgewit-e2e/tests/compat/refused_values.rs
+expression: shown
+---
+[
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": "1,2"
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": " 1 , 2 "
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": "1,2,3"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: failed to parse [1,2,3,4], expected 2 or 3 coordinates but found: [4]"
+    ],
+    "root": "parse_exception",
+    "value": "1,2,3,4"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: latitude must be a number"
+    ],
+    "root": "parse_exception",
+    "value": "a,b"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: longitude must be a number"
+    ],
+    "root": "parse_exception",
+    "value": "1,b"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "illegal_argument_exception: illegal latitude value [91.0] for f"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "91,2"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "illegal_argument_exception: illegal longitude value [181.0] for f"
+    ],
+    "root": "mapper_parsing_exception",
+    "value": "1,181"
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": "POINT(2 1)"
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": "point (2 1 3)"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: Invalid WKT format"
+    ],
+    "root": "parse_exception",
+    "value": "POINT(2)"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: Invalid WKT format"
+    ],
+    "root": "parse_exception",
+    "value": "POINT(2 91)"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: Invalid WKT format"
+    ],
+    "root": "parse_exception",
+    "value": "POINT(a b)"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: latitude must be a number"
+    ],
+    "root": "parse_exception",
+    "value": "LINESTRING(1 2,3 4)"
+  },
+  {
+    "has": [
+      "50.625, 0.0"
+    ],
+    "ignored": null,
+    "value": "u10"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: unsupported symbol [U] in geohash [U10]"
+    ],
+    "root": "parse_exception",
+    "value": "U10"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: unsupported symbol [a] in geohash [u1a]"
+    ],
+    "root": "parse_exception",
+    "value": "u1a"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: unsupported symbol [ä] in geohash [uä]"
+    ],
+    "root": "parse_exception",
+    "value": "uä"
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: empty geohash"
+    ],
+    "root": "parse_exception",
+    "value": ""
+  },
+  {
+    "has": [
+      "0.9999999403953552, 1.9999998807907104"
+    ],
+    "ignored": null,
+    "value": "s01mtw037ms0"
+  },
+  {
+    "has": [
+      "0.9999999403953552, 1.9999998807907104"
+    ],
+    "ignored": null,
+    "value": "s01mtw037ms0abc"
+  },
+  {
+    "has": [
+      "1.9999999646097422, 0.9999999403953552"
+    ],
+    "ignored": null,
+    "value": [
+      1,
+      2
+    ]
+  },
+  {
+    "has": [
+      "1.9999999646097422, 0.9999999403953552"
+    ],
+    "ignored": null,
+    "value": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: geo_point expected"
+    ],
+    "root": "parse_exception",
+    "value": [
+      null
+    ]
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: geo_point expected"
+    ],
+    "root": "parse_exception",
+    "value": [
+      [
+        1,
+        2
+      ],
+      null
+    ]
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422",
+      "50.625, 0.0"
+    ],
+    "ignored": null,
+    "value": [
+      "u10",
+      "1,2"
+    ]
+  },
+  {
+    "has": [
+      "50.625, 0.0"
+    ],
+    "ignored": null,
+    "value": {
+      "geohash": "u10"
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: unsupported symbol [U] in geohash [U10]"
+    ],
+    "root": "parse_exception",
+    "value": {
+      "geohash": "U10"
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: geohash must be a string"
+    ],
+    "root": "parse_exception",
+    "value": {
+      "geohash": 5
+    }
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": {
+      "lat": 1,
+      "lon": 2
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: field [lon] missing"
+    ],
+    "root": "parse_exception",
+    "value": {
+      "lat": 1
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: lon must be a number"
+    ],
+    "root": "parse_exception",
+    "value": {
+      "lat": 1,
+      "lon": null
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: [lon] and [lat] must be valid double values"
+    ],
+    "root": "parse_exception",
+    "value": {
+      "lat": "x",
+      "lon": 1
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: field must be either [lon|lat], [type|coordinates], or [geohash]"
+    ],
+    "root": "parse_exception",
+    "value": {
+      "lat": 1,
+      "lon": 2,
+      "z": 3
+    }
+  },
+  {
+    "has": [
+      "0.9999999823048711, 1.9999999646097422"
+    ],
+    "ignored": null,
+    "value": {
+      "coordinates": [
+        2,
+        1,
+        5
+      ],
+      "type": "Point"
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: [geo_point] field type should have at least two dimensions"
+    ],
+    "root": "parse_exception",
+    "value": {
+      "coordinates": [
+        2
+      ],
+      "type": "Point"
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: field [coordinates] missing"
+    ],
+    "root": "parse_exception",
+    "value": {
+      "type": "Point"
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: type must be Point"
+    ],
+    "root": "parse_exception",
+    "value": {
+      "coordinates": [
+        2,
+        1
+      ],
+      "type": "LineString"
+    }
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: geo_point expected"
+    ],
+    "root": "parse_exception",
+    "value": true
+  },
+  {
+    "refused": [
+      "mapper_parsing_exception: failed to parse field [f] of type [geo_point]",
+      "parse_exception: geo_point expected"
+    ],
+    "root": "parse_exception",
+    "value": 5
+  }
+]

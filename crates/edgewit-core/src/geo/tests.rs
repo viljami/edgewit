@@ -10,21 +10,27 @@ use super::{Point, Refusal, Shape, metres, parse, parse_wrapped};
 #[case::wkt(json!("POINT (10.7522 59.9139)"), 59.9139, 10.7522)]
 #[case::geojson(json!({"type": "point", "coordinates": [2.5, 1.5, 9]}), 1.5, 2.5)]
 #[case::strings(json!({"lat": "1.5", "lon": "2.5"}), 1.5, 2.5)]
+#[case::altitude(json!(" 1.5, 2.5 ,9"), 1.5, 2.5)]
+#[case::lower_case_wkt(json!("point (2.5 1.5 9)"), 1.5, 2.5)]
+#[case::pole(json!("POINT (180 -90)"), -90.0, 180.0)]
+#[case::geohash(json!("u10"), 50.625, 0.0)]
+#[case::geohash_in_object(json!({"geohash": "u10"}), 50.625, 0.0)]
 fn a_point_reads_in_every_form(#[case] value: Value, #[case] lat: f64, #[case] lon: f64) {
     assert_eq!(parse(&value, "loc"), Ok(Point { lat, lon }));
 }
 
 #[rstest]
-#[case::text(json!("u6sce"))]
-#[case::object(json!({"geohash": "u6sce"}))]
-fn a_geohash_reads_as_its_cell_centre(#[case] value: Value) {
-    let point = parse(&value, "loc").unwrap();
-    assert!((point.lat - 59.33).abs() < 0.03, "{point:?}");
-    assert!((point.lon - 18.07).abs() < 0.03, "{point:?}");
-}
-
-#[rstest]
 #[case::bad_geohash(json!("nope"), Refusal::Malformed("unsupported symbol [o] in geohash [nope]".into()))]
+#[case::upper_case(json!("U10"), Refusal::Malformed("unsupported symbol [U] in geohash [U10]".into()))]
+#[case::no_letters(json!(""), Refusal::Malformed("empty geohash".into()))]
+#[case::four_numbers(json!("1,2,3,4"), Refusal::Malformed("failed to parse [1,2,3,4], expected 2 or 3 coordinates but found: [4]".into()))]
+#[case::text_latitude(json!("a,2"), Refusal::Malformed("latitude must be a number".into()))]
+#[case::text_longitude(json!("1,b"), Refusal::Malformed("longitude must be a number".into()))]
+#[case::endless(json!("1,inf"), Refusal::Malformed("longitude must be a number".into()))]
+#[case::wkt_latitude(json!("POINT (1 91)"), Refusal::Malformed("Invalid WKT format".into()))]
+#[case::wkt_longitude(json!("POINT (181 1)"), Refusal::Malformed("Invalid WKT format".into()))]
+#[case::other_wkt(json!("MULTIPOINT (1 1)"), Refusal::Malformed("Invalid WKT format".into()))]
+#[case::one_coordinate(json!({"type": "Point", "coordinates": [1]}), Refusal::Malformed("[geo_point] field type should have at least two dimensions".into()))]
 #[case::empty(json!({}), Refusal::Malformed("token [END_OBJECT] not allowed".into()))]
 #[case::no_longitude(json!({"lat": 1}), Refusal::Malformed("field [lon] missing".into()))]
 #[case::no_latitude(json!({"lon": 1}), Refusal::Malformed("field [lat] missing".into()))]
