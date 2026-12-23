@@ -17,6 +17,14 @@ pub struct Expanded {
     pub boost: f32,
 }
 
+impl Expanded {
+    /// What the term's score is multiplied by: its boost, but never less than 0.
+    #[must_use]
+    pub fn weight(&self) -> f32 {
+        self.boost.max(0.0)
+    }
+}
+
 /// How a term must look like the query term.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rule {
@@ -90,10 +98,7 @@ pub fn expand(
     }
     Ok(found
         .into_iter()
-        .map(|(text, boost)| Expanded {
-            text,
-            boost: boost.max(0.0),
-        })
+        .map(|(text, boost)| Expanded { text, boost })
         .collect())
 }
 
@@ -107,7 +112,7 @@ fn best(found: BTreeMap<String, f32>, size: usize) -> BTreeMap<String, f32> {
 }
 
 /// Lucene's boost of a term `edits` away: 1 for the term itself, else `1 - edits / min(lengths)` in `f32`.
-/// Less than 0 for a term shorter than its edits, which ranks it last and adds nothing to a score.
+/// Less than 0 for a term shorter than its edits, which ranks it last; a score takes that as 0.
 fn boost(edits: usize, candidate: usize, query: usize) -> f32 {
     if edits == 0 {
         return 1.0;

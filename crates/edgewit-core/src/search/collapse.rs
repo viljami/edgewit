@@ -122,6 +122,7 @@ fn sub(request: &SearchRequest, query: Query) -> SearchRequest {
         query,
         collapse: None,
         aggs: None,
+        suggest: None,
         ..request.clone()
     };
     // Its `post_filter` is in the query already, and the groups alone stop at its `terminate_after`.
@@ -209,7 +210,7 @@ pub fn shard_phase(
     Ok(partials)
 }
 
-/// `request` over the best documents `heads` names, without collapsing or aggregations.
+/// `request` over the best documents `heads` names, without collapsing, aggregations or suggestions.
 fn narrowed(targets: &[Target], request: &SearchRequest, heads: &Heads) -> SearchRequest {
     let mut narrowed = sub(request, request.hits_query().into_owned());
     narrowed.explain = request.explain.part_of(request);

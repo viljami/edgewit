@@ -70,7 +70,7 @@ pub(in crate::cluster) fn prepare(
         .map(|(name, meta)| (name, restrict::restrict_meta(meta, &restrictions)))
         .collect();
     restrictions::refuse_rollups(plan.metas.values(), &restrictions)?;
-    restrictions::refuse_masked(plan.metas.values(), raw)?;
+    restrictions::refuse_unsafe(plan.metas.values(), raw)?;
     Ok(())
 }
 

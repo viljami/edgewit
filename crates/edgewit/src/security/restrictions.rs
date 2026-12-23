@@ -278,25 +278,34 @@ pub fn refuse_rollups<'a>(
 }
 
 /// Refuses a search whose aggregations, sorts, collapsing, suggestions or scripts read a field masked on one of
-/// the restricted `metas`: they read the field's indexed values, which Edgewit does not mask (ADR 0040).
+/// the restricted `metas`: they read the field's indexed values, which Edgewit does not mask (ADR 0040). Refuses
+/// suggestions too where documents are hidden: they are words of all the documents (ADR 0164).
 ///
 /// # Errors
 ///
-/// The 403 `security_exception` naming what reads the field and the index.
-pub fn refuse_masked<'a>(
+/// The 403 `security_exception` naming what reads the values and the index.
+pub fn refuse_unsafe<'a>(
     metas: impl IntoIterator<Item = &'a IndexMeta>,
     raw: &[u8],
 ) -> Result<(), IndexError> {
-    let mut masked = metas
+    let mut restricted = metas
         .into_iter()
-        .filter_map(|meta| meta.masked_fields.as_ref().map(|masks| (meta, masks)))
+        .filter(|meta| meta.hidden_documents || meta.masked_fields.is_some())
         .peekable();
-    if masked.peek().is_none() {
+    if restricted.peek().is_none() {
         return Ok(());
     }
     let body: Value = serde_json::from_slice(raw).unwrap_or(Value::Null);
-    for (meta, masks) in masked {
-        if let Some(what) = restrict::mask::in_use(&*masks.0, &body) {
+    for meta in restricted {
+        if meta.hidden_documents && body.get("suggest").is_some() {
+            return Err(IndexError::security(format!(
+                "[suggest] is not supported by Edgewit yet for a user whose roles hide documents (dls) on [{}]",
+                meta.name
+            )));
+        }
+        if let Some(masks) = &meta.masked_fields
+            && let Some(what) = restrict::mask::in_use(&*masks.0, &body)
+        {
             return Err(IndexError::security(format!(
                 "{what} is not supported by Edgewit yet for a user whose roles mask fields (masked_fields) on [{}]",
                 meta.name

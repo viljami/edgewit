@@ -16,7 +16,7 @@ use super::{
     values::{Key, Val},
     weighted::Weighted,
 };
-use crate::breaker;
+use crate::{breaker, search::suggest};
 
 /// A sum with Kahan compensation, as OpenSearch's `CompensatedSum`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -70,6 +70,8 @@ pub enum State {
     Weighted(Weighted),
     /// `geo_bounds` and `geo_centroid`.
     Points(Box<Points>),
+    /// No aggregation: what the shard suggests, which travels beside their states ([`crate::search::partial`]).
+    Suggested(Vec<Vec<suggest::Entry>>),
 }
 
 /// A bucket: its document count and the states of the aggregations nested in it.
@@ -331,7 +333,7 @@ fn collect_one(
                 );
             }
         }
-        State::Empty => {}
+        State::Empty | State::Suggested(_) => {}
         State::Weighted(weighted) => {
             if let (Some(weights), Some(plan)) = (reader.subs.first_mut(), plan.subs.first()) {
                 weights.read_values(plan, doc);

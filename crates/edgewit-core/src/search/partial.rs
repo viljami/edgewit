@@ -10,7 +10,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use tantivy::DocAddress;
 
 use super::{
@@ -22,7 +22,7 @@ use super::{
     now, render_hit,
     request::SearchRequest,
     sort::{Key, SortField, score_value},
-    sort_specs,
+    sort_specs, suggest,
 };
 use crate::{
     aggs::{self, Reduction, state::State},
@@ -45,7 +45,7 @@ pub struct ShardPartial {
     pub total: Matched,
     pub max_score: Option<f32>,
     pub hits: Vec<PartialHit>,
-    /// The aggregation states, when the request has aggregations.
+    /// The aggregation states, when the request has aggregations, and then what the shard suggests.
     pub aggs: Option<Vec<State>>,
 }
 
@@ -122,8 +122,42 @@ fn timed(
     request: &SearchRequest,
     phase: impl FnOnce() -> Result<Vec<ShardPartial>, IndexError>,
 ) -> Result<(Vec<ShardPartial>, bool), IndexError> {
-    let (partials, late) = stop::within(request.timeout, || super::pinned::holding(targets, phase));
+    let (partials, late) = stop::within(request.timeout, || {
+        super::pinned::holding(targets, || {
+            let mut partials = phase()?;
+            if let Some(suggest) = &request.suggest {
+                for (partial, target) in partials.iter_mut().zip(targets) {
+                    let entries = suggest::on_shard(suggest, target)?;
+                    let states = partial.aggs.get_or_insert_default();
+                    states.push(State::Suggested(entries));
+                }
+            }
+            Ok::<_, IndexError>(partials)
+        })
+    });
     Ok((partials?, late))
+}
+
+/// What `request` asks to suggest: each shard has it last among its states, where [`timed`] put it.
+fn suggested(
+    partials: &mut [ShardPartial],
+    request: &SearchRequest,
+) -> Result<Option<Map<String, Value>>, IndexError> {
+    let Some(suggest) = &request.suggest else {
+        return Ok(None);
+    };
+    let states = partials
+        .iter_mut()
+        .filter_map(|partial| partial.aggs.as_mut());
+    let entries = states
+        .filter_map(
+            |states| match states.pop_if(|state| matches!(state, State::Suggested(_))) {
+                Some(State::Suggested(entries)) => Some(entries),
+                _ => None,
+            },
+        )
+        .collect();
+    suggest::reduce(suggest, entries)
 }
 
 /// [`placed_phase`], each shard read through one searcher.
@@ -234,6 +268,7 @@ fn reduced(
 ) -> Result<SearchResult, IndexError> {
     let charge = Charge::new();
     partials.sort_by(|a, b| a.index.cmp(&b.index).then(a.shard.cmp(&b.shard)));
+    let suggest = suggested(&mut partials, request)?;
     let window = request.from.saturating_add(request.size);
     let first = partials
         .first()
@@ -329,6 +364,7 @@ fn reduced(
         hits: page,
         shards: partials.len(),
         aggregations,
+        suggest,
         timed_out: false,
         terminated_early: request.terminated_early(stopped),
     })

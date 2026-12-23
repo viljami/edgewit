@@ -134,7 +134,7 @@ fn one(node: &Node) -> Result<Rescore, IndexError> {
 }
 
 /// `window_size`: a number without its fraction, or a text that holds one.
-fn whole(field: &Field) -> Result<i64, IndexError> {
+pub(super) fn whole(field: &Field) -> Result<i64, IndexError> {
     let text = match &field.value.kind {
         Kind::Number(number) => number.to_string(),
         Kind::String(text) => text.clone(),
@@ -302,7 +302,7 @@ pub fn run(
     Ok(())
 }
 
-fn io(err: tantivy::TantivyError) -> IndexError {
+pub(super) fn io(err: tantivy::TantivyError) -> IndexError {
     IndexError::from(std::io::Error::other(err))
 }
 

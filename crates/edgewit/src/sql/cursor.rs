@@ -48,7 +48,7 @@ pub(super) fn first(
     let body = dsl::body(&paged, &mappings)?;
     let (targets, _) = restrictions::targets(engine, reader, &select.index)
         .map_err(|error| runner.error(&error))?;
-    restrictions::refuse_masked(
+    restrictions::refuse_unsafe(
         targets.iter().map(|(meta, _)| meta),
         body.to_string().as_bytes(),
     )

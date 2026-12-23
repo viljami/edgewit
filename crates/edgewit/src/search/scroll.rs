@@ -142,7 +142,7 @@ pub(super) async fn start(
     if reader.restricts() {
         let (targets, _) =
             restrictions::targets(&engine, &reader, &index).map_err(OpenSearchError::from)?;
-        restrictions::refuse_masked(targets.iter().map(|(meta, _)| meta), &raw)
+        restrictions::refuse_unsafe(targets.iter().map(|(meta, _)| meta), &raw)
             .map_err(OpenSearchError::from)?;
     }
     super::searching(move || {

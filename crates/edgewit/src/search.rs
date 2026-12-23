@@ -325,7 +325,7 @@ pub(crate) fn answer(
 ) -> Result<Value, edgewit_core::error::IndexError> {
     pit::no_slice(parsed, searched.index)?;
     let (targets, filters) = restrictions::targets(engine, searched.reader, searched.index)?;
-    restrictions::refuse_masked(targets.iter().map(|(meta, _)| meta), raw)?;
+    restrictions::refuse_unsafe(targets.iter().map(|(meta, _)| meta), raw)?;
     let targets = searched.only.keep(engine, searched.index, targets);
     parsed.filters = filters;
     parsed.narrow.resolve(engine.catalog())?;
@@ -377,6 +377,9 @@ pub(crate) fn render_result(result: search::SearchResult) -> Value {
     }
     if let Some(aggregations) = result.aggregations {
         body["aggregations"] = Value::Object(aggregations);
+    }
+    if let Some(suggest) = result.suggest {
+        body["suggest"] = Value::Object(suggest);
     }
     body
 }

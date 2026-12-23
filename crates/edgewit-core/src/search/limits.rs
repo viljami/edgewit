@@ -92,7 +92,11 @@ pub fn check_windows(request: &SearchRequest, ctx: &Context<'_>) -> Result<(), I
         request.from.saturating_add(request.size),
         ctx.limits.result_window(),
     );
-    if window > limit {
+    let finds = request
+        .suggest
+        .as_ref()
+        .is_none_or(|suggest| !suggest.alone);
+    if window > limit && finds {
         if scrolls {
             return Err(IndexError::illegal_argument(format!(
                 "Batch size is too large, size must be less than or equal to: [{limit}] but was [{window}]. Scroll batch \

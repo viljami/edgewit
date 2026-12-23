@@ -25,7 +25,7 @@ use crate::{
 };
 
 mod automaton;
-mod keyword;
+pub mod keyword;
 mod options;
 mod params;
 pub mod terms;
@@ -298,7 +298,7 @@ impl Target<'_> {
         // Lucene's `BlendedTermQuery`: every term scores with the largest document frequency among them.
         let terms: Vec<(Term, f32)> = found
             .iter()
-            .map(|term| (term_of(&term.text), boost * term.boost))
+            .map(|term| (term_of(&term.text), boost * term.weight()))
             .collect();
         let max_doc_freq = terms
             .iter()

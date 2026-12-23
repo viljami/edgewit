@@ -57,6 +57,8 @@ pub struct SearchRequest {
     pub explain: Explain,
     /// `rescore` (ADR 0158).
     pub rescore: Vec<super::rescore::Rescore>,
+    /// `suggest` (ADR 0164).
+    pub suggest: Option<super::suggest::Suggest>,
     /// `highlight`.
     pub highlight: Option<super::highlight::Highlight>,
     /// `slice`, for a scroll or point in time (ADR 0096).
@@ -112,6 +114,7 @@ impl Default for SearchRequest {
             named: NamedQueries::default(),
             explain: Explain::No,
             rescore: Vec::new(),
+            suggest: None,
             highlight: None,
             slice: None,
             timeout: None,
@@ -122,6 +125,17 @@ impl Default for SearchRequest {
 }
 
 impl SearchRequest {
+    /// Finds no hits when it only suggests: with no query (it is not `queried`) and no aggregations.
+    fn only_suggests(&mut self, queried: bool) {
+        if let Some(suggest) = &mut self.suggest
+            && !queried
+            && self.aggs.is_none()
+        {
+            suggest.alone = true;
+            self.query = Query::MatchNone;
+        }
+    }
+
     /// `hits.total` of `total` hits, and whether it is exact.
     #[must_use]
     pub fn shown_total(&self, total: u64) -> Option<(u64, bool)> {
@@ -167,10 +181,11 @@ pub fn search(
 ) -> Result<SearchRequest, IndexError> {
     let mut request = SearchRequest::default();
     let (mut from, mut size) = (from, size);
-    let (mut source_given, mut stored_fields) = (false, false);
+    let (mut source_given, mut stored_fields, mut queried) = (false, false, false);
     for field in body.and_then(Node::fields).unwrap_or_default() {
         match field.name.as_str() {
             "query" => {
+                queried = true;
                 request.query = request.named.parsing(|| query::parse(&field.value))?;
             }
             "from" => from = Some(integer(field)?),
@@ -220,6 +235,7 @@ pub fn search(
             "rescore" => {
                 request.rescore = request.named.parsing(|| super::rescore::parse(field))?;
             }
+            "suggest" => request.suggest = Some(super::suggest::parse(field)?),
             "slice" => request.slice = Some(super::slice::parse(field)?),
             "version" => request.hit_meta.version = matches!(field.value.kind, Kind::Bool(true)),
             "seq_no_primary_term" => {
@@ -243,6 +259,7 @@ pub fn search(
             }
         }
     }
+    request.only_suggests(queried);
     if stored_fields && !source_given || request.hit_meta.no_stored_fields {
         request.source.enabled = false;
     }
@@ -321,7 +338,7 @@ fn integer(field: &Field) -> Result<i64, IndexError> {
 }
 
 /// `true` or `false`, or a text that says so.
-fn flag(field: &Field) -> Result<bool, IndexError> {
+pub(super) fn flag(field: &Field) -> Result<bool, IndexError> {
     match &field.value.kind {
         Kind::Bool(flag) => Ok(*flag),
         Kind::String(text) => match text.as_str() {
