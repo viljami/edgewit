@@ -50,6 +50,8 @@ pub(in crate::aggs) fn factory(kind: &AggKind) -> &'static str {
         AggKind::Grid(cells) if cells.grid == Grid::Geohash => "GeoHashGridAggregatorFactory",
         AggKind::Grid(_) => "GeoTileGridAggregatorFactory",
         AggKind::RareTerms(_) => "RareTermsAggregatorFactory",
+        AggKind::AutoDates(_) => "AutoDateHistogramAggregatorFactory",
+        AggKind::Varied(_) => "VariableWidthHistogramAggregatorFactory",
         AggKind::Adjacency(_) => "AdjacencyMatrixAggregatorFactory",
         AggKind::Filters(_) => "FiltersAggregatorFactory",
         AggKind::Composite(composite) if composite.multi.is_some() => {
@@ -76,6 +78,8 @@ pub(super) fn result(agg: &Agg, result: &Value) -> &'static str {
             Some(_) => "StringRareTerms",
             None => "UnmappedRareTerms",
         },
+        AggKind::AutoDates(_) => "InternalAutoDateHistogram",
+        AggKind::Varied(_) => "InternalVariableWidthHistogram",
         AggKind::IpRange(_) => "InternalBinaryRange",
         AggKind::GeoDistance(_) => "InternalGeoDistance",
         AggKind::Adjacency(_) => "InternalAdjacencyMatrix",

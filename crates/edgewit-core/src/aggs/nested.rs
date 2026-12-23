@@ -66,13 +66,14 @@ pub fn parse(kind: &str, name: &str, node: &Node) -> Result<Option<AggKind>, Ind
     Ok(Some(AggKind::Nested(path)))
 }
 
-/// Refuses aggregations that run as searches of a bucket's documents inside one whose documents are objects.
+/// Refuses aggregations that run as searches of a bucket's documents inside one whose documents are objects
+/// or that no query finds again.
 ///
 /// # Errors
 ///
 /// Edgewit's `illegal_argument_exception`.
 pub fn check_subs(kind: &AggKind, subs: &[Agg]) -> Result<(), IndexError> {
-    if is_nested(kind) && top_hits::has_deferred(subs) {
+    if (is_nested(kind) || matches!(kind, AggKind::Varied(_))) && top_hits::has_deferred(subs) {
         return Err(IndexError::illegal_argument(format!(
             "[top_hits] under [{}] is not supported by Edgewit",
             kind.name()
