@@ -13,7 +13,12 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{engine::Engine, error::IndexError, search};
+use edgewit_core::{
+    breaker::{self, Held},
+    engine::Engine,
+    error::IndexError,
+    search,
+};
 use serde_json::{Value, json};
 
 use crate::{
@@ -146,6 +151,7 @@ async fn run(
     let started = Instant::now();
     let items = items(body, index).map_err(OpenSearchError::from)?;
     if let Some(cluster) = cluster {
+        let mut held = Vec::new();
         let mut responses = Vec::with_capacity(items.len());
         for item in items {
             let one = Instant::now();
@@ -168,11 +174,7 @@ async fn run(
                 .await
             };
             responses.push(match answer {
-                Ok(mut answer) => {
-                    answer["took"] = json!(millis(one));
-                    answer["status"] = json!(200);
-                    answer
-                }
+                Ok(answer) => kept(answer, one, &mut held),
                 Err(response) => crate::cluster::search::error_body(response).await,
             });
         }
@@ -180,8 +182,9 @@ async fn run(
         return Ok(render::json(&body, pretty));
     }
     let count = items.len();
-    let responses = searching(move || {
-        Ok(items
+    let (responses, _held) = searching(move || {
+        let mut held = Vec::new();
+        let responses = items
             .into_iter()
             .map(|mut item| {
                 let one = Instant::now();
@@ -194,21 +197,32 @@ async fn run(
                     },
                 };
                 match answer(&engine, &searched, &mut item.parsed, &item.raw, None) {
-                    Ok(mut answer) => {
-                        answer["took"] = json!(millis(one));
-                        answer["status"] = json!(200);
-                        answer
-                    }
+                    Ok(answer) => kept(answer, one, &mut held),
                     Err(err) => OpenSearchError::from(err).body(),
                 }
             })
-            .collect::<Vec<Value>>())
+            .collect::<Vec<Value>>();
+        Ok((responses, held))
     })
     .await
     // The searches run one after another in one place of the pool, so they are refused together.
-    .unwrap_or_else(|refused| vec![refused.body(); count]);
+    .unwrap_or_else(|refused| (vec![refused.body(); count], Vec::new()));
     let body = json!({"took": millis(started), "responses": responses});
     Ok(render::json(&body, pretty))
+}
+
+/// The `answer` of a search that started at `started`, which counts in `held` until all are sent; the refusal when there
+/// is no memory for it. The search itself no longer counts.
+fn kept(mut answer: Value, started: Instant, held: &mut Vec<Held>) -> Value {
+    match breaker::hold(breaker::size_sent(&answer), "msearch") {
+        Ok(own) => {
+            held.push(own);
+            answer["took"] = json!(millis(started));
+            answer["status"] = json!(200);
+            answer
+        }
+        Err(refused) => OpenSearchError::from(refused).body(),
+    }
 }
 
 fn millis(since: Instant) -> u64 {

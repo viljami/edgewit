@@ -258,7 +258,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         .map(|hit| {
             let fields = &sorts[hit.target];
             let shown = render_hit(targets, request, fields, hit, field_sorted, &mut markers)?;
-            breaker::grew(breaker::size_of(&shown));
+            breaker::grew(breaker::size_sent(&shown));
             charge.check("hits")?;
             Ok(shown)
         })

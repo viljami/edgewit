@@ -13,6 +13,7 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
+    breaker::{self, Held},
     engine::Engine,
     error::{ErrorKind, IndexError},
     search::source::SourceFilter,
@@ -150,8 +151,15 @@ async fn answer(
     let default = url_source(query).map_err(OpenSearchError::from)?;
     let defaults = (&default, crate::documents::read::routing(query));
     let docs = parse(body, index.as_deref(), &defaults).map_err(OpenSearchError::from)?;
-    let items =
-        blocking(move || Ok(docs.iter().map(|doc| item(&engine, &reader, doc)).collect())).await?;
+    let (items, _held) = blocking(move || {
+        let mut held = Vec::new();
+        let items: Vec<Value> = docs
+            .iter()
+            .map(|doc| item(&engine, &reader, doc, &mut held))
+            .collect();
+        Ok((items, held))
+    })
+    .await?;
     Ok(render::json(
         &json!({ "docs": Value::Array(items) }),
         pretty,
@@ -299,9 +307,10 @@ fn id_text(value: &Value) -> Result<String, IndexError> {
     }
 }
 
-/// The answer for one document: the document, `found: false`, or the error that kept it from being read.
-fn item(engine: &Engine, reader: &Reader, doc: &Doc) -> Value {
-    let read = || -> Result<Value, IndexError> {
+/// The answer for one document: the document, `found: false`, or the error that kept it from being read. It counts in
+/// `held` until all are sent.
+fn item(engine: &Engine, reader: &Reader, doc: &Doc, held: &mut Vec<Held>) -> Value {
+    let mut read = || -> Result<Value, IndexError> {
         let (meta, shard) =
             engine.read_index_routed(&doc.index, &doc.id, doc.routing.as_deref())?;
         let not_found = || json!({"_index": meta.name, "_id": doc.id, "found": false});
@@ -331,6 +340,7 @@ fn item(engine: &Engine, reader: &Reader, doc: &Doc) -> Value {
         if doc.source.enabled {
             out["_source"] = Value::Object(doc.source.apply(source));
         }
+        held.push(breaker::hold(breaker::size_sent(&out), "mget")?);
         Ok(out)
     };
     read().unwrap_or_else(|err| {
