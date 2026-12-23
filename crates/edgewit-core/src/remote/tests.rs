@@ -12,7 +12,7 @@ impl Commit for Fake {
     fn point(&self) -> io::Result<CommitPoint> {
         Ok(CommitPoint {
             seq_no: self.0,
-            meta: format!("{:?}", self.1.keys()),
+            meta: format!("{} {:?}", self.0, self.1.keys()),
             files: self
                 .1
                 .iter()
@@ -74,6 +74,21 @@ fn a_commit_uploads_only_the_files_the_repository_lacks() {
             ("b".to_owned(), b"three".to_vec())
         ]
     );
+}
+
+/// The next primary may give other deletes the name that the last one gave its own.
+#[test]
+fn deletes_are_uploaded_again_by_another_primary() {
+    let dir = TempDir::new().unwrap();
+    let segments = segments(dir.path());
+    let commit = |seq_no, deletes| commit(seq_no, [("a.4.del", deletes), ("a.idx", b"one")]);
+    segments.upload(&commit(4, b"first"), 1).unwrap();
+    let (_, sent) = segments.upload(&commit(5, b"first"), 1).unwrap();
+    assert_eq!(sent, Some(Sent::default()));
+
+    let (_, sent) = segments.upload(&commit(5, b"other"), 2).unwrap();
+    assert_eq!(sent, Some(Sent { files: 1, bytes: 5 }));
+    assert_eq!(held(&segments)[0].1, b"other");
 }
 
 #[test]
