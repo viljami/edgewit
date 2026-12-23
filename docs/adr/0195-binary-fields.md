@@ -28,4 +28,4 @@ Every answer of the compat tests comes from OpenSearch 3.10.1: 18 tests over map
   - The 400 for a text that is not Base64 previews the whole value and has no `caused_by`.
   - `terms` buckets with equal counts are ordered by their Base64, not their bytes.
   - `stored_fields` does not show the values that `store` keeps. `fields` and `_source` do.
-  - `fields`, `copy_to`, `meta`, `similarity` and `boost` are refused.
+  - `fields` is refused. ADR 0203 adds `copy_to` and `meta`.
