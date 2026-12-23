@@ -60,10 +60,7 @@ fn single_node(data_dir: &Path) -> Engine {
     let block = Update::block("read_only").unwrap();
     engine
         .catalog()
-        .update_resolved("old", None, |meta| {
-            meta.settings
-                .update(&block, &meta.name, &meta.uuid, &meta.mappings)
-        })
+        .update_resolved("old", None, |meta| meta.update_settings(&block))
         .unwrap();
     engine
 }
@@ -101,6 +98,9 @@ async fn a_single_nodes_indices_move_into_the_cluster_it_joins() {
     assert_eq!(cluster.get(0, "/hid/_count").await["count"], 1);
     let settings = cluster.get(0, "/hid/_settings").await;
     assert_eq!(settings["hid"]["settings"]["index"]["hidden"], "true");
+    let settings = cluster.get(0, "/old/_settings").await;
+    let blocks = &settings["old"]["settings"]["index"]["blocks"];
+    assert_eq!(blocks["read_only"], "true", "{settings}");
 }
 
 /// The names of the indices `engine` has, hidden ones included.
