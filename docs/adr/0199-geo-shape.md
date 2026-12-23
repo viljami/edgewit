@@ -43,7 +43,7 @@ on 250 shapes each were run on both. With random places none of 4,400 differed. 
     the square of the corners: 60,000 in the form of a comb took 4.5 seconds. Several areas in one shape have that work together, so
     a thousand islands of 1,000 corners fit.
   - A longitude beyond 3,600 degrees is a 400. An area more than once around has every longitude.
-  - `fields` on the field is refused (ADR 0203 adds `copy_to` and `meta`), as is the setting `index.mapping.coerce`. An update
+  - The setting `index.mapping.coerce` is refused (ADR 0203 adds `copy_to` and `meta`, ADR 0204 `fields`). An update
     to `index: false` is accepted, and means nothing.
   - `cardinality`, `geo_bounds` and `docvalue_fields` on the field are refused.
   - `indexed_shape` in the filter of an alias or of a role is refused.
