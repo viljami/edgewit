@@ -3,7 +3,7 @@
 use super::{Node, Parser, term, unescape};
 
 /// The characters that make of the word they start something else than a bare word.
-const LEADING: &[char] = &['+', '-', '!', '>', '<'];
+const LEADING: &[char] = &['+', '-', '!'];
 
 impl Parser {
     /// The bare words from here on, when there are at least two; else nothing is read. A word that an operator, a

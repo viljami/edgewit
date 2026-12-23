@@ -1,5 +1,5 @@
 //! The query string syntax, as Lucene's classic query parser reads it: terms, `"phrases"~slop`, `field:` scopes,
-//! `(groups)`, `[ranges]` and `{ranges}`, `>`, `>=`, `<`, `<=`, `_exists_:field`, `*` and `?` wildcards, `^boosts`,
+//! `(groups)`, `[ranges]` and `{ranges}`, `_exists_:field`, `*` and `?` wildcards, `^boosts`,
 //! `+` and `-`, `AND`, `OR`, `NOT`, `&&`, `||`, `!`, `\` escapes, `/regular expressions/` (ADR 0079) and
 //! `fuzzy~` terms (ADR 0080).
 
@@ -231,7 +231,10 @@ impl Parser {
                 }
             }
             Some('[' | '{') => self.range(field.clone())?,
-            Some('>' | '<') => self.comparison(field.clone())?,
+            Some('>' | '<') if field.is_some() => {
+                let node = self.compared(field.clone())?;
+                self.fuzzy_slop(node, &mut slopped)
+            }
             Some('/') => {
                 let node = Node::Regex {
                     field: field.clone(),
@@ -325,6 +328,31 @@ impl Parser {
             self.at += 1;
         }
         word
+    }
+
+    /// The word after `field:` that starts with `>` or `<` (see [`super::comparison`]). Edgewit also takes a quoted
+    /// bound, a time (`>10:30`) and date math (`>now/d`) here, which OpenSearch refuses or reads as further clauses.
+    fn compared(&mut self, field: Option<String>) -> Result<Node, String> {
+        let start = self.at;
+        self.at += 1;
+        self.eat("=");
+        if self.peek() == Some('"') {
+            let mut text: String = self.chars[start..self.at].iter().collect();
+            text += &self.quoted()?;
+            return Ok(Node::Term {
+                field,
+                text,
+                boost: None,
+            });
+        }
+        self.at = start;
+        let mut raw = self.word();
+        while let Some(joint @ (':' | '/')) = self.peek() {
+            self.at += 1;
+            raw.push(joint);
+            raw += &self.word();
+        }
+        Ok(term(field, &raw))
     }
 
     fn quoted(&mut self) -> Result<String, String> {
@@ -424,32 +452,6 @@ impl Parser {
             include_lower,
             include_upper,
             boost: None,
-        })
-    }
-
-    fn comparison(&mut self, field: Option<String>) -> Result<Node, String> {
-        let greater = self.peek() == Some('>');
-        self.at += 1;
-        let inclusive = self.eat("=");
-        let value = self.bound()?;
-        Ok(if greater {
-            Node::Range {
-                field,
-                lower: value,
-                upper: None,
-                include_lower: inclusive,
-                include_upper: true,
-                boost: None,
-            }
-        } else {
-            Node::Range {
-                field,
-                lower: None,
-                upper: value,
-                include_lower: true,
-                include_upper: inclusive,
-                boost: None,
-            }
         })
     }
 }

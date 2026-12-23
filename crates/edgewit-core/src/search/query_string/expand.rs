@@ -4,16 +4,18 @@ use serde_json::Value;
 
 use super::{
     QueryString,
+    ast::with_boost,
+    comparison,
     syntax::{Node, Occur, Operator},
 };
 use crate::{
     analysis::Analyzer,
     fields,
-    mapping::{FieldType, Mappings},
+    mapping::{FieldType, Mappings, TextField},
     search::{
         cross_fields,
         full_text::{Match, Operator as MatchOperator},
-        fuzzy::{Fuzziness, Fuzzy},
+        fuzzy::{Fuzziness, Fuzzy, Letters},
         lucene_regex,
         multi_match::{self, MultiMatch, Type},
         phrase_prefix::MAX_EXPANSIONS,
@@ -55,18 +57,23 @@ impl Expander<'_> {
         };
         for (occur, node) in clauses {
             let queries = match node {
-                Node::Words { words } if self.counts_words(field) => words
-                    .iter()
-                    .enumerate()
-                    .map(|(at, word)| {
-                        // Only the last word is the start of one.
-                        let kind = match self.query.kind {
-                            Type::BoolPrefix if at + 1 < words.len() => Type::MostFields,
-                            kind => kind,
-                        };
-                        self.text(field, word, kind, self.query.phrase_slop, 1.0)
-                    })
-                    .collect(),
+                Node::Words { words }
+                    if self.counts_words(field)
+                        && self.comparison(field, &words.join(" "), 1.0).is_none() =>
+                {
+                    words
+                        .iter()
+                        .enumerate()
+                        .map(|(at, word)| {
+                            // Only the last word is the start of one.
+                            let kind = match self.query.kind {
+                                Type::BoolPrefix if at + 1 < words.len() => Type::MostFields,
+                                kind => kind,
+                            };
+                            self.text(field, word, kind, self.query.phrase_slop, 1.0)
+                        })
+                        .collect()
+                }
                 _ => vec![self.node(node, field)?],
             };
             match occur {
@@ -75,12 +82,18 @@ impl Expander<'_> {
                 Occur::MustNot => bool_query.must_not.extend(queries),
             }
         }
-        // A purely negative query matches everything but what it excludes, as OpenSearch makes it.
+        // A purely negative query matches everything but what it excludes, as OpenSearch makes it: with a
+        // score of 1 in `simple_query_string`, and of 0 here.
         if bool_query.must.is_empty()
             && bool_query.should.is_empty()
             && !bool_query.must_not.is_empty()
         {
-            bool_query.must.push(Query::MatchAll { boost: 1.0 });
+            let all = Query::MatchAll { boost: 1.0 };
+            if self.query.simple.is_some() {
+                bool_query.must.push(all);
+            } else {
+                bool_query.filter.push(all);
+            }
         }
         let single =
             bool_query.must_not.is_empty() && bool_query.must.len() + bool_query.should.len() == 1;
@@ -132,18 +145,16 @@ impl Expander<'_> {
             )?,
             Node::Term { field, text, boost } => {
                 let (field, boost) = (field.as_deref().or(inherited), boost.unwrap_or(1.0));
-                self.local_day(field, text, boost).unwrap_or_else(|| {
-                    let (kind, slop) = (self.query.kind, self.query.phrase_slop);
-                    self.text(field, text, kind, slop, boost)
-                })
+                let range = self.comparison(field, text, boost);
+                range
+                    .or_else(|| self.local_day(field, text, boost))
+                    .unwrap_or_else(|| self.words(field, text, boost))
             }
-            Node::Words { words } => self.text(
-                inherited,
-                &words.join(" "),
-                self.query.kind,
-                self.query.phrase_slop,
-                1.0,
-            ),
+            Node::Words { words } => {
+                let text = words.join(" ");
+                self.comparison(inherited, &text, 1.0)
+                    .unwrap_or_else(|| self.words(inherited, &text, 1.0))
+            }
             Node::Phrase {
                 field,
                 text,
@@ -188,6 +199,21 @@ impl Expander<'_> {
             ),
             Node::Range { field, .. } => self.range(node, field.as_deref().or(inherited)),
         })
+    }
+
+    fn words(&self, field: Option<&str>, text: &str, boost: f32) -> Query {
+        let (kind, slop) = (self.query.kind, self.query.phrase_slop);
+        self.text(field, text, kind, slop, boost)
+    }
+
+    /// `text` as the range it stands for (see [`comparison`]). As in OpenSearch, only with a field: one in the text or
+    /// `default_field`, but not `fields` or those of `simple_query_string`.
+    fn comparison(&self, field: Option<&str>, text: &str, boost: f32) -> Option<Query> {
+        if self.query.simple.is_some() || (field.is_none() && self.query.listed) {
+            return None;
+        }
+        let range = with_boost(comparison::range(text)?, boost);
+        Some(self.range(&range, field))
     }
 
     /// A range, a [`Node::Range`], on each field it may reach.
@@ -263,11 +289,21 @@ impl Expander<'_> {
         })]))
     }
 
+    /// The analyzer the query names.
+    fn named(&self) -> Option<Analyzer> {
+        self.query.analyzer.as_deref().and_then(Analyzer::named)
+    }
+
+    /// The analyzer that brings a pattern to the letters of the tokens of `field`: the query's, or the field's.
+    fn analyzer(&self, field: &TextField) -> Analyzer {
+        self.named().unwrap_or_else(|| field.search_analyzer())
+    }
+
     /// A bound of a range of `field`, on text in the letters of its analyzer's tokens.
     fn bound(&self, field: &str, bound: Option<&str>) -> Option<Value> {
         let bound = bound?;
         Some(Value::String(match fields::lookup(self.mappings, field) {
-            Some(FieldType::Text(text)) => text.search_analyzer().normalize(bound),
+            Some(FieldType::Text(text)) => self.analyzer(text).normalize(bound),
             _ => bound.to_owned(),
         }))
     }
@@ -320,7 +356,7 @@ impl Expander<'_> {
     }
 
     /// A wildcard pattern or a regular expression on each field it may reach; on text it is normalized by
-    /// the field's analyzer. A field that is neither `keyword` nor `text` fails the query, unless
+    /// the query's analyzer, or the field's. A field that is neither `keyword` nor `text` fails the query, unless
     /// it is lenient.
     fn terms(&self, field: Option<&str>, kind: PatternKind, pattern: &str, boost: f32) -> Query {
         let patterns = self
@@ -328,7 +364,7 @@ impl Expander<'_> {
             .into_iter()
             .map(|(name, weight)| {
                 let value = match fields::lookup(self.mappings, &name) {
-                    Some(FieldType::Text(text)) => normalize(text.search_analyzer(), kind, pattern),
+                    Some(FieldType::Text(text)) => normalize(self.analyzer(text), kind, pattern),
                     _ => pattern.to_owned(),
                 };
                 Query::TermPattern(TermPattern {
@@ -355,7 +391,7 @@ impl Expander<'_> {
             fields: self.weighted(field, |_| true),
             value: text.to_owned(),
             options,
-            normalize: true,
+            letters: self.named().map_or(Letters::Field, Letters::Of),
             lenient: self.query.is_lenient(),
             tie_breaker: self.query.tie_breaker(),
             boost,

@@ -119,7 +119,8 @@ impl Analyzer {
                 .iter()
                 .filter(|filter| filter.normalizes())
                 .fold(pattern.to_owned(), |text, filter| filter.change(&text)),
-            _ => pattern.to_lowercase(),
+            Self::Whitespace | Self::Keyword => pattern.to_owned(),
+            Self::Standard | Self::Simple | Self::Stop => pattern.to_lowercase(),
         }
     }
 

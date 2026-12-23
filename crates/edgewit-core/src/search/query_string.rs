@@ -16,6 +16,7 @@ use super::{
 use crate::{aggs::zone::Zone, error::IndexError, json_tree::Node as JsonNode, mapping::Mappings};
 
 pub mod ast;
+mod comparison;
 mod expand;
 pub mod syntax;
 

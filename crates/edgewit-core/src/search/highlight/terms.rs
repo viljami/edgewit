@@ -245,9 +245,7 @@ impl Collector<'_> {
         };
         for (field, _) in &query.fields {
             let value = match fields::lookup(self.mappings, field) {
-                Some(FieldType::Text(text)) if query.normalize => {
-                    text.search_analyzer().normalize(&query.value)
-                }
+                Some(FieldType::Text(text)) => query.letters.write(&query.value, text),
                 _ => query.value.clone(),
             };
             self.word(field, Word::Fuzzy(value, rule));
