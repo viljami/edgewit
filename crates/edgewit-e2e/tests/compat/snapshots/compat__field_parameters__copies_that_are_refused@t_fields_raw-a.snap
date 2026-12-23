@@ -1,0 +1,17 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters.rs
+expression: shown
+---
+{
+  "create": {
+    "reason": "[copy_to] may not be used to copy from a multi-field: [t.raw]",
+    "root_cause": [
+      {
+        "reason": "[copy_to] may not be used to copy from a multi-field: [t.raw]",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "type": "illegal_argument_exception"
+  },
+  "template": "illegal_argument_exception"
+}

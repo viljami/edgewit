@@ -1,0 +1,260 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters_documents.rs
+expression: "written(json!({ \"properties\": properties }), &documents, &columns).await"
+---
+{
+  "hits": [
+    {
+      "columns": {
+        "a": [
+          "fox"
+        ],
+        "all": [
+          "fox"
+        ],
+        "b": [
+          "fox"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "a": "fox"
+      }
+    },
+    {
+      "columns": {
+        "a": [
+          "x",
+          "y"
+        ],
+        "all": [
+          "1",
+          "2",
+          "own",
+          "x",
+          "y"
+        ],
+        "b": [
+          "x",
+          "y"
+        ],
+        "double": [
+          1.0,
+          2.0
+        ],
+        "x": [
+          1,
+          2
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "a": [
+          "x",
+          "y"
+        ],
+        "all": "own",
+        "n": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "columns": {
+        "b": [
+          "only to c"
+        ],
+        "c": [
+          "only to c"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "b": "only to c"
+      }
+    },
+    {
+      "columns": {
+        "b": [
+          "NULL"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "a": null,
+        "null": null
+      }
+    },
+    {
+      "columns": {
+        "all": [
+          "1",
+          "2"
+        ],
+        "o.q": [
+          "1",
+          "2",
+          "3"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "o": [
+          {
+            "p": "1"
+          },
+          {
+            "p": "2",
+            "q": "3"
+          }
+        ]
+      }
+    },
+    {
+      "columns": {
+        "all": [
+          "dotted"
+        ],
+        "o.q": [
+          "dotted"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "o.p": "dotted"
+      }
+    },
+    {
+      "columns": {
+        "points": [
+          "1.9999999646097422, 0.9999999403953552"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "point": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "columns": {
+        "points": [
+          "0.9999999823048711, 1.9999999646097422",
+          "2.999999988824129, 3.9999999292194843",
+          "5.999999977648258, 4.999999953433871"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "point": [
+          "1,2",
+          "3,4"
+        ],
+        "points": [
+          5,
+          6
+        ]
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "a": {
+          "copy_to": [
+            "b",
+            "all"
+          ],
+          "type": "keyword"
+        },
+        "alias": {
+          "path": "c",
+          "type": "alias"
+        },
+        "all": {
+          "type": "keyword"
+        },
+        "b": {
+          "copy_to": [
+            "c"
+          ],
+          "null_value": "NULL",
+          "type": "keyword"
+        },
+        "c": {
+          "type": "keyword"
+        },
+        "double": {
+          "type": "double"
+        },
+        "n": {
+          "copy_to": [
+            "all",
+            "x",
+            "double"
+          ],
+          "type": "long"
+        },
+        "null": {
+          "copy_to": [
+            "b"
+          ],
+          "null_value": "own",
+          "type": "keyword"
+        },
+        "o": {
+          "properties": {
+            "p": {
+              "copy_to": [
+                "o.q",
+                "all"
+              ],
+              "type": "keyword"
+            },
+            "q": {
+              "type": "keyword"
+            }
+          }
+        },
+        "point": {
+          "copy_to": [
+            "points"
+          ],
+          "type": "geo_point"
+        },
+        "points": {
+          "type": "geo_point"
+        },
+        "to_alias": {
+          "copy_to": [
+            "alias"
+          ],
+          "type": "keyword"
+        },
+        "x": {
+          "type": "long"
+        }
+      }
+    }
+  },
+  "refused": [
+    {
+      "document": {
+        "to_alias": "refused"
+      },
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    }
+  ]
+}

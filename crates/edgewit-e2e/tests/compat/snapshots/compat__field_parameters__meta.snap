@@ -1,0 +1,114 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters.rs
+expression: shown
+---
+{
+  "binary": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "binary"
+  },
+  "boolean": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "boolean"
+  },
+  "completion": {
+    "analyzer": "simple",
+    "max_input_length": 50,
+    "meta": {
+      "unit": "ms"
+    },
+    "preserve_position_increments": true,
+    "preserve_separators": true,
+    "type": "completion"
+  },
+  "date": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "date"
+  },
+  "date_nanos": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "date_nanos"
+  },
+  "double": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "double"
+  },
+  "geo_point": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "geo_point"
+  },
+  "geo_shape": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "geo_shape"
+  },
+  "half_float": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "half_float"
+  },
+  "integer": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "integer"
+  },
+  "ip": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "ip"
+  },
+  "keyword": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "keyword"
+  },
+  "long": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "long"
+  },
+  "scaled_float": {
+    "meta": {
+      "unit": "ms"
+    },
+    "scaling_factor": 100.0,
+    "type": "scaled_float"
+  },
+  "text": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "text"
+  },
+  "unsigned_long": {
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "unsigned_long"
+  },
+  "wildcard": {
+    "doc_values": true,
+    "meta": {
+      "unit": "ms"
+    },
+    "type": "wildcard"
+  }
+}

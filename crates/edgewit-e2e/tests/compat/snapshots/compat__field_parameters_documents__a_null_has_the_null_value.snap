@@ -1,0 +1,199 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters_documents.rs
+expression: "written(json!({ \"properties\": properties }), &documents, &columns).await"
+---
+{
+  "hits": [
+    {
+      "columns": {
+        "b": [
+          true
+        ],
+        "d": [
+          "2020-01-01T00:00:00.000Z"
+        ],
+        "g": [
+          "0.9999999823048711, 1.9999999646097422"
+        ],
+        "i": [
+          "10.0.0.1"
+        ],
+        "k": [
+          "NULL"
+        ],
+        "l": [
+          7
+        ],
+        "n": [
+          "2020-01-01T00:00:00.000Z"
+        ],
+        "s": [
+          1.3
+        ],
+        "t.raw": [
+          "NULL"
+        ],
+        "w": [
+          "NULL"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "b": null,
+        "d": null,
+        "g": null,
+        "i": null,
+        "k": null,
+        "l": null,
+        "n": null,
+        "s": null,
+        "short": null,
+        "t": null,
+        "w": null
+      }
+    },
+    {
+      "columns": {
+        "d": [
+          "2020-01-01T00:00:00.000Z",
+          "2021-01-01T00:00:00.000Z"
+        ],
+        "k": [
+          "NULL",
+          "a",
+          "b"
+        ],
+        "l": [
+          1,
+          7
+        ],
+        "s": [
+          1.3
+        ],
+        "t.raw": [
+          "NULL",
+          "a"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "d": [
+          null,
+          "2021-01-01"
+        ],
+        "k": [
+          "a",
+          null,
+          "b",
+          null
+        ],
+        "l": [
+          1,
+          null
+        ],
+        "s": [
+          null
+        ],
+        "t": [
+          "a",
+          null
+        ]
+      }
+    },
+    {
+      "columns": {
+        "l": [
+          7
+        ],
+        "s": [
+          1.3
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "l": "",
+        "s": ""
+      }
+    },
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "k": [],
+        "l": []
+      }
+    },
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "other": 1
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "b": {
+          "null_value": true,
+          "type": "boolean"
+        },
+        "d": {
+          "null_value": "2020-01-01",
+          "type": "date"
+        },
+        "g": {
+          "null_value": {
+            "lat": 1.0,
+            "lon": 2.0
+          },
+          "type": "geo_point"
+        },
+        "i": {
+          "null_value": "10.0.0.1",
+          "type": "ip"
+        },
+        "k": {
+          "null_value": "NULL",
+          "type": "keyword"
+        },
+        "l": {
+          "null_value": 7,
+          "type": "long"
+        },
+        "n": {
+          "null_value": "2020-01-01",
+          "type": "date_nanos"
+        },
+        "other": {
+          "type": "long"
+        },
+        "s": {
+          "null_value": 1.26,
+          "scaling_factor": 10.0,
+          "type": "scaled_float"
+        },
+        "short": {
+          "ignore_above": 3,
+          "null_value": "NULL",
+          "type": "keyword"
+        },
+        "t": {
+          "fields": {
+            "raw": {
+              "null_value": "NULL",
+              "type": "keyword"
+            }
+          },
+          "type": "text"
+        },
+        "w": {
+          "doc_values": true,
+          "null_value": "NULL",
+          "type": "wildcard"
+        }
+      }
+    }
+  },
+  "refused": []
+}

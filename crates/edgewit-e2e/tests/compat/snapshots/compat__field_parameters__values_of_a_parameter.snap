@@ -1,0 +1,333 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters.rs
+expression: shown
+---
+[
+  {
+    "answer": {
+      "null_value": 7,
+      "type": "long"
+    },
+    "parameters": {
+      "null_value": "7"
+    },
+    "type": "long"
+  },
+  {
+    "answer": {
+      "type": "long"
+    },
+    "parameters": {
+      "null_value": null
+    },
+    "type": "long"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: For input string: \"x\"",
+    "parameters": {
+      "null_value": "x"
+    },
+    "type": "long"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: Value [1.5] has a decimal part",
+    "parameters": {
+      "null_value": 1.5
+    },
+    "type": "long"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: For input string: \"[1]\"",
+    "parameters": {
+      "null_value": [
+        1
+      ]
+    },
+    "type": "long"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: Value [2147483648] is out of range for an integer",
+    "parameters": {
+      "null_value": 2147483648
+    },
+    "type": "integer"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: Value [200] is out of range for a byte",
+    "parameters": {
+      "null_value": 200
+    },
+    "type": "byte"
+  },
+  {
+    "answer": {
+      "null_value": 1,
+      "type": "byte"
+    },
+    "parameters": {
+      "null_value": "1.0"
+    },
+    "type": "byte"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: Value [-1] is out of range for an unsigned long",
+    "parameters": {
+      "null_value": -1
+    },
+    "type": "unsigned_long"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: [double] supports only finite values, but got [NaN]",
+    "parameters": {
+      "null_value": "NaN"
+    },
+    "type": "double"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: [half_float] supports only finite values, but got [70000.0]",
+    "parameters": {
+      "null_value": 70000
+    },
+    "type": "half_float"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: For input string: \"x\"",
+    "parameters": {
+      "null_value": "x"
+    },
+    "type": "scaled_float"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: Failed to parse value [TRUE] as only [true] or [false] are allowed.",
+    "parameters": {
+      "null_value": "TRUE"
+    },
+    "type": "boolean"
+  },
+  {
+    "answer": {
+      "null_value": "x",
+      "type": "date"
+    },
+    "parameters": {
+      "null_value": "x"
+    },
+    "type": "date"
+  },
+  {
+    "answer": {
+      "null_value": "7",
+      "type": "ip"
+    },
+    "parameters": {
+      "null_value": 7
+    },
+    "type": "ip"
+  },
+  {
+    "answer": {
+      "null_value": "1.5",
+      "type": "keyword"
+    },
+    "parameters": {
+      "null_value": 1.5
+    },
+    "type": "keyword"
+  },
+  {
+    "answer": {
+      "null_value": {
+        "lat": 2.0,
+        "lon": 1.0
+      },
+      "type": "geo_point"
+    },
+    "parameters": {
+      "null_value": [
+        1,
+        2
+      ]
+    },
+    "type": "geo_point"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: illegal latitude value [100.0]",
+    "parameters": {
+      "null_value": {
+        "lat": 100,
+        "lon": 1
+      }
+    },
+    "type": "geo_point"
+  },
+  {
+    "answer": {
+      "coerce": false,
+      "type": "long"
+    },
+    "parameters": {
+      "coerce": "false"
+    },
+    "type": "long"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed.",
+    "parameters": {
+      "coerce": "x"
+    },
+    "type": "long"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: [coerce] on mapper [f] of type [long] must not have a [null] value",
+    "parameters": {
+      "coerce": null
+    },
+    "type": "long"
+  },
+  {
+    "answer": {
+      "copy_to": [
+        "y",
+        "z"
+      ],
+      "type": "text"
+    },
+    "parameters": {
+      "copy_to": [
+        "y",
+        "z"
+      ]
+    },
+    "type": "text"
+  },
+  {
+    "answer": {
+      "type": "text"
+    },
+    "parameters": {
+      "copy_to": []
+    },
+    "type": "text"
+  },
+  {
+    "answer": {
+      "copy_to": [
+        "7"
+      ],
+      "type": "text"
+    },
+    "parameters": {
+      "copy_to": 7
+    },
+    "type": "text"
+  },
+  {
+    "answer": {
+      "type": "long"
+    },
+    "parameters": {
+      "meta": {}
+    },
+    "type": "long"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: [meta] values can only be strings, but got Integer[1] for field [f]",
+    "parameters": {
+      "meta": {
+        "a": 1
+      }
+    },
+    "type": "long"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: [meta] must be an object, got String[x] for field [f]",
+    "parameters": {
+      "meta": "x"
+    },
+    "type": "keyword"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed.",
+    "parameters": {
+      "skip_list": "x"
+    },
+    "type": "long"
+  },
+  {
+    "answer": {
+      "type": "long"
+    },
+    "parameters": {
+      "boost": 2,
+      "index_options": "x",
+      "similarity": "zz"
+    },
+    "type": "long"
+  },
+  {
+    "answer": {
+      "similarity": "BM25",
+      "type": "text"
+    },
+    "parameters": {
+      "similarity": "BM25"
+    },
+    "type": "text"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: Unknown Similarity type [zz] for field [f]",
+    "parameters": {
+      "similarity": "zz"
+    },
+    "type": "keyword"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: For input string: \"x\"",
+    "parameters": {
+      "boost": "x"
+    },
+    "type": "text"
+  },
+  {
+    "answer": {
+      "type": "text"
+    },
+    "parameters": {
+      "index_options": "positions"
+    },
+    "type": "text"
+  },
+  {
+    "answer": {
+      "index_options": "offsets",
+      "type": "text"
+    },
+    "parameters": {
+      "index_options": "offsets"
+    },
+    "type": "text"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: Unknown value [x] for field [index_options] - accepted values are [positions, docs, freqs, offsets]",
+    "parameters": {
+      "index_options": "x"
+    },
+    "type": "text"
+  },
+  {
+    "answer": {
+      "type": "keyword"
+    },
+    "parameters": {
+      "index_options": "docs"
+    },
+    "type": "keyword"
+  },
+  {
+    "answer": "Failed to parse mapping [_doc]: Unknown value [positions] for field [index_options] - accepted values are [docs, freqs]",
+    "parameters": {
+      "index_options": "positions"
+    },
+    "type": "keyword"
+  }
+]

@@ -1,0 +1,165 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters_documents.rs
+expression: shown
+---
+[
+  {
+    "hits": [
+      {
+        "columns": null,
+        "ignored": null,
+        "source": {
+          "l": "7",
+          "t": "fox"
+        }
+      },
+      {
+        "columns": null,
+        "ignored": null,
+        "source": {
+          "t": "2020-01-01"
+        }
+      }
+    ],
+    "mapping": {
+      "mappings": {
+        "dynamic": "true",
+        "properties": {
+          "deep": {
+            "properties": {
+              "er": {
+                "properties": {
+                  "number": {
+                    "fields": {
+                      "keyword": {
+                        "ignore_above": 256,
+                        "type": "keyword"
+                      }
+                    },
+                    "type": "text"
+                  }
+                }
+              }
+            }
+          },
+          "l": {
+            "copy_to": [
+              "deep.er.number"
+            ],
+            "type": "long"
+          },
+          "t": {
+            "copy_to": [
+              "word"
+            ],
+            "type": "text"
+          },
+          "word": {
+            "fields": {
+              "keyword": {
+                "ignore_above": 256,
+                "type": "keyword"
+              }
+            },
+            "type": "text"
+          }
+        }
+      }
+    },
+    "refused": []
+  },
+  {
+    "hits": [
+      {
+        "columns": null,
+        "ignored": null,
+        "source": {
+          "l": "7",
+          "t": "fox"
+        }
+      },
+      {
+        "columns": null,
+        "ignored": null,
+        "source": {
+          "t": "2020-01-01"
+        }
+      }
+    ],
+    "mapping": {
+      "mappings": {
+        "dynamic": "false",
+        "properties": {
+          "l": {
+            "copy_to": [
+              "deep.er.number"
+            ],
+            "type": "long"
+          },
+          "t": {
+            "copy_to": [
+              "word"
+            ],
+            "type": "text"
+          }
+        }
+      }
+    },
+    "refused": []
+  },
+  {
+    "hits": [],
+    "mapping": {
+      "mappings": {
+        "dynamic": "strict",
+        "properties": {
+          "l": {
+            "copy_to": [
+              "deep.er.number"
+            ],
+            "type": "long"
+          },
+          "t": {
+            "copy_to": [
+              "word"
+            ],
+            "type": "text"
+          }
+        }
+      }
+    },
+    "refused": [
+      {
+        "document": {
+          "l": "7",
+          "t": "fox"
+        },
+        "error": {
+          "reason": "mapping set to strict, dynamic introduction of [deep] within [_doc] is not allowed",
+          "root_cause": [
+            {
+              "reason": "mapping set to strict, dynamic introduction of [deep] within [_doc] is not allowed",
+              "type": "strict_dynamic_mapping_exception"
+            }
+          ],
+          "type": "strict_dynamic_mapping_exception"
+        }
+      },
+      {
+        "document": {
+          "t": "2020-01-01"
+        },
+        "error": {
+          "reason": "mapping set to strict, dynamic introduction of [word] within [_doc] is not allowed",
+          "root_cause": [
+            {
+              "reason": "mapping set to strict, dynamic introduction of [word] within [_doc] is not allowed",
+              "type": "strict_dynamic_mapping_exception"
+            }
+          ],
+          "type": "strict_dynamic_mapping_exception"
+        }
+      }
+    ]
+  }
+]

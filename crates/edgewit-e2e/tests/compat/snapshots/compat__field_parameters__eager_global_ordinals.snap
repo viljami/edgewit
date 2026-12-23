@@ -1,0 +1,29 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters.rs
+expression: shown
+---
+{
+  "binary": "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [binary]",
+  "boolean": "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [boolean]",
+  "completion": "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [completion]",
+  "date": "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [date]",
+  "date_nanos": "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [date_nanos]",
+  "double": "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [double]",
+  "geo_point": "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [eager_global_ordinals : true]",
+  "geo_shape": "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [eager_global_ordinals : true]",
+  "half_float": "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [half_float]",
+  "integer": "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [integer]",
+  "ip": "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [ip]",
+  "keyword": {
+    "eager_global_ordinals": true,
+    "type": "keyword"
+  },
+  "long": "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [long]",
+  "scaled_float": "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [scaled_float]",
+  "text": {
+    "eager_global_ordinals": true,
+    "type": "text"
+  },
+  "unsigned_long": "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [unsigned_long]",
+  "wildcard": "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [wildcard]"
+}

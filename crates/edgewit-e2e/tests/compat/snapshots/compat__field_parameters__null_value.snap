@@ -1,0 +1,67 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters.rs
+expression: shown
+---
+{
+  "binary": "Failed to parse mapping [_doc]: unknown parameter [null_value] on mapper [f] of type [binary]",
+  "boolean": {
+    "null_value": true,
+    "type": "boolean"
+  },
+  "completion": "Failed to parse mapping [_doc]: unknown parameter [null_value] on mapper [f] of type [completion]",
+  "date": {
+    "null_value": "2020-01-01",
+    "type": "date"
+  },
+  "date_nanos": {
+    "null_value": "2020-01-01",
+    "type": "date_nanos"
+  },
+  "double": {
+    "null_value": 1.5,
+    "type": "double"
+  },
+  "geo_point": {
+    "null_value": {
+      "lat": 1.0,
+      "lon": 2.0
+    },
+    "type": "geo_point"
+  },
+  "geo_shape": "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [null_value : POINT(1 2)]",
+  "half_float": {
+    "null_value": 1.5,
+    "type": "half_float"
+  },
+  "integer": {
+    "null_value": 7,
+    "type": "integer"
+  },
+  "ip": {
+    "null_value": "10.0.0.1",
+    "type": "ip"
+  },
+  "keyword": {
+    "null_value": "x",
+    "type": "keyword"
+  },
+  "long": {
+    "null_value": 7,
+    "type": "long"
+  },
+  "scaled_float": {
+    "null_value": 1.5,
+    "scaling_factor": 100.0,
+    "type": "scaled_float"
+  },
+  "text": "Failed to parse mapping [_doc]: unknown parameter [null_value] on mapper [f] of type [text]",
+  "unsigned_long": {
+    "null_value": 7,
+    "type": "unsigned_long"
+  },
+  "wildcard": {
+    "doc_values": true,
+    "null_value": "x",
+    "type": "wildcard"
+  }
+}
