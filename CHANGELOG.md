@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.14.0](https://github.com/viljami/edgewit/compare/v7.13.0...v7.14.0) - 2026-12-23
+
+### Added
+
+- a disk budget for ISM policies
+- encrypt everything under data_dir with a key from a file
+
 ## [7.13.0](https://github.com/viljami/edgewit/compare/v7.12.0...v7.13.0) - 2026-12-23
 
 ### Added
