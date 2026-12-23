@@ -1,0 +1,50 @@
+---
+source: crates/edgewit-e2e/tests/compat/index_options.rs
+expression: answers
+---
+{
+  "ID-closed?ignore_unavailable=true": [
+    200,
+    ""
+  ],
+  "ID-no*,ID-open?allow_no_indices=false": [
+    404,
+    "no such index [ID-no*]"
+  ],
+  "ID-no*?allow_no_indices=false": [
+    404,
+    "no such index [ID-no*]"
+  ],
+  "ID-no*?allow_no_indices=true": [
+    200,
+    ""
+  ],
+  "ID-no*?ignore_unavailable=true": [
+    200,
+    ""
+  ],
+  "ID-no,ID-open?ignore_unavailable=true": [
+    200,
+    ""
+  ],
+  "ID-no?ignore_unavailable=true": [
+    200,
+    ""
+  ],
+  "ID-no?ignore_unavailable=true&allow_no_indices=false": [
+    404,
+    "no such index [ID-no]"
+  ],
+  "ID-open?allow_no_indices=x": [
+    400,
+    "Could not convert [allow_no_indices] to boolean"
+  ],
+  "ID-open?ignore_unavailable=false&allow_no_indices=false": [
+    200,
+    ""
+  ],
+  "ID-open?ignore_unavailable=x": [
+    400,
+    "Could not convert [ignore_unavailable] to boolean"
+  ]
+}
