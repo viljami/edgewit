@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_aliases.rs
+description: "{\"a\":{\"path\":\"a\",\"type\":\"alias\"}}"
+expression: "json!([answer[\"error\"][\"type\"], answer[\"error\"][\"reason\"]])"
+---
+[
+  "mapper_parsing_exception",
+  "Invalid [path] value [a] for field alias [a]: an alias cannot refer to itself."
+]

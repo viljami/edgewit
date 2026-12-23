@@ -235,3 +235,21 @@ fn an_empty_string_is_no_value_for_a_number() {
     assert_eq!(check_json("true", &json!({"l": "", "f": ["", 1]})), Ok(()));
     assert!(check_json("true", &json!({"ts": ""})).is_err());
 }
+
+#[rstest]
+#[case::nothing(json!([]), None)]
+#[case::nothing_nested(json!([[], [[]]]), None)]
+#[case::a_value(json!("x"), Some("Cannot write to a field alias [a]."))]
+#[case::null(Value::Null, Some("Cannot write to a field alias [a]."))]
+#[case::something_beside_nothing(json!([[], "x"]), Some("Cannot write to a field alias [a]."))]
+fn an_alias_takes_no_value(#[case] value: Value, #[case] reason: Option<&str>) {
+    let mut meta = index("true");
+    meta.mappings = Mappings::parse(&json!({"properties": {
+        "k": {"type": "keyword"}, "a": {"type": "alias", "path": "k"}
+    }}))
+    .unwrap();
+    let document = json!({ "a": value });
+    let error = check(&Rules::of(&meta), "1", document.as_object().unwrap()).err();
+    let cause = error.map(|error| error.detail.unwrap().caused_by.unwrap().reason);
+    assert_eq!(cause.as_deref(), reason);
+}

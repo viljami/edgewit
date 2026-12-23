@@ -61,6 +61,7 @@ mod dynamic_detection;
 mod dynamic_mapping;
 mod dynamic_templates;
 mod encoded_names;
+mod field_aliases;
 mod filter_aggs;
 mod full_text;
 mod fuzzy;

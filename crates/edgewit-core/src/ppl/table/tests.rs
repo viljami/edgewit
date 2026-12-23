@@ -91,17 +91,10 @@ fn groups_show_under_their_aliases() {
     let groups = Table::of_groups(
         vec![
             Column {
-                name: "count()".into(),
                 alias: Some("c".into()),
-                kind: FieldType::Long,
-                computed: None,
+                ..Column::plain("count()", FieldType::Long)
             },
-            Column {
-                name: "k".into(),
-                alias: None,
-                kind: FieldType::Keyword,
-                computed: None,
-            },
+            Column::plain("k", FieldType::Keyword),
         ],
         vec![vec![json!(2), json!("a")], vec![json!(1), json!("b")]],
     );

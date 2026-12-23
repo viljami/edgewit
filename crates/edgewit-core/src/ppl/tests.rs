@@ -21,30 +21,10 @@ fn errors_read_as_the_plugin_writes_them() {
 #[test]
 fn jdbc_names_ppl_types_and_has_no_status() {
     let columns = [
-        Column {
-            name: "k".into(),
-            alias: None,
-            kind: FieldType::Keyword,
-            computed: None,
-        },
-        Column {
-            name: "n".into(),
-            alias: None,
-            kind: FieldType::Long,
-            computed: None,
-        },
-        Column {
-            name: "i".into(),
-            alias: None,
-            kind: FieldType::Integer,
-            computed: None,
-        },
-        Column {
-            name: "o".into(),
-            alias: None,
-            kind: FieldType::Object(BTreeMap::default()),
-            computed: None,
-        },
+        Column::plain("k", FieldType::Keyword),
+        Column::plain("n", FieldType::Long),
+        Column::plain("i", FieldType::Integer),
+        Column::plain("o", FieldType::Object(BTreeMap::default())),
     ];
 
     assert_eq!(

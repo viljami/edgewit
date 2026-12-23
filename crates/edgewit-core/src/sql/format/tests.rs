@@ -7,17 +7,10 @@ use crate::{mapping::FieldType, sql::rows::Column};
 fn columns() -> Vec<Column> {
     vec![
         Column {
-            name: "k".into(),
             alias: Some("key".into()),
-            kind: FieldType::Keyword,
-            computed: None,
+            ..Column::plain("k", FieldType::Keyword)
         },
-        Column {
-            name: "n".into(),
-            alias: None,
-            kind: FieldType::Long,
-            computed: None,
-        },
+        Column::plain("n", FieldType::Long),
     ]
 }
 

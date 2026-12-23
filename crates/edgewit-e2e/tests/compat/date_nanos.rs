@@ -49,16 +49,14 @@ async fn index() -> String {
 async fn search(index: &str, body: &Value) -> Value {
     let path = format!("/{index}/_search?_source=false&size=20");
     let (_, answer) = call("POST", &path, Some(&body.to_string())).await;
-    match answer["hits"]["hits"].as_array() {
-        Some(hits) => hits
+    if let Some(hits) = answer["hits"]["hits"].as_array() {
+        return hits
             .iter()
             .map(|hit| json!([hit["_id"], hit["sort"], hit["fields"]]))
-            .collect(),
-        None => {
-            let cause = &answer["error"]["root_cause"][0];
-            json!([cause["type"], cause["reason"]]).to_string().into()
-        }
+            .collect();
     }
+    let cause = &answer["error"]["root_cause"][0];
+    json!([cause["type"], cause["reason"]]).to_string().into()
 }
 
 #[tokio::test]
