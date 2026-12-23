@@ -1,0 +1,78 @@
+---
+source: crates/edgewit-e2e/tests/compat/terms_include.rs
+expression: "buckets(all(), terms).await"
+---
+[
+  {
+    "buckets": "\"Beet\": 1",
+    "terms": "{\"field\":\"k\",\"include\":{\"num_partitions\":3,\"partition\":0},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "\"avocado\": 1, \"banana\": 1, \"cherry\": 1",
+    "terms": "{\"field\":\"k\",\"include\":{\"num_partitions\":3,\"partition\":1},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "\"apple\": 2",
+    "terms": "{\"field\":\"k\",\"include\":{\"num_partitions\":3,\"partition\":2},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "-4: 1, 5: 1",
+    "terms": "{\"field\":\"n\",\"include\":{\"num_partitions\":3,\"partition\":0},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "3: 1",
+    "terms": "{\"field\":\"n\",\"include\":{\"num_partitions\":3,\"partition\":1},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "1: 1, 2: 2",
+    "terms": "{\"field\":\"n\",\"include\":{\"num_partitions\":3,\"partition\":2},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "0.0: 1, 1.5: 1, 2.5: 1",
+    "terms": "{\"field\":\"d\",\"include\":{\"num_partitions\":3,\"partition\":0},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "",
+    "terms": "{\"field\":\"d\",\"include\":{\"num_partitions\":3,\"partition\":1},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "",
+    "terms": "{\"field\":\"d\",\"include\":{\"num_partitions\":3,\"partition\":2},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "\"2026-01-03T00:00:00.000Z\": 1",
+    "terms": "{\"field\":\"at\",\"include\":{\"num_partitions\":3,\"partition\":0},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "\"2026-01-02T00:00:00.000Z\": 1",
+    "terms": "{\"field\":\"at\",\"include\":{\"num_partitions\":3,\"partition\":1},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "\"2026-01-01T00:00:00.000Z\": 1",
+    "terms": "{\"field\":\"at\",\"include\":{\"num_partitions\":3,\"partition\":2},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "\"::1\": 1",
+    "terms": "{\"field\":\"ip\",\"include\":{\"num_partitions\":3,\"partition\":0},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "\"10.0.0.1\": 1",
+    "terms": "{\"field\":\"ip\",\"include\":{\"num_partitions\":3,\"partition\":1},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "\"10.0.0.2\": 1",
+    "terms": "{\"field\":\"ip\",\"include\":{\"num_partitions\":3,\"partition\":2},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "\"false\": 1",
+    "terms": "{\"field\":\"b\",\"include\":{\"num_partitions\":3,\"partition\":0},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "",
+    "terms": "{\"field\":\"b\",\"include\":{\"num_partitions\":3,\"partition\":1},\"order\":{\"_key\":\"asc\"}}"
+  },
+  {
+    "buckets": "\"true\": 2",
+    "terms": "{\"field\":\"b\",\"include\":{\"num_partitions\":3,\"partition\":2},\"order\":{\"_key\":\"asc\"}}"
+  }
+]

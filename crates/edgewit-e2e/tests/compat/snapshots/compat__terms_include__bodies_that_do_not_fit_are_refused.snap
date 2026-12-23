@@ -1,0 +1,62 @@
+---
+source: crates/edgewit-e2e/tests/compat/terms_include.rs
+expression: shown
+---
+[
+  {
+    "buckets": "400 x_content_parse_exception: [1:66] [terms] failed to parse field [include]",
+    "terms": "{\"exclude\":[\"apple\"],\"field\":\"k\",\"include\":\"a.*\"}"
+  },
+  {
+    "buckets": "400 x_content_parse_exception: [1:68] [terms] failed to parse field [include]",
+    "terms": "{\"exclude\":\"a\",\"field\":\"k\",\"include\":[\"apple\"]}"
+  },
+  {
+    "buckets": "400 x_content_parse_exception: [1:93] [terms] failed to parse field [include]",
+    "terms": "{\"exclude\":\"a\",\"field\":\"k\",\"include\":{\"num_partitions\":2,\"partition\":0}}"
+  },
+  {
+    "buckets": "400 x_content_parse_exception: [1:79] [terms] failed to parse field [include]",
+    "terms": "{\"field\":\"k\",\"include\":{\"num_partitions\":2,\"partition\":2}}"
+  },
+  {
+    "buckets": "400 x_content_parse_exception: [1:80] [terms] failed to parse field [include]",
+    "terms": "{\"field\":\"k\",\"include\":{\"num_partitions\":2,\"partition\":-1}}"
+  },
+  {
+    "buckets": "400 x_content_parse_exception: [1:60] [terms] failed to parse field [include]",
+    "terms": "{\"field\":\"k\",\"include\":{\"partition\":2}}"
+  },
+  {
+    "buckets": "400 x_content_parse_exception: [1:65] [terms] failed to parse field [include]",
+    "terms": "{\"field\":\"k\",\"include\":{\"num_partitions\":2}}"
+  },
+  {
+    "buckets": "400 parse_exception: Unknown parameter in Include/Exclude clause: x",
+    "terms": "{\"field\":\"k\",\"include\":{\"num_partitions\":2,\"x\":1}}"
+  },
+  {
+    "buckets": "400 x_content_parse_exception: [1:34] [terms] exclude doesn't support values of type: START_OBJECT",
+    "terms": "{\"exclude\":{\"num_partitions\":2,\"partition\":0},\"field\":\"k\"}"
+  },
+  {
+    "buckets": "400 x_content_parse_exception: [1:46] [terms] include doesn't support values of type: VALUE_NUMBER",
+    "terms": "{\"field\":\"k\",\"include\":1}"
+  },
+  {
+    "buckets": "400 x_content_parse_exception: [1:46] [terms] include doesn't support values of type: VALUE_NULL",
+    "terms": "{\"field\":\"k\",\"include\":null}"
+  },
+  {
+    "buckets": "400 parse_exception: Array elements in include/exclude clauses should be string values",
+    "terms": "{\"field\":\"k\",\"include\":[{}]}"
+  },
+  {
+    "buckets": "400 illegal_argument_exception: Unknown `execution_hint`: [zz], expected any of [map, global_ordinals]",
+    "terms": "{\"execution_hint\":\"zz\",\"field\":\"k\"}"
+  },
+  {
+    "buckets": "400 parse_exception: no [collect_mode] found for value [zz]",
+    "terms": "{\"collect_mode\":\"zz\",\"field\":\"k\"}"
+  }
+]

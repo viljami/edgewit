@@ -159,6 +159,49 @@ async fn top_hits_and_filters_search_every_node() {
     }
 }
 
+/// Every node counts the documents of its shards for the buckets a query, a missing value or `min_doc_count: 0` makes,
+/// and the coordinating node adds them up.
+#[tokio::test(flavor = "multi_thread")]
+async fn buckets_of_queries_add_up_over_the_nodes() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(LOGS).await;
+    let high = json!({"range": {"n": {"gte": 5}}});
+    let best =
+        json!({"best": {"top_hits": {"size": 1, "sort": [{"n": "desc"}], "_source": false}}});
+    let body = json!({
+        "size": 0,
+        "query": {"term": {"tag": "t0"}},
+        "aggs": {
+            "high": {"filter": high, "aggs": best},
+            "all": {"global": {}, "aggs": {"high": {"filter": high, "aggs": best}, "sum": {"sum": {"field": "n"}}}},
+            "without": {"missing": {"field": "nothing"}, "aggs": best},
+            "tags": {"terms": {"field": "tag", "min_doc_count": 0, "exclude": "t1"}},
+        },
+    })
+    .to_string();
+    let (status, found) = cluster
+        .call(at, Method::POST, "/logs/_search", Some(&body))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{found}");
+    let aggs = &found["aggregations"];
+    let bucket = |path: &str| {
+        let bucket = aggs.pointer(path).unwrap();
+        let hits = &bucket["best"]["hits"];
+        json!([
+            bucket["doc_count"],
+            hits["total"]["value"],
+            hits["hits"][0]["_id"]
+        ])
+    };
+    assert_eq!(bucket("/high"), json!([2, 2, "9"]), "{found}");
+    assert_eq!(bucket("/all/high"), json!([5, 5, "9"]), "{found}");
+    assert_eq!(bucket("/without"), json!([4, 4, "9"]), "{found}");
+    assert_eq!(aggs["all"]["doc_count"], 10, "{found}");
+    assert_eq!(aggs["all"]["sum"]["value"], 45.0, "{found}");
+    let tags = json!([{"key": "t0", "doc_count": 4}, {"key": "t2", "doc_count": 0}]);
+    assert_eq!(aggs["tags"]["buckets"], tags, "{found}");
+}
+
 /// The shards read the objects of their documents, and the coordinating node adds up what they found (ADR 0117).
 #[tokio::test(flavor = "multi_thread")]
 async fn nested_queries_and_aggregations_reach_the_objects_on_every_node() {

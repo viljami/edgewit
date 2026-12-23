@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/filter_aggs.rs
+expression: result
+---
+{
+  "a": {
+    "doc_count": 2,
+    "s": {
+      "value": 6.0
+    }
+  }
+}

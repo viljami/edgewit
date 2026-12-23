@@ -1,0 +1,34 @@
+---
+source: crates/edgewit-e2e/tests/compat/terms_include.rs
+expression: shown
+---
+[
+  {
+    "buckets": "\"Beet\": 1, \"apple\": 1, \"cherry\": 1, \"avocado\": 0, \"banana\": 0",
+    "terms": "{\"field\":\"k\",\"min_doc_count\":0}"
+  },
+  {
+    "buckets": "-4: 1, 1: 1, 2: 0, 3: 0, 5: 0",
+    "terms": "{\"field\":\"n\",\"min_doc_count\":0}"
+  },
+  {
+    "buckets": "\"true\": 2, \"false\": 0",
+    "terms": "{\"field\":\"b\",\"min_doc_count\":0}"
+  },
+  {
+    "buckets": "\"::1\": 1, \"10.0.0.1\": 1, \"10.0.0.2\": 0",
+    "terms": "{\"field\":\"ip\",\"min_doc_count\":0}"
+  },
+  {
+    "buckets": "\"apple\": 1, \"avocado\": 0",
+    "terms": "{\"field\":\"k\",\"include\":\"a.*\",\"min_doc_count\":0}"
+  },
+  {
+    "buckets": "\"Beet\": 1, \"apple\": 1, \"cherry\": 1",
+    "terms": "{\"collect_mode\":\"breadth_first\",\"execution_hint\":\"map\",\"field\":\"k\",\"shard_min_doc_count\":0}"
+  },
+  {
+    "buckets": "\"Beet\": 1, \"apple\": 1, \"cherry\": 1",
+    "terms": "{\"field\":\"k\",\"value_type\":\"string\"}"
+  }
+]

@@ -67,7 +67,9 @@ fn bodies() -> Vec<String> {
             "query": everything,
             "aggs": {
                 "owners": {"terms": {"field": "owner"}}, "ssns": {"terms": {"field": "ssn"}},
-                "hits": {"top_hits": {}}
+                "hits": {"top_hits": {}},
+                "every": {"global": {}, "aggs": {"hits": {"top_hits": {}}, "owners": {"terms": {"field": "owner"}}}},
+                "unmatched": {"terms": {"field": "owner", "min_doc_count": 0, "order": {"_count": "asc"}}}
             },
             "docvalue_fields": ["ssn", "owner"], "fields": ["*"], "explain": true
         }),

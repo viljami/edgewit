@@ -61,8 +61,13 @@ async fn objects_of_every_document_are_counted_over_blocks_segments_and_shards()
     let server = orders().await;
     let documents =
         json!({"out": {"reverse_nested": {}, "aggs": {"n": {"cardinality": {"field": "n"}}}}});
+    let first = json!({"term": {"items.k": "a"}});
+    let of_one =
+        json!({"composite": {"sources": [{"p": {"terms": {"field": "items.p"}}}], "size": 1}});
     let body = json!({"size": 0, "aggs": {"in": {"nested": {"path": "items"}, "aggs": {
         "k": {"terms": {"field": "items.k"}, "aggs": {"p": {"sum": {"field": "items.p"}}, "out": documents["out"]}},
+        "a": {"filter": first, "aggs": {"out": documents["out"], "p": of_one}},
+        "split": {"filters": {"filters": [first], "other_bucket": true}},
     }}}});
 
     let answer = server.post("/orders/_search").json(&body).await;
@@ -79,6 +84,14 @@ async fn objects_of_every_document_are_counted_over_blocks_segments_and_shards()
             {"key": "b", "doc_count": 4500, "p": {"value": 8_500.0}, "out": out},
         ])
     );
+    assert_eq!(found["a"]["doc_count"], 9000);
+    assert_eq!(found["a"]["out"], out);
+    assert_eq!(
+        found["a"]["p"],
+        json!({"after_key": {"p": 1}, "buckets": [{"key": {"p": 1}, "doc_count": 4500}]})
+    );
+    let split = json!([{"doc_count": 9000}, {"doc_count": 4500}]);
+    assert_eq!(found["split"]["buckets"], split);
 }
 
 /// `reverse_nested` with nothing inside it still counts the objects between.
@@ -110,14 +123,10 @@ async fn objects_between_are_counted_without_an_aggregation_on_them() {
 }
 
 #[rstest]
-#[case::top_hits(json!({"x": {"top_hits": {}}}), "[top_hits] and [filters] under [nested] are not supported by Edgewit")]
-#[case::filters(
-    json!({"k": {"terms": {"field": "items.k"}, "aggs": {"x": {"filters": {"filters": [{"match_all": {}}]}}}}}),
-    "[top_hits] and [filters] under [nested] are not supported by Edgewit"
-)]
-#[case::composite(
-    json!({"x": {"composite": {"sources": [{"k": {"terms": {"field": "items.k"}}}]}}}),
-    "[composite] under [nested] is not supported by Edgewit"
+#[case::top_hits(json!({"x": {"top_hits": {}}}), "[top_hits] under [nested] is not supported by Edgewit")]
+#[case::deeper_top_hits(
+    json!({"k": {"filter": {"match_all": {}}, "aggs": {"x": {"top_hits": {}}}}}),
+    "[top_hits] under [nested] is not supported by Edgewit"
 )]
 #[case::back_to_deeper_objects(
     json!({"x": {"reverse_nested": {"path": "items.parts"}}}),
