@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.2.1](https://github.com/viljami/edgewit/compare/v7.2.0...v7.2.1) - 2026-12-23
+
+### Fixed
+
+- a refresh that fails on another node is no longer answered as a success
+
 ## [7.2.0](https://github.com/viljami/edgewit/compare/v7.1.0...v7.2.0) - 2026-12-23
 
 ### Added

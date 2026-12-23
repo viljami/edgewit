@@ -146,7 +146,7 @@ while the cluster finds out. A scroll or point in time that was open on the node
 
 Each copy refreshes on its own `refresh_interval`, so two searches in a row may differ by a second's writes.
 `?refresh=true` on a write and `POST /{index}/_refresh` refresh the replicas too. The answer of
-`_refresh` counts every copy, and names the ones that failed in `_shards.failures` (vNEXT).
+`_refresh` counts every copy, and names the ones that failed in `_shards.failures` (7.2.1).
 
 ## Segment replication
 
