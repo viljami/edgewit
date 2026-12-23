@@ -24,7 +24,7 @@ roles for it. OpenSearch's security plugin applies them to every read of a restr
   `fls` does not lift another's restriction: OpenSearch's default, `plugins.security.dfm_empty_overrides_all: false`.
 - **Documents.** The joined query is one more per-index filter of the search, beside an alias filter, so hits, totals,
   aggregations, `top_hits`, scroll pages and counts see only the documents it matches. It reads the fields that `fls`
-  hides too, for a role may leave documents out by a field that its users are not to see. Until vNEXT it did not, so a
+  hides too, for a role may leave documents out by a field that its users are not to see. Until 9.0.0 it did not, so a
   `must_not` on a hidden field left nothing out.
 - **Fields.** A hidden field leaves the index's mappings for that search: a query, `exists`, sort, aggregation,
   `fields` or `docvalue_fields` on it finds an unmapped field, and `query_string` or `multi_match` over `*` does not

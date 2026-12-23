@@ -32,7 +32,7 @@ curl 'localhost:9200/notes/_search?filter_path=hits.hits.highlight' -H 'content-
 
 ## Places of the words
 
-Since vNEXT, and only in Edgewit. An editor or a PDF viewer has the text already and needs to know where to mark it:
+Since 9.0.0, and only in Edgewit. An editor or a PDF viewer has the text already and needs to know where to mark it:
 
 ```bash
 curl 'localhost:9200/notes/_search?filter_path=hits.hits.highlight_offsets' -H 'content-type: application/json' -d '{

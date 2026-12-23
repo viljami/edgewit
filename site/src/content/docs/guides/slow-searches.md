@@ -3,7 +3,7 @@ title: Slow searches
 description: Ask a search what each of its parts took, and find the clause to change.
 ---
 
-Since vNEXT, `"profile": true` in a search tells what each clause, aggregation and fetch took on every shard. The answer
+Since 9.0.0, `"profile": true` in a search tells what each clause, aggregation and fetch took on every shard. The answer
 has OpenSearch's form, so tools that draw it work with Edgewit too.
 
 ```bash

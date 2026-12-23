@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 9.0.0
 ---
 
 **Update if a role has both `dls` and `fls`:** a `dls` query that leaves documents out by a field that `fls` hides
