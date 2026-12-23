@@ -190,3 +190,4 @@ mod unsigned_long;
 mod update;
 mod update_by_query;
 mod wildcard_fields;
+mod width_aggs;

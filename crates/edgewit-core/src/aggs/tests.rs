@@ -15,6 +15,7 @@ use crate::{
 };
 
 mod buckets;
+mod widths;
 
 const MEMORY: usize = 15 << 20;
 

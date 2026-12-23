@@ -6,10 +6,10 @@ use serde_json::Value;
 use std::sync::Arc;
 
 /// The index `visits` with `docs`.
-fn index_of(docs: impl IntoIterator<Item = Value>) -> Indices {
+pub(super) fn index_of(docs: impl IntoIterator<Item = Value>) -> Indices {
     let properties = json!({
         "ip": {"type": "ip"}, "at": {"type": "geo_point"}, "tag": {"type": "keyword"}, "n": {"type": "long"},
-        "ok": {"type": "boolean"}, "hops": {"type": "nested", "properties": {"ip": {"type": "ip"}}},
+        "ok": {"type": "boolean"}, "when": {"type": "date"}, "x": {"type": "double"}, "hops": {"type": "nested", "properties": {"ip": {"type": "ip"}}},
     });
     let dir = tempfile::tempdir().unwrap();
     let catalog = Arc::new(Catalog::open(dir.path()).unwrap());
@@ -32,9 +32,9 @@ fn index_of(docs: impl IntoIterator<Item = Value>) -> Indices {
 #[fixture]
 fn visits() -> Indices {
     index_of([
-        json!({"ip": "10.0.0.1", "at": "60.17,24.94", "tag": ["a", "b"], "n": 1, "ok": true}),
-        json!({"ip": "10.0.0.9", "at": "60.171,24.941", "tag": "a", "n": 2, "ok": true}),
-        json!({"ip": "2001:db8::1", "at": "60.45,22.27", "tag": "c", "n": 3, "ok": false}),
+        json!({"ip": "10.0.0.1", "at": "60.17,24.94", "tag": ["a", "b"], "n": 1, "ok": true, "when": "2026-01-01"}),
+        json!({"ip": "10.0.0.9", "at": "60.171,24.941", "tag": "a", "n": 2, "ok": true, "when": "2026-01-01T20:00:00Z"}),
+        json!({"ip": "2001:db8::1", "at": "60.45,22.27", "tag": "c", "n": 3, "ok": false, "when": "2026-01-02T03:00:00Z"}),
         json!({"tag": "a", "n": 3, "ok": true}),
     ])
 }
@@ -159,6 +159,8 @@ fn bounds_show_beside_the_key(visits: Indices) {
 #[case::geohash("geohash_grid", json!({"field": "at", "missing": "60.45,22.27"}))]
 #[case::tile("geotile_grid", json!({"field": "at", "missing": "60.45,22.27"}))]
 #[case::box_of_tiles("geotile_grid", json!({"field": "at", "precision": 3, "bounds": {"top": 61, "left": 22, "bottom": 60, "right": 23}}))]
+#[case::times("auto_date_histogram", json!({"field": "when", "buckets": 4, "missing": "2026-01-05T01:00:00Z"}))]
+#[case::times_in_a_zone("auto_date_histogram", json!({"field": "when", "buckets": 2, "time_zone": "Asia/Tokyo", "missing": "2027-01-05"}))]
 #[case::pairs("adjacency_matrix", json!({"filters": {"n3": {"term": {"n": 3}}, "a": {"term": {"tag": "a"}}}}))]
 fn a_bucket_has_the_hits_it_counts(visits: Indices, #[case] kind: &str, #[case] body: Value) {
     let aggs = json!({"x": {kind: body, "aggs": {"hits": {"top_hits": {}}}}});

@@ -87,6 +87,14 @@ fn buckets() -> Vec<(&'static str, Value)> {
             "adjacency_matrix",
             json!({"adjacency_matrix": {"filters": overlapping}}),
         ),
+        (
+            "auto_date_histogram",
+            json!({"auto_date_histogram": {"field": "at", "buckets": 2000}}),
+        ),
+        (
+            "variable_width_histogram",
+            json!({"variable_width_histogram": {"field": "n", "buckets": 2000}}),
+        ),
     ]
 }
 

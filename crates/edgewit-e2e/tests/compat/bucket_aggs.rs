@@ -69,7 +69,11 @@ pub async fn visits() -> String {
 
 /// The answer to each of `requests`, aggregations by the name of what they show.
 pub async fn answers(requests: impl IntoIterator<Item = (&str, Value)>) -> Value {
-    let index = visits().await;
+    answers_of(visits().await, requests).await
+}
+
+/// The same of `index`, which goes afterwards.
+pub async fn answers_of(index: String, requests: impl IntoIterator<Item = (&str, Value)>) -> Value {
     let mut shown = Map::new();
     for (name, aggs) in requests {
         let mut answer = aggregated(&index, &json!({"match_all": {}}), &aggs).await;

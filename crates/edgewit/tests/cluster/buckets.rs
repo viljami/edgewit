@@ -12,6 +12,7 @@ async fn visits(cluster: &Cluster) {
         "settings": {"number_of_shards": 3, "number_of_replicas": 0},
         "mappings": {"properties": {
             "ip": {"type": "ip"}, "at": {"type": "geo_point"}, "n": {"type": "long"}, "tag": {"type": "keyword"},
+            "when": {"type": "date"},
         }},
     });
     let (status, created) = cluster
@@ -21,6 +22,7 @@ async fn visits(cluster: &Cluster) {
     let mut lines = String::new();
     for n in 0..30 {
         let mut visit = json!({"ip": format!("10.0.0.{n}"), "n": n, "tag": format!("t{}", n / 14)});
+        visit["when"] = format!("2026-01-0{}T{:02}:00:00Z", 1 + n / 24, n % 24).into();
         if n % 10 > 0 {
             let place = if n % 3 == 0 {
                 "60.45,22.27"
@@ -56,6 +58,7 @@ async fn buckets_and_their_hits_come_from_every_node() {
         "cells": {"geohash_grid": {"field": "at", "precision": 3}, "aggs": best},
         "tiles": {"geotile_grid": {"field": "at", "size": 1}, "aggs": best},
         "rare": {"rare_terms": {"field": "tag", "max_doc_count": 5}, "aggs": best},
+        "days": {"auto_date_histogram": {"field": "when", "buckets": 2}, "aggs": best},
         "shared": {
             "adjacency_matrix": {"filters": {"low": {"range": {"n": {"lt": 15}}}, "t1": {"term": {"tag": "t1"}}}},
             "aggs": best,
@@ -91,6 +94,13 @@ async fn buckets_and_their_hits_come_from_every_node() {
         ),
         ("cells", json!([["ud9", 18, 18, "29"], ["u6x", 9, 9, "27"]])),
         ("tiles", json!([["7/72/37", 18, 18, "29"]])),
+        (
+            "days",
+            json!([
+                [1_767_225_600_000_i64, 24, 24, "23"],
+                [1_767_312_000_000_i64, 6, 6, "29"]
+            ]),
+        ),
         ("rare", json!([["t2", 2, 2, "29"]])),
         (
             "shared",
@@ -104,4 +114,30 @@ async fn buckets_and_their_hits_come_from_every_node() {
     for (name, rows) in expected {
         assert_eq!(json!(buckets(name)), rows, "{name}: {found}");
     }
+}
+
+/// Every shard clusters its own numbers, and the coordinating node brings the clusters together.
+#[tokio::test(flavor = "multi_thread")]
+async fn numbers_far_apart_are_in_buckets_of_their_own() {
+    let cluster = Cluster::start().await;
+    visits(&cluster).await;
+    let body = json!({
+        "size": 0,
+        "query": {"bool": {"must_not": {"range": {"n": {"gte": 8, "lt": 25}}}}},
+        "aggs": {"widths": {
+            "variable_width_histogram": {"field": "n", "buckets": 2},
+            "aggs": {"sum": {"sum": {"field": "n"}}},
+        }},
+    });
+
+    let (status, found) = cluster
+        .call(0, Method::POST, "/visits/_search", Some(&body.to_string()))
+        .await;
+
+    assert_eq!(status, StatusCode::OK, "{found}");
+    let expected = json!([
+        {"min": 0.0, "key": 3.5, "max": 7.0, "doc_count": 8, "sum": {"value": 28.0}},
+        {"min": 25.0, "key": 27.0, "max": 29.0, "doc_count": 5, "sum": {"value": 135.0}},
+    ]);
+    assert_eq!(found["aggregations"]["widths"]["buckets"], expected);
 }
