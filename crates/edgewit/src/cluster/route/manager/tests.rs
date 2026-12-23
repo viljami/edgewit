@@ -107,3 +107,17 @@ async fn the_first_change_of_a_cluster_is_undone_when_raft_refuses_it() {
     let brought = std::fs::read_to_string(dir.path().join("cluster_settings.json")).unwrap();
     assert_eq!(brought, settings);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_node_brought_along_stays_when_raft_refuses_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let context = alone(dir.path()).await;
+    let file = dir.path().join("cluster_settings.json");
+    std::fs::write(&file, "{}").unwrap();
+
+    let published =
+        crate::cluster::sync::publish(&context.cluster, &context.engine, &context.node).await;
+
+    assert!(published.is_err());
+    assert!(file.exists());
+}
