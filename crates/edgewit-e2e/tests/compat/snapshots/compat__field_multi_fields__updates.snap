@@ -1,0 +1,324 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"n\":{\"fields\":{\"text\":{\"type\":\"text\"}},\"type\":\"long\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "n": {
+              "fields": {
+                "text": {
+                  "type": "text"
+                },
+                "word": {
+                  "type": "keyword"
+                }
+              },
+              "type": "long"
+            },
+            "plain": {
+              "type": "date"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"n\":{\"type\":\"long\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "n": {
+              "fields": {
+                "text": {
+                  "type": "text"
+                },
+                "word": {
+                  "type": "keyword"
+                }
+              },
+              "type": "long"
+            },
+            "plain": {
+              "type": "date"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"n\":{\"fields\":{\"word\":{\"ignore_above\":5,\"type\":\"keyword\"}},\"type\":\"long\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "n": {
+              "fields": {
+                "text": {
+                  "type": "text"
+                },
+                "word": {
+                  "ignore_above": 5,
+                  "type": "keyword"
+                }
+              },
+              "type": "long"
+            },
+            "plain": {
+              "type": "date"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "mapper [n.word] cannot be changed from type [keyword] to [long]",
+        "root_cause": [
+          {
+            "reason": "mapper [n.word] cannot be changed from type [keyword] to [long]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"n\":{\"fields\":{\"word\":{\"type\":\"long\"}},\"type\":\"long\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "n": {
+              "fields": {
+                "text": {
+                  "type": "text"
+                },
+                "word": {
+                  "ignore_above": 5,
+                  "type": "keyword"
+                }
+              },
+              "type": "long"
+            },
+            "plain": {
+              "type": "date"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "mapper [n] cannot be changed from type [long] to [integer]",
+        "root_cause": [
+          {
+            "reason": "mapper [n] cannot be changed from type [long] to [integer]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"n\":{\"fields\":{\"word\":{\"type\":\"keyword\"}},\"type\":\"integer\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "n": {
+              "fields": {
+                "text": {
+                  "type": "text"
+                },
+                "word": {
+                  "ignore_above": 5,
+                  "type": "keyword"
+                }
+              },
+              "type": "long"
+            },
+            "plain": {
+              "type": "date"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"plain\":{\"fields\":{\"word\":{\"type\":\"keyword\"}},\"type\":\"date\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "n": {
+              "fields": {
+                "text": {
+                  "type": "text"
+                },
+                "word": {
+                  "ignore_above": 5,
+                  "type": "keyword"
+                }
+              },
+              "type": "long"
+            },
+            "plain": {
+              "fields": {
+                "word": {
+                  "type": "keyword"
+                }
+              },
+              "type": "date"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "mapper [plain] cannot be changed from type [date] to [keyword]",
+        "root_cause": [
+          {
+            "reason": "mapper [plain] cannot be changed from type [date] to [keyword]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"plain\":{\"fields\":{\"word\":{\"type\":\"keyword\"}},\"type\":\"keyword\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "n": {
+              "fields": {
+                "text": {
+                  "type": "text"
+                },
+                "word": {
+                  "ignore_above": 5,
+                  "type": "keyword"
+                }
+              },
+              "type": "long"
+            },
+            "plain": {
+              "fields": {
+                "word": {
+                  "type": "keyword"
+                }
+              },
+              "type": "date"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "n": 2,
+              "plain": "2021-01-01"
+            },
+            "fields": {
+              "n.word": [
+                "2"
+              ],
+              "plain.word": [
+                "2021-01-01"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits {\"docvalue_fields\":[\"n.word\",\"plain.word\"],\"query\":{\"exists\":{\"field\":\"plain.word\"}}}",
+    "status": 200
+  }
+]

@@ -1,0 +1,140 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: shown
+---
+{
+  "hits": [
+    {
+      "columns": {
+        "f.deep": [
+          "true"
+        ],
+        "f.deep.er": [
+          "true"
+        ],
+        "f.null": [
+          "true"
+        ],
+        "f.text.raw": [
+          "true"
+        ],
+        "f.word": [
+          "true"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": true
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          "false"
+        ],
+        "f.deep.er": [
+          "false"
+        ],
+        "f.null": [
+          "false"
+        ],
+        "f.text.raw": [
+          "false"
+        ],
+        "f.word": [
+          "false"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": "false"
+      }
+    },
+    {
+      "columns": {
+        "f.null": [
+          "NULL"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": null
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          ""
+        ],
+        "f.deep.er": [
+          ""
+        ],
+        "f.null": [
+          ""
+        ],
+        "f.text.raw": [
+          ""
+        ],
+        "f.word": [
+          ""
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": ""
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "f": {
+          "fields": {
+            "deep": {
+              "doc_values": true,
+              "fields": {
+                "er": {
+                  "type": "keyword"
+                }
+              },
+              "type": "wildcard"
+            },
+            "null": {
+              "null_value": "NULL",
+              "type": "keyword"
+            },
+            "text": {
+              "fields": {
+                "raw": {
+                  "type": "keyword"
+                }
+              },
+              "type": "text"
+            },
+            "word": {
+              "type": "keyword"
+            }
+          },
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "refused": [
+    {
+      "document": {
+        "f": "x"
+      },
+      "error": {
+        "reason": "failed to parse field [f] of type [boolean] in document with id '4'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [f] of type [boolean] in document with id '4'. Preview of field's value: 'x'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    }
+  ]
+}

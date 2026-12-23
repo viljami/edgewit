@@ -1,0 +1,158 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: shown
+---
+{
+  "hits": [
+    {
+      "columns": {
+        "f.deep": [
+          "s01mtw037ms0"
+        ],
+        "f.deep.er": [
+          "s01mtw037ms0"
+        ],
+        "f.null": [
+          "s01mtw037ms0"
+        ],
+        "f.text.raw": [
+          "s01mtw037ms0"
+        ],
+        "f.word": [
+          "s01mtw037ms0"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": "1,2"
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          "s02equ04ven0"
+        ],
+        "f.deep.er": [
+          "s02equ04ven0"
+        ],
+        "f.null": [
+          "s02equ04ven0"
+        ],
+        "f.text.raw": [
+          "s02equ04ven0"
+        ],
+        "f.word": [
+          "s02equ04ven0"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          "s01mtw037ms0"
+        ],
+        "f.deep.er": [
+          "s01mtw037ms0"
+        ],
+        "f.null": [
+          "s01mtw037ms0"
+        ],
+        "f.text.raw": [
+          "s01mtw037ms0"
+        ],
+        "f.word": [
+          "s01mtw037ms0"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": {
+          "lat": 1,
+          "lon": 2
+        }
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          "[s02equ04ven0,s0dnu20t9n41]"
+        ],
+        "f.deep.er": [
+          "[s02equ04ven0,s0dnu20t9n41]"
+        ],
+        "f.null": [
+          "[s02equ04ven0,s0dnu20t9n41]"
+        ],
+        "f.text.raw": [
+          "[s02equ04ven0,s0dnu20t9n41]"
+        ],
+        "f.word": [
+          "[s02equ04ven0,s0dnu20t9n41]"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ]
+        ]
+      }
+    },
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "f": null
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "f": {
+          "fields": {
+            "deep": {
+              "doc_values": true,
+              "fields": {
+                "er": {
+                  "type": "keyword"
+                }
+              },
+              "type": "wildcard"
+            },
+            "null": {
+              "null_value": "NULL",
+              "type": "keyword"
+            },
+            "text": {
+              "fields": {
+                "raw": {
+                  "type": "keyword"
+                }
+              },
+              "type": "text"
+            },
+            "word": {
+              "type": "keyword"
+            }
+          },
+          "type": "geo_point"
+        }
+      }
+    }
+  },
+  "refused": []
+}

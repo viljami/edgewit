@@ -1,0 +1,64 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: shown
+---
+{
+  "hits": [
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "f": "POINT(1 2)"
+      }
+    },
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "f": {
+          "coordinates": [
+            1,
+            2
+          ],
+          "type": "Point"
+        }
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "f": {
+          "fields": {
+            "deep": {
+              "doc_values": true,
+              "fields": {
+                "er": {
+                  "type": "keyword"
+                }
+              },
+              "type": "wildcard"
+            },
+            "null": {
+              "null_value": "NULL",
+              "type": "keyword"
+            },
+            "text": {
+              "fields": {
+                "raw": {
+                  "type": "keyword"
+                }
+              },
+              "type": "text"
+            },
+            "word": {
+              "type": "keyword"
+            }
+          },
+          "type": "geo_shape"
+        }
+      }
+    }
+  },
+  "refused": []
+}

@@ -1,0 +1,526 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "1,2",
+              "code": 100,
+              "n": [
+                {
+                  "id": "10.0.0.1"
+                }
+              ],
+              "title": "Running foxes"
+            },
+            "sort": [
+              "100"
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "code": [
+                20,
+                100
+              ],
+              "title": "Birds"
+            },
+            "sort": [
+              "100"
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "1,2.1",
+              "code": 1000,
+              "n": [
+                {
+                  "id": "10.0.0.2"
+                }
+              ],
+              "title": "A dog runs"
+            },
+            "sort": [
+              "1000"
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took,-terminated_early {\"query\":{\"prefix\":{\"code.word\":\"10\"}},\"sort\":\"code.word\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": 0.1974805,
+            "_source": {
+              "at": "1,2",
+              "code": 100,
+              "n": [
+                {
+                  "id": "10.0.0.1"
+                }
+              ],
+              "title": "Running foxes"
+            },
+            "highlight": {
+              "title.text": [
+                "<em>Running</em> foxes"
+              ]
+            }
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.1974805,
+            "_source": {
+              "at": "1,2.1",
+              "code": 1000,
+              "n": [
+                {
+                  "id": "10.0.0.2"
+                }
+              ],
+              "title": "A dog runs"
+            },
+            "highlight": {
+              "title.text": [
+                "A dog <em>runs</em>"
+              ]
+            }
+          }
+        ],
+        "max_score": 0.1974805,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took,-terminated_early {\"highlight\":{\"fields\":{\"title.text\":{}}},\"query\":{\"match\":{\"title.text\":\"run\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "code": [
+                20,
+                100
+              ],
+              "title": "Birds"
+            },
+            "fields": {
+              "code.word": [
+                "20",
+                "100"
+              ],
+              "title": [
+                "Birds"
+              ],
+              "title.text": [
+                "Birds"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took,-terminated_early {\"fields\":[\"title*\",\"code.word\"],\"query\":{\"term\":{\"title\":\"Birds\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": 0.41211313,
+            "_source": {
+              "at": "1,2",
+              "code": 100,
+              "n": [
+                {
+                  "id": "10.0.0.1"
+                }
+              ],
+              "title": "Running foxes"
+            }
+          }
+        ],
+        "max_score": 0.41211313,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took,-terminated_early {\"query\":{\"multi_match\":{\"fields\":[\"title\",\"title.*\"],\"query\":\"fox\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "1,2",
+              "code": 100,
+              "n": [
+                {
+                  "id": "10.0.0.1"
+                }
+              ],
+              "title": "Running foxes"
+            }
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "1,2.1",
+              "code": 1000,
+              "n": [
+                {
+                  "id": "10.0.0.2"
+                }
+              ],
+              "title": "A dog runs"
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took,-terminated_early {\"query\":{\"prefix\":{\"at.hash\":\"s01m\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "1,2",
+              "code": 100,
+              "n": [
+                {
+                  "id": "10.0.0.1"
+                }
+              ],
+              "title": "Running foxes"
+            }
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "1,2.1",
+              "code": 1000,
+              "n": [
+                {
+                  "id": "10.0.0.2"
+                }
+              ],
+              "title": "A dog runs"
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took,-terminated_early {\"query\":{\"exists\":{\"field\":\"at.hash\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.37012422,
+            "_source": {
+              "code": [
+                20,
+                100
+              ],
+              "title": "Birds"
+            }
+          }
+        ],
+        "max_score": 0.37012422,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took,-terminated_early {\"query\":{\"match\":{\"code.text\":\"20\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "1,2.1",
+              "code": 1000,
+              "n": [
+                {
+                  "id": "10.0.0.2"
+                }
+              ],
+              "title": "A dog runs"
+            },
+            "sort": [
+              1000
+            ]
+          },
+          {
+            "_id": "0",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "at": "1,2",
+              "code": 100,
+              "n": [
+                {
+                  "id": "10.0.0.1"
+                }
+              ],
+              "title": "Running foxes"
+            },
+            "sort": [
+              100
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": null,
+            "_source": {
+              "code": [
+                20,
+                100
+              ],
+              "title": "Birds"
+            },
+            "sort": [
+              100
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took,-terminated_early {\"query\":{\"query_string\":{\"query\":\"code.word:100*\"}},\"sort\":[{\"code\":\"desc\"}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "at": "1,2.1",
+              "code": 1000,
+              "n": [
+                {
+                  "id": "10.0.0.2"
+                }
+              ],
+              "title": "A dog runs"
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took,-terminated_early {\"query\":{\"nested\":{\"path\":\"n\",\"query\":{\"wildcard\":{\"n.id.word\":\"*.2\"}}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "codes": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "key": "100"
+            },
+            {
+              "doc_count": 1,
+              "key": "1000"
+            },
+            {
+              "doc_count": 1,
+              "key": "20"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "sum": {
+          "value": 1220.0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took,-terminated_early {\"aggs\":{\"codes\":{\"terms\":{\"field\":\"code.word\"}},\"sum\":{\"sum\":{\"field\":\"code\"}}},\"size\":0}",
+    "status": 200
+  }
+]

@@ -1,0 +1,90 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: shown
+---
+{
+  "hits": [
+    {
+      "columns": {
+        "f.deep": [
+          "7"
+        ],
+        "f.deep.er": [
+          "7"
+        ],
+        "f.null": [
+          "7"
+        ],
+        "f.text.raw": [
+          "7"
+        ],
+        "f.word": [
+          "7"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": 7
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          "8"
+        ],
+        "f.deep.er": [
+          "8"
+        ],
+        "f.null": [
+          "8"
+        ],
+        "f.text.raw": [
+          "8"
+        ],
+        "f.word": [
+          "8"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": "8"
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "f": {
+          "fields": {
+            "deep": {
+              "doc_values": true,
+              "fields": {
+                "er": {
+                  "type": "keyword"
+                }
+              },
+              "type": "wildcard"
+            },
+            "null": {
+              "null_value": "NULL",
+              "type": "keyword"
+            },
+            "text": {
+              "fields": {
+                "raw": {
+                  "type": "keyword"
+                }
+              },
+              "type": "text"
+            },
+            "word": {
+              "type": "keyword"
+            }
+          },
+          "type": "unsigned_long"
+        }
+      }
+    }
+  },
+  "refused": []
+}

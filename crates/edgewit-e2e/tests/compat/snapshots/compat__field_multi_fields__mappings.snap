@@ -1,0 +1,367 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "Mapping definition for [flat] has unsupported parameters:  [fields : {k={type=keyword}}]",
+        "root_cause": [
+          {
+            "reason": "Mapping definition for [flat] has unsupported parameters:  [fields : {k={type=keyword}}]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"flat\":{\"fields\":{\"k\":{\"type\":\"keyword\"}},\"type\":\"flat_object\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Type [object] cannot be used in multi field",
+        "root_cause": [
+          {
+            "reason": "Type [object] cannot be used in multi field",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"in_object\":{\"fields\":{\"k\":{\"type\":\"object\"}},\"type\":\"long\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Type [nested] cannot be used in multi field",
+        "root_cause": [
+          {
+            "reason": "Type [nested] cannot be used in multi field",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"in_nested\":{\"fields\":{\"k\":{\"type\":\"nested\"}},\"type\":\"long\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Type [alias] cannot be used in multi field",
+        "root_cause": [
+          {
+            "reason": "Type [alias] cannot be used in multi field",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"in_alias\":{\"fields\":{\"k\":{\"path\":\"x\",\"type\":\"alias\"}},\"type\":\"long\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "expected map for property [fields] on field [k] or [fields] but got a class java.lang.String",
+        "root_cause": [
+          {
+            "reason": "expected map for property [fields] on field [k] or [fields] but got a class java.lang.String",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"text\":{\"fields\":\"k\",\"type\":\"long\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "expected map for property [fields] on field [[k]] or [fields] but got a class java.util.ArrayList",
+        "root_cause": [
+          {
+            "reason": "expected map for property [fields] on field [[k]] or [fields] but got a class java.util.ArrayList",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"list\":{\"fields\":[\"k\"],\"type\":\"long\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "no type specified for property [k]",
+        "root_cause": [
+          {
+            "reason": "no type specified for property [k]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"no_type\":{\"fields\":{\"k\":{}},\"type\":\"long\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "unknown parameter [nope] on mapper [k] of type [keyword]",
+        "root_cause": [
+          {
+            "reason": "unknown parameter [nope] on mapper [k] of type [keyword]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"unknown\":{\"fields\":{\"k\":{\"nope\":1,\"type\":\"keyword\"}},\"type\":\"date\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"nothing\":{\"fields\":{},\"type\":\"ip\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"empty\":{\"fields\":[],\"type\":\"ip\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[copy_to] may not be used to copy from a multi-field: [copy.k]",
+        "root_cause": [
+          {
+            "reason": "[copy_to] may not be used to copy from a multi-field: [copy.k]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"copy\":{\"fields\":{\"k\":{\"copy_to\":\"x\",\"type\":\"keyword\"}},\"type\":\"long\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"deep\":{\"fields\":{\"a\":{\"fields\":{\"b\":{\"type\":\"keyword\"}},\"type\":\"long\"}},\"type\":\"ip\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"point\":{\"fields\":{\"hash\":{\"type\":\"keyword\"}},\"ignore_malformed\":true,\"type\":\"geo_point\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"shape\":{\"fields\":{\"k\":{\"type\":\"keyword\"}},\"orientation\":\"left\",\"type\":\"geo_shape\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"suggest\":{\"fields\":{\"again\":{\"type\":\"completion\"},\"k\":{\"type\":\"keyword\"}},\"type\":\"completion\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "deep": {
+              "fields": {
+                "a": {
+                  "fields": {
+                    "b": {
+                      "type": "keyword"
+                    }
+                  },
+                  "type": "long"
+                }
+              },
+              "type": "ip"
+            },
+            "empty": {
+              "type": "ip"
+            },
+            "nothing": {
+              "type": "ip"
+            },
+            "point": {
+              "fields": {
+                "hash": {
+                  "type": "keyword"
+                }
+              },
+              "ignore_malformed": true,
+              "type": "geo_point"
+            },
+            "shape": {
+              "fields": {
+                "k": {
+                  "type": "keyword"
+                }
+              },
+              "orientation": "LEFT",
+              "type": "geo_shape"
+            },
+            "suggest": {
+              "analyzer": "simple",
+              "fields": {
+                "again": {
+                  "analyzer": "simple",
+                  "max_input_length": 50,
+                  "preserve_position_increments": true,
+                  "preserve_separators": true,
+                  "type": "completion"
+                },
+                "k": {
+                  "type": "keyword"
+                }
+              },
+              "max_input_length": 50,
+              "preserve_position_increments": true,
+              "preserve_separators": true,
+              "type": "completion"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "fields": {
+        "_data_stream_timestamp": {
+          "_data_stream_timestamp": {
+            "aggregatable": false,
+            "searchable": false,
+            "type": "_data_stream_timestamp"
+          }
+        },
+        "deep": {
+          "ip": {
+            "aggregatable": true,
+            "searchable": true,
+            "type": "ip"
+          }
+        },
+        "deep.a": {
+          "long": {
+            "aggregatable": true,
+            "searchable": true,
+            "type": "long"
+          }
+        },
+        "deep.a.b": {
+          "keyword": {
+            "aggregatable": true,
+            "searchable": true,
+            "type": "keyword"
+          }
+        },
+        "point.hash": {
+          "keyword": {
+            "aggregatable": true,
+            "searchable": true,
+            "type": "keyword"
+          }
+        },
+        "shape": {
+          "geo_shape": {
+            "aggregatable": true,
+            "searchable": true,
+            "type": "geo_shape"
+          }
+        },
+        "shape.k": {
+          "keyword": {
+            "aggregatable": true,
+            "searchable": true,
+            "type": "keyword"
+          }
+        },
+        "suggest": {
+          "completion": {
+            "aggregatable": false,
+            "searchable": true,
+            "type": "completion"
+          }
+        },
+        "suggest.again": {
+          "completion": {
+            "aggregatable": false,
+            "searchable": true,
+            "type": "completion"
+          }
+        },
+        "suggest.k": {
+          "keyword": {
+            "aggregatable": true,
+            "searchable": true,
+            "type": "keyword"
+          }
+        }
+      },
+      "indices": [
+        "{index}"
+      ]
+    },
+    "location": null,
+    "request": "GET /{index}/_field_caps?fields=*p,deep.*,point.*,s*",
+    "status": 200
+  }
+]

@@ -160,3 +160,14 @@ fn an_alias_takes_no_copy(#[case] document: Value, #[case] cause: &str) {
     let shown = error.detail.unwrap().caused_by.unwrap();
     assert_eq!(shown.reason, cause);
 }
+
+#[rstest]
+#[case::text(json!({"type": "text", "fields": {"raw": {"type": "keyword"}}}))]
+#[case::number(json!({"type": "long", "fields": {"raw": {"type": "keyword"}}}))]
+fn a_multi_field_takes_no_copy(#[case] field: Value) {
+    let mappings = mappings(&json!({"f": field, "a": {"type": "keyword", "copy_to": "f.raw"}}));
+    assert_eq!(
+        mappings.check_copies().unwrap_err().reason,
+        "[copy_to] may not be used to copy to a multi-field: [f.raw]"
+    );
+}

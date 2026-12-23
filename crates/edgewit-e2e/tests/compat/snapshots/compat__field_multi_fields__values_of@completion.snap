@@ -1,0 +1,136 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: shown
+---
+{
+  "hits": [
+    {
+      "columns": {
+        "f.deep": [
+          "abc"
+        ],
+        "f.deep.er": [
+          "abc"
+        ],
+        "f.null": [
+          "abc"
+        ],
+        "f.text.raw": [
+          "abc"
+        ],
+        "f.word": [
+          "abc"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": "abc"
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          "a",
+          "b"
+        ],
+        "f.deep.er": [
+          "a",
+          "b"
+        ],
+        "f.null": [
+          "a",
+          "b"
+        ],
+        "f.text.raw": [
+          "a",
+          "b"
+        ],
+        "f.word": [
+          "a",
+          "b"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          "x",
+          "y"
+        ],
+        "f.deep.er": [
+          "x",
+          "y"
+        ],
+        "f.null": [
+          "x",
+          "y"
+        ],
+        "f.text.raw": [
+          "x",
+          "y"
+        ],
+        "f.word": [
+          "x",
+          "y"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": {
+          "input": [
+            "x",
+            "y"
+          ],
+          "weight": 2
+        }
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "f": {
+          "analyzer": "simple",
+          "fields": {
+            "deep": {
+              "doc_values": true,
+              "fields": {
+                "er": {
+                  "type": "keyword"
+                }
+              },
+              "type": "wildcard"
+            },
+            "null": {
+              "null_value": "NULL",
+              "type": "keyword"
+            },
+            "text": {
+              "fields": {
+                "raw": {
+                  "type": "keyword"
+                }
+              },
+              "type": "text"
+            },
+            "word": {
+              "type": "keyword"
+            }
+          },
+          "max_input_length": 50,
+          "preserve_position_increments": true,
+          "preserve_separators": true,
+          "type": "completion"
+        }
+      }
+    }
+  },
+  "refused": []
+}

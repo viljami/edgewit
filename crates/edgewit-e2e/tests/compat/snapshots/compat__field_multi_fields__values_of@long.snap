@@ -1,0 +1,211 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: shown
+---
+{
+  "hits": [
+    {
+      "columns": {
+        "f.deep": [
+          "7"
+        ],
+        "f.deep.er": [
+          "7"
+        ],
+        "f.null": [
+          "7"
+        ],
+        "f.text.raw": [
+          "7"
+        ],
+        "f.word": [
+          "7"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": 7
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          "8"
+        ],
+        "f.deep.er": [
+          "8"
+        ],
+        "f.null": [
+          "8"
+        ],
+        "f.text.raw": [
+          "8"
+        ],
+        "f.word": [
+          "8"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": "8"
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          "1.5"
+        ],
+        "f.deep.er": [
+          "1.5"
+        ],
+        "f.null": [
+          "1.5"
+        ],
+        "f.text.raw": [
+          "1.5"
+        ],
+        "f.word": [
+          "1.5"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": 1.5
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          "1",
+          "2"
+        ],
+        "f.deep.er": [
+          "1",
+          "2"
+        ],
+        "f.null": [
+          "1",
+          "2",
+          "NULL"
+        ],
+        "f.text.raw": [
+          "1",
+          "2"
+        ],
+        "f.word": [
+          "1",
+          "2"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": [
+          1,
+          null,
+          2
+        ]
+      }
+    },
+    {
+      "columns": {
+        "f.null": [
+          "NULL"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": null
+      }
+    },
+    {
+      "columns": {
+        "f.deep": [
+          ""
+        ],
+        "f.deep.er": [
+          ""
+        ],
+        "f.null": [
+          ""
+        ],
+        "f.text.raw": [
+          ""
+        ],
+        "f.word": [
+          ""
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "f": ""
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "f": {
+          "fields": {
+            "deep": {
+              "doc_values": true,
+              "fields": {
+                "er": {
+                  "type": "keyword"
+                }
+              },
+              "type": "wildcard"
+            },
+            "null": {
+              "null_value": "NULL",
+              "type": "keyword"
+            },
+            "text": {
+              "fields": {
+                "raw": {
+                  "type": "keyword"
+                }
+              },
+              "type": "text"
+            },
+            "word": {
+              "type": "keyword"
+            }
+          },
+          "type": "long"
+        }
+      }
+    }
+  },
+  "refused": [
+    {
+      "document": {
+        "f": true
+      },
+      "error": {
+        "reason": "failed to parse field [f] of type [long] in document with id '6'. Preview of field's value: 'true'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [f] of type [long] in document with id '6'. Preview of field's value: 'true'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "f": "x"
+      },
+      "error": {
+        "reason": "failed to parse field [f] of type [long] in document with id '7'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [f] of type [long] in document with id '7'. Preview of field's value: 'x'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    }
+  ]
+}

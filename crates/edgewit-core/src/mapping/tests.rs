@@ -107,7 +107,7 @@ fn deep_dotted_name_expands_every_level() {
 )]
 #[case::object_multi_field(
     json!({"properties": {"msg": {"type": "text", "fields": {"o": {"properties": {}}}}}}),
-    "Type [object] cannot be used in multi field [o]"
+    "no type specified for property [o]"
 )]
 #[case::text_parameter_on_keyword(
     json!({"properties": {"k": {"type": "keyword", "analyzer": "simple"}}}),

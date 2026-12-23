@@ -1,0 +1,78 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_multi_fields.rs
+expression: "written(mappings, &documents, &[\"a.word\", \"b.c.word\"]).await"
+---
+{
+  "hits": [
+    {
+      "columns": {
+        "a.word": [
+          "1"
+        ],
+        "b.c.word": [
+          "2"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "a": 1,
+        "b": {
+          "c": 2
+        }
+      }
+    },
+    {
+      "columns": {
+        "a.word": [
+          "3"
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "a": "3"
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "dynamic_templates": [
+        {
+          "numbers": {
+            "mapping": {
+              "fields": {
+                "word": {
+                  "type": "keyword"
+                }
+              },
+              "type": "{dynamic_type}"
+            },
+            "match_mapping_type": "long"
+          }
+        }
+      ],
+      "properties": {
+        "a": {
+          "fields": {
+            "word": {
+              "type": "keyword"
+            }
+          },
+          "type": "long"
+        },
+        "b": {
+          "properties": {
+            "c": {
+              "fields": {
+                "word": {
+                  "type": "keyword"
+                }
+              },
+              "type": "long"
+            }
+          }
+        }
+      }
+    }
+  },
+  "refused": []
+}

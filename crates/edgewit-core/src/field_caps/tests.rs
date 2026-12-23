@@ -96,3 +96,17 @@ fn a_star_includes_the_metadata_fields() {
     assert_eq!(body["fields"]["_doc_count"]["long"]["type"], "long");
     assert_eq!(body["fields"].as_object().unwrap().len(), 11);
 }
+
+#[test]
+fn the_meta_of_every_index() {
+    let field = |meta| json!({"properties": {"f": {"type": "long", "meta": meta}}});
+    let indices = [
+        index("a", &field(json!({"unit": "ms", "kind": "gauge"}))),
+        index("b", &field(json!({"unit": "s"}))),
+    ];
+    let body = render(&indices, &["f"], false);
+    assert_eq!(
+        body["fields"]["f"]["long"]["meta"],
+        json!({"kind": ["gauge"], "unit": ["ms", "s"]})
+    );
+}
