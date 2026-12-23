@@ -132,3 +132,22 @@ fn everything_else_is_the_repositorys_own() {
     assert_eq!(store.children("").unwrap(), ["t"]);
     assert_eq!(blobs::collect_garbage(&store, GRACE).unwrap().blobs, 0);
 }
+
+/// Both keys on every node first, then the new one alone once the old snapshots are gone.
+#[test]
+fn a_changed_key_reads_the_old_snapshots_and_writes_new_ones() {
+    let dir = tempfile::tempdir().unwrap();
+    let records = [record(r#"{"a":1}"#)];
+    let old = blobs::write(&store(&dir, Some(vault(7))), &records).unwrap();
+    let keys = |byte: u8| Keys::shared(&format!("{byte:02x}").repeat(32)).unwrap();
+    let both = store(&dir, Some(Arc::new(Vault::new(keys(8).after(keys(7))))));
+    assert_eq!(blobs::read(&both, old.blobs()).unwrap(), records);
+
+    let new = blobs::write(&both, &records).unwrap();
+
+    assert_ne!(old.blobs(), new.blobs());
+    let alone = store(&dir, Some(vault(8)));
+    assert_eq!(blobs::read(&alone, new.blobs()).unwrap(), records);
+    blobs::read(&alone, old.blobs()).unwrap_err();
+    assert_eq!(blobs::write(&alone, &records).unwrap().blobs(), new.blobs());
+}
