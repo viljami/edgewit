@@ -145,7 +145,8 @@ When a node dies, a search asks the next copy of its shards (7.2.0). With a repl
 while the cluster finds out. A scroll or point in time that was open on the node has to be opened again.
 
 Each copy refreshes on its own `refresh_interval`, so two searches in a row may differ by a second's writes.
-`?refresh=true` on a write and `POST /{index}/_refresh` refresh the replicas too.
+`?refresh=true` on a write and `POST /{index}/_refresh` refresh the replicas too. The answer of
+`_refresh` counts every copy, and names the ones that failed in `_shards.failures` (vNEXT).
 
 ## Segment replication
 
