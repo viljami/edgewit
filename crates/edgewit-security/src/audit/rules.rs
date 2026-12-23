@@ -44,6 +44,13 @@ impl Rules {
         &self.watch
     }
 
+    /// Whether the configuration a node started with is recorded (`compliance.external_config`).
+    #[must_use]
+    pub fn external_config(&self) -> bool {
+        let compliance = &self.config.compliance;
+        self.config.enabled && compliance.enabled && compliance.external_config
+    }
+
     /// Whether a REST-layer event of `category` for `user` on `path` is recorded.
     #[must_use]
     pub fn rest(&self, category: Category, user: &str, path: &str) -> bool {

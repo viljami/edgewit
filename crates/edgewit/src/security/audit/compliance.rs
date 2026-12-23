@@ -224,7 +224,9 @@ impl Scope {
         if changes.is_empty() {
             return;
         }
-        let (mut event, millis) = self.auditor.event(change.category, Some(Origin::Transport));
+        let (mut event, millis) =
+            self.auditor
+                .event(change.category, Some(Origin::Rest), Some(Origin::Transport));
         if let Some(remote) = &self.remote {
             event.set("audit_request_remote_address", remote.as_str());
         }
@@ -309,7 +311,7 @@ impl Scope {
 
     /// A compliance event: no layer, the client address and the effective user.
     fn compliance_event(&self, category: Category) -> (Event, i64) {
-        let (mut event, millis) = self.auditor.event(category, None);
+        let (mut event, millis) = self.auditor.event(category, Some(Origin::Rest), None);
         if let Some(remote) = &self.remote {
             event.set("audit_request_remote_address", remote.as_str());
         }
