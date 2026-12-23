@@ -1,0 +1,105 @@
+//! What a write's pipelines may do where they run in a cluster (ADR 0157).
+
+use std::sync::Arc;
+
+use edgewit_core::{
+    bulk::{Action, Operation, Payload},
+    catalog::Catalog,
+    engine::Engine,
+    if_match::IfMatch,
+    ingest::store::Pipelines,
+};
+use rstest::rstest;
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+use crate::{
+    auto_create::AutoCreate,
+    ingest::{
+        Ingest, Stage,
+        apply::{Prepared, Write},
+    },
+};
+
+/// Pipeline `p` with `processors`, at `stage`.
+fn ingest(stage: Stage, processors: &Value) -> (Ingest, Engine, TempDir) {
+    let dir = tempfile::tempdir().expect("data dir");
+    let catalog = Catalog::open(dir.path()).expect("catalog");
+    let engine = Engine::new(Arc::new(catalog), dir.path(), 15 << 20);
+    engine.recover().expect("recover");
+    let pipelines = Pipelines::new(dir.path());
+    pipelines
+        .put("p", json!({"processors": processors}))
+        .expect("a pipeline");
+    let ingest = Ingest {
+        pipelines: Arc::new(pipelines),
+        stage,
+        auto_create: AutoCreate::coordinating(&Arc::default()),
+        caller: None,
+    };
+    (ingest, engine, dir)
+}
+
+#[rstest]
+#[case::unrouted(Stage::Unrouted, "_index", Ok(("moved", "1", Some("r"), r#"{"a":1}"#)))]
+#[case::unrouted_id(Stage::Unrouted, "_id", Ok(("logs", "moved", Some("r"), r#"{"a":1}"#)))]
+#[case::unrouted_routing(Stage::Unrouted, "_routing", Ok(("logs", "1", Some("moved"), r#"{"a":1}"#)))]
+#[case::shard(Stage::Shard, "a", Ok(("logs", "1", Some("r"), r#"{"a":"moved"}"#)))]
+#[case::shard_index(Stage::Shard, "_index", Err(()))]
+#[case::shard_id(Stage::Shard, "_id", Err(()))]
+#[case::shard_routing(Stage::Shard, "_routing", Ok(("logs", "1", Some("r"), r#"{"a":1}"#)))]
+#[case::done(Stage::Done, "a", Ok(("logs", "1", Some("r"), r#"{"a":1}"#)))]
+fn a_pipeline_changes_what_its_stage_allows(
+    #[case] stage: Stage,
+    #[case] field: &str,
+    #[case] expected: Result<(&str, &str, Option<&str>, &str), ()>,
+) {
+    let set = json!([{"set": {"field": field, "value": "moved"}}]);
+    let (ingest, engine, _dir) = ingest(stage, &set);
+    let write = Write {
+        index: "logs",
+        id: Some("1"),
+        routing: Some("r"),
+        source: r#"{"a":1}"#,
+        pipeline: Some("p"),
+    };
+    let expected = expected.map(|(index, id, routing, source)| Prepared::Write {
+        index: index.to_owned(),
+        id: Some(id.to_owned()),
+        routing: routing.map(str::to_owned),
+        source: source.to_owned(),
+    });
+    let prepared = ingest.prepare(&engine, write);
+    let found = prepared.map(|(prepared, _)| prepared).map_err(|error| {
+        assert!(error.reason.contains("7.14 or later"), "{}", error.reason);
+    });
+    assert_eq!(found, expected);
+}
+
+/// Each would make a `_bulk` body that is refused as a whole.
+#[rstest]
+#[case::longest(&"x".repeat(512), true)]
+#[case::too_long(&"x".repeat(513), false)]
+fn an_id_that_is_refused_ends_its_operation_alone(#[case] id: &str, #[case] kept: bool) {
+    let (ingest, engine, _dir) = ingest(Stage::Unrouted, &json!([]));
+    let operation = |id: &str| Operation {
+        action: Action::Index,
+        index: "logs".to_owned(),
+        id: Some(id.to_owned()),
+        payload: Payload::Source("{}".to_owned()),
+        pipeline: None,
+        if_match: IfMatch::default(),
+        routing: None,
+    };
+    let mut batch = ingest.operations(&engine, vec![operation("1"), operation(id)], None);
+
+    batch.check_ids();
+
+    let written: Vec<usize> = batch.write.iter().map(|(position, _)| *position).collect();
+    assert_eq!(written, if kept { vec![0, 1] } else { vec![0] });
+    assert_eq!(batch.done.len(), usize::from(!kept));
+    if let Some((position, done)) = batch.done.pop() {
+        assert_eq!(position, 1);
+        assert_eq!(done.render()["index"]["status"], 400);
+    }
+}

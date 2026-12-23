@@ -34,7 +34,7 @@ impl Peers for Oldest {
         unreachable!()
     }
 
-    fn bulk(&self, _: String, _: bool) -> Result<Value, String> {
+    fn bulk(&self, _: String, _: bool, _: bool) -> Result<Value, String> {
         unreachable!()
     }
 
