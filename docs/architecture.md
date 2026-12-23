@@ -324,6 +324,7 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 | Remote-backed storage (ADR 0142) | `remote`, `shard::remote`, `engine::remote`, `settings::remote_store`, `snapshot::system` | `config::remote_store`, `remote_store` |
 | Adaptive replica selection (ADR 0210) | | `adaptive`, `cluster::search::plan` |
 | Weighted routing (ADR 0211) | | `weighted`, `health::awareness`, `cluster::search::plan` |
+| Text statistics of every node (ADR 0213) | `search::statistics` | `cluster::search::dfs` |
 | Zones out of service (ADR 0212) | | `decommission`, `cluster::decommission`, `cluster::discovery` |
 | Copies that only search (ADR 0144) | `shard::segments::mirror`, `settings::search` | `cluster::search_copies`, `scale`, `cluster::scale`; `state::search` in `edgewit-cluster` |
 | Searchable snapshots (ADR 0143) | `searchable`, `engine::searchable`, `settings::searchable`, `store::schema` | `searchable`, `restore::searchable`; `state::searchable` in `edgewit-cluster` |
