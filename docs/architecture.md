@@ -214,7 +214,7 @@ manager through `jobs::Gateway` (the `Peers` of a cluster node). `voting` answer
 and `tls::transport` builds the transport's mutual-TLS acceptor and client config.
 
 Balance and replica reads (ADR 0024): `allocation` also settles and starts moves (`Copies::moving`), one at a time,
-from the node with the most copies to the one with the fewest. `preference` parses a search's `preference` and picks
+from the heaviest node to the lightest (`state::load`, ADR 0141). `preference` parses a search's `preference` and picks
 a copy of each shard among a `Candidate` list; `cluster::search` plans with it and nodes search their replicas through
 `Engine::copy_targets`. `Replicator::refresh` and `Shard::refresh_copies` carry a forced refresh to the replicas
 (`cluster::replication::REFRESH`), and `active_shards` implements `wait_for_active_shards` with
