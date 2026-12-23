@@ -32,7 +32,7 @@ const TEXTS: [&str; 12] = [
     "prize prices price prized",
 ];
 
-struct Texts {
+pub(super) struct Texts {
     _dir: TempDir,
     engine: Engine,
 }
@@ -59,7 +59,11 @@ fn empty() -> Texts {
         "t": {"type": "text", "fields": {"tri": text("tri"), "rev": text("rev"), "bi": text("bi")}},
         "k": {"type": "keyword"}, "n": {"type": "integer"}
     }});
-    let body = json!({"settings": {"analysis": analysis}, "mappings": mappings});
+    index(&json!({"settings": {"analysis": analysis}, "mappings": mappings}))
+}
+
+/// The empty index that `body` creates.
+pub(super) fn index(body: &Value) -> Texts {
     let dir = tempfile::tempdir().unwrap();
     let catalog = Arc::new(Catalog::open(dir.path()).unwrap());
     let engine = Engine::new(catalog, dir.path(), 15 << 20);
@@ -92,7 +96,11 @@ impl Texts {
     }
 
     fn put(&self, id: &str, text: &str) {
-        let source = json!({"t": text, "k": text.split(' ').next(), "n": 1}).to_string();
+        self.add(id, &json!({"t": text, "k": text.split(' ').next(), "n": 1}));
+    }
+
+    pub(super) fn add(&self, id: &str, doc: &Value) {
+        let source = doc.to_string();
         let (_, shard) = self.engine.index_for("i", id).unwrap();
         shard.write(id, |_| Ok(Change::Index(source))).unwrap();
     }
@@ -101,7 +109,11 @@ impl Texts {
         self.engine.targets("i").unwrap()
     }
 
-    fn search(&self, body: &str) -> Result<SearchResult, IndexError> {
+    pub(super) fn refresh(&self) {
+        self.engine.refresh("i").unwrap();
+    }
+
+    pub(super) fn search(&self, body: &str) -> Result<SearchResult, IndexError> {
         let node = json_tree::parse(body).unwrap();
         let request = request::search(Some(&node), None, None)?;
         search(&self.targets(), &request)

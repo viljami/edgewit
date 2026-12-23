@@ -1,0 +1,78 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/analysis.rs
+expression: shown
+---
+{
+  "standard": {
+    "straße 7": [
+      "0+8 \"straße 7\"",
+      [
+        "straße 7: 5 1.0"
+      ]
+    ],
+    "the r": [
+      "0+5 \"the r\"",
+      [
+        "The Rolling Stones: 0 1.0"
+      ]
+    ]
+  },
+  "synonyms": {
+    "new d": [
+      "0+5 \"new d\"",
+      []
+    ],
+    "new york d": [
+      "0+10 \"new york d\"",
+      [
+        "NY dolls: 4 1.0",
+        "New York Dolls: 3 1.0"
+      ]
+    ],
+    "ny d": [
+      "0+4 \"ny d\"",
+      [
+        "NY dolls: 4 1.0",
+        "New York Dolls: 3 1.0"
+      ]
+    ]
+  },
+  "synonyms of the search": {
+    "fast": [
+      "0+4 \"fast\"",
+      []
+    ],
+    "new york d": [
+      "0+10 \"new york d\"",
+      [
+        "NY dolls: 4 1.0",
+        "New York Dolls: 3 1.0"
+      ]
+    ],
+    "ny d": [
+      "0+4 \"ny d\"",
+      [
+        "NY dolls: 4 1.0",
+        "New York Dolls: 3 1.0"
+      ]
+    ]
+  },
+  "whole texts": {
+    "Rolling S": [
+      "0+9 \"Rolling S\"",
+      [
+        "Rolling Stones: 1 1.0"
+      ]
+    ],
+    "rolling": [
+      "0+7 \"rolling\"",
+      []
+    ],
+    "straße 7": [
+      "0+8 \"straße 7\"",
+      [
+        "straße 7: 5 1.0"
+      ]
+    ]
+  }
+}

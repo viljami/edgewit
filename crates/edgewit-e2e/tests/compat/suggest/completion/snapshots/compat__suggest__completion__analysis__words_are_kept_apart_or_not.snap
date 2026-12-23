@@ -1,0 +1,62 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/analysis.rs
+expression: shown
+---
+{
+  "apart": {
+    "rolling s": [
+      "0+9 \"rolling s\"",
+      [
+        "Rolling Stones: 1 1.0"
+      ]
+    ],
+    "rollings": [
+      "0+8 \"rollings\"",
+      []
+    ],
+    "strasse": [
+      "0+7 \"strasse\"",
+      []
+    ],
+    "straße": [
+      "0+6 \"straße\"",
+      [
+        "straße 7: 5 1.0"
+      ]
+    ],
+    "therolling": [
+      "0+10 \"therolling\"",
+      []
+    ]
+  },
+  "together": {
+    "rolling s": [
+      "0+9 \"rolling s\"",
+      [
+        "Rolling Stones: 1 1.0"
+      ]
+    ],
+    "rollings": [
+      "0+8 \"rollings\"",
+      [
+        "Rolling Stones: 1 1.0"
+      ]
+    ],
+    "strasse": [
+      "0+7 \"strasse\"",
+      []
+    ],
+    "straße": [
+      "0+6 \"straße\"",
+      [
+        "straße 7: 5 1.0"
+      ]
+    ],
+    "therolling": [
+      "0+10 \"therolling\"",
+      [
+        "The Rolling Stones: 0 1.0"
+      ]
+    ]
+  }
+}

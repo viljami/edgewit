@@ -1,0 +1,184 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/field.rs
+expression: all
+---
+{
+  "a boolean": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "parsing_exception",
+    "failed to parse [s]: expected text or object, but got VALUE_BOOLEAN"
+  ],
+  "a control character": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "Illegal input [n\u001fa] UTF-16 codepoint [0x1f] at position 1 is a reserved character"
+  ],
+  "a fraction": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "weight must be an integer, but was [1.5]"
+  ],
+  "a list in a list": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "parsing_exception",
+    "failed to parse [null]: expected text or object, but got START_ARRAY"
+  ],
+  "a number": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "parsing_exception",
+    "failed to parse [s]: expected text or object, but got VALUE_NUMBER"
+  ],
+  "a number in a list": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "parsing_exception",
+    "failed to parse [null]: expected text or object, but got VALUE_NUMBER"
+  ],
+  "a number input": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "input must be a string or array, but was [VALUE_NUMBER]"
+  ],
+  "a weight as text": 201,
+  "a weight of letters": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "weight must be an integer, but was [x]"
+  ],
+  "a zero": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "Illegal input [n\u0000a] UTF-16 codepoint [0x0] at position 1 is a reserved character"
+  ],
+  "an empty list": 201,
+  "an empty object": 201,
+  "another": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "Illegal input [n\u001ea] UTF-16 codepoint [0x1e] at position 1 is a reserved character"
+  ],
+  "blank": 201,
+  "contexts": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "contexts field is not supported for field: [s]"
+  ],
+  "cut in a letter": 201,
+  "empty": 201,
+  "found": {
+    "s": [
+      "0+1 \"n\"",
+      [
+        "nb: largest weight 2147483600.0",
+        "ng: the same twice 5.0",
+        "nc: a weight as text 4.0",
+        "nd: blank 1.0",
+        "nelong: longer than the longest 1.0",
+        "nfabc𝒳: cut in a letter 1.0"
+      ]
+    ]
+  },
+  "ignored": [
+    [
+      "blank",
+      [
+        "s"
+      ]
+    ],
+    [
+      "empty",
+      [
+        "s"
+      ]
+    ]
+  ],
+  "largest weight": 201,
+  "longer than the longest": 201,
+  "no input": 201,
+  "no inputs": 201,
+  "null": 201,
+  "null in a list": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "parsing_exception",
+    "failed to parse [null]: expected text or object, but got VALUE_NULL"
+  ],
+  "null input": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "input must be a string or array, but was [VALUE_NULL]"
+  ],
+  "null weight": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "weight must be a number or string, but was [VALUE_NULL]"
+  ],
+  "numbers in the input": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "input array must have string values, but was [VALUE_NUMBER]"
+  ],
+  "the same twice": 201,
+  "there": [
+    "\"a weight as text\"",
+    "\"an empty list\"",
+    "\"an empty object\"",
+    "\"blank\"",
+    "\"cut in a letter\"",
+    "\"empty\"",
+    "\"largest weight\"",
+    "\"longer than the longest\"",
+    "\"no input\"",
+    "\"no inputs\"",
+    "\"the same twice\""
+  ],
+  "unknown": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "unknown field name [foo], must be one of [input, weight, contexts]"
+  ],
+  "weight below 0": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "weight must be in the interval [0..2147483647], but was [-1]"
+  ],
+  "weight too large": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "illegal_argument_exception",
+    "weight must be in the interval [0..2147483647], but was [2147483648]"
+  ]
+}

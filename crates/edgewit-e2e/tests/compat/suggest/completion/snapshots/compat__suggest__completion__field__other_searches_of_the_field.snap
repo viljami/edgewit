@@ -1,0 +1,138 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/field.rs
+expression: all
+---
+{
+  "a range without bounds": [
+    [
+      "0",
+      1.0,
+      null
+    ],
+    [
+      "1",
+      1.0,
+      null
+    ]
+  ],
+  "capabilities": {
+    "completion": {
+      "aggregatable": false,
+      "searchable": true,
+      "type": "completion"
+    }
+  },
+  "collapse": [
+    400,
+    "illegal_argument_exception",
+    "unknown type for collapse field `s`, only keywords and numbers are accepted",
+    "search_phase_execution_exception"
+  ],
+  "doc values": [
+    400,
+    "illegal_argument_exception",
+    "Fielddata is not supported on field [s] of type [completion]",
+    "search_phase_execution_exception"
+  ],
+  "exists": [
+    [
+      "0",
+      1.0,
+      null
+    ],
+    [
+      "1",
+      1.0,
+      null
+    ]
+  ],
+  "fields": [
+    [
+      "0",
+      1.0,
+      {
+        "s": [
+          "Nobel Prize"
+        ]
+      }
+    ],
+    [
+      "1",
+      1.0,
+      {
+        "s": [
+          "noble",
+          "novel"
+        ]
+      }
+    ],
+    [
+      "2",
+      1.0,
+      null
+    ]
+  ],
+  "fuzzy": [
+    400,
+    "query_shard_exception",
+    "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [s] which is of type [completion]",
+    "search_phase_execution_exception"
+  ],
+  "prefix": [
+    400,
+    "query_shard_exception",
+    "Can only use prefix queries on keyword and text fields - not on [s] which is of type [completion]",
+    "search_phase_execution_exception"
+  ],
+  "range": [
+    400,
+    "query_shard_exception",
+    "failed to create query: Field [s] of type [completion] does not support range queries",
+    "search_phase_execution_exception"
+  ],
+  "regexp": [
+    400,
+    "query_shard_exception",
+    "Can only use regexp queries on keyword and text fields - not on [s] which is of type [completion]",
+    "search_phase_execution_exception"
+  ],
+  "sort": [
+    400,
+    "illegal_argument_exception",
+    "Fielddata is not supported on field [s] of type [completion]",
+    "search_phase_execution_exception"
+  ],
+  "start of a phrase": [
+    400,
+    "query_shard_exception",
+    "failed to create query: Can only use phrase prefix queries on text fields - not on [s] which is of type [completion]",
+    "search_phase_execution_exception"
+  ],
+  "start of a word": [
+    400,
+    "query_shard_exception",
+    "Can only use prefix queries on keyword and text fields - not on [s] which is of type [completion]",
+    "search_phase_execution_exception"
+  ],
+  "term": [],
+  "terms": [
+    [
+      "1",
+      1.0,
+      null
+    ]
+  ],
+  "terms aggregation": [
+    400,
+    "illegal_argument_exception",
+    "Fielddata is not supported on field [s] of type [completion]",
+    "search_phase_execution_exception"
+  ],
+  "wildcard": [
+    400,
+    "query_shard_exception",
+    "Can only use wildcard queries on keyword and text fields - not on [s] which is of type [completion]",
+    "search_phase_execution_exception"
+  ],
+  "words of every field": []
+}

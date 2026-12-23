@@ -1,0 +1,221 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/fuzzy.rs
+expression: shown
+---
+{
+  "a letter more": [
+    "0+6 \"noobel\"",
+    [
+      "nobel prize: 11 24.0",
+      "nobel: 0 2.0"
+    ]
+  ],
+  "another first letter": [
+    "0+5 \"mobel\"",
+    [
+      "mobile: 6 21.0"
+    ]
+  ],
+  "auto": [
+    "0+5 \"nibel\"",
+    [
+      "nibble: 5 18.0",
+      "nobel prize: 11 12.0",
+      "nobel: 0 1.0"
+    ]
+  ],
+  "auto of its own": [
+    "0+5 \"nibel\"",
+    [
+      "nibble: 5 18.0",
+      "nobel prize: 11 12.0",
+      "novel: 2 3.0",
+      "noble: 1 2.0",
+      "nobel: 0 1.0",
+      "nobility: 3 1.0"
+    ]
+  ],
+  "beyond ascii": [
+    "0+4 \"nébo\"",
+    [
+      "nébuleuse: 8 36.0",
+      "néon tube: 9 30.0"
+    ]
+  ],
+  "beyond ascii by letters": [
+    "0+4 \"nébo\"",
+    [
+      "néon tube: 9 10.0",
+      "nébuleuse: 8 9.0"
+    ]
+  ],
+  "false": [
+    "0+5 \"nibel\"",
+    []
+  ],
+  "few states": [
+    "0+5 \"nibel\"",
+    [
+      "nibble: 5 18.0",
+      "nobel prize: 11 12.0",
+      "nobel: 0 1.0"
+    ]
+  ],
+  "long ones only": [
+    "0+5 \"nibel\"",
+    []
+  ],
+  "more stay than it has": [
+    "0+3 \"nob\"",
+    [
+      "nobel prize: 11 36.0",
+      "noble: 1 6.0",
+      "nobel: 0 3.0",
+      "nobility: 3 3.0"
+    ]
+  ],
+  "no edits": [
+    "0+5 \"nibel\"",
+    []
+  ],
+  "no options": [
+    "0+5 \"nibel\"",
+    [
+      "nibble: 5 18.0",
+      "nobel prize: 11 12.0",
+      "nobel: 0 1.0"
+    ]
+  ],
+  "one letter is one edit": [
+    "0+3 \"neb\"",
+    [
+      "nobel prize: 11 12.0",
+      "nébuleuse: 8 9.0",
+      "nibble: 5 6.0",
+      "noble: 1 2.0",
+      "nobel: 0 1.0",
+      "nobility: 3 1.0"
+    ]
+  ],
+  "short ones too": [
+    "0+2 \"ni\"",
+    [
+      "nobel prize: 11 12.0",
+      "néon tube: 9 10.0",
+      "nébuleuse: 8 9.0",
+      "né: 7 8.0",
+      "nibble: 5 6.0",
+      "no: 4 5.0",
+      "novel: 2 3.0",
+      "noble: 1 2.0",
+      "nobel: 0 1.0",
+      "nobility: 3 1.0"
+    ]
+  ],
+  "the first may change": [
+    "0+5 \"mobel\"",
+    [
+      "mobile: 6 21.0",
+      "nobel prize: 11 12.0",
+      "nobel: 0 1.0"
+    ]
+  ],
+  "the first three stay": [
+    "0+5 \"nibel\"",
+    [
+      "nibble: 5 18.0"
+    ]
+  ],
+  "the space is a letter": [
+    "0+10 \"nobelprize\"",
+    [
+      "nobel prize: 11 60.0"
+    ]
+  ],
+  "three edits": [
+    "0+5 \"nibel\"",
+    [
+      "nibble: 5 18.0",
+      "nobel prize: 11 12.0",
+      "novel: 2 3.0",
+      "noble: 1 2.0",
+      "nobel: 0 1.0",
+      "nobility: 3 1.0"
+    ]
+  ],
+  "three letters": [
+    "0+3 \"nib\"",
+    [
+      "nibble: 5 12.0",
+      "nobel prize: 11 12.0",
+      "noble: 1 2.0",
+      "nobel: 0 1.0",
+      "nobility: 3 1.0"
+    ]
+  ],
+  "true": [
+    "0+5 \"nobel\"",
+    [
+      "nobel prize: 11 48.0",
+      "noble: 1 6.0",
+      "novel: 2 6.0",
+      "nobel: 0 4.0",
+      "nobility: 3 3.0"
+    ]
+  ],
+  "two bytes are two edits": [
+    "0+3 \"neb\"",
+    [
+      "nobel prize: 11 12.0",
+      "nibble: 5 6.0",
+      "noble: 1 2.0",
+      "nobel: 0 1.0",
+      "nobility: 3 1.0"
+    ]
+  ],
+  "two edits": [
+    "0+5 \"nibel\"",
+    [
+      "nibble: 5 18.0",
+      "nobel prize: 11 12.0",
+      "novel: 2 3.0",
+      "noble: 1 2.0",
+      "nobel: 0 1.0",
+      "nobility: 3 1.0"
+    ]
+  ],
+  "two edits as a text": [
+    "0+5 \"nibel\"",
+    [
+      "nibble: 5 18.0",
+      "nobel prize: 11 12.0",
+      "novel: 2 3.0",
+      "noble: 1 2.0",
+      "nobel: 0 1.0",
+      "nobility: 3 1.0"
+    ]
+  ],
+  "two letters": [
+    "0+2 \"ni\"",
+    [
+      "nibble: 5 12.0"
+    ]
+  ],
+  "two swapped": [
+    "0+5 \"nboel\"",
+    [
+      "nobel prize: 11 12.0",
+      "nobel: 0 1.0"
+    ]
+  ],
+  "two swapped in two edits": [
+    "0+5 \"nboel\"",
+    []
+  ],
+  "two words": [
+    "0+11 \"nobel prixe\"",
+    [
+      "nobel prize: 11 108.0"
+    ]
+  ]
+}
