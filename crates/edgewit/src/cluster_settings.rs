@@ -31,7 +31,9 @@ use edgewit_core::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-pub use self::known::STRICT_SEARCH;
+pub use self::known::{
+    ADAPTIVE, DEFAULT_WEIGHT, FAIL_OPEN, IGNORE_WEIGHTS, STRICT_SEARCH, STRICT_WEIGHTS,
+};
 use self::known::{KNOWN, Kind, MAX_CLAUSES, RECOVERY_RATE, REQUEST_LIMIT, check, default_of};
 use crate::{
     error::OpenSearchError,

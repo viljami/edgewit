@@ -238,6 +238,12 @@ pub(crate) fn state(
     }
     if wants("metadata") {
         out["metadata"] = metadata(engine, &cluster_uuid, manager.as_deref(), &metas);
+        if let Some(gone) = node.decommission.get() {
+            out["metadata"]["decommissionedAttribute"] = gone.shown();
+        }
+        if let Some(weights) = node.weighted.get().shown() {
+            out["metadata"]["weighted_shard_routing"] = weights;
+        }
     }
     let copies: Vec<Copy> = metas
         .iter()

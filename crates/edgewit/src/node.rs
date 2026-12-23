@@ -34,6 +34,12 @@ pub struct Node {
     pub max_content_length: u64,
     /// The document writes in flight (ADR 0120).
     pub pressure: Arc<crate::pressure::Pressure>,
+    /// What this node knows about the nodes it asked to search (ADR 0210).
+    pub adaptive: Arc<crate::adaptive::Adaptive>,
+    /// How many searches the nodes of each zone get (ADR 0211).
+    pub weighted: Arc<crate::weighted::Store>,
+    /// The zone that is out of service (ADR 0212).
+    pub decommission: Arc<crate::decommission::Store>,
     /// Forwarding to a central OpenSearch (ADR 0129).
     pub forwarder: Arc<crate::forward::Forwarder>,
     /// Sending messages to channels (ADR 0194).
@@ -78,6 +84,9 @@ impl Default for Node {
             bind: SocketAddr::from(([127, 0, 0, 1], 9200)),
             max_content_length: 104_857_600,
             pressure: Arc::default(),
+            adaptive: Arc::default(),
+            weighted: Arc::default(),
+            decommission: Arc::default(),
             forwarder: Arc::default(),
             notifier: Arc::default(),
             alerting: Arc::default(),
@@ -126,6 +135,9 @@ impl Node {
             pressure: Arc::new(crate::pressure::Pressure::new(
                 &config.indexing_pressure.memory.limit,
             )),
+            adaptive: Arc::default(),
+            weighted: Arc::new(crate::weighted::Store::load(&config.data_dir)?),
+            decommission: Arc::new(crate::decommission::Store::load(&config.data_dir)?),
             forwarder: Arc::new(crate::forward::Forwarder::new(config).map_err(io::Error::other)?),
             notifier: Arc::new(
                 crate::notifications::Notifier::new(&config.notifications)

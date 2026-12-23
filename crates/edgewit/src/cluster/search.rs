@@ -7,7 +7,7 @@
 use std::{
     collections::{BTreeMap, HashSet},
     sync::Arc,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use axum::{
@@ -36,6 +36,7 @@ pub(super) use self::failed::{all_shards_failed, failed, not_whole};
 use self::{failed::shards_with_failures, late::Left};
 use super::{Cluster, route::Context};
 use crate::{
+    adaptive::Load,
     error::OpenSearchError,
     preference::{Only, Pick, Preference},
     search::{listening, pool, refusable, searching},
@@ -183,16 +184,20 @@ pub async fn answer(
         }
         let (engine, index, raw) = (Arc::clone(engine), index.to_owned(), raw.to_vec());
         let (mut parsed, reader) = (parsed, reader.clone());
-        return searching(move || {
+        let asking = cluster.adaptive.ask(&cluster.local.id, plan.shards());
+        let answer = searching(move || {
             let searched = crate::search::Searched {
                 index: &index,
                 reader: &reader,
                 only: &only,
             };
-            crate::search::answer(&engine, &searched, &mut parsed, &raw, size)
-        })
-        .await
-        .map_err(Response::from);
+            let search = || crate::search::answer(&engine, &searched, &mut parsed, &raw, size);
+            let (answer, load) = measured(search)();
+            answer.map(|answer| (answer, load))
+        });
+        let (answer, load) = answer.await.map_err(Response::from)?;
+        asking.answered(Some(load));
+        return Ok(answer);
     }
     let (collapse, aggs) = (parsed.collapse.clone(), parsed.aggs.clone());
     let left = Left::to_show(parsed.timeout);
@@ -320,11 +325,14 @@ async fn ask_node(
     request: ShardSearch,
     (reader, identity): (&Reader, Option<Identity>),
 ) -> Result<(ShardAnswer, bool), Response> {
+    let asking = cluster.adaptive.ask(&member.id, request.shards.len());
     let (answer, late) = if member.id == cluster.local.id {
         let (engine, reader) = (Arc::clone(engine), reader.clone());
-        refusable(move || run_shards(&engine, &request, &reader))
+        let (answer, load) = refusable(measured(move || run_shards(&engine, &request, &reader)))
             .await
-            .map_err(refused)?
+            .map_err(refused)?;
+        asking.answered(Some(load));
+        answer
     } else {
         let (path, body) = secured::encode(request, identity);
         let body = body.map_err(|err| failed(500, err.to_string()))?;
@@ -347,6 +355,7 @@ async fn ask_node(
                 String::from_utf8_lossy(&reply.body).into_owned(),
             ));
         }
+        asking.answered(Load::read(&reply.headers));
         let answer =
             postcard::from_bytes(&reply.body).map_err(|err| failed(500, err.to_string()))?;
         (answer, late::stopped(&reply.headers))
@@ -366,10 +375,27 @@ pub async fn shard_phase(State(context): State<Arc<Context>>, body: Bytes) -> Re
     respond(move || run_shards(&engine, &request, &Reader::default())).await
 }
 
+/// `search`, and how busy this node was with it.
+fn measured<T>(search: impl FnOnce() -> T) -> impl FnOnce() -> (T, Load) {
+    move || {
+        let since = Instant::now();
+        let found = search();
+        let load = Load {
+            service: since.elapsed(),
+            queue: pool::node().queued(),
+        };
+        (found, load)
+    }
+}
+
 /// A node's answer to the coordinating node, which `search` finds for as long as that node waits for it.
 async fn respond(search: impl FnOnce() -> (ShardAnswer, bool) + Send + 'static) -> Response {
-    match refusable(search).await {
-        Ok((answer, late)) => late::respond(&answer, late),
+    match refusable(measured(search)).await {
+        Ok(((answer, late), load)) => {
+            let mut response = late::respond(&answer, late);
+            load.write(response.headers_mut());
+            response
+        }
         Err(refusal) => {
             let status = refusal.status().as_u16();
             let body = refusal.body().to_string();

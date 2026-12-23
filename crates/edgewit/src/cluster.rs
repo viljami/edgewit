@@ -11,6 +11,7 @@ pub mod ccs;
 pub mod collapse;
 mod copies;
 pub mod copy;
+mod decommission;
 pub mod deferred;
 pub mod discovery;
 pub mod disk;
@@ -103,6 +104,12 @@ pub struct Cluster {
     pub lags: segments::lag::Lags,
     /// The copies here that only search (ADR 0144).
     pub following: search_copies::Following,
+    /// What this node knows about the nodes it asked to search (ADR 0210).
+    pub adaptive: Arc<crate::adaptive::Adaptive>,
+    /// The weights of weighted routing.
+    pub weighted: Arc<crate::weighted::Store>,
+    /// The zone that is out of service.
+    pub decommission: Arc<crate::decommission::Store>,
     /// The tasks waiting for this node to apply them as the manager (ADR 0061).
     pub tasks: tasks::Tasks,
     /// What the auto-follow rules did while this node was the manager (ADR 0089).
@@ -209,6 +216,9 @@ impl Cluster {
             tasks,
             autofollow: crate::ccr::watch::Stats::default(),
             replication: crate::ccr::stats::Stats::default(),
+            adaptive: Arc::clone(&node.adaptive),
+            weighted: Arc::clone(&node.weighted),
+            decommission: Arc::clone(&node.decommission),
             settings: Arc::clone(&node.settings),
             security: OnceLock::new(),
             secured: config.security.enabled,

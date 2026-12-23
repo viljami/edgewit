@@ -15,7 +15,6 @@ use edgewit_cluster::{
     ClusterState, Command, Metadata,
     state::{
         IndexShards,
-        awareness::Awareness,
         diff::{self, MetadataDiff},
         disk::Thresholds,
         enable::{self, Enable},
@@ -49,6 +48,8 @@ pub const FILES: &[&str] = &[
     crate::forward::store::FILE,
     crate::notifications::store::FILE,
     crate::alerting::store::FILE,
+    crate::weighted::FILE,
+    crate::decommission::FILE,
 ];
 
 /// The metadata files and the stored security files.
@@ -112,20 +113,12 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
             .iter()
             .map(|(key, value)| (key.as_str(), value.as_str())),
     );
-    let awareness = node
-        .settings
-        .starting_with(edgewit_cluster::state::awareness::PREFIX);
-    let awareness = Awareness::from_settings(
-        awareness
-            .iter()
-            .map(|(key, value)| (key.as_str(), value.as_str())),
-    );
     Ok(Metadata {
         files,
         indices,
         disk,
         filters,
-        awareness,
+        awareness: crate::weighted::api::awareness(node),
         enable: Enable::from_settings(|name| node.settings.get(name)),
         per_node: node
             .settings
@@ -366,6 +359,12 @@ pub(crate) fn reload(engine: &Engine, node: &Node) {
     node.pipelines.reload();
     if let Err(err) = node.settings.reload() {
         tracing::error!("cannot reload the cluster settings: {err}");
+    }
+    if let Err(err) = node.weighted.reload() {
+        tracing::error!("cannot reload the weights of the searches: {err}");
+    }
+    if let Err(err) = node.decommission.reload() {
+        tracing::error!("cannot reload which zone is out of service: {err}");
     }
 }
 

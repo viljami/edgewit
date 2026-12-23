@@ -155,6 +155,12 @@ impl Pool {
         self.lock().is_full()
     }
 
+    /// How many searches wait.
+    #[must_use]
+    pub fn queued(&self) -> usize {
+        self.lock().queued()
+    }
+
     /// `thread_pool.search` of `_nodes/stats`. Threads come and go with the searches, so `threads` is the most that
     /// ran at once, which is how many OpenSearch would keep.
     #[must_use]

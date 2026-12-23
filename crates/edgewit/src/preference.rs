@@ -135,6 +135,13 @@ impl Preference {
     }
 }
 
+/// A number for the string `value` and a shard.
+fn hash(value: &str, shard: u32) -> u32 {
+    let mut hasher = DefaultHasher::new();
+    (value, shard).hash(&mut hasher);
+    u32::try_from(hasher.finish() & 0xFFFF_FFFF).unwrap_or(0)
+}
+
 fn shard_numbers(list: &str) -> Result<Vec<u32>, OpenSearchError> {
     list.split(',')
         .map(|number| {
@@ -179,6 +186,22 @@ impl Pick {
         }
     }
 
+    /// Where a search on `turn` falls among the copies of shard `shard` laid side by side, from 0 to 1: the same place
+    /// for the same string, else places that fill the copies evenly.
+    #[must_use]
+    pub fn point(&self, shard: u32, turn: usize) -> f64 {
+        /// The fraction of the golden ratio: its multiples stay apart.
+        const STEP: u32 = 0x9E37_79B9;
+        let place = match self {
+            Self::Custom(value) => hash(value, shard),
+            _ => u32::try_from(turn & 0xFFFF_FFFF)
+                .unwrap_or(0)
+                .wrapping_add(shard)
+                .wrapping_mul(STEP),
+        };
+        f64::from(place) / (f64::from(u32::MAX) + 1.0)
+    }
+
     /// The copy of shard `shard` to read among `candidates` (the live copies that answer), for a search
     /// coordinated by node `local` on `turn`; `None` when this preference leaves none.
     #[must_use]
@@ -208,12 +231,7 @@ impl Pick {
                 among(&|copy| preferred.iter().any(|node| node == copy.node), at)
                     .or_else(|| among(&|_| true, at))
             }
-            Self::Custom(value) => {
-                let mut hasher = DefaultHasher::new();
-                (value, shard).hash(&mut hasher);
-                let at = usize::try_from(hasher.finish() % (u64::from(u32::MAX) + 1)).unwrap_or(0);
-                among(&|_| true, at)
-            }
+            Self::Custom(value) => among(&|_| true, hash(value, shard) as usize),
         }
     }
 }

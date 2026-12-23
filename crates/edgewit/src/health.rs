@@ -11,7 +11,7 @@ use axum::{
     http::{StatusCode, Uri},
     response::{IntoResponse, Response},
 };
-use edgewit_core::{catalog::IndexMeta, engine::Engine};
+use edgewit_core::{catalog::IndexMeta, engine::Engine, error::IndexError};
 use serde_json::{Value, json};
 
 use crate::{
@@ -24,6 +24,7 @@ const ALLOWED: &[&str] = &[
     "timeout",
     "local",
     "level",
+    "awareness_attribute",
     "cluster_manager_timeout",
     "wait_for_nodes",
     "wait_for_active_shards",
@@ -107,6 +108,8 @@ async fn answer(
     params::check(uri, query, ALLOWED)?;
     let pretty = render::is_pretty(query)?;
     let (wanted, level) = validate(query)?;
+    let attribute = params::last(query, "awareness_attribute");
+    check_awareness(level, attribute, expr.is_some())?;
     let expr = expr.map(|expr| crate::wildcards::hidden_by_default(query, expr));
     let settled = params::boolean(query, "wait_for_no_relocating_shards")?.unwrap_or(false);
     let timeout = params::last(query, "timeout")
@@ -123,6 +126,11 @@ async fn answer(
             let mut body = body(node, &health, !reached);
             if let Some(Some(indices)) = indices {
                 body["indices"] = indices;
+            }
+            if level == Level::Awareness {
+                let state = cluster.as_ref().map(|cluster| cluster.state());
+                body["awareness_attributes"] =
+                    awareness::attributes(node, state.as_deref(), &health, attribute);
             }
             queue(&mut body, &crate::pending_tasks::pending(cluster.as_ref()));
             let mut response = render::json(&body, pretty);
@@ -183,7 +191,7 @@ async fn measure(
             (None, Some(cluster)) => Health::of_cluster(&cluster.state()),
             _ => Health::of_some(&engine, cluster, &metas),
         };
-        let indices = Some((level > Level::Cluster).then(|| {
+        let indices = Some((level >= Level::Indices).then(|| {
             metas
                 .iter()
                 .map(|meta| {
@@ -274,6 +282,7 @@ fn body(node: &Node, health: &Health, timed_out: bool) -> Value {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Level {
     Cluster,
+    Awareness,
     Indices,
     Shards,
 }
@@ -298,11 +307,29 @@ fn validate(query: &[(String, String)]) -> Result<(Option<Status>, Level), OpenS
     let level = match params::last(query, "level") {
         Some("indices") => Level::Indices,
         Some("shards") => Level::Shards,
+        Some("awareness_attributes") => Level::Awareness,
         _ => Level::Cluster,
     };
     Ok((wanted, level))
 }
 
+/// Refuses an awareness attribute without its level, and both for the health of indices.
+fn check_awareness(
+    level: Level,
+    attribute: Option<&str>,
+    of_indices: bool,
+) -> Result<(), OpenSearchError> {
+    let refused = match (level, attribute) {
+        (Level::Awareness, _) if of_indices => {
+            "awareness_attribute is not a supported parameter with index health"
+        }
+        (Level::Awareness, _) | (_, None) => return Ok(()),
+        _ => "level=awareness_attributes is required with awareness_attribute parameter",
+    };
+    Err(IndexError::validation(refused).into())
+}
+
+mod awareness;
 mod counts;
 #[cfg(test)]
 mod tests;

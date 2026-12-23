@@ -1,8 +1,9 @@
 //! `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]`: OpenSearch's nodes stats API for this one node. Edgewit
 //! reports `indices` (its index counters, summed as `_stats` sums them), `os`, `process`, `fs` (the file system of
 //! `data_dir`), `breaker` (the memory of running searches) and `indexing_pressure` (the document writes in flight) and
-//! `thread_pool` (only `search`: the searches that run and wait); the other metrics describe a JVM and a transport layer Edgewit does not have and are accepted and left out,
-//! as `_nodes` leaves them out. Metric errors are OpenSearch's.
+//! `thread_pool` (only `search`: the searches that run and wait) and `adaptive_selection` (the nodes this one asked to
+//! search, ADR 0210) and `weighted_routing`; the other metrics describe a JVM and a transport layer Edgewit does not have and are accepted and
+//! left out, as `_nodes` leaves them out. Metric errors are OpenSearch's.
 //! <https://docs.opensearch.org/3.10/api-reference/nodes-apis/nodes-stats/>
 
 use std::sync::Arc;
@@ -337,6 +338,12 @@ pub(crate) fn stats(
     }
     if metrics.contains(&"thread_pool") {
         out["thread_pool"] = json!({"search": pool::node().stats()});
+    }
+    if metrics.contains(&"adaptive_selection") {
+        out["adaptive_selection"] = node.adaptive.stats();
+    }
+    if metrics.contains(&"weighted_routing") {
+        out["weighted_routing"] = node.weighted.stats();
     }
     Ok(out)
 }
