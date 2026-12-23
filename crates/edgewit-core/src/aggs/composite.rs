@@ -143,6 +143,7 @@ fn source(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
             size,
             min_doc_count,
             order,
+            ..
         } => {
             *size = SOURCE_BUCKETS;
             *min_doc_count = 1;
@@ -161,12 +162,12 @@ fn source(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
     })
 }
 
-/// Replaces each top-level `composite` of `aggs` with itself, childless, and the chain of its sources beside it. A
-/// `composite` inside another aggregation stays, and [`collapse`] refuses it.
+/// Replaces each `composite` of `aggs`, at any depth, with itself, childless, and the chain of its sources beside it.
 #[must_use]
 pub fn expand(aggs: Vec<Agg>) -> Vec<Agg> {
     let mut out = Vec::with_capacity(aggs.len());
     for mut agg in aggs {
+        agg.subs = expand(agg.subs);
         let AggKind::Composite(composite) = &agg.kind else {
             out.push(agg);
             continue;
@@ -207,6 +208,7 @@ pub fn check_size(aggs: &[Agg]) -> Result<(), IndexError> {
         {
             return Err(IndexError::too_many_buckets(limit, composite.size));
         }
+        check_size(&agg.subs)?;
     }
     Ok(())
 }
@@ -234,12 +236,33 @@ pub fn subs_of<'a>(aggs: &'a [Agg], agg: &'a Agg) -> &'a [Agg] {
     &[]
 }
 
-/// The first `composite` or `multi_terms` inside `aggs` or their sub-aggregations.
-fn nested(aggs: &[Agg]) -> Option<&Composite> {
-    aggs.iter().find_map(|agg| match &agg.kind {
-        AggKind::Composite(composite) => Some(composite.as_ref()),
-        _ => nested(&agg.subs),
-    })
+/// Refuses a `composite` inside any aggregation but `nested`, `reverse_nested` and `filter`; a `multi_terms` may be anywhere.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception`.
+pub fn check_parents(aggs: &[Agg]) -> Result<(), IndexError> {
+    below(aggs, None)
+}
+
+/// [`check_parents`] below `barrier`, the nearest aggregation around `aggs` that takes no `composite`.
+fn below(aggs: &[Agg], barrier: Option<&AggKind>) -> Result<(), IndexError> {
+    for agg in aggs.iter().filter(|agg| !is_chain(agg)) {
+        let own = match (&agg.kind, barrier) {
+            (AggKind::Composite(composite), Some(parent)) if composite.multi.is_none() => {
+                return Err(IndexError::illegal_argument(format!(
+                    "[composite] aggregation cannot be used with a parent aggregation of type: [{}]",
+                    factory(parent)
+                )));
+            }
+            (AggKind::Nested(_) | AggKind::ReverseNested(_) | AggKind::Filter(_), barrier) => {
+                barrier
+            }
+            (kind, _) => Some(kind),
+        };
+        below(subs_of(aggs, agg), own)?;
+    }
+    Ok(())
 }
 
 /// The Java factory OpenSearch names for a parent aggregation in its error.
@@ -251,33 +274,47 @@ fn factory(kind: &AggKind) -> &'static str {
         AggKind::Range { dates: None, .. } => "RangeAggregatorFactory",
         AggKind::Range { .. } => "DateRangeAggregatorFactory",
         AggKind::Filters(_) => "FiltersAggregatorFactory",
+        AggKind::Composite(composite) if composite.multi.is_some() => {
+            "MultiTermsAggregationFactory"
+        }
+        AggKind::Composite(_) => "CompositeAggregationFactory",
+        AggKind::Missing => "MissingAggregatorFactory",
+        AggKind::Global => "GlobalAggregatorFactory",
         _ => "AggregatorFactory",
     }
+}
+
+/// Whether a `composite` or `multi_terms` is among `aggs`, at any depth.
+fn has(aggs: &[Agg]) -> bool {
+    aggs.iter()
+        .any(|agg| matches!(agg.kind, AggKind::Composite(_)) || has(&agg.subs))
 }
 
 /// Replaces, in `rendered`, the chain of each `composite` of `aggs` with the composite's buckets.
 ///
 /// # Errors
 ///
-/// `illegal_argument_exception` when `after` lacks a source's value, or for a `composite` inside another aggregation.
+/// `illegal_argument_exception` when `after` lacks a source's value.
 pub fn collapse(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), IndexError> {
-    if let Some((parent, inner)) = aggs
-        .iter()
-        .find_map(|agg| nested(&agg.subs).map(|inner| (agg, inner)))
-    {
-        return Err(IndexError::illegal_argument(if inner.multi.is_some() {
-            "[multi_terms] under another aggregation is not supported by Edgewit".to_owned()
-        } else if super::nested::is_nested(&parent.kind) {
-            format!(
-                "[composite] under [{}] is not supported by Edgewit",
-                parent.kind.name()
-            )
-        } else {
-            format!(
-                "[composite] aggregation cannot be used with a parent aggregation of type: [{}]",
-                factory(&parent.kind)
-            )
-        }));
+    for agg in aggs {
+        if !has(&agg.subs) {
+            continue;
+        }
+        let Some(Value::Object(shown)) = rendered.get_mut(&agg.name) else {
+            continue;
+        };
+        if agg.kind.is_single() {
+            collapse(&agg.subs, shown)?;
+            continue;
+        }
+        let buckets: Vec<&mut Value> = match shown.get_mut("buckets") {
+            Some(Value::Array(buckets)) => buckets.iter_mut().collect(),
+            Some(Value::Object(buckets)) => buckets.values_mut().collect(),
+            _ => Vec::new(),
+        };
+        for bucket in buckets.into_iter().filter_map(Value::as_object_mut) {
+            collapse(&agg.subs, bucket)?;
+        }
     }
     for agg in aggs {
         let AggKind::Composite(composite) = &agg.kind else {

@@ -8,6 +8,7 @@ use super::body;
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind},
+    search::query::Query,
 };
 
 /// One named aggregation and the aggregations nested in its buckets.
@@ -64,6 +65,7 @@ pub enum AggKind {
         size: usize,
         min_doc_count: u64,
         order: Vec<Order>,
+        options: Box<super::terms::Options>,
     },
     Histogram {
         interval: f64,
@@ -89,7 +91,13 @@ pub enum AggKind {
     /// The best documents of the bucket (T-153). The aggregation engine never sees it: `top_hits::strip` takes it
     /// out, and `top_hits::fill` runs it as a search of the bucket's documents.
     TopHits(Box<crate::search::request::SearchRequest>),
-    /// One bucket per query; run like `top_hits`, as searches (`filters::run`).
+    /// The documents a query matches.
+    Filter(Box<Query>),
+    /// The documents without a value.
+    Missing,
+    /// Every document of the index, whatever the search's query.
+    Global,
+    /// One bucket per query.
     Filters(super::filters::Filters),
     /// Buckets keyed by several sources; run as a chain of their aggregations (`composite::expand`).
     Composite(Box<super::composite::Composite>),
@@ -123,6 +131,9 @@ impl AggKind {
             Self::Composite(composite) if composite.multi.is_some() => "multi_terms",
             Self::Composite(_) => "composite",
             Self::TopHits(_) => "top_hits",
+            Self::Filter(_) => "filter",
+            Self::Missing => "missing",
+            Self::Global => "global",
             Self::Filters(_) => "filters",
             Self::Nested(_) => "nested",
             Self::ReverseNested(_) => "reverse_nested",
@@ -140,9 +151,20 @@ impl AggKind {
                 | Self::DateHistogram { .. }
                 | Self::Range { .. }
                 | Self::Filters(_)
+                | Self::Composite(_)
+        ) || self.is_single()
+    }
+
+    /// Whether the aggregation has one bucket, shown as it is.
+    #[must_use]
+    pub fn is_single(&self) -> bool {
+        matches!(
+            self,
+            Self::Filter(_)
+                | Self::Missing
+                | Self::Global
                 | Self::Nested(_)
                 | Self::ReverseNested(_)
-                | Self::Composite(_)
         )
     }
 }
@@ -254,6 +276,8 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
                         super::filters::parse(&entry.name, &part.value)?,
                         Source::default(),
                     )
+                } else if let Some(kind) = super::filter::parse(name, &entry.name, &part.value)? {
+                    (kind, Source::default())
                 } else if let Some(kind) = super::nested::parse(name, &entry.name, &part.value)? {
                     (kind, Source::default())
                 } else {

@@ -58,6 +58,7 @@ pub fn parse(name: &str, node: &Node) -> Result<AggKind, IndexError> {
                         size,
                         min_doc_count,
                         order,
+                        ..
                     } = &mut kind
                     {
                         *size = super::composite::SOURCE_BUCKETS;

@@ -22,6 +22,12 @@ pub fn decode(indexed: &str) -> Option<String> {
     })
 }
 
+/// The 16 bytes of the address an indexed form stands for.
+#[must_use]
+pub fn octets(indexed: &str) -> Option<[u8; 16]> {
+    Some(u128::from_str_radix(indexed, 16).ok()?.to_be_bytes())
+}
+
 /// The first and last indexed forms of a CIDR block (`10.0.0.0/8`, `2001:db8::/32`); `None` when the text is not one.
 #[must_use]
 pub fn cidr(text: &str) -> Option<(String, String)> {
