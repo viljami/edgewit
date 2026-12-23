@@ -102,7 +102,7 @@ fn units(text: &str) -> usize {
 }
 
 /// For each byte of `text`, and its end, the UTF-16 unit it belongs to.
-fn unit_of_byte(text: &str) -> Vec<usize> {
+pub(super) fn unit_of_byte(text: &str) -> Vec<usize> {
     let mut units = Vec::with_capacity(text.len() + 1);
     let mut unit = 0;
     for c in text.chars() {

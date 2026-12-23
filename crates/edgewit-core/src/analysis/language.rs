@@ -5,7 +5,10 @@ use waken_snowball::Algorithm;
 
 use super::{
     char_filter::CharFilter,
-    filter::{ENGLISH_STOP_WORDS, Filter, Lowercase, normalization::Normalization, words::Words},
+    filter::{
+        ENGLISH_STOP_WORDS, Filter, Lowercase, cjk::Bigrams, normalization::Normalization,
+        words::Words,
+    },
     stemmer::Stemmer,
     stop_words,
     tokenizer::{MAX_TOKEN_LENGTH, Tokenizer},
@@ -172,7 +175,11 @@ impl Language {
                 filters
             }
             Self::Catalan => vec![elision(&["d", "l", "m", "n", "s", "t"]), lowercase()],
-            Self::Cjk => vec![Filter::CjkWidth, lowercase(), Filter::CjkBigram],
+            Self::Cjk => vec![
+                Filter::CjkWidth,
+                lowercase(),
+                Filter::CjkBigram(Bigrams::of_all()),
+            ],
             Self::English => vec![Filter::EnglishPossessive, lowercase()],
             Self::French => vec![elision(&FRENCH_ARTICLES), lowercase()],
             Self::Greek => vec![Filter::Lowercase(Lowercase::Greek)],
