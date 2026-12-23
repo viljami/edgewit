@@ -41,7 +41,7 @@
 
 | `GET /_cluster/state[/{metric}[/{index}]]` | Cluster state: nodes, metadata, templates, routing table, blocks |
 
-| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/nodeattrs`, `/_cat/fielddata`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins` | `_cat` APIs, as text or `?format=json`, with `v`, `h` and `bytes` |
+| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/nodeattrs`, `/_cat/fielddata`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/segment_replication`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins` | `_cat` APIs, as text or `?format=json`, with `v`, `h` and `bytes` |
 
 | `GET /_tasks`, `GET /_tasks/{task_id}`, `POST /_tasks[/{task_id}]/_cancel` | Follow and cancel `_reindex`, `_delete_by_query` and `_update_by_query`, which `wait_for_completion=false` runs in the background, in a cluster as a parent task with a child on every data node (3.45.0); results are kept in memory, not in a `.tasks` index |
 

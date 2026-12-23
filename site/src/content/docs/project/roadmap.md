@@ -24,7 +24,7 @@ These come beside the list above, one at a time:
 
 1. **Traffic control.** Adaptive replica selection, weighted routing and zone decommission.
 
-Smaller gaps: balancing by shard size, `total_shards_per_node`, and `_cat/segment_replication`.
+Smaller gaps: balancing by shard size and `total_shards_per_node`.
 
 ## Smaller steps
 
