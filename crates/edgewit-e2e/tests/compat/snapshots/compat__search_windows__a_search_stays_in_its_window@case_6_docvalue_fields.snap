@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_windows.rs
+expression: "json!([status.as_u16(), root[\"type\"], root[\"reason\"]])"
+---
+[
+  400,
+  "illegal_argument_exception",
+  "Trying to retrieve too many docvalue_fields. Must be less than or equal to: [2] but was [3]. This limit can be set by changing the [index.max_docvalue_fields_search] index level setting."
+]

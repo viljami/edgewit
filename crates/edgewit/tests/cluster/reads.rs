@@ -341,3 +341,45 @@ async fn metrics_add_up_over_the_nodes() {
     assert_eq!(aggs["centre"]["count"], 10, "{aggs}");
     assert!(near(&aggs["centre"]["location"]), "{aggs}");
 }
+
+/// Each shard scores its own best hits again and says which queries found them, wherever it is.
+#[tokio::test(flavor = "multi_thread")]
+async fn hits_are_scored_again_on_every_node() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(LOGS).await;
+    let by_n = json!({"function_score": {"field_value_factor": {"field": "n"}}});
+    let body = json!({
+        "size": 2,
+        "explain": true,
+        "query": {"term": {"tag": {"value": "t0", "_name": "tag"}}},
+        "rescore": {"query": {"rescore_query": by_n}},
+    })
+    .to_string();
+
+    let (status, found) = cluster
+        .call(at, Method::POST, "/logs/_search", Some(&body))
+        .await;
+
+    assert_eq!(status, StatusCode::OK, "{found}");
+    assert_eq!(found["hits"]["max_score"], 10.0, "{found}");
+    let hits = found["hits"]["hits"].as_array().expect("hits");
+    let shown: Vec<Value> = hits
+        .iter()
+        .map(|hit| {
+            json!([
+                hit["_id"],
+                hit["_score"],
+                hit["matched_queries"],
+                hit["_explanation"]["value"]
+            ])
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            json!(["9", 10.0, ["tag"], 10.0]),
+            json!(["6", 7.0, ["tag"], 7.0])
+        ],
+        "{found}"
+    );
+}
