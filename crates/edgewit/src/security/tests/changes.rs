@@ -1,5 +1,5 @@
 //! The change feed (ADR 0074) is the index action `indices:data/read/changes`, which OpenSearch's `read` grants. A user
-//! whose roles hide documents or fields reads what they leave (ADR 0164).
+//! whose roles hide documents or fields reads what they leave (ADR 0171).
 
 use axum::http::StatusCode;
 use axum_test::TestServer;

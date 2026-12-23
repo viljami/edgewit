@@ -68,11 +68,7 @@ fn a_pipeline_whose_database_is_gone_stays_and_says_so() {
     store.put("where", body.clone()).unwrap();
     let run = |store: &Pipelines| {
         let pipeline = store.pipeline("where").unwrap().unwrap();
-        let mut env = Env {
-            pipelines: &|_| None,
-            running: Vec::new(),
-            trace: None,
-        };
+        let mut env = Env::new(&|_| None);
         pipeline.run("where", &mut document(&json!({"a": "8.8.8.8"})), &mut env)
     };
     assert_eq!(run(&store), Ok(Flow::Continue));

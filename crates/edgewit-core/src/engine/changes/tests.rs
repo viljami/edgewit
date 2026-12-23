@@ -1,4 +1,4 @@
-//! The change feed as a restricted user reads it (ADR 0164).
+//! The change feed as a restricted user reads it (ADR 0171).
 
 use std::{path::Path, sync::Arc};
 
