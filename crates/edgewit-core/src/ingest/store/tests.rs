@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use super::Pipelines;
+use super::{FILE, Pipelines};
 use crate::{
     error::ErrorKind,
     ingest::{
@@ -91,4 +91,30 @@ fn a_pipeline_whose_database_is_gone_stays_and_says_so() {
         [("where".to_owned(), body)]
     );
     assert_eq!(run(&store), Ok(Flow::Continue));
+}
+
+#[test]
+fn pipelines_that_cannot_be_read_are_an_error_and_not_none() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join(FILE)).unwrap();
+    let store = Pipelines::new(dir.path());
+
+    let refused = store.pipeline("logs").unwrap_err();
+
+    assert_eq!(refused.kind, ErrorKind::IoException);
+}
+
+/// Another node changed them, and this one wrote the file it received.
+#[test]
+fn a_reload_reads_the_file_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Pipelines::new(dir.path());
+    assert!(store.pipeline("logs").unwrap().is_none());
+    let other = Pipelines::new(dir.path());
+    other.put("logs", json!({"processors": []})).unwrap();
+    assert!(store.pipeline("logs").unwrap().is_none());
+
+    store.reload();
+
+    assert!(store.pipeline("logs").unwrap().is_some());
 }
