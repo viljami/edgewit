@@ -28,10 +28,13 @@ fn storage(dir: &Path) -> Vec<(String, String)> {
     env
 }
 
-/// [`storage`], and a key each node encrypts its disk with (ADR 0160).
+/// [`storage`], a key each node encrypts its disk with (ADR 0160) and one for the repositories (ADR 0161).
 fn encrypted_storage(dir: &Path) -> Vec<(String, String)> {
     let mut env = storage(dir);
-    env.push(super::encryption::key_file(dir));
+    let (setting, key) = super::encryption::key_file(dir);
+    let shared = "EDGEWIT_ENCRYPTION__REPOSITORY_KEY_FILE".to_owned();
+    env.push((shared, key.clone()));
+    env.push((setting, key));
     env
 }
 
@@ -116,6 +119,12 @@ async fn a_lost_nodes_shards_come_back_with_every_write(
         .filter(|shard| shard[0]["translog"]["download"]["total_downloads"]["succeeded"] == 1);
     let moved = before.iter().filter(|(was, _)| *was == name).count();
     assert_eq!(downloads.count(), moved, "{uploads}");
+
+    if std::ptr::fn_addr_eq(env, encrypted_storage as fn(&Path) -> _) {
+        let repo = cluster.dir.path().join("repo");
+        let markers = ["_encryption.json"; 2];
+        assert_eq!(super::encryption::plain(&repo), markers);
+    }
 
     // The node comes back with shards that others hold now.
     cluster.restart(lost);
