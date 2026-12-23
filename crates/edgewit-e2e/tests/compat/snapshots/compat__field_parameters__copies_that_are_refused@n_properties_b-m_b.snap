@@ -1,0 +1,17 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters.rs
+expression: shown
+---
+{
+  "create": {
+    "reason": "Illegal combination of [copy_to] and [nested] mappings: [copy_to] may only copy data to the current nested document or any of its parents, however one [copy_to] directive is trying to copy data from nested object [n] to [m]",
+    "root_cause": [
+      {
+        "reason": "Illegal combination of [copy_to] and [nested] mappings: [copy_to] may only copy data to the current nested document or any of its parents, however one [copy_to] directive is trying to copy data from nested object [n] to [m]",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "type": "illegal_argument_exception"
+  },
+  "template": "illegal_argument_exception"
+}

@@ -1,0 +1,132 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters_documents.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 1
+    },
+    "location": null,
+    "request": "POST /{index}/_count {\"query\":{\"nested\":{\"path\":\"n\",\"query\":{\"bool\":{\"must\":[{\"term\":{\"n.both\":\"x\"}},{\"term\":{\"n.both\":\"1\"}}]}}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 1
+    },
+    "location": null,
+    "request": "POST /{index}/_count {\"query\":{\"nested\":{\"path\":\"n\",\"query\":{\"bool\":{\"must\":[{\"term\":{\"n.both\":\"y\"}},{\"term\":{\"n.both\":\"own\"}}]}}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 0
+    },
+    "location": null,
+    "request": "POST /{index}/_count {\"query\":{\"nested\":{\"path\":\"n\",\"query\":{\"bool\":{\"must\":[{\"term\":{\"n.both\":\"x\"}},{\"term\":{\"n.both\":\"own\"}}]}}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 0
+    },
+    "location": null,
+    "request": "POST /{index}/_count {\"query\":{\"nested\":{\"path\":\"n\",\"query\":{\"bool\":{\"must\":[{\"term\":{\"n.both\":\"x\"}},{\"term\":{\"n.both\":\"y\"}}]}}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 0
+    },
+    "location": null,
+    "request": "POST /{index}/_count {\"query\":{\"nested\":{\"path\":\"n\",\"query\":{\"bool\":{\"must\":[{\"term\":{\"n.both\":\"none\"}},{\"term\":{\"n.both\":\"y\"}}]}}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 1
+    },
+    "location": null,
+    "request": "POST /{index}/_count {\"query\":{\"term\":{\"all\":\"x\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 1
+    },
+    "location": null,
+    "request": "POST /{index}/_count {\"query\":{\"term\":{\"all\":\"y\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 0
+    },
+    "location": null,
+    "request": "POST /{index}/_count {\"query\":{\"term\":{\"all\":\"own\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "count": 1
+    },
+    "location": null,
+    "request": "POST /{index}/_count {\"query\":{\"nested\":{\"path\":\"n\",\"query\":{\"term\":{\"n.b\":\"none\"}}}}}",
+    "status": 200
+  }
+]

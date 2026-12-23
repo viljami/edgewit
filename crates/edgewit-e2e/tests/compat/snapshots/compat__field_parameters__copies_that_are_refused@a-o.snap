@@ -1,0 +1,17 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters.rs
+expression: shown
+---
+{
+  "create": {
+    "reason": "Cannot copy to field [o] since it is mapped as an object",
+    "root_cause": [
+      {
+        "reason": "Cannot copy to field [o] since it is mapped as an object",
+        "type": "illegal_argument_exception"
+      }
+    ],
+    "type": "illegal_argument_exception"
+  },
+  "template": "illegal_argument_exception"
+}

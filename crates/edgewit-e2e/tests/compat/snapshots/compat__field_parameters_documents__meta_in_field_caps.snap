@@ -1,0 +1,92 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters_documents.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "fields": {
+        "f": {
+          "long": {
+            "aggregatable": true,
+            "meta": {
+              "kind": [
+                "gauge"
+              ],
+              "unit": [
+                "ms"
+              ]
+            },
+            "searchable": true,
+            "type": "long"
+          }
+        },
+        "g": {
+          "long": {
+            "aggregatable": true,
+            "searchable": true,
+            "type": "long"
+          }
+        }
+      },
+      "indices": [
+        "{index}"
+      ]
+    },
+    "location": null,
+    "request": "GET /{index}/_field_caps?fields=f,g",
+    "status": 200
+  },
+  {
+    "body": {
+      "fields": {
+        "f": {
+          "long": {
+            "aggregatable": true,
+            "meta": {
+              "kind": [
+                "gauge"
+              ],
+              "unit": [
+                "ms",
+                "s"
+              ]
+            },
+            "searchable": true,
+            "type": "long"
+          }
+        },
+        "g": {
+          "keyword": {
+            "aggregatable": true,
+            "indices": [
+              "{index}-2"
+            ],
+            "meta": {
+              "unit": [
+                "s"
+              ]
+            },
+            "searchable": true,
+            "type": "keyword"
+          },
+          "long": {
+            "aggregatable": true,
+            "indices": [
+              "{index}"
+            ],
+            "searchable": true,
+            "type": "long"
+          }
+        }
+      },
+      "indices": [
+        "{index}",
+        "{index}-2"
+      ]
+    },
+    "location": null,
+    "request": "GET /{index},{index}-2/_field_caps?fields=f,g",
+    "status": 200
+  }
+]

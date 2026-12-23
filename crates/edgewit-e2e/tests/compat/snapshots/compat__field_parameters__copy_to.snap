@@ -1,0 +1,114 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters.rs
+expression: shown
+---
+{
+  "binary": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "binary"
+  },
+  "boolean": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "boolean"
+  },
+  "completion": {
+    "analyzer": "simple",
+    "copy_to": [
+      "z"
+    ],
+    "max_input_length": 50,
+    "preserve_position_increments": true,
+    "preserve_separators": true,
+    "type": "completion"
+  },
+  "date": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "date"
+  },
+  "date_nanos": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "date_nanos"
+  },
+  "double": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "double"
+  },
+  "geo_point": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "geo_point"
+  },
+  "geo_shape": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "geo_shape"
+  },
+  "half_float": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "half_float"
+  },
+  "integer": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "integer"
+  },
+  "ip": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "ip"
+  },
+  "keyword": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "keyword"
+  },
+  "long": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "long"
+  },
+  "scaled_float": {
+    "copy_to": [
+      "z"
+    ],
+    "scaling_factor": 100.0,
+    "type": "scaled_float"
+  },
+  "text": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "text"
+  },
+  "unsigned_long": {
+    "copy_to": [
+      "z"
+    ],
+    "type": "unsigned_long"
+  },
+  "wildcard": {
+    "copy_to": [
+      "z"
+    ],
+    "doc_values": true,
+    "type": "wildcard"
+  }
+}

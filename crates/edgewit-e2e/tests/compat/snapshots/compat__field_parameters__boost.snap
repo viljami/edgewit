@@ -1,0 +1,63 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters.rs
+expression: shown
+---
+{
+  "binary": {
+    "type": "binary"
+  },
+  "boolean": {
+    "type": "boolean"
+  },
+  "completion": {
+    "analyzer": "simple",
+    "max_input_length": 50,
+    "preserve_position_increments": true,
+    "preserve_separators": true,
+    "type": "completion"
+  },
+  "date": {
+    "type": "date"
+  },
+  "date_nanos": {
+    "type": "date_nanos"
+  },
+  "double": {
+    "type": "double"
+  },
+  "geo_point": {
+    "type": "geo_point"
+  },
+  "geo_shape": {
+    "type": "geo_shape"
+  },
+  "half_float": {
+    "type": "half_float"
+  },
+  "integer": {
+    "type": "integer"
+  },
+  "ip": {
+    "type": "ip"
+  },
+  "keyword": {
+    "type": "keyword"
+  },
+  "long": {
+    "type": "long"
+  },
+  "scaled_float": {
+    "scaling_factor": 100.0,
+    "type": "scaled_float"
+  },
+  "text": {
+    "type": "text"
+  },
+  "unsigned_long": {
+    "type": "unsigned_long"
+  },
+  "wildcard": {
+    "doc_values": true,
+    "type": "wildcard"
+  }
+}

@@ -65,6 +65,8 @@ mod dynamic_mapping;
 mod dynamic_templates;
 mod encoded_names;
 mod field_aliases;
+mod field_parameters;
+mod field_parameters_documents;
 mod filter_aggs;
 mod flat_object;
 mod full_text;

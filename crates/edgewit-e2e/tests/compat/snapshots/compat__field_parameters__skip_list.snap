@@ -1,0 +1,48 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters.rs
+expression: shown
+---
+{
+  "binary": "Failed to parse mapping [_doc]: unknown parameter [skip_list] on mapper [f] of type [binary]",
+  "boolean": "Failed to parse mapping [_doc]: unknown parameter [skip_list] on mapper [f] of type [boolean]",
+  "completion": "Failed to parse mapping [_doc]: unknown parameter [skip_list] on mapper [f] of type [completion]",
+  "date": {
+    "skip_list": true,
+    "type": "date"
+  },
+  "date_nanos": {
+    "skip_list": true,
+    "type": "date_nanos"
+  },
+  "double": {
+    "skip_list": true,
+    "type": "double"
+  },
+  "geo_point": "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [skip_list : true]",
+  "geo_shape": "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [skip_list : true]",
+  "half_float": {
+    "skip_list": true,
+    "type": "half_float"
+  },
+  "integer": {
+    "skip_list": true,
+    "type": "integer"
+  },
+  "ip": "Failed to parse mapping [_doc]: unknown parameter [skip_list] on mapper [f] of type [ip]",
+  "keyword": "Failed to parse mapping [_doc]: unknown parameter [skip_list] on mapper [f] of type [keyword]",
+  "long": {
+    "skip_list": true,
+    "type": "long"
+  },
+  "scaled_float": {
+    "scaling_factor": 100.0,
+    "skip_list": true,
+    "type": "scaled_float"
+  },
+  "text": "Failed to parse mapping [_doc]: unknown parameter [skip_list] on mapper [f] of type [text]",
+  "unsigned_long": {
+    "skip_list": true,
+    "type": "unsigned_long"
+  },
+  "wildcard": "Failed to parse mapping [_doc]: unknown parameter [skip_list] on mapper [f] of type [wildcard]"
+}

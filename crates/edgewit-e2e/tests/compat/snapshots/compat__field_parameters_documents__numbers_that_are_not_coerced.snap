@@ -1,0 +1,753 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters_documents.rs
+expression: "written(json!({ \"properties\": properties }), &documents, &columns).await"
+---
+{
+  "hits": [
+    {
+      "columns": null,
+      "ignored": [
+        "skips"
+      ],
+      "source": {
+        "skips": "5"
+      }
+    },
+    {
+      "columns": null,
+      "ignored": [
+        "skips"
+      ],
+      "source": {
+        "skips": 1.5
+      }
+    },
+    {
+      "columns": {
+        "skips": [
+          1,
+          2
+        ]
+      },
+      "ignored": [
+        "skips"
+      ],
+      "source": {
+        "skips": [
+          1,
+          "5",
+          2
+        ]
+      }
+    },
+    {
+      "columns": null,
+      "ignored": [
+        "skips"
+      ],
+      "source": {
+        "skips": ""
+      }
+    },
+    {
+      "columns": {
+        "long": [
+          1
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "long": 1
+      }
+    },
+    {
+      "columns": {
+        "long": [
+          1
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "long": 1.0
+      }
+    },
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "long": null
+      }
+    },
+    {
+      "columns": {
+        "integer": [
+          1
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "integer": 1
+      }
+    },
+    {
+      "columns": {
+        "integer": [
+          1
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "integer": 1.0
+      }
+    },
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "integer": null
+      }
+    },
+    {
+      "columns": {
+        "short": [
+          1
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "short": 1
+      }
+    },
+    {
+      "columns": {
+        "short": [
+          1
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "short": 1.0
+      }
+    },
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "short": null
+      }
+    },
+    {
+      "columns": {
+        "byte": [
+          1
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "byte": 1
+      }
+    },
+    {
+      "columns": {
+        "byte": [
+          1
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "byte": 1.0
+      }
+    },
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "byte": null
+      }
+    },
+    {
+      "columns": {
+        "unsigned_long": [
+          1
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "unsigned_long": 1
+      }
+    },
+    {
+      "columns": {
+        "unsigned_long": [
+          1
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "unsigned_long": 1.0
+      }
+    },
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "unsigned_long": null
+      }
+    },
+    {
+      "columns": {
+        "double": [
+          1.0
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "double": 1
+      }
+    },
+    {
+      "columns": {
+        "double": [
+          1.0
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "double": 1.0
+      }
+    },
+    {
+      "columns": {
+        "double": [
+          1.5
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "double": 1.5
+      }
+    },
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "double": null
+      }
+    },
+    {
+      "columns": {
+        "float": [
+          1.0
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "float": 1
+      }
+    },
+    {
+      "columns": {
+        "float": [
+          1.0
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "float": 1.0
+      }
+    },
+    {
+      "columns": {
+        "float": [
+          1.5
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "float": 1.5
+      }
+    },
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "float": null
+      }
+    },
+    {
+      "columns": {
+        "half_float": [
+          1.0
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "half_float": 1
+      }
+    },
+    {
+      "columns": {
+        "half_float": [
+          1.0
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "half_float": 1.0
+      }
+    },
+    {
+      "columns": {
+        "half_float": [
+          1.5
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "half_float": 1.5
+      }
+    },
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "half_float": null
+      }
+    },
+    {
+      "columns": {
+        "scaled_float": [
+          1.0
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "scaled_float": 1
+      }
+    },
+    {
+      "columns": {
+        "scaled_float": [
+          1.0
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "scaled_float": 1.0
+      }
+    },
+    {
+      "columns": {
+        "scaled_float": [
+          1.5
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "scaled_float": 1.5
+      }
+    },
+    {
+      "columns": null,
+      "ignored": null,
+      "source": {
+        "scaled_float": null
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "byte": {
+          "coerce": false,
+          "type": "byte"
+        },
+        "double": {
+          "coerce": false,
+          "type": "double"
+        },
+        "float": {
+          "coerce": false,
+          "type": "float"
+        },
+        "half_float": {
+          "coerce": false,
+          "type": "half_float"
+        },
+        "integer": {
+          "coerce": false,
+          "type": "integer"
+        },
+        "long": {
+          "coerce": false,
+          "type": "long"
+        },
+        "scaled_float": {
+          "coerce": false,
+          "scaling_factor": 10.0,
+          "type": "scaled_float"
+        },
+        "short": {
+          "coerce": false,
+          "type": "short"
+        },
+        "skips": {
+          "coerce": false,
+          "ignore_malformed": true,
+          "type": "integer"
+        },
+        "unsigned_long": {
+          "coerce": false,
+          "type": "unsigned_long"
+        }
+      }
+    }
+  },
+  "refused": [
+    {
+      "document": {
+        "long": 1.5
+      },
+      "error": {
+        "reason": "failed to parse field [long] of type [long] in document with id '6'. Preview of field's value: '1.5'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [long] of type [long] in document with id '6'. Preview of field's value: '1.5'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "long": "1"
+      },
+      "error": {
+        "reason": "failed to parse field [long] of type [long] in document with id '7'. Preview of field's value: '1'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [long] of type [long] in document with id '7'. Preview of field's value: '1'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "long": ""
+      },
+      "error": {
+        "reason": "failed to parse field [long] of type [long] in document with id '8'. Preview of field's value: ''",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [long] of type [long] in document with id '8'. Preview of field's value: ''",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "integer": 1.5
+      },
+      "error": {
+        "reason": "failed to parse field [integer] of type [integer] in document with id '12'. Preview of field's value: '1.5'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [integer] of type [integer] in document with id '12'. Preview of field's value: '1.5'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "integer": "1"
+      },
+      "error": {
+        "reason": "failed to parse field [integer] of type [integer] in document with id '13'. Preview of field's value: '1'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [integer] of type [integer] in document with id '13'. Preview of field's value: '1'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "integer": ""
+      },
+      "error": {
+        "reason": "failed to parse field [integer] of type [integer] in document with id '14'. Preview of field's value: ''",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [integer] of type [integer] in document with id '14'. Preview of field's value: ''",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "short": 1.5
+      },
+      "error": {
+        "reason": "failed to parse field [short] of type [short] in document with id '18'. Preview of field's value: '1.5'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [short] of type [short] in document with id '18'. Preview of field's value: '1.5'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "short": "1"
+      },
+      "error": {
+        "reason": "failed to parse field [short] of type [short] in document with id '19'. Preview of field's value: '1'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [short] of type [short] in document with id '19'. Preview of field's value: '1'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "short": ""
+      },
+      "error": {
+        "reason": "failed to parse field [short] of type [short] in document with id '20'. Preview of field's value: ''",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [short] of type [short] in document with id '20'. Preview of field's value: ''",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "byte": 1.5
+      },
+      "error": {
+        "reason": "failed to parse field [byte] of type [byte] in document with id '24'. Preview of field's value: '1.5'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [byte] of type [byte] in document with id '24'. Preview of field's value: '1.5'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "byte": "1"
+      },
+      "error": {
+        "reason": "failed to parse field [byte] of type [byte] in document with id '25'. Preview of field's value: '1'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [byte] of type [byte] in document with id '25'. Preview of field's value: '1'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "byte": ""
+      },
+      "error": {
+        "reason": "failed to parse field [byte] of type [byte] in document with id '26'. Preview of field's value: ''",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [byte] of type [byte] in document with id '26'. Preview of field's value: ''",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "unsigned_long": 1.5
+      },
+      "error": {
+        "reason": "failed to parse field [unsigned_long] of type [unsigned_long] in document with id '30'. Preview of field's value: '1.5'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [unsigned_long] of type [unsigned_long] in document with id '30'. Preview of field's value: '1.5'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "unsigned_long": "1"
+      },
+      "error": {
+        "reason": "failed to parse field [unsigned_long] of type [unsigned_long] in document with id '31'. Preview of field's value: '1'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [unsigned_long] of type [unsigned_long] in document with id '31'. Preview of field's value: '1'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "unsigned_long": ""
+      },
+      "error": {
+        "reason": "failed to parse field [unsigned_long] of type [unsigned_long] in document with id '32'. Preview of field's value: ''",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [unsigned_long] of type [unsigned_long] in document with id '32'. Preview of field's value: ''",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "double": "1"
+      },
+      "error": {
+        "reason": "failed to parse field [double] of type [double] in document with id '37'. Preview of field's value: '1'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [double] of type [double] in document with id '37'. Preview of field's value: '1'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "double": ""
+      },
+      "error": {
+        "reason": "failed to parse field [double] of type [double] in document with id '38'. Preview of field's value: ''",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [double] of type [double] in document with id '38'. Preview of field's value: ''",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "float": "1"
+      },
+      "error": {
+        "reason": "failed to parse field [float] of type [float] in document with id '43'. Preview of field's value: '1'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [float] of type [float] in document with id '43'. Preview of field's value: '1'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "float": ""
+      },
+      "error": {
+        "reason": "failed to parse field [float] of type [float] in document with id '44'. Preview of field's value: ''",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [float] of type [float] in document with id '44'. Preview of field's value: ''",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "half_float": "1"
+      },
+      "error": {
+        "reason": "failed to parse field [half_float] of type [half_float] in document with id '49'. Preview of field's value: '1'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [half_float] of type [half_float] in document with id '49'. Preview of field's value: '1'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "half_float": ""
+      },
+      "error": {
+        "reason": "failed to parse field [half_float] of type [half_float] in document with id '50'. Preview of field's value: ''",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [half_float] of type [half_float] in document with id '50'. Preview of field's value: ''",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "scaled_float": "1"
+      },
+      "error": {
+        "reason": "failed to parse field [scaled_float] of type [scaled_float] in document with id '55'. Preview of field's value: '1'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [scaled_float] of type [scaled_float] in document with id '55'. Preview of field's value: '1'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    },
+    {
+      "document": {
+        "scaled_float": ""
+      },
+      "error": {
+        "reason": "failed to parse field [scaled_float] of type [scaled_float] in document with id '56'. Preview of field's value: ''",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [scaled_float] of type [scaled_float] in document with id '56'. Preview of field's value: ''",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    }
+  ]
+}

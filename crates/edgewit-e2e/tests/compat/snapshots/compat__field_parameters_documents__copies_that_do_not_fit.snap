@@ -1,0 +1,77 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters_documents.rs
+expression: "written(json!({ \"properties\": properties }), &documents, &columns).await"
+---
+{
+  "hits": [
+    {
+      "columns": {
+        "number": [
+          7
+        ]
+      },
+      "ignored": null,
+      "source": {
+        "a": "7"
+      }
+    },
+    {
+      "columns": {
+        "lenient": [
+          8
+        ]
+      },
+      "ignored": [
+        "lenient"
+      ],
+      "source": {
+        "b": [
+          "fox",
+          "8"
+        ]
+      }
+    }
+  ],
+  "mapping": {
+    "mappings": {
+      "properties": {
+        "a": {
+          "copy_to": [
+            "number"
+          ],
+          "type": "keyword"
+        },
+        "b": {
+          "copy_to": [
+            "lenient"
+          ],
+          "type": "keyword"
+        },
+        "lenient": {
+          "ignore_malformed": true,
+          "type": "long"
+        },
+        "number": {
+          "type": "long"
+        }
+      }
+    }
+  },
+  "refused": [
+    {
+      "document": {
+        "a": "fox"
+      },
+      "error": {
+        "reason": "failed to parse field [number] of type [long] in document with id '0'. Preview of field's value: 'fox'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [number] of type [long] in document with id '0'. Preview of field's value: 'fox'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      }
+    }
+  ]
+}

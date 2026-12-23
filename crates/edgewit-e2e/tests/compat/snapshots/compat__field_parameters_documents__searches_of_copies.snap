@@ -1,0 +1,213 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters_documents.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.43340033
+          }
+        ],
+        "max_score": 0.43340033,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took {\"_source\":false,\"query\":{\"match\":{\"name\":{\"operator\":\"and\",\"query\":\"john smith\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.5824767
+          }
+        ],
+        "max_score": 0.5824767,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took {\"_source\":false,\"query\":{\"match_phrase\":{\"name\":\"anna maria\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.09025819
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 0.0766057
+          }
+        ],
+        "max_score": 0.09025819,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took {\"_source\":false,\"query\":{\"match\":{\"name\":\"john\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "aggregations": {
+        "names": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": "John"
+            },
+            {
+              "doc_count": 1,
+              "key": "Smith"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      },
+      "terminated_early": true,
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took {\"aggs\":{\"names\":{\"terms\":{\"field\":\"names\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {},
+            "fields": {
+              "last": [
+                "Smith"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took {\"_source\":[\"name\"],\"fields\":[\"name\",\"last\"],\"query\":{\"term\":{\"names\":\"Smith\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_shards": {
+        "failed": 0,
+        "skipped": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 0.34314215
+          }
+        ],
+        "max_score": 0.34314215,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=-took {\"_source\":false,\"highlight\":{\"fields\":{\"name\":{}}},\"query\":{\"match\":{\"name\":\"smith\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "first": "John",
+        "last": "Smith"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 200
+  }
+]
