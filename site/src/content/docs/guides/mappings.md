@@ -42,6 +42,55 @@ was detected as a number but does not fit (`"Infinity"` in a `float`) refuses th
 To try it on one index only, put the same `mappings` in its create body, or change an existing index with
 `PUT /{index}/_mapping` and `{"numeric_detection": true}`. Fields that are already mapped keep their types.
 
+## Decimals in less space
+
+Two number types round what you index, and keep `_source` as you sent it:
+
+| Type | Keeps | 79.99 becomes |
+|---|---|---|
+| `half_float` | about three digits, at most 65504 | 80 |
+| `scaled_float` with `"scaling_factor": 100` | two decimals | 79.99 |
+| `scaled_float` with `"scaling_factor": 10` | one decimal | 80 |
+
+```json
+PUT /products
+{
+  "mappings": {
+    "properties": {
+      "price": { "type": "scaled_float", "scaling_factor": 100 },
+      "rating": { "type": "half_float" }
+    }
+  }
+}
+```
+
+Queries, sorts and aggregations work on the rounded number. A `term` query rounds its value the same way, so
+`{"term": {"price": 79.989}}` finds 79.99. A range on a `half_float` does not: `{"gte": 0.1}` misses a 0.1, which the
+field keeps as 0.09998. Pick `scaled_float` where exact limits matter.
+
+`scaling_factor` is fixed once the field is mapped. To change it, reindex into a new index.
+
+## Counters past a long
+
+A `long` ends at 9223372036854775807. Byte counters, hashes and ids that go higher fit in `unsigned_long`, which holds whole numbers
+from 0 to 18446744073709551615:
+
+```json
+PUT /interfaces
+{
+  "mappings": {
+    "properties": {
+      "octets": { "type": "unsigned_long" }
+    }
+  }
+}
+```
+
+Queries, sorts and bucket keys compare every digit: `{"term": {"octets": 18446744073709551614}}` does not find 18446744073709551615.
+Metrics such as `sum` and `max` answer with a double, which keeps about 16 digits.
+
+Send the largest numbers as strings (`"18446744073709551615"`) if your client reads JSON numbers as doubles, as JavaScript does.
+
 ## Date formats
 
 A date field's `format` takes OpenSearch's built-in names `strict_date_optional_time`, `date_optional_time`,
