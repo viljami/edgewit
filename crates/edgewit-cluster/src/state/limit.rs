@@ -88,3 +88,6 @@ impl ClusterState {
         )
     }
 }
+
+#[cfg(test)]
+mod tests;
