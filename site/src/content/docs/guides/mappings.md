@@ -391,6 +391,31 @@ only.
 - A copy must fit its field, as a value of your own must.
 - `copy_to` can change later. Documents that are there keep the copies they have until you write them again.
 
+## One value, read in several ways
+
+A product code is a number to sort by, and a text to search by its first digits. `fields` indexes one value as both. `text` fields
+always had it; since vNEXT every type but objects and `flat_object` does:
+
+```json
+PUT /products
+{ "mappings": { "properties": {
+  "code":  { "type": "long",      "fields": { "text": { "type": "keyword" } } },
+  "place": { "type": "geo_point", "fields": { "hash": { "type": "keyword" } } } } } }
+
+PUT /products/_doc/1?refresh=true
+{ "code": 4711, "place": "60.17,24.94" }
+
+GET /products/_search
+{ "query": { "prefix": { "code.text": "47" } }, "sort": "code" }
+```
+
+- A sub-field reads the value as it was sent, and its value must fit too, unless it has `ignore_malformed`.
+- A `geo_point` gives its geohash, so a `prefix` query on `place.hash` finds what is near. A `completion` field gives its texts, and
+  a `geo_shape` nothing.
+- You can add a sub-field later. Documents that are there have it once they are written again, for example with
+  `_update_by_query`.
+- In a cluster, upgrade every node first: an older release cannot read such a mapping.
+
 ## What stands for `null`
 
 A `null` is not indexed, so no query finds it. `null_value` puts a value of your choice in its place (vNEXT):

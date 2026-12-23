@@ -11,7 +11,7 @@
 
 | Field types | `knn_vector` |
 
-| Mapping parameters | `fields` outside `text`; `similarity: boolean`; `boost`; `index_options` of `docs` or `freqs`; `term_vector`, `index_phrases`, `index_prefixes`, `fielddata`; `locale` on dates; the setting `index.mapping.coerce` |
+| Mapping parameters | `similarity: boolean`; `boost`; `index_options` of `docs` or `freqs`; `term_vector`, `index_phrases`, `index_prefixes`, `fielddata`; `locale` on dates; the setting `index.mapping.coerce` |
 
 | Analysis | the filters `condition`, `predicate_token_filter`, `min_hash`, `delimited_payload`, `delimited_term_freq`, `type_as_payload`, `concatenate_graph`, `hyphenation_decompounder`, `hunspell`; the tokenizers `classic` and `uax_url_email`; the `snowball` analyzer; word lists from files (`*_path`) |
 
