@@ -17,6 +17,7 @@ What we build is in `docs/spec.md`.
 | `edgewit-e2e` | Tests only, against a running container (`EDGEWIT_URL`) or real OpenSearch (oracle). |
 | `edgewit-bench` | The memory and comparison benchmarks (`docs/benchmarks.md`). Never shipped. |
 | `edgewit-testkit-snapshot` | Test-only helper for the compat tests' snapshots. Never shipped. |
+| `edgewit-testkit-mmdb` | Test-only writer of small MaxMind databases (ADR 0154). Never shipped. |
 
 ## `crates/edgewit` foundation modules (M1)
 
@@ -277,7 +278,7 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 | Feature | `edgewit-core` | `crates/edgewit` |
 |---|---|---|
 | Users, roles, audit log, API keys, tenants (ADR 0032, 0040, 0076, 0089, 0091) | `restrict` applies `dls`, `fls` and masks; the model is in `edgewit-security` | `security` and its modules |
-| Ingest pipelines (ADR 0042, 0043, 0153) | `ingest` | `ingest` |
+| Ingest pipelines (ADR 0042, 0043, 0153, 0154) | `ingest` | `ingest` |
 | SQL and PPL (ADR 0046 to 0050) | `sql`, `ppl` | `ql`, `sql`, `ppl` |
 | Snapshot policies (ADR 0072) | `sm` | `sm`, `sm_jobs` |
 | Tasks (ADR 0041, 0098) | `progress` | `tasks`, `cluster::background`, `cluster::tasks` |
