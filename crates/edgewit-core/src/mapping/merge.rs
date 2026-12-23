@@ -4,8 +4,10 @@
 
 use std::sync::Arc;
 
-use super::{DEFAULT_DATE_FORMAT, FieldType, MappingUpdate, Mappings, Properties};
-use crate::{analysis::registry::Analyzers, error::IndexError};
+use super::{
+    DEFAULT_DATE_FORMAT, FieldType, MappingUpdate, Mappings, Properties, completion::contexts,
+};
+use crate::{aggs::render::java_double, analysis::registry::Analyzers, error::IndexError};
 
 impl Mappings {
     /// Applies `update`: its `dynamic` when given, and its fields, added at any depth. On an error `self` may be
@@ -46,6 +48,7 @@ impl Mappings {
     pub fn bind(&mut self, analyzers: &Arc<Analyzers>) -> Result<(), IndexError> {
         self.analyzers = Arc::clone(analyzers);
         bind_properties(&mut self.properties, analyzers)?;
+        contexts::check(self)?;
         self.check_normalizers(&self.options)
     }
 }
@@ -120,7 +123,21 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
         (FieldType::Object(_), _) | (_, FieldType::Object(_)) => Err(IndexError::illegal_argument(
             format!("can't merge a non object mapping [{path}] with an object mapping"),
         )),
-        (FieldType::Date(current), FieldType::Date(added)) if current != added => {
+        (FieldType::Alias(current), FieldType::Alias(added)) => {
+            current.clone_from(added);
+            Ok(())
+        }
+        (FieldType::Alias(_), _) => Err(IndexError::illegal_argument(format!(
+            "Cannot merge a field alias mapping [{path}] with a mapping that is not for a field alias."
+        ))),
+        (current, FieldType::Alias(_)) => Err(IndexError::illegal_argument(format!(
+            "mapper [{path}] cannot be changed from type [{}] to [FieldAliasMapper]",
+            current.name()
+        ))),
+        (FieldType::Date(current), FieldType::Date(added))
+        | (FieldType::DateNanos(current), FieldType::DateNanos(added))
+            if current != added =>
+        {
             let shown = |format: &Option<String>| {
                 format.as_deref().unwrap_or(DEFAULT_DATE_FORMAT).to_owned()
             };
@@ -128,6 +145,14 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
                 "Mapper for [{path}] conflicts with existing mapper:\n\tCannot update parameter [format] from [{}] to [{}]",
                 shown(current),
                 shown(added)
+            )))
+        }
+        (FieldType::ScaledFloat(current), FieldType::ScaledFloat(added)) if current != added => {
+            Err(IndexError::illegal_argument(format!(
+                "Mapper for [{path}] conflicts with existing mapper:\n\tCannot update parameter [scaling_factor] from \
+                 [{}] to [{}]",
+                java_double(current.get()),
+                java_double(added.get())
             )))
         }
         (current, added) if current.name() != added.name() => {

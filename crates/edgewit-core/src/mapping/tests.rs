@@ -31,6 +31,8 @@ fn empty_is_dynamic_true_without_fields() {
 #[case::byte("byte", FieldType::Byte)]
 #[case::double("double", FieldType::Double)]
 #[case::float("float", FieldType::Float)]
+#[case::unsigned_long("unsigned_long", FieldType::UnsignedLong)]
+#[case::half_float("half_float", FieldType::HalfFloat)]
 #[case::boolean("boolean", FieldType::Boolean)]
 #[case::date("date", FieldType::Date(None))]
 #[case::object("object", FieldType::Object(Properties::new()))]
@@ -90,10 +92,6 @@ fn deep_dotted_name_expands_every_level() {
 #[case::properties_on_leaf(
     json!({"properties": {"f": {"type": "long", "properties": {}}}}),
     "unknown parameter [properties] on mapper [f] of type [long]"
-)]
-#[case::built_in_date_format_edgewit_lacks(
-    json!({"properties": {"d": {"type": "date", "format": "basic_date"}}}),
-    "date format [basic_date] on field [d] is not supported by Edgewit"
 )]
 #[case::pattern_letter_edgewit_lacks(
     json!({"properties": {"d": {"type": "date", "format": "epoch_millis||yyyy QQQ"}}}),
@@ -243,9 +241,9 @@ fn serde_round_trips_for_the_catalog() {
     "analyzer [nope] has not been configured in mappings"
 )]
 #[case::opensearch_only(
-    "thai",
+    "snowball",
     ErrorKind::MapperParsingException,
-    "analyzer [thai] is not supported by Edgewit"
+    "analyzer [snowball] is not supported by Edgewit"
 )]
 fn analyzers_that_the_index_does_not_have(
     #[case] name: &str,
@@ -367,7 +365,7 @@ fn detection_settings_are_read_as_opensearch_reads_them(
 #[case::not_boolean(json!({"numeric_detection": "yes"}), ErrorKind::IllegalArgumentException, "Could not convert [numeric_detection] to boolean")]
 #[case::epoch(json!({"dynamic_date_formats": ["epoch_millis"]}), ErrorKind::MapperParsingException, "Epoch [epoch_millis] is not supported as dynamic date format")]
 #[case::invalid(json!({"dynamic_date_formats": ["yyyy-bb"]}), ErrorKind::IllegalArgumentException, "Invalid format: [yyyy-bb]: Unknown pattern letter: b")]
-#[case::unsupported(json!({"dynamic_date_formats": ["basic_date"]}), ErrorKind::MapperParsingException, "dynamic date format [basic_date] is not supported by Edgewit")]
+#[case::unsupported(json!({"dynamic_date_formats": ["yyyy QQQ"]}), ErrorKind::MapperParsingException, "dynamic date format [yyyy QQQ] is not supported by Edgewit")]
 fn bad_detection_settings_are_refused(
     #[case] given: Value,
     #[case] kind: ErrorKind,
@@ -446,5 +444,28 @@ fn an_update_that_does_not_mention_ignore_malformed_forgets_it() {
 fn a_parameter_or_a_name_is_refused(#[case] properties: Value, #[case] reason: &str) {
     let error = Mappings::parse(&json!({"properties": properties})).unwrap_err();
 
+    assert_eq!(error.reason, reason);
+}
+
+#[rstest]
+#[case::number(json!(100), json!(100.0))]
+#[case::text(json!("2.5"), json!(2.5))]
+fn a_scaled_float_shows_its_factor(#[case] factor: Value, #[case] shown: Value) {
+    let field = |factor: Value| json!({"type": "scaled_float", "scaling_factor": factor});
+    let mappings = parsed(&json!({"properties": {"f": field(factor)}}));
+    assert_eq!(mappings.render()["properties"]["f"], field(shown));
+}
+
+#[rstest]
+#[case::missing(json!({}), "Field [scaling_factor] is required")]
+#[case::zero(json!({"scaling_factor": 0}), "[scaling_factor] must be a positive number, got [0.0]")]
+#[case::no_number(json!({"scaling_factor": "ten"}), "For input string: \"ten\"")]
+#[case::null(
+    json!({"scaling_factor": null}),
+    "[scaling_factor] on mapper [f] of type [scaled_float] must not have a [null] value"
+)]
+fn a_scaled_float_needs_a_factor(#[case] mut field: Value, #[case] reason: &str) {
+    field["type"] = "scaled_float".into();
+    let error = Mappings::parse(&json!({"properties": {"f": field}})).unwrap_err();
     assert_eq!(error.reason, reason);
 }

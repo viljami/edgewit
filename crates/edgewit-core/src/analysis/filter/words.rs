@@ -54,7 +54,7 @@ pub fn of_lines(lines: Vec<(usize, String)>) -> impl Iterator<Item = String> {
 ///
 /// # Errors
 ///
-/// Edgewit's `illegal_argument_exception` for a list in a file and for the one list it does not have.
+/// Edgewit's `illegal_argument_exception` for a list in a file.
 pub fn stop_words(
     params: &Params,
     name: &str,
@@ -65,13 +65,6 @@ pub fn stop_words(
         return Ok(params.has(name).then(Words::default));
     };
     let given: Vec<String> = of_lines(given).collect();
-    if given.iter().any(|word| word == "_thai_") {
-        return Err(crate::analysis::params::not_supported(
-            "stop words [_thai_]",
-            &format!("list the words in [{name}]"),
-        )
-        .into());
-    }
     if given == ["_none_"] {
         return Ok(Some(Words::default()));
     }

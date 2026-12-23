@@ -177,6 +177,85 @@ async fn a_bulk_and_a_reindex_write_each_document_where_its_pipeline_moves_it() 
     }
 }
 
+/// A split document has parts on several shards, and a failed one says which.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_parts_of_a_split_document_go_to_their_own_shards_and_indices() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(REPLICATED).await;
+    let split = r#"{"processors":[
+        {"split_document":{"field":"parts","add_to_root":true}},
+        {"set":{"field":"_index","value":"{{to}}","ignore_empty_value":true}},
+        {"convert":{"field":"n","type":"long","ignore_missing":true}}
+    ]}"#;
+    ok(&cluster, at, "PUT /_ingest/pipeline/split", Some(split)).await;
+    let source = r#"{"host":"a","parts":[{"n":"0"},{"n":"1"},{"n":"2"},{"n":"3","to":"other"}]}"#;
+    for (name, id) in [("c1", "a"), ("n1", "b"), ("n2", "c")] {
+        let at = cluster.node(name);
+        let request = format!("PUT /logs/_doc/{id}?pipeline=split&routing=r&refresh=true");
+        let answer = ok(&cluster, at, &request, Some(source)).await;
+        assert_eq!(answer["_id"], format!("{id}-0"), "{answer}");
+        assert_eq!(answer["result"], "created", "{answer}");
+        assert_eq!(answer["split_into"].as_array().map(Vec::len), Some(4));
+        for n in 0..3 {
+            let path = format!("/logs/_doc/{id}-{n}?routing=r");
+            found(&cluster, &path, &json!({"host": "a", "n": n})).await;
+        }
+        let moved = json!({"host": "a", "n": 3, "to": "other"});
+        found(&cluster, &format!("/other/_doc/{id}-3?routing=r"), &moved).await;
+    }
+    let refused = Some(r#"{"parts":[{"n":1},{"to":"Bad"}]}"#);
+    let path = "/logs/_doc/z?pipeline=split";
+    let (status, answer) = cluster.call(at, Method::PUT, path, refused).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    assert_eq!(answer["split_into"][0]["status"], 201, "{answer}");
+    let conditional = "/logs/_doc/a?pipeline=split&if_seq_no=0&if_primary_term=1";
+    let (status, answer) = cluster
+        .call(at, Method::PUT, conditional, Some(source))
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+
+    let lines = [
+        json!({"index": {"_id": "d"}}),
+        json!({"parts": [{"n": 0}, {"n": 1}]}),
+        json!({"delete": {"_id": "gone"}}),
+        json!({"index": {"_id": "e"}}),
+        json!({"parts": [{"n": 0}, {"to": "Bad"}]}),
+        json!({"index": {"_id": "f"}}),
+        json!({"parts": [{"n": "x"}]}),
+        json!({"index": {"_id": "g", "pipeline": "_none"}}),
+        json!({"n": 5}),
+    ];
+    let body = lines.map(|line| line.to_string()).join("\n") + "\n";
+    let request = "POST /logs/_bulk?pipeline=split&refresh=true";
+    let answer = ok(&cluster, at, request, Some(&body)).await;
+    assert_eq!(answer["errors"], true, "{answer}");
+    let items = answer["items"].as_array().expect("items");
+    let said: Vec<Value> = items
+        .iter()
+        .flat_map(|item| item.as_object().into_iter().flatten())
+        .map(|(_, item)| {
+            let parts = item["split_into"].as_array().map(Vec::len);
+            json!([item["_id"], item["status"], parts])
+        })
+        .collect();
+    let wanted = [
+        json!(["d-0", 201, 2]),
+        json!(["gone", 404, null]),
+        json!(["e-1", 400, 2]),
+        json!(["f", 400, null]),
+        json!(["g", 201, null]),
+    ];
+    assert_eq!(said, wanted, "{answer}");
+    found(&cluster, "/logs/_doc/d-1", &json!({"n": 1})).await;
+
+    let raw = Some(r#"{"parts":[{"n":7},{"n":8}]}"#);
+    ok(&cluster, at, "PUT /raw/_doc/r?refresh=true", raw).await;
+    let copy = r#"{"source":{"index":"raw"},"dest":{"index":"logs","pipeline":"split"}}"#;
+    let answer = ok(&cluster, at, "POST /_reindex", Some(copy)).await;
+    assert_eq!(answer["created"], 1, "{answer}");
+    found(&cluster, "/logs/_doc/r-1", &json!({"n": 8})).await;
+}
+
 /// Only a node says that the pipelines of a write ran, and the answer names where the document went.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_client_cannot_skip_a_pipeline() {
@@ -266,6 +345,18 @@ async fn a_pipeline_moves_a_document_only_where_its_user_may_write() {
     assert!(!failures.is_empty(), "{answer}");
     for failure in failures {
         assert_eq!(failure["status"], 403, "{answer}");
+    }
+
+    let split = r#"{"processors":[
+        {"split_document":{"field":"parts","add_to_root":true}},{"pipeline":{"name":"move"}}
+    ]}"#;
+    ok(&cluster, at, "PUT /_ingest/pipeline/split", Some(split)).await;
+    let parts = r#"{"parts":[{"to":"open-1","n":1},{"to":"secret","n":2}]}"#;
+    for name in ["c1", "n1"] {
+        let path = "/inbox/_doc/p?pipeline=split";
+        let at = cluster.node(name);
+        let (status, answer) = cluster.call(at, Method::PUT, path, Some(parts)).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{name}: {answer}");
     }
 
     let open = Some(r#"{"to":"open-2","n":1}"#);

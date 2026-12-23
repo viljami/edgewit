@@ -3,7 +3,11 @@
 use tantivy::Searcher;
 
 use crate::{
-    catalog::IndexMeta, mapping::Mappings, search::nested::Nesting, settings::Limits, shard::Shard,
+    catalog::IndexMeta,
+    mapping::Mappings,
+    search::{nested::Nesting, profile::Clauses},
+    settings::Limits,
+    shard::Shard,
     store::SchemaFields,
 };
 
@@ -25,6 +29,8 @@ pub struct Context<'a> {
     pub nesting: Nesting<'a>,
     /// The shard's number in its index.
     pub shard: u32,
+    /// With `profile`, what times each clause.
+    pub profile: Option<&'a Clauses>,
 }
 
 impl<'a> Context<'a> {
@@ -42,11 +48,20 @@ impl<'a> Context<'a> {
             peers: &[],
             nesting: Nesting::default(),
             shard: shard.number(),
+            profile: None,
         }
     }
 }
 
 impl Context<'_> {
+    /// For the query of a role, which reads the fields that the user may not see too.
+    pub(crate) fn all_fields(&self) -> Context<'_> {
+        Context {
+            mappings: self.mappings.all_fields(),
+            ..*self
+        }
+    }
+
     /// For a query nobody reads the scores of.
     pub(crate) fn unscored(&self) -> Context<'_> {
         Context {

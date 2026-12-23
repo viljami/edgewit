@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_aliases.rs
+description: "{\"t\":{\"fields\":{\"a\":{\"path\":\"t\",\"type\":\"alias\"}},\"type\":\"text\"}}"
+expression: "json!([answer[\"error\"][\"type\"], answer[\"error\"][\"reason\"]])"
+---
+[
+  "mapper_parsing_exception",
+  "Failed to parse mapping [_doc]: Type [alias] cannot be used in multi field"
+]

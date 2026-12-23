@@ -13,11 +13,11 @@ use super::{
     named::{Named, NamedQueries},
     nested::Nesting,
     query::Query,
-    request::SearchRequest,
+    request::{SearchRequest, flag},
     rescore::Rescore,
     sort::score_value,
 };
-use crate::{error::IndexError, java_hash, stop};
+use crate::{error::IndexError, java_hash, json_tree::Field, stop};
 
 /// `explain`: the query whose scores to explain. The filters of an alias or a role are not part of it: they give no
 /// score, and a role's is not for its users to read.
@@ -32,6 +32,15 @@ pub enum Explain {
 }
 
 impl Explain {
+    /// `explain` of a search body.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's for a value that is no boolean.
+    pub fn parse(field: &Field) -> Result<Self, IndexError> {
+        Ok(if flag(field)? { Self::Own } else { Self::No })
+    }
+
     /// The same for a request that asks for some documents of `base`.
     #[must_use]
     pub fn part_of(&self, base: &SearchRequest) -> Self {

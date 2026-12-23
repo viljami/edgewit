@@ -99,7 +99,7 @@ impl Engine {
         let dated = |meta: &&IndexMeta| {
             matches!(
                 fields::lookup(&meta.mappings, &stream.timestamp_field),
-                Some(FieldType::Date(_))
+                Some(FieldType::Date(_) | FieldType::DateNanos(_))
             )
         };
         let names: Vec<&str> = stream

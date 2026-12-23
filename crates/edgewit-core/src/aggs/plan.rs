@@ -18,6 +18,7 @@ use crate::{
     error::IndexError,
     fields,
     mapping::{FieldType, Mappings},
+    moment::Unit,
     search::column::Columns,
 };
 
@@ -27,6 +28,8 @@ pub struct Plan {
     /// The `_fields` path read.
     pub path: String,
     pub typed: Typed,
+    /// What the column counts, for a date: an aggregation reads milliseconds.
+    pub dates: Option<Unit>,
     /// The `format` of numbers.
     pub decimal: Option<Decimal>,
     /// The `missing` value, as the field reads it.
@@ -92,7 +95,9 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
     }
     let decimal = kinds::decimal(agg, &path, field, &typed)?;
     let date_format = match field {
-        Some(field @ FieldType::Date(_)) => Some(fields::date_format(field).to_owned()),
+        Some(field @ (FieldType::Date(_) | FieldType::DateNanos(_))) => {
+            Some(fields::date_format(field).to_owned())
+        }
         _ => None,
     };
     let number = |value: &Value| match (&decimal, value) {
@@ -171,6 +176,7 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         decimal,
         missing,
         path,
+        dates: field.and_then(Unit::of),
         typed,
         ranges,
         bounds,

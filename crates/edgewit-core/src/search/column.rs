@@ -8,6 +8,7 @@ use std::{
 };
 
 use num_traits::AsPrimitive;
+use serde_json::Number;
 
 use tantivy::{
     DocId, Score, SegmentReader,
@@ -17,6 +18,7 @@ use tantivy::{
 
 use crate::store::FIELDS;
 
+mod dates;
 mod scan;
 pub mod spans;
 
@@ -26,15 +28,33 @@ use scan::ColumnScan;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Num {
     Int(i64),
+    /// A whole number past the end of an `i64`; every other is an [`Int`](Self::Int).
+    Big(u64),
     Float(f64),
 }
 
 impl Num {
-    /// Compares exactly when both are integers, else as `f64`.
+    #[must_use]
+    pub fn of(number: u64) -> Self {
+        i64::try_from(number).map_or(Self::Big(number), Self::Int)
+    }
+
+    #[must_use]
+    pub fn of_json(number: &Number) -> Self {
+        let whole = number.as_i64().map(Self::Int);
+        whole
+            .or_else(|| number.as_u64().map(Self::Big))
+            .unwrap_or_else(|| Self::Float(number.as_f64().unwrap_or(0.0)))
+    }
+
+    /// Compares exactly when both are whole numbers, else as `f64`.
     #[must_use]
     pub fn compare(self, other: Self) -> Ordering {
         match (self, other) {
             (Self::Int(a), Self::Int(b)) => a.cmp(&b),
+            (Self::Big(a), Self::Big(b)) => a.cmp(&b),
+            (Self::Int(_), Self::Big(_)) => Ordering::Less,
+            (Self::Big(_), Self::Int(_)) => Ordering::Greater,
             (a, b) => a.as_f64().total_cmp(&b.as_f64()),
         }
     }
@@ -44,6 +64,7 @@ impl Num {
     pub fn as_f64(self) -> f64 {
         match self {
             Self::Int(n) => n.as_(),
+            Self::Big(n) => n.as_(),
             Self::Float(n) => n,
         }
     }
@@ -155,24 +176,37 @@ fn matching(
         .collect())
 }
 
-/// `lower..=upper` as `i64`s, from bounds that are integers; `None` when a bound is not one. The range is empty when
-/// no integer lies within.
-fn int_range(lower: &Bound<Num>, upper: &Bound<Num>) -> Option<RangeInclusive<i64>> {
+/// The first and the last whole number within the bounds; `None` when a bound is not one. The first is above the last
+/// when no whole number lies within.
+fn whole_range(lower: &Bound<Num>, upper: &Bound<Num>) -> Option<(i128, i128)> {
+    let whole = |number: &Num| match number {
+        Num::Int(n) => Some(i128::from(*n)),
+        Num::Big(n) => Some(i128::from(*n)),
+        Num::Float(_) => None,
+    };
     let low = match lower {
-        Bound::Unbounded => Some(i64::MIN),
-        Bound::Included(Num::Int(n)) => Some(*n),
-        Bound::Excluded(Num::Int(n)) => n.checked_add(1),
-        _ => return None,
+        Bound::Unbounded => i128::MIN,
+        Bound::Included(n) => whole(n)?,
+        Bound::Excluded(n) => whole(n)? + 1,
     };
     let high = match upper {
-        Bound::Unbounded => Some(i64::MAX),
-        Bound::Included(Num::Int(n)) => Some(*n),
-        Bound::Excluded(Num::Int(n)) => n.checked_sub(1),
-        _ => return None,
+        Bound::Unbounded => i128::MAX,
+        Bound::Included(n) => whole(n)?,
+        Bound::Excluded(n) => whole(n)? - 1,
     };
-    // A bound past the end of `i64` leaves nothing within: an empty range.
-    let (low, high) = low.zip(high).unwrap_or((i64::MAX, i64::MIN));
-    Some(low..=high)
+    Some((low, high))
+}
+
+/// The part of the whole numbers `low` to `high` from `min` to `max`; `None` when there is none.
+fn clip<T>((low, high): (i128, i128), min: T, max: T) -> Option<RangeInclusive<T>>
+where
+    T: Into<i128> + TryFrom<i128>,
+{
+    let (low, high) = (low.max(min.into()), high.min(max.into()));
+    if low > high {
+        return None;
+    }
+    Some(T::try_from(low).ok()?..=T::try_from(high).ok()?)
 }
 
 /// `lower..=upper` as `f64`s, ordered as [`Num::compare`] orders them; `None` when no value lies within.
@@ -269,11 +303,7 @@ impl Columns {
     pub fn numbers(&self, doc: DocId) -> impl Iterator<Item = Num> + '_ {
         self.numbers.iter().flat_map(move |column| match column {
             NumColumn::I64(column) => OneOf::I64(column.values_for_doc(doc).map(Num::Int)),
-            NumColumn::U64(column) => OneOf::U64(
-                column
-                    .values_for_doc(doc)
-                    .map(|n| i64::try_from(n).map_or_else(|_| Num::Float(n.as_()), Num::Int)),
-            ),
+            NumColumn::U64(column) => OneOf::U64(column.values_for_doc(doc).map(Num::of)),
             NumColumn::F64(column) => OneOf::F64(column.values_for_doc(doc).map(Num::Float)),
         })
     }
@@ -340,17 +370,17 @@ impl Columns {
         for column in &self.numbers {
             for (lower, upper) in &ranges {
                 match column {
+                    // Within the column's own values: the codecs do not expect bounds far outside them.
                     NumColumn::I64(column) => {
-                        let range = int_range(lower, upper)?;
-                        // Within the column's own values: the codecs do not expect bounds far outside them.
-                        let low = (*range.start()).max(column.min_value());
-                        let high = (*range.end()).min(column.max_value());
-                        if low <= high {
-                            column.get_docids_for_value_range(
-                                low..=high,
-                                within.clone(),
-                                &mut found,
-                            );
+                        let (min, max) = (column.min_value(), column.max_value());
+                        if let Some(range) = clip(whole_range(lower, upper)?, min, max) {
+                            column.get_docids_for_value_range(range, within.clone(), &mut found);
+                        }
+                    }
+                    NumColumn::U64(column) => {
+                        let (min, max) = (column.min_value(), column.max_value());
+                        if let Some(range) = clip(whole_range(lower, upper)?, min, max) {
+                            column.get_docids_for_value_range(range, within.clone(), &mut found);
                         }
                     }
                     NumColumn::F64(column) => {
@@ -374,7 +404,6 @@ impl Columns {
                             }
                         }
                     }
-                    NumColumn::U64(_) => return None,
                 }
                 docs.append(&mut found);
             }

@@ -26,7 +26,13 @@ impl SegmentKeys {
             .iter()
             .map(|field| match field.kind {
                 SortKind::Score | SortKind::Doc | SortKind::ShardDoc | SortKind::Index => Ok(None),
-                _ => Columns::open(reader, &field.spec.field).map(Some),
+                _ => {
+                    let columns = Columns::open(reader, &field.spec.field)?;
+                    Ok(Some(match &field.dates {
+                        Some(dates) => columns.dates(dates.stored, dates.wanted)?,
+                        None => columns,
+                    }))
+                }
             })
             .collect::<tantivy::Result<_>>()?;
         Ok(Self {
@@ -125,6 +131,9 @@ fn key(
         (SortKind::Long, Some(columns)) => {
             mode::whole(numbers(columns, doc).map(long), mode).map(Key::Long)
         }
+        (SortKind::Unsigned, Some(columns)) => {
+            mode::unsigned(numbers(columns, doc).map(unsigned), mode).map(Key::Unsigned)
+        }
         (SortKind::Int, Some(columns)) => {
             mode::whole(numbers(columns, doc).map(long), mode).map(|n| {
                 let narrow: i32 = n.as_();
@@ -150,9 +159,19 @@ fn numbers(columns: &Columns, doc: DocId) -> impl Iterator<Item = Num> + '_ {
 }
 
 /// A number read as a long, as Java casts it.
+/// The value of an `unsigned_long`, which is never below 0.
+fn unsigned(number: Num) -> u64 {
+    match number {
+        Num::Int(n) => n.as_(),
+        Num::Big(n) => n,
+        Num::Float(n) => n.as_(),
+    }
+}
+
 fn long(number: Num) -> i64 {
     match number {
         Num::Int(n) => n,
+        Num::Big(_) => i64::MAX,
         Num::Float(n) => n.as_(),
     }
 }

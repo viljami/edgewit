@@ -16,6 +16,7 @@ use crate::{
     fields, java_hash,
     json_tree::{Field as Param, Kind},
     mapping::FieldType,
+    moment::Unit,
     search::{
         bm25::f32_of,
         column::{Columns, Num},
@@ -166,7 +167,9 @@ impl OnShard {
                 OnSegment::Place(bases.get(&reader.segment_id()).copied().unwrap_or(0))
             }
             By::Id(field) => OnSegment::Ids(self.ids(reader, *field)?),
-            By::Value(path, _) => OnSegment::Values(Columns::open(reader, path)?),
+            By::Value(path, field) => {
+                OnSegment::Values(Columns::in_millis(reader, path, Unit::of(field))?)
+            }
             By::SeqNo => OnSegment::SeqNos(
                 reader.get_store_reader(BLOCKS)?,
                 reader.schema().get_field(SEQ_NO)?,
@@ -218,9 +221,19 @@ impl OnShard {
 
     /// The first of the values of `doc` as texts, which OpenSearch sorts as such.
     fn first(&self, columns: &Columns, doc: DocId) -> Option<String> {
-        let is_float = matches!(self.by, By::Value(_, FieldType::Double | FieldType::Float));
+        let is_float = matches!(
+            self.by,
+            By::Value(
+                _,
+                FieldType::Double
+                    | FieldType::Float
+                    | FieldType::HalfFloat
+                    | FieldType::ScaledFloat(_)
+            )
+        );
         let numbers = columns.numbers(doc).map(|number| match number {
             Num::Int(n) if !is_float => n.to_string(),
+            Num::Big(n) => n.to_string(),
             number => java_double(number.as_f64()),
         });
         let flags = columns.bools(doc).map(|flag| u8::from(flag).to_string());

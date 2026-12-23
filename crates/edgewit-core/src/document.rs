@@ -14,7 +14,7 @@ use crate::{
     error::IndexError,
     fields::{self, Conflicts},
     java_number,
-    mapping::{DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties},
+    mapping::{DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties, alias},
 };
 
 /// The body of an index request as a JSON object.
@@ -83,6 +83,7 @@ pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Resu
         nested: Cell::new(0),
     };
     walk.object(&rules.mappings.properties, "", Level::default(), document)?;
+    fields::check_contexts(rules.mappings, document)?;
     match rules.data_stream {
         Some(backing) => check_timestamp(&backing.timestamp_field, rules.mappings, document),
         None => Ok(()),
@@ -156,6 +157,8 @@ impl Walk<'_> {
             (FieldType::Object(inner), Some(rest)) => self.field(inner, &full, at, rest, value),
             (_, Some(rest)) => Err(not_an_object(&full, rest, field.name())),
             (FieldType::Object(inner), None) => self.object_value(inner, &full, at, head, value),
+            (FieldType::Alias(_), None) if is_empty(value) => Ok(()),
+            (FieldType::Alias(_), None) => Err(alias::not_writable(&full)),
             (leaf, None) => self.leaf(leaf, &full, at, value),
         }
     }
@@ -230,6 +233,13 @@ impl Walk<'_> {
                 }
                 _ => Ok(()),
             },
+            // OpenSearch's `scaled_float` skips a bad number, and refuses an object all the same.
+            Value::Object(_)
+                if matches!(field, FieldType::ScaledFloat(_))
+                    && self.mappings.skips_malformed(full) =>
+            {
+                Err(IndexError::mapper_parsing("failed to parse"))
+            }
             _ if self.mappings.skips_malformed(full) => Ok(()),
             _ => Err(self.refusal(full, field.name(), value)),
         }
@@ -239,7 +249,10 @@ impl Walk<'_> {
     fn refusal(&self, full: &str, kind: &str, value: &Value) -> IndexError {
         let shown = match value.as_f64() {
             // Java has made it a `float` by then.
-            Some(number) if kind == "float" && number.abs() > f64::from(f32::MAX) => {
+            Some(number)
+                if ["float", "half_float"].contains(&kind)
+                    && number.abs() > f64::from(f32::MAX) =>
+            {
                 let sign = if number < 0.0 { "-" } else { "" };
                 format!("{sign}Infinity")
             }
@@ -322,8 +335,11 @@ pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
         FieldType::Integer => integer(value, i32::MIN.into(), i32::MAX.into()),
         FieldType::Short => integer(value, i16::MIN.into(), i16::MAX.into()),
         FieldType::Byte => integer(value, i8::MIN.into(), i8::MAX.into()),
-        FieldType::Double => float(value, f64::MAX),
+        FieldType::Double | FieldType::ScaledFloat(_) => float(value, f64::MAX),
         FieldType::Float => float(value, f64::from(f32::MAX)),
+        FieldType::HalfFloat | FieldType::UnsignedLong | FieldType::DateNanos(_) => {
+            fields::coerce(field, value).is_some()
+        }
         FieldType::Boolean => {
             matches!(value, Value::Bool(_)) || matches!(value.as_str(), Some("true" | "false" | ""))
         }
@@ -332,8 +348,15 @@ pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
         }
         FieldType::Ip => value.as_str().and_then(crate::ip::encode).is_some(),
         FieldType::GeoPoint => crate::geo::parse(value, "").is_ok(),
-        FieldType::Object(_) | FieldType::Completion(_) => false,
+        FieldType::Object(_) | FieldType::Completion(_) | FieldType::Alias(_) => false,
     }
+}
+
+/// Whether `value` is an array with nothing in it.
+fn is_empty(value: &Value) -> bool {
+    value
+        .as_array()
+        .is_some_and(|items| items.iter().all(is_empty))
 }
 
 /// A whole number in `min..=max`, or a fraction whose whole part is, given as a JSON number or a string.

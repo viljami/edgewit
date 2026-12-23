@@ -1,0 +1,68 @@
+---
+title: 'One message in, a hundred documents out'
+description: 'An ingest pipeline can now split a document with a list into one document for each element: 7.3 MB on the wire where a client that splits sends 22.1 MB.'
+date: 2026-12-23T23:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The gateway sends a list of 100 readings. You want to search readings. A pipeline of one processor now does the rest.'
+---
+
+A gateway in a factory hall reads 100 temperature sensors and sends one message a minute:
+
+```json
+{"gateway": "gw-01", "readings": [
+  {"sensor": "t-001", "celsius": 21.4},
+  {"sensor": "t-002", "celsius": 19.8}
+]}
+```
+
+We stored 1,000 such messages as they came and asked for readings of 23.9 degrees or more. The answer was 852. That is the
+number of messages that hold one. The number of readings is 1,841.
+
+To count readings, each needs a document of its own. An ingest pipeline in OpenSearch gives one document for each it gets, so
+the splitting falls to a program in front. In Elasticsearch, [93 people have voted](https://github.com/elastic/elasticsearch/issues/56769)
+for a pipeline that does it.
+
+## One processor
+
+```sh
+curl -X PUT localhost:9200/_ingest/pipeline/readings -H 'content-type: application/json' -d '{
+  "processors": [ { "split_document": { "field": "readings", "add_to_root": true } } ]
+}'
+curl -X PUT 'localhost:9200/sensors/_doc/m1?pipeline=readings' -H 'content-type: application/json' -d '{
+  "gateway": "gw-01",
+  "readings": [ { "sensor": "t-001", "celsius": 21.4 }, { "sensor": "t-002", "celsius": 19.8 } ]
+}'
+curl localhost:9200/sensors/_doc/m1-1
+```
+
+```json
+{"_index": "sensors", "_id": "m1-1", "_version": 1, "_seq_no": 1, "_primary_term": 1, "found": true,
+ "_source": {"gateway": "gw-01", "sensor": "t-002", "celsius": 19.8}}
+```
+
+The gateway keeps its message, and there is no program in front to run, update and watch.
+
+## Less to send
+
+We sent the same 100,000 readings both ways, 10,000 in a request, on a machine with 4 cores:
+
+| | Split by the pipeline | Split by the client |
+|---|---|---|
+| Sent | 7.3 MB | 22.1 MB |
+| Time, the middle of three runs | 3.4 s | 4.2 s |
+
+The client's version repeats the gateway, the site, the firmware and the location in every line. A sensor site on a mobile
+connection pays for each of those bytes.
+
+## When something goes wrong
+
+- **The answer was lost, so the gateway sends again.** `m1` becomes `m1-0`, `m1-1` and so on each time, and the second message
+  overwrites the first.
+- **One reading says `"n/a"` and the pipeline cannot convert it.** Nothing of the message is written, and the error names the
+  value. An `on_failure` can drop that reading and keep the other 99.
+- **Your client matches the items of `_bulk` with what it sent.** It still can: a message has one item, and the result of each
+  document is in its `split_into`.
+
+A message can become 10,000 documents. The [ingestion guide](../../guides/ingestion/#one-document-into-many) has the options and
+the other limits. It ships in 9.0.0.

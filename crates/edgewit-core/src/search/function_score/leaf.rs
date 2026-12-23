@@ -11,6 +11,7 @@ use crate::{
     error::IndexError,
     fields,
     mapping::FieldType,
+    moment::Unit,
     search::{
         column::{Columns, Num},
         compile::{Context, shard_error},
@@ -32,9 +33,13 @@ pub fn numeric(ctx: &Context<'_>, field: &str) -> Result<(), IndexError> {
             | FieldType::Integer
             | FieldType::Short
             | FieldType::Byte
+            | FieldType::UnsignedLong
             | FieldType::Double
             | FieldType::Float
+            | FieldType::HalfFloat
+            | FieldType::ScaledFloat(_)
             | FieldType::Date(_)
+            | FieldType::DateNanos(_)
             | FieldType::Boolean,
         )
         | None => Ok(()),
@@ -50,8 +55,9 @@ pub fn numeric(ctx: &Context<'_>, field: &str) -> Result<(), IndexError> {
 pub struct Numbers(Columns);
 
 impl Numbers {
-    pub fn open(reader: &SegmentReader, path: &str) -> tantivy::Result<Self> {
-        Columns::open(reader, path).map(Self)
+    /// Those of `path`, whose dates count in `dates`; they are read in milliseconds.
+    pub fn open(reader: &SegmentReader, path: &str, dates: Option<Unit>) -> tantivy::Result<Self> {
+        Columns::in_millis(reader, path, dates).map(Self)
     }
 
     /// Those of `doc` from the least, a boolean as 0 or 1.

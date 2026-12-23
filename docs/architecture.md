@@ -18,6 +18,7 @@ What we build is in `docs/spec.md`.
 | `edgewit-bench` | The memory and comparison benchmarks (`docs/benchmarks.md`). Never shipped. |
 | `edgewit-testkit-snapshot` | Test-only helper for the compat tests' snapshots. Never shipped. |
 | `edgewit-testkit-mmdb` | Test-only writer of small MaxMind databases (ADR 0154). Never shipped. |
+| `edgewit-testkit-ports` | Test-only: ports for the servers tests start, below those the kernel gives to connections. Never shipped. |
 
 ## `crates/edgewit` foundation modules (M1)
 
@@ -66,7 +67,7 @@ counts one active primary per shard and one unassigned copy per replica (ADR 001
 | `shard` | One shard's documents: writes serialized under one lock, which searches never take (`reading`, `store::View`), `_version`/`_seq_no`, live map for real-time GET, tombstones, refresh = commit; writes with a generated id skip the lookup and the delete (`Write`, ADR 0083) |
 | `store` | The tantivy index: fixed schema (`_id`, `_source`, `_version`, `_seq_no`), commit payload with the next `_seq_no`; new indices store documents with zstd in 16 KiB blocks (ADR 0082) |
 | `wal` | Write-ahead log segments: CRC-framed JSON records, fsync per append, torn-tail truncation, truncate after commit |
-| `vault` | Encryption of `data_dir` (ADR 0160): `of(path)` says what a file is encrypted with; `format` is the file format, `keyring` the keys, `cache` decrypted index parts, `convert` the first encryption of existing files. `atomic_file`, `wal::sealed` and `store::sealed` use it, and `snapshot::store::sealed` for repositories (ADR 0161); anything else that keeps a file goes through `atomic_file::{read, write}` |
+| `vault` | Encryption of `data_dir` (ADR 0160): `of(path)` says what a file is encrypted with; `format` is the file format, `keyring` the keys, `cache` decrypted index parts, `convert` the first encryption of existing files. `atomic_file`, `wal::sealed` and `store::sealed` use it, and `snapshot::store::sealed` for repositories (ADR 0167); anything else that keeps a file goes through `atomic_file::{read, write}` |
 | `document` | A document body and its fields against the mapping, with OpenSearch's errors |
 | `date_format` | Whether a value is a date in a field's built-in `format` |
 | `update` | `_update` body parsing and the change it makes (merge, upsert, noop) |
@@ -197,11 +198,15 @@ gathers the queries with a `_name` while `search::query` parses the body, and `s
 `matched_queries` and `_explanation` to the hits that are answered. `search::limits` checks the windows of a search
 against the settings of its index.
 
+`search::profile` runs a shard's part of a search again to time it (ADR 0183): `profile::clauses` puts a clock
+(`profile::timed`) around every clause that `search::compile` makes, and `aggs::clocks` one on each aggregation.
+
 `search::suggest` finds other spellings (ADR 0164). `suggest::words` reads the words of a field, `suggest::spelling`
 finds those near a word, and `suggest::phrase` puts them together to texts. Each shard's entries travel with its
 aggregation states, and `suggest::reduce` makes one answer of them.
 
-`completion` turns a text of a `completion` field into terms (ADR 0166): `completion::forms` puts its words on a line,
+`completion` turns a text of a `completion` field into terms (ADR 0166): `completion::forms` puts its words on a line behind
+its context (`completion::contexts`),
 and the weight and the text follow. `suggest::completion` reads them back: `scan` walks the term dictionary, `near`
 follows a `fuzzy` prefix, and `best` keeps the texts that come first.
 
@@ -306,7 +311,7 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 | Snapshot policies (ADR 0072) | `sm` | `sm`, `sm_jobs` |
 | Tasks (ADR 0041, 0098) | `progress` | `tasks`, `cluster::background`, `cluster::tasks` |
 | Remote clusters, search across them, replication (ADR 0085 to 0090, 0101) | | `remote`, `cluster::ccs`, `ccr` |
-| Change feed (ADR 0074, 0088, 0164) | `changes`, `shard::feed`, `store::feed`, `search::among` | `changes`, `cluster::feed` |
+| Change feed (ADR 0074, 0088, 0171) | `changes`, `shard::feed`, `store::feed`, `search::among` | `changes`, `cluster::feed` |
 | Segment replication (ADR 0100) | `shard` | `cluster::segments` |
 | Remote-backed storage (ADR 0142) | `remote`, `shard::remote`, `engine::remote`, `settings::remote_store`, `snapshot::system` | `config::remote_store`, `remote_store` |
 | Searchable snapshots (ADR 0143) | `searchable`, `engine::searchable`, `settings::searchable`, `store::schema` | `searchable`, `restore::searchable`; `state::searchable` in `edgewit-cluster` |

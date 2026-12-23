@@ -38,6 +38,8 @@ impl TopHits {
             || self.after.is_some()
             || !matches!(field.kind, SortKind::Long | SortKind::Int)
             || !field.by_best()
+            // The spans are of the numbers as they are stored.
+            || field.dates.as_ref().is_some_and(|dates| dates.stored != dates.wanted)
         {
             return Ok(None);
         }

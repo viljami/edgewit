@@ -55,6 +55,8 @@ impl CreateBody {
                         .with_caused_by(cause.clone())
                         .rooted_in(cause)
                 }
+                // Of a context whose field is not mapped.
+                ErrorKind::ParseException => err,
                 _ => err.wrapped(PREFIX),
             }
         })?;

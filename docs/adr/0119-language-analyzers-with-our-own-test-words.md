@@ -23,6 +23,6 @@ under the MIT licence.
   index with them, as with ADR 0113.
 - **Documented divergence:** OpenSearch splits a word at an Armenian hyphen (`֊`) and makes a token of an accent or
   question mark that stands alone (27 of 101,780 words). The `standard` tokenizer does neither here. It did so before, and
-  changing it would change the tokens of existing fields, so it is a question of its own (issue 336).
+  changing it would change the tokens of existing fields, so it is a question of its own (issue 336; settled by ADR 0177).
 - 22 of OpenSearch's analyzers are still refused: `pattern`, `fingerprint` and 20 languages, most of which use stemmers of
   Lucene's own.

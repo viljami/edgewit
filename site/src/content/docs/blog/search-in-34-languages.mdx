@@ -4,7 +4,7 @@ description: 'Edgewit now has 34 of OpenSearch''s 35 language analyzers, from Ar
 date: 2026-12-23T02:00:00+02:00
 authors: edgewit
 tags: [release]
-excerpt: 'A search for talo now finds taloissamme. Edgewit has 34 of OpenSearch''s 35 language analyzers, and gives the same stem for every word we compared. The 35th, Thai, is still refused, and we say why.'
+excerpt: 'A search for talo now finds taloissamme. Edgewit has 34 of OpenSearch''s 35 language analyzers, and gives the same stem for every word we compared. The 35th, Thai, came later.'
 ---
 
 A Finnish house can be *talo*, *talon*, *talossa* or *taloissamme*. A search that compares whole words finds one of
@@ -55,7 +55,8 @@ In CI, over 6,000 words of each language with a stemmer are compared with OpenSe
 ## What still differs
 
 - **Thai is refused** with a 400. Thai is written without spaces, and OpenSearch finds its words with the dictionary of
-  the Java runtime. Another dictionary would split words elsewhere.
+  the Java runtime. Another dictionary would split words elsewhere. Since 9.0.0 Edgewit has
+  [Thai with another dictionary](../a-language-without-spaces/).
 - **`stopwords` and `stem_exclusion`**, which tune an analyzer, are refused, and so are custom analyzers.
 - An Armenian hyphen does not split a word, and a few more details are on the
   [compatibility page](../../reference/compatibility/).

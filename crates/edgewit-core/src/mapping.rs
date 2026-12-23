@@ -6,53 +6,16 @@ use std::{collections::BTreeMap, sync::Arc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::{analysis::registry::Analyzers, error::IndexError};
+use crate::{analysis::registry::Analyzers, decimal::Factor, error::IndexError};
 
-pub use completion::CompletionField;
+pub use completion::{CompletionField, ContextField, ContextKind};
 pub use malformed::Skips;
 pub use options::Options;
 use render::render_properties;
 pub(super) use root::parse_dynamic;
-pub use root::{Detection, Dynamic};
+pub use root::{Detection, Dynamic, Restricted};
 pub use templates::DynamicTemplate;
 pub use text::{Seeks, TextField};
-
-/// OpenSearch 3.10's field types that Edgewit does not support.
-/// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
-const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
-    "alias",
-    "binary",
-    "constant_keyword",
-    "date_nanos",
-    "date_range",
-    "derived",
-    "double_range",
-    "flat_object",
-    "float_range",
-    "geo_point",
-    "geo_shape",
-    "half_float",
-    "integer_range",
-    "ip",
-    "ip_range",
-    "join",
-    "knn_vector",
-    "long_range",
-    "match_only_text",
-    "percolator",
-    "rank_feature",
-    "rank_features",
-    "scaled_float",
-    "search_as_you_type",
-    "semantic",
-    "sparse_vector",
-    "star_tree",
-    "token_count",
-    "unsigned_long",
-    "wildcard",
-    "xy_point",
-    "xy_shape",
-];
 
 /// OpenSearch's date format when a date field gives none; GET does not show it.
 pub const DEFAULT_DATE_FORMAT: &str = "strict_date_optional_time||epoch_millis";
@@ -91,24 +54,9 @@ pub struct Mappings {
     /// What the index leaves out of a document instead of refusing it, which its settings keep.
     #[serde(skip)]
     pub skips: Skips,
-}
-
-impl Default for Mappings {
-    /// No fields, and OpenSearch's default `dynamic` without having been given it.
-    fn default() -> Self {
-        Self {
-            dynamic: Dynamic::default(),
-            dynamic_set: false,
-            properties: Properties::new(),
-            meta: None,
-            options: Options::new(),
-            detection: Detection::default(),
-            routing_required: false,
-            follows_options: true,
-            analyzers: Analyzers::builtin(),
-            skips: Skips::default(),
-        }
-    }
+    /// What a search of a restricted user leaves out of them. Never stored.
+    #[serde(skip)]
+    pub restricted: Option<Restricted>,
 }
 
 fn given() -> bool {
@@ -208,9 +156,15 @@ pub enum FieldType {
     Byte,
     Double,
     Float,
+    UnsignedLong,
+    HalfFloat,
+    /// Its `scaling_factor`.
+    ScaledFloat(Factor),
     Boolean,
     /// The `format`, or `None` for OpenSearch's default [`DEFAULT_DATE_FORMAT`].
     Date(Option<String>),
+    /// The same, to the nanosecond ([`crate::moment`]).
+    DateNanos(Option<String>),
     /// An IPv4 or IPv6 address ([`crate::ip`]).
     Ip,
     /// A latitude and longitude ([`crate::geo`]).
@@ -219,51 +173,8 @@ pub enum FieldType {
     Object(Properties),
     /// Texts to complete ([`crate::completion`]).
     Completion(CompletionField),
-}
-
-impl FieldType {
-    /// The type OpenSearch spells `name`; a date starts with the default format, an object without fields.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        Some(match name {
-            "keyword" => Self::Keyword,
-            "long" => Self::Long,
-            "integer" => Self::Integer,
-            "short" => Self::Short,
-            "byte" => Self::Byte,
-            "double" => Self::Double,
-            "float" => Self::Float,
-            "boolean" => Self::Boolean,
-            "date" => Self::Date(None),
-            "ip" => Self::Ip,
-            "geo_point" => Self::GeoPoint,
-            "completion" => Self::Completion(CompletionField::default()),
-            "text" => Self::Text(TextField::default()),
-            "object" => Self::Object(Properties::new()),
-            _ => return None,
-        })
-    }
-
-    /// The type name as OpenSearch spells it.
-    #[must_use]
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::Keyword => "keyword",
-            Self::Long => "long",
-            Self::Integer => "integer",
-            Self::Short => "short",
-            Self::Byte => "byte",
-            Self::Double => "double",
-            Self::Float => "float",
-            Self::Boolean => "boolean",
-            Self::Date(_) => "date",
-            Self::Ip => "ip",
-            Self::GeoPoint => "geo_point",
-            Self::Completion(_) => "completion",
-            Self::Text(_) => "text",
-            Self::Object(_) => "object",
-        }
-    }
+    /// Another name for the field at this path ([`alias`]).
+    Alias(String),
 }
 
 impl Mappings {
@@ -285,6 +196,7 @@ impl Mappings {
             follows_options: true,
             analyzers: Analyzers::builtin(),
             skips: Skips::default(),
+            restricted: None,
         })
     }
 
@@ -397,11 +309,14 @@ fn parse_field(
             let kind = kind
                 .as_str()
                 .map_or_else(|| kind.to_string(), str::to_owned);
+            if kind == alias::ALIAS {
+                return alias::parse(name, params);
+            }
             if kind == options::NESTED {
                 options::mark_nested(options, path);
                 FieldType::Object(Properties::new())
             } else {
-                FieldType::named(&kind).ok_or_else(|| unsupported_type(&kind, name))?
+                FieldType::named(&kind).ok_or_else(|| types::unsupported(&kind, name))?
             }
         }
     };
@@ -413,11 +328,15 @@ fn parse_field(
                 true
             }
             (_, FieldType::Object(_)) => options::object_param(options, path, param, value)?,
-            ("format", FieldType::Date(format)) => {
+            ("scaling_factor", FieldType::ScaledFloat(factor)) => {
+                *factor = scaled::factor(name, value)?;
+                true
+            }
+            ("format", FieldType::Date(format) | FieldType::DateNanos(format)) => {
                 *format = date::format(name, value)?;
                 true
             }
-            ("print_format", FieldType::Date(_)) => {
+            ("print_format", FieldType::Date(_) | FieldType::DateNanos(_)) => {
                 options::print_format(options, path, name, value)?
             }
             (_, FieldType::Text(text)) => {
@@ -444,21 +363,16 @@ fn parse_field(
             )));
         }
     }
+    if matches!(field, FieldType::ScaledFloat(_)) && !params.contains_key("scaling_factor") {
+        return Err(IndexError::illegal_argument(
+            "Field [scaling_factor] is required",
+        ));
+    }
     text::checked(field, path, options)
 }
 
-/// The error for a type Edgewit does not map: its own message for an OpenSearch type it does not support (spec §4),
-/// OpenSearch's for a type that does not exist.
-fn unsupported_type(kind: &str, field: &str) -> IndexError {
-    let reason = if UNSUPPORTED_OPENSEARCH_TYPES.contains(&kind) {
-        format!("type [{kind}] on field [{field}] is not supported by Edgewit")
-    } else {
-        format!("No handler for type [{kind}] declared on field [{field}]")
-    };
-    IndexError::mapper_parsing(reason)
-}
-
 mod access;
+pub(crate) mod alias;
 mod completion;
 mod date;
 mod dynamic;
@@ -470,7 +384,9 @@ mod options;
 mod render;
 mod root;
 pub mod routing;
+mod scaled;
 mod templates;
 #[cfg(test)]
 mod tests;
 mod text;
+mod types;

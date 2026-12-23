@@ -22,11 +22,7 @@ impl Dashboards {
     /// Starts Dashboards on a free port without the security plugin, and waits until it reports green: its
     /// saved-objects migrations ran on Edgewit.
     pub async fn start() -> Self {
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
+        let port = edgewit_testkit_ports::free_port();
         let image = std::env::var("DASHBOARDS_IMAGE").unwrap_or_else(|_| IMAGE.to_owned());
         let output = Command::new("docker")
             .args(["run", "-d", "--network", "host"])

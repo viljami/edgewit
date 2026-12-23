@@ -252,7 +252,8 @@ fn expand_into(
 }
 
 /// Fills an index pattern's variables: `${user.name}` and `${user_name}`, `${user.roles}` (the backend roles, comma
-/// separated) and `${attr.internal.<name>}` (an internal user's attribute). A pattern with a variable that has no value
+/// separated) and `${attr.internal.<name>}` (an internal user's attribute, or
+/// `${attr.jwt.<claim>}`). A pattern with a variable that has no value
 /// matches nothing. A value with a wildcard (`*`, `?`) or a slash would widen the pattern, so the whole pattern
 /// then matches nothing.
 #[must_use]
@@ -267,9 +268,8 @@ pub fn substitute(pattern: &str, user: &User) -> String {
         ("${user.roles}".to_owned(), roles.as_str()),
     ];
     variables.extend(
-        user.attributes
-            .iter()
-            .map(|(name, value)| (format!("${{attr.internal.{name}}}"), value.as_str())),
+        user.named_attributes()
+            .map(|(name, value)| (format!("${{{name}}}"), value)),
     );
     let mut out = pattern.to_owned();
     for (variable, value) in variables {

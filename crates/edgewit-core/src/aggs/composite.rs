@@ -16,6 +16,7 @@ use crate::{
     breaker,
     error::IndexError,
     json_tree::{Field, Kind, Node},
+    search::column::Num,
 };
 
 /// OpenSearch's default `size`.
@@ -24,6 +25,20 @@ const DEFAULT_SIZE: usize = 10;
 pub const SOURCE_BUCKETS: usize = 65_535;
 /// The name of each aggregation of the chain below the first.
 const CHAIN: &str = "\u{1}composite";
+
+/// The name of the chain beside the `composite` called `name`.
+#[must_use]
+pub fn chain_of(name: &str) -> String {
+    format!("{name}{CHAIN}")
+}
+
+impl Agg {
+    /// Whether the request does not have it: a part of another one.
+    #[must_use]
+    pub fn is_internal(&self) -> bool {
+        self.name.ends_with(CHAIN)
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Composite {
@@ -179,7 +194,7 @@ pub fn expand(aggs: Vec<Agg>) -> Vec<Agg> {
         let mut subs = std::mem::take(&mut agg.subs);
         for (depth, spec) in composite.sources.iter().enumerate().rev() {
             let name = if depth == 0 {
-                format!("{}{CHAIN}", agg.name)
+                chain_of(&agg.name)
             } else {
                 CHAIN.to_owned()
             };
@@ -456,8 +471,7 @@ fn compare(composite: &Composite, a: &Map<String, Value>, b: &Map<String, Value>
 pub fn value_order(a: Option<&Value>, b: Option<&Value>) -> Ordering {
     match (a, b) {
         (Some(Value::Number(a)), Some(Value::Number(b))) => {
-            let (a, b) = (a.as_f64().unwrap_or(0.0), b.as_f64().unwrap_or(0.0));
-            a.total_cmp(&b)
+            Num::of_json(a).compare(Num::of_json(b))
         }
         (Some(Value::String(a)), Some(Value::String(b))) => a.as_bytes().cmp(b.as_bytes()),
         (Some(Value::Bool(a)), Some(Value::Bool(b))) => a.cmp(b),

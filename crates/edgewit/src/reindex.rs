@@ -26,7 +26,10 @@ use serde_json::{Value, json};
 use crate::{
     delete_by_query::{CANCELED, answer, failure},
     documents::Refresh,
-    ingest::{Ingest, Stage, apply::Batch},
+    ingest::{
+        Ingest, Stage,
+        batch::{Batch, Place, in_order},
+    },
     params, render,
     state::AppState,
     tasks,
@@ -138,17 +141,18 @@ pub(crate) fn write(
     let batch = match ingest {
         // The other nodes run the pipelines, as long as one of them is too old for documents past theirs.
         Some(ingest) if ingest.stage == Stage::Unrouted => {
-            let mut batch = ingest.operations(engine, operations, None);
-            batch.check_ids();
-            batch.create_missing(engine, &ingest.auto_create);
-            batch
+            let batch = ingest.operations(engine, operations, None);
+            batch.checked(engine, &ingest.auto_create)
         }
         _ => Batch {
-            write: operations.into_iter().enumerate().collect(),
+            write: (0..)
+                .map(|position| (position, 0))
+                .zip(operations)
+                .collect(),
             ..Batch::default()
         },
     };
-    let (positions, operations): (Vec<usize>, Vec<Operation>) = batch.write.into_iter().unzip();
+    let (places, operations): (Vec<Place>, Vec<Operation>) = batch.write.into_iter().unzip();
     let written = match peers {
         _ if operations.is_empty() => Vec::new(),
         Some(peers) => {
@@ -168,11 +172,10 @@ pub(crate) fn write(
         .map(|item| crate::bulk::render_item(item, Refresh::No))
         .collect(),
     };
-    let mut items: Vec<(usize, Value)> = positions.into_iter().zip(written).collect();
+    let mut items: Vec<(Place, Value)> = places.into_iter().zip(written).collect();
     let done = batch.done.into_iter();
-    items.extend(done.map(|(position, done)| (position, done.render())));
-    items.sort_by_key(|(position, _)| *position);
-    Ok(applied(items.iter().map(|(_, item)| item)))
+    items.extend(done.map(|(place, done)| (place, done.render())));
+    Ok(applied(in_order(items, &batch.split).iter()))
 }
 
 /// Whether the reindex `body` reads from another cluster.
@@ -205,7 +208,7 @@ pub fn missing_dest(engine: &Engine, body: &[u8]) -> Option<(String, Vec<u8>)> {
 }
 
 /// The `_bulk` body that writes `operations`.
-fn ndjson(operations: &[Operation]) -> String {
+pub(crate) fn ndjson(operations: &[Operation]) -> String {
     let mut lines = String::new();
     for operation in operations {
         let mut meta = json!({"_index": operation.index});

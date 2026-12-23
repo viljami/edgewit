@@ -4,9 +4,11 @@
 
 use std::ops::Bound;
 
+use num_traits::AsPrimitive;
 use serde_json::Value;
 use tantivy::{
     Searcher, Term,
+    fastfield::FastValue,
     query::{
         AllQuery, BooleanQuery, ConstScoreQuery, EmptyQuery, Occur, Query as TantivyQuery,
         TermQuery, TermSetQuery,
@@ -19,12 +21,14 @@ use super::{
     query::Query,
 };
 use crate::{
-    aggs::zone::Zone,
-    date_math,
+    aggs::{render::java_double, zone::Zone},
+    date_math, decimal,
     error::{ErrorKind, IndexError},
     fields::{self, Indexed},
     mapping::FieldType,
+    moment::Unit,
     store::FIELDS,
+    unsigned::{self, Unsigned},
 };
 
 pub(super) type Compiled = Box<dyn TantivyQuery>;
@@ -36,6 +40,18 @@ pub(super) type Compiled = Box<dyn TantivyQuery>;
 /// OpenSearch's shard-level errors: `query_shard_exception` for a value its field cannot hold, `parse_exception`
 /// for a date that does not parse.
 pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError> {
+    match ctx.profile {
+        Some(profile) => profile.compile(query, ctx),
+        None => untimed(query, ctx),
+    }
+}
+
+/// [`compile`] without a clock on `query` itself.
+///
+/// # Errors
+///
+/// Those of [`compile`].
+pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError> {
     Ok(match query {
         Query::MatchAll { boost } => constant(Box::new(AllQuery), *boost),
         Query::Term {
@@ -63,6 +79,7 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::ConstantScore { filter, boost } => {
             constant(compile(filter, &ctx.unscored())?, *boost)
         }
+        Query::AllFields(query) => compile(query, &ctx.all_fields())?,
         Query::DisMax {
             queries,
             tie_breaker,
@@ -123,7 +140,7 @@ fn keyword_term(ctx: &Context<'_>, path: &str, text: &str) -> Term {
 /// The `_fields` term of a whole number at `path`. tantivy indexes every number of a JSON field in its inverted
 /// index, an integral float as the same `i64` term, so a term's postings hold exactly the documents with a value
 /// equal to `n`, as the column test `AnyOf` finds them.
-fn number_term(ctx: &Context<'_>, path: &str, n: i64) -> Term {
+fn number_term<T: FastValue>(ctx: &Context<'_>, path: &str, n: T) -> Term {
     let mut term = Term::from_field_json_path(ctx.schema.fields, path, true);
     term.append_type_and_fast_value(n);
     term
@@ -136,6 +153,7 @@ fn numbers_equal(ctx: &Context<'_>, path: &str, wanted: Vec<Num>, boost: f32) ->
         .iter()
         .map(|n| match n {
             Num::Int(n) => Some(number_term(ctx, path, *n)),
+            Num::Big(n) => Some(number_term(ctx, path, *n)),
             Num::Float(_) => None,
         })
         .collect();
@@ -168,7 +186,33 @@ pub(super) fn text(value: &Value) -> String {
     }
 }
 
-/// A query value as a number of `field` (integer types, `double`, `float`).
+/// A query value as the number that `field` indexes for it; `None` for a fraction in an `unsigned_long`, which holds none.
+fn indexed_number(
+    ctx: &Context<'_>,
+    field: &FieldType,
+    value: &Value,
+) -> Result<Option<Num>, IndexError> {
+    if matches!(field, FieldType::UnsignedLong) {
+        let read = unsigned_number(ctx, value)?;
+        return Ok((!read.fraction).then_some(Num::of(read.whole)));
+    }
+    let number = number(ctx, field, value)?;
+    Ok(Some(match (field, number) {
+        (FieldType::HalfFloat, Num::Float(n)) => decimal::half(n.as_()).map_or(number, Num::Float),
+        _ => number,
+    }))
+}
+
+/// A query value on an `unsigned_long` field.
+fn unsigned_number(ctx: &Context<'_>, value: &Value) -> Result<Unsigned, IndexError> {
+    unsigned::of(value).map_err(|refusal| {
+        let why = unsigned::reason(&text(value), refusal);
+        shard_error(ctx, format!("failed to create query: {why}"))
+    })
+}
+
+/// A query value as a number of `field`, but no `unsigned_long`: a whole one, or one with a fraction. That of a `half_float` still has the digits of
+/// a `float`, which a range compares with.
 fn number(ctx: &Context<'_>, field: &FieldType, value: &Value) -> Result<Num, IndexError> {
     let parsed = match value {
         Value::Number(number) => Some(number.clone()),
@@ -191,6 +235,23 @@ fn number(ctx: &Context<'_>, field: &FieldType, value: &Value) -> Result<Num, In
             Some(Indexed::Double(n)) => Ok(Num::Float(n)),
             _ => Err(bad()),
         },
+        FieldType::ScaledFloat(factor) => parsed
+            .as_f64()
+            .map(|n| Num::Float(factor.round(n)))
+            .ok_or_else(bad),
+        FieldType::HalfFloat => {
+            let single: f32 = parsed.as_f64().ok_or_else(bad)?.as_();
+            if decimal::half(single).is_none() {
+                return Err(shard_error(
+                    ctx,
+                    format!(
+                        "failed to create query: [half_float] supports only finite values, but got [{}]",
+                        java_double(single.into())
+                    ),
+                ));
+            }
+            Ok(Num::Float(single.into()))
+        }
         _ => match parsed.as_i64() {
             Some(n) => Ok(Num::Int(n)),
             None => parsed.as_f64().map(Num::Float).ok_or_else(bad),
@@ -198,7 +259,7 @@ fn number(ctx: &Context<'_>, field: &FieldType, value: &Value) -> Result<Num, In
     }
 }
 
-/// A query value as epoch milliseconds of a date field.
+/// A query value as the column of the date field `field` holds it.
 fn date(
     ctx: &Context<'_>,
     field: &FieldType,
@@ -206,7 +267,27 @@ fn date(
     round_up: bool,
 ) -> Result<i64, IndexError> {
     let format = fields::date_format(field);
-    date_math::resolve(&text(value), format, ctx.now, round_up, &Zone::UTC)
+    dated(ctx, field, format, value, (round_up, &Zone::UTC)).map_err(|error| {
+        // The root cause of a text that is no date is the parser's own error.
+        if error.kind == ErrorKind::ParseException {
+            error
+        } else {
+            shard_error(ctx, format!("failed to create query: {}", error.reason))
+        }
+    })
+}
+
+/// As [`date`], for a value in `format`; a partial date stands for its end when the first of the last is true, and is in
+/// that zone.
+fn dated(
+    ctx: &Context<'_>,
+    field: &FieldType,
+    format: &str,
+    value: &Value,
+    (round_up, zone): (bool, &Zone),
+) -> Result<i64, IndexError> {
+    let moment = date_math::moment(&text(value), format, ctx.now, round_up, zone)?;
+    Unit::of(field).unwrap_or(Unit::Millis).count(moment)
 }
 
 fn boolean_value(ctx: &Context<'_>, value: &Value) -> Result<bool, IndexError> {
@@ -251,7 +332,7 @@ pub(super) fn term(
             };
             column(path, Test::Bool(flag), score * boost)
         }
-        FieldType::Date(_) => {
+        FieldType::Date(_) | FieldType::DateNanos(_) => {
             let lower = date(ctx, field, value, false)?;
             let upper = date(ctx, field, value, true)?;
             column(
@@ -264,7 +345,10 @@ pub(super) fn term(
             )
         }
         FieldType::Object(_) => Box::new(EmptyQuery),
-        _ => numbers_equal(ctx, path, vec![number(ctx, field, value)?], boost),
+        _ => {
+            let wanted = indexed_number(ctx, field, value)?;
+            numbers_equal(ctx, path, wanted.into_iter().collect(), boost)
+        }
     })
 }
 
@@ -369,7 +453,7 @@ fn terms(
             let lines: Vec<String> = values.iter().map(text).collect();
             completion::lines(ctx, path, &lines, boost)
         }
-        FieldType::Boolean | FieldType::Date(_) | FieldType::Ip => {
+        FieldType::Boolean | FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Ip => {
             let clauses = values
                 .iter()
                 .map(|value| Ok((Occur::Should, term(ctx, path, value, 1.0)?)))
@@ -380,7 +464,7 @@ fn terms(
         _ => {
             let wanted = values
                 .iter()
-                .map(|value| number(ctx, field, value))
+                .filter_map(|value| indexed_number(ctx, field, value).transpose())
                 .collect::<Result<Vec<_>, _>>()?;
             numbers_equal(ctx, path, wanted, boost)
         }

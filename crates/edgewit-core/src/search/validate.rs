@@ -2,7 +2,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/search-apis/validate/>
 
 use super::{
-    Filters, Target, compile,
+    Filters, Target, aliased, compile,
     describe::{describe, expanded},
     filtered,
     nested::Nesting,
@@ -39,19 +39,12 @@ pub fn validate(
         if !all_shards && checked.iter().any(|done| done.index == meta.name) {
             continue;
         }
-        let query = &*filtered(query, filters, &meta.name);
+        let query = filtered(query, filters, &meta.name);
+        let query = &*aliased::query(&query, &meta.mappings);
         let searcher = shard.searcher();
         let ctx = compile::Context {
-            mappings: &meta.mappings,
-            searcher: &searcher,
-            schema: shard.schema_fields(),
-            now,
-            index: &meta.name,
-            uuid: &meta.uuid,
-            limits: &meta.settings.limits,
-            peers: &[],
             nesting: Nesting::default().within(&none),
-            shard: shard.number(),
+            ..compile::Context::of((meta, shard), &searcher, now)
         };
         let result =
             compile::compile(query, &ctx).map(|_| describe(&expanded(query, &ctx), &meta.mappings));

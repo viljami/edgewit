@@ -6,7 +6,7 @@ use super::{Compiled, Context, access::is_searchable, constant};
 use crate::search::column::{ColumnQuery, Test};
 use crate::{
     fields,
-    mapping::{FieldType, Properties},
+    mapping::{FieldType, Mappings, Properties},
     store::{FIELDS, NORMS},
 };
 
@@ -16,8 +16,10 @@ pub fn exists(ctx: &Context<'_>, path: &str, boost: f32) -> Compiled {
     let mut leaves = Vec::new();
     match fields::lookup(ctx.mappings, path) {
         None => return Box::new(EmptyQuery),
-        Some(FieldType::Object(properties)) => collect_leaves(properties, path, &mut leaves),
-        Some(field) => leaves.push((path.to_owned(), column_root(field))),
+        Some(FieldType::Object(properties)) => {
+            collect_leaves(ctx.mappings, properties, path, &mut leaves);
+        }
+        Some(field) => leaves.push((ctx.mappings.target(path).to_owned(), column_root(field))),
     }
     let clauses: Vec<(Occur, Compiled)> = leaves
         .into_iter()
@@ -37,12 +39,19 @@ pub fn exists(ctx: &Context<'_>, path: &str, boost: f32) -> Compiled {
     constant(Box::new(BooleanQuery::new(clauses)), boost)
 }
 
-fn collect_leaves(properties: &Properties, path: &str, out: &mut Vec<(String, &'static str)>) {
+fn collect_leaves(
+    mappings: &Mappings,
+    properties: &Properties,
+    path: &str,
+    out: &mut Vec<(String, &'static str)>,
+) {
     for (name, field) in properties {
         let full = format!("{path}.{name}");
-        match field {
-            FieldType::Object(inner) => collect_leaves(inner, &full, out),
-            _ => out.push((full, column_root(field))),
+        if let FieldType::Object(inner) = field {
+            collect_leaves(mappings, inner, &full, out);
+        } else {
+            let field = fields::lookup(mappings, &full).unwrap_or(field);
+            out.push((mappings.target(&full).to_owned(), column_root(field)));
         }
     }
 }

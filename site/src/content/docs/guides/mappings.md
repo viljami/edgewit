@@ -42,10 +42,107 @@ was detected as a number but does not fit (`"Infinity"` in a `float`) refuses th
 To try it on one index only, put the same `mappings` in its create body, or change an existing index with
 `PUT /{index}/_mapping` and `{"numeric_detection": true}`. Fields that are already mapped keep their types.
 
+## Decimals in less space
+
+Two number types round what you index, and keep `_source` as you sent it:
+
+| Type | Keeps | 79.99 becomes |
+|---|---|---|
+| `half_float` | about three digits, at most 65504 | 80 |
+| `scaled_float` with `"scaling_factor": 100` | two decimals | 79.99 |
+| `scaled_float` with `"scaling_factor": 10` | one decimal | 80 |
+
+```json
+PUT /products
+{
+  "mappings": {
+    "properties": {
+      "price": { "type": "scaled_float", "scaling_factor": 100 },
+      "rating": { "type": "half_float" }
+    }
+  }
+}
+```
+
+Queries, sorts and aggregations work on the rounded number. A `term` query rounds its value the same way, so
+`{"term": {"price": 79.989}}` finds 79.99. A range on a `half_float` does not: `{"gte": 0.1}` misses a 0.1, which the
+field keeps as 0.09998. Pick `scaled_float` where exact limits matter.
+
+`scaling_factor` is fixed once the field is mapped. To change it, reindex into a new index.
+
+## Counters past a long
+
+A `long` ends at 9223372036854775807. Byte counters, hashes and ids that go higher fit in `unsigned_long`, which holds whole numbers
+from 0 to 18446744073709551615:
+
+```json
+PUT /interfaces
+{
+  "mappings": {
+    "properties": {
+      "octets": { "type": "unsigned_long" }
+    }
+  }
+}
+```
+
+Queries, sorts and bucket keys compare every digit: `{"term": {"octets": 18446744073709551614}}` does not find 18446744073709551615.
+Metrics such as `sum` and `max` answer with a double, which keeps about 16 digits.
+
+Send the largest numbers as strings (`"18446744073709551615"`) if your client reads JSON numbers as doubles, as JavaScript does.
+
+## Dates to the nanosecond
+
+A `date` keeps milliseconds. Log lines written within the same millisecond keep their order in a `date_nanos` field:
+
+```json
+PUT /traces
+{
+  "mappings": {
+    "properties": {
+      "at": { "type": "date_nanos" }
+    }
+  }
+}
+```
+
+`{"range": {"at": {"gt": "2026-02-03T10:20:30.123456788Z"}}}` finds a line of `…789Z`, and a sort shows `1770114030123456789`.
+The dates go from 1970 to April 2262; one outside is refused.
+
+The default format shows milliseconds. Ask for more digits with
+`"docvalue_fields": [{"field": "at", "format": "strict_date_optional_time_nanos"}]`.
+Aggregations count in milliseconds, as in OpenSearch.
+
+To sort `date` and `date_nanos` indices together, add `"numeric_type": "date_nanos"` to the sort.
+
+## A second name for a field
+
+Dashboards that ask for `source.ip` work on an index that calls it `client_addr` once the mapping has an `alias`:
+
+```json
+PUT /access-logs/_mapping
+{
+  "properties": {
+    "source": {
+      "properties": {
+        "ip": { "type": "alias", "path": "client_addr" }
+      }
+    }
+  }
+}
+```
+
+It finds the documents that are there already. Queries, sorts, aggregations, `highlight` and `fields` take either name, and the
+answer uses the one you asked with. Documents keep the field's own name: `_source` shows `client_addr`, and a document with a
+`source.ip` is refused.
+
+After a rename, point the alias at the new field with the same request and another `path`.
+
 ## Date formats
 
-A date field's `format` takes OpenSearch's built-in names `strict_date_optional_time`, `date_optional_time`,
-`strict_date_time`, `epoch_millis` and `epoch_second`, and Java patterns, joined with `||`:
+A date field's `format` takes OpenSearch's
+[built-in names](https://docs.opensearch.org/latest/field-types/supported-field-types/date/#built-in-formats) and Java patterns,
+joined with `||`:
 
 ```json
 PUT /readings
@@ -58,8 +155,21 @@ PUT /readings
 }
 ```
 
+Some of the 83 names, and what they write for the same instant:
+
+| Name | Writes |
+|---|---|
+| `strict_date_optional_time` (the default, with `epoch_millis`) | `2026-02-03T10:20:30.500Z` |
+| `basic_date` | `20260203` |
+| `date_hour_minute` | `2026-02-03T10:20` |
+| `ordinal_date` | `2026-034` |
+| `week_date` | `2026-W06-2` |
+| `epoch_second` | `1770114030.5` |
+
+A `strict_` name wants every digit (`2026-02-03`); the same name without it also reads `2026-2-3`.
+
 Patterns read and write dates exactly as OpenSearch does. `MM` is exactly two digits and `M` any number of digits,
-`MMM` is `Jan`, `[ HH:mm]` is an optional part, and `Z` is an offset such as `+0200` (`XXX` reads `+02:00` or `Z`).
+`MMM` is `Jan`, `YYYY-'W'ww` is a week such as `2026-W06`, `[ HH:mm]` is an optional part, and `Z` is an offset such as `+0200` (`XXX` reads `+02:00` or `Z`).
 A pattern Java would refuse gets OpenSearch's error, such as `Invalid format: [yyyy-bb]: Unknown pattern letter: b`.
 
 To detect your own date formats in new string fields, replace the defaults with `dynamic_date_formats`:
@@ -119,11 +229,12 @@ Use them to accept only the fields you planned for, with the types you chose, wi
 
 ## Searching in your language
 
-A language analyzer reduces words to their stem, so a search for `talo` finds `taloissamme`. Edgewit has 34 of
-OpenSearch's 35. The 35th, `thai`, is refused with a 400:
+A language analyzer reduces words to their stem, so a search for `talo` finds `taloissamme`. Edgewit has all 35 of
+OpenSearch's:
 
 | Since | Analyzers |
 |---|---|
+| 9.0.0 | `thai` |
 | 7.1.0 | `brazilian`, `cjk`, `galician`, `greek` |
 | 4.1.0 | `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`, `persian`, `sorani` |
 | 4.0.0 | `french`, `german`, `italian`, `portuguese`, `spanish`, `swedish` |
@@ -147,6 +258,10 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/articles/_search -H 'co
 The hit's highlight is `Kissoja <em>taloissamme</em>`. `_analyze` with `"analyzer": "finnish"` shows the stems of any
 text. Words such as `ja` and `the` are left out. `term`, `prefix` and `wildcard` queries look at the stems, not at the
 words you wrote, as in OpenSearch.
+
+Thai has no spaces between words, so `thai` finds them in a dictionary: a search for `แมว` (cat) finds `แมวนอนบนเก้าอี้`
+(the cat sleeps on the chair). OpenSearch has another dictionary, and splits some compounds that Edgewit keeps, and the
+other way round. If you search both, compare with `_analyze`.
 
 A field's analyzer is fixed when the field is mapped. To use one of these on existing data, create a new index and copy
 the documents with `_reindex`. In a cluster, upgrade every node first: a node of an older release does not know these

@@ -8,6 +8,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [9.0.0](https://github.com/viljami/edgewit/compare/v8.3.0...v9.0.0) - 2026-12-23
+
+### Added
+
+- profile tells what each part of a search took
+- highlight shows where the marked words stand
+- contexts of the completion suggester, and geo points as a geohash or GeoJSON
+- split_document makes many documents of one while ingesting
+- [**breaking**] sign in with JSON Web Tokens, configured in OpenSearch's config.yml
+- field aliases
+- all 83 built-in date formats and date_nanos
+- half_float, scaled_float and unsigned_long
+- the thai analyzer and tokenizer
+
+### Fixed
+
+- the dls query of a role reads aliases of the fields that it hides or masks
+- the dls query of a role reads the fields that its fls hides
+- a synonym rule with thousands of equal words no longer blocks writes
+- the lock file has the version of the crate for test ports
+- an unknown key in an add action names the action
+- one search with many buckets could take a small node down
+- *(cluster)* undo the first change of a cluster when Raft refuses it
+- a disk budget keeps the only index of an alias, which clients write to
+- unsigned sort keys come last, so older nodes read the others
+- nodes that share a repository directory write the same file at once
+
 ## [8.3.0](https://github.com/viljami/edgewit/compare/v8.2.0...v8.3.0) - 2026-12-23
 
 ### Added

@@ -151,3 +151,19 @@ fn a_changed_key_reads_the_old_snapshots_and_writes_new_ones() {
     blobs::read(&alone, old.blobs()).unwrap_err();
     assert_eq!(blobs::write(&alone, &records).unwrap().blobs(), new.blobs());
 }
+
+/// Every node and every start checks it, and an object store charges for each write.
+#[test]
+fn the_marker_is_written_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join(MARKER);
+    store(&dir, Some(vault(7))).write("a", b"1").unwrap();
+    // The same content in other words, to tell it from one written again.
+    let mut same = fs::read(&marker).unwrap();
+    same.push(b'\n');
+    fs::write(&marker, &same).unwrap();
+
+    store(&dir, Some(vault(7))).write("b", b"2").unwrap();
+
+    assert_eq!(fs::read(&marker).unwrap(), same);
+}

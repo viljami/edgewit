@@ -15,11 +15,12 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   after a crash.
 - **Search:** structured, geo and full-text queries, `query_string`, regular expressions, misspelled words, `nested`
   with `inner_hits`, and `function_score`, which ranks by a rating, a date or a distance. BM25 scores as in OpenSearch,
-  34 language analyzers, from Arabic to Turkish, Chinese, Japanese and Korean included, custom analyzers with
-  synonyms (which [change with a request](https://viljami.github.io/edgewit/guides/custom-analyzers/#change-synonyms-with-a-request)) and n-grams, and normalizers for `keyword` fields. `ignore_malformed` and `ignore_conflicts` keep a document when a value does not fit the mapping. Scroll, point in time, `collapse`, `post_filter`, `rescore`, "did you mean" suggestions, [completion as people type](https://viljami.github.io/edgewit/guides/search-as-you-type/) and highlighting. SQL and PPL on a single node.
+  all 35 language analyzers of OpenSearch, from Arabic to Turkish, Chinese, Japanese, Korean and Thai included, custom analyzers with
+  synonyms (which [change with a request](https://viljami.github.io/edgewit/guides/custom-analyzers/#change-synonyms-with-a-request)) and n-grams, and normalizers for `keyword` fields. `ignore_malformed` and `ignore_conflicts` keep a document when a value does not fit the mapping. Scroll, point in time, `collapse`, `post_filter`, `rescore`, "did you mean" suggestions, [completion as people type](https://viljami.github.io/edgewit/guides/search-as-you-type/) and highlighting, with the [places of the words](https://viljami.github.io/edgewit/guides/highlighting/#places-of-the-words) if you ask. `profile` tells [which part of a search is slow](https://viljami.github.io/edgewit/guides/slow-searches/). SQL and PPL on a single node.
 - **Aggregations:** `terms`, histograms, ranges, `filter`, `composite`, `multi_terms`, `nested`, percentiles and their ranks, `weighted_avg`, `geo_bounds`, `cardinality`,
   `top_hits` and pipelines such as `bucket_sort` and `max_bucket`. `terms` counts are exact on any number of shards.
-- **Ingest:** streamed `_bulk`, dynamic mappings and templates, pipelines with 31 processors such as `grok`.
+- **Ingest:** streamed `_bulk`, dynamic mappings and templates, pipelines with 34 processors such as `grok`, and one that
+  splits a document into many.
 - **Index management:** aliases, also of data streams (8.1.0), templates, data streams (6.1.0), rollover, Index State Management with a disk budget, rollups and data retention.
 - **Clusters:** an elected manager (Raft), replicas with failover, disk watermarks, zones, rolling upgrades, and search
   and replication across clusters.
@@ -27,8 +28,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   the shards of a lost node come back from there (7.13.0).
 - **Backups:** incremental snapshots to a directory, S3, Azure or Google Cloud, on a schedule. Old ones can be searched
   where they are, without restoring them (7.13.0).
-- **Security, on by default:** HTTPS, users, roles, document- and field-level security, field masking, API keys, audit
-  logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.
+- **Security, on by default:** HTTPS, users, roles, sign-in with JSON Web Tokens, document- and field-level security,
+  field masking, API keys, audit logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing
   (7.14.0). A second key encrypts snapshots, which come back on any device that has it (8.2.0).
 - **Limits that protect the node:** searches and writes that would take too much memory get OpenSearch's 429, from

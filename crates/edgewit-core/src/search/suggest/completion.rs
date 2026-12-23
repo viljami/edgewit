@@ -3,20 +3,27 @@
 //! <https://docs.opensearch.org/3.10/search-plugins/searching-data/autocomplete/#completion-suggester>
 
 mod best;
+mod contexts;
 mod near;
 mod parse;
 mod scan;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use tantivy::{DocAddress, Searcher};
+use tantivy::{DocAddress, Searcher, TantivyDocument, schema::Value as _};
 
 pub use parse::parse;
 
-use self::{best::Best, near::Near, scan::Finds};
+use self::{
+    best::Best,
+    contexts::Wanted,
+    near::Near,
+    scan::{Finds, Seeks},
+};
 use super::{Suggester, Suggestion, options::Shape, units};
 use crate::{
-    completion::forms,
+    catalog::IndexMeta,
+    completion::{BETWEEN, contexts::named, forms},
     error::IndexError,
     fields,
     mapping::{CompletionField, FieldType},
@@ -37,8 +44,8 @@ pub struct Completion {
     /// The syntax of the regular expression.
     flags: Option<u32>,
     skip_duplicates: bool,
-    /// Whether it has `contexts`, which only a field with contexts takes.
-    contexts: bool,
+    /// Its `contexts` as JSON, which only a field with contexts takes.
+    contexts: Option<String>,
 }
 
 /// How many edits a text may be from the prefix.
@@ -102,10 +109,35 @@ pub fn on_shard(
         let Suggester::Completion(completion) = &suggestion.suggester else {
             return Ok(Vec::new());
         };
-        let found = completion
+        let path = &suggestion.shape.field;
+        let field = match fields::lookup(&meta.mappings, path) {
+            Some(FieldType::Completion(field)) => field,
+            _ => &CompletionField::default(),
+        };
+        refuse_restricted(meta, field)?;
+        let (found, seeks) = completion
             .find(&ctx, &suggestion.shape, suggestion.text.as_deref())
             .map_err(|err| err.on_shard(&meta.name))?;
-        show(found, (targets, target), request)
+        let mut contexts = Vec::new();
+        if seeks.contexts.is_some() {
+            for found in &found {
+                let entries = Entries::of(&ctx, path, found)?;
+                contexts.push(entries.contexts(&seeks, field, completion.skip_duplicates));
+            }
+        }
+        let mut shown = show(&found, (targets, target), request)?;
+        for (shown, contexts) in shown.iter_mut().zip(contexts) {
+            shown["contexts"] = contexts.into();
+        }
+        let completed = found
+            .into_iter()
+            .zip(shown)
+            .map(|(found, shown)| Completed {
+                text: found.text,
+                score: found.score,
+                shown: shown.to_string(),
+            });
+        Ok(completed.collect())
     });
     options.collect()
 }
@@ -116,7 +148,7 @@ impl Completion {
         ctx: &Context<'_>,
         shape: &Shape,
         text: Option<&str>,
-    ) -> Result<Vec<Found>, IndexError> {
+    ) -> Result<(Vec<Found>, Seeks), IndexError> {
         let refused = |reason: String| Err(IndexError::illegal_argument(reason));
         // Its analyzer must be one of the index, but the field's own reads the text.
         super::words::Reading::of(ctx, &shape.field, shape.analyzer.as_deref())?;
@@ -124,23 +156,38 @@ impl Completion {
         let Some(FieldType::Completion(field)) = fields::lookup(ctx.mappings, path) else {
             return refused(format!("Field [{path}] is not a completion suggest field"));
         };
-        if self.contexts {
+        if self.contexts.is_some() && field.contexts.is_empty() {
             return refused(format!("suggester [{path}] doesn't expect any context"));
         }
         let keep = shape.size().min(shape.per_shard()?);
-        let finds = self.finds(field, text)?;
-        let scan = scan::Scan::of(ctx, path, &finds);
+        let seeks = self.seeks(field, text)?;
+        let scan = scan::Scan::of(ctx, ctx.mappings.target(path), &seeks);
         let mut best = Best::new(keep, self.skip_duplicates);
         loop {
             scan.run(&mut best).map_err(io)?;
             match best.done() {
-                Ok(found) => return Ok(found),
+                Ok(found) => return Ok((found, seeks)),
                 Err(wider) => best = wider,
             }
         }
     }
 
+    fn seeks(&self, field: &CompletionField, text: Option<&str>) -> Result<Seeks, IndexError> {
+        let contexts = if field.contexts.is_empty() {
+            None
+        } else {
+            let wanted = self.contexts.as_deref();
+            Some(Wanted::parse(wanted, &field.contexts)?)
+        };
+        Ok(Seeks {
+            finds: self.finds(field, text)?,
+            contexts,
+        })
+    }
+
     fn finds(&self, field: &CompletionField, text: Option<&str>) -> Result<Finds, IndexError> {
+        // Lucene does not see the first separator after a context.
+        let is_separated = field.preserve_separators && !field.contexts.is_empty();
         let prefix = self.prefix.as_deref();
         if let (None, Some(regex)) = (prefix, &self.regex) {
             if self.fuzzy.is_some() {
@@ -152,25 +199,96 @@ impl Completion {
             }
             let flags = self.flags.unwrap_or(crate::search::lucene_regex::ALL);
             let regex = Regex::new(regex, flags, false).map_err(IndexError::illegal_argument)?;
-            return Ok(Finds::Regex(regex));
+            return Ok(Finds::Regex(regex, is_separated));
         }
         let text = prefix
             .or(text)
             .ok_or_else(|| IndexError::illegal_argument("The required text option is missing"))?;
-        let starts = forms(&field.search_analyzer(), field.reads(), text);
+        let mut starts = forms(&field.search_analyzer(), field.reads(), text);
         Ok(match &self.fuzzy {
-            Some(fuzzy) if !starts.is_empty() => Finds::Near(Near::new(&starts, fuzzy)),
-            _ => Finds::Starts(starts),
+            Some(fuzzy) if !starts.is_empty() => {
+                Finds::Near(Near::new(&starts, is_separated, fuzzy))
+            }
+            _ => {
+                let after = starts.iter().filter(|_| is_separated);
+                let after = after.filter_map(|start| start.strip_prefix(BETWEEN));
+                let after: Vec<String> = after.map(str::to_owned).collect();
+                starts.extend(after);
+                Finds::Starts(starts)
+            }
         })
+    }
+}
+
+/// Refuses the contexts that come from a field which the user may not see: they would show what it has.
+fn refuse_restricted(meta: &IndexMeta, field: &CompletionField) -> Result<(), IndexError> {
+    let is_kept = |path: &&String| {
+        let is_hidden = meta
+            .shown_fields
+            .as_ref()
+            .is_some_and(|rule| !rule.shows(path));
+        is_hidden
+            || meta
+                .masked_fields
+                .as_ref()
+                .is_some_and(|mask| mask.0.masks(path))
+    };
+    let mut paths = field
+        .contexts
+        .iter()
+        .filter_map(|context| context.path.as_ref());
+    match paths.find(is_kept) {
+        Some(path) => Err(IndexError::security(format!(
+            "a suggestion with contexts from [{path}] is not supported by Edgewit yet for a user whose roles hide or mask that field (fls, masked_fields) on [{}]",
+            meta.name
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// The terms of a field in one document.
+struct Entries(Vec<String>);
+
+impl Entries {
+    fn of(ctx: &Context<'_>, path: &str, found: &Found) -> Result<Self, IndexError> {
+        let doc: TantivyDocument = ctx.searcher.doc(found.address).map_err(io)?;
+        let source = doc.get_first(ctx.schema.source);
+        let source = source
+            .and_then(|value| value.as_bytes())
+            .unwrap_or_default();
+        let source = String::from_utf8_lossy(source);
+        Ok(Self(fields::completions(ctx.mappings, &source, path)))
+    }
+
+    /// The contexts in which a search finds the document. With `each_text_once` the best one of each text counts, as in
+    /// OpenSearch.
+    fn contexts(
+        &self,
+        seeks: &Seeks,
+        field: &CompletionField,
+        each_text_once: bool,
+    ) -> Map<String, Value> {
+        let entries = self.0.iter().filter_map(|term| seeks.read(term));
+        let mut scored: Vec<_> = entries
+            .filter_map(|entry| Some((seeks.score(&entry)?, entry)))
+            .collect();
+        if each_text_once {
+            scored.sort_by(|(a, one), (b, other)| {
+                b.total_cmp(a).then_with(|| one.context.cmp(&other.context))
+            });
+            let mut seen = std::collections::HashSet::new();
+            scored.retain(|(_, entry)| seen.insert(entry.text));
+        }
+        named(&field.contexts, scored.iter().map(|(_, entry)| entry))
     }
 }
 
 /// `found` with their documents, as hits of `request` show them.
 fn show(
-    found: Vec<Found>,
+    found: &[Found],
     (targets, target): (&[Target], usize),
     request: &SearchRequest,
-) -> Result<Vec<Completed>, IndexError> {
+) -> Result<Vec<Value>, IndexError> {
     let hits: Vec<Hit> = found
         .iter()
         .map(|found| Hit {
@@ -192,15 +310,7 @@ fn show(
         .map(|hit| render_hit(targets, &request, &[], hit, false, &mut markers))
         .collect::<Result<Vec<Value>, _>>()?;
     annotate::add(targets, &request, &hits, 0, &mut shown)?;
-    let completed = found
-        .into_iter()
-        .zip(shown)
-        .map(|(found, shown)| Completed {
-            text: found.text,
-            score: found.score,
-            shown: shown.to_string(),
-        });
-    Ok(completed.collect())
+    Ok(shown)
 }
 
 impl Completion {

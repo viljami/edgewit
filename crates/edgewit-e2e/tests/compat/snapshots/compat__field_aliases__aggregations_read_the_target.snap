@@ -1,0 +1,340 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_aliases.rs
+expression: shown
+---
+[
+  [
+    {
+      "aggs": {
+        "h": {
+          "top_hits": {
+            "_source": false,
+            "docvalue_fields": [
+              "ak"
+            ],
+            "sort": [
+              "an"
+            ]
+          }
+        },
+        "m": {
+          "max": {
+            "field": "an"
+          }
+        }
+      },
+      "terms": {
+        "field": "ak"
+      }
+    },
+    {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "h": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_score": null,
+                  "fields": {
+                    "ak": [
+                      "x"
+                    ]
+                  },
+                  "sort": [
+                    1
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "key": "x",
+          "m": {
+            "value": 1.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "h": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "2",
+                  "_score": null,
+                  "fields": {
+                    "ak": [
+                      "y"
+                    ]
+                  },
+                  "sort": [
+                    2
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "key": "y",
+          "m": {
+            "value": 2.0
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  ],
+  [
+    {
+      "terms": {
+        "field": "at"
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [t] in order to load field data by uninverting the inverted index. Note that this can use significant memory."
+    ]
+  ],
+  [
+    {
+      "sum": {
+        "field": "an"
+      }
+    },
+    {
+      "value": 3.0
+    }
+  ],
+  [
+    {
+      "weighted_avg": {
+        "value": {
+          "field": "an"
+        },
+        "weight": {
+          "field": "an"
+        }
+      }
+    },
+    {
+      "value": 1.6666666666666667
+    }
+  ],
+  [
+    {
+      "cardinality": {
+        "field": "in.ak"
+      }
+    },
+    {
+      "value": 2
+    }
+  ],
+  [
+    {
+      "date_histogram": {
+        "calendar_interval": "year",
+        "field": "ad"
+      }
+    },
+    {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1609459200000,
+          "key_as_string": "2021-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "range": {
+        "field": "an",
+        "ranges": [
+          {
+            "from": 2
+          }
+        ]
+      }
+    },
+    {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "from": 2.0,
+          "key": "2.0-*"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "composite": {
+        "sources": [
+          {
+            "k": {
+              "terms": {
+                "field": "ak"
+              }
+            }
+          },
+          {
+            "n": {
+              "histogram": {
+                "field": "an",
+                "interval": 1
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "after_key": {
+        "k": "y",
+        "n": 2.0
+      },
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": {
+            "k": "x",
+            "n": 1.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "k": "y",
+            "n": 2.0
+          }
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "multi_terms": {
+        "terms": [
+          {
+            "field": "ak"
+          },
+          {
+            "field": "an"
+          }
+        ]
+      }
+    },
+    {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": [
+            "x",
+            1
+          ],
+          "key_as_string": "x|1"
+        },
+        {
+          "doc_count": 1,
+          "key": [
+            "y",
+            2
+          ],
+          "key_as_string": "y|2"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  ],
+  [
+    {
+      "missing": {
+        "field": "ak"
+      }
+    },
+    {
+      "doc_count": 1
+    }
+  ],
+  [
+    {
+      "filter": {
+        "term": {
+          "ak": "x"
+        }
+      }
+    },
+    {
+      "doc_count": 1
+    }
+  ],
+  [
+    {
+      "filters": {
+        "filters": {
+          "f": {
+            "match": {
+              "at": "fox"
+            }
+          }
+        }
+      }
+    },
+    {
+      "buckets": {
+        "f": {
+          "doc_count": 1
+        }
+      }
+    }
+  ],
+  [
+    {
+      "aggs": {
+        "k": {
+          "terms": {
+            "field": "o.ak"
+          }
+        }
+      },
+      "nested": {
+        "path": "o"
+      }
+    },
+    {
+      "doc_count": 3,
+      "k": {
+        "buckets": [
+          {
+            "doc_count": 2,
+            "key": "a"
+          },
+          {
+            "doc_count": 1,
+            "key": "b"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      }
+    }
+  ]
+]

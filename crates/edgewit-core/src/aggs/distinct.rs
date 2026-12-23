@@ -195,6 +195,7 @@ fn tau(x: f64) -> f64 {
 fn hash(key: &Key) -> u64 {
     match key {
         Key::Long(n) => mix64(n.cast_unsigned()),
+        Key::Big(n) => mix64(*n),
         Key::Double(x) => mix64(x.to_bits()),
         Key::Text(text) => murmur3(text.as_bytes()),
     }

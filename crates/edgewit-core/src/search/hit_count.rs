@@ -6,7 +6,7 @@
 use tantivy::{Searcher, collector::Count};
 
 use super::{
-    Filters, Target, bm25, clauses, compile::Context, filtered, nested::Nesting, now, query::Query,
+    Filters, Target, aliased, bm25, clauses, compile::Context, filtered, now, query::Query,
 };
 use crate::{
     error::IndexError,
@@ -71,20 +71,10 @@ pub fn count_filtered(
     let now = now();
     let mut total = 0;
     for (meta, shard) in targets {
-        let query = &*filtered(query, filters, &meta.name);
+        let query = filtered(query, filters, &meta.name);
+        let query = &*aliased::query(&query, &meta.mappings);
         let searcher = shard.searcher();
-        let ctx = Context {
-            mappings: &meta.mappings,
-            searcher: &searcher,
-            schema: shard.schema_fields(),
-            now,
-            index: &meta.name,
-            uuid: &meta.uuid,
-            limits: &meta.settings.limits,
-            peers: &[],
-            nesting: Nesting::default(),
-            shard: shard.number(),
-        };
+        let ctx = Context::of((meta, shard), &searcher, now);
         let compiled = clauses::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;
         let found = searcher
             .search(&*compiled, &Count)

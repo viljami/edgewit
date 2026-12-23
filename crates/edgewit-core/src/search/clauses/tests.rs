@@ -11,7 +11,7 @@ use crate::{
     engine::Engine,
     json_tree,
     mapping::Mappings,
-    search::{compile::Context, nested::Nesting, query, stacked},
+    search::{compile::Context, query, stacked},
     shard::Change,
 };
 
@@ -43,18 +43,7 @@ fn count(index: &Index, body: &Value) -> usize {
 fn leaves(engine: &Engine, name: &str, body: &Value) -> usize {
     let (meta, shard) = engine.index_for(name, "0").unwrap();
     let searcher = shard.searcher();
-    let ctx = Context {
-        mappings: &meta.mappings,
-        searcher: &searcher,
-        schema: shard.schema_fields(),
-        now: 0,
-        index: name,
-        uuid: "u",
-        limits: &meta.settings.limits,
-        peers: &[],
-        nesting: Nesting::default(),
-        shard: shard.number(),
-    };
+    let ctx = Context::of((&meta, &shard), &searcher, 0);
     let query = query::parse(&json_tree::parse(&body.to_string()).unwrap()).unwrap();
     let counter = Counter {
         ctx: &ctx,

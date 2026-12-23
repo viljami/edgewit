@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_aliases.rs
+description: "{\"k\":{\"type\":\"keyword\"},\"o\":{\"properties\":{\"a\":{\"path\":\"k\",\"type\":\"alias\"}},\"type\":\"nested\"}}"
+expression: "json!([answer[\"error\"][\"type\"], answer[\"error\"][\"reason\"]])"
+---
+[
+  "illegal_argument_exception",
+  "Invalid [path] value [k] for field alias [o.a]: an alias must have the same nested scope as its target. The alias's nested scope is [o], but the target is not nested."
+]

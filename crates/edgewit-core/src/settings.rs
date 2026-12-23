@@ -183,7 +183,7 @@ impl IndexSettings {
         }
         let field = self.timestamp_field();
         match crate::fields::lookup(mappings, field) {
-            Some(FieldType::Date(_)) => Ok(()),
+            Some(FieldType::Date(_) | FieldType::DateNanos(_)) => Ok(()),
             _ => Err(IndexError::illegal_argument(format!(
                 "[{RETENTION}] needs the timestamp field [{field}] (set by [{TIMESTAMP_FIELD}]) mapped as a \
                  date field"

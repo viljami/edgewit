@@ -24,7 +24,7 @@ pub(super) fn fixed() -> (Schema, [Field; 7]) {
     );
     let source = schema.add_bytes_field("_source", STORED);
     let version = schema.add_u64_field("_version", STORED);
-    // A column too, so a read of what was written since a position opens no document (ADR 0164).
+    // A column too, so a read of what was written since a position opens no document (ADR 0171).
     let seq_no = schema.add_u64_field(SEQ_NO, FAST | STORED);
     let options = JsonObjectOptions::default()
         .set_indexing_options(

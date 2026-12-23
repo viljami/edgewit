@@ -7,8 +7,8 @@
 use serde_json::{Map, Value, json};
 
 use super::{
-    Dynamic, FieldType, MappingUpdate, Mappings, Properties, UNSUPPORTED_OPENSEARCH_TYPES,
-    options::NESTED,
+    Dynamic, FieldType, MappingUpdate, Mappings, Properties, options::NESTED,
+    types::UNSUPPORTED_OPENSEARCH_TYPES,
 };
 use crate::{date_format, error::IndexError, fields, java_number};
 

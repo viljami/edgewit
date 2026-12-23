@@ -244,7 +244,9 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/_ism/policies/b
 | `"max_total_size": "50gb"` | The oldest indices of the policy, once all of them take more than 50 GB. Replicas count |
 | `"min_free_disk": "10%"` or `"20gb"` | The oldest indices of the policy on a disk with less free, as many as it takes |
 
-- The index that takes the writes stays, and so does the newest index of the policy.
+- The index that takes the writes stays, and so does the newest index of the policy. An alias of one index takes writes:
+  give an alias that you only read from `"is_write_index": false`, or its index stays too. (Before 9.0.0, such an index
+  went unless its alias had `"is_write_index": true`.)
 - One index goes at a time, so roll over at about a tenth of the budget: 5 GB for 50 GB.
 - The policy looks every `ism.job_interval_secs` (5 minutes by default). Leave room for what arrives in between.
 - `min_free_disk` counts every file on the disk. If another program fills it, the policy deletes all its indices but the
@@ -274,7 +276,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_doc?pipeline=log
 Try a pipeline on sample documents first with `POST /_ingest/pipeline/logs/_simulate` (add `?verbose=true` to see
 each processor's output). `index.final_pipeline` runs after the others and may not move a document to another index.
 
-Edgewit runs 31 processors:
+Edgewit runs 34 processors:
 
 | For | Processors |
 |---|---|
@@ -282,7 +284,7 @@ Edgewit runs 31 processors:
 | Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `join`, `sort`, `gsub`, `date`, `html_strip` |
 | Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip` |
 | Ids and routing | `fingerprint`, `community_id`, `date_index_name` |
-| Flow | `pipeline`, `foreach`, `drop`, `fail` |
+| Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail` |
 
 Each takes `ignore_failure` and `on_failure`, most take `ignore_missing`, and values may be Mustache templates. These are
 refused when the pipeline is stored:
@@ -295,6 +297,44 @@ With security on, a pipeline moves a document only to an index its user may writ
 A pipeline may set `_index`, `_id` and `_routing`, which `date_index_name` does for daily indices. In a cluster the node you
 write to runs the pipelines and then sends the document to its shard, so spread your writes over the nodes. This needs
 7.13.0 on every node: with an older one in the cluster, a pipeline that sets `_index` or `_id` is a 400.
+
+### One document into many
+
+A gateway sends one message with 100 readings, and you want to search readings. `split_document` (9.0.0) makes a document of
+each. It is Edgewit's own: in OpenSearch a pipeline gives one document for each it gets.
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_ingest/pipeline/readings -H 'content-type: application/json' -d '{
+  "processors": [ { "split_document": { "field": "readings", "add_to_root": true } } ]
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT 'localhost:9200/sensors/_doc/m1?pipeline=readings' -H 'content-type: application/json' \
+  -d '{"gateway": "gw-01", "readings": [{"sensor": "t-001", "celsius": 21.4}, {"sensor": "t-002", "celsius": 19.8}]}'
+```
+
+`sensors` now holds two documents, each with the message's other fields:
+
+| `_id` | Document |
+|---|---|
+| `m1-0` | `{"gateway": "gw-01", "sensor": "t-001", "celsius": 21.4}` |
+| `m1-1` | `{"gateway": "gw-01", "sensor": "t-002", "celsius": 19.8}` |
+
+| Option | What it does |
+|---|---|
+| `field` | The list to split by. Anything but a list is an error |
+| `add_to_root` | Puts the fields of each element among the document's. They win over fields of the same name |
+| `target_field` | Without `add_to_root`: the field that gets the element. Default: `field` |
+| `ignore_missing` | Leaves a document without the list whole |
+
+- **Send an `_id`,** and a retry writes the same documents again. Without one, a retry adds new ones. A message sent again with
+  a shorter list leaves the last documents of the longer one.
+- **Later processors run on each document,** and so does the final pipeline. `{{_ingest._split}}` is the number of the element.
+- **A document that fails in the pipeline keeps the whole message out,** unless an `on_failure` handles it. An empty list writes
+  nothing.
+- **The answer has one item for a message,** in `_bulk` too: the first document that failed, or else the first. `split_into` lists
+  what became of each.
+- **Limits:** 10,000 documents and 64 MiB of repeated fields for a message (a 400), 256 MiB for a request (a 429: send fewer
+  messages at a time). `if_seq_no` is a 400, and `foreach` cannot contain the processor.
+- **In a cluster,** every node must run 9.0.0 or later first.
 
 ### Parsing log lines
 

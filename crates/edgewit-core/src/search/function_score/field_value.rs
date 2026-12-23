@@ -11,6 +11,7 @@ use crate::{
     error::{ErrorKind, IndexError},
     fields,
     json_tree::{Kind, Node},
+    moment::Unit,
     search::{
         bm25::f32_of,
         compile::{Context, text},
@@ -138,12 +139,14 @@ pub struct OnShard {
     pub function: FieldValue,
     /// Whether the index has the field, or lets it be seen.
     is_mapped: bool,
+    /// What the field counts, when it is a date.
+    dates: Option<Unit>,
 }
 
 impl OnShard {
     pub fn open(&self, reader: &SegmentReader) -> tantivy::Result<Numbers> {
         if self.is_mapped {
-            Numbers::open(reader, &self.function.field)
+            Numbers::open(reader, &self.function.field, self.dates)
         } else {
             Ok(Numbers::default())
         }
@@ -158,7 +161,8 @@ impl FieldValue {
     /// OpenSearch's `exception` for a field the index does not have, without a `missing`, and `query_shard_exception` for
     /// one without numbers.
     pub fn on(&self, ctx: &Context<'_>) -> Result<OnShard, IndexError> {
-        let is_mapped = fields::lookup(ctx.mappings, &self.field).is_some();
+        let field = fields::lookup(ctx.mappings, &self.field);
+        let is_mapped = field.is_some();
         if is_mapped {
             numeric(ctx, &self.field)?;
         } else if self.missing.is_none() {
@@ -173,6 +177,7 @@ impl FieldValue {
         Ok(OnShard {
             function: self.clone(),
             is_mapped,
+            dates: field.and_then(Unit::of),
         })
     }
 

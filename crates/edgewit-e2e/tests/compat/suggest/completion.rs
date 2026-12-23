@@ -2,6 +2,7 @@
 //! first. <https://docs.opensearch.org/3.10/search-plugins/searching-data/autocomplete/#completion-suggester>
 
 mod analysis;
+mod contexts;
 mod field;
 mod fuzzy;
 mod options;

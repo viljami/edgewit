@@ -1,0 +1,320 @@
+{"suggest": {"x": {"prefix": "N", "completion": {"field": "g", "size": 3, "contexts": {"c": [{"context": "b", "prefix": true}, {"context": "ab", "boost": 3}, {"context": ""}], "g": [{"context": {"lat": 89.9, "lon": 10.4}, "precision": 1, "neighbours": [3, 2]}, {"context": {"lat": -0.1, "lon": -179.99}, "neighbours": [1, 5], "boost": 3}], "p": [{"context": "b"}]}}}}}
+["Naïve: 58 27.0", "noble nob: 38 27.0", "nobel ny no: 26 21.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "s", "size": 300, "fuzzy": {"fuzziness": 0, "prefix_length": 0}, "contexts": {"g": [{"context": {"lat": 0.1, "lon": -0.1}}, {"context": {"lat": 0.0, "lon": 10.4}, "precision": 2, "boost": 4}], "p": [{"context": "ba", "prefix": true, "boost": 2}]}}}}}
+["Naïve: 58 45.0", "noble: 46 35.0", "né: 8 27.0", "nobel ny no: 26 21.0", "Naïve é: 35 12.0", "novel: 53 12.0"]
+{"suggest": {"x": {"prefix": "b", "completion": {"field": "h", "size": 3, "fuzzy": {"fuzziness": 1, "prefix_length": 0}, "contexts": {"g": [{"context": {"lat": 45.0, "lon": -120.5}, "precision": 5, "neighbours": [4, 2]}, {"context": {"lat": 0.0, "lon": -0.1}, "precision": 5}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "", "completion": {"field": "j", "size": 300, "fuzzy": {"fuzziness": 2}, "contexts": {"c": [{"context": "ba", "boost": 4}, {"context": "ba", "boost": 3}, {"context": "b"}], "p": [{"context": "abc"}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "4", "completion": {"field": "j", "size": 3, "fuzzy": {}, "contexts": {"g": [{"context": {"lat": -0.1, "lon": 10.4}, "boost": 1}, {"context": {"lat": 0.1, "lon": 179.95}, "neighbours": [4, 5]}], "p": [{"context": "ba", "prefix": true, "boost": 1}, {"context": "ab", "prefix": true, "boost": 2}, {"context": "b", "prefix": true, "boost": 3}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "ab", "completion": {"field": "j", "size": 300, "fuzzy": {"fuzziness": 0}, "contexts": {"c": {"context": "abc", "prefix": true, "boost": 4}}}}}}
+["abab york: 18 54.0"]
+{"suggest": {"x": {"prefix": "b ", "completion": {"field": "j", "size": 300, "contexts": {"c": [{"context": "ba"}], "g": [{"context": {"lat": -0.1, "lon": -0.1}, "neighbours": [3]}, {"context": {"lat": 0.0, "lon": 179.95}, "neighbours": [4, 5]}, {"context": {"lat": 89.9, "lon": -0.1}, "precision": 6, "neighbours": [5, 1], "boost": 3}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "abab ", "completion": {"field": "k", "size": 300, "fuzzy": {"fuzziness": 0, "prefix_length": 1}, "contexts": {"g": [{"context": {"lat": 0.1, "lon": 10.6}}, {"context": {"lat": 0.1, "lon": 10.6}, "precision": 3}, {"context": {"lat": 0.0, "lon": 10.4}, "neighbours": [3], "boost": 4}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "th", "completion": {"field": "g", "size": 300, "fuzzy": {}, "contexts": {"c": [{"context": "a", "boost": 2}, {"context": "a", "prefix": true, "boost": 4}], "q": [{"context": {"lat": 0.0, "lon": -179.99}, "neighbours": [3], "boost": 1}, {"context": {"lat": 0.0, "lon": -0.1}, "precision": 1}, {"context": {"lat": 89.9, "lon": -0.1}, "neighbours": [1]}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "s", "size": 300, "contexts": {"g": [{"context": {"lat": 45.0, "lon": -0.1}, "boost": 4}, {"context": {"lat": 57.6, "lon": -120.5}, "boost": 3}], "q": [{"context": {"lat": -0.1, "lon": -120.5}, "neighbours": [1], "boost": 3}, {"context": {"lat": -89.95, "lon": -0.1}, "neighbours": [3], "boost": 1}, {"context": {"lat": 45.0, "lon": -179.99}, "neighbours": [5], "boost": 4}]}}}}}
+["ab: 40 3.0"]
+{"suggest": {"x": {"prefix": "nr", "completion": {"field": "j", "size": 300, "contexts": {"c": [{"context": "b", "boost": 3}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "priz", "completion": {"field": "s", "size": 300, "fuzzy": {"fuzziness": 0}, "contexts": {"c": {"context": "a", "prefix": true, "boost": 4}}}}}}
+["prize straße: 29 80.0"]
+{"suggest": {"x": {"prefix": " pric", "completion": {"field": "g", "size": 3, "contexts": {"c": [{"context": "", "prefix": true, "boost": 4}, {"context": "ab", "prefix": true}, {"context": "ba", "prefix": true}], "p": [{"context": "", "prefix": true, "boost": 3}, {"context": "abc", "boost": 3}]}}}}}
+["price noble: 9 40.0", "prices: 37 32.0", "prices Naïve price: 27 32.0"]
+{"suggest": {"x": {"prefix": "b", "completion": {"field": "g", "size": 3, "fuzzy": {"fuzziness": 1, "unicode_aware": true}, "contexts": {"p": [{"context": "ba", "prefix": true}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "Naï", "completion": {"field": "k", "size": 300, "fuzzy": {"fuzziness": 0, "prefix_length": 1, "unicode_aware": true}, "contexts": {"g": [{"context": {"lat": -89.95, "lon": -0.1}, "neighbours": [1, 3]}, {"context": {"lat": 89.9, "lon": 10.6}, "boost": 3}]}}}}}
+["Naïve: 58 27.0"]
+{"suggest": {"x": {"prefix": "of", "completion": {"field": "g", "size": 3, "contexts": {"p": [{"context": ""}, {"context": "ab", "boost": 1}, {"context": "a", "prefix": true}], "q": [{"context": {"lat": -89.95, "lon": -179.99}, "neighbours": [1]}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "the ", "completion": {"field": "k", "size": 3, "fuzzy": {}, "contexts": {"c": {"context": "b", "prefix": true}}}}}}
+["the of : 19 40.0", "the aba: 15 24.0"]
+{"suggest": {"x": {"prefix": "42 n", "completion": {"field": "h", "size": 3, "contexts": {"g": [{"context": {"lat": -89.95, "lon": 0.0}, "precision": 1, "boost": 2}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "f", "completion": {"field": "g", "size": 300, "fuzzy": {"prefix_length": 0, "unicode_aware": true}, "contexts": {"p": [{"context": "ab"}, {"context": "a", "boost": 1}], "q": [{"context": {"lat": 0.0, "lon": 10.6}}]}}}}}
+[]
+{"suggest": {"x": {"regex": "é.?", "completion": {"field": "h", "size": 3, "contexts": {"g": [{"context": {"lat": 89.9, "lon": 0.0}, "neighbours": [5], "boost": 4}, {"context": {"lat": 89.9, "lon": 179.95}, "precision": 4, "neighbours": [5], "boost": 3}], "p": [{"context": ""}], "q": [{"context": {"lat": -0.1, "lon": 0.0}, "precision": 6, "boost": 2}, {"context": {"lat": 0.0, "lon": -0.1}, "precision": 4, "neighbours": [1, 2], "boost": 2}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "rp", "completion": {"field": "j", "size": 3, "skip_duplicates": true, "fuzzy": {"fuzziness": 2, "prefix_length": 0}, "contexts": {"p": [{"context": "ba"}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "y", "completion": {"field": "k", "size": 3, "contexts": {"c": [{"context": "abc", "boost": 1}, {"context": "ab"}], "p": [{"context": "", "prefix": true}, {"context": "abc", "boost": 1}, {"context": "ba", "prefix": true, "boost": 3}]}}}}}
+["york no: 16 7.0", "york pr: 6 7.0", "york pr: 42 3.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "g", "size": 300, "contexts": {"c": [{"context": "a", "prefix": true, "boost": 1}, {"context": "b", "prefix": true, "boost": 1}], "g": [{"context": {"lat": 57.6, "lon": 10.4}}, {"context": {"lat": -0.1, "lon": -120.5}, "neighbours": [2], "boost": 2}, {"context": {"lat": 57.6, "lon": -120.5}, "precision": 1}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "e", "completion": {"field": "k", "size": 300, "contexts": {"c": [{"context": "b"}]}}}}}
+[]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "h", "size": 3, "contexts": {"c": [{"context": "b", "boost": 4}, {"context": "ab", "boost": 1}, {"context": "b", "boost": 4}], "p": [{"context": "b"}, {"context": "ab"}], "q": [{"context": {"lat": 0.0, "lon": 10.4}, "boost": 4}, {"context": {"lat": 0.1, "lon": 10.6}, "neighbours": [4]}, {"context": {"lat": 89.9, "lon": 0.0}, "precision": 2, "boost": 2}]}}}}}
+["nobel ny no: 26 28.0", "no the: 13 16.0", "noble: 46 14.0"]
+{"suggest": {"x": {"prefix": "pr", "completion": {"field": "k", "size": 300, "fuzzy": {"fuzziness": 0, "prefix_length": 1}, "contexts": {"c": [{"context": "b", "boost": 3}, {"context": "ab", "prefix": true}], "p": [{"context": "abc", "prefix": true, "boost": 3}, {"context": "b", "boost": 1}]}}}}}
+["prices : 27 40.0", "prize s: 29 30.0", "price: 24 25.0", "price n: 43 20.0", "price s: 30 3.0", "prices : 0 3.0", "prices : 20 3.0"]
+{"suggest": {"x": {"prefix": "nbeu", "completion": {"field": "k", "size": 300, "fuzzy": {"fuzziness": 2, "prefix_length": 0, "unicode_aware": true}, "contexts": {"p": [{"context": "b", "prefix": true}, {"context": "b"}, {"context": ""}], "q": [{"context": {"lat": 57.7, "lon": 0.0}}, {"context": {"lat": -0.1, "lon": -0.1}, "neighbours": [1, 5], "boost": 4}]}}}}}
+["nobel n: 26 35.0", "new pri: 47 16.0", "nobel a: 7 16.0", "new nob: 55 12.0"]
+{"suggest": {"x": {"prefix": "noble", "completion": {"field": "j", "size": 300, "fuzzy": {"fuzziness": 2, "prefix_length": 2}, "contexts": {"c": [{"context": "a", "boost": 3}], "p": [{"context": "a"}], "q": [{"context": {"lat": 89.9, "lon": 10.4}, "neighbours": [2], "boost": 3}, {"context": {"lat": 0.0, "lon": -120.5}}]}}}}}
+["noble: 46 42.0", "nob: 45 24.0", "nobel york: 23 24.0", "novel straße: 51 10.0"]
+{"suggest": {"x": {"prefix": "b", "completion": {"field": "s", "size": 300, "contexts": {"c": [{"context": "a", "prefix": true}]}}}}}
+["b straße: 25 6.0"]
+{"suggest": {"x": {"prefix": "né", "completion": {"field": "k", "size": 300, "contexts": {"g": [{"context": {"lat": 57.6, "lon": 10.4}}, {"context": {"lat": 89.9, "lon": 179.95}, "precision": 4, "boost": 2}, {"context": {"lat": 57.6, "lon": -179.99}}], "p": [{"context": "abc", "prefix": true, "boost": 4}, {"context": "ab", "boost": 4}, {"context": "b", "prefix": true}], "q": [{"context": {"lat": -89.95, "lon": 10.6}}, {"context": {"lat": 57.6, "lon": -120.5}, "boost": 2}]}}}}}
+["né Naïv: 39 40.0", "né nob : 36 28.0", "né: 8 9.0"]
+{"suggest": {"x": {"prefix": "wi-fi", "completion": {"field": "g", "size": 3, "fuzzy": {"fuzziness": 2, "prefix_length": 2}, "contexts": {"c": {"context": "ab", "prefix": true, "boost": 3}}}}}}
+["wi-fi price new: 17 48.0"]
+{"suggest": {"x": {"prefix": "o", "completion": {"field": "k", "size": 3, "fuzzy": {"fuzziness": 2, "prefix_length": 1}, "contexts": {"c": [{"context": "", "prefix": true, "boost": 4}, {"context": "ba", "prefix": true}, {"context": "ab", "prefix": true, "boost": 3}], "g": [{"context": {"lat": -89.95, "lon": 10.4}, "boost": 4}], "q": [{"context": {"lat": 0.1, "lon": -0.1}, "precision": 5, "neighbours": [5, 3]}, {"context": {"lat": 45.0, "lon": 179.95}}]}}}}}
+["of: 44 25.0", "of ny p: 5 24.0", "of a: 22 15.0"]
+{"suggest": {"x": {"prefix": "no ", "completion": {"field": "g", "size": 3, "contexts": {"g": [{"context": {"lat": 57.7, "lon": 10.6}, "neighbours": [1, 5]}, {"context": {"lat": 57.6, "lon": -0.1}}], "p": [{"context": "ba", "prefix": true, "boost": 4}, {"context": "a"}, {"context": "ab"}], "q": [{"context": {"lat": -0.1, "lon": 0.0}, "precision": 5, "neighbours": [2, 5]}]}}}}}
+["nobel ny no: 26 28.0", "novel: 53 16.0", "noble nob: 38 9.0"]
+{"suggest": {"x": {"prefix": "yo", "completion": {"field": "k", "size": 3, "fuzzy": {"fuzziness": 2}, "contexts": {"g": [{"context": {"lat": 0.0, "lon": -179.99}, "boost": 2}, {"context": {"lat": -89.95, "lon": 10.6}}], "p": [{"context": "abc"}, {"context": "ba"}]}}}}}
+["york pr: 42 9.0"]
+{"suggest": {"x": {"prefix": "p", "completion": {"field": "k", "size": 3, "skip_duplicates": true, "contexts": {"c": {"context": "b", "prefix": true}}}}}}
+["price n: 9 10.0", "prices : 27 8.0", "price: 24 5.0"]
+{"suggest": {"x": {"prefix": "b", "completion": {"field": "k", "size": 3, "fuzzy": {"fuzziness": 2}, "contexts": {"c": {"context": "abc", "prefix": true, "boost": 4}}}}}}
+["b straß: 25 30.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "h", "size": 3, "fuzzy": {"prefix_length": 1, "unicode_aware": true}, "contexts": {"c": [{"context": "", "boost": 3}, {"context": "", "prefix": true, "boost": 1}], "g": [{"context": {"lat": 89.9, "lon": -120.5}, "precision": 3, "neighbours": [2, 4]}, {"context": {"lat": -0.1, "lon": -120.5}, "neighbours": [2]}], "q": [{"context": {"lat": 0.0, "lon": 0.0}, "neighbours": [4, 3], "boost": 4}, {"context": {"lat": 57.7, "lon": 10.6}, "precision": 4}, {"context": {"lat": -0.1, "lon": 10.6}, "precision": 1, "neighbours": [3]}]}}}}}
+["noble nob: 38 45.0", "nobel ny no: 26 35.0", "a nebula noble: 34 25.0"]
+{"suggest": {"x": {"prefix": "pric", "completion": {"field": "g", "size": 300, "contexts": {"g": [{"context": {"lat": 0.0, "lon": 10.4}, "boost": 1}, {"context": {"lat": 0.1, "lon": 0.0}, "neighbours": [1, 4], "boost": 4}, {"context": {"lat": 57.7, "lon": 10.6}, "precision": 3}], "q": [{"context": {"lat": -0.1, "lon": 10.6}, "precision": 5, "boost": 4}, {"context": {"lat": -0.1, "lon": 10.4}, "neighbours": [1], "boost": 4}]}}}}}
+["price noble: 9 40.0", "prices: 37 32.0", "price: 24 20.0", "price nebula abab: 43 16.0", "price straße: 30 4.0", "prices Naïve nobel: 20 4.0"]
+{"suggest": {"x": {"prefix": "pr", "completion": {"field": "k", "size": 3, "contexts": {"c": [{"context": "a"}, {"context": "", "boost": 1}, {"context": "", "prefix": true}]}}}}}
+["price n: 9 10.0", "prize s: 29 10.0", "prices: 37 8.0"]
+{"suggest": {"x": {"prefix": "nobl", "completion": {"field": "g", "size": 3, "fuzzy": {"unicode_aware": true}, "contexts": {"c": [{"context": "b", "boost": 1}, {"context": "abc", "prefix": true, "boost": 4}], "p": [{"context": "ba", "prefix": true, "boost": 1}]}}}}}
+["nobel ny no: 26 28.0"]
+{"suggest": {"x": {"prefix": "b", "completion": {"field": "h", "size": 300, "contexts": {"c": [{"context": "abc", "prefix": true, "boost": 2}], "p": [{"context": "b", "prefix": true}, {"context": "abc", "prefix": true}]}}}}}
+["b straße: 25 12.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "s", "size": 300, "contexts": {"c": [{"context": "b"}], "g": [{"context": {"lat": 45.0, "lon": 10.4}, "precision": 2}, {"context": {"lat": 89.9, "lon": 179.95}, "precision": 2}, {"context": {"lat": 0.1, "lon": 0.0}, "precision": 1, "neighbours": [4], "boost": 4}]}}}}}
+["noble: 46 28.0", "nobel ny no: 26 7.0", "no the: 13 4.0", "novel straße: 51 2.0"]
+{"suggest": {"x": {"regex": "a.?", "completion": {"field": "g", "size": 300, "contexts": {"c": [{"context": "ba", "boost": 1}], "p": [{"context": "ab", "boost": 3}]}}}}}
+["ab: 40 3.0"]
+{"suggest": {"x": {"prefix": "nob", "completion": {"field": "h", "size": 300, "contexts": {"g": [{"context": {"lat": -0.1, "lon": 10.4}}], "q": [{"context": {"lat": 0.1, "lon": -179.99}, "precision": 5}]}}}}}
+["noble nob: 38 9.0", "noble: 46 7.0", "nob Naïve nobel: 54 5.0"]
+{"suggest": {"x": {"prefix": "th ", "completion": {"field": "k", "size": 300, "fuzzy": {"prefix_length": 1}, "contexts": {"c": [{"context": "b", "prefix": true, "boost": 1}, {"context": "abc", "prefix": true, "boost": 2}, {"context": "a"}], "g": [{"context": {"lat": -0.1, "lon": 0.0}, "neighbours": [4, 5], "boost": 4}, {"context": {"lat": 45.0, "lon": -179.99}, "boost": 1}], "p": [{"context": "ab", "boost": 3}, {"context": "abc", "prefix": true, "boost": 1}], "q": [{"context": {"lat": 89.9, "lon": -179.99}}, {"context": {"lat": 57.7, "lon": -0.1}, "neighbours": [1], "boost": 1}]}}}}}
+["the of : 19 40.0", "the aba: 15 30.0", "the 𝒳y: 49 30.0", "the: 4 15.0", "the: 52 9.0", "the: 21 8.0"]
+{"suggest": {"x": {"prefix": "p", "completion": {"field": "k", "size": 3, "skip_duplicates": true, "contexts": {"c": {"context": "ba", "prefix": true}}}}}}
+["price n: 9 10.0", "price: 24 5.0", "prices : 2 3.0"]
+{"suggest": {"x": {"prefix": "wi", "completion": {"field": "h", "size": 3, "contexts": {"g": [{"context": {"lat": 0.0, "lon": 10.6}, "precision": 3, "boost": 1}, {"context": {"lat": 0.1, "lon": 10.4}, "precision": 2, "neighbours": [2, 1], "boost": 3}], "p": [{"context": "abc", "boost": 4}, {"context": "abc", "prefix": true}, {"context": "b", "prefix": true}]}}}}}
+["wi-fi price new: 17 24.0", "wi-fi york: 48 9.0"]
+{"suggest": {"x": {"prefix": "of", "completion": {"field": "j", "size": 300, "fuzzy": {"fuzziness": 0, "prefix_length": 1}, "contexts": {"c": [{"context": "ba", "prefix": true}], "g": [{"context": {"lat": 45.0, "lon": 0.0}, "precision": 1}, {"context": {"lat": -0.1, "lon": 0.0}, "precision": 5, "neighbours": [2]}, {"context": {"lat": 89.9, "lon": -0.1}, "boost": 3}], "q": [{"context": {"lat": 57.6, "lon": 179.95}}, {"context": {"lat": 45.0, "lon": 179.95}}]}}}}}
+["of: 44 25.0", "of ny price: 5 18.0", "of a: 22 9.0"]
+{"suggest": {"x": {"prefix": "wi-", "completion": {"field": "j", "size": 3, "fuzzy": {"fuzziness": 2, "prefix_length": 1}, "contexts": {"g": [{"context": {"lat": 45.0, "lon": 179.95}}], "p": [{"context": "abc", "boost": 4}, {"context": "b", "prefix": true}, {"context": "abc", "prefix": true, "boost": 1}]}}}}}
+["wi-fi york: 48 27.0", "wi-fi price new: 17 24.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "s", "size": 300, "fuzzy": {"fuzziness": 0, "prefix_length": 2, "unicode_aware": true}, "contexts": {"g": [{"context": {"lat": -0.1, "lon": -179.99}, "precision": 6, "neighbours": [4], "boost": 1}], "q": [{"context": {"lat": -89.95, "lon": 10.4}}]}}}}}
+["nob: 45 12.0", "Naïve new straße: 14 10.0"]
+{"suggest": {"x": {"prefix": "ab", "completion": {"field": "h", "size": 3, "contexts": {"g": [{"context": {"lat": 45.0, "lon": -0.1}, "neighbours": [5], "boost": 1}, {"context": {"lat": 57.7, "lon": 10.6}, "precision": 6, "neighbours": [1, 4], "boost": 3}, {"context": {"lat": -0.1, "lon": -120.5}, "neighbours": [2]}], "p": [{"context": "ab", "prefix": true}]}}}}}
+["abab york: 18 9.0", "the abab straße: 15 6.0", "ab: 40 3.0"]
+{"suggest": {"x": {"prefix": "Na", "completion": {"field": "g", "size": 3, "contexts": {"g": [{"context": {"lat": 45.0, "lon": -179.99}}, {"context": {"lat": 45.0, "lon": -179.99}, "precision": 1, "neighbours": [1], "boost": 3}], "q": [{"context": {"lat": 0.0, "lon": 10.4}, "precision": 2}]}}}}}
+["Naïve prices: 50 3.0"]
+{"suggest": {"x": {"prefix": "Naï", "completion": {"field": "s", "size": 300, "fuzzy": {}, "contexts": {"c": {"context": "a", "prefix": true, "boost": 3}}}}}}
+["Naïve: 58 54.0", "Naïve é: 35 36.0", "Naïve prices: 50 6.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "k", "size": 300, "contexts": {"c": [{"context": "a", "boost": 1}, {"context": "abc", "prefix": true, "boost": 2}], "p": [{"context": "ab"}, {"context": "ba"}, {"context": "abc", "prefix": true, "boost": 3}]}}}}}
+["abab yo: 18 27.0", "ab nobe: 31 6.0", "a novel: 10 3.0", "a ny no: 11 2.0", "ab: 40 1.0"]
+{"suggest": {"x": {"prefix": "𝒳", "completion": {"field": "s", "size": 300, "skip_duplicates": true, "contexts": {"g": [{"context": {"lat": 0.1, "lon": -0.1}, "neighbours": [1], "boost": 4}]}}}}}
+["𝒳y novel: 33 16.0"]
+{"suggest": {"x": {"prefix": "pr", "completion": {"field": "s", "size": 300, "skip_duplicates": true, "contexts": {"g": [{"context": {"lat": 89.9, "lon": -179.99}, "precision": 5, "neighbours": [3]}, {"context": {"lat": 0.0, "lon": 10.6}, "precision": 4, "neighbours": [1], "boost": 3}, {"context": {"lat": 0.0, "lon": 10.6}, "precision": 2, "boost": 4}]}}}}}
+["price noble: 9 30.0", "prices: 37 24.0", "prize prices noble: 56 21.0", "price nebula abab: 43 12.0", "prices Naïve nobel: 20 3.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "j", "size": 3, "contexts": {"c": [{"context": "ab", "prefix": true, "boost": 4}, {"context": "", "boost": 4}], "g": [{"context": {"lat": 57.7, "lon": 0.0}, "neighbours": [3, 5]}], "p": [{"context": "", "prefix": true}, {"context": "abc", "prefix": true}, {"context": "b"}]}}}}}
+["nobel a: 7 32.0", "nobel ny no: 26 28.0", "noble: 46 28.0"]
+{"suggest": {"x": {"prefix": "y", "completion": {"field": "h", "size": 3, "fuzzy": {"fuzziness": 2, "prefix_length": 1}, "contexts": {"c": [{"context": "abc", "prefix": true}, {"context": "b", "boost": 2}, {"context": "ab"}], "p": [{"context": "abc", "prefix": true}]}}}}}
+["york novel nebula: 16 21.0", "the of york: 19 20.0", "york price: 6 14.0"]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "g", "size": 300, "fuzzy": {"fuzziness": 2, "prefix_length": 2}, "contexts": {"p": [{"context": "abc", "prefix": true, "boost": 1}, {"context": "b", "boost": 4}, {"context": "abc", "prefix": true}]}}}}}
+["prices Naïve price: 27 24.0", "price: 24 15.0", "price nebula abab: 43 12.0", "price straße: 30 6.0"]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "k", "size": 3, "contexts": {"c": [{"context": "ba"}, {"context": "ba", "prefix": true}], "g": [{"context": {"lat": 57.7, "lon": 10.4}, "boost": 1}, {"context": {"lat": -89.95, "lon": -0.1}, "precision": 5, "neighbours": [2, 4], "boost": 1}, {"context": {"lat": -0.1, "lon": 179.95}, "precision": 6}], "p": [{"context": "abc", "prefix": true, "boost": 2}, {"context": ""}, {"context": "ba"}], "q": [{"context": {"lat": 0.1, "lon": -0.1}, "precision": 3, "neighbours": [2]}, {"context": {"lat": 57.7, "lon": -120.5}, "precision": 1, "boost": 2}]}}}}}
+["prices : 27 16.0", "price: 24 10.0", "price n: 9 10.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "k", "size": 3, "contexts": {"c": [{"context": "", "boost": 2}, {"context": "ab", "prefix": true}], "q": [{"context": {"lat": -89.95, "lon": 179.95}, "precision": 5, "boost": 1}, {"context": {"lat": 45.0, "lon": -0.1}, "precision": 4, "boost": 3}, {"context": {"lat": 0.1, "lon": -179.99}}]}}}}}
+["abab yo: 18 18.0", "a nebul: 34 10.0", "ab nobe: 31 4.0"]
+{"suggest": {"x": {"prefix": "abab", "completion": {"field": "s", "size": 3, "contexts": {"c": [{"context": "abc"}, {"context": "ab", "boost": 1}]}}}}}
+["abab york: 18 9.0"]
+{"suggest": {"x": {"regex": "n.?o", "completion": {"field": "h", "size": 3, "contexts": {"p": [{"context": "ab"}]}}}}}
+["noble nob: 38 9.0", "nob: 45 6.0", "novel: 53 4.0"]
+{"suggest": {"x": {"regex": ".*b", "completion": {"field": "s", "size": 300, "contexts": {"g": [{"context": {"lat": -0.1, "lon": 10.6}, "precision": 2, "boost": 1}, {"context": {"lat": 57.7, "lon": 179.95}, "neighbours": [3], "boost": 1}, {"context": {"lat": 45.0, "lon": -120.5}, "neighbours": [3], "boost": 2}]}}}}}
+["noble: 46 14.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "k", "size": 300, "fuzzy": {"fuzziness": 1, "unicode_aware": true}, "contexts": {"g": [{"context": {"lat": -0.1, "lon": 179.95}, "neighbours": [2, 4]}, {"context": {"lat": 0.0, "lon": 0.0}, "precision": 3}, {"context": {"lat": -89.95, "lon": -179.99}}], "p": [{"context": ""}, {"context": "b"}, {"context": "ba", "prefix": true, "boost": 3}]}}}}}
+["abab yo: 18 18.0", "a novel: 10 2.0", "ab: 40 2.0"]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "g", "size": 3, "fuzzy": {"fuzziness": 1}, "contexts": {"c": {"context": "abc", "boost": 4}}}}}}
+["prize straße: 29 60.0", "prices Naïve price: 27 48.0", "price straße: 30 6.0"]
+{"suggest": {"x": {"prefix": "o", "completion": {"field": "j", "size": 3, "contexts": {"g": [{"context": {"lat": 0.1, "lon": 10.4}}, {"context": {"lat": 57.6, "lon": 10.6}, "precision": 1}], "p": [{"context": ""}], "q": [{"context": {"lat": -89.95, "lon": -179.99}, "precision": 2, "neighbours": [3, 5]}, {"context": {"lat": 57.6, "lon": 10.6}, "precision": 2, "neighbours": [2]}, {"context": {"lat": 57.7, "lon": 10.6}, "boost": 1}]}}}}}
+["of ny price: 5 6.0", "of: 44 5.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "k", "size": 300, "contexts": {"c": [{"context": ""}]}}}}}
+["abab yo: 18 9.0", "a nebul: 34 5.0", "ab nobe: 31 2.0", "a novel: 10 1.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "s", "size": 3, "contexts": {"p": [{"context": "", "boost": 2}]}}}}}
+["new price né: 47 16.0", "nob Naïve nobel: 54 10.0"]
+{"suggest": {"x": {"prefix": "neb", "completion": {"field": "j", "size": 3, "fuzzy": {"unicode_aware": true}, "contexts": {"g": [{"context": {"lat": 89.9, "lon": -0.1}, "precision": 1, "boost": 1}], "p": [{"context": "a", "prefix": true}], "q": [{"context": {"lat": 0.0, "lon": -0.1}, "precision": 3, "neighbours": [3, 1]}]}}}}}
+["new price noble: 59 30.0", "new price né: 47 24.0", "new nob: 55 18.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "j", "size": 300, "fuzzy": {"fuzziness": 0, "prefix_length": 2, "unicode_aware": true}, "contexts": {"g": [{"context": {"lat": 45.0, "lon": -179.99}, "precision": 6, "neighbours": [4]}, {"context": {"lat": 57.7, "lon": -0.1}, "boost": 3}, {"context": {"lat": 89.9, "lon": 179.95}, "precision": 1, "boost": 4}], "p": [{"context": "ba", "prefix": true}, {"context": "ab"}, {"context": "abc", "prefix": true}]}}}}}
+["abab york: 18 18.0", "ab nobel né: 31 4.0", "a novel price: 10 2.0", "ab: 40 2.0"]
+{"suggest": {"x": {"prefix": "pr", "completion": {"field": "s", "size": 300, "contexts": {"c": [{"context": "a", "prefix": true, "boost": 4}, {"context": "ba"}], "p": [{"context": "", "boost": 1}, {"context": "a"}]}}}}}
+["prize straße: 29 40.0", "prices: 37 32.0", "prices Naïve price: 27 32.0", "price noble: 9 10.0", "prize prices noble: 56 7.0", "price: 24 5.0", "price straße: 30 4.0", "prices Naïve nobel: 20 4.0", "prices Naïve york: 0 4.0", "prices the: 2 3.0"]
+{"suggest": {"x": {"prefix": "th", "completion": {"field": "s", "size": 300, "fuzzy": {"fuzziness": 2}, "contexts": {"p": [{"context": "a"}, {"context": "ab"}, {"context": "", "boost": 1}]}}}}}
+["the abab straße: 15 18.0"]
+{"suggest": {"x": {"prefix": "y", "completion": {"field": "s", "size": 3, "contexts": {"c": [{"context": "", "boost": 3}, {"context": "abc", "prefix": true}], "g": [{"context": {"lat": -89.95, "lon": 179.95}, "neighbours": [1, 4]}]}}}}}
+["york price: 6 21.0", "york prize: 42 9.0", "york novel nebula: 16 7.0"]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "k", "size": 3, "fuzzy": {}, "contexts": {"c": {"context": "b", "prefix": true}}}}}}
+["price n: 9 30.0", "prices : 27 24.0", "price: 24 15.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "s", "size": 3, "contexts": {"p": [{"context": "ab", "prefix": true}], "q": [{"context": {"lat": 0.0, "lon": -0.1}, "precision": 1, "neighbours": [4]}]}}}}}
+["né Naïve: 39 10.0", "noble nob: 38 9.0", "new price né: 47 8.0"]
+{"suggest": {"x": {"prefix": "né", "completion": {"field": "h", "size": 3, "skip_duplicates": true, "contexts": {"p": [{"context": "ba"}, {"context": "abc"}, {"context": ""}]}}}}}
+["né: 8 9.0"]
+{"suggest": {"x": {"regex": ".*b", "completion": {"field": "s", "size": 3, "contexts": {"g": [{"context": {"lat": 57.6, "lon": 179.95}}, {"context": {"lat": 57.6, "lon": 10.4}, "neighbours": [4, 5]}, {"context": {"lat": 57.6, "lon": 10.4}, "precision": 1, "neighbours": [2]}], "p": [{"context": "ab"}, {"context": "b", "prefix": true}]}}}}}
+["new price noble: 59 10.0", "price noble: 9 10.0", "abab york: 18 9.0"]
+{"suggest": {"x": {"prefix": "priz", "completion": {"field": "j", "size": 300, "fuzzy": {"fuzziness": 2, "prefix_length": 0}, "contexts": {"p": [{"context": "abc"}, {"context": "ab", "boost": 4}]}}}}}
+["prices Naïve price: 27 24.0", "prices the: 2 18.0", "price: 24 15.0", "price nebula abab: 43 12.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "j", "size": 3, "contexts": {"c": {"context": "ab", "prefix": true}}}}}}
+["new price noble: 59 10.0", "Naïve: 58 9.0", "nobel ny no: 26 7.0"]
+{"suggest": {"x": {"prefix": "ne", "completion": {"field": "s", "size": 3, "contexts": {"q": [{"context": {"lat": -0.1, "lon": 10.6}, "precision": 1, "neighbours": [4], "boost": 2}, {"context": {"lat": 57.6, "lon": 10.6}, "precision": 6, "boost": 4}, {"context": {"lat": 89.9, "lon": -0.1}}]}}}}}
+["new price noble: 59 40.0"]
+{"suggest": {"x": {"prefix": "nobl", "completion": {"field": "j", "size": 3, "contexts": {"c": [{"context": "ba", "boost": 2}, {"context": "b", "prefix": true}], "q": [{"context": {"lat": -0.1, "lon": 10.6}, "boost": 1}]}}}}}
+["noble nob: 38 18.0"]
+{"suggest": {"x": {"prefix": "ny", "completion": {"field": "j", "size": 3, "fuzzy": {"prefix_length": 1}, "contexts": {"c": [{"context": ""}, {"context": "ab", "prefix": true}, {"context": "a", "prefix": true, "boost": 2}], "p": [{"context": "b"}]}}}}}
+["ny 𝒳y: 57 24.0"]
+{"suggest": {"x": {"prefix": "aba", "completion": {"field": "g", "size": 3, "fuzzy": {"fuzziness": 1, "prefix_length": 2}, "contexts": {"c": [{"context": "b", "prefix": true, "boost": 2}, {"context": "abc", "boost": 4}, {"context": "ab", "boost": 3}]}}}}}
+["abab york: 18 54.0", "ab: 40 4.0"]
+{"suggest": {"x": {"regex": "ab", "completion": {"field": "j", "size": 3, "contexts": {"g": [{"context": {"lat": 0.1, "lon": 0.0}, "neighbours": [2, 4], "boost": 2}]}}}}}
+["ab: 40 2.0"]
+{"suggest": {"x": {"regex": "prize", "completion": {"field": "h", "size": 300, "contexts": {"c": [{"context": "", "boost": 4}, {"context": "ab", "prefix": true}, {"context": "b", "prefix": true, "boost": 3}]}}}}}
+["prize prices noble: 56 28.0", "prize straße: 29 10.0"]
+{"suggest": {"x": {"prefix": "pric", "completion": {"field": "s", "size": 300, "contexts": {"c": [{"context": "ab", "prefix": true}, {"context": "", "prefix": true}, {"context": "ba", "boost": 2}], "p": [{"context": "ab"}]}}}}}
+["price noble: 9 20.0", "price: 24 10.0", "prices: 37 8.0", "prices Naïve price: 27 8.0", "prices the: 2 6.0", "price nebula abab: 43 4.0", "price straße: 30 2.0", "prices Naïve nobel: 20 2.0", "prices Naïve york: 0 1.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "s", "size": 3, "contexts": {"p": [{"context": "b", "prefix": true, "boost": 3}, {"context": "ab"}]}}}}}
+["abab york: 18 27.0", "ab: 40 3.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "h", "size": 300, "fuzzy": {"fuzziness": 1, "prefix_length": 1, "unicode_aware": true}, "contexts": {"g": [{"context": {"lat": 57.7, "lon": 179.95}}, {"context": {"lat": 0.1, "lon": 179.95}, "boost": 4}, {"context": {"lat": -89.95, "lon": -179.99}, "neighbours": [5], "boost": 2}], "q": [{"context": {"lat": -89.95, "lon": -179.99}, "precision": 3, "neighbours": [4, 2], "boost": 1}]}}}}}
+["nobel ny no: 26 35.0", "nob: 45 30.0", "né nob the: 36 21.0", "no the: 13 20.0", "new price né: 47 16.0", "of ny price: 5 12.0", "Naïve prices: 50 2.0"]
+{"suggest": {"x": {"prefix": "yo", "completion": {"field": "k", "size": 300, "contexts": {"c": [{"context": "ab", "prefix": true}], "g": [{"context": {"lat": 45.0, "lon": 10.4}, "precision": 3}, {"context": {"lat": -0.1, "lon": 0.0}, "neighbours": [5], "boost": 4}]}}}}}
+["york no: 16 7.0", "york pr: 6 7.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "j", "size": 300, "fuzzy": {"fuzziness": 0}, "contexts": {"q": [{"context": {"lat": -89.95, "lon": -120.5}, "precision": 3}, {"context": {"lat": 57.7, "lon": 0.0}, "neighbours": [5, 1]}, {"context": {"lat": 57.7, "lon": 0.0}, "precision": 2, "boost": 3}]}}}}}
+["noble nob: 38 27.0", "nobel a: 7 24.0", "nobel ny no: 26 21.0", "noble: 46 21.0", "nob: 45 18.0", "novel straße: 51 6.0"]
+{"suggest": {"x": {"regex": ".*b", "completion": {"field": "j", "size": 3, "contexts": {"c": [{"context": ""}], "g": [{"context": {"lat": 0.1, "lon": 0.0}, "boost": 4}], "p": [{"context": "b", "prefix": true}]}}}}}
+["price noble: 9 10.0", "abab york: 18 9.0", "nobel a: 7 8.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "k", "size": 3, "contexts": {"c": {"context": "", "boost": 2}}}}}}
+["nobel a: 7 16.0", "noble: 46 14.0", "noble n: 12 6.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "s", "size": 300, "contexts": {"p": [{"context": "ab", "prefix": true}, {"context": "a"}], "q": [{"context": {"lat": -89.95, "lon": 0.0}, "precision": 5, "boost": 4}, {"context": {"lat": 57.6, "lon": 0.0}, "precision": 6, "neighbours": [5, 3]}]}}}}}
+["nobel ny no: 26 28.0", "noble nob: 38 9.0", "nobel a: 7 8.0", "noble: 46 7.0", "nob: 45 6.0", "no the: 13 4.0", "nobel york: 23 4.0", "novel: 53 4.0", "noble nebula straße: 12 3.0"]
+{"suggest": {"x": {"prefix": "pric", "completion": {"field": "j", "size": 3, "fuzzy": {"prefix_length": 2}, "contexts": {"g": [{"context": {"lat": -0.1, "lon": 0.0}}, {"context": {"lat": 0.1, "lon": 179.95}, "precision": 6, "neighbours": [1], "boost": 2}]}}}}}
+["prices: 37 40.0", "prices Naïve price: 27 40.0", "price: 24 25.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "k", "size": 3, "fuzzy": {"fuzziness": 0}, "contexts": {"c": {"context": "abc", "prefix": true, "boost": 2}}}}}}
+["abab yo: 18 27.0"]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "g", "size": 300, "contexts": {"g": [{"context": {"lat": -89.95, "lon": -179.99}}, {"context": {"lat": 89.9, "lon": -0.1}, "boost": 2}], "p": [{"context": "b"}, {"context": "abc", "prefix": true}, {"context": "a", "boost": 3}]}}}}}
+["price noble: 9 30.0", "prices Naïve price: 27 8.0", "price: 24 5.0", "price nebula abab: 43 4.0", "price straße: 30 1.0"]
+{"suggest": {"x": {"prefix": "price", "completion": {"field": "k", "size": 300, "contexts": {"g": [{"context": {"lat": 0.1, "lon": -120.5}}, {"context": {"lat": -89.95, "lon": 179.95}, "precision": 3, "boost": 3}, {"context": {"lat": -0.1, "lon": 179.95}, "neighbours": [5, 2]}], "q": [{"context": {"lat": 89.9, "lon": 10.6}, "precision": 5, "boost": 4}, {"context": {"lat": 0.1, "lon": 179.95}, "neighbours": [2, 4]}]}}}}}
+["price: 24 5.0", "price n: 43 4.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "k", "size": 3, "contexts": {"g": [{"context": {"lat": 57.6, "lon": -0.1}, "precision": 4}, {"context": {"lat": 0.0, "lon": 0.0}, "precision": 3}], "p": [{"context": "ab", "boost": 2}, {"context": "", "prefix": true}, {"context": "ba"}]}}}}}
+["né Naïv: 39 20.0", "noble n: 38 18.0", "new pri: 47 16.0"]
+{"suggest": {"x": {"regex": "n.?o", "completion": {"field": "g", "size": 300, "contexts": {"p": [{"context": "ab", "boost": 4}]}}}}}
+["noble nob: 38 36.0", "nob: 45 24.0", "novel: 53 16.0", "noble nebula straße: 12 12.0"]
+{"suggest": {"x": {"prefix": "ny", "completion": {"field": "g", "size": 300, "fuzzy": {"prefix_length": 0}, "contexts": {"q": [{"context": {"lat": -0.1, "lon": -179.99}, "neighbours": [2], "boost": 1}]}}}}}
+["ny 𝒳y: 57 24.0"]
+{"suggest": {"x": {"prefix": "pr", "completion": {"field": "s", "size": 300, "fuzzy": {"fuzziness": 0}, "contexts": {"c": {"context": "ab", "prefix": true}}}}}}
+["prize straße: 29 30.0", "prices Naïve price: 27 24.0", "price straße: 30 3.0", "prices Naïve nobel: 20 3.0", "prices Naïve york: 0 3.0"]
+{"suggest": {"x": {"prefix": "abab ", "completion": {"field": "g", "size": 300, "fuzzy": {"prefix_length": 1, "unicode_aware": true}, "contexts": {"c": [{"context": "", "prefix": true}, {"context": "b"}], "g": [{"context": {"lat": 89.9, "lon": 10.6}, "precision": 3, "neighbours": [2, 3], "boost": 2}], "q": [{"context": {"lat": 89.9, "lon": 179.95}, "precision": 5}]}}}}}
+["abab york: 18 36.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "g", "size": 3, "contexts": {"g": [{"context": {"lat": 0.1, "lon": 10.4}, "precision": 2, "neighbours": [1, 2]}, {"context": {"lat": 57.6, "lon": -0.1}, "boost": 3}, {"context": {"lat": -89.95, "lon": 179.95}, "neighbours": [5]}]}}}}}
+["new price noble: 59 10.0", "Naïve: 58 9.0", "noble: 46 7.0"]
+{"suggest": {"x": {"prefix": "a nov", "completion": {"field": "g", "size": 3, "contexts": {"c": {"context": "a", "boost": 3}}}}}}
+["novel straße: 51 6.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "s", "size": 3, "fuzzy": {"prefix_length": 1}, "contexts": {"c": {"context": "a", "prefix": true, "boost": 3}}}}}}
+["abab york: 18 36.0", "a ny noble: 11 8.0", "ab nobel né: 31 8.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "k", "size": 300, "contexts": {"c": [{"context": "b", "prefix": true, "boost": 2}], "g": [{"context": {"lat": 0.1, "lon": 179.95}, "precision": 4}], "q": [{"context": {"lat": -89.95, "lon": 179.95}, "precision": 4, "boost": 3}]}}}}}
+["noble n: 38 18.0", "né: 8 18.0", "né priz: 28 18.0", "nobel n: 26 14.0", "né nob : 36 14.0", "new nob: 55 12.0", "nob: 45 12.0", "no the: 13 8.0", "nobel y: 23 8.0", "novel: 53 8.0"]
+{"suggest": {"x": {"prefix": "Na", "completion": {"field": "s", "size": 300, "fuzzy": {"fuzziness": 0, "unicode_aware": true}, "contexts": {"g": [{"context": {"lat": -0.1, "lon": 179.95}, "boost": 3}, {"context": {"lat": 57.7, "lon": 0.0}, "boost": 3}, {"context": {"lat": -89.95, "lon": -120.5}, "precision": 5, "boost": 3}], "p": [{"context": "ab"}, {"context": "ab", "boost": 3}], "q": [{"context": {"lat": 0.1, "lon": 179.95}, "neighbours": [2, 5], "boost": 1}, {"context": {"lat": -89.95, "lon": 10.4}, "neighbours": [4, 2]}]}}}}}
+["Naïve: 58 27.0", "Naïve new straße: 14 15.0"]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "j", "size": 300, "fuzzy": {"fuzziness": 1, "prefix_length": 1}, "contexts": {"c": [{"context": "b"}], "g": [{"context": {"lat": 57.7, "lon": 10.6}, "neighbours": [5], "boost": 2}, {"context": {"lat": 89.9, "lon": -179.99}, "neighbours": [5]}, {"context": {"lat": 89.9, "lon": 10.4}, "precision": 4, "neighbours": [4, 3]}], "p": [{"context": "ba"}, {"context": "abc", "boost": 1}]}}}}}
+["prices: 37 24.0", "prices Naïve price: 27 24.0", "prize prices noble: 56 21.0", "price: 24 15.0", "price nebula abab: 43 12.0", "price straße: 30 3.0", "prices Naïve york: 0 3.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "s", "size": 300, "skip_duplicates": true, "fuzzy": {"fuzziness": 2, "prefix_length": 2}, "contexts": {"c": [{"context": "a", "prefix": true}, {"context": "a", "prefix": true, "boost": 2}]}}}}}
+["nobel ny no: 26 28.0", "nob: 45 24.0", "nob Naïve nobel: 54 20.0", "nobel york: 23 16.0", "novel straße: 51 8.0"]
+{"suggest": {"x": {"regex": ".*b", "completion": {"field": "s", "size": 3, "contexts": {"g": [{"context": {"lat": 89.9, "lon": 0.0}, "precision": 3}, {"context": {"lat": -0.1, "lon": 179.95}}, {"context": {"lat": 57.7, "lon": 0.0}}], "p": [{"context": "ba", "prefix": true, "boost": 2}]}}}}}
+["nobel ny no: 26 14.0", "price noble: 9 10.0", "prize prices noble: 56 7.0"]
+{"suggest": {"x": {"prefix": "wi", "completion": {"field": "s", "size": 300, "fuzzy": {}, "contexts": {"c": [{"context": "b", "boost": 4}, {"context": "b", "prefix": true, "boost": 1}], "g": [{"context": {"lat": 57.7, "lon": 10.6}, "neighbours": [2, 4]}, {"context": {"lat": 57.6, "lon": 179.95}, "neighbours": [5], "boost": 4}]}}}}}
+["wi-fi price new: 17 24.0"]
+{"suggest": {"x": {"prefix": "aab N", "completion": {"field": "h", "size": 3, "fuzzy": {"fuzziness": 2, "prefix_length": 0, "unicode_aware": true}, "contexts": {"c": [{"context": "", "prefix": true, "boost": 4}, {"context": "b", "boost": 4}], "g": [{"context": {"lat": 0.1, "lon": 10.6}, "precision": 4, "neighbours": [5]}, {"context": {"lat": 45.0, "lon": -0.1}, "precision": 1}], "p": [{"context": "abc"}]}}}}}
+["abab york: 18 45.0", "the abab straße: 15 30.0", "nob Naïve nobel: 54 20.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "j", "size": 3, "contexts": {"p": [{"context": "a"}, {"context": "ba", "boost": 2}, {"context": "a", "prefix": true, "boost": 4}]}}}}}
+["noble nob: 38 36.0", "nobel a: 7 32.0", "noble: 46 28.0"]
+{"suggest": {"x": {"prefix": "b", "completion": {"field": "g", "size": 300, "fuzzy": {"fuzziness": 1, "prefix_length": 2}, "contexts": {"c": [{"context": "a", "prefix": true}, {"context": "ab", "boost": 4}], "p": [{"context": "ab", "prefix": true}, {"context": "a"}], "q": [{"context": {"lat": 0.1, "lon": -120.5}, "precision": 2, "neighbours": [5], "boost": 1}, {"context": {"lat": 45.0, "lon": -0.1}}]}}}}}
+["b straße: 25 30.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "k", "size": 300, "contexts": {"p": [{"context": "b", "prefix": true}]}}}}}
+["né: 8 9.0", "nobel n: 26 7.0", "né nob : 36 7.0", "novel: 53 4.0"]
+{"suggest": {"x": {"regex": "p.?rice", "completion": {"field": "g", "size": 300, "contexts": {"q": [{"context": {"lat": 89.9, "lon": -0.1}, "neighbours": [2], "boost": 3}, {"context": {"lat": 57.6, "lon": -120.5}, "neighbours": [3], "boost": 2}, {"context": {"lat": -0.1, "lon": -0.1}, "boost": 4}]}}}}}
+["price: 24 20.0", "price straße: 30 4.0"]
+{"suggest": {"x": {"prefix": "no ", "completion": {"field": "g", "size": 3, "contexts": {"c": {"context": "ba"}}}}}}
+["noble nob: 38 9.0", "nob: 45 6.0", "nobel york: 23 4.0"]
+{"suggest": {"x": {"prefix": "novel", "completion": {"field": "s", "size": 300, "contexts": {"c": [{"context": "b", "boost": 3}, {"context": "b", "prefix": true}, {"context": "", "boost": 4}], "p": [{"context": "ba"}]}}}}}
+["novel straße: 51 8.0", "novel: 53 4.0"]
+{"suggest": {"x": {"prefix": "N", "completion": {"field": "h", "size": 300, "fuzzy": {}, "contexts": {"g": [{"context": {"lat": -89.95, "lon": 10.6}, "neighbours": [5, 1], "boost": 2}, {"context": {"lat": 0.0, "lon": -120.5}, "precision": 5, "boost": 2}], "q": [{"context": {"lat": 57.7, "lon": 10.6}, "precision": 6}]}}}}}
+["new price noble: 59 30.0", "Naïve: 58 27.0", "noble nob: 38 27.0", "nob: 45 18.0", "nob Naïve nobel: 54 15.0"]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "h", "size": 300, "fuzzy": {"fuzziness": 0}, "contexts": {"g": [{"context": {"lat": -0.1, "lon": -120.5}, "precision": 3}, {"context": {"lat": 45.0, "lon": 0.0}, "precision": 6}]}}}}}
+["prices: 37 32.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "h", "size": 3, "fuzzy": {"fuzziness": 1, "unicode_aware": true}, "contexts": {"g": [{"context": {"lat": -0.1, "lon": -0.1}, "boost": 4}]}}}}}
+["Naïve: 58 45.0", "Naïve é: 35 30.0"]
+{"suggest": {"x": {"prefix": "nby", "completion": {"field": "s", "size": 3, "fuzzy": {}, "contexts": {"g": [{"context": {"lat": 0.0, "lon": 10.4}, "neighbours": [1], "boost": 2}, {"context": {"lat": 45.0, "lon": 10.4}, "neighbours": [2], "boost": 1}], "p": [{"context": "", "boost": 2}, {"context": "a", "boost": 2}, {"context": "", "prefix": true, "boost": 3}], "q": [{"context": {"lat": 0.1, "lon": 0.0}, "boost": 1}, {"context": {"lat": 57.7, "lon": 10.4}, "precision": 2}, {"context": {"lat": 57.7, "lon": -120.5}, "boost": 4}]}}}}}
+["ny 𝒳y: 57 24.0"]
+{"suggest": {"x": {"prefix": "𝒳", "completion": {"field": "j", "size": 3, "fuzzy": {"prefix_length": 2}, "contexts": {"c": [{"context": "b", "boost": 1}, {"context": "ab", "boost": 4}, {"context": "a"}], "p": [{"context": "a"}, {"context": "a", "boost": 2}], "q": [{"context": {"lat": -89.95, "lon": -179.99}, "neighbours": [5, 1], "boost": 2}, {"context": {"lat": -89.95, "lon": 10.4}, "precision": 3, "neighbours": [1]}]}}}}}
+["𝒳y novel: 33 28.0"]
+{"suggest": {"x": {"prefix": "wi-f", "completion": {"field": "j", "size": 3, "contexts": {"c": [{"context": "ba"}, {"context": "", "boost": 1}], "p": [{"context": "b", "boost": 4}, {"context": "ba", "prefix": true, "boost": 3}]}}}}}
+["wi-fi price new: 17 24.0", "wi-fi york: 48 9.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "h", "size": 300, "fuzzy": {"prefix_length": 1}, "contexts": {"g": [{"context": {"lat": 57.6, "lon": 179.95}, "precision": 2}]}}}}}
+["new price né: 47 16.0", "of ny price: 5 12.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "s", "size": 3, "fuzzy": {"unicode_aware": true}, "contexts": {"c": [{"context": ""}, {"context": "b", "boost": 2}, {"context": "b", "boost": 2}], "g": [{"context": {"lat": 57.7, "lon": 179.95}}]}}}}}
+["né prize price: 28 27.0", "nobel ny no: 26 21.0", "né Naïve: 39 20.0"]
+{"suggest": {"x": {"prefix": "abab", "completion": {"field": "k", "size": 3, "fuzzy": {"fuzziness": 2, "prefix_length": 0}, "contexts": {"p": [{"context": "b", "prefix": true, "boost": 3}]}}}}}
+["abab yo: 18 45.0", "ab: 40 5.0"]
+{"suggest": {"x": {"prefix": "yo", "completion": {"field": "h", "size": 3, "fuzzy": {"prefix_length": 1}, "contexts": {"p": [{"context": "abc", "prefix": true, "boost": 4}, {"context": "abc"}]}}}}}
+["the of york: 19 30.0", "york prize: 42 9.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "h", "size": 3, "contexts": {"q": [{"context": {"lat": 0.1, "lon": -0.1}, "precision": 1, "boost": 3}, {"context": {"lat": 89.9, "lon": 179.95}, "neighbours": [1, 2], "boost": 1}, {"context": {"lat": -89.95, "lon": -0.1}, "neighbours": [5, 3], "boost": 2}]}}}}}
+["nobel ny no: 26 14.0", "ny 𝒳y: 57 8.0", "new nob: 55 6.0"]
+{"suggest": {"x": {"prefix": "york ", "completion": {"field": "g", "size": 300, "contexts": {"q": [{"context": {"lat": 45.0, "lon": 10.4}, "neighbours": [5], "boost": 2}, {"context": {"lat": -0.1, "lon": 0.0}, "boost": 3}, {"context": {"lat": 57.6, "lon": 0.0}}]}}}}}
+["york novel nebula: 16 21.0", "york price: 6 21.0"]
+{"suggest": {"x": {"regex": ".*b", "completion": {"field": "h", "size": 300, "contexts": {"p": [{"context": "", "boost": 2}, {"context": "", "prefix": true, "boost": 1}, {"context": ""}], "q": [{"context": {"lat": 57.7, "lon": -120.5}, "precision": 5, "neighbours": [4, 1]}]}}}}}
+["prize prices noble: 56 7.0", "york novel nebula: 16 7.0", "new nob: 55 6.0", "a nebula noble: 34 5.0", "nob Naïve nobel: 54 5.0", "nobel york: 23 4.0", "price nebula abab: 43 4.0", "of nobel é: 32 3.0", "a ny noble: 11 2.0"]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "j", "size": 300, "fuzzy": {"fuzziness": 0, "prefix_length": 1}, "contexts": {"p": [{"context": "b"}]}}}}}
+["price straße: 30 4.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "g", "size": 300, "fuzzy": {"fuzziness": 1}, "contexts": {"c": [{"context": "ab", "prefix": true, "boost": 2}, {"context": "ab", "prefix": true}], "g": [{"context": {"lat": 57.7, "lon": 0.0}, "precision": 3, "boost": 3}, {"context": {"lat": 89.9, "lon": -120.5}, "precision": 3, "neighbours": [1]}], "q": [{"context": {"lat": 0.0, "lon": -179.99}, "precision": 6}, {"context": {"lat": 57.7, "lon": 10.6}, "neighbours": [4]}]}}}}}
+["noble nob: 38 27.0", "nobel a: 7 24.0", "nobel ny no: 26 21.0", "noble: 46 21.0", "nob: 45 18.0", "nob Naïve nobel: 54 15.0", "nob: 3 12.0", "novel straße: 51 6.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "k", "size": 300, "contexts": {"c": [{"context": "b", "prefix": true, "boost": 3}]}}}}}
+["ab: 40 3.0"]
+{"suggest": {"x": {"regex": ".*b", "completion": {"field": "h", "size": 3, "contexts": {"c": [{"context": "ab", "boost": 2}, {"context": "ab"}]}}}}}
+["nobel ny no: 26 7.0", "nob: 45 6.0", "nob Naïve nobel: 54 5.0"]
+{"suggest": {"x": {"prefix": "pr", "completion": {"field": "h", "size": 3, "fuzzy": {"fuzziness": 2}, "contexts": {"c": {"context": "a"}}}}}}
+["prices: 37 24.0", "prices Naïve york: 0 3.0"]
+{"suggest": {"x": {"prefix": "price", "completion": {"field": "h", "size": 3, "contexts": {"c": [{"context": "ba", "prefix": true, "boost": 3}, {"context": "ab", "prefix": true}, {"context": "a", "prefix": true, "boost": 3}], "g": [{"context": {"lat": 0.1, "lon": 179.95}, "precision": 6}, {"context": {"lat": 0.0, "lon": 10.4}, "precision": 4, "boost": 3}], "p": [{"context": "b", "prefix": true, "boost": 1}, {"context": "", "prefix": true, "boost": 3}], "q": [{"context": {"lat": 89.9, "lon": -120.5}, "boost": 3}, {"context": {"lat": 89.9, "lon": -179.99}, "precision": 1}]}}}}}
+["price noble: 9 30.0", "prices: 37 24.0", "prices Naïve price: 27 24.0"]
+{"suggest": {"x": {"regex": ".*b", "completion": {"field": "h", "size": 3, "contexts": {"g": [{"context": {"lat": 0.0, "lon": 0.0}, "boost": 4}, {"context": {"lat": 89.9, "lon": 0.0}, "neighbours": [3], "boost": 2}], "p": [{"context": "b", "prefix": true}]}}}}}
+["price noble: 9 20.0", "abab york: 18 9.0", "nobel ny no: 26 7.0"]
+{"suggest": {"x": {"prefix": "abab", "completion": {"field": "g", "size": 3, "contexts": {"c": [{"context": "ba", "prefix": true}, {"context": ""}], "q": [{"context": {"lat": 45.0, "lon": 179.95}, "precision": 1, "neighbours": [4, 1], "boost": 1}]}}}}}
+["abab york: 18 9.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "s", "size": 300, "fuzzy": {}, "contexts": {"c": [{"context": "ab"}, {"context": "ba", "boost": 3}], "g": [{"context": {"lat": 57.6, "lon": -179.99}, "precision": 4}, {"context": {"lat": -89.95, "lon": 179.95}, "precision": 1, "neighbours": [4, 3]}, {"context": {"lat": -0.1, "lon": -179.99}, "precision": 1}], "p": [{"context": ""}, {"context": "", "prefix": true}, {"context": "ba", "boost": 3}], "q": [{"context": {"lat": 45.0, "lon": -179.99}, "neighbours": [5], "boost": 4}, {"context": {"lat": 0.0, "lon": 10.6}, "precision": 5}]}}}}}
+["abab york: 18 18.0", "a ny noble: 11 4.0", "ab: 40 4.0", "ab nobel né: 31 4.0", "a novel price: 10 2.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "k", "size": 300, "contexts": {"g": [{"context": {"lat": -0.1, "lon": -0.1}, "neighbours": [5, 2]}], "q": [{"context": {"lat": 45.0, "lon": 0.0}, "precision": 1}, {"context": {"lat": 57.7, "lon": -179.99}, "precision": 6}, {"context": {"lat": 45.0, "lon": -179.99}, "precision": 5, "boost": 1}]}}}}}
+["new pri: 59 10.0", "noble: 46 7.0", "nobel y: 23 4.0"]
+{"suggest": {"x": {"prefix": "p", "completion": {"field": "k", "size": 3, "contexts": {"c": {"context": "ba", "boost": 4}}}}}}
+["price n: 9 40.0", "price: 24 20.0", "prices : 2 12.0"]
+{"suggest": {"x": {"prefix": "b", "completion": {"field": "h", "size": 3, "fuzzy": {"fuzziness": 1}, "contexts": {"c": [{"context": "", "prefix": true, "boost": 1}, {"context": "abc", "prefix": true}, {"context": "ba", "boost": 1}]}}}}}
+["b straße: 25 12.0"]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "j", "size": 3, "fuzzy": {"fuzziness": 2, "prefix_length": 2}, "contexts": {"g": [{"context": {"lat": 0.0, "lon": -120.5}}, {"context": {"lat": -89.95, "lon": 0.0}, "precision": 1, "boost": 2}], "p": [{"context": "ab"}, {"context": "b", "prefix": true}], "q": [{"context": {"lat": 0.1, "lon": 10.6}, "precision": 1, "neighbours": [3, 1], "boost": 3}, {"context": {"lat": 0.0, "lon": 0.0}}, {"context": {"lat": 0.0, "lon": -0.1}, "boost": 3}]}}}}}
+["price: 24 25.0", "prices the: 2 9.0", "price straße: 30 5.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "s", "size": 3, "fuzzy": {"fuzziness": 1, "prefix_length": 2}, "contexts": {"g": [{"context": {"lat": 0.0, "lon": 10.4}, "boost": 2}, {"context": {"lat": 57.7, "lon": -120.5}, "neighbours": [4, 2], "boost": 3}, {"context": {"lat": 57.7, "lon": -0.1}, "boost": 1}], "p": [{"context": "", "prefix": true}], "q": [{"context": {"lat": 57.6, "lon": -120.5}, "precision": 1, "boost": 1}, {"context": {"lat": -0.1, "lon": -179.99}, "precision": 6}]}}}}}
+["né Naïve: 39 40.0", "nobel a: 7 32.0", "Naïve: 58 27.0"]
+{"suggest": {"x": {"prefix": "of w", "completion": {"field": "j", "size": 300, "fuzzy": {"prefix_length": 0, "unicode_aware": true}, "contexts": {"c": {"context": "b"}}}}}}
+["of: 44 15.0"]
+{"suggest": {"x": {"prefix": "pr", "completion": {"field": "j", "size": 3, "contexts": {"c": [{"context": "b", "prefix": true}, {"context": "ba"}]}}}}}
+["price noble: 9 10.0", "prices Naïve price: 27 8.0", "price: 24 5.0"]
+{"suggest": {"x": {"prefix": "p", "completion": {"field": "s", "size": 3, "contexts": {"c": [{"context": "b", "boost": 3}], "p": [{"context": "b", "boost": 1}, {"context": "ab", "boost": 2}, {"context": "ab", "boost": 2}]}}}}}
+["prices Naïve price: 27 24.0", "price nebula abab: 43 12.0", "prices the: 2 6.0"]
+{"suggest": {"x": {"prefix": "pr", "completion": {"field": "k", "size": 300, "fuzzy": {"unicode_aware": true}, "contexts": {"c": [{"context": "a", "prefix": true, "boost": 1}, {"context": "", "boost": 2}], "g": [{"context": {"lat": 57.7, "lon": 10.6}, "precision": 4, "boost": 4}, {"context": {"lat": -0.1, "lon": 10.6}, "neighbours": [1, 2], "boost": 3}, {"context": {"lat": 57.7, "lon": 10.6}}], "q": [{"context": {"lat": 45.0, "lon": 0.0}, "precision": 3}]}}}}}
+["price n: 9 40.0", "prize s: 29 30.0", "prize p: 56 28.0", "prices: 37 24.0", "prices : 27 24.0", "price: 24 20.0", "price n: 43 12.0", "price s: 30 3.0", "prices : 0 3.0", "prices : 20 3.0"]
+{"suggest": {"x": {"regex": "pric", "completion": {"field": "g", "size": 300, "contexts": {"c": [{"context": "b", "prefix": true}, {"context": ""}, {"context": "abc", "boost": 1}], "q": [{"context": {"lat": 0.0, "lon": 10.4}, "precision": 1}, {"context": {"lat": 89.9, "lon": -179.99}}, {"context": {"lat": -89.95, "lon": 0.0}, "precision": 6, "boost": 1}]}}}}}
+["price noble: 9 10.0", "prices Naïve price: 27 8.0", "price: 24 5.0", "price nebula abab: 43 4.0", "prices the: 2 3.0", "price straße: 30 1.0", "prices Naïve nobel: 20 1.0"]
+{"suggest": {"x": {"prefix": "pric", "completion": {"field": "h", "size": 3, "fuzzy": {"prefix_length": 0, "unicode_aware": true}, "contexts": {"c": [{"context": "b", "prefix": true, "boost": 4}, {"context": "", "prefix": true, "boost": 3}], "q": [{"context": {"lat": -0.1, "lon": 0.0}, "precision": 4, "boost": 3}, {"context": {"lat": -0.1, "lon": -179.99}, "neighbours": [4, 3]}]}}}}}
+["price noble: 9 70.0", "prize straße: 29 60.0", "prices Naïve price: 27 56.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "s", "size": 3, "fuzzy": {"fuzziness": 0}, "contexts": {"c": [{"context": "b"}, {"context": "a", "boost": 1}], "q": [{"context": {"lat": 0.0, "lon": 10.4}}]}}}}}
+["nobel ny no: 26 21.0", "no the: 13 12.0", "nobel york: 23 12.0"]
+{"suggest": {"x": {"prefix": "wi-f", "completion": {"field": "k", "size": 3, "fuzzy": {"fuzziness": 2, "prefix_length": 0}, "contexts": {"c": [{"context": "a"}, {"context": "", "boost": 2}], "g": [{"context": {"lat": 0.1, "lon": -120.5}}, {"context": {"lat": 0.1, "lon": -179.99}, "precision": 1}, {"context": {"lat": -89.95, "lon": 0.0}, "precision": 6, "boost": 3}], "p": [{"context": "", "prefix": true, "boost": 3}, {"context": "a", "boost": 1}, {"context": "a"}]}}}}}
+["wi-fi p: 17 40.0", "wi-fi y: 48 36.0"]
+{"suggest": {"x": {"prefix": "p", "completion": {"field": "k", "size": 300, "contexts": {"c": [{"context": ""}]}}}}}
+["price n: 9 10.0", "prize p: 56 7.0", "price: 24 5.0"]
+{"suggest": {"x": {"prefix": "ne", "completion": {"field": "j", "size": 300, "contexts": {"g": [{"context": {"lat": 0.1, "lon": 179.95}}, {"context": {"lat": -89.95, "lon": 0.0}, "precision": 6, "boost": 3}], "q": [{"context": {"lat": 0.1, "lon": -179.99}, "precision": 5}]}}}}}
+["new nob: 55 6.0"]
+{"suggest": {"x": {"prefix": "nab", "completion": {"field": "g", "size": 3, "fuzzy": {"prefix_length": 0, "unicode_aware": true}, "contexts": {"c": [{"context": "b", "boost": 1}, {"context": "a", "prefix": true, "boost": 2}, {"context": "abc", "boost": 1}], "g": [{"context": {"lat": 57.6, "lon": 10.4}, "boost": 1}, {"context": {"lat": 89.9, "lon": 179.95}, "precision": 5}], "p": [{"context": "ab"}, {"context": "b", "boost": 4}, {"context": "abc", "boost": 2}]}}}}}
+["Naïve: 58 36.0", "abab york: 18 36.0", "noble nob: 38 27.0"]
+{"suggest": {"x": {"prefix": "N", "completion": {"field": "g", "size": 3, "contexts": {"c": {"context": "a", "prefix": true}}}}}}
+["new price noble: 59 10.0", "Naïve: 58 9.0", "né: 8 9.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "j", "size": 3, "contexts": {"c": [{"context": "ab"}, {"context": "abc", "boost": 1}]}}}}}
+["nobel ny no: 26 7.0", "nob: 45 6.0", "nob Naïve nobel: 54 5.0"]
+{"suggest": {"x": {"prefix": "nob", "completion": {"field": "j", "size": 3, "contexts": {"g": [{"context": {"lat": 57.6, "lon": 179.95}, "neighbours": [4, 3]}, {"context": {"lat": 57.6, "lon": 0.0}}, {"context": {"lat": -0.1, "lon": 10.4}, "precision": 2, "boost": 4}], "q": [{"context": {"lat": 45.0, "lon": -120.5}, "neighbours": [4, 2]}, {"context": {"lat": 57.6, "lon": -179.99}, "precision": 2, "boost": 3}, {"context": {"lat": 0.0, "lon": 0.0}, "neighbours": [1]}]}}}}}
+["nobel york: 23 12.0", "noble nob: 38 9.0", "nobel a: 7 8.0"]

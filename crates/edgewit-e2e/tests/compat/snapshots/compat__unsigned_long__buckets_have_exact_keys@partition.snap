@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/unsigned_long.rs
+expression: "answer[\"aggregations\"][\"a\"]"
+---
+{
+  "buckets": [
+    {
+      "doc_count": 1,
+      "key": 42
+    },
+    {
+      "doc_count": 1,
+      "key": 10000000000000000001
+    }
+  ],
+  "doc_count_error_upper_bound": 0,
+  "sum_other_doc_count": 0
+}

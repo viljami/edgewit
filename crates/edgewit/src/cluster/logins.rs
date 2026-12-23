@@ -6,7 +6,7 @@ use std::{net::IpAddr, sync::Arc, time::Duration};
 use axum::{Json, extract::State};
 
 use super::route::Context;
-use crate::security::count_failure;
+use crate::security::sign_in::count_failure;
 
 /// The transport endpoint that takes the address of a client that failed to sign in.
 pub const PATH: &str = "/_cluster_internal/failed_login";

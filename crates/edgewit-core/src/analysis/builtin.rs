@@ -17,8 +17,8 @@ use super::{
 };
 use crate::java_regex::JavaRegex;
 
-/// OpenSearch's other built-in analyzers, which Edgewit does not have.
-const OPENSEARCH_ONLY: [&str; 2] = ["snowball", "thai"];
+/// OpenSearch's other built-in analyzer, which Edgewit does not have.
+const OPENSEARCH_ONLY: [&str; 1] = ["snowball"];
 
 /// The names of the analyzers that are not for one language.
 const GENERAL: [&str; 7] = [
@@ -74,6 +74,7 @@ pub fn define(name: &str, kind: &str, params: &Params) -> Result<Option<Analyzer
     let lowercase = || Filter::Lowercase(Lowercase::Any);
     // What a pattern goes through when it is not what the filters do.
     let mut normalizers = None;
+    let mut char_filters = Vec::new();
     let (tokenizer, mut filters) = match kind {
         "standard" => (
             Tokenizer::Standard(tokenizer::standard_length(params)?),
@@ -125,6 +126,7 @@ pub fn define(name: &str, kind: &str, params: &Params) -> Result<Option<Analyzer
             else {
                 return Ok(None);
             };
+            char_filters = language.char_filters();
             params.refuse(&["stem_exclusion_path"])?;
             let unstemmed = params.list("stem_exclusion").unwrap_or_default();
             (
@@ -138,21 +140,21 @@ pub fn define(name: &str, kind: &str, params: &Params) -> Result<Option<Analyzer
     };
     filters.retain(|filter| !matches!(filter, Filter::Stop(words) if words.is_empty()));
     let chain = Chain {
-        char_filters: Vec::new(),
+        char_filters: unnamed(char_filters.clone()),
         tokenizer: Component::new("", tokenizer),
         filters: unnamed(filters),
     };
     let patterns = normalizers.map(|filters| Chain {
-        char_filters: Vec::new(),
+        char_filters: unnamed(char_filters),
         tokenizer: Component::new("", Tokenizer::Keyword),
         filters: unnamed(filters),
     });
     Ok(Some(Analyzer::new(name, chain, patterns)))
 }
 
-fn unnamed(filters: Vec<Filter>) -> Vec<Component<Filter>> {
-    filters
+fn unnamed<T>(parts: Vec<T>) -> Vec<Component<T>> {
+    parts
         .into_iter()
-        .map(|filter| Component::new("", filter))
+        .map(|part| Component::new("", part))
         .collect()
 }

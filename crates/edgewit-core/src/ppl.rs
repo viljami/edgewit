@@ -70,7 +70,7 @@ pub fn type_name(kind: &FieldType) -> &'static str {
         FieldType::Integer => "int",
         FieldType::Short => "smallint",
         FieldType::Byte => "tinyint",
-        FieldType::Date(_) => "timestamp",
+        FieldType::Date(_) | FieldType::DateNanos(_) => "timestamp",
         FieldType::Object(_) => "struct",
         other => other.name(),
     }

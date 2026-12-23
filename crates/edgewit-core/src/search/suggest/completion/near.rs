@@ -4,11 +4,16 @@
 use tantivy_fst::Automaton;
 
 use super::Fuzzy;
+use crate::completion::BETWEEN;
+
+const SEPARATOR: u32 = BETWEEN as u32;
 
 /// The prefixes to look for, one for each way that their analyzer reads the text.
 #[derive(Debug, Clone)]
 pub struct Near {
     words: Vec<Word>,
+    /// Whether the words may be read after a separator too, as Lucene has them behind a context.
+    separated: bool,
     transpositions: bool,
     /// Whether the letters of the prefixes are characters, not bytes.
     characters: bool,
@@ -36,7 +41,7 @@ struct Row {
 /// What of some words is read.
 #[derive(Debug, Clone)]
 pub struct Read {
-    /// By prefix; `None` for one that no words with this start can be near.
+    /// By prefix, and then again for the words after a separator; `None` for one that no words with this start can be near.
     rows: Vec<Option<Row>>,
     /// The bytes of a character that is not whole yet, and how many are missing.
     part: (u32, u32),
@@ -54,7 +59,7 @@ pub enum Place {
 }
 
 impl Near {
-    pub fn new(starts: &[String], fuzzy: &Fuzzy) -> Self {
+    pub fn new(starts: &[String], separated: bool, fuzzy: &Fuzzy) -> Self {
         let words = starts.iter().map(|start| {
             let letters: Vec<u32> = if fuzzy.unicode_aware {
                 start.chars().map(u32::from).collect()
@@ -78,6 +83,7 @@ impl Near {
         });
         Self {
             words: words.collect(),
+            separated,
             transpositions: fuzzy.transpositions,
             characters: fuzzy.unicode_aware,
         }
@@ -109,15 +115,17 @@ impl Near {
     }
 
     fn start(&self) -> Read {
+        let after = |word: &Word| Row::of(word).next(word, SEPARATOR, self.transpositions);
+        let after = self.words.iter().filter(|_| self.separated).map(after);
         let rows = self.words.iter().map(|word| Some(Row::of(word)));
         Read {
-            rows: rows.collect(),
+            rows: rows.chain(after).collect(),
             part: (0, 0),
         }
     }
 
     fn is_near(&self, read: &Read) -> bool {
-        let mut rows = read.rows.iter().zip(&self.words);
+        let mut rows = read.rows.iter().zip(self.words.iter().cycle());
         read.part.1 == 0
             && rows.any(|(row, word)| row.as_ref().is_some_and(|row| row.is_near(word)))
     }
@@ -142,7 +150,7 @@ impl Near {
         let rows: Vec<Option<Row>> = read
             .rows
             .iter()
-            .zip(&self.words)
+            .zip(self.words.iter().cycle())
             .map(|(row, word)| row.as_ref()?.next(word, letter, self.transpositions))
             .collect();
         rows.iter()

@@ -21,6 +21,9 @@ issue proposes one like it.
   `updateable: true` with the same errors, and a filter with a set always has it.
 - **A change is all or nothing.** The rules are checked, the analyzers of every index with the set are built, and only then is the
   file written. Rules that one index cannot use are a 400 that names it. Elasticsearch stores them and leaves the synonyms out.
+- **The rules of a filter let words stand for each other at most 1,000,000 times,** also without a set. A rule of `n` equal
+  words does so `n * (n - 1)` times: one of 4,000 words took minutes to read, while writes waited. Ten thousand rules of ten
+  words fit, and so does one of 1,000. An index that has more in its settings already keeps them.
 - **A set stays while an index uses it,** and an index gets only a set that exists.
 - **The sets are in `synonyms.json`,** one more metadata file: the cluster manager publishes it, and a snapshot's global state
   holds it. The next search on every node reads the change.

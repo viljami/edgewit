@@ -8,7 +8,7 @@ use tantivy::{DocAddress, DocId, Searcher, TantivyDocument, schema::Value as _};
 
 use super::{Nested, Nesting, candidates, is_under, levels};
 use crate::{
-    breaker::{self, Charge},
+    breaker::{self, Charge, Held},
     error::IndexError,
     fields::{self, Conflicts},
     mapping::Mappings,
@@ -36,10 +36,10 @@ pub struct Reading<'a> {
 
 impl<'a> Reading<'a> {
     /// The fields the inner query and the order of the shown objects read, or `None` for every field.
-    fn fields(&self) -> Option<Vec<&'a str>> {
+    fn fields(&self, mappings: &'a Mappings) -> Option<Vec<&'a str>> {
         let mut fields = candidates::reads(&self.query.query)?;
         let sort = self.shown.iter().flat_map(|shown| &shown.sort);
-        fields.extend(sort.map(|spec| spec.field.as_str()));
+        fields.extend(sort.map(|spec| mappings.target(&spec.field)));
         Some(fields)
     }
 }
@@ -49,7 +49,7 @@ pub struct Objects {
     path: String,
     found: Vec<Object>,
     /// Gives their memory back when they are dropped.
-    _charge: Charge,
+    _held: Held,
 }
 
 struct Object {
@@ -70,6 +70,7 @@ struct Whole {
 }
 
 impl Objects {
+    #[must_use]
     pub fn path(&self) -> &str {
         &self.path
     }
@@ -79,18 +80,22 @@ impl Objects {
         self.found.iter().map(|object| object.parent.doc_id)
     }
 
+    #[must_use]
     pub fn parent(&self, object: DocId) -> DocAddress {
         self.found[object as usize].parent
     }
 
+    #[must_use]
     pub fn offsets(&self, object: DocId) -> &[usize] {
         &self.found[object as usize].offsets
     }
 
+    #[must_use]
     pub fn id(&self, object: DocId) -> &str {
         &self.found[object as usize].of.id
     }
 
+    #[must_use]
     pub fn value(&self, object: DocId) -> &Value {
         &self.found[object as usize].value
     }
@@ -115,7 +120,12 @@ pub fn each(
     let weighed = read.scored && candidates::is_weighed(ctx.mappings, &read.query.query);
     let batch = || {
         let kept = read.shown.is_some();
-        Batch::new(ctx, &read.query.path, read.fields(), (!read.scored, kept))
+        Batch::new(
+            ctx,
+            &read.query.path,
+            read.fields(ctx.mappings),
+            (!read.scored, kept),
+        )
     };
     let few = ctx.nesting.scope.is_some() || ctx.searcher.num_docs() <= WEIGHED_DOCS;
     if weighed && few && ctx.peers.is_empty() {
@@ -369,7 +379,7 @@ impl<'a> Batch<'a> {
         let objects = Objects {
             path: self.path.to_owned(),
             found: self.objects,
-            _charge: self.charge,
+            _held: self.charge.keep(),
         };
         Ok((searcher, objects))
     }

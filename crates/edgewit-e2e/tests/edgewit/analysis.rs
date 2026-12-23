@@ -20,8 +20,8 @@ use crate::{
     "tokenizer [uax_url_email] is not supported by Edgewit: see the compatibility page"
 )]
 #[case::analyzer(
-    json!({"analyzer": {"a": {"type": "thai"}}}),
-    "analyzer [thai] is not supported by Edgewit: see the compatibility page"
+    json!({"analyzer": {"a": {"type": "snowball"}}}),
+    "analyzer [snowball] is not supported by Edgewit: see the compatibility page"
 )]
 #[case::file(
     json!({"filter": {"f": {"type": "stop", "stopwords_path": "stop.txt"}}}),

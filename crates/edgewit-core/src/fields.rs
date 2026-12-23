@@ -4,10 +4,10 @@
 
 use serde_json::{Map, Value};
 
-use self::numbers::{float, integer, single};
+use self::completions::completes;
 use crate::{
     analysis::Analyzer,
-    completion, date_format,
+    completion::contexts::Contexts,
     error::IndexError,
     mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties},
 };
@@ -17,9 +17,15 @@ use crate::{
 pub enum Indexed {
     Keyword(String),
     Long(i64),
+    /// An `unsigned_long`.
+    Unsigned(u64),
     Double(f64),
+    /// A `half_float` as it was given; the index has [`crate::decimal::half`] of it.
+    Half(f32),
     Bool(bool),
     Date(i64),
+    /// A `date_nanos`, in nanoseconds.
+    Nanos(i64),
     /// A `text` value and the analyzer that indexes it.
     Text(String, Analyzer),
 }
@@ -60,13 +66,19 @@ pub fn metadata(path: &str) -> Option<&'static str> {
     METADATA.into_iter().find(|name| *name == path)
 }
 
-/// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`].
+/// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`] that
+/// the user may read. An alias is the field it stands for.
 #[must_use]
 pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
-    if metadata(path).is_some() {
-        return Some(&FieldType::Keyword);
+    if let Some(name) = metadata(path) {
+        // It names fields, also those that the user may not see.
+        let hidden = name == IGNORED && mappings.hides_fields();
+        return (!hidden).then_some(&FieldType::Keyword);
     }
-    lookup_in(&mappings.properties, path)
+    match lookup_in(&mappings.properties, path)? {
+        FieldType::Alias(target) => lookup_in(&mappings.properties, target),
+        field => Some(field),
+    }
 }
 
 /// The field at a dotted `path` under `properties`.
@@ -146,6 +158,7 @@ pub fn with_doc_values<'a>(
     if let Some(name) = metadata(path) {
         return Err(no_fielddata(name, name));
     }
+    let path = mappings.target(path);
     match lookup(mappings, path) {
         Some(FieldType::Text(_)) => Err(fielddata_disabled(path)),
         Some(field @ FieldType::Completion(_)) => Err(no_fielddata(path, field.name())),
@@ -164,46 +177,8 @@ pub fn with_doc_values<'a>(
 #[must_use]
 pub fn date_format(field: &FieldType) -> &str {
     match field {
-        FieldType::Date(Some(format)) => format,
+        FieldType::Date(Some(format)) | FieldType::DateNanos(Some(format)) => format,
         _ => DEFAULT_DATE_FORMAT,
-    }
-}
-
-/// One scalar value (not null, not an array, not an object) as `field` indexes it, with OpenSearch's coercions;
-/// `None` when it does not fit.
-#[must_use]
-pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
-    match field {
-        FieldType::Keyword => match value {
-            Value::String(text) => Some(Indexed::Keyword(text.clone())),
-            Value::Number(_) | Value::Bool(_) => Some(Indexed::Keyword(value.to_string())),
-            _ => None,
-        },
-        FieldType::Long => integer(value, i64::MIN, i64::MAX),
-        FieldType::Integer => integer(value, i32::MIN.into(), i32::MAX.into()),
-        FieldType::Short => integer(value, i16::MIN.into(), i16::MAX.into()),
-        FieldType::Byte => integer(value, i8::MIN.into(), i8::MAX.into()),
-        FieldType::Double => float(value).map(Indexed::Double),
-        FieldType::Float => single(value).map(|number| Indexed::Double(f64::from(number))),
-        FieldType::Boolean => match value {
-            Value::Bool(flag) => Some(Indexed::Bool(*flag)),
-            Value::String(text) if text == "true" => Some(Indexed::Bool(true)),
-            Value::String(text) if text == "false" || text.is_empty() => Some(Indexed::Bool(false)),
-            _ => None,
-        },
-        FieldType::Date(_) => date_format::millis(date_format(field), value).map(Indexed::Date),
-        FieldType::Ip => crate::ip::encode(value.as_str()?).map(Indexed::Keyword),
-        FieldType::GeoPoint => {
-            crate::geo::parse_wrapped(value).map(|point| Indexed::Keyword(point.indexed()))
-        }
-        FieldType::Text(text) => match value {
-            Value::String(string) => Some(Indexed::Text(string.clone(), text.index_analyzer())),
-            Value::Number(_) | Value::Bool(_) => {
-                Some(Indexed::Text(value.to_string(), text.index_analyzer()))
-            }
-            _ => None,
-        },
-        FieldType::Object(_) | FieldType::Completion(_) => None,
     }
 }
 
@@ -228,6 +203,9 @@ pub fn is_number(field: &FieldType) -> bool {
             | FieldType::Byte
             | FieldType::Double
             | FieldType::Float
+            | FieldType::UnsignedLong
+            | FieldType::HalfFloat
+            | FieldType::ScaledFloat(_)
     )
 }
 
@@ -240,6 +218,8 @@ struct Found {
     malformed: Vec<String>,
     /// The paths of the `completion` fields with a blank text.
     blank: Vec<String>,
+    /// The values of `completion` fields with contexts, which may be those of other fields.
+    waiting: Vec<(String, Value)>,
     /// The fields that conflict with the mapping.
     conflicts: Conflicts,
 }
@@ -248,10 +228,18 @@ impl Found {
     fn read(mappings: &Mappings, source: &str) -> Self {
         let mut found = Self::default();
         if let Ok(Value::Object(document)) = serde_json::from_str::<Value>(source) {
-            object(&mappings.properties, "", &document, &mut found);
-            found.conflicts = Conflicts::of(mappings, &document);
-            found.leave_out_conflicts();
+            found = Self::of(mappings, &document);
+            found.complete(mappings);
         }
+        found
+    }
+
+    /// What `document` has, but for the texts to complete in a context.
+    fn of(mappings: &Mappings, document: &Map<String, Value>) -> Self {
+        let mut found = Self::default();
+        object(&mappings.properties, "", document, &mut found);
+        found.conflicts = Conflicts::of(mappings, document);
+        found.leave_out_conflicts();
         found
     }
 
@@ -260,6 +248,7 @@ impl Found {
         self.values.retain(|(path, _)| !conflicts.cover(path));
         self.malformed.retain(|path| !conflicts.cover(path));
         self.blank.retain(|path| !conflicts.cover(path));
+        self.waiting.retain(|(path, _)| !conflicts.cover(path));
     }
 
     /// The values that `mappings` keep, as they are indexed.
@@ -290,16 +279,6 @@ pub fn ignored(mappings: &Mappings, source: &str) -> Vec<String> {
     } else {
         Vec::new()
     }
-}
-
-/// Whether one of `properties`, at any depth, is a `completion` field.
-fn completes(properties: &Properties) -> bool {
-    properties.values().any(|field| match field {
-        FieldType::Completion(_) => true,
-        FieldType::Object(inner) => completes(inner),
-        FieldType::Text(text) => completes(&text.fields),
-        _ => false,
-    })
 }
 
 /// Every mapped value of a document `source` that passed [`crate::document::check`], with its dotted path.
@@ -360,6 +339,7 @@ pub fn of_object(
     if let Some(FieldType::Object(properties)) = lookup(mappings, path) {
         objects(properties, path, value, &mut found);
     }
+    found.complete(mappings);
     let is_left_out = |path: &str| {
         without.iter().any(|field| {
             path.strip_prefix(field.as_str())
@@ -409,10 +389,11 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found) {
     match value {
         Value::Null => {}
         _ if let FieldType::Completion(field) = field => {
-            let (terms, blank) = completion::terms(field, value);
-            let terms = terms.into_iter().map(Indexed::Keyword);
-            out.values.extend(terms.map(|term| (path.to_owned(), term)));
-            out.blank.extend(blank.then(|| path.to_owned()));
+            if field.contexts.is_empty() {
+                out.complete_with(field, path, value, &Contexts::new());
+            } else {
+                out.waiting.push((path.to_owned(), value.clone()));
+            }
         }
         // One bad point leaves out all of the field's points, as in OpenSearch.
         _ if matches!(field, FieldType::GeoPoint) => {
@@ -456,17 +437,22 @@ fn read_points(field: &FieldType, value: &Value, out: &mut Vec<Indexed>) -> bool
 }
 
 /// Whether [`IGNORED`] names `field` for a `value` that does not fit it: OpenSearch leaves objects out without a word, and
-/// what `keyword`, `text` and `boolean` fields skip.
+/// what `keyword`, `text`, `boolean` and `scaled_float` fields skip, and numbers (not texts) out of `unsigned_long`'s range.
 fn is_malformed(field: &FieldType, value: &Value) -> bool {
     match field {
-        FieldType::Date(_) | FieldType::Ip => !value.is_object(),
+        FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Ip => !value.is_object(),
+        FieldType::ScaledFloat(_) => false,
+        FieldType::UnsignedLong if value.is_number() => false,
         _ => is_number(field) && !value.is_object() && value != "",
     }
 }
 
+mod coerce;
+mod completions;
 mod conflicts;
-mod numbers;
 
+pub use coerce::coerce;
+pub use completions::{check_contexts, completions};
 pub use conflicts::Conflicts;
 
 #[cfg(test)]

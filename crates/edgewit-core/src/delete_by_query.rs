@@ -10,7 +10,7 @@ use tantivy::{TantivyDocument, collector::DocSetCollector, schema::Value as _};
 use crate::{
     error::IndexError,
     progress::{Progress, Status},
-    search::{self, Filters, Target, clauses, compile, nested::Nesting, query::Query},
+    search::{self, Filters, Target, clauses, compile, query::Query},
     shard::{Change, Decide, Outcome},
 };
 
@@ -165,18 +165,7 @@ pub(crate) fn matching_ids(
 ) -> Result<Vec<String>, IndexError> {
     let searcher = shard.searcher();
     let schema = shard.schema_fields();
-    let ctx = compile::Context {
-        mappings: &meta.mappings,
-        searcher: &searcher,
-        schema,
-        now: search::now(),
-        index: &meta.name,
-        uuid: &meta.uuid,
-        limits: &meta.settings.limits,
-        peers: &[],
-        nesting: Nesting::default(),
-        shard: shard.number(),
-    };
+    let ctx = compile::Context::of((meta, shard), &searcher, search::now());
     let effective = search::filtered(query, filters, &meta.name);
     let compiled = clauses::compile(&effective, &ctx).map_err(|err| err.on_shard(&meta.name))?;
     let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));

@@ -93,6 +93,8 @@ pub struct Cluster {
     metadata: Mutex<()>,
     /// When this node last heard from the cluster (ADR 0127).
     contact: reach::Contact,
+    /// The primaries here that end where their replicas do (ADR 0194).
+    pub compared: replication::resume::Compared,
     /// The peer recoveries this node took as a replica (ADR 0053).
     pub recoveries: recovery::log::Recoveries,
     /// How far this node's replicas are behind with segment replication.
@@ -196,6 +198,7 @@ impl Cluster {
             synced,
             metadata: Mutex::new(()),
             contact: reach::Contact::default(),
+            compared: replication::resume::Compared::default(),
             recoveries: recovery::log::Recoveries::default(),
             lags: segments::lag::Lags::default(),
             tasks,

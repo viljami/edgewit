@@ -1,4 +1,4 @@
-//! An encrypted repository (ADR 0161). What is written is sealed as a file in `data_dir` is ([`crate::vault`]); what is
+//! An encrypted repository (ADR 0167). What is written is sealed as a file in `data_dir` is ([`crate::vault`]); what is
 //! read is opened, unless it is from before the repository was encrypted. Keys stay readable, and with them the names
 //! of snapshots and indices, but not chunks' hashes: they would tell which documents a chunk may hold.
 //!

@@ -1,8 +1,8 @@
 //! Users, roles and permissions in front of the API (ADR 0032), when `security.enabled` is on, as it is by default
 //! (ADR 0038): the HTTP side of the `edgewit-security` crate.
 //!
-//! Every request but `/_plugins/_security/health` needs HTTP Basic credentials of an internal user (401 otherwise, as
-//! OpenSearch answers), `GET /` and `GET /_cluster/health` included. The permission its endpoint needs
+//! Every request but `/_plugins/_security/health` needs credentials ([`sign_in`]; 401 otherwise, as OpenSearch
+//! answers), `GET /` and `GET /_cluster/health` included. The permission its endpoint needs
 //! ([`edgewit_security::action::classify`]) must be granted by the user's roles, or the answer is OpenSearch's 403
 //! `security_exception`, `no permissions for [<actions>] and User [name=…, backend_roles=[…], requestedTenant=null]`.
 //! Requests that name indices in their body are checked item by item ([`bodies`]); the security plugin's endpoints are
@@ -17,6 +17,7 @@ pub mod identity;
 pub mod indices;
 pub(crate) mod on_behalf;
 pub mod restrictions;
+pub mod sign_in;
 pub mod store;
 pub mod tenancy;
 #[cfg(test)]
@@ -24,26 +25,19 @@ mod tests;
 pub mod tokens;
 pub mod warnings;
 
-use std::{
-    collections::BTreeSet,
-    net::{IpAddr, SocketAddr},
-    sync::Arc,
-    time::Instant,
-};
+use std::{collections::BTreeSet, net::SocketAddr, sync::Arc, time::Instant};
 
 use axum::{
     Router,
     extract::{ConnectInfo, Request, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
 };
-use base64::{Engine as _, engine::general_purpose::STANDARD};
 use edgewit_core::engine::Engine;
 use edgewit_security::{
     Security, Subject,
     action::{Access, Required, classify},
-    apitoken,
+    authc::Authc,
     lockout::Lockout,
     user::User,
 };
@@ -76,9 +70,6 @@ pub fn user_name(caller: Option<&Caller>) -> Option<String> {
     caller.map(|caller| caller.0.user.name.clone())
 }
 
-/// The challenge OpenSearch's security plugin sends with a 401.
-const CHALLENGE: &str = r#"Basic realm="OpenSearch Security""#;
-
 /// How many bcrypt checks run at once. Each takes about a quarter of a second of one core; a burst of wrong passwords
 /// then waits here instead of taking every core from searches and writes.
 const CONCURRENT_CHECKS: usize = 2;
@@ -90,6 +81,8 @@ pub struct Layer {
     pub store: store::Store,
     /// `security.restapi_roles_enabled`.
     pub restapi_roles: Vec<String>,
+    /// How users sign in: the domains of `config.yml` (ADR 0172).
+    pub authc: Authc,
     checks: Semaphore,
     /// Failed logins per client address, those the other nodes of a cluster saw included (ADR 0170).
     pub(crate) lockout: Lockout,
@@ -120,6 +113,7 @@ impl Layer {
             engine,
             store,
             restapi_roles: settings.restapi_roles_enabled.clone(),
+            authc: Authc::default(),
             checks: Semaphore::new(CONCURRENT_CHECKS),
             lockout: Lockout::default(),
             writes: tokio::sync::Mutex::new(()),
@@ -167,6 +161,13 @@ impl Layer {
         }
     }
 
+    /// This layer, signing users in as `authc` says (ADR 0172).
+    #[must_use]
+    pub fn with_authc(mut self, authc: Authc) -> Self {
+        self.authc = authc;
+        self
+    }
+
     /// This layer, signing in API keys from `tokens` (ADR 0089).
     #[must_use]
     pub fn with_tokens(mut self, tokens: tokens::Tokens) -> Self {
@@ -188,29 +189,6 @@ impl Layer {
     pub fn with_plugins(mut self, names: Vec<String>) -> Self {
         self.plugins = names;
         self
-    }
-
-    /// The user the request's `Authorization` header names, if its password is right, or the API key it holds, if
-    /// that is live.
-    pub async fn authenticate(
-        &self,
-        headers: &HeaderMap,
-        host: Option<std::net::IpAddr>,
-    ) -> Option<Arc<Subject>> {
-        let value = headers.get(header::AUTHORIZATION)?;
-        if let Some(token) = value.to_str().ok().and_then(apitoken::from_header) {
-            return self.tokens.sign_in(self, token).map(Arc::new);
-        }
-        let (name, password) = basic(value)?;
-        if let Some(subject) = self.security.cached(&name, &password, host) {
-            return Some(subject);
-        }
-        let _permit = self.checks.acquire().await.ok()?;
-        let security = Arc::clone(&self.security);
-        tokio::task::spawn_blocking(move || security.authenticate(&name, &password, host))
-            .await
-            .ok()
-            .flatten()
     }
 
     /// Checks the permissions `required` names, but not its body.
@@ -263,7 +241,7 @@ pub fn protect(router: Router, layer: Arc<Layer>) -> Router {
         .layer(middleware::from_fn_with_state(layer, require))
 }
 
-async fn require(State(layer): State<Arc<Layer>>, request: Request, next: Next) -> Response {
+async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Next) -> Response {
     let access = classify(request.method().as_str(), request.uri().path());
     if let Access::SecurityApi(rest) = &access
         && matches!(rest.as_slice(), [only] if only == "health")
@@ -277,13 +255,17 @@ async fn require(State(layer): State<Arc<Layer>>, request: Request, next: Next) 
     let client = peer.map(|peer| peer.ip());
     // A blocked client's password is not even checked, so it cannot keep the bcrypt checks busy either.
     if client.is_some_and(|client| layer.lockout.is_blocked(client, Instant::now())) {
-        return unauthorized();
+        return sign_in::refuse_unchecked(&layer.authc);
     }
+    let credentials = sign_in::Credentials::take(&layer.authc, &mut request);
     let mut scope = layer
         .auditor
         .scope(&request, client.map(|client| client.to_string()));
-    let Some(subject) = layer.authenticate(request.headers(), client).await else {
-        return failed_login(&layer, scope, peer, request).await;
+    let subject = match layer.authenticate(&credentials, client).await {
+        Ok(subject) => subject,
+        Err(refusal) => {
+            return sign_in::failed(&layer, scope, peer, request, (credentials, refusal)).await;
+        }
     };
     let Some(mut scope) = scope.take() else {
         return authorize(&layer, subject, peer, access, request, next).await;
@@ -302,51 +284,6 @@ async fn require(State(layer): State<Arc<Layer>>, request: Request, next: Next) 
     scope
         .run(authorize(&layer, subject, peer, access, request, next))
         .await
-}
-
-/// The 401 for a request whose credentials are missing or wrong, logged and counted against its client, and recorded
-/// as `FAILED_LOGIN`.
-async fn failed_login(
-    layer: &Layer,
-    scope: Option<audit::Scope>,
-    peer: Option<SocketAddr>,
-    request: Request,
-) -> Response {
-    // A wrong password, an unknown user or a malformed header; never the password itself. The name is the client's
-    // text, so it is logged escaped.
-    let name = request
-        .headers()
-        .get(header::AUTHORIZATION)
-        .map(|value| basic(value).map(|(name, _)| name));
-    if let Some(name) = &name {
-        let address = peer.map_or_else(|| "unknown".to_owned(), |peer| peer.ip().to_string());
-        if let Some(name) = name {
-            tracing::warn!("failed login for user {name:?} from {address}");
-        } else if request
-            .headers()
-            .get(header::AUTHORIZATION)
-            .and_then(|value| value.to_str().ok())
-            .and_then(apitoken::from_header)
-            .is_some()
-        {
-            tracing::warn!(
-                "failed login with an unknown, expired or revoked API key from {address}"
-            );
-        } else {
-            tracing::warn!("failed login with a malformed Authorization header from {address}");
-        }
-        if let Some(peer) = peer {
-            count_failure(&layer.lockout, peer.ip());
-            if let Some(context) = layer.cluster.get() {
-                crate::cluster::logins::tell(context, peer.ip());
-            }
-        }
-    }
-    if let Some(scope) = scope {
-        scope.read_body(request).await;
-        scope.failed_login(name.flatten().as_deref());
-    }
-    unauthorized()
 }
 
 /// Runs the request of a signed-in `subject` if its permissions allow it, recording the privilege events of its
@@ -422,36 +359,4 @@ fn main_action(required: &Required) -> (&'static str, Vec<&str>) {
             Vec::new(),
         ),
     }
-}
-
-/// Counts a failed login of `client` in `lockout`, and logs when that blocks it.
-pub fn count_failure(lockout: &Lockout, client: IpAddr) {
-    if lockout.fail(client, Instant::now()) {
-        tracing::warn!(
-            "blocking {client} for {} s after {} failed logins",
-            edgewit_security::lockout::BLOCK_EXPIRY.as_secs(),
-            edgewit_security::lockout::ALLOWED_TRIES
-        );
-    }
-}
-
-/// The user name and password of an HTTP Basic `Authorization` header. The scheme is case-insensitive.
-fn basic(value: &HeaderValue) -> Option<(String, String)> {
-    let (scheme, credentials) = value.to_str().ok()?.trim().split_once(' ')?;
-    if !scheme.eq_ignore_ascii_case("basic") {
-        return None;
-    }
-    let decoded = String::from_utf8(STANDARD.decode(credentials.trim()).ok()?).ok()?;
-    let (name, password) = decoded.split_once(':')?;
-    Some((name.to_owned(), password.to_owned()))
-}
-
-/// OpenSearch's 401: a plain-text `Unauthorized` and a Basic challenge.
-fn unauthorized() -> Response {
-    let mut response = (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
-    response.headers_mut().insert(
-        header::WWW_AUTHENTICATE,
-        HeaderValue::from_static(CHALLENGE),
-    );
-    response
 }

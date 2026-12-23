@@ -74,6 +74,8 @@ pub enum State {
     Suggested(Vec<Vec<suggest::Entry>>),
     /// The same of its `completion` suggestions, when there are any.
     Completed(Vec<Vec<suggest::Completed>>),
+    /// And what the shard's part of the search took, as JSON, when the request has `profile`.
+    Profiled(String),
 }
 
 /// A bucket: its document count and the states of the aggregations nested in it.
@@ -112,12 +114,16 @@ impl State {
             },
             AggKind::Percentiles { compression, .. }
             | AggKind::MedianAbsoluteDeviation { compression } => Self::Percentiles(if shard {
+                breaker::grew(size_of::<Digest>());
                 vec![Digest::new(*compression)]
             } else {
                 Vec::new()
             }),
             AggKind::WeightedAvg(_) => Self::Weighted(Weighted::default()),
-            AggKind::GeoBounds { .. } | AggKind::GeoCentroid => Self::Points(Box::default()),
+            AggKind::GeoBounds { .. } | AggKind::GeoCentroid => {
+                breaker::grew(size_of::<Points>());
+                Self::Points(Box::default())
+            }
             AggKind::Cardinality { precision } => Self::Cardinality(Distinct::new(*precision)),
             // `top_hits` never reaches the engine (`top_hits::strip`).
             AggKind::TopHits(_) => Self::Cardinality(Distinct::new(0)),
@@ -130,22 +136,22 @@ impl State {
             | AggKind::Missing
             | AggKind::Global
             | AggKind::Nested(_)
-            | AggKind::ReverseNested(_) => Self::Ranges(vec![Bucket::new(&agg.subs, shard)]),
+            | AggKind::ReverseNested(_) => Self::ranges(1, agg, shard),
             AggKind::Filters(filters) => {
                 let buckets = filters.filters.len() + usize::from(filters.other.is_some());
-                Self::Ranges(
-                    (0..buckets)
-                        .map(|_| Bucket::new(&agg.subs, shard))
-                        .collect(),
-                )
+                Self::ranges(buckets, agg, shard)
             }
-            AggKind::Range { ranges, .. } => Self::Ranges(
-                ranges
-                    .iter()
-                    .map(|_| Bucket::new(&agg.subs, shard))
-                    .collect(),
-            ),
+            AggKind::Range { ranges, .. } => Self::ranges(ranges.len(), agg, shard),
         }
+    }
+
+    /// `count` empty buckets of `agg`; none once the search is past the memory limit and about to fail, because each may
+    /// hold as many again.
+    fn ranges(count: usize, agg: &Agg, shard: bool) -> Self {
+        breaker::grew(count * size_of::<Bucket>());
+        let count = if breaker::tripped() { 0 } else { count };
+        let buckets = (0..count).map(|_| Bucket::new(&agg.subs, shard));
+        Self::Ranges(buckets.collect())
     }
 
     /// Whether `states`, a shard's, hold one for each of `aggs`. A node of an older release leaves out those it knows
@@ -201,6 +207,9 @@ impl State {
             (Self::Points(points), Self::Points(more)) => points.merge(&more),
             (Self::Buckets(buckets), Self::Buckets(more)) => {
                 for (key, bucket) in more.into_sorted() {
+                    if breaker::tripped() {
+                        return;
+                    }
                     buckets
                         .bucket(key, || Bucket::new(&agg.subs, false))
                         .merge(bucket, agg);
@@ -335,7 +344,7 @@ fn collect_one(
                 );
             }
         }
-        State::Empty | State::Suggested(_) | State::Completed(_) => {}
+        State::Empty | State::Suggested(_) | State::Completed(_) | State::Profiled(_) => {}
         State::Weighted(weighted) => {
             if let (Some(weights), Some(plan)) = (reader.subs.first_mut(), plan.subs.first()) {
                 weights.read_values(plan, doc);
@@ -394,6 +403,7 @@ pub fn bucket_key(agg: &Agg, value: &Val) -> Option<Key> {
         } => {
             let millis = match value {
                 Val::Int(n) => *n,
+                Val::Big(_) => i64::MAX,
                 Val::Float(f) => super::values::to_i64(*f),
                 Val::Text(_) | Val::Point(_) => return None,
             };

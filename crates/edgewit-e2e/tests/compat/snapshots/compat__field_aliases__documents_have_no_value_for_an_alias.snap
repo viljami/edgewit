@@ -1,0 +1,173 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_aliases.rs
+expression: shown
+---
+[
+  [
+    {
+      "an": 3
+    },
+    false,
+    {
+      "caused_by": [
+        "illegal_argument_exception",
+        "Cannot write to a field alias [an]."
+      ],
+      "error": [
+        "mapper_parsing_exception",
+        "failed to parse"
+      ]
+    }
+  ],
+  [
+    {
+      "an": null
+    },
+    false,
+    {
+      "caused_by": [
+        "illegal_argument_exception",
+        "Cannot write to a field alias [an]."
+      ],
+      "error": [
+        "mapper_parsing_exception",
+        "failed to parse"
+      ]
+    }
+  ],
+  [
+    {
+      "an": [
+        3
+      ]
+    },
+    false,
+    {
+      "caused_by": [
+        "illegal_argument_exception",
+        "Cannot write to a field alias [an]."
+      ],
+      "error": [
+        "mapper_parsing_exception",
+        "failed to parse"
+      ]
+    }
+  ],
+  [
+    {
+      "an": [
+        [],
+        []
+      ]
+    },
+    true,
+    {
+      "caused_by": [
+        null,
+        null
+      ],
+      "error": [
+        null,
+        null
+      ]
+    }
+  ],
+  [
+    {
+      "an": [
+        null
+      ]
+    },
+    false,
+    {
+      "caused_by": [
+        "illegal_argument_exception",
+        "Cannot write to a field alias [an]."
+      ],
+      "error": [
+        "mapper_parsing_exception",
+        "failed to parse"
+      ]
+    }
+  ],
+  [
+    {
+      "at": {
+        "x": 1
+      }
+    },
+    false,
+    {
+      "caused_by": [
+        "illegal_argument_exception",
+        "Cannot write to a field alias [at]."
+      ],
+      "error": [
+        "mapper_parsing_exception",
+        "failed to parse"
+      ]
+    }
+  ],
+  [
+    {
+      "in": {
+        "ak": "z"
+      }
+    },
+    false,
+    {
+      "caused_by": [
+        "illegal_argument_exception",
+        "Cannot write to a field alias [in.ak]."
+      ],
+      "error": [
+        "mapper_parsing_exception",
+        "failed to parse"
+      ]
+    }
+  ],
+  [
+    {
+      "in.ak": "z"
+    },
+    false,
+    {
+      "caused_by": [
+        "illegal_argument_exception",
+        "Cannot write to a field alias [in.ak]."
+      ],
+      "error": [
+        "mapper_parsing_exception",
+        "failed to parse"
+      ]
+    }
+  ],
+  [
+    {
+      "o": {
+        "ak": "z"
+      }
+    },
+    false,
+    {
+      "caused_by": [
+        "illegal_argument_exception",
+        "Cannot write to a field alias [o.ak]."
+      ],
+      "error": [
+        "mapper_parsing_exception",
+        "failed to parse"
+      ]
+    }
+  ],
+  {
+    "caused_by": [
+      "illegal_argument_exception",
+      "Cannot write to a field alias [ak]."
+    ],
+    "error": [
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  }
+]

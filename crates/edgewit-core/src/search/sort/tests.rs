@@ -10,6 +10,7 @@ fn field(kind: SortKind, descending: bool) -> SortField {
         spec: SortSpec::new("f", descending),
         kind,
         missing: Key::Text(None),
+        dates: None,
     }
 }
 

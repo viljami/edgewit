@@ -13,6 +13,7 @@ use crate::{
 mod marker;
 mod phrase;
 mod terms;
+mod values;
 
 pub use marker::{Marker, Markers};
 
@@ -39,6 +40,8 @@ pub struct FieldOptions {
     pub fragment_size: usize,
     /// `0`: the whole value as one fragment.
     pub number_of_fragments: usize,
+    /// `offsets`, which OpenSearch does not have: show where the marked words stand in the values too.
+    pub offsets: bool,
 }
 
 /// The settings a `highlight` object and each of its fields may carry and Edgewit applies or accepts.
@@ -78,6 +81,7 @@ pub fn parse(field: &Field) -> Result<Highlight, IndexError> {
         pattern: String::new(),
         fragment_size: DEFAULT_FRAGMENT_SIZE,
         number_of_fragments: DEFAULT_FRAGMENTS,
+        offsets: false,
     };
     let mut fields = Vec::new();
     let (mut pre, mut post) = (false, false);
@@ -165,6 +169,7 @@ fn fragment_option(entry: &Field, options: &mut FieldOptions) -> Result<bool, In
     match entry.name.as_str() {
         "fragment_size" => options.fragment_size = count(entry)?,
         "number_of_fragments" => options.number_of_fragments = count(entry)?,
+        "offsets" => options.offsets = flag(entry)?,
         name => return Ok(ACCEPTED.contains(&name)),
     }
     Ok(true)

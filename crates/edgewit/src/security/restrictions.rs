@@ -3,7 +3,7 @@
 //! answered in full.
 //!
 //! Searches (`_search`, `_msearch`, `_count`, `_cat/count`, scrolls), `GET /{index}/_doc/{id}`, `_mget` and
-//! `_field_caps` and the change feed (ADR 0164) apply them. Updates are refused as OpenSearch refuses them. Every other request that reads documents
+//! `_field_caps` and the change feed (ADR 0171) apply them. Updates are refused as OpenSearch refuses them. Every other request that reads documents
 //! of a restricted index is refused with a 403 `security_exception`: `_reindex`, `_delete_by_query`,
 //! `_update_by_query`, `_clone`, `_split`, `_shrink` and point in time searches. In a cluster every node applies them to its own shards, from the
 //! user's identity the coordinating node sends ([`super::identity`]).
@@ -190,7 +190,7 @@ impl Reader {
             None => source,
         };
         Ok(Some(match restriction.masks {
-            Some(masks) => restrict::mask::source(&*masks.0, shown),
+            Some(masks) => restrict::mask::source(&*masks.0, &meta.mappings, shown),
             None => shown,
         }))
     }
@@ -298,9 +298,15 @@ pub fn refuse_unsafe<'a>(
     }
     let body: Value = serde_json::from_slice(raw).unwrap_or(Value::Null);
     for meta in restricted {
-        if meta.hidden_documents && body.get("suggest").is_some() {
+        // What `profile` counts and shows has the query that hides documents in it.
+        let shows_all = ["suggest", "profile"];
+        let shows_all = shows_all.iter().find(|name| {
+            body.get(**name)
+                .is_some_and(|value| *value != false && *value != "false")
+        });
+        if let (true, Some(name)) = (meta.hidden_documents, shows_all) {
             return Err(IndexError::security(format!(
-                "[suggest] is not supported by Edgewit yet for a user whose roles hide documents (dls) on [{}]",
+                "[{name}] is not supported by Edgewit yet for a user whose roles hide documents (dls) on [{}]",
                 meta.name
             )));
         }

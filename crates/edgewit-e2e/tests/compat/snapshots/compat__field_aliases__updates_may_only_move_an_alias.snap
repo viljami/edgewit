@@ -1,0 +1,155 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_aliases.rs
+expression: shown
+---
+[
+  [
+    {
+      "ak": {
+        "path": "n",
+        "type": "alias"
+      }
+    },
+    200,
+    null,
+    null
+  ],
+  [
+    {
+      "new": {
+        "path": "k",
+        "type": "alias"
+      }
+    },
+    200,
+    null,
+    null
+  ],
+  [
+    {
+      "new": {
+        "path": "nope",
+        "type": "alias"
+      }
+    },
+    400,
+    "mapper_parsing_exception",
+    "Invalid [path] value [nope] for field alias [new]: an alias must refer to an existing field in the mappings."
+  ],
+  [
+    {
+      "ak": {
+        "type": "keyword"
+      }
+    },
+    400,
+    "illegal_argument_exception",
+    "Cannot merge a field alias mapping [ak] with a mapping that is not for a field alias."
+  ],
+  [
+    {
+      "k": {
+        "path": "n",
+        "type": "alias"
+      }
+    },
+    400,
+    "illegal_argument_exception",
+    "mapper [k] cannot be changed from type [keyword] to [FieldAliasMapper]"
+  ],
+  [
+    {
+      "ak": {
+        "properties": {
+          "x": {
+            "type": "keyword"
+          }
+        }
+      }
+    },
+    400,
+    "illegal_argument_exception",
+    "can't merge a non object mapping [ak] with an object mapping"
+  ],
+  {
+    "mappings": {
+      "properties": {
+        "ad": {
+          "path": "d",
+          "type": "alias"
+        },
+        "ag": {
+          "path": "g",
+          "type": "alias"
+        },
+        "ak": {
+          "path": "n",
+          "type": "alias"
+        },
+        "an": {
+          "path": "n",
+          "type": "alias"
+        },
+        "ar": {
+          "path": "t.raw",
+          "type": "alias"
+        },
+        "at": {
+          "path": "t",
+          "type": "alias"
+        },
+        "d": {
+          "type": "date"
+        },
+        "g": {
+          "type": "geo_point"
+        },
+        "in": {
+          "properties": {
+            "ak": {
+              "path": "k",
+              "type": "alias"
+            }
+          }
+        },
+        "k": {
+          "type": "keyword"
+        },
+        "n": {
+          "type": "long"
+        },
+        "new": {
+          "path": "k",
+          "type": "alias"
+        },
+        "o": {
+          "properties": {
+            "ak": {
+              "path": "o.k",
+              "type": "alias"
+            },
+            "an": {
+              "path": "o.n",
+              "type": "alias"
+            },
+            "k": {
+              "type": "keyword"
+            },
+            "n": {
+              "type": "long"
+            }
+          },
+          "type": "nested"
+        },
+        "t": {
+          "fields": {
+            "raw": {
+              "type": "keyword"
+            }
+          },
+          "type": "text"
+        }
+      }
+    }
+  }
+]

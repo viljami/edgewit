@@ -19,7 +19,7 @@ use serde_json::{Map, Value};
 use self::{
     document::Document,
     geo::Databases,
-    processor::{Env, Flow, Processor, handle, parse_list, run_all},
+    processor::{Env, Flow, Processor, parse_list, run_all, set_back},
 };
 use crate::error::{ErrorKind, IndexError};
 
@@ -108,17 +108,10 @@ impl Pipeline {
         let previous = doc
             .ingest_mut()
             .insert("pipeline".into(), Value::String(id.to_owned()));
-        let result = match run_all(&self.processors, doc, env) {
-            Ok(flow) => Ok(flow),
-            Err(failure) if !self.on_failure.is_empty() => {
-                handle(&self.on_failure, &failure, doc, env).map_err(|failure| failure.error)
-            }
-            Err(failure) => Err(failure.error),
-        };
-        match previous {
-            Some(previous) => doc.ingest_mut().insert("pipeline".into(), previous),
-            None => doc.ingest_mut().remove("pipeline"),
-        };
+        let result = run_all(&self.processors, &self.on_failure, doc, env);
+        let mut result = result.map_err(|failure| failure.error);
+        let parts = result.as_mut().map_or(&mut [][..], Flow::parts);
+        set_back("pipeline", previous.as_ref(), doc, parts);
         env.running.pop();
         result
     }

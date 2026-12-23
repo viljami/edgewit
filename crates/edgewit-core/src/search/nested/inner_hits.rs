@@ -15,7 +15,7 @@ use crate::{
     json_tree::{Kind, Node},
     restrict,
     search::{
-        Target, annotate,
+        Target, aliased, annotate,
         collect::{Hit, best},
         compile::Context,
         fetch_fields,
@@ -209,6 +209,7 @@ fn of(
     query: &Query,
     parents: &[DocAddress],
 ) -> Result<Vec<Map<String, Value>>, IndexError> {
+    let query = &*aliased::query(query, ctx.mappings);
     let mut all = vec![Map::new(); parents.len()];
     if parents.is_empty() {
         return Ok(all);
@@ -376,8 +377,8 @@ impl Page<'_> {
                 out.insert("fields".into(), shown.into());
             }
         }
-        if let Some(marked) = marker.and_then(|marker| marker.render(&alone)) {
-            out.insert("highlight".into(), marked.into());
+        if let Some(marker) = marker {
+            marker.mark(&alone, &mut out);
         }
         if !request.sort.is_empty() && !matches!(fields, [only] if only.kind == SortKind::Score) {
             let sort = fields.iter().zip(&hit.keys);

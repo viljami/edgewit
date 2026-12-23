@@ -4,10 +4,14 @@ use rstest::{fixture, rstest};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+mod aliases;
 mod annotated;
+mod decimals;
+mod nanos;
 mod narrowing;
 mod sorting;
 mod stopping;
+mod unsigned;
 
 use super::*;
 use crate::{

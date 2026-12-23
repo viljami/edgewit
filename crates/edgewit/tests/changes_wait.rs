@@ -1,4 +1,4 @@
-//! `GET /_edgewit/{index}/_changes?wait_for_changes=true` (ADR 0164): a read that finds nothing answers when there is a
+//! `GET /_edgewit/{index}/_changes?wait_for_changes=true` (ADR 0171): a read that finds nothing answers when there is a
 //! change, or without one after `timeout`. The in-process server has no refresh schedule: the test refreshes.
 
 mod common;

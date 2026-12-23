@@ -41,6 +41,7 @@ mod remote_store;
 mod replicas;
 mod reroute;
 mod resize;
+mod resumed_primary;
 mod rollups;
 mod routing;
 mod search_timeout;
@@ -62,13 +63,14 @@ mod transport;
 mod whole_results;
 
 use std::{
-    net::{SocketAddr, TcpListener},
+    net::SocketAddr,
     path::{Path, PathBuf},
     process::Stdio,
     time::Duration,
 };
 
 use edgewit_cluster::client::Client;
+use edgewit_testkit_ports::free_port;
 use http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -79,6 +81,9 @@ use tokio::{
 
 /// How long a cluster may take to form, elect a manager, or notice a node is gone.
 const SETTLE: Duration = Duration::from_secs(60);
+
+/// How many of the last lines of each node's log a failure shows.
+const LOG_LINES: usize = 15;
 
 /// One node: its name, ports, data directory, and process while it runs.
 struct Node {
@@ -104,19 +109,8 @@ struct Cluster {
     _serial: MutexGuard<'static, ()>,
 }
 
-/// One cluster at a time: a port picked by [`free_port`] stays free only until a process binds it, and a node of
-/// another test's cluster must not take it.
+/// One cluster at a time: four nodes each would leave none of them enough of the machine.
 static SERIAL: Mutex<()> = Mutex::const_new(());
-
-/// `count` distinct ports nothing listens on right now: all are held until all are picked, so none repeats.
-fn free_ports(count: usize) -> Vec<u16> {
-    let held: Vec<TcpListener> = (0..count)
-        .map(|_| TcpListener::bind("127.0.0.1:0").expect("bind an ephemeral port"))
-        .collect();
-    held.iter()
-        .map(|listener| listener.local_addr().expect("a bound address").port())
-        .collect()
-}
 
 impl Cluster {
     /// Starts `n1`..`n3` (cluster managers and data) and `c1` (coordinating only).
@@ -143,13 +137,12 @@ impl Cluster {
             .file_name()
             .map(|name| name.to_string_lossy().replace('.', "-"))
             .expect("a temp dir name");
-        let mut ports = free_ports(8).into_iter();
         let mut nodes: Vec<Node> = ["n1", "n2", "n3", "c1"]
             .into_iter()
             .map(|name| Node {
                 name: name.to_owned(),
-                http: SocketAddr::from(([127, 0, 0, 1], ports.next().unwrap_or_default())),
-                transport: ports.next().unwrap_or_default(),
+                http: SocketAddr::from(([127, 0, 0, 1], free_port())),
+                transport: free_port(),
                 data_dir: dir.path().join(name),
                 roles: if name == "c1" {
                     ""
@@ -254,10 +247,23 @@ impl Cluster {
             }
             assert!(
                 tokio::time::Instant::now() < deadline,
-                "GET {path} never settled: {answer:?}"
+                "GET {path} never settled: {answer:?}\n{}",
+                self.logs_end()
             );
             tokio::time::sleep(Duration::from_millis(200)).await;
         }
+    }
+
+    /// The last lines each node logged, for a failure: the logs are deleted with the cluster's directory.
+    fn logs_end(&self) -> String {
+        let ends = self.nodes.iter().map(|node| {
+            let log = std::fs::read(node.data_dir.with_extension("log")).unwrap_or_default();
+            let log = String::from_utf8_lossy(&log);
+            let lines: Vec<&str> = log.lines().collect();
+            let end = lines[lines.len().saturating_sub(LOG_LINES)..].join("\n");
+            format!("--- {}\n{end}", node.name)
+        });
+        ends.collect::<Vec<_>>().join("\n")
     }
 
     async fn wait_for_nodes(&self, at: usize, count: u64) -> Value {
@@ -292,11 +298,10 @@ impl Cluster {
 
     /// [`Cluster::add_data_node`] with other `roles`.
     fn add_node(&mut self, name: &str, roles: &'static str) -> usize {
-        let ports = free_ports(2);
         let node = Node {
             name: name.to_owned(),
-            http: SocketAddr::from(([127, 0, 0, 1], ports[0])),
-            transport: ports[1],
+            http: SocketAddr::from(([127, 0, 0, 1], free_port())),
+            transport: free_port(),
             data_dir: self.dir.path().join(name),
             roles,
             child: None,

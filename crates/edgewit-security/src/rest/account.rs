@@ -27,14 +27,13 @@ pub fn get(config: &SecurityConfig, subject: &Subject, tenant: Option<&str>) -> 
     }
 }
 
-/// The user's attribute names as OpenSearch lists them: `attr.internal.<name>`.
+/// The user's attribute names as OpenSearch lists them.
 #[must_use]
 pub fn attribute_names(subject: &Subject) -> Vec<String> {
     subject
         .user
-        .attributes
-        .keys()
-        .map(|name| format!("attr.internal.{name}"))
+        .named_attributes()
+        .map(|(name, _)| name)
         .collect()
 }
 

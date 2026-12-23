@@ -1,0 +1,48 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_aliases.rs
+expression: shown
+---
+[
+  {
+    "s": [
+      {
+        "length": 2,
+        "offset": 0,
+        "options": [
+          {
+            "_id": "1",
+            "_score": 1.0,
+            "_source": {
+              "c": "quick fox"
+            },
+            "text": "quick fox"
+          }
+        ],
+        "text": "qu"
+      }
+    ]
+  },
+  {
+    "s": [
+      {
+        "length": 2,
+        "offset": 0,
+        "options": [
+          {
+            "_id": "1",
+            "_score": 1.0,
+            "_source": {
+              "c": "quick fox"
+            },
+            "text": "quick fox"
+          }
+        ],
+        "text": "qu"
+      }
+    ]
+  },
+  [
+    "illegal_argument_exception",
+    "no mapping found for field [none]"
+  ]
+]

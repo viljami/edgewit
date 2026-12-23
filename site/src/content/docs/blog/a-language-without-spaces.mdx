@@ -1,0 +1,51 @@
+---
+title: 'A language without spaces'
+description: 'Edgewit now finds the words of Thai text, with a dictionary of 26,383 words. It has all 35 language analyzers of OpenSearch.'
+date: 2026-12-23T22:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Search a field of Thai text for แมว, cat, and nothing comes back, though a cat sleeps on the chair in it. With the thai analyzer it does. It is the last of OpenSearch''s 35 language analyzers.'
+---
+
+`แมวนอนอยู่บนเก้าอี้` says that the cat sleeps on the chair. The cat is the first three letters, `แมว`. Search for it in an
+ordinary `text` field and you get nothing, in OpenSearch and in Edgewit: without a space, the sentence is one word.
+
+Give the field the `thai` analyzer:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/notes -H 'content-type: application/json' -d '{
+  "mappings": {"properties": {"text": {"type": "text", "analyzer": "thai"}}}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/notes/_doc?refresh=true' -H 'content-type: application/json' \
+  -d '{"text": "แมวนอนอยู่บนเก้าอี้"}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/notes/_search -H 'content-type: application/json' \
+  -d '{"query": {"match": {"text": "แมว"}}, "highlight": {"fields": {"text": {}}}}'
+```
+
+The highlight is `<em>แมว</em>นอนอยู่บนเก้าอี้`. A search for the chair, `เก้าอี้`, finds it too.
+
+## Where the words come from
+
+A dictionary. The analyzer takes the longest word that fits, and a shorter one when what follows makes no word:
+
+| Text | Words |
+|---|---|
+| `แมวนอนอยู่บนเก้าอี้` | `แมว` `นอน` `บน` `เก้าอี้` (`อยู่` is a stop word) |
+| `เด็กๆ`, where `ๆ` repeats the word | `เด็ก` `เด็ก` |
+| `๗ โมง` | `7` `โมง` |
+
+OpenSearch uses the dictionary of the Java runtime, and its licence, the GPL, rules it out for Edgewit. Ours comes from
+ICU, the Unicode project's library: 26,383 words, 0.5 MB in the source.
+
+## How close it is
+
+For the other languages with a stemmer, [every word we compared](../search-in-34-languages/) gave OpenSearch's token. Thai
+cannot do that with another dictionary, so we counted. In 1,505 Thai texts OpenSearch found 9,499 words; 85.5% of them are
+words in Edgewit too.
+
+Most of the rest are compounds that one dictionary has and the other has not. Edgewit keeps `ค้นหา`, search, as one word, and
+OpenSearch splits it. OpenSearch keeps `เครื่องบิน`, aeroplane, and Edgewit splits it. The query is split like the text, so
+the word still finds its documents; the ranking can differ.
+
+`thai` came with Edgewit 9.0.0. [Searching in your language](../../guides/mappings/#searching-in-your-language) lists the
+other 34.

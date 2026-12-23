@@ -148,3 +148,5 @@ fn action(index: usize, step: &str, status: &str) -> Managed {
 fn whether_a_snapshot_is_next(#[case] managed: Managed, #[case] next: bool) {
     assert_eq!(takes_snapshot(&managed), next);
 }
+
+mod actions;

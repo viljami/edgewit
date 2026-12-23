@@ -1,4 +1,4 @@
-//! Which of some documents a query matches: what a change feed asks of a document-level security query (ADR 0164).
+//! Which of some documents a query matches: what a change feed asks of a document-level security query (ADR 0171).
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -32,6 +32,7 @@ pub fn among(
         peers: &[],
         nesting: Nesting::default(),
         shard,
+        profile: None,
     };
     let compiled = clauses::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;
     let failed = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));

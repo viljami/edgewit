@@ -15,6 +15,7 @@ use super::{
 use crate::{
     breaker::{self, Charge},
     error::IndexError,
+    search::column::Num,
     stop,
 };
 
@@ -40,6 +41,8 @@ pub fn render(
 
 fn one(agg: &Agg, plan: &Plan, mut state: State, charge: &Charge) -> Result<Value, IndexError> {
     if let Some(shown) = metrics::shown(agg, plan, &mut state) {
+        // The bucket around counts the rest ([`breaker::bucket`]).
+        breaker::grew(breaker::size_of(&shown) - breaker::shallow(&shown));
         return Ok(shown);
     }
     Ok(match (&agg.kind, state) {
@@ -282,16 +285,13 @@ fn listed(
 }
 
 fn as_f64(key: &Key) -> f64 {
-    match key {
-        Key::Long(n) => to_f64(*n),
-        Key::Double(x) => *x,
-        Key::Text(_) => f64::NAN,
-    }
+    key.number().map_or(f64::NAN, Num::as_f64)
 }
 
 fn key_value(key: &Key) -> Value {
     match key {
         Key::Long(n) => Value::from(*n),
+        Key::Big(n) => Value::from(*n),
         Key::Double(x) => number(*x),
         Key::Text(text) => Value::String(text.to_string()),
     }

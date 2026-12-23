@@ -6,12 +6,12 @@ use rstest::{fixture, rstest};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-use super::{FieldRule, Restriction, Restrictions, apply};
+use super::{FieldRule, Mask, Masked, Restriction, Restrictions, apply, restrict_meta};
 use crate::{
     catalog::{Catalog, IndexMeta},
     engine::Engine,
     json_tree,
-    mapping::Mappings,
+    mapping::{MappingUpdate, Mappings},
     search::{self, query, request},
     shard::Change,
 };
@@ -116,7 +116,8 @@ fn people() -> People {
     meta.mappings = Mappings::parse(&json!({"properties": {
         "owner": {"type": "keyword"},
         "ssn": {"type": "keyword"},
-        "note": {"type": "text"}
+        "note": {"type": "text"},
+        "age": {"type": "long", "ignore_malformed": true}
     }}))
     .unwrap();
     engine.catalog().create(meta).unwrap();
@@ -187,6 +188,46 @@ fn a_hidden_field_matches_nothing(people: People, #[case] body: Value) {
     assert_eq!(people.search(&body, hidden_ssn()).hits, Vec::<Value>::new());
 }
 
+/// A role can leave documents out by a field that it hides too.
+#[rstest]
+fn the_query_reads_hidden_fields(people: People) {
+    let without = query::Query::Bool(query::Bool {
+        must_not: vec![query::Query::Term {
+            field: "ssn".to_owned(),
+            value: json!("111"),
+            boost: 1.0,
+        }],
+        boost: 1.0,
+        ..query::Bool::default()
+    });
+    let restriction = || Restriction::new(vec![without.clone()], &[vec!["~ssn".to_owned()]]);
+    let nothing = json!({"query": {"term": {"ssn": "222"}}});
+
+    let every = people.search(&json!({}), restriction());
+
+    assert_eq!(ids(&every), ["2", "3"]);
+    assert_eq!(every.total, Some((2, true)));
+    assert!(people.search(&nothing, restriction()).hits.is_empty());
+}
+
+/// `_ignored` names fields, also those that a rule hides.
+#[rstest]
+#[case::term(json!({"term": {"_ignored": "age"}}))]
+#[case::wildcard(json!({"wildcard": {"_ignored": "a*"}}))]
+#[case::exists(json!({"exists": {"field": "_ignored"}}))]
+#[case::query_string(json!({"query_string": {"query": "_ignored:age"}}))]
+#[case::multi_match(json!({"multi_match": {"query": "age", "fields": ["_ig*"]}}))]
+fn queries_do_not_tell_what_was_ignored(people: People, #[case] query: Value) {
+    let (_, shard) = people.engine.index_for("people", "4").unwrap();
+    let source = json!({"age": "old"}).to_string();
+    shard.write("4", |_| Ok(Change::Index(source))).unwrap();
+    people.engine.refresh("people").unwrap();
+    let body = json!({"query": query});
+
+    assert_eq!(ids(&people.search(&body, Restriction::default())), ["4"]);
+    assert!(people.search(&body, hidden_ssn()).hits.is_empty());
+}
+
 #[rstest]
 fn a_hidden_field_is_in_no_hit_part(people: People) {
     let body = json!({
@@ -242,4 +283,75 @@ fn an_alias_filter_and_the_query_both_apply(people: People) {
     let result = search::search(&targets, &parsed).unwrap();
 
     assert_eq!(ids(&result), ["1"]);
+}
+
+/// `ssn` under another name, `n`, too.
+fn also_named(mut meta: IndexMeta) -> IndexMeta {
+    let update = json!({"properties": {
+        "n": {"type": "alias", "path": "ssn"},
+        "o": {"properties": {"n": {"type": "alias", "path": "ssn"}, "own": {"type": "alias", "path": "owner"}}},
+    }});
+    let update = MappingUpdate::parse(&update).unwrap();
+    meta.mappings.merge(&update).unwrap();
+    meta
+}
+
+#[derive(Debug)]
+struct MaskSsn;
+
+impl Mask for MaskSsn {
+    fn masks(&self, path: &str) -> bool {
+        path == "ssn"
+    }
+
+    fn mask(&self, path: &str, _: &str) -> Option<String> {
+        self.masks(path).then(|| "masked".to_owned())
+    }
+}
+
+#[rstest]
+#[case::hidden(hidden_ssn())]
+#[case::masked(Restriction { masks: Some(Masked(Arc::new(MaskSsn))), ..Restriction::default() })]
+fn a_restricted_field_has_no_other_name(people: People, #[case] restriction: Restriction) {
+    let meta = also_named(people.engine.catalog().get("people").unwrap());
+    let restrictions = Restrictions::from([("people".to_owned(), restriction)]);
+
+    let seen = restrict_meta(meta, &restrictions).mappings;
+
+    assert_eq!(seen.aliases(), [("o.own".to_owned(), "owner")]);
+}
+
+/// Else a role that leaves documents out by the other name would show them.
+#[rstest]
+#[case::hidden(&["~ssn"], None)]
+#[case::masked(&[], Some(Masked(Arc::new(MaskSsn))))]
+fn the_query_reads_the_other_name_of_a_restricted_field(
+    people: People,
+    #[case] fls: &[&str],
+    #[case] masks: Option<Masked>,
+) {
+    let (meta, shard) = people.engine.index_for("people", "1").unwrap();
+    let rules: Vec<_> = fls.iter().map(|&field| vec![field.to_owned()]).collect();
+    let without = query::Query::Bool(query::Bool {
+        must_not: vec![query::Query::Term {
+            field: "n".to_owned(),
+            value: json!("111"),
+            boost: 1.0,
+        }],
+        boost: 1.0,
+        ..query::Bool::default()
+    });
+    let restriction = Restriction {
+        masks,
+        ..Restriction::new(vec![without], &rules)
+    };
+    let restrictions = Restrictions::from([("people".to_owned(), restriction)]);
+
+    let targets = vec![(also_named(meta), shard)];
+    let (targets, filters) = apply(targets, BTreeMap::new(), &restrictions);
+    let node = json_tree::parse("{}").unwrap();
+    let mut parsed = request::search(Some(&node), None, None).unwrap();
+    parsed.filters = filters;
+
+    assert_eq!(ids(&search::search(&targets, &parsed).unwrap()), ["2", "3"]);
 }

@@ -118,10 +118,7 @@ impl Drop for Running {
 
 /// Starts `command` on a free port and waits until it has recovered.
 fn start(mut command: Command) -> Running {
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .and_then(|listener| listener.local_addr())
-        .expect("find a free port")
-        .port();
+    let port = edgewit_testkit_ports::free_port();
     let child = command
         .env("EDGEWIT_BIND", format!("127.0.0.1:{port}"))
         .stdout(Stdio::null())

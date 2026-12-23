@@ -12,6 +12,9 @@ use crate::{
     pattern::Patterns,
 };
 
+/// What the names of attributes start with that do not come from an internal user.
+const SOURCES: &[&str] = &["attr.jwt."];
+
 /// Who sent a request. Serialized only to send it to the other nodes of a cluster over the mutual-TLS transport.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct User {
@@ -32,6 +35,20 @@ impl User {
             attributes: internal.attributes.clone(),
             security_roles: internal.opendistro_security_roles.clone(),
         }
+    }
+
+    /// The user's attributes under the names OpenSearch lists them by and roles use them by: `attr.internal.<name>` for
+    /// an internal user's, `attr.jwt.<claim>` for those of a token.
+    pub fn named_attributes(&self) -> impl Iterator<Item = (String, &str)> {
+        self.attributes.iter().map(|(name, value)| {
+            let is_whole = SOURCES.iter().any(|source| name.starts_with(source));
+            let name = if is_whole {
+                name.clone()
+            } else {
+                format!("attr.internal.{name}")
+            };
+            (name, value.as_str())
+        })
     }
 
     /// The roles `config` maps to this user for a request from `host`: its own roles, and those of every mapping that

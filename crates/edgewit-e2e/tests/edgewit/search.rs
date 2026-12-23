@@ -115,7 +115,7 @@ async fn aggregations_span_an_index_expression() {
     }
 }
 
-/// Edgewit has no `thai` analyzer and no scoring `rewrite` (ADR 0011); a query that asks for one is refused with a message that says so.
+/// Edgewit has no `snowball` analyzer and no scoring `rewrite` (ADR 0011); a query that asks for one is refused with a message that says so.
 #[tokio::test]
 async fn match_refuses_what_edgewit_does_not_have() {
     let index = unique_name("search-match-unsupported");
@@ -141,12 +141,59 @@ async fn match_refuses_what_edgewit_does_not_have() {
         assert_eq!(body["error"]["reason"], reason);
     }
 
-    let thai = json!({"query": {"match": {"t": {"query": "fox", "analyzer": "thai"}}}});
-    let (status, body) = send(Method::POST, &path, thai.to_string()).await;
+    let snowball = json!({"query": {"match": {"t": {"query": "fox", "analyzer": "snowball"}}}});
+    let (status, body) = send(Method::POST, &path, snowball.to_string()).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
     assert_eq!(
         body["error"]["root_cause"][0]["reason"],
-        "[match] analyzer [thai] is not supported by Edgewit"
+        "[match] analyzer [snowball] is not supported by Edgewit"
     );
+    delete_index_quietly(&index).await;
+}
+
+/// `offsets` of `highlight`, which OpenSearch does not have (ADR 0181), on a hit, its inner hits and `top_hits`.
+#[tokio::test]
+async fn hits_show_where_the_highlighted_words_stand() {
+    let index = unique_name("search-offsets");
+    let mapping = json!({"mappings": {"properties": {
+        "title": {"type": "text"},
+        "notes": {"type": "nested", "properties": {"text": {"type": "text"}}},
+    }}});
+    let created = put_index(&index, Some(&mapping)).await.status();
+    assert_eq!(created, StatusCode::OK);
+    let doc =
+        json!({"title": ["Red fox", "The fox"], "notes": [{"text": "no"}, {"text": "a fox"}]});
+    let path = format!("/{index}/_doc/1?refresh=true");
+    let (status, _) = send(Method::PUT, &path, doc.to_string()).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let highlight = json!({"offsets": true, "fields": {"*": {}}});
+    let search = json!({
+        "query": {"bool": {"must": [
+            {"match": {"title": "fox"}},
+            {"nested": {"path": "notes", "query": {"match": {"notes.text": "fox"}},
+                "inner_hits": {"highlight": highlight}}},
+        ]}},
+        "highlight": highlight,
+        "aggs": {"top": {"top_hits": {"highlight": highlight}}},
+    });
+
+    let (_, found) = send(
+        Method::POST,
+        &format!("/{index}/_search"),
+        search.to_string(),
+    )
+    .await;
+
+    let title = json!({"title": [
+        {"value": 0, "start_offset": 4, "end_offset": 7},
+        {"value": 1, "start_offset": 4, "end_offset": 7},
+    ]});
+    let note = json!({"notes.text": [{"value": 0, "start_offset": 2, "end_offset": 5}]});
+    let hit = &found["hits"]["hits"][0];
+    let inner = &hit["inner_hits"]["notes"]["hits"]["hits"][0];
+    let top = &found["aggregations"]["top"]["hits"]["hits"][0];
+    assert_eq!(hit["highlight_offsets"]["title"], title["title"], "{found}");
+    assert_eq!(inner["highlight_offsets"], note, "{found}");
+    assert_eq!(top["highlight_offsets"]["title"], title["title"], "{found}");
     delete_index_quietly(&index).await;
 }

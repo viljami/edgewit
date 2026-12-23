@@ -10,11 +10,13 @@ use serde_json::{Map, Value};
 
 use crate::{
     catalog::glob_matches,
-    date_render,
+    date_render, decimal,
     error::IndexError,
     fields::{self, Indexed},
     json_tree::{Field, Kind},
     mapping::{FieldType, Mappings},
+    moment::{Moment, Unit},
+    search::column::Num,
     sql::rows::value_at,
 };
 
@@ -107,7 +109,8 @@ pub fn render(
     // As OpenSearch fetches them: doc values first, then `fields`, which replaces a field both name.
     for (docvalues, chosen) in [(true, sorted), (false, wanted)] {
         for (path, (field, format)) in chosen {
-            if !docvalues && skipped.contains(&path) {
+            let target = mappings.target(&path);
+            if !docvalues && skipped.iter().any(|skipped| skipped == target) {
                 continue;
             }
             if let FieldType::Completion(_) = field {
@@ -117,7 +120,7 @@ pub fn render(
                 }
                 continue;
             }
-            let Some(found) = values.get(&path) else {
+            let Some(found) = values.get(target) else {
                 continue;
             };
             let mut found = found.clone();
@@ -135,6 +138,12 @@ pub fn render(
                 .iter()
                 .map(|value| match (field, value) {
                     (FieldType::GeoPoint, Indexed::Keyword(text)) => geo(text, docvalues),
+                    (_, Indexed::Half(number)) if docvalues => {
+                        decimal::half(*number).map_or(Value::Null, Value::from)
+                    }
+                    (FieldType::ScaledFloat(factor), Indexed::Double(number)) if !docvalues => {
+                        Value::from(factor.shown(*number))
+                    }
                     _ => show(field, format.as_deref(), value),
                 })
                 .collect();
@@ -195,7 +204,7 @@ fn resolve<'a>(
         let Some(field) = found else {
             continue;
         };
-        if spec.format.is_some() && !matches!(field, FieldType::Date(_)) {
+        if spec.format.is_some() && Unit::of(field).is_none() {
             return Err(IndexError::illegal_argument(format!(
                 "Field [{leaf}] of type [{}] does not support custom formats in Edgewit",
                 field.name()
@@ -212,7 +221,14 @@ fn key(value: &Indexed) -> (f64, String) {
         Indexed::Long(number) | Indexed::Date(number) => {
             (crate::aggs::values::to_f64(*number), String::new())
         }
+        // An `f64` does not hold them all: the milliseconds first, and then the digits past them.
+        Indexed::Nanos(number) => {
+            let Moment { millis, nanos } = Unit::Nanos.moment(*number);
+            (crate::aggs::values::to_f64(millis), format!("{nanos:06}"))
+        }
+        Indexed::Unsigned(number) => (Num::of(*number).as_f64(), String::new()),
         Indexed::Double(number) => (*number, String::new()),
+        Indexed::Half(number) => (f64::from(*number), String::new()),
         Indexed::Bool(flag) => (if *flag { 1.0 } else { 0.0 }, String::new()),
         Indexed::Keyword(text) | Indexed::Text(text, _) => (0.0, text.clone()),
     }
@@ -227,6 +243,12 @@ fn geo(indexed: &str, docvalues: bool) -> Value {
     }
 }
 
+/// `number` with the digits an `f32` needs.
+fn shortest(number: f32) -> Value {
+    let digits = number.to_string().parse::<f64>();
+    digits.map_or(Value::Null, Value::from)
+}
+
 /// A value as OpenSearch shows it: a `float` with `f32` digits, a date as text in `format` or its own.
 fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
     match value {
@@ -235,18 +257,21 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
         }
         Indexed::Keyword(text) | Indexed::Text(text, _) => Value::String(text.clone()),
         Indexed::Long(number) => Value::from(*number),
+        Indexed::Unsigned(number) => Value::from(*number),
         Indexed::Double(number) if matches!(field, FieldType::Float) => {
-            let single: f32 = number.to_string().parse().unwrap_or(f32::MAX);
-            single
-                .to_string()
-                .parse::<f64>()
-                .map_or(Value::Null, Value::from)
+            shortest(number.to_string().parse().unwrap_or(f32::MAX))
         }
+        Indexed::Half(number) => shortest(*number),
         Indexed::Double(number) => Value::from(*number),
         Indexed::Bool(flag) => Value::Bool(*flag),
         Indexed::Date(millis) => Value::String(date_render::render(
             format.unwrap_or_else(|| fields::date_format(field)),
             *millis,
+        )),
+        Indexed::Nanos(nanos) => Value::String(date_render::render_moment(
+            format.unwrap_or_else(|| fields::date_format(field)),
+            Unit::Nanos.moment(*nanos),
+            0,
         )),
     }
 }

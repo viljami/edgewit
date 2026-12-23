@@ -1,0 +1,73 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_format_names.rs
+expression: shown
+---
+{
+  "2020-02-03T10:20:30.5+02": {
+    "date_optional_time": "1580718030500",
+    "date_time": "1580718030500",
+    "iso8601": "1580718030500",
+    "strict_date_optional_time": "1580718030500",
+    "strict_date_optional_time_nanos": "1580718030500",
+    "strict_date_time": "1580718030500"
+  },
+  "2020-02-03T10:20:30.5+0200": {
+    "date_optional_time": "1580718030500",
+    "date_time": "1580718030500",
+    "iso8601": "1580718030500",
+    "strict_date_optional_time": "1580718030500",
+    "strict_date_optional_time_nanos": "1580718030500",
+    "strict_date_time": "1580718030500"
+  },
+  "2020-02-03T10:20:30.5+02:00:30": {
+    "date_optional_time": "1580718000500",
+    "iso8601": "1580718000500",
+    "strict_date_optional_time": "1580718000500",
+    "strict_date_optional_time_nanos": "1580718000500",
+    "strict_date_time": "1580718000500"
+  },
+  "2020-02-03T10:20:30.5+18:00": {
+    "date_optional_time": "1580660430500",
+    "date_time": "1580660430500",
+    "iso8601": "1580660430500",
+    "rfc3339_lenient": "1580660430500",
+    "strict_date_optional_time": "1580660430500",
+    "strict_date_optional_time_nanos": "1580660430500",
+    "strict_date_time": "1580660430500"
+  },
+  "2020-02-03T10:20:30.5+19:00": {},
+  "2020-02-03T10:20:30.5-05:30": {
+    "date_optional_time": "1580745030500",
+    "date_time": "1580745030500",
+    "iso8601": "1580745030500",
+    "rfc3339_lenient": "1580745030500",
+    "strict_date_optional_time": "1580745030500",
+    "strict_date_optional_time_nanos": "1580745030500",
+    "strict_date_time": "1580745030500"
+  },
+  "2020-02-03T10:20:30.5Europe/Helsinki": {
+    "date_optional_time": "1580718030500",
+    "iso8601": "1580718030500",
+    "strict_date_optional_time": "1580718030500",
+    "strict_date_optional_time_nanos": "1580718030500",
+    "strict_date_time": "1580718030500"
+  },
+  "2020-02-03T10:20:30.5UTC": {
+    "date_optional_time": "1580725230500",
+    "iso8601": "1580725230500",
+    "strict_date_optional_time": "1580725230500",
+    "strict_date_optional_time_nanos": "1580725230500",
+    "strict_date_time": "1580725230500"
+  },
+  "2020-02-03T10:20:30.5UTC+02:00": {
+    "date_optional_time": "1580718030500",
+    "iso8601": "1580718030500",
+    "strict_date_optional_time": "1580718030500",
+    "strict_date_optional_time_nanos": "1580718030500",
+    "strict_date_time": "1580718030500"
+  },
+  "2020-02-03T10:20:30.5UTC+2": {},
+  "2020-02-03T10:20:30.5z": {
+    "rfc3339_lenient": "1580725230500"
+  }
+}

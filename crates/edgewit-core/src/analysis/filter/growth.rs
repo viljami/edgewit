@@ -75,6 +75,15 @@ impl Filter {
             // A folded letter can take four bytes, one that has two or more before.
             Self::Folded => spent(tokens.times(2, 3)),
             Self::Repeat => spent(tokens.times(2, 2)),
+            Self::RepeatThai => {
+                // Each sign for it takes three bytes, and can stand for the longest word.
+                let repeats = tokens.bytes / 3;
+                spent(tokens.and(Size {
+                    count: repeats,
+                    bytes: repeats.saturating_mul(tokens.longest),
+                    ..tokens
+                }))
+            }
             Self::Grams(grams) => spent(grams.most(tokens)),
             Self::Shingles(shingles) => spent(shingles.most(tokens)),
             Self::Captures { patterns, .. } => {

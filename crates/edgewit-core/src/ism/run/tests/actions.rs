@@ -1,0 +1,323 @@
+//! The actions of a state, one run of ISM after the other: their steps, what they do to the index, and their retries.
+
+use std::cell::Cell;
+
+use tempfile::TempDir;
+
+use super::*;
+use crate::{
+    alias::Alias,
+    settings::{Level, Update},
+};
+
+/// The index `logs-1` under a policy of one state. Its force merges go as `merges` says, in this order.
+struct Case {
+    engine: Engine,
+    index: IndexMeta,
+    now: Cell<i64>,
+    merges: RefCell<Vec<Merge>>,
+    _dir: TempDir,
+}
+
+impl Merges for Case {
+    fn merge(&self, name: &str, segments: u32) -> Merge {
+        assert_eq!((name, segments), ("logs-1", 1));
+        self.merges.borrow_mut().remove(0)
+    }
+}
+
+impl Snapshots for Case {
+    fn create(&self, _: &str, _: &str, _: &Value) -> Result<(), String> {
+        unreachable!("the policies have no snapshot")
+    }
+
+    fn list(&self, _: &str) -> Result<Vec<Listed>, String> {
+        unreachable!("the policies have no snapshot")
+    }
+
+    fn delete(&self, _: &str, _: &[String]) -> Result<(), String> {
+        unreachable!("the policies have no snapshot")
+    }
+}
+
+impl Disks for Case {
+    fn storage(&self) -> Result<Vec<Storage>, String> {
+        unreachable!("the policies have no disk budget")
+    }
+}
+
+/// `logs-1` as `prepare` leaves it, once a policy with `actions` is loaded for it.
+fn case(actions: &Value, prepare: impl FnOnce(&mut IndexMeta)) -> Case {
+    let dir = tempfile::tempdir().unwrap();
+    let catalog = Arc::new(Catalog::open(dir.path()).unwrap());
+    let engine = Engine::new(catalog, dir.path(), 15 << 20);
+    engine.recover().unwrap();
+    let mut index = IndexMeta::new("logs-1").unwrap();
+    index.creation_date = u64::try_from(NOW).unwrap();
+    prepare(&mut index);
+    engine.catalog().create(index.clone()).unwrap();
+    let states = json!([{"name": "only", "actions": actions}]);
+    let policy = json!({"policy": {"description": "d", "default_state": "only", "states": states}});
+    let policy = Policy::parse("p", policy.to_string().as_bytes(), 0).unwrap();
+    engine.ism().put(policy, None).unwrap();
+    engine.ism().add(std::slice::from_ref(&index), "p").unwrap();
+    let case = Case {
+        engine,
+        index,
+        now: Cell::new(NOW),
+        merges: RefCell::default(),
+        _dir: dir,
+    };
+    let loaded = case.run();
+    assert_eq!(loaded, ["", "", "Successfully initialized policy: p"]);
+    case
+}
+
+/// Refuses every change of the settings.
+fn without_changes(index: &mut IndexMeta) {
+    let block = Update::from_body(br#"{"index.blocks.metadata": true}"#).unwrap();
+    index.update_settings(&block).unwrap();
+}
+
+/// Rolls over by the alias `write`, which writes to this index.
+fn writes(index: &mut IndexMeta) {
+    index.settings.rollover_alias = Some("write".to_owned());
+    let alias = Alias {
+        is_write_index: Some(true),
+        ..Alias::default()
+    };
+    index.aliases.insert("write".to_owned(), alias);
+}
+
+impl Case {
+    /// Runs ISM a second later: the step, its status and the message, without the name of the index.
+    fn run(&self) -> [String; 3] {
+        self.now.set(self.now.get() + 1000);
+        assert_eq!(run_all(&self.engine, self.now.get(), self), [""; 0]);
+        let managed = self.managed();
+        let (step, status) = managed
+            .step
+            .map_or_else(Default::default, |step| (step.name, step.status));
+        let text = managed.info["message"].as_str().unwrap_or_default();
+        [step, status, text.replace(" [index=logs-1]", "")]
+    }
+
+    fn managed(&self) -> Managed {
+        self.engine.ism().managed(&self.index).unwrap().unwrap()
+    }
+
+    fn index(&self) -> IndexMeta {
+        self.engine.catalog().get("logs-1").unwrap()
+    }
+
+    fn takes_writes(&self) -> bool {
+        let catalog = self.engine.catalog();
+        catalog.resolve_for("logs-1", Level::Write).is_ok()
+    }
+}
+
+#[test]
+fn the_actions_of_one_step_change_the_index_one_a_run() {
+    let actions = json!([
+        {"read_only": {}},
+        {"read_write": {}},
+        {"replica_count": {"number_of_replicas": 2}},
+        {"index_priority": {"priority": 7}},
+        {"close": {}},
+        {"open": {}}
+    ]);
+    let case = case(&actions, |_| {});
+    let done = |step: &str, text: &str| [step, "completed", text].map(str::to_owned);
+
+    let text = "Successfully set index to read-only";
+    assert_eq!(case.run(), done("set_read_only", text));
+    assert!(!case.takes_writes());
+    let text = "Successfully set index to read-write";
+    assert_eq!(case.run(), done("set_read_write", text));
+    assert!(case.takes_writes());
+    let text = "Successfully set number_of_replicas to 2";
+    assert_eq!(case.run(), done("attempt_set_replica_count", text));
+    assert_eq!(case.index().settings.number_of_replicas, 2);
+    let text = "Successfully set index priority to 7";
+    assert_eq!(case.run(), done("attempt_set_index_priority", text));
+    let priority = case.index().settings.without_effect;
+    assert_eq!(
+        priority.get("index.priority").map(String::as_str),
+        Some("7")
+    );
+    assert_eq!(
+        case.run(),
+        done("attempt_close", "Successfully closed index")
+    );
+    assert!(case.index().closed);
+    assert_eq!(
+        case.run(),
+        done("attempt_open", "Successfully opened index")
+    );
+    assert!(!case.index().closed);
+}
+
+#[test]
+fn a_failed_action_is_tried_again_as_often_as_it_may() {
+    let action = json!([{"replica_count": {"number_of_replicas": 2}, "retry": {"count": 1}}]);
+    let case = case(&action, without_changes);
+    let text = "Failed to set number_of_replicas to 2";
+    let failed = ["attempt_set_replica_count", "failed", text].map(str::to_owned);
+    for (consumed, over) in [(1, false), (2, true), (2, true)] {
+        assert_eq!(case.run(), failed);
+        let managed = case.managed();
+        let action = managed.action.expect("an action").failed;
+        assert_eq!(
+            (managed.consumed_retries, managed.failed, action),
+            (consumed, over, over)
+        );
+        let why = managed.info["cause"].as_str().unwrap_or_default();
+        assert!(why.contains("blocked by"), "{why}");
+    }
+}
+
+#[test]
+fn a_force_merge_stops_the_writes_and_waits_for_its_end() {
+    let merge = json!([{"force_merge": {"max_num_segments": 1}}, {"close": {}}]);
+    let case = case(&merge, |_| {});
+    let slow = || Merge::Failed("slow".to_owned());
+    *case.merges.borrow_mut() = vec![slow(), Merge::Running, Merge::Running, slow(), Merge::Done];
+    let steps = [
+        (
+            "attempt_set_read_only",
+            "completed",
+            "Successfully set index to read-only",
+            None,
+        ),
+        (
+            "attempt_call_force_merge",
+            "failed",
+            "Failed to start force merge",
+            Some("slow"),
+        ),
+        (
+            "attempt_call_force_merge",
+            "completed",
+            "Successfully called force merge",
+            None,
+        ),
+        (
+            "wait_for_force_merge",
+            "condition_not_met",
+            "Waiting for force merge to complete",
+            None,
+        ),
+        (
+            "wait_for_force_merge",
+            "failed",
+            "Failed to force merge",
+            Some("slow"),
+        ),
+        (
+            "wait_for_force_merge",
+            "completed",
+            "Successfully confirmed segments force merged",
+            None,
+        ),
+        (
+            "attempt_close",
+            "completed",
+            "Successfully closed index",
+            None,
+        ),
+    ];
+    for (step, status, text, cause) in steps {
+        assert_eq!(case.run(), [step, status, text]);
+        let info = case.managed().info;
+        assert_eq!(info.get("cause").and_then(Value::as_str), cause, "{text}");
+        assert!(!case.takes_writes());
+    }
+}
+
+#[test]
+fn a_force_merge_on_an_index_that_takes_no_changes_fails() {
+    let case = case(
+        &json!([{"force_merge": {"max_num_segments": 1}}]),
+        without_changes,
+    );
+    for _ in 0..2 {
+        let text = "Failed to set index to read-only";
+        assert_eq!(case.run(), ["attempt_set_read_only", "failed", text]);
+    }
+    assert_eq!(case.managed().consumed_retries, 2);
+}
+
+#[test]
+fn an_action_ends_at_its_timeout() {
+    let merge = json!([{"force_merge": {"max_num_segments": 1}, "timeout": "2s"}]);
+    let case = case(&merge, |_| {});
+    *case.merges.borrow_mut() = vec![Merge::Running; 2];
+    for _ in 0..3 {
+        case.run();
+        assert!(!case.managed().failed);
+    }
+    let ended = ["wait_for_force_merge", "timed_out", "Action timed out"];
+    assert_eq!(case.run(), ended);
+    let managed = case.managed();
+    assert!(managed.failed && managed.action.expect("an action").failed);
+}
+
+#[test]
+fn a_rollover_waits_for_its_condition_and_happens_once() {
+    let waits = case(&json!([{"rollover": {"min_doc_count": 1}}]), writes);
+    let pending = [
+        "attempt_rollover",
+        "condition_not_met",
+        "Pending rollover of index",
+    ];
+    assert_eq!(waits.run(), pending);
+    let conditions = &waits.managed().info["conditions"];
+    let expected = json!({"min_doc_count": {"condition": 1, "current": 0}});
+    assert_eq!(conditions, &expected);
+
+    let rolls = case(
+        &json!([{"rollover": {"min_index_age": "1s"}}, {"rollover": {}}]),
+        writes,
+    );
+    let done = "Successfully rolled over index";
+    assert_eq!(rolls.run(), ["attempt_rollover", "completed", done]);
+    let managed = rolls.managed();
+    assert_eq!(
+        managed.rolled_over_index_name.as_deref(),
+        Some("logs-000002")
+    );
+    assert_eq!(managed.rollover_time, Some(rolls.now.get()));
+    let again = "Index has already been rolled over";
+    assert_eq!(rolls.run(), ["attempt_rollover", "completed", again]);
+    assert_eq!(
+        rolls.engine.catalog().write_index("write").unwrap(),
+        "logs-000002"
+    );
+}
+
+#[test]
+fn a_rollover_needs_an_alias_that_writes_to_the_index() {
+    let rollover = json!([{"rollover": {}}]);
+    let bare = case(&rollover, |_| {});
+    let reason = "Missing rollover_alias index setting";
+    assert_eq!(bare.run(), ["attempt_rollover", "failed", reason]);
+    assert_eq!(bare.managed().consumed_retries, 1);
+
+    let old = case(&rollover, |index| {
+        index.settings.rollover_alias = Some("write".to_owned());
+    });
+    let mut other = IndexMeta::new("logs-2").unwrap();
+    writes(&mut other);
+    old.engine.catalog().create(other).unwrap();
+    let reason = "Rollover alias [write] does not point to as its write index";
+    assert_eq!(old.run(), ["attempt_rollover", "failed", reason]);
+}
+
+#[test]
+fn a_deleted_index_leaves_no_entry() {
+    let case = case(&json!([{"delete": {}}]), |_| {});
+    let now = case.now.get() + 1000;
+    assert_eq!(run_all(&case.engine, now, &case), [""; 0]);
+    assert!(case.engine.catalog().get("logs-1").is_none());
+    assert!(case.engine.ism().managed(&case.index).unwrap().is_none());
+}

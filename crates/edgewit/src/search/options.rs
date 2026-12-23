@@ -192,6 +192,7 @@ pub fn no_indices(as_int: bool, pretty: bool) -> Response {
         shards: 0,
         aggregations: None,
         suggest: None,
+        profile: None,
         timed_out: false,
         terminated_early: None,
     };

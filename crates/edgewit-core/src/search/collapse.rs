@@ -123,6 +123,7 @@ fn sub(request: &SearchRequest, query: Query) -> SearchRequest {
         collapse: None,
         aggs: None,
         suggest: None,
+        profile: super::profile::Profile::No,
         ..request.clone()
     };
     // Its `post_filter` is in the query already, and the groups alone stop at its `terminate_after`.
@@ -330,7 +331,10 @@ fn check_field(targets: &[Target], field: &str) -> Result<(), IndexError> {
                 if fields::metadata(field).is_some()
                     || matches!(
                         kind,
-                        FieldType::Text(_) | FieldType::Object(_) | FieldType::Completion(_)
+                        FieldType::Text(_)
+                            | FieldType::Object(_)
+                            | FieldType::Completion(_)
+                            | FieldType::DateNanos(_)
                     ) =>
             {
                 return Err(IndexError::illegal_argument(format!(
@@ -338,7 +342,7 @@ fn check_field(targets: &[Target], field: &str) -> Result<(), IndexError> {
                 ))
                 .on_shard(&meta.name));
             }
-            Some(_) if !meta.mappings.has_doc_values(field) => {
+            Some(_) if !meta.mappings.has_doc_values(meta.mappings.target(field)) => {
                 return Err(IndexError::illegal_argument(format!(
                     "cannot collapse on field `{field}` without `doc_values`"
                 ))

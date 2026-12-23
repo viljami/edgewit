@@ -11,7 +11,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
 use crate::{
     alias::Alias,
-    analysis::registry::Analyzers,
+    analysis::{differences::Differences, registry::Analyzers},
     data_stream::Backing,
     error::IndexError,
     mapping::Mappings,
@@ -88,10 +88,20 @@ impl IndexMeta {
 
     /// Builds the analyzers from the settings again, whose limits may be lower now than when the analyzers were defined.
     pub(super) fn rebuild_analyzers(&mut self) -> Result<(), IndexError> {
+        self.rebuild(Differences::ANY)
+    }
+
+    /// [`Self::rebuild_analyzers`], with the rules of synonyms sets that may be new.
+    pub(super) fn read_synonyms(&mut self) -> Result<(), IndexError> {
+        self.rebuild(Differences::NEW_SYNONYMS)
+    }
+
+    fn rebuild(&mut self, stored: Differences) -> Result<(), IndexError> {
         let limits = &self.settings.limits;
         self.mappings.bind(&Analyzers::rebuild(
             &self.settings.analysis,
             limits.differences(),
+            stored,
         )?)
     }
 

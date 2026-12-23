@@ -23,7 +23,7 @@ const SEGMENTS: &str = r#"{"settings":{"number_of_shards":1,"number_of_replicas"
         "filler":{"type":"keyword","index":false}}}}"#;
 
 /// The node names of the copies of `logs` of a `kind` (`p` or `r`), as node `at` sees them.
-async fn holders(cluster: &Cluster, at: usize, kind: &str) -> Vec<String> {
+pub(super) async fn holders(cluster: &Cluster, at: usize, kind: &str) -> Vec<String> {
     let shards = cluster.get(at, "/_cat/shards/logs?format=json").await;
     shards
         .as_array()
@@ -53,7 +53,7 @@ async fn recovered(cluster: &Cluster, at: usize, name: &str) -> (Value, Value) {
 /// The size of a document too large for the socket buffers between two nodes, so a node that does not read gets only
 /// a part of it: more than the largest send buffer the kernel gives a TCP socket and the receive buffer of a
 /// connection that has carried only small messages.
-fn too_large_to_buffer() -> usize {
+pub(super) fn too_large_to_buffer() -> usize {
     let send_buffer = std::fs::read_to_string("/proc/sys/net/ipv4/tcp_wmem")
         .ok()
         .and_then(|sizes| sizes.split_whitespace().last()?.parse::<usize>().ok())
@@ -76,7 +76,7 @@ pub(super) fn signal(cluster: &Cluster, at: usize, name: &str) {
 }
 
 /// The bytes of the files under `dir`.
-fn size(dir: &Path) -> u64 {
+pub(super) fn size(dir: &Path) -> u64 {
     std::fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -90,7 +90,7 @@ fn size(dir: &Path) -> u64 {
 }
 
 /// How many documents the copy of `logs` on node `at` finds, if the node answers.
-async fn searched(cluster: &Cluster, at: usize) -> Option<u64> {
+pub(super) async fn searched(cluster: &Cluster, at: usize) -> Option<u64> {
     let path = "/logs/_count?preference=_only_local";
     let (_, counted) = cluster.try_call(at, Method::GET, path, None).await.ok()?;
     counted["count"].as_u64()

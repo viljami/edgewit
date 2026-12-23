@@ -3,7 +3,7 @@
 use std::{
     fs,
     io::{Read, Write},
-    net::{SocketAddr, TcpListener, TcpStream},
+    net::{SocketAddr, TcpStream},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     thread::sleep,
@@ -69,9 +69,7 @@ fn command(dir: &Path, address: SocketAddr) -> Command {
 /// Starts the binary on a free port with its data in `dir`, trying another port when one is taken meanwhile.
 fn spawn(dir: &Path) -> (Child, SocketAddr) {
     for _ in 0..5 {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
-        let address = listener.local_addr().expect("address");
-        drop(listener);
+        let address = SocketAddr::from(([127, 0, 0, 1], edgewit_testkit_ports::free_port()));
         let mut child = command(dir, address)
             .stderr(Stdio::null())
             .spawn()

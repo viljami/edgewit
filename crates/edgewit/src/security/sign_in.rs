@@ -1,0 +1,283 @@
+//! Who sends a request (ADR 0172): the API key it holds, or else the user that the first of the authentication domains
+//! of `config.yml` that takes its credentials names. Without that file, HTTP Basic with internal users.
+
+use std::{
+    net::{IpAddr, SocketAddr},
+    sync::Arc,
+    time::{Instant, SystemTime, UNIX_EPOCH},
+};
+
+use axum::{
+    extract::Request,
+    http::{HeaderMap, HeaderValue, StatusCode, Uri, header},
+    response::{IntoResponse, Response},
+};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use edgewit_security::{
+    Subject, apitoken,
+    authc::{Authc, Method},
+    lockout::Lockout,
+};
+
+use super::{Layer, audit};
+
+/// The challenges OpenSearch's security plugin sends with a 401.
+const BASIC: &str = r#"Basic realm="OpenSearch Security""#;
+const BEARER: &str = r#"Bearer realm="OpenSearch Security""#;
+
+/// Where a request may carry credentials: its headers and URL query as they came.
+pub struct Credentials {
+    headers: HeaderMap,
+    query: Option<String>,
+    /// Whether it carries any.
+    any: bool,
+}
+
+/// Why a request is not signed in, and what the 401 asks the client for.
+pub struct Refusal {
+    challenge: Option<&'static str>,
+    /// Whether it carries a JSON Web Token. Nobody can guess a signature, so such a request does not count as a failed
+    /// login: the tokens of many users may expire behind the one address of Dashboards.
+    is_token: bool,
+}
+
+impl Credentials {
+    /// The credentials of `request`. A token in the URL, or in a header of its own, is taken out of the request: no
+    /// handler, log or sidecar plugin sees it.
+    pub fn take(authc: &Authc, request: &mut Request) -> Self {
+        let mut taken = Self {
+            headers: HeaderMap::new(),
+            query: request.uri().query().map(str::to_owned),
+            any: false,
+        };
+        let authorization = request.headers().get(header::AUTHORIZATION);
+        if let Some(value) = authorization {
+            taken.headers.insert(header::AUTHORIZATION, value.clone());
+        }
+        for domain in &authc.domains {
+            let Method::Jwt(jwt) = &domain.method else {
+                continue;
+            };
+            if let Ok(name) = header::HeaderName::try_from(jwt.header.as_str())
+                && name != header::AUTHORIZATION
+                && let Some(value) = request.headers_mut().remove(&name)
+            {
+                taken.headers.insert(name, value);
+            }
+            if let Some(parameter) = &jwt.parameter
+                && let Some(uri) = without(request.uri(), parameter)
+            {
+                *request.uri_mut() = uri;
+                taken.any = true;
+            }
+        }
+        taken.any |= !taken.headers.is_empty();
+        taken
+    }
+
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name)?.to_str().ok()
+    }
+}
+
+/// `uri` without the query parameter `parameter`; `None` when it has none.
+fn without(uri: &Uri, parameter: &str) -> Option<Uri> {
+    let query = uri.query()?;
+    let is_other = |pair: &&str| pair.split('=').next() != Some(parameter);
+    let kept: Vec<&str> = query.split('&').filter(is_other).collect();
+    if kept.len() == query.split('&').count() {
+        return None;
+    }
+    let path = match kept.as_slice() {
+        [] => uri.path().to_owned(),
+        kept => format!("{}?{}", uri.path(), kept.join("&")),
+    };
+    let mut parts = uri.clone().into_parts();
+    parts.path_and_query = Some(path.parse().ok()?);
+    Uri::from_parts(parts).ok()
+}
+
+impl Layer {
+    /// The user that `credentials` sign in, as the security plugin finds it: each domain in order takes the credentials
+    /// it knows; one that asks for its own ends the search when they are missing.
+    ///
+    /// # Errors
+    ///
+    /// The refusal, when no domain takes them.
+    pub async fn authenticate(
+        &self,
+        credentials: &Credentials,
+        host: Option<IpAddr>,
+    ) -> Result<Arc<Subject>, Refusal> {
+        let authorization = credentials.header("authorization");
+        if let Some(token) = authorization.and_then(apitoken::from_header) {
+            let subject = self.tokens.sign_in(self, token).map(Arc::new);
+            return subject.ok_or(refusal(&self.authc));
+        }
+        let mut is_token = false;
+        for domain in &self.authc.domains {
+            let (found, subject) = match &domain.method {
+                Method::Internal => match authorization.and_then(basic) {
+                    Some((name, password)) => (true, self.internal(name, password, host).await),
+                    None => (false, None),
+                },
+                Method::Jwt(jwt) => {
+                    let token = jwt.token(
+                        |name| credentials.header(name),
+                        credentials.query.as_deref(),
+                    );
+                    let user = token.map(|token| jwt.user(token, now()));
+                    if let Some(Err(why)) = &user {
+                        tracing::debug!("{}: the token is refused: {why}", domain.name);
+                    }
+                    let subject = user.and_then(Result::ok).map(|user| {
+                        let config = self.security.config();
+                        Arc::new(self.security.subject(&config, user, host))
+                    });
+                    is_token |= token.is_some();
+                    (token.is_some(), subject)
+                }
+            };
+            if let Some(subject) = subject {
+                return Ok(subject);
+            }
+            if !found && domain.challenge {
+                return Err(Refusal {
+                    challenge: Some(challenge(&domain.method)),
+                    is_token,
+                });
+            }
+        }
+        Err(Refusal {
+            is_token,
+            ..refusal(&self.authc)
+        })
+    }
+
+    /// The internal user `name`, if `password` is right.
+    async fn internal(
+        &self,
+        name: String,
+        password: String,
+        host: Option<IpAddr>,
+    ) -> Option<Arc<Subject>> {
+        if let Some(subject) = self.security.cached(&name, &password, host) {
+            return Some(subject);
+        }
+        let _permit = self.checks.acquire().await.ok()?;
+        let security = Arc::clone(&self.security);
+        tokio::task::spawn_blocking(move || security.authenticate(&name, &password, host))
+            .await
+            .ok()
+            .flatten()
+    }
+}
+
+/// Seconds since 1970.
+fn now() -> i64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    since.map_or(0, |since| {
+        i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+    })
+}
+
+fn challenge(method: &Method) -> &'static str {
+    match method {
+        Method::Internal => BASIC,
+        Method::Jwt(_) => BEARER,
+    }
+}
+
+/// The refusal of credentials that no domain took: it asks for those of the first domain that asks at all.
+fn refusal(authc: &Authc) -> Refusal {
+    let asking = authc.domains.iter().find(|domain| domain.challenge);
+    Refusal {
+        challenge: asking.map(|domain| challenge(&domain.method)),
+        is_token: false,
+    }
+}
+
+/// The 401 for a client whose credentials are not even looked at.
+#[must_use]
+pub fn refuse_unchecked(authc: &Authc) -> Response {
+    refusal(authc).into_response()
+}
+
+impl IntoResponse for Refusal {
+    /// OpenSearch's 401: its body depends on what it asks for.
+    fn into_response(self) -> Response {
+        let body = match self.challenge {
+            Some(BASIC) => "Unauthorized",
+            Some(_) => "",
+            None => "Authentication finally failed",
+        };
+        let mut response = (StatusCode::UNAUTHORIZED, body).into_response();
+        if let Some(challenge) = self.challenge {
+            let headers = response.headers_mut();
+            headers.insert(
+                header::WWW_AUTHENTICATE,
+                HeaderValue::from_static(challenge),
+            );
+        }
+        response
+    }
+}
+
+/// The 401 for a request whose `credentials` are missing or wrong, logged and counted against its client, and recorded
+/// as `FAILED_LOGIN`.
+pub async fn failed(
+    layer: &Layer,
+    scope: Option<audit::Scope>,
+    peer: Option<SocketAddr>,
+    request: Request,
+    (credentials, refusal): (Credentials, Refusal),
+) -> Response {
+    let authorization = credentials.header("authorization");
+    let name = authorization.and_then(basic).map(|(name, _)| name);
+    if credentials.any {
+        // Never the password or the token itself. The name is the client's text, so it is logged escaped.
+        let address = peer.map_or_else(|| "unknown".to_owned(), |peer| peer.ip().to_string());
+        let what = match &name {
+            Some(name) => format!("for user {name:?}"),
+            None if authorization.and_then(apitoken::from_header).is_some() => {
+                "with an unknown, expired or revoked API key".to_owned()
+            }
+            None if refusal.is_token => "with a token that is not valid".to_owned(),
+            None => "with a malformed Authorization header".to_owned(),
+        };
+        tracing::warn!("failed login {what} from {address}");
+        if let Some(peer) = peer.filter(|_| name.is_some() || !refusal.is_token) {
+            count_failure(&layer.lockout, peer.ip());
+            if let Some(context) = layer.cluster.get() {
+                crate::cluster::logins::tell(context, peer.ip());
+            }
+        }
+    }
+    if let Some(scope) = scope {
+        scope.read_body(request).await;
+        scope.failed_login(name.as_deref());
+    }
+    refusal.into_response()
+}
+
+/// Counts a failed login of `client` in `lockout`, and logs when that blocks it.
+pub fn count_failure(lockout: &Lockout, client: IpAddr) {
+    if lockout.fail(client, Instant::now()) {
+        tracing::warn!(
+            "blocking {client} for {} s after {} failed logins",
+            edgewit_security::lockout::BLOCK_EXPIRY.as_secs(),
+            edgewit_security::lockout::ALLOWED_TRIES
+        );
+    }
+}
+
+/// The user name and password of an HTTP Basic `Authorization` header. The scheme is case-insensitive.
+fn basic(value: &str) -> Option<(String, String)> {
+    let (scheme, credentials) = value.trim().split_once(' ')?;
+    if !scheme.eq_ignore_ascii_case("basic") {
+        return None;
+    }
+    let decoded = String::from_utf8(STANDARD.decode(credentials.trim()).ok()?).ok()?;
+    let (name, password) = decoded.split_once(':')?;
+    Some((name.to_owned(), password.to_owned()))
+}

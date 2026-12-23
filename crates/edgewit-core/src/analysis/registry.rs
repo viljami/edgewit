@@ -99,7 +99,8 @@ impl Analyzers {
         Ok(Arc::new(built))
     }
 
-    /// Builds what `definitions` define for an index that has them, whatever its limits are now.
+    /// Builds what `definitions` define for an index that has them, whatever its limits are now: `stored`
+    /// are those that its definitions keep.
     ///
     /// # Errors
     ///
@@ -107,11 +108,12 @@ impl Analyzers {
     pub fn rebuild(
         definitions: &Definitions,
         differences: Differences,
+        stored: Differences,
     ) -> Result<Arc<Self>, IndexError> {
         if definitions.is_empty() {
             return Self::build(definitions, differences);
         }
-        let mut built = Self::build(definitions, Differences::ANY)?;
+        let mut built = Self::build(definitions, stored)?;
         Arc::make_mut(&mut built).differences = differences;
         Ok(built)
     }

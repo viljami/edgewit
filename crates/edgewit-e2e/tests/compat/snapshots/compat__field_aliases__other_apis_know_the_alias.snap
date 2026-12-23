@@ -1,0 +1,77 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_aliases.rs
+expression: "json!({\n    \"field_caps\": caps[\"fields\"], \"validate\":\n    valid[\"explanations\"][0][\"explanation\"], \"explain\": weight, \"count\":\n    count[\"count\"], \"analyze\": analyzed[\"tokens\"], \"deleted\":\n    deleted[\"deleted\"],\n})"
+---
+{
+  "analyze": [
+    {
+      "end_offset": 1,
+      "position": 0,
+      "start_offset": 0,
+      "token": "a",
+      "type": "<ALPHANUM>"
+    },
+    {
+      "end_offset": 3,
+      "position": 1,
+      "start_offset": 2,
+      "token": "b",
+      "type": "<ALPHANUM>"
+    }
+  ],
+  "count": 2,
+  "deleted": 2,
+  "explain": "weight(t:brown",
+  "field_caps": {
+    "ad": {
+      "date": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "date"
+      }
+    },
+    "ag": {
+      "geo_point": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "geo_point"
+      }
+    },
+    "ak": {
+      "keyword": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "keyword"
+      }
+    },
+    "an": {
+      "long": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "long"
+      }
+    },
+    "ar": {
+      "keyword": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "keyword"
+      }
+    },
+    "at": {
+      "text": {
+        "aggregatable": false,
+        "searchable": true,
+        "type": "text"
+      }
+    },
+    "in.ak": {
+      "keyword": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "keyword"
+      }
+    }
+  },
+  "validate": "t:brown"
+}

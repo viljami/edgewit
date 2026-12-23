@@ -66,12 +66,12 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_analyze?pretty' -H 'content-t
 | Part | Types |
 |---|---|
 | Char filters | `html_strip`, `mapping`, `pattern_replace` |
-| Tokenizers | `standard`, `whitespace`, `letter`, `lowercase`, `keyword`, `pattern`, `simple_pattern`, `simple_pattern_split`, `char_group`, `ngram`, `edge_ngram`, `path_hierarchy` |
+| Tokenizers | `standard`, `whitespace`, `letter`, `lowercase`, `keyword`, `pattern`, `simple_pattern`, `simple_pattern_split`, `char_group`, `ngram`, `edge_ngram`, `path_hierarchy`, `thai` (9.0.0) |
 | Filters on letters | `lowercase` (also `greek`, `irish`, `turkish`), `uppercase`, `asciifolding`, `scandinavian_folding`, `decimal_digit`, `cjk_width`, `trim`, `truncate`, `reverse`, `pattern_replace`, `elision`, `apostrophe`, `classic`, and the `*_normalization` of 9 languages |
 | Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, `cjk_bigram` |
 | Filters that add tokens (7.10.0) | `synonym_graph`, `synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter_graph`, `word_delimiter`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, with `flatten_graph` and `remove_duplicates` to tidy up after them |
 | Stemmers | `stemmer` and `snowball`, `porter_stem`, `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, with `keyword_marker` and `stemmer_override` for the words they get wrong |
-| Built-in analyzers with settings | `standard`, `stop`, `pattern`, `fingerprint`, and the 34 languages with `stopwords` and `stem_exclusion` |
+| Built-in analyzers with settings | `standard`, `stop`, `pattern`, `fingerprint`, and the 35 languages with `stopwords` and `stem_exclusion` |
 
 `stopwords` takes your own words, and lists by name such as `_finnish_`.
 
@@ -144,6 +144,8 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/products/_search -H 'co
 - **For searches only.** A filter with a set goes into a `search_analyzer`. As the `analyzer` of a field it is a 400, because
   documents already indexed would not follow a change.
 - **A set in use cannot be deleted,** and has at most 10,000 rules. `PUT /_synonyms/shop` replaces them all.
+- **A rule has at most 1,000 equal words** (since 9.0.0, also in the index settings). Beyond that it is a 400: each word would
+  stand for all others, a million times and more. A rule with `=>` can be longer.
 - **Backups:** a snapshot has the sets in its [global state](../backups/). Restore it, or create the set, before an index that
   uses it.
 

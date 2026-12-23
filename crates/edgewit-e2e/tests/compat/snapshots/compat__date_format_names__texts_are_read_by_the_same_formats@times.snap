@@ -1,0 +1,93 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_format_names.rs
+expression: shown
+---
+{
+  "1": {
+    "date": "-62135596800000",
+    "date_optional_time": "-62135596800000",
+    "epoch_micros": "0",
+    "epoch_millis": "1",
+    "epoch_second": "1000",
+    "hour": "3600000",
+    "week_year": "-62135596800000",
+    "weekyear": "-62135596800000",
+    "year": "-62135596800000"
+  },
+  "10": {
+    "date": "-61851600000000",
+    "date_optional_time": "-61851600000000",
+    "epoch_micros": "0",
+    "epoch_millis": "10",
+    "epoch_second": "10000",
+    "hour": "36000000",
+    "strict_hour": "36000000",
+    "week_year": "-61851340800000",
+    "weekyear": "-61851340800000",
+    "year": "-61851600000000"
+  },
+  "102030.5+02:00": {
+    "basic_time": "30030500"
+  },
+  "102030Z": {
+    "basic_time_no_millis": "37230000"
+  },
+  "10:20": {
+    "hour_minute": "37200000",
+    "strict_hour_minute": "37200000"
+  },
+  "10:20:30": {
+    "hour_minute_second": "37230000",
+    "strict_hour_minute_second": "37230000"
+  },
+  "10:20:30.123456789": {
+    "hour_minute_second_fraction": "37230123",
+    "strict_hour_minute_second_fraction": "37230123",
+    "strict_hour_minute_second_millis": "37230123"
+  },
+  "10:20:30.5": {
+    "hour_minute_second_fraction": "37230500",
+    "hour_minute_second_millis": "37230500",
+    "strict_hour_minute_second_fraction": "37230500",
+    "strict_hour_minute_second_millis": "37230500"
+  },
+  "10:20:30.5Z": {
+    "strict_time": "37230500",
+    "time": "37230500"
+  },
+  "10:20:30Z": {
+    "strict_time_no_millis": "37230000",
+    "time_no_millis": "37230000"
+  },
+  "1:2": {
+    "hour_minute": "3720000"
+  },
+  "1:2:3": {
+    "hour_minute_second": "3723000"
+  },
+  "24": {
+    "date": "-61409836800000",
+    "date_optional_time": "-61409836800000",
+    "epoch_micros": "0",
+    "epoch_millis": "24",
+    "epoch_second": "24000",
+    "strict_hour": "0",
+    "week_year": "-61409836800000",
+    "weekyear": "-61409836800000",
+    "year": "-61409836800000"
+  },
+  "T102030.5Z": {
+    "basic_t_time": "37230500"
+  },
+  "T102030Z": {
+    "basic_t_time_no_millis": "37230000"
+  },
+  "T10:20:30.5+0200": {
+    "strict_t_time": "30030500",
+    "t_time": "30030500"
+  },
+  "T10:20:30Z": {
+    "strict_t_time_no_millis": "37230000",
+    "t_time_no_millis": "37230000"
+  }
+}

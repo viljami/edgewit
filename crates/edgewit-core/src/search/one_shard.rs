@@ -5,14 +5,14 @@ use std::sync::Arc;
 use tantivy::Searcher;
 
 use super::{
-    boolean, clauses,
+    aliased, boolean, clauses,
     collect::{
         Collected, TopHits,
         gate::{Gate, is_counted},
     },
     compile::{Compiled, Context},
     filtered, hit_count, limits,
-    nested::{Nesting, inner_hits},
+    nested::inner_hits,
     query::Query,
     request::SearchRequest,
     rescore, slice,
@@ -39,6 +39,8 @@ pub(super) struct Plan<'a> {
     pub peers: &'a [tantivy::Searcher],
     /// What the whole search keeps in memory.
     pub charge: &'a Arc<Charge>,
+    /// With `profile`, what times each aggregation.
+    pub clocks: Option<&'a Arc<aggs::clocks::Clocks>>,
 }
 
 /// One shard's aggregation plans and states.
@@ -54,18 +56,12 @@ pub(super) fn collect_target(
 ) -> Result<(Collected, Option<ShardAggs>), IndexError> {
     aggs::composite::check_size(aggs.unwrap_or_default())?;
     aggs::terms::check(aggs.unwrap_or_default(), &meta.settings.limits)?;
+    let named = aggs.map(|aggs| aliased::aggs(aggs, &meta.mappings));
+    let aggs = named.as_deref();
     let searcher = shard.searcher();
     let ctx = Context {
-        mappings: &meta.mappings,
-        searcher: &searcher,
-        schema: shard.schema_fields(),
-        now: plan.now,
-        index: &meta.name,
-        uuid: &meta.uuid,
-        limits: &meta.settings.limits,
         peers: plan.peers,
-        nesting: Nesting::default(),
-        shard: shard.number(),
+        ..Context::of((meta, shard), &searcher, plan.now)
     };
     limits::check_windows(request, &ctx)?;
     rescore::check(&request.rescore, &request.sort, &ctx)?;
@@ -77,6 +73,7 @@ pub(super) fn collect_target(
     let asked = if alone { &*hits_query } else { &request.query };
     let boosted = narrow.boosted(asked, &meta.name)?;
     let effective = filtered(&boosted, &request.filters, &meta.name);
+    let effective = aliased::query(&effective, &meta.mappings);
     let query = clauses::compile(&effective, &ctx)?;
     let gate = if alone {
         None
@@ -115,7 +112,9 @@ pub(super) fn collect_target(
             let plans = aggs::plan::resolve(aggs, &meta.mappings)?;
             aggs::filter::check_globals(aggs)?;
             aggs::composite::check_parents(aggs)?;
-            let aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge).on(meta, &ctx)?;
+            let aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge)
+                .timed(plan.clocks)
+                .on(meta, &ctx)?;
             Ok::<_, IndexError>((plans, aggregating))
         })
         .transpose()?;

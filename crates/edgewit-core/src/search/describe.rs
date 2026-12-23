@@ -93,6 +93,8 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             };
             boosted(format!("({}){tie}", shown.join(" | ")), *boost)
         }
+        // Without the fields that the user may not see.
+        Query::AllFields(query) => describe(query, mappings),
         Query::MatchNone => {
             format!("MatchNoDocsQuery(\"{}\")", super::match_none::REASON)
         }

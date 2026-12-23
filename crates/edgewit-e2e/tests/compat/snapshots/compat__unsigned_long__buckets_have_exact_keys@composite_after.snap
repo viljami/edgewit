@@ -1,0 +1,17 @@
+---
+source: crates/edgewit-e2e/tests/compat/unsigned_long.rs
+expression: "answer[\"aggregations\"][\"a\"]"
+---
+{
+  "after_key": {
+    "n": 18446744073709551615
+  },
+  "buckets": [
+    {
+      "doc_count": 2,
+      "key": {
+        "n": 18446744073709551615
+      }
+    }
+  ]
+}

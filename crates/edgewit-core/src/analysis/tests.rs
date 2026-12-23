@@ -59,6 +59,7 @@ fn other_analyzers(#[case] analyzer: Analyzer, #[case] text: &str, #[case] expec
 #[case::indonesian("indonesian", "membukukannya pelajar", &["buku", "ajar"])]
 #[case::latvian("latvian", "tirgiem puķu", &["tirg", "puķ"])]
 #[case::persian("persian", "کتاب\u{200C}ها می\u{200C}خوانم", &["كتاب", "خوانم"])]
+#[case::thai("thai", "ไท\u{200B}ย แมวนอนอยู่บนเก้าอี้ ๗ ABC เด็กๆ", &["ไทย", "แมว", "นอน", "บน", "เก้าอี้", "7", "abc", "เด็ก", "เด็ก"])]
 #[case::sorani("sorani", "کتێبه\u{200C}کان پیاو", &["کتێب", "پیاو"])]
 #[case::brazilian("brazilian", "traduções correram inglês", &["traduco", "corr", "ingles"])]
 #[case::cjk("cjk", "東京都 the 本", &["東京", "京都", "本"])]
@@ -108,7 +109,7 @@ fn analyzers_by_name(#[case] name: &str) {
 }
 
 #[rstest]
-#[case("thai")]
+#[case("snowball")]
 #[case("nope")]
 fn names_without_an_analyzer(#[case] name: &str) {
     assert!(Analyzer::named(name).is_none());

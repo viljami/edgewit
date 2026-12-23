@@ -1,0 +1,42 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_format_names.rs
+expression: shown
+---
+{
+  "2020-W06": {
+    "strict_weekyear_week": "1580688000000",
+    "weekyear_week": "1580688000000"
+  },
+  "2020-W06-3": {
+    "strict_week_date": "1580860800000",
+    "strict_weekyear_week_day": "1580860800000",
+    "week_date": "1580860800000",
+    "weekyear_week_day": "1580860800000"
+  },
+  "2020-W53-1": {
+    "strict_week_date": "1609113600000",
+    "strict_weekyear_week_day": "1609113600000",
+    "week_date": "1609113600000",
+    "weekyear_week_day": "1609113600000"
+  },
+  "2020-W6": {
+    "weekyear_week": "1580688000000"
+  },
+  "2020-W6-3": {
+    "week_date": "1580860800000",
+    "weekyear_week_day": "1580860800000"
+  },
+  "2020-w06-3": {
+    "strict_week_date": "1580860800000"
+  },
+  "2020W063": {
+    "basic_week_date": "1580860800000",
+    "strict_basic_week_date": "1580860800000"
+  },
+  "2020W63": {},
+  "2021-W53": {
+    "strict_weekyear_week": "1641168000000",
+    "weekyear_week": "1641168000000"
+  },
+  "2021-W53-1": {}
+}

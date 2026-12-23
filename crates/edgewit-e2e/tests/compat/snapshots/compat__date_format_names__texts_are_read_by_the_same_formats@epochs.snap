@@ -1,0 +1,41 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_format_names.rs
+expression: shown
+---
+{
+  "-1.5": {
+    "epoch_micros": "-1",
+    "epoch_millis": "-2",
+    "epoch_second": "-500"
+  },
+  "1580725230": {
+    "epoch_micros": "1580725",
+    "epoch_millis": "1580725230",
+    "epoch_second": "1580725230000"
+  },
+  "1580725230.5": {
+    "epoch_micros": "1580725",
+    "epoch_millis": "1580725230",
+    "epoch_second": "1580725230500"
+  },
+  "1580725230123": {
+    "epoch_micros": "1580725230",
+    "epoch_millis": "1580725230123",
+    "epoch_second": "1580725230123000"
+  },
+  "1580725230123.5": {
+    "epoch_micros": "1580725230",
+    "epoch_millis": "1580725230123",
+    "epoch_second": "1580725230123500"
+  },
+  "1580725230123456": {
+    "epoch_micros": "1580725230123",
+    "epoch_millis": "1580725230123456",
+    "epoch_second": "1580725230123456000"
+  },
+  "5.": {
+    "epoch_micros": "0",
+    "epoch_millis": "5",
+    "epoch_second": "5000"
+  }
+}

@@ -9,8 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Thai.** The last of OpenSearch's 35 [language analyzers](../../guides/mappings/#searching-in-your-language). It needs
-   the Java runtime's dictionary.
+1. **The remaining field types.** `binary`, `match_only_text`, `wildcard`, `flat_object` and
+   `geo_shape`, so that more templates and saved mappings work unchanged.
 
 ## Clustering
 
@@ -29,11 +29,9 @@ These come beside the list above, one at a time:
 
 ## Later, if you need it
 
-- Single sign-on: OIDC, SAML, LDAP and JWT.
+- Single sign-on with OpenID Connect, LDAP and SAML. [JSON Web Tokens](../../guides/single-sign-on/) work today.
 
 - SQL and PPL in a cluster.
-
-- Limits on memory, image size and latency that CI enforces.
 
 - WebAssembly plugins. [Sidecar plugins](../../guides/plugins/) cover whole features today; WebAssembly would add
   custom code per document, such as an ingest processor.
