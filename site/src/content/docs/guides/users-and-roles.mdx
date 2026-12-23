@@ -233,6 +233,8 @@ A user with this role finds only the tickets whose `owner` is their own name, an
 
 - **Variables:** `${user.name}`, `${user.roles}` (backend roles, comma separated) and `${attr.internal.<name>}` (an
   attribute of the internal user). A variable the user has no value for makes the query match nothing.
+  Use a variable in a `term` or `terms` query. In `query_string`, `regexp` or `wildcard`, a name such as `a OR b` would be read as a
+  part of the query.
 - **Several roles:** the queries of every grant that matches the index (or one of its aliases) are joined with OR, and
   a field is shown when any of the grants' `fls` shows it. A role without `dls` or `fls` does not lift another role's
   restriction, as with OpenSearch's default `plugins.security.dfm_empty_overrides_all: false`.
