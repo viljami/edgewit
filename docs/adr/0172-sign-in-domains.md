@@ -26,7 +26,8 @@ files Edgewit already reads.
   document-level security. The answers were compared with OpenSearch 3.10.1's for the same tokens.
 - **Signatures are checked with ring,** which is in the tree: HS256, HS384, HS512, RS256, RS384, RS512, PS256, PS384, PS512,
   ES256 and ES384. A key checks only algorithms of its own kind, so nobody can sign with a public key as if it were a
-  secret.
+  secret. A `signing_key` without PEM lines that is DER or PEM inside, but no key that can be used (P-521, Ed25519, a certificate), is
+  refused at the start: as a secret, it would let everyone who has the public key sign in as anybody.
 - **A token is checked on every request.** It takes a fraction of a millisecond, and an expired one stops working at once.
 - **A refused token does not count for the lockout** (ADR 0170). A signature cannot be guessed, and Dashboards sends the tokens of
   many users from one address.

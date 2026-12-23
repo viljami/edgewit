@@ -181,10 +181,26 @@ jECFQmmfvXZJx9tPCBKnGKK0TB/bc4kiP72DF2Fh4u3oguv0NBahxtiG+fk7yVRm
 nipdSJhrUgIT4EfZ1Ec="),
     "of RSA, P-256 or P-384"
 )]
+// Without the lines of PEM, a key that cannot be used looks like a secret, and everyone may know it.
+#[case::ed25519_without_pem(
+    "MCowBQYDK2VwAyEAt5g1eJz/uNUMkZzB1xya227IxEdYijLUI+vXDLR6+vo=",
+    "a public one is no secret"
+)]
+#[case::pem_of_anything(&pem("c2VjcmV0IHNlY3JldCBzZWNyZXQgc2VjcmV0IHNlY3JldA=="), "of RSA, P-256 or P-384")]
+#[case::pem_in_base64(&STANDARD.encode(pem(RSA_KEY)), "a public one is no secret")]
 fn a_setting_that_is_no_key_is_refused(#[case] text: &str, #[case] why: &str) {
     let refusal = Key::from_setting(text).expect_err("no key");
     assert!(refusal.contains(why), "{refusal}");
     assert!(!refusal.contains(text), "{refusal}");
+}
+
+/// A secret may start as a key in DER does.
+#[test]
+fn a_secret_that_only_starts_like_a_key_is_a_secret() {
+    let secret = [&[SEQUENCE, 5][..], &[7; 40]].concat();
+    let key = Key::from_setting(&STANDARD.encode(&secret)).expect("a secret");
+    let signature = hmac::sign(&hmac::Key::new(hmac::HMAC_SHA256, &secret), MESSAGE);
+    assert!(key.verifies("HS256", MESSAGE, signature.as_ref()));
 }
 
 #[rstest]

@@ -31,7 +31,8 @@ chooses it; with it off, the token works exactly as before.
   `static_action_groups.yml`, Apache-2.0), shipped in the crate. They cannot be redefined, changed or deleted.
 - Patterns: `*` and `?` wildcards and `/regex/`, as `WildcardMatcher`. Index patterns take `${user.name}`,
   `${user_name}`, `${user.roles}` and `${attr.internal.<name>}`; a value with a wildcard, or a variable without a
-  value, makes the pattern match nothing, so a user name cannot widen a grant.
+  value, makes the pattern match nothing, and in a `/regex/` a value stands for its own characters, so a user name cannot widen
+  a grant.
 - Roles come from `roles_mapping` (users, backend roles, client address, `and_backend_roles`) and from the user's own
   `opendistro_security_roles`.
 - Each endpoint needs the transport action OpenSearch's REST endpoint runs (`action::classify`): `GET /logs/_search`

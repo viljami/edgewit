@@ -3,7 +3,7 @@
 //! it in memory.
 //!
 //! A write counts from its headers (its `Content-Length`) until its answer, so one that is refused has written nothing.
-//! A body without a length (chunked) counts as it arrives.
+//! A body without a length (chunked) counts as it arrives. What a pipeline splits its documents into counts too.
 //!
 //! In a cluster a write counts on the node its client asked (`coordinating`) and again on the node that holds its
 //! shard's primary, when that is another one (`primary`, ADR 0131). A replica never refuses what its primary accepted.
@@ -33,7 +33,7 @@ pub const DEFAULT: &str = "10%";
 
 /// Which part of a write a node counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Stage {
+pub(crate) enum Stage {
     /// A client sent it to this node.
     Coordinating,
     /// Another node sent it, because this one holds the primary.
@@ -159,7 +159,8 @@ impl Pressure {
     }
 }
 
-/// The bytes one write counts for, given back when it is dropped.
+/// The bytes one write counts for, given back when it is dropped. The write's request carries it as an extension.
+#[derive(Debug)]
 pub(crate) struct Held {
     pressure: Arc<Pressure>,
     stage: Stage,
@@ -167,12 +168,18 @@ pub(crate) struct Held {
 }
 
 impl Held {
-    fn new(pressure: Arc<Pressure>, stage: Stage) -> Self {
+    pub(crate) fn new(pressure: Arc<Pressure>, stage: Stage) -> Self {
         Self {
             pressure,
             stage,
             bytes: Mutex::default(),
         }
+    }
+
+    /// How many bytes more it may count now.
+    pub(crate) fn free(&self) -> usize {
+        let used = self.pressure.counts().current();
+        usize::try_from(self.pressure.limit.saturating_sub(used)).unwrap_or(usize::MAX)
     }
 
     /// Counts `bytes` more. A write of another node that is larger than the limit on its own is let in when this node
@@ -241,11 +248,12 @@ pub fn primary_layer(router: Router, pressure: Arc<Pressure>) -> Router {
     ))
 }
 
-async fn limit(held: Held, request: Request, next: Next) -> Response {
+async fn limit(held: Held, mut request: Request, next: Next) -> Response {
     if !is_write(request.method(), request.uri().path()) {
         return next.run(request).await;
     }
     let held = Arc::new(held);
+    request.extensions_mut().insert(Arc::clone(&held));
     let declared = request
         .headers()
         .get(header::CONTENT_LENGTH)

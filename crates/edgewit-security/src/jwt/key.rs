@@ -70,9 +70,11 @@ impl Key {
             .map_err(|_| "is neither a PEM public key nor base64".to_owned())?;
         let material = match public_key(&bytes) {
             Some(material) => material,
-            None if is_pem => {
+            None if is_pem || is_public(&bytes) => {
                 return Err(
-                    "is not a PEM public key (BEGIN PUBLIC KEY) of RSA, P-256 or P-384".to_owned(),
+                    "is a key or certificate that cannot be used, and a public one is no secret: give a public key \
+                     (BEGIN PUBLIC KEY) of RSA, P-256 or P-384, or a secret in base64"
+                        .to_owned(),
                 );
             }
             None if bytes.len() < 32 => {
@@ -223,6 +225,14 @@ impl Key {
             Material::P256(_) | Material::P384(_) => false,
         }
     }
+}
+
+/// Whether `bytes` are a key or certificate in DER or PEM, whatever its kind. Taken for a secret, it would let everyone
+/// who has it sign tokens.
+fn is_public(bytes: &[u8]) -> bool {
+    let mut der = Reader(bytes);
+    let is_der = der.value(SEQUENCE).is_some() && der.0.is_empty();
+    is_der || bytes.starts_with(b"-----BEGIN")
 }
 
 /// The key of a `SubjectPublicKeyInfo` (RFC 5280 §4.1).

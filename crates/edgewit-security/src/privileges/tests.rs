@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use rstest::rstest;
 
 use super::{Privileges, expand, substitute};
-use crate::{fixtures::config, user::User};
+use crate::{fixtures::config, pattern::Pattern, user::User};
 
 fn kirk() -> User {
     User {
@@ -148,6 +148,27 @@ fn a_user_name_with_a_wildcard_widens_nothing() {
     star.name = "*".to_owned();
 
     assert_eq!(substitute("${user.name}", &star), "\"");
+}
+
+/// An identity provider may let its users choose a name or a claim.
+#[rstest]
+#[case::its_own("red", "logs-red-1", true)]
+#[case::another("red", "payroll-1", false)]
+#[case::alternatives("x|payroll", "payroll-1", false)]
+#[case::any_character("r.d", "logs-red-1", false)]
+#[case::a_dot("r.d", "logs-r.d-1", true)]
+#[case::a_class("[a-z]+", "logs-red-1", false)]
+fn a_value_in_a_regular_expression_stands_for_itself(
+    #[case] name: &str,
+    #[case] index: &str,
+    #[case] matches: bool,
+) {
+    let mut user = kirk();
+    user.name = name.to_owned();
+
+    let pattern = Pattern::new(&substitute(r"/logs-${user.name}-\d+/", &user));
+
+    assert_eq!(pattern.matches(index), matches);
 }
 
 fn restricted(roles: &str) -> Privileges {

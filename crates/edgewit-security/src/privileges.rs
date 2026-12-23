@@ -255,7 +255,7 @@ fn expand_into(
 /// separated) and `${attr.internal.<name>}` (an internal user's attribute, or
 /// `${attr.jwt.<claim>}`). A pattern with a variable that has no value
 /// matches nothing. A value with a wildcard (`*`, `?`) or a slash would widen the pattern, so the whole pattern
-/// then matches nothing.
+/// then matches nothing. In a regular expression (`/logs-${user.name}-\d+/`) a value stands for its own characters.
 #[must_use]
 pub fn substitute(pattern: &str, user: &User) -> String {
     if !pattern.contains("${") {
@@ -271,13 +271,19 @@ pub fn substitute(pattern: &str, user: &User) -> String {
         user.named_attributes()
             .map(|(name, value)| (format!("${{{name}}}"), value)),
     );
+    let is_regex = pattern.starts_with('/');
     let mut out = pattern.to_owned();
     for (variable, value) in variables {
         if out.contains(&variable) {
             if value.contains(['*', '?', '/']) {
                 return NOTHING.to_owned();
             }
-            out = out.replace(&variable, value);
+            let value = if is_regex {
+                regex::escape(value)
+            } else {
+                value.to_owned()
+            };
+            out = out.replace(&variable, &value);
         }
     }
     if out.contains("${") {

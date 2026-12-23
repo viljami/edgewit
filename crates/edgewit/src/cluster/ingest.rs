@@ -69,6 +69,7 @@ pub(super) fn of(context: &Context, parts: &Parts) -> Option<Ingest> {
         stage: Stage::Unrouted,
         auto_create: AutoCreate::coordinating(&context.node.settings),
         caller: caller.map(|caller| Arc::clone(&caller.0)),
+        held: parts.extensions.get().cloned(),
     })
 }
 
