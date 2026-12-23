@@ -66,6 +66,7 @@ An **operation** is an index, create, update or delete of one document. An opera
   - `GET /{index}/_doc/{id}` is real-time: it sees acknowledged operations immediately.
 - **D6a.** Writes (index, create, update, delete, `_bulk`) accept `wait_for_active_shards` (`all`, a count, or `index-setting` for the default, 1) and wait up to `timeout` (default `1m`) for that many active copies of the shard, then fail with 503 `unavailable_shards_exception` (ADR 0024). A single node has one active copy.
 - **D7.** On graceful shutdown (C8), after the last request ends, every index with changes is committed and its covered WAL segments are deleted, so the next start replays nothing. `kill -9` and power loss skip this; D2 still holds through the WAL.
+- **D8.** With `encryption.key_file` (§6) every file in `data_dir` is encrypted and authenticated: indices, WAL, metadata, users. `node.json` (ids and version), `encryption.json` (the data key, encrypted with the key file's), snapshot repositories and `geoip` databases stay plain. D1 to D7 hold unchanged. A `data_dir` with data is encrypted at the first start with a key. Edgewit exits with code 1 when `data_dir` is encrypted and the key is missing or another one, or when the key file lies in `data_dir` (ADR 0160).
 
 **Proof:** a crash test streams writes, `kill -9`s the container at random points over N iterations, restarts it, and asserts that every acknowledged `_id` is present with its last acknowledged `_source`. A killed process keeps its page cache, so a second test (`crates/edgewit/tests/disk`, ADR 0132) watches the calls: after each acknowledgement every write, new name and rename has been synced, and a WAL segment is removed only behind a synced commit. It also fills the disk: no acknowledged write is lost.
 
@@ -306,6 +307,7 @@ With security on (the default), these endpoints need credentials like every othe
   |---|---|
   | `bind` | `0.0.0.0:9200` |
   | `data_dir` | **required**, no default |
+  | `encryption.key_file` | unset: files are plain. A file outside `data_dir` with 32 random bytes as 64 hexadecimal digits or in Base64: everything in `data_dir` is encrypted (§3 D8, ADR 0160) |
   | `index_definitions_dir` | unset: no definition files |
   | `writer_memory_mb` (per index) | `50`; minimum `15` (tantivy's minimum) |
   | `limits.max_body_bytes` | `104857600` (100 MB, OpenSearch's `http.max_content_length` default) |
