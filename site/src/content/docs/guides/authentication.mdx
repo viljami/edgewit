@@ -34,6 +34,8 @@ Every OpenSearch client has user name and password fields, and they work unchang
 curl -u "admin:$EDGEWIT_PASSWORD" localhost:9200/logs/_search
 ```
 
+Users of your identity provider can sign in with its tokens: see [Single sign-on](../single-sign-on/).
+
 Scripts and pipelines can send an [API key](../users-and-roles/#api-keys) instead, with its own permissions and end
 date:
 
