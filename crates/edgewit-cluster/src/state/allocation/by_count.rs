@@ -1,4 +1,4 @@
-//! Moving copies to even out how many each node holds, as releases before 7.8 do (ADR 0024). While one is a member,
+//! Moving copies to even out how many each node holds, as releases before 7.9 do (ADR 0024). While one is a member,
 //! every node does it this way: all must allocate alike.
 
 use std::collections::BTreeMap;

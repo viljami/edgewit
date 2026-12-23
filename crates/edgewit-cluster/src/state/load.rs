@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use super::{ClusterState, Copies};
 
 /// The version whose nodes weigh each index's copies apart, and apply [`super::limit`].
-pub const SINCE: (u64, u64) = (7, 8);
+pub const SINCE: (u64, u64) = (7, 9);
 
 /// What a copy on the node weighs for every index, and what one of the same index adds: OpenSearch's defaults
 /// `cluster.routing.allocation.balance.shard` (0.45) and `balance.index` (0.55), in twentieths.
