@@ -8,11 +8,12 @@ use serde_json::Value;
 use super::{CHAIN, Composite, SOURCE_BUCKETS, SourceSpec, value_order};
 use crate::aggs::{
     keyed::Keyed,
+    measure,
     multi_terms::MultiTerms,
     plan::Plan,
     render::shown_key,
-    request::{Agg, AggKind, Metric, Order},
-    state::{Bucket, State, metric_value},
+    request::{Agg, AggKind, Measures, Order},
+    state::{Bucket, State},
     values::{Key, Typed},
 };
 use crate::breaker;
@@ -314,11 +315,7 @@ fn is_known(order: &Order, subs: &[Agg]) -> bool {
     };
     subs.iter()
         .find(|sub| sub.name == *path)
-        .is_some_and(|sub| match &sub.kind {
-            AggKind::Cardinality { .. } => true,
-            AggKind::Metric(metric) => !matches!(metric, Metric::Stats | Metric::ExtendedStats),
-            _ => false,
-        })
+        .is_some_and(|sub| sub.kind.measures() == Measures::One)
 }
 
 /// The metrics of `bucket` that `orders` compare; one without a value sorts lowest.
@@ -327,7 +324,7 @@ fn measured(orders: &[Order], subs: &[Agg], bucket: &Bucket) -> Vec<f64> {
         .iter()
         .filter_map(|order| match order {
             Order::Metric { path, .. } => {
-                let value = metric_value(subs, &bucket.subs, path);
+                let value = measure::value(subs, &bucket.subs, path);
                 Some(if value.is_finite() {
                     value
                 } else {

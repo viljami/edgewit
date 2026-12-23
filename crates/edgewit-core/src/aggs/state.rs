@@ -9,10 +9,12 @@ use super::{
     distinct::Distinct,
     keyed::Keyed,
     plan::Plan,
+    points::Points,
     reader::Reader,
     request::{Agg, AggKind},
-    tdigest::{COMPRESSION, Digest},
-    values::{Key, Val, to_f64},
+    tdigest::Digest,
+    values::{Key, Val},
+    weighted::Weighted,
 };
 use crate::breaker;
 
@@ -45,7 +47,7 @@ impl Kahan {
 /// The state of one aggregation.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum State {
-    /// Every metric but percentiles and cardinality: values seen, their sum, minimum and maximum.
+    /// The metrics of [`super::request::Metric`]: values seen, their sum, minimum and maximum.
     Stats {
         count: u64,
         sum: Kahan,
@@ -64,6 +66,10 @@ pub enum State {
     Ranges(Vec<Bucket>),
     /// A pipeline aggregation, which collects nothing: it is computed from its siblings when buckets render.
     Empty,
+    /// `weighted_avg`.
+    Weighted(Weighted),
+    /// `geo_bounds` and `geo_centroid`.
+    Points(Box<Points>),
 }
 
 /// A bucket: its document count and the states of the aggregations nested in it.
@@ -100,11 +106,14 @@ impl State {
                 max: f64::NEG_INFINITY,
                 squares: (*metric == super::request::Metric::ExtendedStats).then(Kahan::default),
             },
-            AggKind::Percentiles { .. } => Self::Percentiles(if shard {
-                vec![Digest::new(COMPRESSION)]
+            AggKind::Percentiles { compression, .. }
+            | AggKind::MedianAbsoluteDeviation { compression } => Self::Percentiles(if shard {
+                vec![Digest::new(*compression)]
             } else {
                 Vec::new()
             }),
+            AggKind::WeightedAvg(_) => Self::Weighted(Weighted::default()),
+            AggKind::GeoBounds { .. } | AggKind::GeoCentroid => Self::Points(Box::default()),
             AggKind::Cardinality { precision } => Self::Cardinality(Distinct::new(*precision)),
             // `top_hits` never reaches the engine (`top_hits::strip`).
             AggKind::TopHits(_) => Self::Cardinality(Distinct::new(0)),
@@ -184,6 +193,8 @@ impl State {
                 digests.extend(more);
             }
             (Self::Cardinality(distinct), Self::Cardinality(more)) => distinct.merge(more),
+            (Self::Weighted(weighted), Self::Weighted(more)) => weighted.merge(&more),
+            (Self::Points(points), Self::Points(more)) => points.merge(&more),
             (Self::Buckets(buckets), Self::Buckets(more)) => {
                 for (key, bucket) in more.into_sorted() {
                     buckets
@@ -321,6 +332,19 @@ fn collect_one(
             }
         }
         State::Empty => {}
+        State::Weighted(weighted) => {
+            if let (Some(weights), Some(plan)) = (reader.subs.first_mut(), plan.subs.first()) {
+                weights.read_values(plan, doc);
+                weighted.add(values, &weights.values);
+            }
+        }
+        State::Points(points) => {
+            for value in values {
+                if let Val::Point(point) = value {
+                    points.add(point);
+                }
+            }
+        }
         State::Ranges(buckets) => {
             for (bucket, range) in buckets.iter_mut().zip(&plan.ranges) {
                 if is_inside(values, *range) {
@@ -367,61 +391,11 @@ pub fn bucket_key(agg: &Agg, value: &Val) -> Option<Key> {
             let millis = match value {
                 Val::Int(n) => *n,
                 Val::Float(f) => super::values::to_i64(*f),
-                Val::Text(_) => return None,
+                Val::Text(_) | Val::Point(_) => return None,
             };
             Some(Key::Long(calendar::round_in(*interval, zone, millis)))
         }
         _ => Some(value.key()),
-    }
-}
-
-/// A metric's value for ordering buckets: `name` or `name.stat` of a nested aggregation; `NaN` when it has none.
-#[must_use]
-pub fn metric_value(aggs: &[Agg], states: &[State], path: &str) -> f64 {
-    if let Some(value) = super::nested::value(aggs, states, path) {
-        return value;
-    }
-    let (name, stat) = path.split_once('.').unwrap_or((path, ""));
-    let Some(index) = aggs.iter().position(|agg| agg.name == name) else {
-        return f64::NAN;
-    };
-    match (&aggs[index].kind, &states[index]) {
-        (
-            AggKind::Metric(metric),
-            State::Stats {
-                count,
-                sum,
-                min,
-                max,
-                squares,
-            },
-        ) => {
-            let n = to_f64(i64::try_from(*count).unwrap_or(i64::MAX));
-            if let Some(value) = squares.and_then(|squares| {
-                super::extended::value(stat, n, sum.value, squares.value, aggs[index].source.sigma)
-            }) {
-                return value;
-            }
-            let stat = if stat.is_empty() {
-                super::render::metric_stat(*metric)
-            } else {
-                stat
-            };
-            match stat {
-                "count" => to_f64(i64::try_from(*count).unwrap_or(i64::MAX)),
-                "sum" => sum.value,
-                "min" if *count > 0 => *min,
-                "max" if *count > 0 => *max,
-                "avg" if *count > 0 => {
-                    sum.value / to_f64(i64::try_from(*count).unwrap_or(i64::MAX))
-                }
-                _ => f64::NAN,
-            }
-        }
-        (AggKind::Cardinality { .. }, State::Cardinality(distinct)) => {
-            to_f64(i64::try_from(distinct.count()).unwrap_or(i64::MAX))
-        }
-        _ => f64::NAN,
     }
 }
 

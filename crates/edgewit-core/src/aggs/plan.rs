@@ -8,6 +8,7 @@ use serde_json::Value;
 use tantivy::DocId;
 
 use super::{
+    decimal::Decimal,
     include::Accept,
     request::{Agg, AggKind},
     values::{Typed, Val},
@@ -26,6 +27,8 @@ pub struct Plan {
     /// The `_fields` path read.
     pub path: String,
     pub typed: Typed,
+    /// The `format` of numbers.
+    pub decimal: Option<Decimal>,
     /// The `missing` value, as the field reads it.
     pub missing: Option<Val>,
     /// `range` bounds as numbers: `(from, to)`.
@@ -41,6 +44,15 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// A number as text: in the aggregation's `format`, or as the field shows it ([`Typed::text`]).
+    #[must_use]
+    pub fn text(&self, value: f64) -> Option<String> {
+        match &self.decimal {
+            Some(decimal) => Some(decimal.show(value)),
+            None => self.typed.text(value),
+        }
+    }
+
     /// Fills `values` with the values of `doc`, or the `missing` value when it has none.
     pub fn values(&self, columns: &Columns, doc: DocId, values: &mut Vec<Val>) {
         self.typed.values_into(columns, doc, values);
@@ -73,12 +85,20 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
     let path = agg.source.field.clone().unwrap_or_default();
     let field = fields::with_doc_values(mappings, &path)?;
     let typed = Typed::of(field, agg.source.format.as_deref());
-    check_type(agg, &path, field, &typed)?;
+    let typed = kinds::check(agg, &path, field, typed)?;
+    if let AggKind::WeightedAvg(weight) = &agg.kind {
+        let path = weight.field.as_deref().unwrap_or_default();
+        kinds::check_weight(path, fields::with_doc_values(mappings, path)?)?;
+    }
+    let decimal = kinds::decimal(agg, &path, field, &typed)?;
     let date_format = match field {
         Some(field @ FieldType::Date(_)) => Some(fields::date_format(field).to_owned()),
         _ => None,
     };
-    let number = |value: &Value| bound(value, date_format.as_deref());
+    let number = |value: &Value| match (&decimal, value) {
+        (Some(decimal), Value::String(text)) => decimal.read(text),
+        _ => bound(value, date_format.as_deref()),
+    };
     let mut ranges = Vec::new();
     let mut bounds = None;
     let mut accept = None;
@@ -109,7 +129,16 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
                 let format = agg.source.format.as_deref().or(date_format.as_deref());
                 let at = |value: &Value| match (dates, format) {
                     (Some(zone), Some(format)) => date_bound(value, format, zone),
-                    _ => Ok(number(value)),
+                    _ => match number(value) {
+                        None if matches!(value, Value::String(_)) => {
+                            let text = value.as_str().unwrap_or_default();
+                            Err(match &date_format {
+                                Some(format) => crate::date_math::unparsable(text, format),
+                                None => IndexError::number_format(text),
+                            })
+                        }
+                        number => Ok(number),
+                    },
                 };
                 ranges.push((
                     spec.from.as_ref().map(at).transpose()?.flatten(),
@@ -118,7 +147,7 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
             }
         }
         AggKind::Terms { order, options, .. } => {
-            order::check(agg, order)?;
+            order::check(&agg.subs, order)?;
             let picks = options.picks.as_ref();
             accept = picks.map(|picks| picks.on(&agg.name, &typed)).transpose()?;
         }
@@ -135,19 +164,11 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
     {
         bounds = Some((number(min), number(max)));
     }
-    let missing = match &agg.source.missing {
-        Some(value) => match typed.read(value) {
-            Some(missing) => Some(missing),
-            None => match typed.unreadable(value) {
-                Some(err) => return Err(err),
-                None => None,
-            },
-        },
-        None => None,
-    };
+    let missing = missing(agg, &typed)?;
     let typed = typed.widened(missing.as_ref());
     let (target, scope) = super::nested::target(agg, mappings, scope)?;
     Ok(Plan {
+        decimal,
         missing,
         path,
         typed,
@@ -159,34 +180,15 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
     })
 }
 
-/// Refuses a field whose type the aggregation cannot use.
-fn check_type(
-    agg: &Agg,
-    path: &str,
-    field: Option<&FieldType>,
-    typed: &Typed,
-) -> Result<(), IndexError> {
-    let numeric = !matches!(
-        agg.kind,
-        AggKind::Cardinality { .. }
-            | AggKind::Terms { .. }
-            | AggKind::Missing
-            | AggKind::Metric(super::request::Metric::ValueCount)
-    );
-    let counted = matches!(
-        agg.kind,
-        AggKind::Missing | AggKind::Metric(super::request::Metric::ValueCount)
-    );
-    if numeric && matches!(typed, Typed::Keyword | Typed::Ip)
-        || *typed == Typed::GeoPoint && !counted
-    {
-        let kind = field.map_or("keyword", FieldType::name);
-        return Err(IndexError::illegal_argument(format!(
-            "Field [{path}] of type [{kind}] is not supported for aggregation [{}]",
-            agg.kind.name()
-        )));
+/// The aggregation's `missing` value as `typed` reads it.
+fn missing(agg: &Agg, typed: &Typed) -> Result<Option<Val>, IndexError> {
+    let Some(value) = &agg.source.missing else {
+        return Ok(None);
+    };
+    match (typed.read(value), typed.unreadable(value)) {
+        (None, Some(refused)) => Err(refused),
+        (read, _) => Ok(read),
     }
-    Ok(())
 }
 
 /// A `date_range` bound: epoch milliseconds as a number, or a date in `format` with date math (`now-1d/d`,
@@ -221,4 +223,5 @@ fn bound(value: &Value, date_format: Option<&str>) -> Option<f64> {
     }
 }
 
+mod kinds;
 mod order;

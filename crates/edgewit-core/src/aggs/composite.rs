@@ -130,6 +130,10 @@ fn source(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
                 descending = order == "desc";
             }
             ("missing_bucket", Kind::Bool(_)) | ("missing_order", Kind::String(_)) => {}
+            ("format", _) if kind_name != "date_histogram" => {
+                let cause = body::unknown(kind_name, field);
+                return Err(body::invalid_in("composite", sources, field, cause));
+            }
             _ => kept.push(field.clone()),
         }
     }
@@ -137,7 +141,7 @@ fn source(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
         kind: Kind::Object(kept),
         ..typed.value.clone()
     };
-    let (mut kind, source) = body::body(kind_name, &node)?;
+    let (mut kind, source) = body::body(kind_name, &entry.name, &node)?;
     match &mut kind {
         AggKind::Terms {
             size,

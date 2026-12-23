@@ -118,31 +118,13 @@ fn extended_stats(pipeline: &Pipeline, values: &[(String, f64)], sigma: f64) -> 
         .iter()
         .fold(0.0, |sum, (_, value)| sum + value * value);
     let mut shown = stats(pipeline, values);
-    let mut added = Map::new();
-    extended::fields(&mut added, count, sum, squares, Some(sigma));
-    for (name, value) in added {
-        let bounds = value.as_object().map(|bounds| {
-            let mut texts = Map::new();
-            for (name, value) in bounds {
-                let value = value.as_f64().unwrap_or(f64::NAN);
-                text(pipeline, &mut texts, name, value, count > 0);
-            }
-            texts
-        });
-        if let Some(texts) = bounds {
-            shown.insert(name.clone(), value);
-            if !texts.is_empty() {
-                let plain = texts
-                    .into_iter()
-                    .map(|(name, text)| (name.replace("_as_string", ""), text));
-                shown.insert(format!("{name}_as_string"), Value::Object(plain.collect()));
-            }
-        } else {
-            let number = value.as_f64().unwrap_or(f64::NAN);
-            shown.insert(name.clone(), value);
-            text(pipeline, &mut shown, &name, number, count > 0);
-        }
-    }
+    let format = pipeline.format.as_ref();
+    extended::fields(
+        &mut shown,
+        (count, sum, squares),
+        Some(sigma),
+        &|_, value| format.map(|format| format.show(value).into()),
+    );
     shown
 }
 

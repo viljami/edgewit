@@ -27,7 +27,7 @@ pub(super) fn range(
 ) -> Result<Value, IndexError> {
     let shown = |x: f64| match zone {
         Some(zone) => plan.typed.text_in(x, zone),
-        None => plan.typed.text(x),
+        None => plan.text(x),
     };
     let mut entries: Vec<RangeEntry> = plan
         .ranges

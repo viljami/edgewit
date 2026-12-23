@@ -5,29 +5,32 @@ use serde_json::Value;
 
 use super::request::{AggKind, Calendar, Interval, Metric, Order, RangeSpec, Source};
 use crate::{
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     json_tree::{Field, Kind, Node},
 };
 
-/// The body of an aggregation of type `name`.
+/// The body of an aggregation of type `name`, `called` so in the request.
 ///
 /// # Errors
 ///
 /// OpenSearch's parse errors for the body.
-pub fn body(name: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
+pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
     let Some(fields) = node.fields() else {
         return Err(IndexError::parsing(
             format!("Unknown aggregation type [{name}]"),
             node.pos,
         ));
     };
+    if name == "weighted_avg" {
+        return super::weighted::parse(node);
+    }
     let mut source = Source::default();
     let mut rest = Vec::new();
     for field in fields {
         match field.name.as_str() {
             "field" => source.field = Some(text(name, field)?),
-            "missing" => source.missing = Some(field.value.to_value()),
-            "format" => source.format = Some(text(name, field)?),
+            "missing" => source.missing = Some(missing(name, field)?),
+            "format" if formats(name) => source.format = Some(text(name, field)?),
             _ => rest.push(field),
         }
     }
@@ -36,7 +39,6 @@ pub fn body(name: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
             only(name, &rest, &[])?;
             AggKind::Missing
         }
-        "percentiles" => percentiles(&rest)?,
         "cardinality" => cardinality(&rest)?,
         "terms" => super::terms::parse(&rest)?,
         "histogram" => histogram(&rest)?,
@@ -65,20 +67,37 @@ pub fn body(name: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
                 only(name, &rest, &[])?;
                 AggKind::Metric(metric)
             }
-            None => {
-                return Err(IndexError::parsing(
-                    format!("Unknown aggregation type [{name}]"),
-                    node.pos,
-                ));
-            }
+            None => match super::digests::parse(name, called, &rest)? {
+                Some(kind) => kind,
+                None => super::points::parse(name, &rest)?.ok_or_else(|| {
+                    IndexError::parsing(format!("Unknown aggregation type [{name}]"), node.pos)
+                })?,
+            },
         },
     };
     if source.field.is_none() {
-        return Err(IndexError::illegal_argument(
-            "Required one of fields [field, script], but none were specified. ",
-        ));
+        let known = match kind {
+            AggKind::GeoBounds { .. } => "field",
+            _ => "field, script",
+        };
+        return Err(IndexError::illegal_argument(format!(
+            "Required one of fields [{known}], but none were specified. "
+        )));
     }
     Ok((kind, source))
+}
+
+/// Whether an aggregation of type `name` takes a `format`.
+fn formats(name: &str) -> bool {
+    !matches!(name, "cardinality" | "geo_bounds" | "geo_centroid")
+}
+
+/// The `missing` value: a text, a number or a boolean.
+fn missing(agg: &str, field: &Field) -> Result<Value, IndexError> {
+    match field.value.kind {
+        Kind::Object(_) | Kind::Array(_) => Err(mistyped(agg, field)),
+        _ => Ok(field.value.to_value()),
+    }
 }
 
 /// Refuses any field of `fields` not in `allowed`.
@@ -110,12 +129,30 @@ pub(super) fn invalid(agg: &str, field: &Field) -> IndexError {
     )
 }
 
+/// `field` of `agg` refused for what is wrong with `part` inside it.
+pub(super) fn invalid_in(agg: &str, field: &Field, part: &Field, cause: IndexError) -> IndexError {
+    IndexError::x_content(
+        part.value.pos,
+        agg,
+        &format!("failed to parse field [{}]", field.name),
+        Some(cause),
+    )
+}
+
+/// `field` of `agg` refused for a value of another type than its own.
+pub(super) fn mistyped(agg: &str, field: &Field) -> IndexError {
+    let (name, token) = (&field.name, field.value.token());
+    IndexError::x_content(
+        field.value.pos,
+        agg,
+        &format!("{name} doesn't support values of type: {token}"),
+        None,
+    )
+}
+
 pub(super) fn text(agg: &str, field: &Field) -> Result<String, IndexError> {
-    field
-        .value
-        .as_str()
-        .map(str::to_owned)
-        .ok_or_else(|| invalid(agg, field))
+    let text = field.value.as_str().map(str::to_owned);
+    text.ok_or_else(|| mistyped(agg, field))
 }
 
 pub(super) fn number(agg: &str, field: &Field) -> Result<f64, IndexError> {
@@ -156,42 +193,6 @@ fn cardinality(fields: &[&Field]) -> Result<AggKind, IndexError> {
     Ok(AggKind::Cardinality {
         precision: super::distinct::precision(threshold),
     })
-}
-
-/// OpenSearch's default percents.
-const PERCENTS: [f64; 7] = [1.0, 5.0, 25.0, 50.0, 75.0, 95.0, 99.0];
-
-fn percentiles(fields: &[&Field]) -> Result<AggKind, IndexError> {
-    let mut percents = PERCENTS.to_vec();
-    let mut keyed = true;
-    for field in fields {
-        match field.name.as_str() {
-            "percents" => {
-                let Kind::Array(items) = &field.value.kind else {
-                    return Err(invalid("percentiles", field));
-                };
-                percents = items
-                    .iter()
-                    .map(|item| match &item.kind {
-                        Kind::Number(number) => number.as_f64(),
-                        Kind::String(text) => text.trim().parse().ok(),
-                        _ => None,
-                    })
-                    .collect::<Option<Vec<f64>>>()
-                    .ok_or_else(|| invalid("percentiles", field))?;
-                if percents.iter().any(|p| !(0.0..=100.0).contains(p)) {
-                    return Err(IndexError::of(
-                        ErrorKind::XContentParseException,
-                        "Failed to build [percentiles] after last required field arrived",
-                    ));
-                }
-            }
-            "keyed" => keyed = flag("percentiles", field)?,
-            "tdigest" => {}
-            _ => return Err(unknown("percentiles", field)),
-        }
-    }
-    Ok(AggKind::Percentiles { percents, keyed })
 }
 
 /// The `order` of a `terms` or `multi_terms`: one entry, or an array of them.

@@ -6,12 +6,11 @@ use serde_json::{Map, Value, json};
 
 use self::{fill::fill, ranges::range};
 use super::{
-    calendar, composite,
+    calendar, composite, measure,
     plan::Plan,
-    request::{Agg, AggKind, Metric, Order},
-    state::{Bucket, State, metric_value},
-    tdigest,
-    values::{Key, Typed, to_f64, to_i64},
+    request::{Agg, AggKind, Order},
+    state::{Bucket, State},
+    values::{Key, to_f64, to_i64},
 };
 use crate::{
     breaker::{self, Charge},
@@ -39,57 +38,11 @@ pub fn render(
         .collect()
 }
 
-/// The stat a single-value metric shows.
-#[must_use]
-pub fn metric_stat(metric: Metric) -> &'static str {
-    match metric {
-        Metric::Avg => "avg",
-        Metric::Min => "min",
-        Metric::Max => "max",
-        Metric::Sum => "sum",
-        Metric::Stats | Metric::ExtendedStats | Metric::ValueCount => "count",
+fn one(agg: &Agg, plan: &Plan, mut state: State, charge: &Charge) -> Result<Value, IndexError> {
+    if let Some(shown) = metrics::shown(agg, plan, &mut state) {
+        return Ok(shown);
     }
-}
-
-fn one(agg: &Agg, plan: &Plan, state: State, charge: &Charge) -> Result<Value, IndexError> {
     Ok(match (&agg.kind, state) {
-        (
-            AggKind::Metric(metric),
-            State::Stats {
-                count,
-                sum,
-                min,
-                max,
-                squares,
-            },
-        ) => {
-            let mut out = stats(*metric, &plan.typed, count, sum.value, min, max);
-            if let (Some(squares), Value::Object(object)) = (squares, &mut out) {
-                super::extended::fields(object, count, sum.value, squares.value, agg.source.sigma);
-            }
-            out
-        }
-        (AggKind::Percentiles { percents, keyed }, State::Percentiles(mut digests)) => {
-            let mut merged = tdigest::reduce(&mut digests);
-            let empty = merged.size() == 0.0;
-            let values: Vec<(f64, f64)> = percents
-                .iter()
-                .map(|p| {
-                    (
-                        *p,
-                        if empty {
-                            f64::NAN
-                        } else {
-                            merged.quantile(p / 100.0)
-                        },
-                    )
-                })
-                .collect();
-            percentiles(&values, *keyed, &plan.typed)
-        }
-        (AggKind::Cardinality { .. }, State::Cardinality(distinct)) => {
-            json!({"value": distinct.count()})
-        }
         (
             AggKind::Range {
                 ranges,
@@ -152,13 +105,11 @@ fn bucketed(
             let shown = buckets
                 .into_iter()
                 .filter(|(_, b)| b.count >= *min_doc_count);
-            listed(
-                agg,
-                plan,
-                shown.map(|(key, bucket)| (key_value(&key), None, bucket)),
-                *keyed,
-                charge,
-            )
+            let entries = shown.map(|(key, bucket)| {
+                let (shown, text) = shown_key(&agg.kind, plan, &key);
+                (shown, text, bucket)
+            });
+            listed(agg, plan, entries, *keyed, charge)
         }
         AggKind::DateHistogram {
             interval: Some(interval),
@@ -191,87 +142,6 @@ pub(super) fn number(value: f64) -> Value {
     serde_json::Number::from_f64(value).map_or(Value::Null, Value::Number)
 }
 
-/// A value as text, as the field's format shows it; a boolean's stats show it as a JSON boolean.
-fn as_text(typed: &Typed, value: f64, json_bool: bool) -> Option<Value> {
-    if json_bool && *typed == Typed::Bool {
-        return Some(Value::Bool(value != 0.0));
-    }
-    typed.text(value).map(Value::String)
-}
-
-fn stats(metric: Metric, typed: &Typed, count: u64, sum: f64, min: f64, max: f64) -> Value {
-    let n = to_f64(i64::try_from(count).unwrap_or(i64::MAX));
-    let avg = if count == 0 { f64::NAN } else { sum / n };
-    let single = |value: f64, shown: bool| {
-        let mut out = Map::new();
-        out.insert("value".into(), number(value));
-        if shown && let Some(text) = as_text(typed, value, false) {
-            out.insert("value_as_string".into(), text);
-        }
-        Value::Object(out)
-    };
-    match metric {
-        Metric::Avg => single(avg, count > 0),
-        Metric::Min => single(min, min.is_finite()),
-        Metric::Max => single(max, max.is_finite()),
-        Metric::Sum => single(sum, true),
-        Metric::ValueCount => json!({"value": count}),
-        Metric::Stats | Metric::ExtendedStats => {
-            let (min, max) = if count == 0 {
-                (f64::NAN, f64::NAN)
-            } else {
-                (min, max)
-            };
-            let mut out = Map::new();
-            out.insert("count".into(), count.into());
-            for (name, value) in [("min", min), ("max", max), ("avg", avg), ("sum", sum)] {
-                out.insert(name.into(), number(value));
-                if count > 0
-                    && let Some(text) = as_text(typed, value, true)
-                {
-                    out.insert(format!("{name}_as_string"), text);
-                }
-            }
-            Value::Object(out)
-        }
-    }
-}
-
-fn percentiles(values: &[(f64, f64)], keyed: bool, typed: &Typed) -> Value {
-    let text = |value: f64| {
-        if value.is_nan() {
-            None
-        } else {
-            typed.text(value)
-        }
-    };
-    if keyed {
-        let mut out = Map::new();
-        for (percent, value) in values {
-            let key = java_double(*percent);
-            out.insert(key.clone(), number(*value));
-            if let Some(text) = text(*value) {
-                out.insert(format!("{key}_as_string"), text.into());
-            }
-        }
-        json!({"values": out})
-    } else {
-        let list: Vec<Value> = values
-            .iter()
-            .map(|(percent, value)| {
-                let mut out = Map::new();
-                out.insert("key".into(), number(*percent));
-                out.insert("value".into(), number(*value));
-                if let Some(text) = text(*value) {
-                    out.insert("value_as_string".into(), text.into());
-                }
-                Value::Object(out)
-            })
-            .collect();
-        json!({"values": list})
-    }
-}
-
 fn terms(
     agg: &Agg,
     plan: &Plan,
@@ -281,7 +151,7 @@ fn terms(
     charge: &Charge,
 ) -> Result<Value, IndexError> {
     buckets.retain(|(_, bucket)| bucket.count >= min_doc_count);
-    buckets.sort_by(|a, b| compare(agg, order, a, b));
+    let mut buckets = sorted(agg, order, buckets);
     let other: u64 = buckets
         .iter()
         .skip(size)
@@ -304,7 +174,9 @@ fn terms(
 pub(super) fn shown_key(kind: &AggKind, plan: &Plan, key: &Key) -> (Value, Option<String>) {
     let text = match (kind, key) {
         (AggKind::DateHistogram { zone, .. }, _) => plan.typed.text_in(as_f64(key), zone),
-        (AggKind::Terms { .. }, Key::Long(_) | Key::Double(_)) => plan.typed.text(as_f64(key)),
+        (AggKind::Terms { .. } | AggKind::Histogram { .. }, Key::Long(_) | Key::Double(_)) => {
+            plan.text(as_f64(key))
+        }
         _ => None,
     };
     let shown = match kind {
@@ -314,22 +186,43 @@ pub(super) fn shown_key(kind: &AggKind, plan: &Plan, key: &Key) -> (Value, Optio
     (shown.unwrap_or_else(|| key_value(key)), text)
 }
 
-/// OpenSearch's bucket order, with the key ascending to break ties; a metric without a value sorts last.
-fn compare(agg: &Agg, order: &[Order], a: &(Key, Bucket), b: &(Key, Bucket)) -> Ordering {
+/// `buckets` in OpenSearch's order, with the key ascending to break ties; a metric without a value sorts last.
+fn sorted(agg: &Agg, order: &[Order], mut buckets: Vec<(Key, Bucket)>) -> Vec<(Key, Bucket)> {
+    let paths: Vec<&String> = order
+        .iter()
+        .filter_map(|entry| match entry {
+            Order::Metric { path, .. } => Some(path),
+            _ => None,
+        })
+        .collect();
+    let mut rows: Vec<(Vec<f64>, (Key, Bucket))> = Vec::with_capacity(buckets.len());
+    for mut bucket in buckets.drain(..) {
+        let states = &mut bucket.1.subs;
+        let values = paths.iter().map(|path| {
+            measure::settle(&agg.subs, states, path);
+            measure::value(&agg.subs, states, path)
+        });
+        rows.push((values.collect(), bucket));
+    }
+    rows.sort_by(|a, b| compare(order, a, b));
+    rows.into_iter().map(|(_, bucket)| bucket).collect()
+}
+
+fn compare(
+    order: &[Order],
+    (x, a): &(Vec<f64>, (Key, Bucket)),
+    (y, b): &(Vec<f64>, (Key, Bucket)),
+) -> Ordering {
+    let mut values = x.iter().zip(y);
     for entry in order {
         let ordering = match entry {
             Order::Key { ascending } => directed(a.0.cmp(&b.0), *ascending),
             Order::Count { ascending } => directed(a.1.count.cmp(&b.1.count), *ascending),
-            Order::Metric { path, ascending } => {
-                let x = metric_value(&agg.subs, &a.1.subs, path);
-                let y = metric_value(&agg.subs, &b.1.subs, path);
-                match (x.is_nan(), y.is_nan()) {
-                    (true, true) => Ordering::Equal,
-                    (true, false) => Ordering::Greater,
-                    (false, true) => Ordering::Less,
-                    _ => directed(x.total_cmp(&y), *ascending),
-                }
-            }
+            Order::Metric { ascending, .. } => match values.next() {
+                Some((x, y)) if x.is_nan() || y.is_nan() => x.is_nan().cmp(&y.is_nan()),
+                Some((x, y)) => directed(x.total_cmp(y), *ascending),
+                None => Ordering::Equal,
+            },
         };
         if ordering != Ordering::Equal {
             return ordering;
@@ -437,6 +330,7 @@ pub fn java_double(value: f64) -> String {
 
 mod buckets;
 pub mod fill;
+pub(super) mod metrics;
 mod ranges;
 
 #[cfg(test)]

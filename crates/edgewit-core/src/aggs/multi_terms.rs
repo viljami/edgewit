@@ -53,7 +53,7 @@ pub fn parse(name: &str, node: &Node) -> Result<AggKind, IndexError> {
                     ));
                 }
                 for (number, item) in items.iter().enumerate() {
-                    let (mut kind, source) = body::body("terms", item)?;
+                    let (mut kind, source) = body::body("terms", "", item)?;
                     if let AggKind::Terms {
                         size,
                         min_doc_count,

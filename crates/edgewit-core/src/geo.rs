@@ -159,8 +159,27 @@ fn text_point(text: &str) -> Result<Point, Refusal> {
     geohash(text)
 }
 
+/// The south-west corner of the cell when `text` is a geohash, which a `missing` value means by one.
+#[must_use]
+pub fn corner(text: &str) -> Option<Point> {
+    let [lat, lon] = cell(text).ok()?;
+    Some(Point {
+        lat: lat.0,
+        lon: lon.0,
+    })
+}
+
 /// The centre of a geohash cell.
 fn geohash(text: &str) -> Result<Point, Refusal> {
+    let [lat, lon] = cell(text)?;
+    Ok(Point {
+        lat: f64::midpoint(lat.0, lat.1),
+        lon: f64::midpoint(lon.0, lon.1),
+    })
+}
+
+/// The latitudes and longitudes of a geohash cell.
+fn cell(text: &str) -> Result<[(f64, f64); 2], Refusal> {
     if text.is_empty() || text.len() > 12 {
         return Err(Refusal::Malformed(format!("unsupported geohash [{text}]")));
     }
@@ -187,10 +206,7 @@ fn geohash(text: &str) -> Result<Point, Refusal> {
             even = !even;
         }
     }
-    Ok(Point {
-        lat: f64::midpoint(lat.0, lat.1),
-        lon: f64::midpoint(lon.0, lon.1),
-    })
+    Ok([lat, lon])
 }
 
 /// The area a geo query matches.
