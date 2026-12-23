@@ -1,7 +1,8 @@
 # 0027. What Grafana's OpenSearch data source needs
 
 Status: accepted. Spec §5 (aggregations, Grafana), §9 M11. Builds on ADRs 0009, 0017 and 0026.
-`filters` runs in the aggregation engine since ADR 0149, on every node.
+`filters` runs in the aggregation engine since ADR 0149, on every node. Since ADR 0148 pipelines run on the finished
+answer, their scripts may compare and choose, whole numbers stay whole, and `format` works.
 
 ## Context
 
