@@ -23,6 +23,9 @@ the action with 400, so such policies could not be loaded at all.
 - **An action ends with its last step.** The runner moved to the next action as soon as a step completed; it now
   waits for the action's last step, and a state whose transitions are being checked no longer runs its last action
   again.
+- **A silent repository holds up nothing else (vNEXT).** A store may take minutes not to answer. In a cluster, a run
+  takes its snapshots before it holds the manager's metadata lock, so other changes to indices, mappings and templates
+  go on meanwhile. What a snapshot step did is kept unless the index's policy changed during it.
 - A failed step counts against the action's `retry.count` like a failed rollover; the next run tries the same step
   again.
 
