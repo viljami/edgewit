@@ -153,7 +153,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 | `GET\|POST [/{index}]/_count` | Count |
 | `GET\|POST\|DELETE /_search/scroll[/{scroll_id}]` · `?scroll=` on `_search` | Scroll (below, ADR 0034) |
 | `POST /{index}/_search/point_in_time` · `GET\|DELETE /_search/point_in_time/_all` · `DELETE /_search/point_in_time` · `pit` in a `/_search` body | Point in time (below, ADR 0034) |
-| `POST /{index}/_refresh` | Refresh |
+| `POST /{index}/_refresh` | Refresh. `_refresh`, `_flush`, `_forcemerge` and `_cache/clear` run on every copy of every shard, and one that fails stops no other. `_shards` counts the copies: `total` with the unassigned ones, `successful`, and `failed`, with the first failure of each index in `failures`. A failure gives `_refresh` its own status, such as 500, and the others a 200, as in OpenSearch. **Documented divergences:** a primary that fails does not count its replicas as failed, since they refresh on their own; the copies on a node that does not answer fail with 503 `cluster_block_exception`, where OpenSearch answers `node_disconnected_exception` |
 | `PUT\|GET\|DELETE /_ingest/pipeline/{id}` · `GET /_ingest/pipeline` · `GET\|POST /_ingest/pipeline[/{id}]/_simulate` · `GET /_ingest/processor/grok` · `pipeline` on writes, `_bulk` and `_reindex` | Ingest pipelines (below, ADRs 0042, 0043) |
 | `GET\|POST [/{index}]/_analyze` | The tokens of a text (below, ADR 0044) |
 | `GET\|POST [/{index}]/_validate/query` | Whether a query is valid, and how Lucene shows it (below, ADR 0045) |
