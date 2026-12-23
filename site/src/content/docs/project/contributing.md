@@ -14,7 +14,8 @@ Edgewit is MIT-licensed and developed in the open at
   and, if you can, what OpenSearch 3.10.1 answers to the same request. A difference from OpenSearch is a bug unless
   it is listed under [documented differences](../../reference/compatibility/#documented-differences).
 - **Security issues:** please do not open a public issue. Use GitHub's
-  [private vulnerability reporting](https://github.com/viljami/edgewit/security/advisories/new).
+  [private vulnerability reporting](https://github.com/viljami/edgewit/security/advisories/new). See
+  [Support and security](../support/).
 
 ## How changes are made
 
