@@ -15,7 +15,7 @@ fn watch(compliance: &Value) -> Watch {
 fn event() -> Event {
     Event::new(
         Category::ComplianceDocWrite,
-        Origin::Rest,
+        Some(Origin::Rest),
         None,
         &Node::default(),
         String::new(),
