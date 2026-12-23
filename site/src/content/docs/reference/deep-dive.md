@@ -44,7 +44,7 @@ Quickwit on the same data.
 - **Documents and indices:** all the document APIs, `_bulk`, `_reindex` and by-query requests, aliases, templates,
   rollover, close and open.
 - **Search:** structured, full-text, fuzzy, regular expression, query string and geo queries, 34 language analyzers, [custom
-  analyzers](../../guides/custom-analyzers/), 8 bucket and 10 metric aggregations, pipeline aggregations, scroll and point in time.
+  analyzers](../../guides/custom-analyzers/), 13 bucket, 15 metric and 15 pipeline aggregations, scroll and point in time.
 - **SQL and PPL** on a single node.
 - **Ingest pipelines** with 31 processors, `grok` and `dissect` among them.
 - **Lifecycle:** Index State Management, index rollups, data retention, and scheduled
