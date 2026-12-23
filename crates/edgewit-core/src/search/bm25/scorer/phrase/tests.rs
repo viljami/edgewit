@@ -6,7 +6,7 @@ use tantivy::{
 };
 
 use super::*;
-use crate::search::bm25::{Clause, norm_cache, scorer::TextScorer};
+use crate::search::bm25::{Clause, norm_cache, places::Place, scorer::TextScorer};
 
 /// Hits as (score, document), best first.
 type Hits = Vec<(f32, DocId)>;
@@ -44,13 +44,12 @@ fn both_ways(keep: usize) -> (Hits, Hits, usize) {
         let postings = terms
             .iter()
             .map(|(term, _)| {
-                inverted
-                    .read_postings(term, IndexRecordOption::WithFreqsAndPositions)
-                    .unwrap()
-                    .unwrap()
+                let found = inverted.read_postings(term, IndexRecordOption::WithFreqsAndPositions);
+                Place::new(found.unwrap()).unwrap()
             })
             .collect();
         let clause = Clause {
+            others: Vec::new(),
             terms,
             boost: 1.0,
             idf: 2.0,

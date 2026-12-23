@@ -326,6 +326,14 @@ async fn query_strings_combine_the_scores_of_several_fields(
 #[case::fuzzy_word(json!({"query": "k:(new york~)"}), &["2", "3"])]
 #[case::pattern_between(json!({"query": "k:(new yor* york)"}), &["2", "3"])]
 #[case::field_between(json!({"query": "k:new k:york"}), &["2", "3"])]
+#[case::phrase_up_to_the_last_word(json!({"query": "new yor", "fields": ["t", "u"], "type": "phrase_prefix"}), &["1", "4"])]
+#[case::operator_ends_a_phrase(json!({"query": "new AND yor", "fields": ["t", "u"], "type": "phrase_prefix"}), &["1", "2", "4"])]
+#[case::quoted_words_are_whole(json!({"query": "\"new yor\"", "fields": ["t"], "type": "phrase_prefix"}), &[])]
+#[case::last_word_starts_one(json!({"query": "paris yor", "fields": ["t", "u"], "type": "bool_prefix"}), &["1", "2", "3", "4"])]
+#[case::minimum_with_a_started_word(
+    json!({"query": "new yor", "default_field": "t", "type": "bool_prefix", "minimum_should_match": 2}),
+    &["1", "4"]
+)]
 #[case::minimum_in_one_text(
     json!({"query": "new york city", "default_field": "t", "minimum_should_match": "3"}),
     &["4"]

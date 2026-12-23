@@ -36,9 +36,10 @@ fn clause(index: &Index, field: Field, words: &[&str], slop: u32) -> ClauseDocs 
         .collect();
     let postings: Option<Vec<_>> = terms
         .iter()
-        .map(|(term, _)| inverted.read_postings(term, option).unwrap())
+        .map(|(term, _)| Place::new(inverted.read_postings(term, option).unwrap()))
         .collect();
     let clause = Clause {
+        others: Vec::new(),
         terms,
         boost: 1.0,
         idf: 1.0,

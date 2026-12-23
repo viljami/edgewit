@@ -3,7 +3,7 @@
 //! <https://docs.opensearch.org/3.10/query-dsl/full-text/multi-match/>
 
 use insta::assert_json_snapshot;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::full_text::{search_each, searchable};
 
@@ -51,6 +51,70 @@ async fn multi_match_refuses_bad_parameters() {
             json!({"query": {"multi_match": {"query": "fox", "operator": "xor"}}}),
             json!({"query": {"multi_match": {"query": "fox", "bogus": 1}}}),
             json!({"query": {"multi_match": {"query": "x", "fields": ["title", "n"]}}}),
+        ],
+    )
+    .await;
+    assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
+}
+
+/// The last word of `phrase_prefix` and `bool_prefix` is the start of one.
+#[tokio::test]
+async fn multi_match_completes_the_last_word() {
+    let mut t = searchable("text-multi-prefix").await;
+    let both = json!(["title", "body"]);
+    search_each(
+        &mut t,
+        &[
+            json!({"query": {"multi_match": {"query": "quick bro", "fields": both, "type": "phrase_prefix"}}}),
+            json!({"query": {"multi_match": {"query": "a f", "fields": ["title^2", "body", "notes"], "type": "phrase_prefix", "tie_breaker": 0.3}}}),
+            json!({"query": {"multi_match": {"query": "fox br", "fields": both, "type": "phrase_prefix", "slop": 3}}}),
+            json!({"query": {"multi_match": {"query": "the b", "fields": both, "type": "phrase_prefix", "max_expansions": 1}}}),
+            json!({"query": {"multi_match": {"query": "fo", "fields": both, "type": "phrase_prefix"}}}),
+            json!({"query": {"multi_match": {"query": "lazy d", "type": "phrase_prefix"}}}),
+            json!({"query": {"multi_match": {"query": "lazy d", "fields": ["title", "k"], "type": "phrase_prefix", "lenient": true}}}),
+            json!({"query": {"multi_match": {"query": "the", "fields": ["notes"], "type": "phrase_prefix", "zero_terms_query": "all"}}}),
+            json!({"query": {"multi_match": {"query": "quick bro", "fields": both, "type": "bool_prefix"}}}),
+            json!({"query": {"multi_match": {"query": "quick bro", "fields": ["title^2", "body"], "type": "bool_prefix", "operator": "and"}}}),
+            json!({"query": {"multi_match": {"query": "lazy dog fo", "fields": both, "type": "bool_prefix", "minimum_should_match": 2, "tie_breaker": 0}}}),
+            json!({"query": {"multi_match": {"query": "quack bro", "fields": both, "type": "bool_prefix", "fuzziness": 1}}}),
+            json!({"query": {"multi_match": {"query": "lazy b", "fields": ["body", "k"], "type": "bool_prefix"}}}),
+            json!({"query": {"bool": {"must": [{"multi_match": {"query": "quick bro", "fields": both, "type": "bool_prefix"}}], "should": [{"match": {"body": "honey"}}]}}}),
+            json!({"query": {"match_phrase_prefix": {"body": "the f"}}}),
+            json!({"query": {"match_phrase_prefix": {"body": {"query": "fox fo", "slop": 2}}}}),
+        ],
+    )
+    .await;
+    assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
+}
+
+#[tokio::test]
+async fn multi_match_refuses_what_a_type_does_not_take() {
+    let mut t = searchable("text-multi-types").await;
+    let of = |kind: &str, name: &str, value: Value| json!({"query": {"multi_match": {"query": "fox", "fields": ["title"], "type": kind, name: value}}});
+    search_each(
+        &mut t,
+        &[
+            of("phrase_prefix", "fuzziness", json!(1)),
+            of("phrase_prefix", "max_expansions", json!(0)),
+            of("phrase_prefix", "fields", json!(["title", "k"])),
+            of("bool_prefix", "slop", json!(1)),
+            of("bool_prefix", "cutoff_frequency", json!(0.1)),
+        ],
+    )
+    .await;
+    assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
+}
+
+/// An `analyzer` splits the text for a `keyword` field too.
+#[tokio::test]
+async fn an_analyzer_splits_the_text_for_a_keyword() {
+    let mut t = searchable("text-keyword-analyzer").await;
+    search_each(
+        &mut t,
+        &[
+            json!({"query": {"match": {"k": {"query": "A b", "analyzer": "standard"}}}}),
+            json!({"query": {"match": {"k": {"query": "A b", "analyzer": "standard", "operator": "and"}}}}),
+            json!({"query": {"match": {"k": "A b"}}}),
         ],
     )
     .await;
