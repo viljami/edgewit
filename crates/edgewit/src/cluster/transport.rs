@@ -69,6 +69,7 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
         )
         .route(super::global::PATH, post(super::global::endpoint))
         .route(super::shared::PATH, post(super::shared::endpoint))
+        .route(super::logins::PATH, post(super::logins::endpoint))
         .route(
             super::recovery::log::PATH,
             post(super::recovery::log::endpoint),

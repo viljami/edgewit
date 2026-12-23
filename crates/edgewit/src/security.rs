@@ -91,8 +91,8 @@ pub struct Layer {
     /// `security.restapi_roles_enabled`.
     pub restapi_roles: Vec<String>,
     checks: Semaphore,
-    /// Failed logins per client address.
-    lockout: Lockout,
+    /// Failed logins per client address, those the other nodes of a cluster saw included (ADR 0170).
+    pub(crate) lockout: Lockout,
     /// Changes through the REST API run one at a time.
     writes: tokio::sync::Mutex<()>,
     /// The sidecar plugins, whose paths need [`crate::plugins::action`] (ADR 0051).
@@ -337,6 +337,9 @@ async fn failed_login(
         }
         if let Some(peer) = peer {
             count_failure(&layer.lockout, peer.ip());
+            if let Some(context) = layer.cluster.get() {
+                crate::cluster::logins::tell(context, peer.ip());
+            }
         }
     }
     if let Some(scope) = scope {
