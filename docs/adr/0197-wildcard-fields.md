@@ -32,5 +32,5 @@ values. 544 answers were compared by hand; those that differ are named here.
   - An unknown `normalizer` is a 400, where OpenSearch ignores it.
   - An empty term finds the documents with an empty value.
   - `match_bool_prefix` takes its last word as a prefix, and a `*` in a `prefix` is a letter.
-  - `fields` is refused. ADR 0203 adds `null_value`, `copy_to` and `meta`.
+  - `fields` was refused until ADR 0204. ADR 0203 adds `null_value`, `copy_to` and `meta`.
   - `_validate` and `_explain` show the query of a `keyword`.
