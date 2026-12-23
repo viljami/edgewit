@@ -1,0 +1,338 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_format_names.rs
+expression: shown
+---
+{
+  "basic_date": [
+    "19691228",
+    "20200203"
+  ],
+  "basic_date_time": [
+    "19691228T131415.000Z",
+    "20200203T102030.123Z"
+  ],
+  "basic_date_time_no_millis": [
+    "19691228T131415Z",
+    "20200203T102030Z"
+  ],
+  "basic_ordinal_date": [
+    "1969362",
+    "2020034"
+  ],
+  "basic_ordinal_date_time": [
+    "1969362T131415.000Z",
+    "2020034T102030.123Z"
+  ],
+  "basic_ordinal_date_time_no_millis": [
+    "1969362T131415Z",
+    "2020034T102030Z"
+  ],
+  "basic_t_time": [
+    "T131415.000Z",
+    "T102030.123Z"
+  ],
+  "basic_t_time_no_millis": [
+    "T131415Z",
+    "T102030Z"
+  ],
+  "basic_time": [
+    "131415.000Z",
+    "102030.123Z"
+  ],
+  "basic_time_no_millis": [
+    "131415Z",
+    "102030Z"
+  ],
+  "basic_week_date": [
+    "1969W527",
+    "2020W061"
+  ],
+  "basic_week_date_time": [
+    "1969W527T131415.000Z",
+    "2020W061T102030.123Z"
+  ],
+  "basic_week_date_time_no_millis": [
+    "1969W527T131415Z",
+    "2020W061T102030Z"
+  ],
+  "date": [
+    "1969-12-28",
+    "2020-02-03"
+  ],
+  "date_hour": [
+    "1969-12-28T13",
+    "2020-02-03T10"
+  ],
+  "date_hour_minute": [
+    "1969-12-28T13:14",
+    "2020-02-03T10:20"
+  ],
+  "date_hour_minute_second": [
+    "1969-12-28T13:14:15",
+    "2020-02-03T10:20:30"
+  ],
+  "date_hour_minute_second_fraction": [
+    "1969-12-28T13:14:15.000",
+    "2020-02-03T10:20:30.123"
+  ],
+  "date_hour_minute_second_millis": [
+    "1969-12-28T13:14:15.000",
+    "2020-02-03T10:20:30.123"
+  ],
+  "date_optional_time": [
+    "1969-12-28T13:14:15.000Z",
+    "2020-02-03T10:20:30.123Z"
+  ],
+  "date_time": [
+    "1969-12-28T13:14:15.000Z",
+    "2020-02-03T10:20:30.123Z"
+  ],
+  "date_time_no_millis": [
+    "1969-12-28T13:14:15Z",
+    "2020-02-03T10:20:30Z"
+  ],
+  "epoch_micros": [
+    "-297945000000",
+    "1580725230123000"
+  ],
+  "epoch_millis": [
+    "-297945000",
+    "1580725230123"
+  ],
+  "epoch_second": [
+    "-297945",
+    "1580725230.123"
+  ],
+  "hour": [
+    "13",
+    "10"
+  ],
+  "hour_minute": [
+    "13:14",
+    "10:20"
+  ],
+  "hour_minute_second": [
+    "13:14:15",
+    "10:20:30"
+  ],
+  "hour_minute_second_fraction": [
+    "13:14:15.000",
+    "10:20:30.123"
+  ],
+  "hour_minute_second_millis": [
+    "13:14:15.000",
+    "10:20:30.123"
+  ],
+  "iso8601": [
+    "1969-12-28T13:14:15.000Z",
+    "2020-02-03T10:20:30.123Z"
+  ],
+  "ordinal_date": [
+    "1969-362",
+    "2020-034"
+  ],
+  "ordinal_date_time": [
+    "1969-362T13:14:15.000Z",
+    "2020-034T10:20:30.123Z"
+  ],
+  "ordinal_date_time_no_millis": [
+    "1969-362T13:14:15Z",
+    "2020-034T10:20:30Z"
+  ],
+  "rfc3339_lenient": [
+    "1969-12-28T13:14:15.000Z",
+    "2020-02-03T10:20:30.123Z"
+  ],
+  "strict_basic_week_date": [
+    "1969W527",
+    "2020W061"
+  ],
+  "strict_basic_week_date_time": [
+    "1969W527T131415.000Z",
+    "2020W061T102030.123Z"
+  ],
+  "strict_basic_week_date_time_no_millis": [
+    "1969W527T131415Z",
+    "2020W061T102030Z"
+  ],
+  "strict_date": [
+    "1969-12-28",
+    "2020-02-03"
+  ],
+  "strict_date_hour": [
+    "1969-12-28T13",
+    "2020-02-03T10"
+  ],
+  "strict_date_hour_minute": [
+    "1969-12-28T13:14",
+    "2020-02-03T10:20"
+  ],
+  "strict_date_hour_minute_second": [
+    "1969-12-28T13:14:15",
+    "2020-02-03T10:20:30"
+  ],
+  "strict_date_hour_minute_second_fraction": [
+    "1969-12-28T13:14:15.000",
+    "2020-02-03T10:20:30.123"
+  ],
+  "strict_date_hour_minute_second_millis": [
+    "1969-12-28T13:14:15.000",
+    "2020-02-03T10:20:30.123"
+  ],
+  "strict_date_optional_time": [
+    "1969-12-28T13:14:15.000Z",
+    "2020-02-03T10:20:30.123Z"
+  ],
+  "strict_date_optional_time_nanos": [
+    "1969-12-28T13:14:15.000Z",
+    "2020-02-03T10:20:30.123Z"
+  ],
+  "strict_date_time": [
+    "1969-12-28T13:14:15.000Z",
+    "2020-02-03T10:20:30.123Z"
+  ],
+  "strict_date_time_no_millis": [
+    "1969-12-28T13:14:15Z",
+    "2020-02-03T10:20:30Z"
+  ],
+  "strict_hour": [
+    "13",
+    "10"
+  ],
+  "strict_hour_minute": [
+    "13:14",
+    "10:20"
+  ],
+  "strict_hour_minute_second": [
+    "13:14:15",
+    "10:20:30"
+  ],
+  "strict_hour_minute_second_fraction": [
+    "13:14:15.000",
+    "10:20:30.123"
+  ],
+  "strict_hour_minute_second_millis": [
+    "13:14:15.000",
+    "10:20:30.123"
+  ],
+  "strict_ordinal_date": [
+    "1969-362",
+    "2020-034"
+  ],
+  "strict_ordinal_date_time": [
+    "1969-362T13:14:15.000Z",
+    "2020-034T10:20:30.123Z"
+  ],
+  "strict_ordinal_date_time_no_millis": [
+    "1969-362T13:14:15Z",
+    "2020-034T10:20:30Z"
+  ],
+  "strict_t_time": [
+    "T13:14:15.000Z",
+    "T10:20:30.123Z"
+  ],
+  "strict_t_time_no_millis": [
+    "T13:14:15Z",
+    "T10:20:30Z"
+  ],
+  "strict_time": [
+    "13:14:15.000Z",
+    "10:20:30.123Z"
+  ],
+  "strict_time_no_millis": [
+    "13:14:15Z",
+    "10:20:30Z"
+  ],
+  "strict_week_date": [
+    "1969-W52-7",
+    "2020-W06-1"
+  ],
+  "strict_week_date_time": [
+    "1969-W52-7T13:14:15.000Z",
+    "2020-W06-1T10:20:30.123Z"
+  ],
+  "strict_week_date_time_no_millis": [
+    "1969-W52-7T13:14:15Z",
+    "2020-W06-1T10:20:30Z"
+  ],
+  "strict_weekyear": [
+    "1969",
+    "2020"
+  ],
+  "strict_weekyear_week": [
+    "1969-W52",
+    "2020-W06"
+  ],
+  "strict_weekyear_week_day": [
+    "1969-W52-7",
+    "2020-W06-1"
+  ],
+  "strict_year": [
+    "1969",
+    "2020"
+  ],
+  "strict_year_month": [
+    "1969-12",
+    "2020-02"
+  ],
+  "strict_year_month_day": [
+    "1969-12-28",
+    "2020-02-03"
+  ],
+  "t_time": [
+    "T13:14:15.000Z",
+    "T10:20:30.123Z"
+  ],
+  "t_time_no_millis": [
+    "T13:14:15Z",
+    "T10:20:30Z"
+  ],
+  "time": [
+    "13:14:15.000Z",
+    "10:20:30.123Z"
+  ],
+  "time_no_millis": [
+    "13:14:15Z",
+    "10:20:30Z"
+  ],
+  "week_date": [
+    "1969-W52-7",
+    "2020-W06-1"
+  ],
+  "week_date_time": [
+    "1969-W52-7T13:14:15.000Z",
+    "2020-W06-1T10:20:30.123Z"
+  ],
+  "week_date_time_no_millis": [
+    "1969-W52-7T13:14:15Z",
+    "2020-W06-1T10:20:30Z"
+  ],
+  "week_year": [
+    "1969",
+    "2020"
+  ],
+  "weekyear": [
+    "1969",
+    "2020"
+  ],
+  "weekyear_week": [
+    "1969-W52",
+    "2020-W06"
+  ],
+  "weekyear_week_day": [
+    "1969-W52-7",
+    "2020-W06-1"
+  ],
+  "year": [
+    "1969",
+    "2020"
+  ],
+  "year_month": [
+    "1969-12",
+    "2020-02"
+  ],
+  "year_month_day": [
+    "1969-12-28",
+    "2020-02-03"
+  ]
+}

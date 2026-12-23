@@ -6,6 +6,7 @@ use tempfile::TempDir;
 
 mod annotated;
 mod decimals;
+mod nanos;
 mod narrowing;
 mod sorting;
 mod stopping;

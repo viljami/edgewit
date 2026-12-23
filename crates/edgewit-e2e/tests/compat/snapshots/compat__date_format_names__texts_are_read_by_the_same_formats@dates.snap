@@ -1,0 +1,105 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_format_names.rs
+expression: shown
+---
+{
+  "+12020-01-02": {
+    "iso8601": "317147443200000",
+    "strict_date": "317147443200000",
+    "strict_date_optional_time": "317147443200000",
+    "strict_date_optional_time_nanos": "317147443200000",
+    "strict_year_month_day": "317147443200000"
+  },
+  "-0044-03-15": {
+    "date": "-63549360000000",
+    "date_optional_time": "-63549360000000",
+    "iso8601": "-63549360000000",
+    "strict_date": "-63549360000000",
+    "strict_date_optional_time": "-63549360000000",
+    "strict_date_optional_time_nanos": "-63549360000000",
+    "strict_year_month_day": "-63549360000000",
+    "year_month_day": "-63549360000000"
+  },
+  "2020": {
+    "date": "1577836800000",
+    "date_optional_time": "1577836800000",
+    "epoch_micros": "2",
+    "epoch_millis": "2020",
+    "epoch_second": "2020000",
+    "iso8601": "1577836800000",
+    "rfc3339_lenient": "1577836800000",
+    "strict_date_optional_time": "1577836800000",
+    "strict_date_optional_time_nanos": "1577836800000",
+    "strict_weekyear": "1577664000000",
+    "strict_year": "1577836800000",
+    "strict_year_month_day": "1577836800000",
+    "week_year": "1577664000000",
+    "weekyear": "1577664000000",
+    "year": "1577836800000"
+  },
+  "2020-02": {
+    "date": "1580515200000",
+    "date_optional_time": "1580515200000",
+    "iso8601": "1580515200000",
+    "ordinal_date": "1577923200000",
+    "rfc3339_lenient": "1580515200000",
+    "strict_date_optional_time": "1580515200000",
+    "strict_date_optional_time_nanos": "1580515200000",
+    "strict_year_month": "1580515200000",
+    "strict_year_month_day": "1580515200000",
+    "year_month": "1580515200000"
+  },
+  "2020-02-03": {
+    "date": "1580688000000",
+    "date_optional_time": "1580688000000",
+    "iso8601": "1580688000000",
+    "rfc3339_lenient": "1580688000000",
+    "strict_date": "1580688000000",
+    "strict_date_optional_time": "1580688000000",
+    "strict_date_optional_time_nanos": "1580688000000",
+    "strict_year_month_day": "1580688000000",
+    "year_month_day": "1580688000000"
+  },
+  "2020-02-30": {
+    "strict_date": "1583020800000"
+  },
+  "2020-02-31": {
+    "strict_date": "1583107200000"
+  },
+  "2020-034": {
+    "ordinal_date": "1580688000000",
+    "strict_ordinal_date": "1580688000000"
+  },
+  "2020-2-3": {
+    "date": "1580688000000",
+    "date_optional_time": "1580688000000",
+    "year_month_day": "1580688000000"
+  },
+  "2020-34": {
+    "ordinal_date": "1580688000000"
+  },
+  "2020-366": {
+    "ordinal_date": "1609372800000",
+    "strict_ordinal_date": "1609372800000"
+  },
+  "20200203": {
+    "basic_date": "1580688000000",
+    "epoch_micros": "20200",
+    "epoch_millis": "20200203",
+    "epoch_second": "20200203000",
+    "week_year": "637394669395200000",
+    "weekyear": "637394669395200000",
+    "year": "637394669222400000"
+  },
+  "2020034": {
+    "basic_date": "1583280000000",
+    "basic_ordinal_date": "1580688000000",
+    "epoch_micros": "2020",
+    "epoch_millis": "2020034",
+    "epoch_second": "2020034000",
+    "week_year": "63683948908800000",
+    "weekyear": "63683948908800000",
+    "year": "63683948822400000"
+  },
+  "2021-366": {}
+}

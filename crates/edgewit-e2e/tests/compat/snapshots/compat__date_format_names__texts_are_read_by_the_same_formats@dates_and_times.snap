@@ -1,0 +1,128 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_format_names.rs
+expression: shown
+---
+{
+  "2020-02-03T10": {
+    "date_hour": "1580724000000",
+    "date_optional_time": "1580724000000",
+    "iso8601": "1580724000000",
+    "strict_date_hour": "1580724000000",
+    "strict_date_optional_time": "1580724000000"
+  },
+  "2020-02-03T10:20": {
+    "date_hour_minute": "1580725200000",
+    "date_optional_time": "1580725200000",
+    "date_time_no_millis": "1580725200000",
+    "iso8601": "1580725200000",
+    "strict_date_hour_minute": "1580725200000",
+    "strict_date_optional_time": "1580725200000"
+  },
+  "2020-02-03T10:20:30": {
+    "date_hour_minute_second": "1580725230000",
+    "date_optional_time": "1580725230000",
+    "date_time_no_millis": "1580725230000",
+    "iso8601": "1580725230000",
+    "strict_date_hour_minute_second": "1580725230000",
+    "strict_date_optional_time": "1580725230000",
+    "strict_date_optional_time_nanos": "1580725230000"
+  },
+  "2020-02-03T10:20:30,5": {
+    "date_optional_time": "1580725230500",
+    "iso8601": "1580725230500",
+    "strict_date_optional_time": "1580725230500",
+    "strict_date_optional_time_nanos": "1580725230500"
+  },
+  "2020-02-03T10:20:30.5": {
+    "date_hour_minute_second_fraction": "1580725230500",
+    "date_hour_minute_second_millis": "1580725230500",
+    "date_optional_time": "1580725230500",
+    "iso8601": "1580725230500",
+    "strict_date_hour_minute_second_fraction": "1580725230500",
+    "strict_date_hour_minute_second_millis": "1580725230500",
+    "strict_date_optional_time": "1580725230500",
+    "strict_date_optional_time_nanos": "1580725230500"
+  },
+  "2020-02-03T10:20:30.5Z": {
+    "date_optional_time": "1580725230500",
+    "date_time": "1580725230500",
+    "iso8601": "1580725230500",
+    "rfc3339_lenient": "1580725230500",
+    "strict_date_optional_time": "1580725230500",
+    "strict_date_optional_time_nanos": "1580725230500",
+    "strict_date_time": "1580725230500"
+  },
+  "2020-02-03T10:20:30Z": {
+    "date_optional_time": "1580725230000",
+    "date_time_no_millis": "1580725230000",
+    "iso8601": "1580725230000",
+    "rfc3339_lenient": "1580725230000",
+    "strict_date_optional_time": "1580725230000",
+    "strict_date_optional_time_nanos": "1580725230000",
+    "strict_date_time": "1580725230000",
+    "strict_date_time_no_millis": "1580725230000"
+  },
+  "2020-02-03T10:20Z": {
+    "date_optional_time": "1580725200000",
+    "date_time": "1580725200000",
+    "date_time_no_millis": "1580725200000",
+    "iso8601": "1580725200000",
+    "rfc3339_lenient": "1580725200000",
+    "strict_date_optional_time": "1580725200000"
+  },
+  "2020-02-03T10Z": {
+    "iso8601": "1580724000000",
+    "strict_date_optional_time": "1580724000000"
+  },
+  "2020-02-03T24": {
+    "strict_date_hour": "1580774400000"
+  },
+  "2020-02-31T10": {
+    "strict_date_hour": "1582970400000"
+  },
+  "2020-034T10:20:30.5Z": {
+    "ordinal_date_time": "1580725230500",
+    "strict_ordinal_date_time": "1580725230500"
+  },
+  "2020-034T10:20:30Z": {
+    "ordinal_date_time_no_millis": "1580725230000",
+    "strict_ordinal_date_time_no_millis": "1580725230000"
+  },
+  "2020-2-3T1": {
+    "date_hour": "1580691600000",
+    "date_optional_time": "1580691600000"
+  },
+  "2020-2-3T1:2:3": {
+    "date_hour_minute_second": "1580691723000",
+    "date_optional_time": "1580691723000",
+    "date_time_no_millis": "1580691723000"
+  },
+  "2020-W06-3T10:20:30.5Z": {
+    "strict_week_date_time": "1580898030500",
+    "week_date_time": "1580898030500"
+  },
+  "2020-W06-3T10:20:30Z": {
+    "strict_week_date_time_no_millis": "1580898030000",
+    "week_date_time_no_millis": "1580898030000"
+  },
+  "20200203T102030.5Z": {
+    "basic_date_time": "1580725230500"
+  },
+  "20200203T102030Z": {
+    "basic_date_time_no_millis": "1580725230000"
+  },
+  "2020034T102030.5Z": {
+    "basic_ordinal_date_time": "1580725230500"
+  },
+  "2020034T102030Z": {
+    "basic_ordinal_date_time_no_millis": "1580725230000"
+  },
+  "2020W063T102030.5Z": {
+    "basic_week_date_time": "1580898030500",
+    "strict_basic_week_date_time": "1580898030500"
+  },
+  "2020W063T102030Z": {
+    "basic_week_date_time_no_millis": "1580898030000",
+    "strict_basic_week_date_time_no_millis": "1580898030000"
+  }
+}

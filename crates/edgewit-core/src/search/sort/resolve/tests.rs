@@ -6,7 +6,7 @@ use super::*;
 fn sorted_on(spec: &SortSpec) -> Result<SortField, IndexError> {
     let mappings: Mappings = Mappings::parse(&json!({"properties": {
         "k": {"type": "keyword"}, "n": {"type": "long"}, "i": {"type": "integer"},
-        "d": {"type": "double"}, "f": {"type": "float"}, "u": {"type": "unsigned_long"}, "at": {"type": "date"},
+        "d": {"type": "double"}, "f": {"type": "float"}, "u": {"type": "unsigned_long"}, "at": {"type": "date"}, "nanos": {"type": "date_nanos"},
         "ip": {"type": "ip"}, "g": {"type": "geo_point"}, "t": {"type": "text"},
         "o": {"properties": {"x": {"type": "long"}}}
     }}))
@@ -98,6 +98,7 @@ fn a_missing_text_that_is_no_address_is_refused() {
 #[case::long_as_double("n", NumericType::Double, SortKind::Double)]
 #[case::double_as_long("d", NumericType::Long, SortKind::Long)]
 #[case::int_as_date("i", NumericType::Date, SortKind::Long)]
+#[case::date_as_nanoseconds("at", NumericType::DateNanos, SortKind::Long)]
 fn numeric_type_changes_the_kind(
     #[case] field: &str,
     #[case] numeric_type: NumericType,
@@ -106,6 +107,25 @@ fn numeric_type_changes_the_kind(
     let mut spec = SortSpec::new(field, false);
     spec.numeric_type = Some(numeric_type);
     assert_eq!(sorted_on(&spec).unwrap().kind, expected);
+}
+
+#[rstest]
+#[case::as_they_are("at", None, Unit::Millis, Unit::Millis)]
+#[case::nanos_as_they_are("nanos", None, Unit::Nanos, Unit::Nanos)]
+#[case::nanos_as_longs("nanos", Some(NumericType::Long), Unit::Nanos, Unit::Nanos)]
+#[case::nanos_as_dates("nanos", Some(NumericType::Date), Unit::Nanos, Unit::Millis)]
+#[case::nanos_as_doubles("nanos", Some(NumericType::Double), Unit::Nanos, Unit::Millis)]
+#[case::dates_as_nanos("at", Some(NumericType::DateNanos), Unit::Millis, Unit::Nanos)]
+fn numeric_type_says_what_a_date_counts(
+    #[case] field: &str,
+    #[case] numeric_type: Option<NumericType>,
+    #[case] stored: Unit,
+    #[case] wanted: Unit,
+) {
+    let mut spec = SortSpec::new(field, false);
+    spec.numeric_type = numeric_type;
+    let dates = sorted_on(&spec).unwrap().dates.unwrap();
+    assert_eq!((dates.stored, dates.wanted), (stored, wanted));
 }
 
 #[rstest]
@@ -179,12 +199,6 @@ fn an_unmapped_field_is_refused(#[case] unmapped_type: Option<&str>, #[case] rea
     None,
     Some(NumericType::DateNanos),
     "trying to convert a known date time formatter to a nanosecond one, wrong field used?"
-)]
-#[case::nanoseconds_of_dates(
-    "at",
-    None,
-    Some(NumericType::DateNanos),
-    "[numeric_type] [date_nanos] in [sort] is not supported by Edgewit yet"
 )]
 fn a_parameter_that_does_not_fit_the_field_is_refused(
     #[case] field: &str,

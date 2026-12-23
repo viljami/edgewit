@@ -1,0 +1,376 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_nanos.rs
+expression: shown
+---
+[
+  {
+    "agg": {
+      "min": {
+        "field": "n"
+      }
+    },
+    "found": {
+      "value": 0.0,
+      "value_as_string": "1970-01-01T00:00:00.000Z"
+    }
+  },
+  {
+    "agg": {
+      "max": {
+        "field": "n",
+        "format": "epoch_second"
+      }
+    },
+    "found": {
+      "value": 9223372036854.0,
+      "value_as_string": "9223372036.854"
+    }
+  },
+  {
+    "agg": {
+      "stats": {
+        "field": "n"
+      }
+    },
+    "found": {
+      "avg": 2183475598784.6,
+      "avg_as_string": "2039-03-11T16:59:58.784Z",
+      "count": 10,
+      "max": 9223372036854.0,
+      "max_as_string": "2262-04-11T23:47:16.854Z",
+      "min": 0.0,
+      "min_as_string": "1970-01-01T00:00:00.000Z",
+      "sum": 21834755987846.0,
+      "sum_as_string": "2661-12-01T01:59:47.846Z"
+    }
+  },
+  {
+    "agg": {
+      "value_count": {
+        "field": "n"
+      }
+    },
+    "found": {
+      "value": 10
+    }
+  },
+  {
+    "agg": {
+      "cardinality": {
+        "field": "n"
+      }
+    },
+    "found": {
+      "value": 7
+    }
+  },
+  {
+    "agg": {
+      "missing": {
+        "field": "n"
+      }
+    },
+    "found": {
+      "doc_count": 1
+    }
+  },
+  {
+    "agg": {
+      "max": {
+        "field": "n",
+        "missing": "2263-01-01"
+      }
+    },
+    "found": {
+      "value": 9246182400000.0,
+      "value_as_string": "2263-01-01T00:00:00.000Z"
+    }
+  },
+  {
+    "agg": {
+      "terms": {
+        "field": "n",
+        "size": 20
+      }
+    },
+    "found": {
+      "buckets": [
+        {
+          "doc_count": 4,
+          "key": 1580725230123,
+          "key_as_string": "2020-02-03T10:20:30.123Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 0,
+          "key_as_string": "1970-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1546300800000,
+          "key_as_string": "2019-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1580688000000,
+          "key_as_string": "2020-02-03T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1580725230500,
+          "key_as_string": "2020-02-03T10:20:30.500Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1580769000000,
+          "key_as_string": "2020-02-03T22:30:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 9223372036854,
+          "key_as_string": "2262-04-11T23:47:16.854Z"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  {
+    "agg": {
+      "terms": {
+        "field": "n",
+        "include": [
+          "2020-02-03"
+        ]
+      }
+    },
+    "found": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1580688000000,
+          "key_as_string": "2020-02-03T00:00:00.000Z"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  {
+    "agg": {
+      "date_histogram": {
+        "calendar_interval": "year",
+        "field": "n",
+        "min_doc_count": 1
+      }
+    },
+    "found": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 0,
+          "key_as_string": "1970-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1546300800000,
+          "key_as_string": "2019-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 7,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 9214646400000,
+          "key_as_string": "2262-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "agg": {
+      "date_histogram": {
+        "field": "n",
+        "fixed_interval": "1d",
+        "min_doc_count": 1,
+        "time_zone": "Europe/Helsinki"
+      }
+    },
+    "found": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": -7200000,
+          "key_as_string": "1970-01-01T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1546293600000,
+          "key_as_string": "2019-01-01T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 6,
+          "key": 1580680800000,
+          "key_as_string": "2020-02-03T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1580767200000,
+          "key_as_string": "2020-02-04T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 9223362000000,
+          "key_as_string": "2262-04-12T00:00:00.000+03:00"
+        }
+      ]
+    }
+  },
+  {
+    "agg": {
+      "date_range": {
+        "field": "n",
+        "ranges": [
+          {
+            "from": "2020-02-03T10:20:30.123456789Z"
+          },
+          {
+            "to": "2020-02-03"
+          }
+        ]
+      }
+    },
+    "found": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": "*-2020-02-03T00:00:00.000Z",
+          "to": 1580688000000.0,
+          "to_as_string": "2020-02-03T00:00:00.000Z"
+        },
+        {
+          "doc_count": 7,
+          "from": 1580725230123.0,
+          "from_as_string": "2020-02-03T10:20:30.123Z",
+          "key": "2020-02-03T10:20:30.123Z-*"
+        }
+      ]
+    }
+  },
+  {
+    "agg": {
+      "range": {
+        "field": "n",
+        "ranges": [
+          {
+            "from": 1580725230123
+          }
+        ]
+      }
+    },
+    "found": {
+      "buckets": [
+        {
+          "doc_count": 7,
+          "from": 1580725230123.0,
+          "from_as_string": "2020-02-03T10:20:30.123Z",
+          "key": "2020-02-03T10:20:30.123Z-*"
+        }
+      ]
+    }
+  },
+  {
+    "agg": {
+      "histogram": {
+        "field": "n",
+        "interval": 1000000000000.0,
+        "min_doc_count": 1
+      }
+    },
+    "found": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "key_as_string": "1970-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 7,
+          "key": 1000000000000.0,
+          "key_as_string": "2001-09-09T01:46:40.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 9000000000000.0,
+          "key_as_string": "2255-03-14T16:00:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "agg": {
+      "composite": {
+        "sources": [
+          {
+            "by": {
+              "terms": {
+                "field": "n"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "found": {
+      "after_key": {
+        "by": 9223372036854
+      },
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 1546300800000
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 1580688000000
+          }
+        },
+        {
+          "doc_count": 4,
+          "key": {
+            "by": 1580725230123
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 1580725230500
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 1580769000000
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 9223372036854
+          }
+        }
+      ]
+    }
+  }
+]

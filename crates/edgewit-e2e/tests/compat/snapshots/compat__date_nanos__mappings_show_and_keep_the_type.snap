@@ -1,0 +1,59 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_nanos.rs
+expression: shown
+---
+[
+  {
+    "properties": {
+      "date": {
+        "type": "date"
+      },
+      "format": {
+        "format": "epoch_second||strict_date_optional_time_nanos",
+        "type": "date_nanos"
+      },
+      "plain": {
+        "type": "date_nanos"
+      }
+    }
+  },
+  {
+    "change": {
+      "type": "date"
+    },
+    "error": "mapper [plain] cannot be changed from type [date_nanos] to [date]",
+    "status": 400
+  },
+  {
+    "change": {
+      "type": "date_nanos"
+    },
+    "error": "mapper [date] cannot be changed from type [date] to [date_nanos]",
+    "status": 400
+  },
+  {
+    "change": {
+      "format": "yyyy",
+      "type": "date_nanos"
+    },
+    "error": "Mapper for [plain] conflicts with existing mapper:\n\tCannot update parameter [format] from [strict_date_optional_time||epoch_millis] to [yyyy]",
+    "status": 400
+  },
+  {
+    "change": {
+      "type": "date_nanos",
+      "zork": 1
+    },
+    "error": "unknown parameter [zork] on mapper [new] of type [date_nanos]",
+    "status": 400
+  },
+  {
+    "plain": {
+      "date_nanos": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "date_nanos"
+      }
+    }
+  }
+]

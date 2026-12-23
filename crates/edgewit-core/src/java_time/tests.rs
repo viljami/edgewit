@@ -64,9 +64,13 @@ fn dates_are_read_as_java_reads_them(
     assert_eq!(Pattern::new(pattern).unwrap().parse(text), parsed);
 }
 
-#[test]
-fn letters_edgewit_does_not_handle_are_refused() {
-    assert!(Pattern::new("yyyy QQQ").is_none());
+#[rstest]
+#[case::quarter("yyyy QQQ")]
+#[case::week_year("YYYY")]
+#[case::week("ww")]
+#[case::weekday("e")]
+fn letters_edgewit_does_not_handle_are_refused(#[case] pattern: &str) {
+    assert!(Pattern::new(pattern).is_none());
 }
 
 /// Epoch milliseconds of `text` read with `pattern` as a mapping reads it; `None` when it does not match.
@@ -133,6 +137,10 @@ fn root(pattern: &str, text: &str) -> Option<i64> {
 #[case::marker_in_its_case("dd/MM/yyyy a hh", "06/05/2025 pm 01", None)]
 #[case::marker("dd/MM/yyyy a hh", "06/05/2025 PM 01", Some(1_746_536_400_000))]
 #[case::day_of_year("D yyyy", "126 2025", Some(1_746_489_600_000))]
+#[case::year_with_a_sign("yyyy-MM-dd", "+12020-01-02", Some(317_147_443_200_000))]
+#[case::week("YYYY-ww", "2020-06", Some(1_580_688_000_000))]
+#[case::week_of_one_digit("YYYY-w", "2020-6", Some(1_580_688_000_000))]
+#[case::weekday("YYYY-'W'ww-e", "2020-W06-3", Some(1_580_860_800_000))]
 #[case::five_letter_year("yyyyy-MM-dd", "02025-05-06", Some(1_746_489_600_000))]
 fn dates_are_read_as_mappings_read_them(
     #[case] pattern: &str,
@@ -169,8 +177,35 @@ fn dates_are_written_as_mappings_write_them(
     "SSSSSSSSSS",
     PatternError::Invalid("Minimum width must be from 0 to 9 inclusive but was 10".to_owned())
 )]
+#[case::weeks_of_one_letter_years("Y-w", PatternError::Unsupported)]
 #[case::era("yyyy G", PatternError::Unsupported)]
 #[case::zone_name("yyyy z", PatternError::Unsupported)]
 fn patterns_java_refuses_or_edgewit_lacks(#[case] pattern: &str, #[case] error: PatternError) {
     assert_eq!(Pattern::compile(pattern, Names::Root), Err(error));
+}
+
+#[rstest]
+#[case::three_digits_in_a_row("yyyyDDD", "2025126", Some(1_746_489_600_000))]
+#[case::day_of_year_of_three_digits("DDD yyyy", "26 2025", None)]
+#[case::day_of_year_of_two_digits("DD yyyy", "126 2025", Some(1_746_489_600_000))]
+#[case::week_of_three_digits("YYYY-w", "2020-006", None)]
+#[case::one_weekday("YYYY-ww-e", "2020-06-03", None)]
+fn numbers_have_their_letters_width(
+    #[case] pattern: &str,
+    #[case] text: &str,
+    #[case] millis: Option<i64>,
+) {
+    assert_eq!(root(pattern, text), millis);
+}
+
+#[rstest]
+#[case("am", 1)]
+#[case("Am", 1)]
+#[case("AM", 1)]
+#[case("pm", 13)]
+#[case("PM", 13)]
+fn ingest_reads_half_days_in_any_case(#[case] half: &str, #[case] hour: i64) {
+    let pattern = Pattern::compile("yyyy-MM-dd hh a", Names::English).unwrap();
+    let read = pattern.parse(&format!("1970-01-01 01 {half}"));
+    assert_eq!(read.unwrap().utc(), hour * 3_600_000);
 }
