@@ -13,6 +13,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::Member;
+use edgewit_core::progress::Status;
 use serde_json::{Value, json};
 
 use super::route::{Context, forward, forward_for, run_here, sum_into};
@@ -134,7 +135,11 @@ pub(super) async fn run(context: &Arc<Context>, parts: Parts, body: Bytes) -> Re
                 }
             }
         };
-        context.cluster.running.finish(id, Some(merged(outcomes)));
+        let outcome = merged(outcomes);
+        if let Ok(response) = &outcome {
+            progress.set(counted(response));
+        }
+        context.cluster.running.finish(id, Some(outcome));
     });
     crate::render::json(&json!({"task": parent_id}), pretty)
 }
@@ -206,6 +211,20 @@ fn merged(outcomes: Vec<Outcome>) -> Outcome {
         }
     }
     Ok(all)
+}
+
+/// The counters of the whole request, from its merged `response`.
+fn counted(response: &Value) -> Status {
+    let count = |name: &str| response[name].as_u64().unwrap_or(0);
+    Status {
+        total: count("total"),
+        created: count("created"),
+        updated: count("updated"),
+        deleted: count("deleted"),
+        batches: count("batches"),
+        version_conflicts: count("version_conflicts"),
+        noops: count("noops"),
+    }
 }
 
 /// Cancels the children of task `parent` here and on `others`.

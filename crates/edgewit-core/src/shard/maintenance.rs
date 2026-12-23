@@ -2,6 +2,8 @@
 
 use std::io;
 
+use serde::{Deserialize, Serialize};
+
 use super::Shard;
 
 impl Shard {
@@ -45,7 +47,7 @@ impl Shard {
 }
 
 /// One segment of a shard's last refresh.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Segment {
     pub docs: u64,
     pub deleted: u64,

@@ -148,6 +148,25 @@ async fn answer(
     let active_only = params::boolean(query, "active_only")?.unwrap_or(false);
     params::boolean(query, "detailed")?;
     let expr = available_or_none(engine.catalog(), query, &expr, Closed::LeftOut)?;
+    let mut body = Map::new();
+    for (meta, entries) in recoveries(engine, node, cluster, expr, active_only).await? {
+        if !entries.is_empty() {
+            let shards: Vec<Value> = entries.iter().map(render_entry).collect();
+            body.insert(meta.name, json!({ "shards": shards }));
+        }
+    }
+    Ok(render::json(&Value::Object(body), pretty))
+}
+
+/// Each open index `expr` resolves to, with how its copies recovered: all of them, or those that still do with
+/// `active_only`.
+pub(crate) async fn recoveries(
+    engine: Arc<Engine>,
+    node: &Node,
+    cluster: Option<Arc<Cluster>>,
+    expr: String,
+    active_only: bool,
+) -> Result<Vec<(IndexMeta, Vec<Entry>)>, Response> {
     let own = Arc::clone(&engine);
     let indices = blocking(move || {
         let catalog = own.catalog();
@@ -163,28 +182,21 @@ async fn answer(
         Some(cluster) => crate::cluster::recovery::log::gather(cluster).await,
         None => Vec::new(),
     };
-    let mut body = Map::new();
-    for meta in &indices {
-        let entries = if let Some(cluster) = &cluster {
-            in_cluster(meta, &cluster.state(), &peers, node.started)
+    let of = |meta: IndexMeta| {
+        let mut entries = if let Some(cluster) = &cluster {
+            in_cluster(&meta, &cluster.state(), &peers, node.started)
         } else {
-            let mut entries = alone(meta, &local(node), node.started);
+            let mut entries = alone(&meta, &local(node), node.started);
             for entry in &mut entries {
-                let at = engine.restored_at(meta, entry.shard);
+                let at = engine.restored_at(&meta, entry.shard);
                 entry.restored(at, node.started);
             }
             entries
         };
-        let shards: Vec<Value> = entries
-            .iter()
-            .filter(|entry| !active_only || !entry.done())
-            .map(render_entry)
-            .collect();
-        if !shards.is_empty() {
-            body.insert(meta.name.clone(), json!({ "shards": shards }));
-        }
-    }
-    Ok(render::json(&Value::Object(body), pretty))
+        entries.retain(|entry| !active_only || !entry.done());
+        (meta, entries)
+    };
+    Ok(indices.into_iter().map(of).collect())
 }
 
 /// This node as a member, for a node outside a cluster.
@@ -314,7 +326,7 @@ fn describe(member: &Member) -> Value {
 }
 
 /// A percentage as OpenSearch writes it: `100.0%` when there was nothing to recover.
-fn percent(part: u64, total: u64) -> String {
+pub(crate) fn percent(part: u64, total: u64) -> String {
     if total == 0 {
         return "100.0%".to_owned();
     }

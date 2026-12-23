@@ -29,7 +29,7 @@ pub fn among(
         index: &meta.name,
         uuid: &meta.uuid,
         limits: &meta.settings.limits,
-        peers: &[],
+        peers: crate::search::statistics::Peers::default(),
         nesting: Nesting::default(),
         role: meta.role(),
         shard,

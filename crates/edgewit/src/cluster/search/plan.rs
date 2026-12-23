@@ -185,11 +185,36 @@ pub(crate) fn plan(
     only: &Only,
     pick: &Pick,
 ) -> Result<Plan, IndexError> {
+    plan_to(Some(Level::Read), cluster, engine, index, only, pick)
+}
+
+/// [`plan`] for a request that reads no documents, which no read block stops.
+pub(crate) fn plan_unread(
+    cluster: &Cluster,
+    engine: &Engine,
+    index: &str,
+    only: &Only,
+    pick: &Pick,
+) -> Result<Plan, IndexError> {
+    plan_to(None, cluster, engine, index, only, pick)
+}
+
+fn plan_to(
+    level: Option<Level>,
+    cluster: &Cluster,
+    engine: &Engine,
+    index: &str,
+    only: &Only,
+    pick: &Pick,
+) -> Result<Plan, IndexError> {
     if !engine.is_recovered() {
         return Err(IndexError::recovering());
     }
     let shares = Shares::of(&cluster.weighted, &cluster.settings, pick)?;
-    let mut names = engine.catalog().resolve_for(index, Level::Read)?;
+    let mut names = match level {
+        Some(level) => engine.catalog().resolve_for(index, level)?,
+        None => engine.catalog().resolve(index)?,
+    };
     names.sort();
     let state = cluster.state();
     let manager = cluster.manager().map(|member| member.id);

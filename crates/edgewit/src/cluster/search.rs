@@ -26,6 +26,7 @@ use edgewit_core::{
         self,
         partial::{self, ShardPartial},
         request::SearchRequest,
+        statistics::{self, Statistics},
     },
 };
 use serde::{Deserialize, Serialize};
@@ -33,7 +34,7 @@ use serde_json::{Value, json};
 
 pub(crate) use self::failed::FailedShard;
 pub(super) use self::failed::{all_shards_failed, failed, not_whole};
-use self::{failed::shards_with_failures, late::Left};
+use self::{dfs::Phase, failed::shards_with_failures, late::Left};
 use super::{Cluster, route::Context};
 use crate::{
     adaptive::Load,
@@ -43,12 +44,13 @@ use crate::{
     security::{identity::Identity, restrictions::Reader},
 };
 
+pub mod dfs;
 pub(super) mod failed;
 pub(super) mod late;
 mod plan;
 pub mod secured;
 
-pub(crate) use plan::{Lost, Plan, Shards, plan};
+pub(crate) use plan::{Lost, Plan, Shards, plan, plan_unread};
 
 /// How long a node may take for its shards.
 const SHARD_TIMEOUT: Duration = Duration::from_secs(120);
@@ -79,6 +81,8 @@ pub enum ShardAnswer {
         status: u16,
         body: String,
     },
+    /// What the text of a search scores with ([`Phase::Count`]).
+    Counted(Statistics),
 }
 
 /// The partials a search gathered over this cluster.
@@ -117,7 +121,9 @@ async fn gather_planned(
     reader: &Reader,
 ) -> Result<Gathered, Response> {
     let mut partials = Vec::new();
-    let (answers, late) = fan_out(cluster, engine, &mut plan, request, reader).await?;
+    let nodes = (cluster, engine, reader);
+    let phase = dfs::count(nodes, &plan, request).await;
+    let (answers, late) = fan_out(nodes, &mut plan, request, &phase).await?;
     for answer in answers {
         if let ShardAnswer::Search(mut shards) = answer {
             partials.append(&mut shards);
@@ -278,7 +284,13 @@ pub async fn count(
     };
     let shards = plan.shards();
     let mut total = 0;
-    let (answers, _) = fan_out(cluster, engine, &mut plan, &request, reader).await?;
+    let (answers, _) = fan_out(
+        (cluster, engine, reader),
+        &mut plan,
+        &request,
+        &Phase::Alone,
+    )
+    .await?;
     for answer in answers {
         if let ShardAnswer::Count(count) = answer {
             total += count;
@@ -294,11 +306,10 @@ pub async fn count(
 /// Runs `request` on each node of `plan` with its shards as `reader` may read them, this node in process: their
 /// answers, and whether any stopped early.
 async fn fan_out(
-    cluster: &Arc<Cluster>,
-    engine: &Arc<Engine>,
+    (cluster, engine, reader): (&Arc<Cluster>, &Arc<Engine>, &Reader),
     plan: &mut Plan,
     request: &ShardSearch,
-    reader: &Reader,
+    phase: &Phase,
 ) -> Result<(Vec<ShardAnswer>, bool), Response> {
     let identity = Identity::restricted(reader);
     let answers = plan
@@ -307,7 +318,8 @@ async fn fan_out(
                 shards,
                 ..request.clone()
             };
-            ask_node(cluster, engine, member, request, (reader, identity.clone()))
+            let user = (reader, identity.clone());
+            ask_node(cluster, engine, member, (request, phase.clone()), user)
         })
         .await?;
     let late = answers.iter().any(|(_, stopped)| *stopped);
@@ -317,24 +329,26 @@ async fn fan_out(
     ))
 }
 
-/// Runs `request` on `member`: its answer, and whether it stopped early.
+/// Runs `phase` of `request` on `member`: its answer, and whether it stopped early.
 async fn ask_node(
     cluster: &Arc<Cluster>,
     engine: &Arc<Engine>,
     member: Member,
-    request: ShardSearch,
+    (request, phase): (ShardSearch, Phase),
     (reader, identity): (&Reader, Option<Identity>),
 ) -> Result<(ShardAnswer, bool), Response> {
     let asking = cluster.adaptive.ask(&member.id, request.shards.len());
     let (answer, late) = if member.id == cluster.local.id {
         let (engine, reader) = (Arc::clone(engine), reader.clone());
-        let (answer, load) = refusable(measured(move || run_shards(&engine, &request, &reader)))
-            .await
-            .map_err(refused)?;
+        let (answer, load) = refusable(measured(move || {
+            run_shards(&engine, &request, &phase, &reader)
+        }))
+        .await
+        .map_err(refused)?;
         asking.answered(Some(load));
         answer
     } else {
-        let (path, body) = secured::encode(request, identity);
+        let (path, body) = secured::encode(request, identity, phase);
         let body = body.map_err(|err| failed(500, err.to_string()))?;
         let headers = axum::http::HeaderMap::new();
         let reply = cluster.client.send(
@@ -372,7 +386,7 @@ pub async fn shard_phase(State(context): State<Arc<Context>>, body: Bytes) -> Re
         return StatusCode::BAD_REQUEST.into_response();
     };
     let engine = Arc::clone(&context.engine);
-    respond(move || run_shards(&engine, &request, &Reader::default())).await
+    respond(move || run_shards(&engine, &request, &Phase::Alone, &Reader::default())).await
 }
 
 /// `search`, and how busy this node was with it.
@@ -409,9 +423,14 @@ pub(super) fn refused(refusal: OpenSearchError) -> Response {
     failed(refusal.status().as_u16(), refusal.body().to_string())
 }
 
-/// Searches (or counts on) the shards `request` names, on this node, as `reader` may read them: the answer, and
+/// Searches (or counts on) the shards `request` names in this `phase`, on this node, as `reader` may read them: the answer, and
 /// whether the search stopped early.
-fn run_shards(engine: &Engine, request: &ShardSearch, reader: &Reader) -> (ShardAnswer, bool) {
+fn run_shards(
+    engine: &Engine,
+    request: &ShardSearch,
+    phase: &Phase,
+    reader: &Reader,
+) -> (ShardAnswer, bool) {
     let wanted: HashSet<(String, u32)> = request.shards.iter().cloned().collect();
     let run = || -> Result<(ShardAnswer, bool), IndexError> {
         let (targets, filters) = engine.copy_targets(&request.index, &wanted)?;
@@ -427,6 +446,14 @@ fn run_shards(engine: &Engine, request: &ShardSearch, reader: &Reader) -> (Shard
         parsed.dfs = request.dfs;
         parsed.filters = filters;
         parsed.narrow.resolve(engine.catalog())?;
+        match phase {
+            Phase::Alone => {}
+            Phase::Count => {
+                let counts = statistics::of(&targets, &parsed)?;
+                return Ok((ShardAnswer::Counted(counts), false));
+            }
+            Phase::Score(sums) => parsed.statistics = Some(Arc::clone(sums)),
+        }
         let (partials, late) = partial::shard_phase(&targets, &parsed)?;
         Ok((ShardAnswer::Search(partials), late))
     };

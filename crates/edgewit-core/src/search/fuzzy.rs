@@ -4,7 +4,7 @@
 //! <https://docs.opensearch.org/3.10/query-dsl/term/fuzzy/>
 
 use tantivy::{
-    Term,
+    Searcher, Term,
     query::{ConstScoreQuery, EmptyQuery, TermSetQuery},
 };
 
@@ -14,6 +14,7 @@ use super::{
     dis_max::DisMax,
     full_text::{one_field, text},
     query::{Query, boost, unsupported},
+    statistics::Key,
     text::{doc_freq, stats_of},
 };
 use crate::{
@@ -353,16 +354,17 @@ fn keyword_stats(
     base: &[u8],
     path: &str,
 ) -> tantivy::Result<super::bm25::Stats> {
-    let mut sum = super::bm25::Stats {
-        weighing: ctx.mappings.weighing(path),
-        ..Default::default()
-    };
-    for searcher in ctx.weighed_by() {
+    let read = |searcher: &Searcher| {
         let stats = keyword::stats(searcher, field, base, path)?;
-        sum.doc_count += stats.doc_count;
-        sum.sum_total_term_freq += stats.sum_total_term_freq;
-    }
-    Ok(sum)
+        Ok::<_, tantivy::TantivyError>([stats.doc_count, stats.sum_total_term_freq, 0])
+    };
+    let [doc_count, sum_total_term_freq, _] =
+        ctx.counted(|| Key::Keyword(path.to_owned()), read)?;
+    Ok(super::bm25::Stats {
+        weighing: ctx.mappings.weighing(path),
+        doc_count,
+        sum_total_term_freq,
+    })
 }
 
 #[cfg(test)]

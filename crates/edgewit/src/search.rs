@@ -206,6 +206,8 @@ async fn run_search(
         Ok(render::json(&body, pretty))
     };
     if let Some(source) = options::source(&request.query)? {
+        // The other nodes read it in the body.
+        request.body = timeout::with(&request.body, "_source", &source.as_value()).into();
         parsed.source = source;
     }
     let scroll = params::last(&request.query, "scroll").map(str::to_owned);

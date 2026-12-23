@@ -7,7 +7,7 @@
 use std::{sync::Arc, time::Instant};
 
 use serde_json::{Value, json};
-use tantivy::{DocSet, Searcher, TERMINATED, query::EnableScoring};
+use tantivy::{DocSet, TERMINATED, query::EnableScoring};
 
 use super::{
     Target, annotate,
@@ -23,6 +23,7 @@ use super::{
     request::{SearchRequest, flag},
     sort::SortField,
     sort_specs,
+    statistics::{self, Peers},
 };
 use crate::{
     aggs::{self, clocks::Clocks as AggClocks},
@@ -116,11 +117,6 @@ struct Run {
 }
 
 impl Parts<'_> {
-    fn peers(&self) -> Vec<Searcher> {
-        let shards = self.targets.iter().filter(|_| self.request.dfs);
-        shards.map(|(_, shard)| shard.searcher()).collect()
-    }
-
     /// The search on the shard as it always runs, but for the aggregations, which share no work.
     fn run(&self) -> Result<Run, IndexError> {
         let (targets, request) = (self.targets, self.request);
@@ -132,6 +128,7 @@ impl Parts<'_> {
         let keep = size(request.from.saturating_add(request.size));
         let aggs = request.aggs.as_deref().map(aggs::top_hits::strip);
         let clocks = Arc::new(AggClocks::of(aggs.as_deref().unwrap_or_default()));
+        let searchers = statistics::searchers(self.targets, self.request);
         let plan = Plan {
             fields: &fields,
             keep,
@@ -139,7 +136,7 @@ impl Parts<'_> {
             now: self.now,
             target: self.target,
             place: self.target,
-            peers: &self.peers(),
+            peers: Peers::of(self.request, &searchers),
             charge: &Arc::new(Charge::new()),
             clocks: Some(&clocks),
         };
@@ -174,10 +171,10 @@ impl Parts<'_> {
         let (request, narrow) = (self.request, &self.request.narrow);
         let (meta, shard) = &self.targets[self.target];
         let searcher = shard.searcher();
-        let peers = self.peers();
+        let searchers = statistics::searchers(self.targets, self.request);
         let clauses = Clauses::default();
         let plain = Context {
-            peers: &peers,
+            peers: Peers::of(self.request, &searchers),
             ..Context::of((meta, shard), &searcher, self.now)
         };
         let boosted = narrow.boosted(&request.query, &meta.name)?;

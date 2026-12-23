@@ -9,6 +9,7 @@ mod columns;
 pub mod count;
 pub mod node_info;
 pub mod plugins;
+pub mod recovery;
 pub mod routes;
 pub mod segment_replication;
 pub mod segments;

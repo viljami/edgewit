@@ -92,11 +92,11 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         ))
         .routes(documented(
             &[Method::GET],
-            routes!(cat::segments::recovery_all),
+            routes!(cat::recovery::recovery_all),
         ))
         .routes(documented(
             &[Method::GET],
-            routes!(cat::segments::recovery_some),
+            routes!(cat::recovery::recovery_some),
         ))
         .routes(documented(&[Method::GET], routes!(cat::templates::some)))
 }

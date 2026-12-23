@@ -5,7 +5,7 @@ use tantivy::Searcher;
 use crate::{
     catalog::IndexMeta,
     mapping::Mappings,
-    search::{nested::Nesting, profile::Clauses, query::Query},
+    search::{nested::Nesting, profile::Clauses, query::Query, statistics::Peers},
     settings::Limits,
     shard::Shard,
     store::SchemaFields,
@@ -22,9 +22,9 @@ pub struct Context<'a> {
     pub uuid: &'a str,
     /// The index's limits on a query's size.
     pub limits: &'a Limits,
-    /// With `dfs_query_then_fetch` (ADR 0019): every shard the search runs on, whose term and collection statistics
-    /// score text together. Empty: this shard's own statistics, as `query_then_fetch` scores.
-    pub peers: &'a [Searcher],
+    /// With `dfs_query_then_fetch` (ADR 0019, ADR 0213): every shard the search runs on, whose term and collection
+    /// statistics score text together. Otherwise this shard's own, as `query_then_fetch` scores.
+    pub peers: Peers<'a>,
     /// What its `nested` queries run on, and the objects of them.
     pub nesting: Nesting<'a>,
     /// The query of the user's role, when it hides documents. The search has it as a filter; a query that counts how many
@@ -48,7 +48,7 @@ impl<'a> Context<'a> {
             index: &meta.name,
             uuid: &meta.uuid,
             limits: &meta.settings.limits,
-            peers: &[],
+            peers: Peers::default(),
             nesting: Nesting::default(),
             role: meta.role(),
             shard: shard.number(),
@@ -80,15 +80,6 @@ impl Context<'_> {
         Context {
             nesting: self.nesting.scored(),
             ..*self
-        }
-    }
-
-    /// What scores text: this shard, or with `dfs_query_then_fetch` every shard.
-    pub(in crate::search) fn weighed_by(&self) -> &[Searcher] {
-        if self.peers.is_empty() {
-            std::slice::from_ref(self.searcher)
-        } else {
-            self.peers
         }
     }
 }

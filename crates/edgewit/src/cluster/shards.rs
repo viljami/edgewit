@@ -10,10 +10,12 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_core::{engine::Engine, shard::Shard};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use super::{Cluster, route::Context};
 use crate::indices::blocking;
+
+pub mod segments;
 
 /// The transport path a node answers with its own shards.
 pub const PATH: &str = "/_cluster_internal/shards";
@@ -88,6 +90,28 @@ pub fn local(
         .collect())
 }
 
+/// What the other live data nodes list at the transport path `path`. A node that does not answer leaves its part out.
+async fn reported<T: DeserializeOwned>(cluster: &Cluster, path: &str) -> Vec<T> {
+    let state = cluster.state();
+    let asked = state
+        .live_members()
+        .filter(|member| member.is_data() && member.id != cluster.local.id)
+        .map(|member| {
+            let list = cluster
+                .client
+                .post_json::<_, Vec<T>>(&member.transport, path, &(), TIMEOUT);
+            cluster.unless_gone(&member.id, list)
+        });
+    let mut all = Vec::new();
+    for answer in futures_util::future::join_all(asked).await {
+        match answer {
+            Ok(more) => all.extend(more),
+            Err(err) => tracing::debug!("a node did not report its shards: {err}"),
+        }
+    }
+    all
+}
+
 /// The figures of every shard copy the live data nodes report, by index uuid, shard number and node id.
 /// A node that does not answer leaves its copies out.
 ///
@@ -95,30 +119,12 @@ pub fn local(
 ///
 /// This node cannot read its own shards.
 pub async fn gather(cluster: &Cluster, engine: Arc<Engine>) -> Result<Stats, Response> {
-    let members = cluster.state();
-    let remote = members
-        .live_members()
-        .filter(|member| member.is_data() && member.id != cluster.local.id)
-        .map(|member| {
-            let stats = cluster.client.post_json::<_, Vec<ShardStat>>(
-                &member.transport,
-                PATH,
-                &(),
-                TIMEOUT,
-            );
-            cluster.unless_gone(&member.id, stats)
-        });
-    let remote = futures_util::future::join_all(remote);
+    let remote = reported::<ShardStat>(cluster, PATH);
     let id = cluster.local.id.clone();
     let mut stats = blocking(move || local(&engine, &id))
         .await
         .map_err(IntoResponse::into_response)?;
-    for answer in remote.await {
-        match answer {
-            Ok(more) => stats.extend(more),
-            Err(err) => tracing::debug!("a node did not report its shards: {err}"),
-        }
-    }
+    stats.extend(remote.await);
     Ok(stats
         .into_iter()
         .map(|stat| ((stat.uuid, stat.shard, stat.node), stat.figures))

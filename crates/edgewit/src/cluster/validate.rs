@@ -21,7 +21,7 @@ use edgewit_core::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::{Cluster, route::Context, search::plan};
+use super::{Cluster, route::Context, search::plan_unread};
 use crate::{error::OpenSearchError, preference::Pick};
 
 /// The transport path of a node's part.
@@ -93,7 +93,7 @@ pub async fn validate(
         ..crate::preference::Only::default()
     };
     let mut plan =
-        plan(cluster, engine, index, &only, &Pick::Any).map_err(OpenSearchError::from)?;
+        plan_unread(cluster, engine, index, &only, &Pick::Any).map_err(OpenSearchError::from)?;
     let answers = plan
         .ask(cluster, |member, shards| {
             let ask = Ask {

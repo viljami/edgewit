@@ -2,7 +2,7 @@
 //! dotted paths with `*` wildcards; a pattern that names an object keeps all of it.
 //! <https://docs.opensearch.org/3.10/api-reference/search-apis/search/#the-_source-parameter>
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::error::IndexError;
 
@@ -25,6 +25,16 @@ impl Default for SourceFilter {
 }
 
 impl SourceFilter {
+    /// The `_source` of a search body that asks for this filter.
+    #[must_use]
+    pub fn as_value(&self) -> Value {
+        if self.enabled {
+            json!({"includes": self.includes, "excludes": self.excludes})
+        } else {
+            Value::Bool(false)
+        }
+    }
+
     /// Parses the `_source` value of a search body.
     ///
     /// # Errors

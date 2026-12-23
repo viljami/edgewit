@@ -59,6 +59,7 @@ pub mod sort;
 pub mod source;
 pub mod spans;
 pub mod stacked;
+pub mod statistics;
 pub mod suggest;
 pub mod term_pattern;
 pub mod text;
@@ -85,6 +86,7 @@ use self::{
     render_hit::render_hit,
     request::{SearchRequest, SortSpec},
     sort::{SortField, score_value},
+    statistics::Peers,
 };
 use crate::{
     aggs::{self, Reduction},
@@ -204,11 +206,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     // `top_hits` runs after the buckets are known (T-153); the engine gets the rest.
     let engine_aggs = request.aggs.as_deref().map(aggs::top_hits::strip);
     let mut aggregated = engine_aggs.as_deref().map(Reduction::new);
-    let peers: Vec<tantivy::Searcher> = if request.dfs {
-        targets.iter().map(|(_, shard)| shard.searcher()).collect()
-    } else {
-        Vec::new()
-    };
+    let searchers = statistics::searchers(targets, request);
     for (target, (meta, shard)) in targets.iter().enumerate() {
         // The first shard always says how the values show, however late the search is.
         if target > 0 && stop::now() {
@@ -223,7 +221,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
             now,
             target,
             place: target,
-            peers: &peers,
+            peers: Peers::of(request, &searchers),
             charge: &charge,
             clocks: None,
         };

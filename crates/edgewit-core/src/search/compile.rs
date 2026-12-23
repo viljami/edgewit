@@ -6,7 +6,7 @@ use std::ops::Bound;
 
 use serde_json::Value;
 use tantivy::{
-    Searcher, Term,
+    Term,
     fastfield::FastValue,
     query::{
         AllQuery, BooleanQuery, ConstScoreQuery, EmptyQuery, Occur, Query as TantivyQuery,
@@ -16,9 +16,7 @@ use tantivy::{
 };
 
 use super::{
-    bm25::Stats,
-    column::{ColumnQuery, Columns, Num, Test},
-    fuzzy::keyword::KeywordTerms,
+    column::{ColumnQuery, Num, Test},
     query::Query,
 };
 use crate::{
@@ -26,7 +24,7 @@ use crate::{
     date_math,
     error::{ErrorKind, IndexError},
     fields::{self, Indexed},
-    mapping::{FieldType, words::Weighing},
+    mapping::FieldType,
     moment::Unit,
     store::FIELDS,
 };
@@ -261,7 +259,7 @@ pub(super) fn term(
         FieldType::Boolean => {
             let flag = boolean_value(ctx, value)?;
             let score = if ctx.mappings.is_indexed(path) {
-                bm25(ctx, path, flag)
+                flag::score(ctx, path, flag)
             } else {
                 1.0
             };
@@ -328,32 +326,6 @@ fn not_an_ip(ctx: &Context<'_>, value: &Value) -> IndexError {
             text(value)
         ),
     )
-}
-
-/// Lucene's BM25 score of a one-term boolean match: no norms, so every document is as long as one word.
-fn bm25(ctx: &Context<'_>, path: &str, flag: bool) -> f32 {
-    let (mut with_value, mut with_field, mut held) = (0_u64, 0_u64, 0_u64);
-    let segments = ctx.weighed_by().iter().flat_map(Searcher::segment_readers);
-    for reader in segments {
-        let Ok(columns) = Columns::open(reader, path) else {
-            continue;
-        };
-        for doc in 0..reader.max_doc() {
-            let values = columns.bools(doc);
-            let [yes, no] =
-                values.fold([false; 2], |[yes, no], value| [yes || value, no || !value]);
-            with_field += u64::from(yes || no);
-            held += u64::from(yes) + u64::from(no);
-            with_value += u64::from(if flag { yes } else { no });
-        }
-    }
-    let stats = Stats {
-        doc_count: with_field,
-        sum_total_term_freq: held,
-        weighing: Weighing::AnyLength,
-    };
-    let idf = stats.idf(with_value);
-    idf - idf / (1.0 + KeywordTerms::norm_inverse(stats))
 }
 
 fn terms(
@@ -423,6 +395,7 @@ pub mod access;
 pub mod completion;
 mod context;
 mod exists;
+mod flag;
 mod number;
 mod range;
 

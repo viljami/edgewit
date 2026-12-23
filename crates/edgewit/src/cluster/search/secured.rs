@@ -14,7 +14,11 @@ use axum::{
 use edgewit_core::restrict;
 use serde::{Deserialize, Serialize};
 
-use super::{Plan, ShardSearch, run_shards};
+use super::{
+    Plan, ShardSearch,
+    dfs::{self, Phase, Phased},
+    run_shards,
+};
 use crate::{
     cluster::route::Context,
     error::OpenSearchError,
@@ -34,12 +38,22 @@ pub struct ShardSearchAs {
     pub identity: Identity,
 }
 
-/// Where `search` goes and what is sent: with `identity`, to [`PATH`] as that user.
+/// Where `search` goes and what is sent: with `identity`, to [`PATH`] as that user, and a
+/// `phase` of a search in two to [`dfs::PATH`].
 pub(super) fn encode(
     search: ShardSearch,
     identity: Option<Identity>,
+    phase: Phase,
 ) -> (&'static str, postcard::Result<Vec<u8>>) {
     match identity {
+        identity if !matches!(phase, Phase::Alone) => {
+            let phased = Phased {
+                search,
+                identity,
+                phase,
+            };
+            (dfs::PATH, postcard::to_allocvec(&phased))
+        }
         Some(identity) => (
             PATH,
             postcard::to_allocvec(&ShardSearchAs { search, identity }),
@@ -74,16 +88,27 @@ pub(in crate::cluster) fn prepare(
     Ok(())
 }
 
+/// What `identity` may read.
+///
+/// # Errors
+///
+/// 503 without the security layer: the user's restrictions cannot be rebuilt, so the search is refused, never run in
+/// full.
+pub(super) fn reader(context: &Context, identity: Identity) -> Result<Reader, StatusCode> {
+    let layer = context.cluster.security.get();
+    let layer = layer.ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    Ok(Reader::of(identity.subject(layer)))
+}
+
 /// The transport endpoint: the query phase of a restricted user's shards on this node, as that user may read them.
 pub async fn endpoint(State(context): State<Arc<Context>>, body: Bytes) -> Response {
     let Ok(asked) = postcard::from_bytes::<ShardSearchAs>(&body) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    // Without the security layer the user's restrictions cannot be rebuilt: the search is refused, never run in full.
-    let Some(layer) = context.cluster.security.get() else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    let reader = match reader(&context, asked.identity) {
+        Ok(reader) => reader,
+        Err(refused) => return refused.into_response(),
     };
-    let reader = Reader::of(asked.identity.subject(layer));
     let engine = Arc::clone(&context.engine);
-    super::respond(move || run_shards(&engine, &asked.search, &reader)).await
+    super::respond(move || run_shards(&engine, &asked.search, &Phase::Alone, &reader)).await
 }
