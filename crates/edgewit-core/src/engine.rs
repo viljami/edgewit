@@ -192,26 +192,37 @@ impl Engine {
         self.targets_where(expr, |uuid, number| self.is_local(uuid, number))
     }
 
+    /// The open indices `expr` resolves to, sorted by name.
+    ///
+    /// # Errors
+    ///
+    /// `cluster_block_exception` before recovery ends, those of [`Catalog::resolve`], or `index_closed_exception` for
+    /// a closed index that `expr` names; one a pattern reaches is left out, as OpenSearch does.
+    fn open_indices(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
+        if !self.is_recovered() {
+            return Err(IndexError::recovering());
+        }
+        let mut names = self.catalog.resolve(expr)?;
+        names.sort();
+        let mut open = Vec::with_capacity(names.len());
+        for meta in names.iter().filter_map(|name| self.catalog.get(name)) {
+            if !meta.closed {
+                open.push(meta);
+            } else if expr.split(',').any(|part| meta.is_named(part)) {
+                return Err(IndexError::closed(&meta.name, &meta.uuid));
+            }
+        }
+        Ok(open)
+    }
+
     /// As [`Engine::targets`], with the copies this node holds of the shards `keep` names (index uuid, number).
     pub(super) fn targets_where(
         &self,
         expr: &str,
         keep: impl Fn(&str, u32) -> bool,
     ) -> Result<Vec<crate::search::Target>, IndexError> {
-        if !self.is_recovered() {
-            return Err(IndexError::recovering());
-        }
-        let mut names = self.catalog.resolve(expr)?;
-        names.sort();
-        let mut targets = Vec::with_capacity(names.len());
-        for meta in names.iter().filter_map(|name| self.catalog.get(name)) {
-            // A closed index reached by name is refused; one a pattern reaches is left out, as OpenSearch does.
-            if meta.closed {
-                if expr.split(',').any(|part| meta.is_named(part)) {
-                    return Err(IndexError::closed(&meta.name, &meta.uuid));
-                }
-                continue;
-            }
+        let mut targets = Vec::new();
+        for meta in self.open_indices(expr)? {
             for number in (0..meta.settings.number_of_shards).filter(|n| keep(&meta.uuid, *n)) {
                 match self.open_copy(&meta, number) {
                     Ok(shard) => targets.push((meta.clone(), shard)),
@@ -238,27 +249,6 @@ impl Engine {
             .iter()
             .map(|(_, shard)| shard.searcher().num_docs())
             .sum())
-    }
-
-    /// Resolves `expr` like [`Catalog::resolve`] and refreshes every copy this node holds of every shard of every
-    /// result, primaries and replicas (spec §3 D6). Returns the indices. An index deleted while this runs is left out, as if it had been deleted before.
-    ///
-    /// # Errors
-    ///
-    /// `cluster_block_exception` before recovery ends, those of [`Catalog::resolve`], or `i_o_exception`.
-    pub fn refresh(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
-        let mut refreshed: Vec<IndexMeta> = Vec::new();
-        let held =
-            |uuid: &str, number| self.is_local(uuid, number) || self.is_replica(uuid, number);
-        for (meta, shard) in self.targets_where(expr, held)? {
-            match shard.refresh_asked() {
-                Ok(()) if refreshed.last().is_some_and(|last| last.uuid == meta.uuid) => {}
-                Ok(()) => refreshed.push(meta),
-                Err(_) if self.is_deleted(&meta) => {}
-                Err(err) => return Err(err.into()),
-            }
-        }
-        Ok(refreshed)
     }
 
     /// Whether the index `meta` describes is gone: deleted, or deleted and created again under a new uuid.
@@ -463,6 +453,7 @@ impl Engine {
 
 mod changes;
 mod cluster;
+pub mod copies;
 mod data_streams;
 mod documents;
 pub mod peers;

@@ -1,0 +1,118 @@
+//! The answer of `_refresh`, `_flush`, `_forcemerge` and `_cache/clear`: `_shards` counts every copy of every shard,
+//! and names the failure of each index that has one, as OpenSearch does.
+
+use std::{collections::BTreeMap, sync::Arc};
+
+use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use edgewit_core::{
+    catalog::IndexMeta,
+    engine::copies::{FailedCopy, Ran},
+};
+use serde_json::{Value, json};
+
+use crate::{error::OpenSearchError, render};
+
+/// The indices a node's answer is about, on the answer: the node that adds up the answers looks for their copies.
+#[derive(Debug, Clone)]
+pub(crate) struct Indices(pub Arc<Vec<IndexMeta>>);
+
+/// How many copies an operation ran on, how many failed, and why.
+#[derive(Debug, Default)]
+pub(crate) struct Counted {
+    pub done: u64,
+    pub failed: u64,
+    /// The first failure of each index, by its name: OpenSearch shows one.
+    pub failures: BTreeMap<String, Failure>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Failure {
+    pub shard: u64,
+    pub status: StatusCode,
+    /// The error's own fields.
+    pub reason: Value,
+}
+
+impl Counted {
+    /// Counts `copies` failed copies of `index`.
+    pub(crate) fn fail(&mut self, index: &str, copies: u64, failure: Failure) {
+        self.failed += copies;
+        self.failures.entry(index.to_owned()).or_insert(failure);
+    }
+
+    /// The answer about `indices`. A copy that is on no node, or was moving, is neither successful nor failed.
+    /// With `status`, a failure gives the answer its status, as OpenSearch's `_refresh` does.
+    pub(crate) fn answer(self, indices: &[IndexMeta], status: bool, pretty: bool) -> Response {
+        let total: u64 = indices
+            .iter()
+            .map(|meta| {
+                let settings = &meta.settings;
+                u64::from(settings.number_of_shards) * (1 + u64::from(settings.number_of_replicas))
+            })
+            .sum();
+        let failed = self.failed.min(total);
+        // A moving copy is on two nodes.
+        let successful = self.done.min(total - failed);
+        let mut shards = json!({"total": total, "successful": successful, "failed": failed});
+        let first = self.failures.values().next().map(|failure| failure.status);
+        if first.is_some() {
+            shards["failures"] = self
+                .failures
+                .into_iter()
+                .map(|(index, failure)| {
+                    json!({
+                        "shard": failure.shard,
+                        "index": index,
+                        "status": name(failure.status),
+                        "reason": failure.reason,
+                    })
+                })
+                .collect();
+        }
+        let code = first.filter(|_| status).unwrap_or(StatusCode::OK);
+        (code, render::json(&json!({"_shards": shards}), pretty)).into_response()
+    }
+}
+
+/// This node's answer.
+pub(crate) fn answer(ran: Ran, status: bool, pretty: bool) -> Response {
+    let mut counted = Counted {
+        done: ran.done,
+        ..Counted::default()
+    };
+    for FailedCopy {
+        index,
+        shard,
+        error,
+    } in ran.failed
+    {
+        tracing::warn!("[{index}][{shard}] failed: {}", error.reason);
+        let error = OpenSearchError::from(error);
+        let failure = Failure {
+            shard: shard.into(),
+            status: error.status(),
+            reason: error.cause().into(),
+        };
+        counted.fail(&index, 1, failure);
+    }
+    let mut response = counted.answer(&ran.indices, status, pretty);
+    let indices = Indices(Arc::new(ran.indices));
+    response.extensions_mut().insert(indices);
+    response
+}
+
+/// `status` as OpenSearch names it, such as `INTERNAL_SERVER_ERROR`.
+fn name(status: StatusCode) -> String {
+    let reason = status.canonical_reason().unwrap_or_default();
+    reason.to_uppercase().replace([' ', '-'], "_")
+}
+
+/// The status OpenSearch calls `wanted`.
+pub(crate) fn named(wanted: &str) -> Option<StatusCode> {
+    (400..600)
+        .filter_map(|code| StatusCode::from_u16(code).ok())
+        .find(|status| name(*status) == wanted)
+}
