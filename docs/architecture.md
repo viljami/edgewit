@@ -11,6 +11,7 @@ What we build is in `docs/spec.md`.
 | `edgewit` | Library + binary. The library exposes `app()`, the axum router, and `serve()`, the hyper-util accept loop; the binary loads config, starts logging and calls `serve(listener, app())`. |
 | `edgewit-cluster` | The cluster's replicated state (ADR 0022): `ClusterState` and its commands, allocation, the Raft log store, state machine and network (openraft), and the transport's HTTP client. No API handlers. |
 | `edgewit-objectstore` | Snapshot repositories in object stores (ADR 0068 to 0071): `s3`, `azure` and `gcs` with signed requests, behind `edgewit-core`'s `snapshot::store`. |
+| `edgewit-metrics` | Metrics as clients send them, and the document of each data point (ADR 0175): `wire` reads protobuf where it is, `otlp` OpenTelemetry's requests in protobuf and JSON, `document` has the fields. No HTTP. |
 | `edgewit-crypto` | The one rustls crypto provider (ring, ADR 0025): assembled from parts rustls does not deprecate and passed to every `builder_with_provider`. |
 | `edgewit-sidecar` | **Example, not a workspace member** (ADR 0030): binary `edgewit-sidecar` streams NATS JetStream (`nats`) or Apache Iggy (`iggy`) into `_bulk`, acknowledging each message after Edgewit did. Not built by CI, not in the image. |
 | `edgewit-security` | Users, roles, role mappings and action groups as OpenSearch's security plugin has them (ADR 0032): the YAML files, privileges, passwords, which permission each endpoint needs, and the security REST API's resources. No HTTP. |
@@ -315,6 +316,7 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 | Creating the index a write names (ADR 0124) | | `auto_create` |
 | Data streams (ADR 0130) | `data_stream`, `catalog::streams`, `engine::data_streams`, `template::data_stream` | `data_streams` |
 | Prometheus metrics (ADR 0081) | | `prometheus` |
+| Metrics from devices (ADR 0175) | | `metrics`, which reads with `edgewit-metrics` and writes through the router it is in (`metrics::layer`) |
 
 ## Request path
 
