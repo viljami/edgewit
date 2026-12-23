@@ -69,7 +69,7 @@ impl Cluster {
     /// Whether the node at `addr` answers as `member`'s Raft id. A join that moves a known node to a new address
     /// is a node that moved, or someone taking over its place: while the node still answers at its old address, it
     /// has not moved.
-    async fn answers_as(&self, addr: &str, member: &Member) -> bool {
+    pub(super) async fn answers_as(&self, addr: &str, member: &Member) -> bool {
         self.client
             .post_json::<_, Hello>(addr, "/_cluster_internal/hello", &(), PROBE)
             .await
