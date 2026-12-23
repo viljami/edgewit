@@ -82,12 +82,7 @@ impl QueryString {
 
     /// How much the fields that do not score best add to a pattern's, a range's or a fuzzy term's score.
     fn tie_breaker(&self) -> f32 {
-        self.tie_breaker
-            .unwrap_or(if self.kind == Type::MostFields {
-                1.0
-            } else {
-                0.0
-            })
+        self.tie_breaker.unwrap_or(self.kind.tie_breaker())
     }
 }
 

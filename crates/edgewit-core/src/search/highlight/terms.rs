@@ -187,8 +187,12 @@ impl Collector<'_> {
         self.near(&query.field, words, &places, query.slop);
     }
 
-    /// The last word is the start of one.
+    /// The last word is the start of one. Only text has such phrases.
     fn phrase_prefix(&mut self, query: &PhrasePrefix) {
+        let mapped = fields::lookup(self.mappings, &query.field);
+        if !matches!(mapped, Some(FieldType::Text(_))) {
+            return;
+        }
         let mut tokens = self.tokens(&query.field, query.analyzer.as_deref(), &query.query);
         let places: Vec<u32> = tokens.iter().map(|(_, place)| *place).collect();
         let Some((last, _)) = tokens.pop() else {

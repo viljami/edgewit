@@ -40,6 +40,12 @@ impl<'a> Params<'a> {
         self.options.set(query, name, &param.value)
     }
 
+    /// `max_expansions`, which the last word of a phrase takes without `fuzziness` too.
+    #[must_use]
+    pub fn max_expansions(&self) -> usize {
+        usize::try_from(self.options.max_expansions).unwrap_or(0)
+    }
+
     /// The options each word is searched with, or `None` when `fuzziness` was not given.
     ///
     /// # Errors

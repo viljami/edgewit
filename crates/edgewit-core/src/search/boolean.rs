@@ -127,7 +127,10 @@ fn pure_disjunction(query: &Query, ctx: &Context<'_>) -> Result<Option<Vec<Compi
             Ok(Some(parts))
         }
         Query::Match(inner) => match super::by_word::by_word(ctx.mappings, inner) {
-            Some(words) => pure_disjunction(&words, ctx),
+            Some(words) => match pure_disjunction(&words, ctx) {
+                Err(_) if inner.lenient => Ok(None),
+                parts => parts,
+            },
             None => super::text::disjunction_parts(ctx, inner),
         },
         Query::MultiMatch(inner) => {
