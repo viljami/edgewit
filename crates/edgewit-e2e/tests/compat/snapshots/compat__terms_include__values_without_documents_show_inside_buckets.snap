@@ -1,0 +1,165 @@
+---
+source: crates/edgewit-e2e/tests/compat/terms_include.rs
+expression: shown
+---
+{
+  "by_boolean": {
+    "buckets": [
+      {
+        "doc_count": 2,
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": "apple"
+            },
+            {
+              "doc_count": 1,
+              "key": "cherry"
+            },
+            {
+              "doc_count": 0,
+              "key": "Beet"
+            },
+            {
+              "doc_count": 0,
+              "key": "avocado"
+            },
+            {
+              "doc_count": 0,
+              "key": "banana"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "key": 1,
+        "key_as_string": "true"
+      },
+      {
+        "doc_count": 1,
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": "avocado"
+            },
+            {
+              "doc_count": 0,
+              "key": "Beet"
+            },
+            {
+              "doc_count": 0,
+              "key": "apple"
+            },
+            {
+              "doc_count": 0,
+              "key": "banana"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "key": 0,
+        "key_as_string": "false"
+      }
+    ],
+    "doc_count_error_upper_bound": 0,
+    "sum_other_doc_count": 0
+  },
+  "by_filter": {
+    "doc_count": 3,
+    "k": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": "Beet"
+        },
+        {
+          "doc_count": 1,
+          "key": "apple"
+        },
+        {
+          "doc_count": 1,
+          "key": "cherry"
+        },
+        {
+          "doc_count": 0,
+          "key": "avocado"
+        },
+        {
+          "doc_count": 0,
+          "key": "banana"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "by_range": {
+    "buckets": [
+      {
+        "doc_count": 2,
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": "apple"
+            },
+            {
+              "doc_count": 1,
+              "key": "cherry"
+            },
+            {
+              "doc_count": 0,
+              "key": "Beet"
+            },
+            {
+              "doc_count": 0,
+              "key": "avocado"
+            },
+            {
+              "doc_count": 0,
+              "key": "banana"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "key": "*-2.0",
+        "to": 2.0
+      },
+      {
+        "doc_count": 0,
+        "from": 100.0,
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 0,
+              "key": "Beet"
+            },
+            {
+              "doc_count": 0,
+              "key": "apple"
+            },
+            {
+              "doc_count": 0,
+              "key": "avocado"
+            },
+            {
+              "doc_count": 0,
+              "key": "banana"
+            },
+            {
+              "doc_count": 0,
+              "key": "cherry"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "key": "100.0-*"
+      }
+    ]
+  }
+}
