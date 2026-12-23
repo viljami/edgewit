@@ -168,9 +168,7 @@ pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<
     if indices.any(|meta| meta.settings.remote_store.is_some() && created(&meta.uuid))
         && let Err(err) = crate::remote_store::members::check_all(&state, &cluster.local)
     {
-        if !state.metadata.files.is_empty() {
-            restore(cluster, engine, node, &state);
-        }
+        put_back(cluster, engine, node, &state);
         return Err(err);
     }
     // Only what changed, once every node can apply it (ADR 0062).
@@ -185,12 +183,16 @@ pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<
             Ok(version)
         }
         Err(err) => {
-            let state = cluster.state();
-            if !state.metadata.files.is_empty() {
-                restore(cluster, engine, node, &state);
-            }
+            put_back(cluster, engine, node, &cluster.state());
             Err(err)
         }
+    }
+}
+
+/// [`restore`], unless the cluster holds no metadata yet: the files here may then be those the node brought along.
+fn put_back(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterState) {
+    if !state.metadata.files.is_empty() {
+        restore(cluster, engine, node, state);
     }
 }
 

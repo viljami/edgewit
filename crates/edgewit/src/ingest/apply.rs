@@ -28,7 +28,7 @@ use crate::security::bodies;
 pub enum Prepared {
     /// Writes `source` to `index` as `id`, generated when `None`.
     Write(Ingested),
-    /// Writes each of the documents a pipeline split this one into, of which there is at least one (ADR 0172).
+    /// Writes each of the documents a pipeline split this one into, of which there is at least one (ADR 0184).
     Split(Vec<Ingested>),
     /// A pipeline dropped the document, or every part of it: nothing is written.
     Dropped { index: String, id: Option<String> },
