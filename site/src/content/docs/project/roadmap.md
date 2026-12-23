@@ -9,8 +9,11 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Custom analyzers.** Your own mix of tokenizer and filters. [34 of OpenSearch's 35 language analyzers](../../guides/mappings/#searching-in-your-language)
-   work today; `thai` needs the Java runtime's dictionary.
+1. **Synonyms and n-gram filters.** The filters that add words to a text, for the
+   [custom analyzers](../../guides/custom-analyzers/) of vNEXT. Normalizers for `keyword` fields follow.
+
+1. **Thai.** The last of OpenSearch's 35 [language analyzers](../../guides/mappings/#searching-in-your-language). It needs
+   the Java runtime's dictionary.
 
 ## Clustering
 

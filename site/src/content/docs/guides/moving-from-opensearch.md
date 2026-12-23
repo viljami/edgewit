@@ -44,9 +44,9 @@ set -eu
 # Reads lines of {"name": …, "body": …} and puts each body at $1/<name>.
 put() {
   while read -r item; do
-    name=$(echo "$item" | jq -r .name)
+    name=$(printf '%s' "$item" | jq -r .name)
     printf '%s/%s ' "$1" "$name"
-    echo "$item" | jq .body | curl -sS -X PUT "$NEW$1/$name" -H 'Content-Type: application/json' -d @-
+    printf '%s' "$item" | jq .body | curl -sS -X PUT "$NEW$1/$name" -H 'Content-Type: application/json' -d @-
     echo
   done
 }
@@ -57,7 +57,8 @@ curl -fsS "$OLD/_component_template" |
 curl -fsS "$OLD/_index_template" |
   jq -c '.index_templates[] | {name, body: .index_template}' | put /_index_template
 curl -fsS "$OLD/$1" | jq -c 'to_entries[] | {name: .key, body: (.value | {
-    aliases, mappings, settings: (.settings.index | {number_of_shards, number_of_replicas})})}' | put ''
+    aliases, mappings, settings: (.settings.index | with_entries(select(.key |
+      IN("number_of_shards", "number_of_replicas", "analysis", "max_ngram_diff"))))})}' | put ''
 ```
 
 ```sh

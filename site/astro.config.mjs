@@ -60,6 +60,7 @@ export default defineConfig({
 						{ label: 'Users and roles', slug: 'guides/users-and-roles' },
 						{ label: 'Audit logs', slug: 'guides/audit-logs' },
 						{ label: 'Mappings', slug: 'guides/mappings' },
+						{ label: 'Custom analyzers', slug: 'guides/custom-analyzers' },
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
 						{ label: 'Streaming data in', slug: 'guides/ingestion' },
 						{ label: 'Following an index', slug: 'guides/change-feed' },
