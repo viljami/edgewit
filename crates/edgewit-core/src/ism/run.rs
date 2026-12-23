@@ -1,6 +1,8 @@
 //! Steps each managed index through its policy (ADR 0016), one step per run as OpenSearch's ISM runner does:
 //! initialize the policy, run the state's next action, check the state's transitions, enter the next state.
 
+use std::collections::BTreeMap;
+
 use serde_json::{Map, Value, json};
 
 use super::{
@@ -10,7 +12,7 @@ use super::{
 };
 use crate::{
     catalog::IndexMeta,
-    engine::Engine,
+    engine::{Engine, peers},
     error::{ErrorKind, IndexError},
     rollover::{self, Request},
     sm::run::Snapshots,
@@ -27,31 +29,94 @@ enum Outcome {
 
 /// Steps every managed index once as of `now_ms`; snapshot actions use `snapshots`. Entries of deleted indices are
 /// dropped. Returns a line for each index whose step failed.
+///
+/// A repository may take minutes not to answer, so the snapshot actions run first, while others may change metadata:
+/// what they did to an index is kept if its entry is then still the same.
 pub fn run_all(engine: &Engine, now_ms: i64, snapshots: &dyn Snapshots) -> Vec<String> {
     if !engine.is_recovered() {
         return Vec::new();
     }
     let store = engine.ism();
+    let unread = || vec!["the ISM state cannot be read".to_owned()];
     let Ok(managed) = store.all_managed() else {
-        return vec!["the ISM state cannot be read".to_owned()];
+        return unread();
     };
-    let mut failures = Vec::new();
+    if managed.is_empty() {
+        return Vec::new();
+    }
+    let index_of = |name: &str, entry: &Managed| {
+        let meta = engine.catalog().get(name);
+        meta.filter(|meta| meta.uuid == entry.uuid)
+    };
+    let mut snapshotted = BTreeMap::new();
     for (name, entry) in managed {
-        let uuid = entry.uuid.clone();
-        let meta = engine.catalog().get(&name).filter(|meta| meta.uuid == uuid);
-        let result = match meta {
-            None => store.record(&name, &uuid, None),
-            Some(meta) => match step(engine, &meta, entry, now_ms, snapshots) {
+        if takes_snapshot(&entry)
+            && let Some(meta) = index_of(&name, &entry)
+        {
+            let next = step(engine, &meta, entry.clone(), now_ms, snapshots);
+            snapshotted.insert(name, (entry, next));
+        }
+    }
+    let mut failures = Vec::new();
+    let changed = peers::change(engine.peers().as_deref(), &mut || {
+        let Ok(managed) = store.all_managed() else {
+            failures = unread();
+            return Ok(());
+        };
+        for (name, entry) in managed {
+            let uuid = entry.uuid.clone();
+            let next = match index_of(&name, &entry) {
+                None => Ok(Outcome::Deleted),
+                Some(_) if takes_snapshot(&entry) => match snapshotted.remove(&name) {
+                    Some((before, next)) if before == entry => next,
+                    // Its next run takes the snapshot.
+                    _ => continue,
+                },
+                Some(meta) => step(engine, &meta, entry, now_ms, snapshots),
+            };
+            let result = match next {
                 Ok(Outcome::Keep(next)) => store.record(&name, &uuid, Some(*next)),
                 Ok(Outcome::Deleted) => store.record(&name, &uuid, None),
                 Err(err) => Err(err),
-            },
-        };
-        if let Err(err) = result {
-            failures.push(format!("index [{name}]: {}", err.reason));
+            };
+            if let Err(err) = result {
+                failures.push(format!("index [{name}]: {}", err.reason));
+            }
         }
+        Ok(())
+    });
+    if let Err(reason) = changed {
+        failures.push(format!("publishing what changed failed: {reason}"));
     }
     failures
+}
+
+/// Whether the next step of `managed` is one of a snapshot action.
+fn takes_snapshot(managed: &Managed) -> bool {
+    let Some(policy) = managed.policy.as_ref() else {
+        return false;
+    };
+    if managed.failed || managed.policy_completed {
+        return false;
+    }
+    let (state, action) = match (&managed.transition_to, &managed.state) {
+        (Some(next), _) => (next, 0),
+        (None, Some(state)) => (&state.name, next_action(managed)),
+        (None, None) => return false,
+    };
+    let action = policy
+        .state(state)
+        .and_then(|state| state.actions.get(action));
+    action.is_some_and(|action| matches!(action.kind, ActionKind::Snapshot(_)))
+}
+
+/// The place in its state's actions of the one `managed` runs next.
+fn next_action(managed: &Managed) -> usize {
+    match (&managed.action, &managed.step) {
+        (Some(action), Some(step)) if action_done(step) => action.index + 1,
+        (Some(action), _) => action.index,
+        (None, _) => 0,
+    }
 }
 
 pub(super) fn message(text: &str) -> Map<String, Value> {
@@ -105,11 +170,7 @@ fn step(
     let Some(state) = policy.state(&state_name) else {
         return Ok(Outcome::Keep(Box::new(managed)));
     };
-    let next_action = match (&managed.action, &managed.step) {
-        (Some(action), Some(step)) if action_done(step) => action.index + 1,
-        (Some(action), _) => action.index,
-        (None, _) => 0,
-    };
+    let next_action = next_action(&managed);
     if let Some(action) = state.actions.get(next_action) {
         if managed
             .action
@@ -374,3 +435,6 @@ fn conditions_info(
     }
     out
 }
+
+#[cfg(test)]
+mod tests;

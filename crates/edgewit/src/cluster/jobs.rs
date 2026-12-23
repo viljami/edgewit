@@ -272,7 +272,7 @@ pub async fn run(context: Arc<Context>, api: axum::Router, ism_every: Duration) 
             continue;
         }
         ism_due = Instant::now() + ism_every;
-        let _metadata = context.cluster.lock_metadata().await;
+        // It takes the metadata lock itself, once its snapshots are taken.
         let (engine, router) = (Arc::clone(&context.engine), api.clone());
         let failures = join(tokio::task::spawn_blocking(move || {
             crate::sm_jobs::ism_tick(&engine, &router, edgewit_core::search::now())
@@ -280,9 +280,6 @@ pub async fn run(context: Arc<Context>, api: axum::Router, ism_every: Duration) 
         .await;
         for failure in failures {
             tracing::warn!("ISM: {failure}");
-        }
-        if let Err(reason) = sync::publish(&context.cluster, &context.engine, &context.node).await {
-            tracing::warn!("publishing what ISM changed failed: {reason}");
         }
     }
 }
