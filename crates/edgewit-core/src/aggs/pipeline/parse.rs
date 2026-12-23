@@ -319,6 +319,10 @@ fn moving_avg(body: &Body<'_>) -> Result<Pipeline, IndexError> {
     let mut alpha = 0.3;
     for field in body.fields {
         match (field.name.as_str(), &field.value.kind) {
+            // OpenSearch refuses a text, which Grafana's data source sends.
+            ("window", Json::String(number)) if number.parse::<usize>().is_ok_and(|n| n > 0) => {
+                window = number.parse().unwrap_or(window);
+            }
             ("window", Json::Number(number)) => {
                 let read = number.as_u64().and_then(|n| usize::try_from(n).ok());
                 window = read.filter(|window| *window > 0).ok_or_else(|| {
