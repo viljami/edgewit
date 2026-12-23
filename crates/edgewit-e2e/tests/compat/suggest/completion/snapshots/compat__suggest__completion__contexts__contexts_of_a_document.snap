@@ -1,0 +1,126 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/contexts.rs
+expression: all
+---
+{
+  "a blank text": "ok",
+  "a category": "ok",
+  "a field without contexts": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "contexts field is not supported for field: [plain]"
+  ],
+  "a geohash": "ok",
+  "a list": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "contexts must be an object or an array , but was [START_ARRAY]"
+  ],
+  "a null category": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "contexts must be a string, number or boolean or a list of string, number or boolean, but was [VALUE_NULL]"
+  ],
+  "a number": [
+    400,
+    "illegal_argument_exception",
+    "Failed to parse context field [number], only keyword and text fields are accepted",
+    null
+  ],
+  "a number as a place": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "geo_point expected"
+  ],
+  "a pair": "ok",
+  "a pair of one": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "latitude must be a numeric value"
+  ],
+  "a pair of three": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "only two values [lon, lat] expected"
+  ],
+  "a place": "ok",
+  "a point": "ok",
+  "a reserved character": [
+    400,
+    "illegal_argument_exception",
+    "Illegal value [\u0000a\u001db] UTF-16 codepoint [0x1d] at position 2 is a reserved character",
+    null
+  ],
+  "a text": "ok",
+  "a word": "ok",
+  "a word that is too long": [
+    400,
+    "illegal_argument_exception",
+    "Contexts are mandatory in context enabled completion field [of_word]",
+    null
+  ],
+  "an empty list of one": [
+    400,
+    "illegal_argument_exception",
+    "Contexts are mandatory in context enabled completion field [s]",
+    null
+  ],
+  "an empty object": [
+    400,
+    "illegal_argument_exception",
+    "Contexts are mandatory in context enabled completion field [s]",
+    null
+  ],
+  "an object as a category": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "context array must have string, number or boolean values, but was [START_OBJECT]"
+  ],
+  "another name": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "Unknown context name [x], must be one of [c, g]"
+  ],
+  "categories": "ok",
+  "half a point": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "field [lon] missing"
+  ],
+  "letters that are no geohash": "ok",
+  "no place": [
+    400,
+    "illegal_argument_exception",
+    "Contexts are mandatory in context enabled completion field [of_place]",
+    null
+  ],
+  "no word": [
+    400,
+    "illegal_argument_exception",
+    "Contexts are mandatory in context enabled completion field [of_word]",
+    null
+  ],
+  "none": [
+    400,
+    "illegal_argument_exception",
+    "Contexts are mandatory in context enabled completion field [s]",
+    null
+  ],
+  "nothing to complete": "ok",
+  "null": [
+    400,
+    "mapper_parsing_exception",
+    "failed to parse",
+    "contexts must be an object or an array , but was [VALUE_NULL]"
+  ],
+  "pairs": "ok"
+}
