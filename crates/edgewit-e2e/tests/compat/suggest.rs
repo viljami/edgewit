@@ -1,6 +1,7 @@
 //! `suggest`: other spellings of the words of a text, from the words of an index.
 //! <https://docs.opensearch.org/3.10/search-plugins/searching-data/did-you-mean/>
 
+mod completion;
 mod part_of_a_search;
 mod phrase;
 mod phrase_options;

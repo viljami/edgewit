@@ -1,0 +1,320 @@
+{"suggest": {"x": {"prefix": "pric", "completion": {"field": "w", "size": 300}}}}
+["price: 49 10.0", "price: 17 8.0", "price straße the: 53 4.0", "prices: 31 2.0", "prices 𝒳y né: 41 2.0", "prices Naïve york: 0 1.0"]
+{"suggest": {"x": {"prefix": "p", "completion": {"field": "g", "size": 3, "fuzzy": {"prefix_length": 3, "min_length": 2, "transpositions": false}}}}}
+["price: 49 10.0", "price: 17 8.0", "prize ny: 6 7.0"]
+{"suggest": {"x": {"prefix": "of", "completion": {"field": "h", "size": 300, "fuzzy": {"fuzziness": 1, "transpositions": false}}}}}
+[]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "s", "size": 3}}}}
+["noble nebula straße: 59 10.0", "né: 39 10.0", "Naïve: 8 9.0"]
+{"suggest": {"x": {"prefix": " ob 𝒳y ", "completion": {"field": "j", "size": 3, "fuzzy": {"fuzziness": "AUTO", "prefix_length": 4, "unicode_aware": true}}}}}
+[]
+{"suggest": {"x": {"prefix": "str", "completion": {"field": "j", "size": 3, "skip_duplicates": true}}}}
+["straße: 29 10.0"]
+{"suggest": {"x": {"prefix": "", "completion": {"field": "s", "size": 3, "fuzzy": {}}}}}
+[]
+{"suggest": {"x": {"prefix": "aab", "completion": {"field": "j", "size": 300, "fuzzy": {"prefix_length": 3, "min_length": 0, "unicode_aware": true}}}}}
+["aab: 37 24.0", "aab york prices: 56 21.0", "aab: 25 18.0", "aab b: 24 15.0", "aab né nob: 13 12.0"]
+{"suggest": {"x": {"prefix": "theno", "completion": {"field": "k", "size": 3, "fuzzy": {}}}}}
+["the nob: 22 9.0"]
+{"suggest": {"x": {"prefix": "𝒳y", "completion": {"field": "h", "size": 3}}}}
+["𝒳y nebula york: 43 4.0", "the 𝒳y: 11 2.0", "the 𝒳y: 10 1.0"]
+{"suggest": {"x": {"prefix": "ab ny a", "completion": {"field": "k", "size": 300, "fuzzy": {}}}}}
+[]
+{"suggest": {"x": {"prefix": "noble of b", "completion": {"field": "h", "size": 3, "skip_duplicates": true, "fuzzy": {"fuzziness": 0, "transpositions": false}}}}}
+[]
+{"suggest": {"x": {"prefix": "noblee 4", "completion": {"field": "g", "size": 300, "fuzzy": {"min_length": 5}}}}}
+[]
+{"suggest": {"x": {"regex": "𝒳.?", "completion": {"field": "w", "size": 300}}}}
+[]
+{"suggest": {"x": {"prefix": "4", "completion": {"field": "w", "size": 300}}}}
+[]
+{"suggest": {"x": {"prefix": "bo𝒳y N", "completion": {"field": "j", "size": 3, "fuzzy": {}}}}}
+[]
+{"suggest": {"x": {"prefix": "priceo ", "completion": {"field": "s", "size": 3, "fuzzy": {"prefix_length": 2, "unicode_aware": true}}}}}
+["price: 49 50.0", "price: 17 40.0", "price straße the: 53 20.0"]
+{"suggest": {"x": {"prefix": "straße prize", "completion": {"field": "g", "size": 300, "fuzzy": {"prefix_length": 1}}}}}
+[]
+{"suggest": {"x": {"prefix": "42", "completion": {"field": "j", "size": 300, "fuzzy": {}}}}}
+[]
+{"suggest": {"x": {"prefix": "né a", "completion": {"field": "j", "size": 300, "skip_duplicates": true, "fuzzy": {"fuzziness": 2, "transpositions": false}}}}}
+["né: 39 20.0", "Naïve: 8 9.0", "Naïve abab ab: 1 2.0"]
+{"suggest": {"x": {"regex": "n.?ob the ", "completion": {"field": "s", "size": 300}}}}
+[]
+{"suggest": {"x": {"prefix": "th", "completion": {"field": "h", "size": 3, "fuzzy": {"transpositions": false}}}}}
+[]
+{"suggest": {"x": {"prefix": "en", "completion": {"field": "s", "size": 300, "skip_duplicates": true, "fuzzy": {"fuzziness": 1}}}}}
+[]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "s", "size": 3, "fuzzy": {"prefix_length": 1}}}}}
+["price: 49 20.0", "price: 17 16.0", "prize ny: 6 14.0"]
+{"suggest": {"x": {"prefix": "Naïve", "completion": {"field": "g", "size": 3, "fuzzy": {"fuzziness": "AUTO", "prefix_length": 4, "unicode_aware": true}}}}}
+["Naïve: 8 18.0", "Naïve: 32 6.0", "Naïve: 52 6.0"]
+{"suggest": {"x": {"prefix": "ri", "completion": {"field": "g", "size": 300, "fuzzy": {"prefix_length": 3, "unicode_aware": true}}}}}
+[]
+{"suggest": {"x": {"regex": "nebul", "completion": {"field": "w", "size": 300, "skip_duplicates": true}}}}
+["nebula é york: 34 5.0"]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "w", "size": 300, "skip_duplicates": true, "fuzzy": {"fuzziness": "AUTO", "min_length": 6}}}}}
+["price: 49 30.0", "prize ny: 6 21.0", "price straße the: 53 12.0", "prices: 31 6.0", "prices 𝒳y né: 41 6.0", "prices Naïve york: 0 3.0"]
+{"suggest": {"x": {"prefix": "nob", "completion": {"field": "s", "size": 300}}}}
+["noble nebula straße: 59 10.0", "noble: 58 9.0", "nob new: 47 8.0", "noble wi-fi: 36 7.0", "nobel: 14 5.0", "noble novel aab: 54 5.0", "noble é: 44 5.0", "nob: 12 3.0"]
+{"suggest": {"x": {"prefix": "no n", "completion": {"field": "g", "size": 3, "fuzzy": {"transpositions": false}}}}}
+["no b prize: 7 24.0", "nob new: 47 16.0", "ny noble prize: 55 6.0"]
+{"suggest": {"x": {"prefix": "nobe", "completion": {"field": "j", "size": 3}}}}
+["nobel: 14 5.0"]
+{"suggest": {"x": {"prefix": "Naïv", "completion": {"field": "h", "size": 300, "fuzzy": {}}}}}
+["Naïve: 8 36.0", "Naïve: 32 12.0", "Naïve: 52 12.0", "Naïve abab ab: 1 8.0"]
+{"suggest": {"x": {"prefix": " én", "completion": {"field": "w", "size": 300, "fuzzy": {"fuzziness": 1, "transpositions": false}}}}}
+["é: 9 20.0"]
+{"suggest": {"x": {"regex": "(noble |no)", "completion": {"field": "g", "size": 3}}}}
+["noble nebula straße: 59 10.0", "no: 38 9.0", "noble: 58 9.0"]
+{"suggest": {"x": {"prefix": "b", "completion": {"field": "k", "size": 300, "skip_duplicates": true, "fuzzy": {"prefix_length": 1}}}}}
+["b nobel: 35 6.0", "b: 42 3.0"]
+{"suggest": {"x": {"prefix": "s", "completion": {"field": "k", "size": 300, "fuzzy": {"fuzziness": 0, "prefix_length": 4}}}}}
+["straße: 29 10.0"]
+{"suggest": {"x": {"regex": "(ap|no)", "completion": {"field": "j", "size": 300}}}}
+["noble nebula straße: 59 10.0", "no: 38 9.0", "noble: 58 9.0", "no b prize: 7 8.0", "nob new: 47 8.0", "noble wi-fi: 36 7.0", "nobel: 14 5.0", "noble novel aab: 54 5.0", "noble é: 44 5.0", "novel new: 23 4.0", "nob: 12 3.0"]
+{"suggest": {"x": {"regex": "ab.*b", "completion": {"field": "g", "size": 3}}}}
+["abab of the: 19 10.0", "abab é: 57 8.0", "ab aab: 46 7.0"]
+{"suggest": {"x": {"prefix": "novel ", "completion": {"field": "k", "size": 300, "fuzzy": {"min_length": 4, "unicode_aware": true}}}}}
+["novel n: 23 20.0"]
+{"suggest": {"x": {"prefix": "abea", "completion": {"field": "w", "size": 300, "fuzzy": {"unicode_aware": true}}}}}
+["abab of the: 19 20.0", "abab é: 57 16.0", "ab aab: 46 14.0", "abab: 3 8.0", "abab: 51 4.0"]
+{"suggest": {"x": {"prefix": "straße", "completion": {"field": "y", "size": 300, "fuzzy": {"fuzziness": "AUTO"}}}}}
+["straße: 29 60.0"]
+{"suggest": {"x": {"prefix": "N", "completion": {"field": "j", "size": 3}}}}
+["noble nebula straße: 59 10.0", "né: 39 10.0", "Naïve: 8 9.0"]
+{"suggest": {"x": {"prefix": "aoab", "completion": {"field": "s", "size": 300, "fuzzy": {"fuzziness": "AUTO", "unicode_aware": true}}}}}
+["abab of the: 19 10.0", "aab: 37 8.0", "abab é: 57 8.0", "aab york prices: 56 7.0", "aab: 25 6.0", "aab b: 24 5.0", "aab né nob: 13 4.0", "abab: 3 4.0", "abab: 51 2.0"]
+{"suggest": {"x": {"prefix": "th", "completion": {"field": "k", "size": 3, "skip_duplicates": true, "fuzzy": {}}}}}
+["the: 16 14.0", "the nob: 22 6.0", "the 𝒳y: 11 4.0"]
+{"suggest": {"x": {"prefix": "novel", "completion": {"field": "y", "size": 300, "skip_duplicates": true}}}}
+["novel new: 23 4.0"]
+{"suggest": {"x": {"prefix": "né ", "completion": {"field": "j", "size": 300}}}}
+["né: 39 10.0", "né: 2 3.0"]
+{"suggest": {"x": {"prefix": "prices ", "completion": {"field": "s", "size": 300, "fuzzy": {"unicode_aware": true}}}}}
+["price: 49 50.0", "price: 17 40.0", "price straße the: 53 20.0", "prices: 31 10.0", "prices 𝒳y né: 41 10.0", "prices Naïve york: 0 5.0"]
+{"suggest": {"x": {"regex": "b.?", "completion": {"field": "k", "size": 300, "skip_duplicates": true}}}}
+["b nobel: 35 6.0", "b: 42 3.0"]
+{"suggest": {"x": {"prefix": "nobel a", "completion": {"field": "h", "size": 3}}}}
+["nobel: 14 5.0"]
+{"suggest": {"x": {"prefix": "é ", "completion": {"field": "y", "size": 300, "fuzzy": {"fuzziness": 1, "transpositions": false, "unicode_aware": true}}}}}
+["é: 9 10.0"]
+{"suggest": {"x": {"prefix": "prices ", "completion": {"field": "y", "size": 300, "fuzzy": {"prefix_length": 4, "min_length": 2, "unicode_aware": true}}}}}
+["price: 49 50.0", "price: 17 40.0", "prize ny: 6 35.0", "price straße the: 53 20.0", "prices: 31 10.0", "prices 𝒳y né: 41 10.0", "prices Naïve york: 0 5.0"]
+{"suggest": {"x": {"regex": "(be|no)", "completion": {"field": "y", "size": 300}}}}
+["noble nebula straße: 59 10.0", "no: 38 9.0", "noble: 58 9.0", "no b prize: 7 8.0", "nob new: 47 8.0", "noble wi-fi: 36 7.0", "nobel: 14 5.0", "noble novel aab: 54 5.0", "noble é: 44 5.0", "novel new: 23 4.0", "nob: 12 3.0"]
+{"suggest": {"x": {"prefix": "b", "completion": {"field": "w", "size": 300}}}}
+["b nobel: 35 6.0", "b: 42 3.0"]
+{"suggest": {"x": {"prefix": "ny", "completion": {"field": "w", "size": 300, "fuzzy": {"fuzziness": 0, "prefix_length": 1, "min_length": 1}}}}}
+["ny noble prize: 55 12.0", "ny nobel: 33 8.0"]
+{"suggest": {"x": {"regex": "nob.*b", "completion": {"field": "g", "size": 3, "skip_duplicates": true}}}}
+["noble nebula straße: 59 10.0", "noble novel aab: 54 5.0"]
+{"suggest": {"x": {"prefix": "ab", "completion": {"field": "j", "size": 300, "fuzzy": {"fuzziness": 2, "prefix_length": 1, "transpositions": false}}}}}
+["abab of the: 19 20.0", "abab é: 57 16.0", "ab aab: 46 14.0", "abab: 3 8.0", "abab: 51 4.0", "ab york: 40 2.0"]
+{"suggest": {"x": {"prefix": "nyb no", "completion": {"field": "y", "size": 300, "fuzzy": {"min_length": 0}}}}}
+["ny noble prize: 55 12.0", "ny nobel: 33 8.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "y", "size": 300, "fuzzy": {"prefix_length": 3, "unicode_aware": true}}}}}
+["abab of the: 19 10.0", "aab: 37 8.0", "abab é: 57 8.0", "aab york prices: 56 7.0", "ab aab: 46 7.0", "prize ny: 6 7.0", "aab: 25 6.0", "aab b: 24 5.0", "aab né nob: 13 4.0", "abab: 3 4.0", "abab: 51 2.0", "ab york: 40 1.0"]
+{"suggest": {"x": {"prefix": "prize n", "completion": {"field": "g", "size": 300, "skip_duplicates": true}}}}
+["prize ny: 6 7.0"]
+{"suggest": {"x": {"prefix": "yor", "completion": {"field": "h", "size": 3, "fuzzy": {}}}}}
+["york price: 27 16.0", "york: 5 12.0", "york: 21 4.0"]
+{"suggest": {"x": {"prefix": "abb", "completion": {"field": "g", "size": 3, "fuzzy": {"transpositions": false, "unicode_aware": true}}}}}
+["abab of the: 19 20.0", "abab é: 57 16.0", "ab aab: 46 14.0"]
+{"suggest": {"x": {"prefix": "prices", "completion": {"field": "y", "size": 300}}}}
+["prices: 31 2.0", "prices 𝒳y né: 41 2.0", "prices Naïve york: 0 1.0"]
+{"suggest": {"x": {"prefix": "é ", "completion": {"field": "y", "size": 300, "fuzzy": {"fuzziness": 2, "transpositions": false, "unicode_aware": true}}}}}
+["é: 9 10.0"]
+{"suggest": {"x": {"prefix": "wif-i", "completion": {"field": "j", "size": 300, "fuzzy": {"fuzziness": 2, "unicode_aware": true}}}}}
+["wi-fi a: 48 18.0", "wi-fi new: 28 18.0", "wi-fi new novel: 26 14.0", "wi-fi the: 30 2.0"]
+{"suggest": {"x": {"prefix": "noble neb", "completion": {"field": "w", "size": 300, "fuzzy": {}}}}}
+["noble nebula straße: 59 80.0"]
+{"suggest": {"x": {"prefix": "of", "completion": {"field": "k", "size": 300, "fuzzy": {"prefix_length": 0}}}}}
+["of a: 18 18.0", "of: 15 12.0", "of: 45 12.0", "of ny p: 20 2.0"]
+{"suggest": {"x": {"prefix": "pice", "completion": {"field": "w", "size": 300, "fuzzy": {"fuzziness": 2}}}}}
+["price: 49 10.0", "price: 17 8.0", "prize ny: 6 7.0", "price straße the: 53 4.0", "prices: 31 2.0", "prices 𝒳y né: 41 2.0", "prices Naïve york: 0 1.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "j", "size": 300, "fuzzy": {"min_length": 5, "unicode_aware": true}}}}}
+["noble nebula straße: 59 20.0", "no: 38 18.0", "noble: 58 18.0", "no b prize: 7 16.0", "nob new: 47 16.0", "noble wi-fi: 36 14.0", "nobel: 14 10.0", "noble novel aab: 54 10.0", "noble é: 44 10.0", "novel new: 23 8.0", "nob: 12 6.0"]
+{"suggest": {"x": {"prefix": "n", "completion": {"field": "h", "size": 3, "fuzzy": {"fuzziness": 1, "unicode_aware": true}}}}}
+["noble nebula straße: 59 10.0", "né: 39 10.0", "Naïve: 8 9.0"]
+{"suggest": {"x": {"prefix": "wi-fi no ", "completion": {"field": "s", "size": 300, "skip_duplicates": true, "fuzzy": {"fuzziness": 2, "transpositions": false}}}}}
+["wi-fi a: 48 54.0", "wi-fi new: 28 54.0", "wi-fi new novel: 26 42.0", "wi-fi the: 30 6.0"]
+{"suggest": {"x": {"regex": "nebul", "completion": {"field": "s", "size": 300}}}}
+["nebula é york: 34 5.0"]
+{"suggest": {"x": {"prefix": "é", "completion": {"field": "k", "size": 3, "fuzzy": {"fuzziness": 0}}}}}
+["é: 9 20.0"]
+{"suggest": {"x": {"prefix": "é", "completion": {"field": "y", "size": 300}}}}
+["é: 9 10.0"]
+{"suggest": {"x": {"prefix": "ne", "completion": {"field": "y", "size": 300, "fuzzy": {}}}}}
+["ny noble prize: 55 12.0", "nebula é york: 34 10.0", "ny nobel: 33 8.0", "new price the: 50 2.0"]
+{"suggest": {"x": {"prefix": "aab", "completion": {"field": "w", "size": 300, "skip_duplicates": true}}}}
+["aab: 37 8.0", "aab york prices: 56 7.0", "aab b: 24 5.0", "aab né nob: 13 4.0"]
+{"suggest": {"x": {"prefix": "aa", "completion": {"field": "j", "size": 3, "fuzzy": {"fuzziness": 2}}}}}
+["aab: 37 16.0", "aab york prices: 56 14.0", "aab: 25 12.0"]
+{"suggest": {"x": {"prefix": "𝒳", "completion": {"field": "y", "size": 300, "fuzzy": {"fuzziness": 2, "min_length": 0, "transpositions": false}}}}}
+["𝒳y nebula york: 43 8.0"]
+{"suggest": {"x": {"regex": "(4n |no)", "completion": {"field": "k", "size": 3, "skip_duplicates": true}}}}
+["noble n: 59 10.0", "no: 38 9.0", "noble: 58 9.0"]
+{"suggest": {"x": {"prefix": "no b ", "completion": {"field": "j", "size": 300}}}}
+["noble nebula straße: 59 10.0", "noble: 58 9.0", "no b prize: 7 8.0", "nob new: 47 8.0", "noble wi-fi: 36 7.0", "nobel: 14 5.0", "noble novel aab: 54 5.0", "noble é: 44 5.0", "nob: 12 3.0"]
+{"suggest": {"x": {"regex": "(né traß|no)", "completion": {"field": "s", "size": 300}}}}
+["noble nebula straße: 59 10.0", "no: 38 9.0", "noble: 58 9.0", "no b prize: 7 8.0", "nob new: 47 8.0", "noble wi-fi: 36 7.0", "nobel: 14 5.0", "noble novel aab: 54 5.0", "noble é: 44 5.0", "novel new: 23 4.0", "nob: 12 3.0"]
+{"suggest": {"x": {"prefix": "s", "completion": {"field": "w", "size": 300, "fuzzy": {"fuzziness": 0, "unicode_aware": true}}}}}
+["straße: 29 10.0"]
+{"suggest": {"x": {"prefix": "th", "completion": {"field": "j", "size": 3, "fuzzy": {"min_length": 2}}}}}
+["the: 16 7.0", "the: 4 5.0", "the nob: 22 3.0"]
+{"suggest": {"x": {"prefix": "ny a", "completion": {"field": "k", "size": 3, "fuzzy": {"min_length": 2}}}}}
+["ny nobl: 55 18.0", "ny nobe: 33 12.0"]
+{"suggest": {"x": {"prefix": "nob", "completion": {"field": "g", "size": 3, "fuzzy": {"fuzziness": 1, "unicode_aware": true}}}}}
+["noble nebula straße: 59 20.0", "no: 38 18.0", "noble: 58 18.0"]
+{"suggest": {"x": {"regex": "(priae|no)", "completion": {"field": "h", "size": 3}}}}
+["noble nebula straße: 59 10.0", "no: 38 9.0", "noble: 58 9.0"]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "k", "size": 3}}}}
+["price: 49 10.0", "price: 17 8.0", "prize n: 6 7.0"]
+{"suggest": {"x": {"prefix": "of the w", "completion": {"field": "h", "size": 3, "fuzzy": {"min_length": 2}}}}}
+["wi-fi a: 48 9.0", "wi-fi new: 28 9.0", "wi-fi new novel: 26 7.0"]
+{"suggest": {"x": {"prefix": "straße the", "completion": {"field": "h", "size": 3, "skip_duplicates": true, "fuzzy": {"min_length": 5, "unicode_aware": true}}}}}
+["straße: 29 40.0"]
+{"suggest": {"x": {"prefix": "pric", "completion": {"field": "j", "size": 300, "fuzzy": {"fuzziness": "AUTO"}}}}}
+["price: 49 30.0", "price: 17 24.0", "prize ny: 6 21.0", "price straße the: 53 12.0", "prices: 31 6.0", "prices 𝒳y né: 41 6.0", "prices Naïve york: 0 3.0"]
+{"suggest": {"x": {"prefix": "nnve", "completion": {"field": "s", "size": 3, "fuzzy": {"unicode_aware": true}}}}}
+["novel new: 23 4.0"]
+{"suggest": {"x": {"prefix": "né", "completion": {"field": "s", "size": 300, "fuzzy": {"fuzziness": 0, "prefix_length": 4, "unicode_aware": true}}}}}
+["né: 39 10.0", "né: 2 3.0"]
+{"suggest": {"x": {"prefix": "wi-f", "completion": {"field": "y", "size": 300}}}}
+["wi-fi a: 48 9.0", "wi-fi new: 28 9.0", "wi-fi new novel: 26 7.0", "wi-fi the: 30 1.0"]
+{"suggest": {"x": {"prefix": "wi-", "completion": {"field": "s", "size": 3, "fuzzy": {"fuzziness": "AUTO", "min_length": 3, "unicode_aware": true}}}}}
+["wi-fi a: 48 18.0", "wi-fi new: 28 18.0", "wi-fi new novel: 26 14.0"]
+{"suggest": {"x": {"prefix": "wi-f", "completion": {"field": "s", "size": 3}}}}
+["wi-fi a: 48 9.0", "wi-fi new: 28 9.0", "wi-fi new novel: 26 7.0"]
+{"suggest": {"x": {"prefix": "no ", "completion": {"field": "k", "size": 3}}}}
+["no b pr: 7 8.0"]
+{"suggest": {"x": {"prefix": "new ", "completion": {"field": "h", "size": 300}}}}
+["new price the: 50 1.0"]
+{"suggest": {"x": {"prefix": "b", "completion": {"field": "s", "size": 3, "fuzzy": {"fuzziness": 1}}}}}
+["b nobel: 35 6.0", "b: 42 3.0"]
+{"suggest": {"x": {"prefix": "aab ", "completion": {"field": "g", "size": 300, "fuzzy": {}}}}}
+["aab: 37 16.0", "aab york prices: 56 14.0", "aab: 25 12.0", "aab b: 24 10.0", "abab of the: 19 10.0", "aab né nob: 13 8.0", "abab é: 57 8.0", "ab aab: 46 7.0", "abab: 3 4.0", "abab: 51 2.0", "ab york: 40 1.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "w", "size": 300}}}}
+["abab of the: 19 10.0", "aab: 37 8.0", "abab é: 57 8.0", "aab york prices: 56 7.0", "ab aab: 46 7.0", "aab: 25 6.0", "aab b: 24 5.0", "aab né nob: 13 4.0", "abab: 3 4.0", "abab: 51 2.0", "ab york: 40 1.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "y", "size": 300, "fuzzy": {}}}}}
+["noble nebula straße: 59 20.0", "no: 38 18.0", "noble: 58 18.0", "no b prize: 7 16.0", "nob new: 47 16.0", "noble wi-fi: 36 14.0", "nobel: 14 10.0", "noble novel aab: 54 10.0", "noble é: 44 10.0", "novel new: 23 8.0", "nob: 12 6.0"]
+{"suggest": {"x": {"prefix": "Na", "completion": {"field": "k", "size": 3}}}}
+["Naïve: 8 9.0", "Naïve: 32 3.0", "Naïve: 52 3.0"]
+{"suggest": {"x": {"regex": "aab", "completion": {"field": "h", "size": 300}}}}
+["aab: 37 8.0", "aab york prices: 56 7.0", "aab: 25 6.0", "aab b: 24 5.0", "aab né nob: 13 4.0"]
+{"suggest": {"x": {"prefix": "noevel ny", "completion": {"field": "y", "size": 300, "fuzzy": {"fuzziness": 2}}}}}
+["novel new: 23 8.0"]
+{"suggest": {"x": {"prefix": "o f", "completion": {"field": "y", "size": 300, "fuzzy": {"min_length": 2, "transpositions": false}}}}}
+["of a: 18 9.0", "of: 15 6.0", "of: 45 6.0", "of ny price: 20 1.0"]
+{"suggest": {"x": {"prefix": "price", "completion": {"field": "y", "size": 300, "fuzzy": {"fuzziness": 2, "min_length": 0, "unicode_aware": true}}}}}
+["price: 49 30.0", "price: 17 24.0", "prize ny: 6 21.0", "price straße the: 53 12.0", "prices: 31 6.0", "prices 𝒳y né: 41 6.0", "prices Naïve york: 0 3.0"]
+{"suggest": {"x": {"prefix": "york pri", "completion": {"field": "h", "size": 300, "fuzzy": {}}}}}
+["york price: 27 56.0"]
+{"suggest": {"x": {"prefix": "pric", "completion": {"field": "s", "size": 3}}}}
+["price: 49 10.0", "price: 17 8.0", "price straße the: 53 4.0"]
+{"suggest": {"x": {"regex": "n.?obe", "completion": {"field": "j", "size": 3}}}}
+["nobel: 14 5.0"]
+{"suggest": {"x": {"prefix": "𝒳", "completion": {"field": "h", "size": 3, "skip_duplicates": true, "fuzzy": {"prefix_length": 4, "unicode_aware": true}}}}}
+["𝒳y nebula york: 43 4.0", "the 𝒳y: 11 2.0"]
+{"suggest": {"x": {"prefix": "é", "completion": {"field": "y", "size": 300, "fuzzy": {"fuzziness": 2, "prefix_length": 4}}}}}
+["é: 9 20.0"]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "k", "size": 300}}}}
+["price: 49 10.0", "price: 17 8.0", "prize n: 6 7.0", "price s: 53 4.0", "prices: 31 2.0", "prices : 41 2.0", "prices : 0 1.0"]
+{"suggest": {"x": {"prefix": " prize", "completion": {"field": "h", "size": 3}}}}
+["prize ny: 6 7.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "h", "size": 300, "skip_duplicates": true, "fuzzy": {"prefix_length": 3, "unicode_aware": true}}}}}
+["noble nebula straße: 59 20.0", "no: 38 18.0", "noble: 58 18.0", "no b prize: 7 16.0", "nob new: 47 16.0", "noble wi-fi: 36 14.0", "nobel: 14 10.0", "noble novel aab: 54 10.0", "noble é: 44 10.0", "novel new: 23 8.0", "nob: 12 6.0", "the nob: 22 6.0"]
+{"suggest": {"x": {"prefix": "ab ", "completion": {"field": "j", "size": 3, "fuzzy": {"min_length": 3, "transpositions": false, "unicode_aware": true}}}}}
+["abab of the: 19 20.0", "abab é: 57 16.0", "ab aab: 46 14.0"]
+{"suggest": {"x": {"prefix": "né", "completion": {"field": "y", "size": 300, "fuzzy": {"prefix_length": 0, "unicode_aware": true}}}}}
+["né: 39 10.0", "né: 2 3.0"]
+{"suggest": {"x": {"prefix": "pri", "completion": {"field": "w", "size": 300, "skip_duplicates": true, "fuzzy": {"transpositions": false, "unicode_aware": true}}}}}
+["price: 49 20.0", "prize ny: 6 14.0", "price straße the: 53 8.0", "prices: 31 4.0", "prices 𝒳y né: 41 4.0", "prices Naïve york: 0 2.0"]
+{"suggest": {"x": {"prefix": "york", "completion": {"field": "j", "size": 300, "fuzzy": {"min_length": 6, "unicode_aware": true}}}}}
+["york price: 27 32.0", "york: 5 24.0", "york: 21 8.0"]
+{"suggest": {"x": {"prefix": "nby", "completion": {"field": "y", "size": 300, "fuzzy": {"min_length": 0, "unicode_aware": true}}}}}
+["ny noble prize: 55 6.0", "ny nobel: 33 4.0"]
+{"suggest": {"x": {"prefix": "nbu", "completion": {"field": "h", "size": 3, "fuzzy": {"fuzziness": 1, "transpositions": false, "unicode_aware": true}}}}}
+["nebula é york: 34 5.0"]
+{"suggest": {"x": {"prefix": "abab", "completion": {"field": "w", "size": 300, "fuzzy": {"prefix_length": 2, "min_length": 1, "transpositions": false}}}}}
+["abab of the: 19 30.0", "abab é: 57 24.0", "abab: 3 12.0", "abab: 51 6.0"]
+{"suggest": {"x": {"prefix": "p", "completion": {"field": "w", "size": 300, "fuzzy": {"min_length": 5}}}}}
+["price: 49 10.0", "price: 17 8.0", "prize ny: 6 7.0", "price straße the: 53 4.0", "prices: 31 2.0", "prices 𝒳y né: 41 2.0", "prices Naïve york: 0 1.0"]
+{"suggest": {"x": {"prefix": "ny ", "completion": {"field": "y", "size": 300, "fuzzy": {"min_length": 4, "unicode_aware": true}}}}}
+["ny noble prize: 55 42.0", "ny nobel: 33 28.0"]
+{"suggest": {"x": {"prefix": "é ", "completion": {"field": "j", "size": 3, "fuzzy": {"prefix_length": 3}}}}}
+["é: 9 20.0"]
+{"suggest": {"x": {"regex": "wi", "completion": {"field": "y", "size": 300, "skip_duplicates": true}}}}
+["wi-fi a: 48 9.0", "wi-fi new: 28 9.0", "wi-fi new novel: 26 7.0", "wi-fi the: 30 1.0"]
+{"suggest": {"x": {"prefix": "b n", "completion": {"field": "j", "size": 3, "fuzzy": {"prefix_length": 1, "transpositions": false}}}}}
+["b nobel: 35 12.0"]
+{"suggest": {"x": {"prefix": "aa", "completion": {"field": "g", "size": 3, "skip_duplicates": true}}}}
+["aab: 37 8.0", "aab york prices: 56 7.0", "aab b: 24 5.0"]
+{"suggest": {"x": {"prefix": "é", "completion": {"field": "h", "size": 300, "fuzzy": {"transpositions": false}}}}}
+["é: 9 20.0"]
+{"suggest": {"x": {"prefix": "of a", "completion": {"field": "k", "size": 3, "skip_duplicates": true, "fuzzy": {"unicode_aware": true}}}}}
+["of a: 18 27.0", "of ny p: 20 3.0"]
+{"suggest": {"x": {"prefix": "Naïv", "completion": {"field": "g", "size": 3}}}}
+["Naïve: 8 9.0", "Naïve: 32 3.0", "Naïve: 52 3.0"]
+{"suggest": {"x": {"prefix": "prices", "completion": {"field": "k", "size": 300, "skip_duplicates": true}}}}
+["prices: 31 2.0", "prices : 41 2.0"]
+{"suggest": {"x": {"prefix": "nov", "completion": {"field": "k", "size": 300, "fuzzy": {}}}}}
+["noble n: 59 20.0", "no: 38 18.0", "noble: 58 18.0", "no b pr: 7 16.0", "nob new: 47 16.0", "noble w: 36 14.0", "nobel: 14 10.0", "noble n: 54 10.0", "noble é: 44 10.0", "novel n: 23 8.0", "nob: 12 6.0"]
+{"suggest": {"x": {"regex": "(a aab|no)", "completion": {"field": "w", "size": 300}}}}
+["noble nebula straße: 59 10.0", "no: 38 9.0", "noble: 58 9.0", "no b prize: 7 8.0", "nob new: 47 8.0", "noble wi-fi: 36 7.0", "nobel: 14 5.0", "noble novel aab: 54 5.0", "noble é: 44 5.0", "novel new: 23 4.0", "nob: 12 3.0"]
+{"suggest": {"x": {"prefix": "yo", "completion": {"field": "j", "size": 300}}}}
+["york price: 27 8.0", "york: 5 6.0", "york: 21 2.0"]
+{"suggest": {"x": {"prefix": "nbole", "completion": {"field": "s", "size": 3, "fuzzy": {}}}}}
+["noble nebula straße: 59 10.0", "noble: 58 9.0", "noble wi-fi: 36 7.0"]
+{"suggest": {"x": {"prefix": "ob", "completion": {"field": "y", "size": 300, "fuzzy": {"fuzziness": "AUTO", "min_length": 1, "unicode_aware": true}}}}}
+["of a: 18 9.0", "of: 15 6.0", "of: 45 6.0", "of ny price: 20 1.0"]
+{"suggest": {"x": {"prefix": "novel ", "completion": {"field": "g", "size": 3, "fuzzy": {"fuzziness": 2, "min_length": 4, "transpositions": false}}}}}
+["noble nebula straße: 59 20.0", "noble: 58 18.0", "noble wi-fi: 36 14.0"]
+{"suggest": {"x": {"prefix": " pr", "completion": {"field": "s", "size": 300, "fuzzy": {"min_length": 1, "unicode_aware": true}}}}}
+["price: 49 10.0", "price: 17 8.0", "prize ny: 6 7.0", "price straße the: 53 4.0", "prices: 31 2.0", "prices 𝒳y né: 41 2.0", "prices Naïve york: 0 1.0"]
+{"suggest": {"x": {"prefix": "straßb", "completion": {"field": "j", "size": 3, "fuzzy": {"prefix_length": 1, "min_length": 2, "transpositions": false, "unicode_aware": true}}}}}
+["straße: 29 40.0"]
+{"suggest": {"x": {"prefix": "noel pri", "completion": {"field": "y", "size": 300, "fuzzy": {"fuzziness": 2}}}}}
+["no b prize: 7 16.0", "new price the: 50 1.0"]
+{"suggest": {"x": {"prefix": "novel", "completion": {"field": "k", "size": 3, "fuzzy": {"fuzziness": 1, "min_length": 1}}}}}
+["novel n: 23 16.0", "nobel: 14 10.0"]
+{"suggest": {"x": {"prefix": "o", "completion": {"field": "k", "size": 300}}}}
+["of a: 18 9.0", "of: 15 6.0", "of: 45 6.0", "of ny p: 20 1.0"]
+{"suggest": {"x": {"prefix": "b", "completion": {"field": "s", "size": 300, "fuzzy": {"fuzziness": "AUTO", "prefix_length": 1}}}}}
+["b nobel: 35 6.0", "b: 42 3.0"]
+{"suggest": {"x": {"prefix": "yoork", "completion": {"field": "y", "size": 300, "fuzzy": {"fuzziness": 1, "transpositions": false}}}}}
+["york price: 27 16.0", "york: 5 12.0", "york: 21 4.0"]
+{"suggest": {"x": {"prefix": "nebola p", "completion": {"field": "w", "size": 300, "fuzzy": {"fuzziness": 2}}}}}
+["nebula é york: 34 15.0"]
+{"suggest": {"x": {"regex": "no.*b", "completion": {"field": "h", "size": 300}}}}
+["noble nebula straße: 59 10.0", "noble: 58 9.0", "no b prize: 7 8.0", "nob new: 47 8.0", "noble wi-fi: 36 7.0", "nobel: 14 5.0", "noble novel aab: 54 5.0", "noble é: 44 5.0", "nob: 12 3.0", "the nob: 22 3.0"]
+{"suggest": {"x": {"prefix": "price str", "completion": {"field": "h", "size": 300, "fuzzy": {"fuzziness": "AUTO"}}}}}
+["price straße the: 53 32.0"]
+{"suggest": {"x": {"regex": "(oric|no)", "completion": {"field": "j", "size": 300}}}}
+["noble nebula straße: 59 10.0", "no: 38 9.0", "noble: 58 9.0", "no b prize: 7 8.0", "nob new: 47 8.0", "noble wi-fi: 36 7.0", "nobel: 14 5.0", "noble novel aab: 54 5.0", "noble é: 44 5.0", "novel new: 23 4.0", "nob: 12 3.0"]
+{"suggest": {"x": {"prefix": "byor", "completion": {"field": "j", "size": 300, "fuzzy": {"prefix_length": 0, "unicode_aware": true}}}}}
+["york price: 27 8.0", "york: 5 6.0", "york: 21 2.0", "ab york: 40 1.0"]
+{"suggest": {"x": {"prefix": "nebu", "completion": {"field": "w", "size": 300, "fuzzy": {"unicode_aware": true}}}}}
+["nebula é york: 34 15.0"]
+{"suggest": {"x": {"prefix": "w", "completion": {"field": "h", "size": 3, "fuzzy": {"prefix_length": 0, "unicode_aware": true}}}}}
+["wi-fi a: 48 9.0", "wi-fi new: 28 9.0", "wi-fi new novel: 26 7.0"]
+{"suggest": {"x": {"prefix": "nob", "completion": {"field": "y", "size": 300, "fuzzy": {"transpositions": false}}}}}
+["noble nebula straße: 59 20.0", "no: 38 18.0", "noble: 58 18.0", "no b prize: 7 16.0", "nob new: 47 16.0", "noble wi-fi: 36 14.0", "nobel: 14 10.0", "noble novel aab: 54 10.0", "noble é: 44 10.0", "novel new: 23 8.0", "nob: 12 6.0", "nebula é york: 34 5.0"]
+{"suggest": {"x": {"prefix": "noevl", "completion": {"field": "y", "size": 300, "fuzzy": {"fuzziness": "AUTO"}}}}}
+["novel new: 23 8.0"]
+{"suggest": {"x": {"prefix": "nob ", "completion": {"field": "j", "size": 3, "skip_duplicates": true}}}}
+["noble nebula straße: 59 10.0", "noble: 58 9.0", "no b prize: 7 8.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "y", "size": 300, "fuzzy": {"prefix_length": 4, "min_length": 5, "transpositions": false}}}}}
+["noble nebula straße: 59 20.0", "no: 38 18.0", "noble: 58 18.0", "no b prize: 7 16.0", "nob new: 47 16.0", "noble wi-fi: 36 14.0", "nobel: 14 10.0", "noble novel aab: 54 10.0", "noble é: 44 10.0", "novel new: 23 8.0", "nob: 12 6.0"]
+{"suggest": {"x": {"prefix": "noble", "completion": {"field": "k", "size": 3}}}}
+["noble n: 59 10.0", "noble: 58 9.0", "noble w: 36 7.0"]
+{"suggest": {"x": {"prefix": "no", "completion": {"field": "j", "size": 300, "fuzzy": {"unicode_aware": true}}}}}
+["noble nebula straße: 59 20.0", "no: 38 18.0", "noble: 58 18.0", "no b prize: 7 16.0", "nob new: 47 16.0", "noble wi-fi: 36 14.0", "nobel: 14 10.0", "noble novel aab: 54 10.0", "noble é: 44 10.0", "novel new: 23 8.0", "nob: 12 6.0"]
+{"suggest": {"x": {"prefix": "a", "completion": {"field": "s", "size": 3, "fuzzy": {"prefix_length": 1, "min_length": 1}}}}}
+["abab of the: 19 10.0", "aab: 37 8.0", "abab é: 57 8.0"]
+{"suggest": {"x": {"prefix": "str", "completion": {"field": "w", "size": 300, "fuzzy": {"unicode_aware": true}}}}}
+["straße: 29 20.0"]
+{"suggest": {"x": {"prefix": "no ", "completion": {"field": "s", "size": 3, "fuzzy": {"prefix_length": 3, "transpositions": false}}}}}
+["noble nebula straße: 59 20.0", "no: 38 18.0", "noble: 58 18.0"]
+{"suggest": {"x": {"prefix": "noble ", "completion": {"field": "h", "size": 300, "fuzzy": {"min_length": 5, "unicode_aware": true}}}}}
+["noble nebula straße: 59 40.0", "noble: 58 36.0", "noble wi-fi: 36 28.0", "noble novel aab: 54 20.0", "noble é: 44 20.0", "nobel: 14 15.0"]

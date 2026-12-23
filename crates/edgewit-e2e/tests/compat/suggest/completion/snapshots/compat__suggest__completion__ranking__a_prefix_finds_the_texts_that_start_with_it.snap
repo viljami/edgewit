@@ -1,0 +1,100 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/ranking.rs
+expression: shown
+---
+{
+  "a space": [
+    "0+1 \" \"",
+    []
+  ],
+  "a text": [
+    "0+3 \"nov\"",
+    [
+      "Novel: 5 0.0"
+    ]
+  ],
+  "a text and a prefix": [
+    "0+1 \"x\"",
+    [
+      "Novel: 5 0.0"
+    ]
+  ],
+  "a word": [
+    "0+5 \"nobel\"",
+    [
+      "Nobel Peace: 1 10.0",
+      "nobel prize: 6 7.0",
+      "Nobel Prize: 0 1.0"
+    ]
+  ],
+  "a word and a space": [
+    "0+6 \"nobel \"",
+    [
+      "Nobel Peace: 1 10.0",
+      "nobel prize: 6 7.0",
+      "Nobel Prize: 0 1.0"
+    ]
+  ],
+  "a word that is not first": [
+    "0+5 \"prize\"",
+    []
+  ],
+  "all of it": [
+    "0+11 \"nobel prize\"",
+    [
+      "nobel prize: 6 7.0",
+      "Nobel Prize: 0 1.0"
+    ]
+  ],
+  "in capitals": [
+    "0+5 \"NOBEL\"",
+    [
+      "Nobel Peace: 1 10.0",
+      "nobel prize: 6 7.0",
+      "Nobel Prize: 0 1.0"
+    ]
+  ],
+  "more than all of it": [
+    "0+12 \"nobel prizes\"",
+    []
+  ],
+  "nothing": [
+    "0+0 \"\"",
+    []
+  ],
+  "numbers are no letters": [
+    "0+9 \"the 42 no\"",
+    [
+      "The 42 nobels: 4 1.0"
+    ]
+  ],
+  "other marks between": [
+    "0+10 \"nobel - pe\"",
+    [
+      "Nobel Peace: 1 10.0"
+    ]
+  ],
+  "the first letters": [
+    "0+2 \"no\"",
+    [
+      "Nobel Peace: 1 10.0",
+      "nobel prize: 6 7.0",
+      "Nob hill: 2 3.0",
+      "Nobel Prize: 0 1.0",
+      "noble-cause: 3 1.0",
+      "Novel: 5 0.0"
+    ]
+  ],
+  "two words": [
+    "0+7 \"nobel p\"",
+    [
+      "Nobel Peace: 1 10.0",
+      "nobel prize: 6 7.0",
+      "Nobel Prize: 0 1.0"
+    ]
+  ],
+  "two words in one": [
+    "0+6 \"nobelp\"",
+    []
+  ]
+}

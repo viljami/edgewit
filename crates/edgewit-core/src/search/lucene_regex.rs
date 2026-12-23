@@ -121,6 +121,14 @@ impl Regex {
         self.ends(&self.exp, &chars, &from)[chars.len()]
     }
 
+    /// Whether `text` starts with a match, read as Lucene's `RegexCompletionQuery` does: each byte is a character.
+    #[must_use]
+    pub fn is_start(&self, text: &str) -> bool {
+        let chars: Vec<char> = text.bytes().map(char::from).collect();
+        self.ends(&self.exp, &chars, &single(chars.len() + 1, 0))
+            .contains(&true)
+    }
+
     /// Where a match of `exp` that starts at any of the positions in `from` can end.
     fn ends(&self, exp: &Exp, text: &[char], from: &[bool]) -> Vec<bool> {
         let mut out = vec![false; from.len()];

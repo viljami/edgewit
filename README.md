@@ -16,7 +16,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Search:** structured, geo and full-text queries, `query_string`, regular expressions, misspelled words, `nested`
   with `inner_hits`, and `function_score`, which ranks by a rating, a date or a distance. BM25 scores as in OpenSearch,
   34 language analyzers, from Arabic to Turkish, Chinese, Japanese and Korean included, custom analyzers with
-  synonyms (which [change with a request](https://viljami.github.io/edgewit/guides/custom-analyzers/#change-synonyms-with-a-request)) and n-grams, and normalizers for `keyword` fields. `ignore_malformed` and `ignore_conflicts` keep a document when a value does not fit the mapping. Scroll, point in time, `collapse`, `post_filter`, `rescore`, "did you mean" suggestions and highlighting. SQL and PPL on a single node.
+  synonyms (which [change with a request](https://viljami.github.io/edgewit/guides/custom-analyzers/#change-synonyms-with-a-request)) and n-grams, and normalizers for `keyword` fields. `ignore_malformed` and `ignore_conflicts` keep a document when a value does not fit the mapping. Scroll, point in time, `collapse`, `post_filter`, `rescore`, "did you mean" suggestions, [completion as people type](https://viljami.github.io/edgewit/guides/search-as-you-type/) and highlighting. SQL and PPL on a single node.
 - **Aggregations:** `terms`, histograms, ranges, `filter`, `composite`, `multi_terms`, `nested`, percentiles and their ranks, `weighted_avg`, `geo_bounds`, `cardinality`,
   `top_hits` and pipelines such as `bucket_sort` and `max_bucket`. `terms` counts are exact on any number of shards.
 - **Ingest:** streamed `_bulk`, dynamic mappings and templates, pipelines with 31 processors such as `grok`.
@@ -30,13 +30,13 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Security, on by default:** HTTPS, users, roles, document- and field-level security, field masking, API keys, audit
   logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing
-  (7.14.0). A second key encrypts snapshots, which come back on any device that has it (vNEXT).
+  (7.14.0). A second key encrypts snapshots, which come back on any device that has it (8.2.0).
 - **Limits that protect the node:** searches and writes that would take too much memory get OpenSearch's 429, from
   the node a client asks and from the nodes that hold the shards, and a search stops at its `timeout`.
 - **Tools:** Grafana's OpenSearch data source and OpenSearch Dashboards work, and CI tests both. Prometheus reads
   `/_prometheus/metrics`.
 - **A change feed:** `GET /_edgewit/{index}/_changes` lists every change since a cursor, so another system can keep a copy
-  of an index.
+  of an index. A read can wait for the next change, and document- and field-level security apply (8.2.0).
 - **Moving from OpenSearch:** `_reindex` with `source.remote` copies indices from a running OpenSearch over HTTP (6.2.0),
   and OpenSearch's own `_reindex` copies them back (7.4.0).
 - **Edge to OpenSearch:** a rule, `PUT /_edgewit/_forward/{name}`, copies an index to a central OpenSearch: every create,

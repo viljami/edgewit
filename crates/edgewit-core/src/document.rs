@@ -6,7 +6,9 @@ use std::cell::Cell;
 use serde_json::{Map, Value};
 
 use crate::{
+    analysis::params,
     catalog::IndexMeta,
+    completion,
     data_stream::{Backing, check_timestamp},
     date_format,
     error::IndexError,
@@ -199,6 +201,9 @@ impl Walk<'_> {
                 geo_point(full, value)
             };
         }
+        if let FieldType::Completion(field) = field {
+            return completion::check(field, full, value);
+        }
         match value {
             Value::Null => Ok(()),
             Value::Array(items) => {
@@ -216,9 +221,12 @@ impl Walk<'_> {
                     {
                         return Err(too_long::error(full, &why));
                     }
-                    text.fields
-                        .iter()
-                        .try_for_each(|(name, sub)| self.leaf(sub, &join(full, name), at, value))
+                    text.fields.iter().try_for_each(|(name, sub)| match sub {
+                        FieldType::Completion(sub) => {
+                            completion::check_text(sub, &params::text(value))
+                        }
+                        _ => self.leaf(sub, &join(full, name), at, value),
+                    })
                 }
                 _ => Ok(()),
             },
@@ -324,7 +332,7 @@ pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
         }
         FieldType::Ip => value.as_str().and_then(crate::ip::encode).is_some(),
         FieldType::GeoPoint => crate::geo::parse(value, "").is_ok(),
-        FieldType::Object(_) => false,
+        FieldType::Object(_) | FieldType::Completion(_) => false,
     }
 }
 

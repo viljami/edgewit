@@ -1,0 +1,90 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/analysis.rs
+expression: shown
+---
+{
+  "a gap": {
+    "queens of": [
+      "0+9 \"queens of\"",
+      [
+        "Queens of the stone age: 2 1.0"
+      ]
+    ],
+    "queens of the stone": [
+      "0+19 \"queens of the stone\"",
+      [
+        "Queens of the stone age: 2 1.0"
+      ]
+    ],
+    "queens stone": [
+      "0+12 \"queens stone\"",
+      []
+    ],
+    "queens the ": [
+      "0+11 \"queens the \"",
+      [
+        "Queens of the stone age: 2 1.0"
+      ]
+    ],
+    "rolling": [
+      "0+7 \"rolling\"",
+      [
+        "Rolling Stones: 1 1.0"
+      ]
+    ],
+    "the": [
+      "0+3 \"the\"",
+      []
+    ],
+    "the rolling": [
+      "0+11 \"the rolling\"",
+      [
+        "The Rolling Stones: 0 1.0"
+      ]
+    ]
+  },
+  "no gap": {
+    "queens of": [
+      "0+9 \"queens of\"",
+      [
+        "Queens of the stone age: 2 1.0"
+      ]
+    ],
+    "queens of the stone": [
+      "0+19 \"queens of the stone\"",
+      [
+        "Queens of the stone age: 2 1.0"
+      ]
+    ],
+    "queens stone": [
+      "0+12 \"queens stone\"",
+      [
+        "Queens of the stone age: 2 1.0"
+      ]
+    ],
+    "queens the ": [
+      "0+11 \"queens the \"",
+      [
+        "Queens of the stone age: 2 1.0"
+      ]
+    ],
+    "rolling": [
+      "0+7 \"rolling\"",
+      [
+        "Rolling Stones: 1 1.0",
+        "The Rolling Stones: 0 1.0"
+      ]
+    ],
+    "the": [
+      "0+3 \"the\"",
+      []
+    ],
+    "the rolling": [
+      "0+11 \"the rolling\"",
+      [
+        "Rolling Stones: 1 1.0",
+        "The Rolling Stones: 0 1.0"
+      ]
+    ]
+  }
+}

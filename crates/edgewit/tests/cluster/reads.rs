@@ -419,3 +419,50 @@ async fn suggestions_come_from_every_node() {
         assert_eq!(shown, Some(hits), "{found}");
     }
 }
+
+/// Each node completes the texts of its shards, and the answer has the best of all with their documents.
+#[tokio::test(flavor = "multi_thread")]
+async fn completions_come_from_every_node() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(LOGS).await;
+    let mappings = json!({"properties": {"seek": {"type": "completion"}}}).to_string();
+    let (status, answer) = cluster
+        .call(at, Method::PUT, "/logs/_mapping", Some(&mappings))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    for id in 20..32 {
+        let doc = json!({"seek": {"input": format!("text {id}"), "weight": id}}).to_string();
+        let path = format!("/logs/_doc/{id}?refresh=true");
+        let (status, answer) = cluster.call(at, Method::PUT, &path, Some(&doc)).await;
+        assert_eq!(status, StatusCode::CREATED, "{answer}");
+    }
+    let body = json!({"suggest": {
+        "s": {"prefix": "te", "completion": {"field": "seek"}},
+        "t": {"text": "t9", "term": {"field": "tag", "min_word_length": 1, "max_term_freq": 10}},
+    }});
+
+    let (status, found) = cluster
+        .call(at, Method::POST, "/logs/_search", Some(&body.to_string()))
+        .await;
+
+    assert_eq!(status, StatusCode::OK, "{found}");
+    let options = found["suggest"]["s"][0]["options"].as_array();
+    let shown: Vec<Value> = options
+        .expect("options")
+        .iter()
+        .map(|option| {
+            json!([
+                option["text"],
+                option["_id"],
+                option["_source"]["seek"]["weight"]
+            ])
+        })
+        .collect();
+    let expected: Vec<Value> = (27..32)
+        .rev()
+        .map(|id| json!([format!("text {id}"), id.to_string(), id]))
+        .collect();
+    assert_eq!(shown, expected, "{found}");
+    let words = found["suggest"]["t"][0]["options"].as_array();
+    assert_eq!(words.map(Vec::len), Some(3), "{found}");
+}

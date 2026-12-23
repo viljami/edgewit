@@ -72,6 +72,7 @@ fn the_copies_on_every_node_count() {
 #[case::percentage("5.10%", "")]
 #[case::percentage_short("51%", "a")]
 #[case::fraction_of_a_percentage("60.99%", "a")]
+#[case::one_decimal("61.5%", "ab")]
 #[case::as_much_as_the_disk("100b", "")]
 #[case::more_than_the_disk("1gb", "")]
 fn the_oldest_go_until_a_disk_has_space(#[case] least: &str, #[case] expected: &str) {

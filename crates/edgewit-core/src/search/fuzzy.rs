@@ -24,7 +24,7 @@ use crate::{
     mapping::{FieldType, Mappings},
 };
 
-mod automaton;
+pub(super) mod automaton;
 pub mod keyword;
 mod options;
 mod params;

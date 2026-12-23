@@ -1,10 +1,11 @@
 //! The fixed tantivy schema of every index (ADR 0006, 0008).
 
 use tantivy::schema::{
-    Field, IndexRecordOption, JsonObjectOptions, STORED, Schema, TextFieldIndexing, TextOptions,
+    FAST, Field, IndexRecordOption, JsonObjectOptions, STORED, Schema, TextFieldIndexing,
+    TextOptions,
 };
 
-use super::{FIELDS, NORMS, TEXT, text};
+use super::{FIELDS, NORMS, SEQ_NO, TEXT, text};
 
 /// The schema and its fields: `_id`, `_source`, `_version`, `_seq_no`, [`FIELDS`], [`TEXT`] and [`NORMS`].
 pub(super) fn fixed() -> (Schema, [Field; 7]) {
@@ -23,7 +24,8 @@ pub(super) fn fixed() -> (Schema, [Field; 7]) {
     );
     let source = schema.add_bytes_field("_source", STORED);
     let version = schema.add_u64_field("_version", STORED);
-    let seq_no = schema.add_u64_field("_seq_no", STORED);
+    // A column too, so a read of what was written since a position opens no document (ADR 0164).
+    let seq_no = schema.add_u64_field(SEQ_NO, FAST | STORED);
     let options = JsonObjectOptions::default()
         .set_indexing_options(
             TextFieldIndexing::default()

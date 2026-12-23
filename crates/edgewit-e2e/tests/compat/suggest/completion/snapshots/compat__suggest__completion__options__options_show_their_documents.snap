@@ -1,0 +1,395 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/options.rs
+expression: all
+---
+{
+  "alone": {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 0
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 3,
+          "offset": 0,
+          "options": [
+            {
+              "_id": "1",
+              "_index": "[index]",
+              "_score": 3.0,
+              "_source": {
+                "n": 5,
+                "s": {
+                  "input": [
+                    "nobody",
+                    "noble"
+                  ],
+                  "weight": 3
+                }
+              },
+              "text": "noble"
+            },
+            {
+              "_id": "0",
+              "_index": "[index]",
+              "_score": 1.0,
+              "_source": {
+                "n": 4,
+                "s": "nobel prize",
+                "t": "nobel text"
+              },
+              "text": "nobel prize"
+            }
+          ],
+          "text": "nob"
+        }
+      ]
+    }
+  },
+  "from a text": {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 0
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 3,
+          "offset": 0,
+          "options": [
+            {
+              "_id": "0",
+              "_index": "[index]",
+              "_score": 1.0,
+              "text": "nobel text"
+            }
+          ],
+          "text": "nob"
+        }
+      ]
+    }
+  },
+  "more of the documents": {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 0
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 3,
+          "offset": 0,
+          "options": [
+            {
+              "_id": "1",
+              "_index": "[index]",
+              "_primary_term": 1,
+              "_score": 3.0,
+              "_seq_no": 1,
+              "_version": 1,
+              "fields": {
+                "n": [
+                  5
+                ],
+                "s": [
+                  {
+                    "input": [
+                      "nobody",
+                      "noble"
+                    ],
+                    "weight": 3
+                  }
+                ]
+              },
+              "text": "noble"
+            },
+            {
+              "_id": "0",
+              "_index": "[index]",
+              "_primary_term": 1,
+              "_score": 1.0,
+              "_seq_no": 0,
+              "_version": 1,
+              "fields": {
+                "n": [
+                  4
+                ],
+                "s": [
+                  "nobel prize"
+                ]
+              },
+              "text": "nobel prize"
+            }
+          ],
+          "text": "nob"
+        }
+      ]
+    }
+  },
+  "no hits": {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 2
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 3,
+          "offset": 0,
+          "options": [
+            {
+              "_id": "1",
+              "_index": "[index]",
+              "_score": 3.0,
+              "_source": {
+                "n": 5,
+                "s": {
+                  "input": [
+                    "nobody",
+                    "noble"
+                  ],
+                  "weight": 3
+                }
+              },
+              "text": "noble"
+            },
+            {
+              "_id": "0",
+              "_index": "[index]",
+              "_score": 1.0,
+              "_source": {
+                "n": 4,
+                "s": "nobel prize",
+                "t": "nobel text"
+              },
+              "text": "nobel prize"
+            }
+          ],
+          "text": "nob"
+        }
+      ]
+    }
+  },
+  "no source": {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 0
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 3,
+          "offset": 0,
+          "options": [
+            {
+              "_id": "1",
+              "_index": "[index]",
+              "_score": 3.0,
+              "text": "noble"
+            },
+            {
+              "_id": "0",
+              "_index": "[index]",
+              "_score": 1.0,
+              "text": "nobel prize"
+            }
+          ],
+          "text": "nob"
+        }
+      ]
+    }
+  },
+  "part of the source": {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 0
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 3,
+          "offset": 0,
+          "options": [
+            {
+              "_id": "1",
+              "_index": "[index]",
+              "_score": 3.0,
+              "_source": {
+                "n": 5
+              },
+              "text": "noble"
+            },
+            {
+              "_id": "0",
+              "_index": "[index]",
+              "_score": 1.0,
+              "_source": {
+                "n": 4
+              },
+              "text": "nobel prize"
+            }
+          ],
+          "text": "nob"
+        }
+      ]
+    }
+  },
+  "sorted": {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 0
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 3,
+          "offset": 0,
+          "options": [
+            {
+              "_id": "1",
+              "_index": "[index]",
+              "_score": 3.0,
+              "text": "noble"
+            },
+            {
+              "_id": "0",
+              "_index": "[index]",
+              "_score": 1.0,
+              "text": "nobel prize"
+            }
+          ],
+          "text": "nob"
+        }
+      ]
+    }
+  },
+  "with another suggester": {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 0
+      }
+    },
+    "suggest": {
+      "a": [
+        {
+          "length": 4,
+          "offset": 0,
+          "options": [
+            {
+              "freq": 1,
+              "score": 0.75,
+              "text": "nobel"
+            }
+          ],
+          "text": "nobl"
+        }
+      ],
+      "b": [
+        {
+          "length": 4,
+          "offset": 0,
+          "options": [
+            {
+              "_id": "1",
+              "_index": "[index]",
+              "_score": 3.0,
+              "text": "noble"
+            }
+          ],
+          "text": "nobl"
+        }
+      ]
+    }
+  },
+  "with hits": {
+    "hits": {
+      "hits": [
+        {
+          "_id": "0",
+          "_index": "[index]",
+          "_score": 1.0,
+          "_source": {
+            "n": 4,
+            "s": "nobel prize",
+            "t": "nobel text"
+          }
+        }
+      ],
+      "max_score": 1.0,
+      "total": {
+        "relation": "eq",
+        "value": 1
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 3,
+          "offset": 0,
+          "options": [
+            {
+              "_id": "1",
+              "_index": "[index]",
+              "_score": 3.0,
+              "_source": {
+                "n": 5,
+                "s": {
+                  "input": [
+                    "nobody",
+                    "noble"
+                  ],
+                  "weight": 3
+                }
+              },
+              "text": "noble"
+            },
+            {
+              "_id": "0",
+              "_index": "[index]",
+              "_score": 1.0,
+              "_source": {
+                "n": 4,
+                "s": "nobel prize",
+                "t": "nobel text"
+              },
+              "text": "nobel prize"
+            }
+          ],
+          "text": "nob"
+        }
+      ]
+    }
+  }
+}

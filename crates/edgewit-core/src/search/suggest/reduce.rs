@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, btree_map};
 
 use serde_json::{Map, Value, json};
 
-use super::{Choice, Entry, Suggest, Suggester, Suggestion};
+use super::{Choice, Entry, Suggest, Suggested, Suggester, Suggestion};
 use crate::{
     error::{ErrorKind, IndexError},
     search::sort::score_value,
@@ -18,22 +18,33 @@ use crate::{
 /// `search_phase_execution_exception` around OpenSearch's `illegal_state_exception` when two indices split the text into different parts.
 pub fn reduce(
     suggest: &Suggest,
-    shards: Vec<Vec<Vec<Entry>>>,
+    shards: Vec<Suggested>,
 ) -> Result<Option<Map<String, Value>>, IndexError> {
     if suggest.suggestions.is_empty() || shards.is_empty() {
         return Ok(None);
     }
-    let mut parts: Vec<Vec<Vec<Entry>>> = suggest.suggestions.iter().map(|_| Vec::new()).collect();
-    for shard in shards {
-        for (of, entries) in parts.iter_mut().zip(shard) {
+    let mut parts: Vec<_> = suggest
+        .suggestions
+        .iter()
+        .map(|_| (Vec::new(), Vec::new()))
+        .collect();
+    for (entries, completed) in shards {
+        for ((of, _), entries) in parts.iter_mut().zip(entries) {
             of.push(entries);
+        }
+        for ((_, of), completed) in parts.iter_mut().zip(completed) {
+            of.push(completed);
         }
     }
     let named = suggest.suggestions.iter().zip(parts);
-    let shown = named.map(|(suggestion, parts)| {
-        let entries = suggestion.together(parts)?;
-        let entries = entries.into_iter().map(shown).collect();
-        Ok((suggestion.name.clone(), Value::Array(entries)))
+    let shown = named.map(|(suggestion, (entries, completed))| {
+        let entries = if let Suggester::Completion(completion) = &suggestion.suggester {
+            completion.entry(suggestion, completed)
+        } else {
+            let entries = suggestion.together(entries)?;
+            Value::Array(entries.into_iter().map(shown).collect())
+        };
+        Ok((suggestion.name.clone(), entries))
     });
     shown.collect::<Result<_, _>>().map(Some)
 }
@@ -93,6 +104,8 @@ impl Suggestion {
                 choices.retain(|choice| f64::from(choice.score) > entry.cutoff);
                 choices.sort_by(|a, b| b.score.total_cmp(&a.score));
             }
+            // It has its own ([`super::Completion::entry`]).
+            Suggester::Completion(_) => {}
         }
         entry.choices = choices;
     }

@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "id": [
+    "id,repoId",
+    "unique repository id"
+  ],
+  "type": [
+    "t,type",
+    "repository type"
+  ]
+}

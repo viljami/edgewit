@@ -1,0 +1,136 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/fuzzy.rs
+expression: shown
+---
+{
+  "a choice": [
+    "0+8 \"(mob|on)\"",
+    [
+      "onboard: 10 11.0",
+      "mobile: 6 7.0"
+    ]
+  ],
+  "a class": [
+    "0+8 \"n[io]b+l\"",
+    [
+      "nibble: 5 6.0",
+      "noble: 1 2.0"
+    ]
+  ],
+  "a mistake": [
+    400,
+    "illegal_argument_exception",
+    "unexpected end-of-string",
+    "search_phase_execution_exception"
+  ],
+  "a part": [
+    "0+3 \"bel\"",
+    []
+  ],
+  "a prefix goes first": [
+    "0+2 \"mo\"",
+    [
+      "mobile: 6 7.0"
+    ]
+  ],
+  "a text shows": [
+    "0+2 \"mo\"",
+    [
+      "mobile: 6 7.0"
+    ]
+  ],
+  "any": [
+    "0+3 \"n.b\"",
+    [
+      "nobel prize: 11 12.0",
+      "nibble: 5 6.0",
+      "noble: 1 2.0",
+      "nobel: 0 1.0",
+      "nobility: 3 0.0"
+    ]
+  ],
+  "any string": [
+    "0+3 \"no@\"",
+    [
+      "nobel prize: 11 12.0",
+      "no: 4 5.0",
+      "novel: 2 3.0",
+      "noble: 1 2.0",
+      "nobel: 0 1.0",
+      "nobility: 3 0.0"
+    ]
+  ],
+  "beyond ascii": [
+    "0+2 \"né\"",
+    []
+  ],
+  "empty": [
+    "0+0 \"\"",
+    []
+  ],
+  "few states": [
+    "0+4 \"n.*b\"",
+    [
+      "nobel prize: 11 12.0",
+      "néon tube: 9 10.0",
+      "nébuleuse: 8 9.0",
+      "nibble: 5 6.0",
+      "noble: 1 2.0",
+      "nobel: 0 1.0",
+      "nobility: 3 0.0"
+    ]
+  ],
+  "flags as a number": [
+    "0+3 \"no@\"",
+    [
+      "nobel prize: 11 12.0",
+      "no: 4 5.0",
+      "novel: 2 3.0",
+      "noble: 1 2.0",
+      "nobel: 0 1.0",
+      "nobility: 3 0.0"
+    ]
+  ],
+  "fuzzy": [
+    400,
+    "illegal_argument_exception",
+    "can not use 'fuzzy' options with 'regex",
+    "search_phase_execution_exception"
+  ],
+  "in capitals": [
+    "0+3 \"NOB\"",
+    []
+  ],
+  "letters": [
+    "0+3 \"nob\"",
+    [
+      "nobel prize: 11 12.0",
+      "noble: 1 2.0",
+      "nobel: 0 1.0",
+      "nobility: 3 0.0"
+    ]
+  ],
+  "no flags": [
+    "0+3 \"no@\"",
+    []
+  ],
+  "two bytes": [
+    "0+4 \"n..b\"",
+    [
+      "nébuleuse: 8 9.0",
+      "nibble: 5 6.0"
+    ]
+  ],
+  "two words": [
+    "0+7 \"nobel.p\"",
+    [
+      "nobel prize: 11 12.0"
+    ]
+  ],
+  "unknown flags": [
+    400,
+    "x_content_parse_exception",
+    "[1:61] [completion] failed to parse field [regex]",
+    "x_content_parse_exception"
+  ]
+}

@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "active": [
+    "a",
+    "number of active threads"
+  ],
+  "name": [
+    "n",
+    "thread pool name"
+  ],
+  "node_name": [
+    "nn",
+    "node name"
+  ],
+  "queue": [
+    "q",
+    "number of tasks currently in queue"
+  ],
+  "rejected": [
+    "r",
+    "number of rejected tasks"
+  ]
+}

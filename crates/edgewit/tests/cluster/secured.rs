@@ -183,6 +183,28 @@ async fn a_restricted_user_reads_only_what_the_roles_leave_on_every_node() {
     }
 }
 
+/// Each node applies the user's roles to the change feed of its shards (ADR 0164).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restricted_user_follows_only_what_the_roles_leave_from_every_node() {
+    let mut cluster = Cluster::start_as(secured, Some(login("admin"))).await;
+    let coordinator = cluster.node("c1");
+    people(&cluster, coordinator).await;
+    let all = cluster.get(coordinator, "/_edgewit/people/_changes").await;
+    assert_eq!(all["changes"].as_array().map(Vec::len), Some(6), "{all}");
+
+    cluster.auth = Some(login("kirk"));
+    for node in 0..cluster.nodes.len() {
+        let mine = cluster.get(node, "/_edgewit/people/_changes").await;
+
+        assert_eq!(ids(&mine["changes"]), ["1", "3", "5"], "{mine}");
+        assert_eq!(mine["hidden"], 3, "{mine}");
+        assert_eq!(mine["next"], all["next"], "{mine}");
+        for change in mine["changes"].as_array().expect("changes") {
+            assert_restricted(&change["_source"]);
+        }
+    }
+}
+
 /// A forwarding rule (ADR 0129) reads with the permissions of the user who wrote it.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_forwarding_rule_sends_only_what_its_user_may_read() {

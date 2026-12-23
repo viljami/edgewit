@@ -7,7 +7,7 @@ use std::{
     path::Path,
 };
 
-use crate::vault;
+use crate::{sm::random_suffix, vault};
 
 /// Replaces `dir/name` with `bytes` atomically and durably, sealed when `dir` is.
 ///
@@ -47,7 +47,23 @@ pub fn read_to_string(path: &Path) -> io::Result<String> {
 ///
 /// Any I/O failure; the old file is then still whole.
 pub fn write_plain(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
-    let tmp = dir.join(format!("{name}.tmp"));
+    replace(dir, &format!("{name}.tmp"), name, bytes)
+}
+
+/// [`write_plain`], for a file that other processes may write at the same time, such as the nodes of a cluster in a
+/// directory they share. The last one wins; a temporary file that they shared would fail the others, or mix them.
+///
+/// # Errors
+///
+/// Any I/O failure; the old file is then still whole.
+pub fn write_shared(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
+    let tmp = format!("{name}.{}.tmp", random_suffix()?);
+    // Nobody would write over it, unlike the one of `write_plain`.
+    replace(dir, &tmp, name, bytes).inspect_err(|_| drop(fs::remove_file(dir.join(&tmp))))
+}
+
+fn replace(dir: &Path, tmp: &str, name: &str, bytes: &[u8]) -> io::Result<()> {
+    let tmp = dir.join(tmp);
     let mut out = File::create(&tmp)?;
     out.write_all(bytes)?;
     out.sync_all()?;

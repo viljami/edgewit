@@ -130,19 +130,7 @@ impl TextField {
     /// OpenSearch's `illegal_argument_exception` for a name that there is no analyzer for, and Edgewit's
     /// `mapper_parsing_exception` for a built-in one that only OpenSearch has.
     pub(super) fn bind(&mut self, analyzers: &Analyzers) -> Result<(), IndexError> {
-        let find = |name: &str| {
-            analyzers.analyzer(name).ok_or_else(|| {
-                if builtin::opensearch_only(name) {
-                    IndexError::mapper_parsing(format!(
-                        "analyzer [{name}] is not supported by Edgewit"
-                    ))
-                } else {
-                    IndexError::illegal_argument(format!(
-                        "analyzer [{name}] has not been configured in mappings"
-                    ))
-                }
-            })
-        };
+        let find = |name: &str| find(analyzers, name);
         let index = find(self.index_name())?;
         index.check_mode("index time")?;
         let default_search = analyzers.default_search();
@@ -263,6 +251,23 @@ pub(super) fn checked(
         )));
     }
     Ok(field)
+}
+
+/// The analyzer `name` for a field.
+///
+/// # Errors
+///
+/// Those of [`TextField::bind`].
+pub(super) fn find(analyzers: &Analyzers, name: &str) -> Result<Analyzer, IndexError> {
+    analyzers.analyzer(name).ok_or_else(|| {
+        if builtin::opensearch_only(name) {
+            IndexError::mapper_parsing(format!("analyzer [{name}] is not supported by Edgewit"))
+        } else {
+            IndexError::illegal_argument(format!(
+                "analyzer [{name}] has not been configured in mappings"
+            ))
+        }
+    })
 }
 
 /// The last name in `path`, which is the one that OpenSearch's errors show.

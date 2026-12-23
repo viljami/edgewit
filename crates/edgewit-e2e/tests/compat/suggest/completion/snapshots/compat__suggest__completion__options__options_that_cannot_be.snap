@@ -1,0 +1,138 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/options.rs
+expression: shown
+---
+{
+  "a list for the field": [
+    400,
+    "x_content_parse_exception",
+    "[1:40] [completion] field doesn't support values of type: START_ARRAY",
+    "x_content_parse_exception"
+  ],
+  "a number for the field": [
+    400,
+    "x_content_parse_exception",
+    "[1:40] [completion] field doesn't support values of type: VALUE_NUMBER",
+    "x_content_parse_exception"
+  ],
+  "an empty field": [
+    400,
+    "illegal_argument_exception",
+    "suggestion field name is empty",
+    "illegal_argument_exception"
+  ],
+  "another type": [
+    400,
+    "illegal_argument_exception",
+    "Field [t] is not a completion suggest field",
+    "search_phase_execution_exception"
+  ],
+  "contexts": [
+    400,
+    "illegal_argument_exception",
+    "suggester [s] doesn't expect any context",
+    "search_phase_execution_exception"
+  ],
+  "fuzzy fuzziness": [
+    400,
+    "x_content_parse_exception",
+    "[1:65] [completion] failed to parse field [fuzzy]",
+    "x_content_parse_exception"
+  ],
+  "fuzzy min length": [
+    400,
+    "x_content_parse_exception",
+    "[1:66] [completion] failed to parse field [fuzzy]",
+    "x_content_parse_exception"
+  ],
+  "fuzzy of 5": [
+    400,
+    "x_content_parse_exception",
+    "[1:52] [completion] fuzzy doesn't support values of type: VALUE_NUMBER",
+    "x_content_parse_exception"
+  ],
+  "fuzzy prefix length": [
+    400,
+    "x_content_parse_exception",
+    "[1:69] [completion] failed to parse field [fuzzy]",
+    "x_content_parse_exception"
+  ],
+  "fuzzy states": [
+    400,
+    "x_content_parse_exception",
+    "[1:79] [completion] failed to parse field [fuzzy]",
+    "x_content_parse_exception"
+  ],
+  "fuzzy unknown": [
+    400,
+    "x_content_parse_exception",
+    "[1:59] [completion] failed to parse field [fuzzy]",
+    "x_content_parse_exception"
+  ],
+  "many fuzzy states": [
+    400,
+    "x_content_parse_exception",
+    "[1:79] [completion] failed to parse field [fuzzy]",
+    "x_content_parse_exception"
+  ],
+  "no field": [
+    400,
+    "parse_exception",
+    "the required field option [field] is missing",
+    "parse_exception"
+  ],
+  "no text": [
+    400,
+    "illegal_argument_exception",
+    "The required text option is missing",
+    "search_phase_execution_exception"
+  ],
+  "not mapped": [
+    400,
+    "illegal_argument_exception",
+    "no mapping found for field [zz]",
+    "search_phase_execution_exception"
+  ],
+  "regex of true": [
+    400,
+    "x_content_parse_exception",
+    "[1:52] [completion] regex doesn't support values of type: VALUE_BOOLEAN",
+    "x_content_parse_exception"
+  ],
+  "regex unknown": [
+    400,
+    "x_content_parse_exception",
+    "[1:59] [completion] failed to parse field [regex]",
+    "x_content_parse_exception"
+  ],
+  "shard size 0": [
+    400,
+    "illegal_argument_exception",
+    "ShardSize must be positive but was: 0",
+    "search_phase_execution_exception"
+  ],
+  "size 0": [
+    400,
+    "x_content_parse_exception",
+    "[1:51] [completion] failed to parse field [size]",
+    "x_content_parse_exception"
+  ],
+  "size of letters": [
+    400,
+    "x_content_parse_exception",
+    "[1:51] [completion] failed to parse field [size]",
+    "x_content_parse_exception"
+  ],
+  "skip of 1": [
+    400,
+    "x_content_parse_exception",
+    "[1:72] [completion] skip_duplicates doesn't support values of type: VALUE_NUMBER",
+    "x_content_parse_exception"
+  ],
+  "unknown": [
+    400,
+    "x_content_parse_exception",
+    "[1:44] [completion] unknown field [foo]",
+    "x_content_parse_exception"
+  ]
+}

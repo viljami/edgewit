@@ -237,7 +237,7 @@ pub fn cell(kind: &FieldType, value: &Value) -> Value {
             Value::String(_) | Value::Null | Value::Object(_) => value.clone(),
             other => other.to_string().into(),
         },
-        FieldType::Boolean | FieldType::Object(_) => value.clone(),
+        FieldType::Boolean | FieldType::Object(_) | FieldType::Completion(_) => value.clone(),
     }
 }
 

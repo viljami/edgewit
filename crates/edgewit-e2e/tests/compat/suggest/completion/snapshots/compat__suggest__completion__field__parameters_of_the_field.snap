@@ -1,0 +1,74 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/field.rs
+expression: all
+---
+{
+  "a length of letters": [
+    400,
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: For input string: \"x\""
+  ],
+  "all": {
+    "analyzer": "standard",
+    "max_input_length": 20,
+    "preserve_position_increments": false,
+    "preserve_separators": false,
+    "search_analyzer": "keyword",
+    "type": "completion"
+  },
+  "an analyzer that is not there": [
+    400,
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: analyzer [nope] has not been configured in mappings"
+  ],
+  "an old name": {
+    "analyzer": "simple",
+    "max_input_length": 7,
+    "preserve_position_increments": true,
+    "preserve_separators": true,
+    "type": "completion"
+  },
+  "doc values": {
+    "analyzer": "simple",
+    "max_input_length": 50,
+    "preserve_position_increments": true,
+    "preserve_separators": true,
+    "type": "completion"
+  },
+  "index": {
+    "analyzer": "simple",
+    "max_input_length": 50,
+    "preserve_position_increments": true,
+    "preserve_separators": true,
+    "type": "completion"
+  },
+  "no length": [
+    400,
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: [max_input_length] must be > 0 but was [0]"
+  ],
+  "none": {
+    "analyzer": "simple",
+    "max_input_length": 50,
+    "preserve_position_increments": true,
+    "preserve_separators": true,
+    "type": "completion"
+  },
+  "separators of letters": [
+    400,
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed."
+  ],
+  "the same search analyzer": {
+    "analyzer": "simple",
+    "max_input_length": 50,
+    "preserve_position_increments": true,
+    "preserve_separators": true,
+    "type": "completion"
+  },
+  "unknown": [
+    400,
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: unknown parameter [foo] on mapper [s] of type [completion]"
+  ]
+}

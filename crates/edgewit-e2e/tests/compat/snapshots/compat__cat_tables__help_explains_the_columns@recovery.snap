@@ -1,0 +1,94 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "bytes": [
+    "b",
+    "number of bytes to recover"
+  ],
+  "bytes_percent": [
+    "bp",
+    "percent of bytes recovered"
+  ],
+  "bytes_recovered": [
+    "br",
+    "bytes recovered"
+  ],
+  "bytes_total": [
+    "tb",
+    "total number of bytes"
+  ],
+  "files": [
+    "f",
+    "number of files to recover"
+  ],
+  "files_percent": [
+    "fp",
+    "percent of files recovered"
+  ],
+  "files_recovered": [
+    "fr",
+    "files recovered"
+  ],
+  "files_total": [
+    "tf",
+    "total number of files"
+  ],
+  "index": [
+    "i,idx",
+    "index name"
+  ],
+  "repository": [
+    "rep",
+    "repository"
+  ],
+  "shard": [
+    "s,sh",
+    "shard name"
+  ],
+  "snapshot": [
+    "snap",
+    "snapshot"
+  ],
+  "source_host": [
+    "shost",
+    "source host"
+  ],
+  "source_node": [
+    "snode",
+    "source node name"
+  ],
+  "stage": [
+    "st",
+    "recovery stage"
+  ],
+  "target_host": [
+    "thost",
+    "target host"
+  ],
+  "target_node": [
+    "tnode",
+    "target node name"
+  ],
+  "time": [
+    "t,ti",
+    "recovery time"
+  ],
+  "translog_ops": [
+    "to",
+    "number of translog ops to recover"
+  ],
+  "translog_ops_percent": [
+    "top",
+    "percent of translog ops recovered"
+  ],
+  "translog_ops_recovered": [
+    "tor",
+    "translog ops recovered"
+  ],
+  "type": [
+    "ty",
+    "recovery type"
+  ]
+}

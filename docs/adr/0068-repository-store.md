@@ -18,7 +18,8 @@ in a way both can serve.
   common prefixes) and `remove_all` (never the whole store). `location` names it in messages.
 - **`FsStore`** is an `fs` repository's directory. A key maps to a file; every part of a key must be a plain name,
   so no key leaves the directory. `write` writes a temporary file and renames it, `touch` sets the modification
-  time.
+  time. The temporary file has a random name, because nodes share the directory and may write one key at the same time: the last
+  one wins. `_cleanup` removes those that a crash left among the chunks.
 - The snapshot layout, its chunks, `_cleanup`, `_verify`, global state and the single-node import reach a repository
   only through `Store`. `Repositories::get` gives the store of a repository.
 - A store that cannot set a modification time implements `touch` another way, such as an object store's copy onto

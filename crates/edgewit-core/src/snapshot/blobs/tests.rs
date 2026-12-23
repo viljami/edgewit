@@ -128,9 +128,13 @@ fn deleting_a_snapshot_removes_only_chunks_no_other_lists() {
         Freed::default()
     );
     std::fs::remove_dir_all(path.join("two")).unwrap();
+    let cut_short = path.join(DIR).join("0123.json.abcdefgh.tmp");
+    std::fs::write(&cut_short, b"[").unwrap();
+    let both = both + 1;
     let freed =
         collect_garbage(&crate::snapshot::store::FsStore::new(path), Duration::ZERO).unwrap();
     assert!(freed.blobs >= 1 && freed.bytes > 0, "{freed:?}");
+    assert!(!cut_short.exists());
     assert_eq!(
         blob_count(path),
         both - usize::try_from(freed.blobs).unwrap()

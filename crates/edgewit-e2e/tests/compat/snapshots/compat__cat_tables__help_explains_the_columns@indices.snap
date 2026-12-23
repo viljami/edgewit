@@ -1,0 +1,54 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "creation.date": [
+    "cd",
+    "index creation date (millisecond value)"
+  ],
+  "creation.date.string": [
+    "cds",
+    "index creation date (as string)"
+  ],
+  "docs.count": [
+    "dc,docsCount",
+    "available docs"
+  ],
+  "docs.deleted": [
+    "dd,docsDeleted",
+    "deleted docs"
+  ],
+  "health": [
+    "h",
+    "current health status"
+  ],
+  "index": [
+    "i,idx",
+    "index name"
+  ],
+  "pri": [
+    "p,shards.primary,shardsPrimary",
+    "number of primary shards"
+  ],
+  "pri.store.size": [
+    "",
+    "store size of primaries"
+  ],
+  "rep": [
+    "r,shards.replica,shardsReplica",
+    "number of replica shards"
+  ],
+  "status": [
+    "s",
+    "open/close status"
+  ],
+  "store.size": [
+    "ss,storeSize",
+    "store size of primaries & replicas"
+  ],
+  "uuid": [
+    "id,uuid",
+    "index uuid"
+  ]
+}

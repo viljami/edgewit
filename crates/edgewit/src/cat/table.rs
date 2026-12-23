@@ -1,0 +1,416 @@
+//! What every `_cat` API shares: which columns are shown (`h`), in which order the rows come (`s`), how sizes and times
+//! are written (`bytes`, `time`), the text table with its header (`v`), JSON (`format=json`) and the list of columns
+//! (`help`).
+//! <https://docs.opensearch.org/3.10/api-reference/cat/index/#common-url-parameters>
+
+use std::cmp::Ordering;
+
+use axum::{
+    http::{Uri, header::CONTENT_TYPE},
+    response::{IntoResponse, Response},
+};
+use edgewit_core::{catalog::glob_matches, units::bytes_text};
+use serde_json::{Map, Value};
+
+use crate::{error::OpenSearchError, params, render};
+
+/// The parameters every `_cat` API takes besides the global ones.
+const PARAMS: [&str; 5] = ["format", "h", "help", "s", "v"];
+
+/// A column of a `_cat` API.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Column {
+    name: &'static str,
+    /// The other names `h` and `s` take, separated by commas.
+    short: &'static str,
+    about: &'static str,
+    right: bool,
+    hidden: bool,
+}
+
+impl Column {
+    /// A column of text, which starts at the left.
+    pub(super) const fn left(name: &'static str, short: &'static str, about: &'static str) -> Self {
+        Self {
+            name,
+            short,
+            about,
+            right: false,
+            hidden: false,
+        }
+    }
+
+    /// A column of figures, which end at the right.
+    pub(super) const fn right(
+        name: &'static str,
+        short: &'static str,
+        about: &'static str,
+    ) -> Self {
+        Self {
+            right: true,
+            ..Self::left(name, short, about)
+        }
+    }
+
+    /// The column, shown only when `h` names it.
+    pub(super) const fn hidden(self) -> Self {
+        Self {
+            hidden: true,
+            ..self
+        }
+    }
+
+    fn has_short(&self, name: &str) -> bool {
+        self.short.split(',').any(|short| short == name)
+    }
+
+    fn matches(&self, pattern: &str) -> bool {
+        let mut names = self.short.split(',').filter(|short| !short.is_empty());
+        glob_matches(pattern, self.name) || names.any(|short| glob_matches(pattern, short))
+    }
+}
+
+/// What a row shows in a column. Rows are sorted by the figure, not by its text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Cell {
+    Text(String),
+    Number(u64),
+    Bytes(u64),
+    Millis(u64),
+}
+
+impl<T: Into<String>> From<T> for Cell {
+    fn from(text: T) -> Self {
+        Self::Text(text.into())
+    }
+}
+
+impl Cell {
+    /// As OpenSearch compares two cells: figures by value, anything else by its text.
+    fn compare(&self, other: &Self) -> Ordering {
+        match (self, other) {
+            (Self::Number(one), Self::Number(other))
+            | (Self::Bytes(one), Self::Bytes(other))
+            | (Self::Millis(one), Self::Millis(other)) => one.cmp(other),
+            _ => self.text(None, None).cmp(&other.text(None, None)),
+        }
+    }
+
+    /// The cell as text, a size in whole `bytes` and a time in whole `time` units when they name one.
+    fn text(&self, bytes: Option<&str>, time: Option<&str>) -> String {
+        match self {
+            Self::Text(text) => text.clone(),
+            Self::Number(number) => number.to_string(),
+            Self::Bytes(size) => size_text(*size, bytes),
+            Self::Millis(ms) => time_text(*ms, time),
+        }
+    }
+}
+
+/// A size in whole units of the one `unit` names, or as `4.5kb` without a known one.
+fn size_text(bytes: u64, unit: Option<&str>) -> String {
+    let shift = match unit {
+        Some("b") => 0,
+        Some("k" | "kb") => 10,
+        Some("m" | "mb") => 20,
+        Some("g" | "gb") => 30,
+        Some("t" | "tb") => 40,
+        Some("p" | "pb") => 50,
+        _ => return bytes_text(bytes),
+    };
+    (bytes >> shift).to_string()
+}
+
+/// Milliseconds in whole units of the one `unit` names, or as `1.5s` without a known one.
+fn time_text(ms: u64, unit: Option<&str>) -> String {
+    let whole = match unit {
+        Some("d") => ms / 86_400_000,
+        Some("h") => ms / 3_600_000,
+        Some("m") => ms / 60_000,
+        Some("s") => ms / 1000,
+        Some("ms") => ms,
+        Some("micros") => ms.saturating_mul(1000),
+        Some("nanos") => ms.saturating_mul(1_000_000),
+        _ => return duration_text(ms),
+    };
+    whole.to_string()
+}
+
+/// A duration as OpenSearch's `TimeValue` writes it: the largest unit it reaches, with one decimal when needed
+/// (`150ms`, `1.5s`, `2m`).
+#[must_use]
+pub(crate) fn duration_text(millis: u64) -> String {
+    const UNITS: [(u64, &str); 4] = [
+        (86_400_000, "d"),
+        (3_600_000, "h"),
+        (60_000, "m"),
+        (1000, "s"),
+    ];
+    for (size, unit) in UNITS {
+        if millis >= size {
+            let tenths = millis * 10 / size;
+            return if tenths.is_multiple_of(10) {
+                format!("{}{unit}", tenths / 10)
+            } else {
+                format!("{}.{}{unit}", tenths / 10, tenths % 10)
+            };
+        }
+    }
+    if millis == 0 {
+        "0s".to_owned()
+    } else {
+        format!("{millis}ms")
+    }
+}
+
+/// A `_cat` API and its columns, in OpenSearch's order.
+#[derive(Debug)]
+pub(super) struct Table {
+    pub(super) api: &'static str,
+    pub(super) columns: &'static [Column],
+}
+
+/// A column an answer shows, under the name `h` gives it.
+type Shown<'a> = (&'static Column, &'a str);
+
+impl Table {
+    /// Refuses any parameter that is neither one of every `_cat` API nor in `allowed`. Answers a request for `help`.
+    pub(super) fn check(
+        &self,
+        uri: &Uri,
+        query: &[(String, String)],
+        allowed: &[&str],
+    ) -> Result<Option<Response>, Response> {
+        params::check(uri, query, &[&PARAMS, allowed].concat())?;
+        let help = params::boolean(query, "help")?.unwrap_or(false);
+        Ok(help.then(|| self.help()))
+    }
+
+    /// The name, short names and description of each column.
+    fn help(&self) -> Response {
+        let width = |of: fn(&Column) -> &str| {
+            let lengths = self.columns.iter().map(|column| of(column).len());
+            lengths.max().unwrap_or(0)
+        };
+        let names = width(|column| column.name);
+        let shorts = width(|column| column.short);
+        let abouts = width(|column| column.about);
+        let line = |column: &Column| {
+            let Column {
+                name, short, about, ..
+            } = column;
+            format!("{name:<names$} | {short:<shorts$} | {about:<abouts$}\n")
+        };
+        plain(self.columns.iter().map(line).collect())
+    }
+
+    /// The answer with `rows`, of which `cell` gives the value in the column of a name.
+    pub(super) fn answer<R>(
+        &self,
+        query: &[(String, String)],
+        rows: &[R],
+        cell: impl Fn(&R, &str) -> Option<Cell>,
+    ) -> Result<Response, Response> {
+        let format = format(query)?;
+        let columns = self.shown(params::last(query, "h"))?;
+        let keys = self.keys(params::last(query, "s"))?;
+        let mut sorted: Vec<&R> = rows.iter().collect();
+        if !keys.is_empty() {
+            sorted.sort_by_cached_key(|row| Key {
+                cells: keys
+                    .iter()
+                    .map(|(column, _)| cell(row, column.name))
+                    .collect(),
+                keys: &keys,
+            });
+        }
+        let units = (params::last(query, "bytes"), params::last(query, "time"));
+        let row = |row: &R| -> Vec<Option<String>> {
+            let cells = columns.iter().map(|(column, _)| cell(row, column.name));
+            cells
+                .map(|cell| Some(cell?.text(units.0, units.1)))
+                .collect()
+        };
+        let rows: Vec<Vec<Option<String>>> = sorted.into_iter().map(row).collect();
+        Ok(match format {
+            Format::Json { pretty } => render::json(&json_rows(&columns, &rows), pretty),
+            Format::Text { header } => plain(text(&columns, rows, header)),
+        })
+    }
+
+    /// The column `name` names in full or by a short name. Of two with the same short name it is the last.
+    fn column(&self, name: &str) -> Option<&'static Column> {
+        let named = self.columns.iter().find(|column| column.name == name);
+        named.or_else(|| self.columns.iter().rfind(|column| column.has_short(name)))
+    }
+
+    /// The columns `h` selects, in its order: names, short names and `*` patterns. Without `h`, all but the hidden.
+    fn shown<'a>(&self, selected: Option<&'a str>) -> Result<Vec<Shown<'a>>, OpenSearchError> {
+        let Some(selected) = selected else {
+            let shown = self.columns.iter().filter(|column| !column.hidden);
+            return Ok(shown.map(|column| (column, column.name)).collect());
+        };
+        let mut columns: Vec<Shown<'a>> = Vec::new();
+        for name in list(selected) {
+            let found: Vec<Shown<'a>> = if name.contains('*') {
+                let matching = self.columns.iter().filter(|column| column.matches(name));
+                matching.map(|column| (column, column.name)).collect()
+            } else {
+                let column = self.column(name).ok_or_else(|| {
+                    OpenSearchError::illegal_argument(format!(
+                        "Edgewit does not support _cat/{} column [{name}]",
+                        self.api
+                    ))
+                })?;
+                vec![(column, name)]
+            };
+            for (column, name) in found {
+                if !columns.iter().any(|(_, shown)| *shown == name) {
+                    columns.push((column, name));
+                }
+            }
+        }
+        Ok(columns)
+    }
+
+    /// The columns `s` sorts by, the first one first, and whether each is descending: `docs.count:desc,index:asc`.
+    fn keys(&self, sort: Option<&str>) -> Result<Vec<(&'static Column, bool)>, OpenSearchError> {
+        let keys = list(sort.unwrap_or_default()).into_iter().map(|key| {
+            let (name, descending) = match key.strip_suffix(":desc") {
+                Some(name) => (name, true),
+                None => (key.strip_suffix(":asc").unwrap_or(key), false),
+            };
+            let column = self
+                .column(name)
+                .ok_or_else(|| OpenSearchError::unknown_sort_key(name))?;
+            Ok((column, descending))
+        });
+        keys.collect()
+    }
+}
+
+/// The entries of a comma list; empty ones at its end do not count.
+fn list(text: &str) -> Vec<&str> {
+    let text = text.trim_end_matches(',');
+    if text.is_empty() {
+        return Vec::new();
+    }
+    text.split(',').collect()
+}
+
+/// What a row is sorted by.
+struct Key<'a> {
+    cells: Vec<Option<Cell>>,
+    keys: &'a [(&'static Column, bool)],
+}
+
+impl Ord for Key<'_> {
+    /// A row without a value comes before the others, and after them when descending.
+    fn cmp(&self, other: &Self) -> Ordering {
+        let pairs = self.cells.iter().zip(&other.cells).zip(self.keys);
+        pairs
+            .map(|((one, other), (_, descending))| {
+                let order = match (one, other) {
+                    (Some(one), Some(other)) => one.compare(other),
+                    _ => one.is_some().cmp(&other.is_some()),
+                };
+                if *descending { order.reverse() } else { order }
+            })
+            .find(|order| order.is_ne())
+            .unwrap_or(Ordering::Equal)
+    }
+}
+
+impl PartialOrd for Key<'_> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for Key<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other).is_eq()
+    }
+}
+
+impl Eq for Key<'_> {}
+
+/// How the answer is rendered.
+enum Format {
+    Text { header: bool },
+    Json { pretty: bool },
+}
+
+fn format(query: &[(String, String)]) -> Result<Format, Response> {
+    let pretty = render::is_pretty(query)?;
+    // OpenSearch reads the format case-insensitively.
+    let format = params::last(query, "format").map(str::to_ascii_lowercase);
+    match format.as_deref() {
+        None | Some("text") => Ok(Format::Text {
+            header: params::boolean(query, "v")?.unwrap_or(false),
+        }),
+        Some("json") => Ok(Format::Json { pretty }),
+        Some(other) => Err(OpenSearchError::illegal_argument(format!(
+            "Edgewit supports format [text] and [json] for _cat APIs, got [{other}]"
+        ))
+        .into()),
+    }
+}
+
+fn json_rows(columns: &[Shown<'_>], rows: &[Vec<Option<String>>]) -> Value {
+    rows.iter()
+        .map(|row| {
+            let cells = columns.iter().zip(row);
+            let object: Map<String, Value> = cells
+                .map(|((_, name), value)| {
+                    let value = value.as_deref().map_or(Value::Null, Value::from);
+                    ((*name).to_owned(), value)
+                })
+                .collect();
+            Value::Object(object)
+        })
+        .collect()
+}
+
+/// OpenSearch's text table: columns padded to their widest cell and joined by one space, one line per row, and a
+/// header line first with `v`. Nothing follows the text of the last column.
+fn text(columns: &[Shown<'_>], rows: Vec<Vec<Option<String>>>, header: bool) -> String {
+    let head = columns.iter().map(|(_, name)| Some((*name).to_owned()));
+    let head: Vec<Option<String>> = head.collect();
+    let rows: Vec<Vec<String>> = header
+        .then_some(head)
+        .into_iter()
+        .chain(rows)
+        .map(|row| row.into_iter().map(Option::unwrap_or_default).collect())
+        .collect();
+    let width = |at: usize| rows.iter().map(|row| row[at].chars().count()).max();
+    let widths: Vec<usize> = (0..columns.len())
+        .map(|at| width(at).unwrap_or(0))
+        .collect();
+    let mut body = String::new();
+    for row in &rows {
+        for (at, ((column, _), cell)) in columns.iter().zip(row).enumerate() {
+            let width = widths[at];
+            let padded = if column.right {
+                format!("{cell:>width$}")
+            } else if at + 1 == columns.len() {
+                cell.clone()
+            } else {
+                format!("{cell:<width$}")
+            };
+            if at > 0 {
+                body.push(' ');
+            }
+            body.push_str(&padded);
+        }
+        body.push('\n');
+    }
+    body
+}
+
+fn plain(body: String) -> Response {
+    ([(CONTENT_TYPE, "text/plain; charset=UTF-8")], body).into_response()
+}
+
+#[cfg(test)]
+mod tests;

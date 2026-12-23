@@ -1,13 +1,18 @@
 //! Security changes through the REST API in a cluster (ADR 0099): with `security.source = "api"`, a user, a role
 //! mapping or an API key made on one node signs in on every node, and a revoked key on none.
+//! Failed logins count on every node too (ADR 0170).
 
-use std::path::Path;
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use edgewit_security::lockout::ALLOWED_TRIES;
 use http::{HeaderValue, Method, StatusCode};
 use serde_json::{Value, json};
 
-use super::{Cluster, tls::certificates};
+use super::{Cluster, SETTLE, tls::certificates};
 
 /// The bcrypt hash of `test-password`, at the lowest cost, for speed.
 const HASH: &str = "$2b$04$kvQPRrRp1LwUqzrRiFrPM.sKVcgLzfN4eU9FDAxiVI6CkPnOvOefS";
@@ -138,4 +143,33 @@ fn names(listed: &Value) -> Vec<&str> {
         .iter()
         .filter_map(|key| key["name"].as_str())
         .collect()
+}
+
+/// A client that spreads its guesses over the nodes gets as many as on one node (ADR 0170).
+#[tokio::test(flavor = "multi_thread")]
+async fn guesses_spread_over_the_nodes_block_the_client_on_every_node() {
+    let right = login("admin", "test-password");
+    let mut cluster = Cluster::start_as(through_the_api, Some(right.clone())).await;
+    let nodes = cluster.nodes.len();
+
+    cluster.auth = Some(login("admin", "wrong-password"));
+    for guess in 1..ALLOWED_TRIES {
+        let at = usize::try_from(guess).expect("fits") % nodes;
+        let (status, _) = cluster.call(at, Method::GET, "/", None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+    let allowed = health_everywhere(&mut cluster, right.clone()).await;
+    assert_eq!(allowed, vec![StatusCode::OK; nodes], "one guess is left");
+
+    cluster.call(0, Method::GET, "/", None).await;
+    let blocked = vec![StatusCode::UNAUTHORIZED; nodes];
+    let deadline = Instant::now() + SETTLE;
+    loop {
+        let statuses = health_everywhere(&mut cluster, right.clone()).await;
+        if statuses == blocked {
+            break;
+        }
+        assert!(Instant::now() < deadline, "{statuses:?}");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
 }

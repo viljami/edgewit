@@ -28,6 +28,9 @@ use crate::{
     search::column::{ColumnQuery, Num, Test},
 };
 
+/// The field of each document's last `_seq_no`.
+const SEQ_NO: &str = "_seq_no";
+
 /// The JSON field of mapped values.
 pub const FIELDS: &str = "_fields";
 
@@ -78,7 +81,7 @@ pub struct Store {
     fields: Field,
     text: Field,
     norms: Field,
-    /// The highest `_seq_no` in each segment [`Store::docs_since`] read.
+    /// The highest `_seq_no` in each segment without a column of them, as [`Store::written_since`] read it.
     newest_seq_nos: HashMap<tantivy::index::SegmentId, u64>,
     /// The next `_seq_no` the last commit recorded: the searcher holds every operation below it (ADR 0074).
     committed: u64,

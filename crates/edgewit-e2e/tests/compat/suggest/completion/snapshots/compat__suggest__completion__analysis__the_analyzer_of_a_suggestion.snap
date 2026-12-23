@@ -1,0 +1,36 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/analysis.rs
+expression: shown
+---
+{
+  "keyword": [
+    "0+7 \"rolling\"",
+    [
+      "Rolling Stones: 1 1.0"
+    ]
+  ],
+  "none": [
+    400,
+    "illegal_argument_exception",
+    "analyzer [none] doesn't exists",
+    "search_phase_execution_exception"
+  ],
+  "same": [
+    "0+2 \"ny\"",
+    [
+      "NY dolls: 4 1.0"
+    ]
+  ],
+  "stop": [
+    "0+11 \"the rolling\"",
+    [
+      "The Rolling Stones: 0 1.0"
+    ]
+  ],
+  "two words": [
+    "0+9 \"rolling s\"",
+    [
+      "Rolling Stones: 1 1.0"
+    ]
+  ]
+}

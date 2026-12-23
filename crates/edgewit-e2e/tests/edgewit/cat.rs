@@ -37,7 +37,7 @@ async fn cat_indices_lists_every_index_and_refuses_other_formats() {
 
     let (status, rows) = get("?format=json").await;
     let (yaml_status, yaml) = get("?format=yaml").await;
-    let (sort_status, sort) = get("?s=index").await;
+    let (column_status, column) = get("?h=creation.date.year").await;
 
     assert_eq!(status, StatusCode::OK, "{rows}");
     let mut seen: Vec<(String, String, String)> = rows
@@ -66,9 +66,9 @@ async fn cat_indices_lists_every_index_and_refuses_other_formats() {
         yaml["error"]["reason"],
         "Edgewit supports format [text] and [json] for _cat APIs, got [yaml]"
     );
-    assert_eq!(sort_status, StatusCode::BAD_REQUEST);
+    assert_eq!(column_status, StatusCode::BAD_REQUEST);
     assert_eq!(
-        sort["error"]["reason"],
-        "request [/_cat/indices] contains unrecognized parameter: [s]"
+        column["error"]["reason"],
+        "Edgewit does not support _cat/indices column [creation.date.year]"
     );
 }

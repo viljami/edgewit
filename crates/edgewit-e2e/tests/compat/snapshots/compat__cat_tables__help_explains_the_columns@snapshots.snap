@@ -1,0 +1,50 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "duration": [
+    "dur,duration",
+    "duration"
+  ],
+  "end_epoch": [
+    "ete,endEpoch",
+    "end time in seconds since 1970-01-01 00:00:00"
+  ],
+  "end_time": [
+    "eti,endTime",
+    "end time in HH:MM:SS"
+  ],
+  "failed_shards": [
+    "fs,failed_shards",
+    "number of failed shards"
+  ],
+  "id": [
+    "id,snapshot",
+    "unique snapshot"
+  ],
+  "indices": [
+    "i,indices",
+    "number of indices"
+  ],
+  "start_epoch": [
+    "ste,startEpoch",
+    "start time in seconds since 1970-01-01 00:00:00"
+  ],
+  "start_time": [
+    "sti,startTime",
+    "start time in HH:MM:SS"
+  ],
+  "status": [
+    "s,status",
+    "snapshot name"
+  ],
+  "successful_shards": [
+    "ss,successful_shards",
+    "number of successful shards"
+  ],
+  "total_shards": [
+    "ts,total_shards",
+    "number of total shards"
+  ]
+}

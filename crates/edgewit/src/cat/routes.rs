@@ -80,6 +80,10 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         ))
         .routes(documented(
             &[Method::GET],
+            routes!(cat::node_info::snapshots_of_none),
+        ))
+        .routes(documented(
+            &[Method::GET],
             routes!(cat::segments::segments_all),
         ))
         .routes(documented(
