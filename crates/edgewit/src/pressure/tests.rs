@@ -194,3 +194,33 @@ fn document_writes_are_told_by_their_path(
 ) {
     assert_eq!(is_write(&method, path), write);
 }
+
+/// Through it, the handler counts what a pipeline makes of the documents.
+#[rstest]
+#[tokio::test]
+async fn a_write_carries_what_it_counts_for(#[values(true, false)] declared: bool) {
+    let pressure = Arc::new(Pressure::new("100b"));
+    let split = any(|request: Request| async move {
+        let held = request
+            .extensions()
+            .get::<Arc<Held>>()
+            .cloned()
+            .expect("held");
+        to_bytes(request.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        let free = held.free();
+        let taken = held.add(30).is_ok();
+        format!("{free} {taken} {}", held.free())
+    });
+    let app = layer(Router::new().fallback_service(split), Arc::clone(&pressure));
+
+    let (_, body) = answer(&app, write("/i/_bulk", 40, declared)).await;
+    assert_eq!(body, "60 true 30");
+    let (_, body) = answer(&app, write("/i/_bulk", 80, declared)).await;
+    assert_eq!(body, "20 false 20");
+
+    let memory = memory_stats(&pressure);
+    assert_eq!(memory["current"]["coordinating_in_bytes"], 0);
+    assert_eq!(memory["total"]["coordinating_rejections"], 1);
+}
