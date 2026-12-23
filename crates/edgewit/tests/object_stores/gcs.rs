@@ -5,7 +5,7 @@ mod fake;
 use edgewit_objectstore::{Remote, gcs::Credentials};
 use serde_json::json;
 
-use crate::{node, refused, remote_store, round_trip};
+use crate::{node, refused, remote_store, round_trip, searchable};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_snapshot_in_a_gcs_bucket_restores() {
@@ -45,6 +45,21 @@ async fn a_lost_shard_comes_back_from_a_gcs_bucket() {
     };
     let remote = Remote::default().with_gcs(credentials);
     remote_store::round_trip(remote, &repository, stored).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_snapshot_is_searched_in_a_gcs_bucket() {
+    let gcs = fake::start().await;
+    let credentials = Credentials::from_json(gcs.key_file.as_bytes()).unwrap();
+    let repository = json!({"type": "gcs", "settings": {
+        "bucket": "shards", "base_path": "edgewit", "endpoint": gcs.endpoint,
+    }});
+    let stored = || {
+        let service = gcs.service.lock().unwrap();
+        service.objects.keys().cloned().collect()
+    };
+    let remote = Remote::default().with_gcs(credentials);
+    searchable::round_trip(remote, &repository, stored).await;
 }
 
 #[tokio::test]
