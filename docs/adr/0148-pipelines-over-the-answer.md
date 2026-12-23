@@ -44,4 +44,5 @@ bucket, choose among the buckets, or stand beside them. OpenSearch has 15 pipeli
     empty format are a 400.
   - The buckets of a keyed answer are a JSON object, whose keys Edgewit writes in order, whatever `bucket_sort` says.
   - A percentile that `percents` does not list is a 400 in a path.
+  - `moving_avg` takes a `window` written as a text (`"5"`), as Grafana's data source sends it. OpenSearch refuses it.
   - The `holt` models, `minimize` and `predict` of `moving_avg` stay refused.
