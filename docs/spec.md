@@ -313,6 +313,9 @@ With security on (the default), these endpoints need credentials like every othe
   | `data_dir` | **required**, no default |
   | `encryption.key_file` | unset: files are plain. A file outside `data_dir` with 32 random bytes as 64 hexadecimal digits or in Base64: everything in `data_dir` is encrypted (§3 D8, ADR 0160) |
   | `encryption.repository_key_file` | unset: repositories get plain files. A key file as above, the same on every node that uses the repositories: what is written into them is encrypted (ADR 0161) |
+  | `encryption.old_key_file` | unset. The key file from before, beside a new `encryption.key_file`: the start changes the key of `data_dir` (ADR 0162) |
+  | `encryption.repository_read_key_file` | unset. A second key that opens what repositories hold and writes nothing (ADR 0162) |
+  | `encryption.decrypt` | `false`. `true` decrypts `data_dir` at the start (ADR 0162) |
   | `index_definitions_dir` | unset: no definition files |
   | `writer_memory_mb` (per index) | `50`; minimum `15` (tantivy's minimum) |
   | `limits.max_body_bytes` | `104857600` (100 MB, OpenSearch's `http.max_content_length` default) |
