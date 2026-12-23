@@ -31,11 +31,15 @@ files it wrote at each refresh. On an edge cluster of small boards, indexing twi
 - **Peer recovery** of a new or stale replica still copies documents (ADR 0022, ADR 0052); from then on it copies
   segments.
 
+- **`_cat/segment_replication`.** A replica counts the commits its primary told it of until it holds them, the bytes it
+  still has to copy, and how long its last copy took. The coordinating node asks each data node for the lags of its
+  replicas. They are kept in memory. `rejected_requests` is always 0, as Edgewit refuses no write because of a
+  replica's lag, and `detailed` (the time of each stage) is refused with a 400.
+
 ## Consequences
 
 - An index created with `"replication": {"type": "SEGMENT"}` has replicas that use no CPU to index: their cost is the
   network and disk of the new segments, and merged segments are copied again.
-- **Documented divergences.** A replica's searches lag its primary by the time to copy the new segments; OpenSearch's
-  segment replication stats and `_cat/segment_replication` are not there yet; there is no
+- **Documented divergences.** A replica's searches lag its primary by the time to copy the new segments; there is no
   `cluster.indices.replication.strategy` default for new indices; peer recovery copies documents, not files; and a
   rolling upgrade across a tantivy format change must keep primaries and replicas on the same format while it runs.
