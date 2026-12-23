@@ -173,6 +173,8 @@ the ones in force.
 | `blocks.read_only_allow_delete` | `false` | yes | Refuses writes with a 429 and lets deletes through. Set by the flood-stage disk watermark |
 | `unassigned.node_left.delayed_timeout` | `1m` | yes | How long a cluster waits for a node that left before it copies the node's replicas elsewhere |
 | `routing.allocation.require.*`, `include.*`, `exclude.*` | none | yes | Which nodes may hold the index, by name, address or attribute |
+| `number_of_routing_shards` | the shards times a power of two, up to `1024` | no | With `number_of_shards`, which shard a document goes to, as in OpenSearch (vNEXT; accepted without effect before) |
+| `routing_partition_size` | `1` | no | Over how many routing shards the documents of one `routing` are spread (vNEXT). Needs `"_routing": {"required": true}` in the mappings |
 | `max_terms_count` | `65536` | yes | The most values in one `terms` query |
 | `max_regex_length` | `1000` | yes | The longest regular expression in a query |
 | `mapping.total_fields.limit`, `mapping.depth.limit`, `mapping.nested_fields.limit`, `mapping.nested_objects.limit`, `mapping.field_name_length.limit` | `1000`, `20`, `50`, `10000`, `50000` | yes | [Mapping limits](../mappings/) |
@@ -180,7 +182,7 @@ the ones in force.
 | `data.retention` | none | yes | Deletes documents older than this many days, 1 to 3650. Edgewit's own; open-source OpenSearch has no such setting |
 | `timestamp_field` | `@timestamp` | no | The `date` field that gives a document's age for `data.retention` |
 
-`codec`, `number_of_routing_shards`, `translog.durability`, `translog.sync_interval`, `priority` and
+`codec`, `translog.durability`, `translog.sync_interval`, `priority` and
 `append_only.enabled: false` are accepted, checked and shown, and change nothing: templates written for OpenSearch
 apply as they are. Any other setting is refused with OpenSearch's `settings_exception`.
 
