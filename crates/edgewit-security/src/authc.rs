@@ -6,16 +6,18 @@
 
 mod env;
 mod jwt;
+pub mod ldap;
 mod source;
 
 use std::{fs, io, path::Path};
 
-use serde::Deserialize;
+use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 
 pub use self::{
     env::Variables,
     jwt::Jwt,
+    ldap::Ldap,
     source::{Address, KeySource, Tls},
 };
 use crate::files::{self, LoadError};
@@ -36,12 +38,16 @@ pub enum Method {
     /// HTTP Basic with the name and password of an internal user.
     Internal,
     Jwt(Box<Jwt>),
+    /// HTTP Basic with the name and password of a user in a directory.
+    Ldap(Box<Ldap>),
 }
 
 /// The domains to try, in order.
 #[derive(Debug, Clone)]
 pub struct Authc {
     pub domains: Vec<Domain>,
+    /// Where users get more backend roles from, whichever domain signed them in (`authz`), by name.
+    pub roles: Vec<(String, ldap::Roles)>,
     /// The sections of the file that Edgewit reads from its own settings instead.
     pub unread: Vec<String>,
 }
@@ -54,6 +60,7 @@ impl Default for Authc {
                 challenge: true,
                 method: Method::Internal,
             }],
+            roles: Vec::new(),
             unread: Vec::new(),
         }
     }
@@ -75,6 +82,7 @@ struct Config {
 struct Dynamic {
     http: Http,
     authc: Map<String, Value>,
+    authz: Map<String, Value>,
     disable_rest_auth: bool,
     #[serde(flatten)]
     others: Map<String, Value>,
@@ -102,6 +110,18 @@ struct DomainFile {
     http_authenticator: Part,
     #[serde(default = "Part::internal")]
     authentication_backend: Part,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RolesFile {
+    authorization_backend: Part,
+    #[serde(rename = "http_enabled")]
+    _http_enabled: Option<Value>,
+    #[serde(rename = "transport_enabled")]
+    _transport_enabled: Option<Value>,
+    #[serde(rename = "description")]
+    _description: Option<Value>,
 }
 
 /// An authenticator or a backend: its type and settings.
@@ -171,14 +191,9 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
     }
 
     let mut domains = Vec::new();
-    for (name, mut value) in dynamic.authc {
+    for (name, value) in dynamic.authc.into_iter().filter(is_on) {
         let refused = |why: String| refused(format!("authc.{name}: {why}"));
-        if value.get("http_enabled") == Some(&Value::Bool(false)) {
-            continue;
-        }
-        env::fill(&mut value, variables).map_err(refused)?;
-        let file: DomainFile =
-            serde_json::from_value(value).map_err(|err| refused(err.to_string()))?;
+        let file: DomainFile = section(value, variables).map_err(refused)?;
         if file.http_enabled {
             domains.push((
                 file.order,
@@ -192,10 +207,43 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
         ));
     }
     domains.sort_by_key(|(order, _)| *order);
+    let mut roles = Vec::new();
+    for (name, value) in dynamic.authz.into_iter().filter(is_on) {
+        let refused = |why: String| refused(format!("authz.{name}: {why}"));
+        let RolesFile {
+            authorization_backend: Part { kind, config, .. },
+            ..
+        } = section(value, variables).map_err(refused)?;
+        match kind.as_str() {
+            "ldap" => {
+                let source = ldap::Roles::new(config.unwrap_or_default(), dir).map_err(refused)?;
+                roles.push((name, source));
+            }
+            // The internal users have their roles from signing in.
+            "noop" | "intern" => {}
+            _ => {
+                return Err(refused(format!(
+                    "the authorization_backend [{kind}] is not supported: set http_enabled to false"
+                )));
+            }
+        }
+    }
     Ok(Authc {
         domains: domains.into_iter().map(|(_, domain)| domain).collect(),
+        roles,
         unread: dynamic.others.into_iter().map(|(name, _)| name).collect(),
     })
+}
+
+/// Whether a domain is on. One that is off may say anything.
+fn is_on((_, domain): &(String, Value)) -> bool {
+    domain.get("http_enabled") != Some(&Value::Bool(false))
+}
+
+/// The section `value` with its variables filled in.
+fn section<T: DeserializeOwned>(mut value: Value, variables: Variables<'_>) -> Result<T, String> {
+    env::fill(&mut value, variables)?;
+    serde_json::from_value(value).map_err(|err| err.to_string())
 }
 
 fn domain(name: String, file: DomainFile, dir: &Path) -> Result<Domain, String> {
@@ -207,6 +255,10 @@ fn domain(name: String, file: DomainFile, dir: &Path) -> Result<Domain, String> 
     let backend = file.authentication_backend.kind;
     let method = match (kind.as_str(), backend.as_str()) {
         ("basic", "intern" | "internal") => Method::Internal,
+        ("basic", "ldap") => {
+            let config = file.authentication_backend.config.unwrap_or_default();
+            Method::Ldap(Box::new(Ldap::new(config, dir)?))
+        }
         ("jwt" | "openid", "noop") => Method::Jwt(Box::new(Jwt::new(
             kind == "openid",
             config.unwrap_or_default(),

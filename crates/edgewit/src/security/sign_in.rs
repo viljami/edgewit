@@ -14,14 +14,14 @@ use axum::{
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use edgewit_security::{
-    Subject, apitoken,
-    authc::{Authc, Jwt, Method},
+    Security, Subject, apitoken,
+    authc::{Authc, Domain, Jwt, Method},
     jwt::{self, Token},
     lockout::Lockout,
     user::User,
 };
 
-use super::{Layer, audit};
+use super::{Layer, audit, directory::Away};
 
 /// The challenges OpenSearch's security plugin sends with a 401.
 const BASIC: &str = r#"Basic realm="OpenSearch Security""#;
@@ -41,6 +41,9 @@ pub struct Refusal {
     /// Whether it carries a JSON Web Token. Nobody can guess a signature, so such a request does not count as a failed
     /// login: the tokens of many users may expire behind the one address of Dashboards.
     is_token: bool,
+    /// Whether a directory that may know the user did not answer. The password may be right, so this does not count
+    /// either, unless it is that of an internal user.
+    is_away: bool,
 }
 
 impl Credentials {
@@ -116,11 +119,15 @@ impl Layer {
             let subject = self.tokens.sign_in(self, token).map(Arc::new);
             return subject.ok_or(refusal(&self.authc));
         }
-        let mut is_token = false;
+        let (mut is_token, mut is_away) = (false, false);
         for domain in &self.authc.domains {
             let (found, subject) = match &domain.method {
-                Method::Internal => match authorization.and_then(basic) {
-                    Some((name, password)) => (true, self.internal(name, password, host).await),
+                Method::Internal | Method::Ldap(_) => match authorization.and_then(basic) {
+                    Some(credentials) => {
+                        let subject = self.password(domain, credentials, host).await;
+                        is_away |= subject.is_err();
+                        (true, subject.unwrap_or_default())
+                    }
                     None => (false, None),
                 },
                 Method::Jwt(jwt) => {
@@ -135,10 +142,14 @@ impl Layer {
                     if let Some(Err(why)) = &user {
                         tracing::debug!("{}: the token is refused: {why}", domain.name);
                     }
-                    let subject = user.and_then(Result::ok).map(|user| {
-                        let config = self.security.config();
-                        Arc::new(self.security.subject(&config, user, host))
-                    });
+                    let subject = match user {
+                        Some(Ok(user)) => {
+                            let user = self.directories.with_roles(user, None).await;
+                            let config = self.security.config();
+                            Some(Arc::new(self.security.subject(&config, user, host)))
+                        }
+                        _ => None,
+                    };
                     is_token |= token.is_some();
                     (token.is_some(), subject)
                 }
@@ -150,11 +161,13 @@ impl Layer {
                 return Err(Refusal {
                     challenge: Some(challenge(&domain.method)),
                     is_token,
+                    is_away,
                 });
             }
         }
         Err(Refusal {
             is_token,
+            is_away,
             ..refusal(&self.authc)
         })
     }
@@ -166,22 +179,40 @@ impl Layer {
         jwt.user(&token, &keys, now())
     }
 
-    /// The internal user `name`, if `password` is right.
-    async fn internal(
+    /// The user that a name and a password sign in through `domain`, `None` when they are wrong.
+    async fn password(
         &self,
-        name: String,
-        password: String,
+        domain: &Domain,
+        (name, password): (String, String),
         host: Option<IpAddr>,
-    ) -> Option<Arc<Subject>> {
+    ) -> Result<Option<Arc<Subject>>, Away> {
         if let Some(subject) = self.security.cached(&name, &password, host) {
-            return Some(subject);
+            return Ok(Some(subject));
         }
-        let _permit = self.checks.acquire().await.ok()?;
-        let security = Arc::clone(&self.security);
-        tokio::task::spawn_blocking(move || security.authenticate(&name, &password, host))
-            .await
-            .ok()
-            .flatten()
+        let config = self.security.config();
+        let (user, entry) = if let Method::Ldap(_) = &domain.method {
+            match self
+                .directories
+                .sign_in(&domain.name, &name, &password)
+                .await?
+            {
+                Some((user, entry)) => (user, Some(entry)),
+                None => return Ok(None),
+            }
+        } else {
+            let (config, name, password) = (Arc::clone(&config), name.clone(), password.clone());
+            let Ok(_permit) = self.checks.acquire().await else {
+                return Ok(None);
+            };
+            let check = move || Security::verify(&config, &name, &password);
+            match tokio::task::spawn_blocking(check).await {
+                Ok(Some(user)) => (user, None),
+                _ => return Ok(None),
+            }
+        };
+        let user = self.directories.with_roles(user, entry).await;
+        let credentials = (name.as_str(), password.as_str());
+        Ok(Some(self.security.admit(&config, credentials, user, host)))
     }
 }
 
@@ -195,7 +226,7 @@ fn now() -> i64 {
 
 fn challenge(method: &Method) -> &'static str {
     match method {
-        Method::Internal => BASIC,
+        Method::Internal | Method::Ldap(_) => BASIC,
         Method::Jwt(_) => BEARER,
     }
 }
@@ -206,6 +237,7 @@ fn refusal(authc: &Authc) -> Refusal {
     Refusal {
         challenge: asking.map(|domain| challenge(&domain.method)),
         is_token: false,
+        is_away: false,
     }
 }
 
@@ -258,7 +290,12 @@ pub async fn failed(
             None => "with a malformed Authorization header".to_owned(),
         };
         tracing::warn!("failed login {what} from {address}");
-        if let Some(peer) = peer.filter(|_| name.is_some() || !refusal.is_token) {
+        let is_internal = |name: &String| layer.security.config().internal_users.contains_key(name);
+        let counts = match &name {
+            Some(name) => !refusal.is_away || is_internal(name),
+            None => !refusal.is_token,
+        };
+        if let Some(peer) = peer.filter(|_| counts) {
             count_failure(&layer.lockout, peer.ip());
             if let Some(context) = layer.cluster.get() {
                 crate::cluster::logins::tell(context, peer.ip());

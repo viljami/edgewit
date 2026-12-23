@@ -13,6 +13,7 @@ pub mod audit;
 pub mod audit_api;
 pub mod bodies;
 pub mod dashboards_api;
+pub mod directory;
 pub mod identity;
 pub mod indices;
 pub(crate) mod on_behalf;
@@ -86,6 +87,8 @@ pub struct Layer {
     pub authc: Authc,
     /// The keys of the identity providers among them (ADR 0173).
     providers: provider::Providers,
+    /// The directories among them (ADR 0175).
+    directories: directory::Directories,
     checks: Semaphore,
     /// Failed logins per client address, those the other nodes of a cluster saw included (ADR 0170).
     pub(crate) lockout: Lockout,
@@ -118,6 +121,7 @@ impl Layer {
             restapi_roles: settings.restapi_roles_enabled.clone(),
             authc: Authc::default(),
             providers: provider::Providers::default(),
+            directories: directory::Directories::default(),
             checks: Semaphore::new(CONCURRENT_CHECKS),
             lockout: Lockout::default(),
             writes: tokio::sync::Mutex::new(()),
@@ -169,9 +173,10 @@ impl Layer {
     ///
     /// # Errors
     ///
-    /// A certificate or a key for the connection to an identity provider that cannot be read.
+    /// A certificate or a key for the connection to an identity provider or a directory that cannot be read.
     pub fn with_authc(mut self, authc: Authc) -> Result<Self, String> {
         self.providers = provider::Providers::new(&authc)?;
+        self.directories = directory::Directories::new(&authc)?;
         self.authc = authc;
         Ok(self)
     }
