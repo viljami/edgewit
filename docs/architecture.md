@@ -113,6 +113,10 @@ once, and `top_hits::condition` writes the query of a bucket's documents.
 `auto_dates` widens the buckets of an `auto_date_histogram` while it collects, `varied` clusters the numbers of a
 `variable_width_histogram`, and the `reduce` of each brings the shards' buckets together (ADR 0188).
 
+`finish` runs once a shard's search is over (ADR 0196): `significant::background` counts how many documents have each
+value of a `significant_terms` or `significant_text`, `significant::heuristic` scores them, and `sample` runs the
+aggregations inside a `sampler` or `diversified_sampler` on its best documents. `significant::text` reads the words.
+
 `digests` answers `percentiles`, `percentile_ranks` and `median_absolute_deviation` from a `tdigest`, `points` holds
 `geo_bounds` and `geo_centroid`, `weighted` holds `weighted_avg`, and `measure` gives the one number of a metric that
 orders buckets. `decimal` writes and reads numbers in a `format` (ADR 0156).
