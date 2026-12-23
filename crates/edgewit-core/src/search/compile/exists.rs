@@ -19,7 +19,7 @@ pub fn exists(ctx: &Context<'_>, path: &str, boost: f32) -> Compiled {
         Some(FieldType::Object(properties)) => {
             collect_leaves(ctx.mappings, properties, path, &mut leaves);
         }
-        Some(field) => leaves.push((ctx.mappings.target(path).to_owned(), column_root(field))),
+        Some(field) => leaves.push((ctx.mappings.target(path).into_owned(), column_root(field))),
     }
     let clauses: Vec<(Occur, Compiled)> = leaves
         .into_iter()
@@ -51,7 +51,7 @@ fn collect_leaves(
             collect_leaves(mappings, inner, &full, out);
         } else {
             let field = fields::lookup(mappings, &full).unwrap_or(field);
-            out.push((mappings.target(&full).to_owned(), column_root(field)));
+            out.push((mappings.target(&full).into_owned(), column_root(field)));
         }
     }
 }

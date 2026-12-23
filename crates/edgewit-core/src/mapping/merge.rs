@@ -107,7 +107,9 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
         (FieldType::Object(current), FieldType::Object(added)) => {
             merge_properties(current, added, &format!("{path}."))
         }
-        (FieldType::Text(current), FieldType::Text(added)) => {
+        (FieldType::Text(current), FieldType::Text(added))
+            if current.match_only == added.match_only =>
+        {
             unchanged(path, &current.fixed_params(), &added.fixed_params())?;
             current.search_analyzer.clone_from(&added.search_analyzer);
             current

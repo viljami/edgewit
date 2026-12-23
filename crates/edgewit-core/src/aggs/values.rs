@@ -46,7 +46,7 @@ impl Typed {
     #[must_use]
     pub fn of(field: Option<&FieldType>, format: Option<&str>) -> Self {
         match field {
-            Some(FieldType::Keyword) => Self::Keyword,
+            Some(FieldType::Keyword | FieldType::Binary(_)) => Self::Keyword,
             Some(FieldType::Ip) => Self::Ip,
             Some(FieldType::GeoPoint) => Self::GeoPoint,
             Some(FieldType::Long | FieldType::Integer | FieldType::Short | FieldType::Byte) => {
@@ -66,6 +66,7 @@ impl Typed {
                 FieldType::Object(_)
                 | FieldType::Text(_)
                 | FieldType::Completion(_)
+                | FieldType::FlatObject
                 | FieldType::Alias(_),
             )
             | None => Self::Unmapped,

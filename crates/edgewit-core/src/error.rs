@@ -43,7 +43,7 @@ pub struct Detail {
 
 impl IndexError {
     /// An error OpenSearch reports without an index name, such as a refused create body (T-52).
-    fn of_kind(kind: ErrorKind, reason: impl Into<String>) -> Self {
+    pub(crate) fn of_kind(kind: ErrorKind, reason: impl Into<String>) -> Self {
         Self {
             kind,
             reason: reason.into(),

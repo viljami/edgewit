@@ -14,7 +14,7 @@ use crate::{
     error::IndexError,
     fields::{self, Conflicts},
     java_number,
-    mapping::{DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties, alias},
+    mapping::{DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties, alias, binary, flat},
 };
 
 /// The body of an index request as a JSON object.
@@ -233,6 +233,13 @@ impl Walk<'_> {
                 }
                 _ => Ok(()),
             },
+            Value::Object(_) if matches!(field, FieldType::Binary(false)) => Err(
+                IndexError::mapper_parsing("failed to parse").with_caused_by(
+                    IndexError::illegal_argument(
+                        "Malformed content, found extra data after parsing: END_OBJECT",
+                    ),
+                ),
+            ),
             // OpenSearch's `scaled_float` skips a bad number, and refuses an object all the same.
             Value::Object(_)
                 if matches!(field, FieldType::ScaledFloat(_))
@@ -241,6 +248,9 @@ impl Walk<'_> {
                 Err(IndexError::mapper_parsing("failed to parse"))
             }
             _ if self.mappings.skips_malformed(full) => Ok(()),
+            _ if matches!(field, FieldType::FlatObject) => Err(self
+                .refusal(full, field.name(), value)
+                .rooted_in(flat::not_an_object(full, value))),
             _ => Err(self.refusal(full, field.name(), value)),
         }
     }
@@ -330,7 +340,7 @@ fn geo_point(full: &str, value: &Value) -> Result<(), IndexError> {
 /// strings, fractions truncated for integer types.
 pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
     match field {
-        FieldType::Keyword | FieldType::Text(_) => !value.is_object(),
+        FieldType::Keyword | FieldType::Text(_) | FieldType::Binary(false) => !value.is_object(),
         FieldType::Long => integer(value, i64::MIN.into(), i64::MAX.into()),
         FieldType::Integer => integer(value, i32::MIN.into(), i32::MAX.into()),
         FieldType::Short => integer(value, i16::MIN.into(), i16::MAX.into()),
@@ -348,6 +358,8 @@ pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
         }
         FieldType::Ip => value.as_str().and_then(crate::ip::encode).is_some(),
         FieldType::GeoPoint => crate::geo::parse(value, "").is_ok(),
+        FieldType::Binary(true) => value.as_str().and_then(binary::decode).is_some(),
+        FieldType::FlatObject => value.is_object(),
         FieldType::Object(_) | FieldType::Completion(_) | FieldType::Alias(_) => false,
     }
 }

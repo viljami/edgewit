@@ -58,8 +58,8 @@ fn rename_source(source: &mut Source, mappings: &Mappings) {
 
 fn rename_field(field: &mut String, mappings: &Mappings) {
     let target = mappings.target(field);
-    if target != field {
-        *field = target.to_owned();
+    if *target != **field {
+        *field = target.into_owned();
     }
 }
 

@@ -9,7 +9,7 @@ use crate::{
     analysis::Analyzer,
     completion::contexts::Contexts,
     error::IndexError,
-    mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties},
+    mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties, flat},
 };
 
 /// One indexed value.
@@ -67,7 +67,7 @@ pub fn metadata(path: &str) -> Option<&'static str> {
 }
 
 /// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`] that
-/// the user may read. An alias is the field it stands for.
+/// the user may read. An alias is the field it stands for, and a `flat_object`, or any path inside one, a `keyword`.
 #[must_use]
 pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
     if let Some(name) = metadata(path) {
@@ -75,13 +75,19 @@ pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
         let hidden = name == IGNORED && mappings.hides_fields();
         return (!hidden).then_some(&FieldType::Keyword);
     }
-    match lookup_in(&mappings.properties, path)? {
-        FieldType::Alias(target) => lookup_in(&mappings.properties, target),
-        field => Some(field),
-    }
+    let field = match lookup_in(&mappings.properties, path) {
+        Some(FieldType::Alias(_)) | None => {
+            lookup_in(&mappings.properties, &mappings.target(path))?
+        }
+        Some(field) => field,
+    };
+    Some(match field {
+        FieldType::FlatObject => &FieldType::Keyword,
+        field => field,
+    })
 }
 
-/// The field at a dotted `path` under `properties`.
+/// The field at a dotted `path` under `properties`; the `flat_object` for a path inside one.
 #[must_use]
 pub fn lookup_in<'a>(mut properties: &'a Properties, path: &str) -> Option<&'a FieldType> {
     let mut parts = path.split('.').peekable();
@@ -93,6 +99,7 @@ pub fn lookup_in<'a>(mut properties: &'a Properties, path: &str) -> Option<&'a F
         properties = match field {
             FieldType::Object(inner) => inner,
             FieldType::Text(text) => &text.fields,
+            FieldType::FlatObject => return Some(field),
             _ => return None,
         };
     }
@@ -130,6 +137,12 @@ pub fn leaves_of(properties: &Properties) -> Vec<String> {
     out
 }
 
+/// Whether the field at `path` is a `match_only_text`.
+#[must_use]
+pub fn is_match_only(mappings: &Mappings, path: &str) -> bool {
+    matches!(lookup(mappings, path), Some(FieldType::Text(text)) if text.match_only)
+}
+
 /// OpenSearch's error for sorting or aggregating on a `text` field, which has no per-document values.
 #[must_use]
 pub fn fielddata_disabled(path: &str) -> IndexError {
@@ -158,7 +171,12 @@ pub fn with_doc_values<'a>(
     if let Some(name) = metadata(path) {
         return Err(no_fielddata(name, name));
     }
-    let path = mappings.target(path);
+    let path = &*mappings.target(path);
+    if mappings.flat(path) == Some(path) {
+        return Err(IndexError::illegal_argument(format!(
+            "Field [{path}] of type [flat_object] does not support doc_value in root field"
+        )));
+    }
     match lookup(mappings, path) {
         Some(FieldType::Text(_)) => Err(fielddata_disabled(path)),
         Some(field @ FieldType::Completion(_)) => Err(no_fielddata(path, field.name())),
@@ -166,7 +184,7 @@ pub fn with_doc_values<'a>(
             Err(IndexError::illegal_argument(format!(
                 "Can't load fielddata on [{path}] because fielddata is unsupported on fields of type [{}]. Use doc \
                  values instead.",
-                field.name()
+                mappings.type_name(path, field)
             )))
         }
         field => Ok(field),
@@ -394,6 +412,15 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found) {
             } else {
                 out.waiting.push((path.to_owned(), value.clone()));
             }
+        }
+        Value::Object(_) if matches!(field, FieldType::FlatObject) => {
+            flat::walk(path, value, &mut |of, text| {
+                out.values
+                    .push((of.to_owned(), Indexed::Keyword(text.clone())));
+                if of != path {
+                    out.values.push((path.to_owned(), Indexed::Keyword(text)));
+                }
+            });
         }
         // One bad point leaves out all of the field's points, as in OpenSearch.
         _ if matches!(field, FieldType::GeoPoint) => {

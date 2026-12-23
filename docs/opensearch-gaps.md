@@ -42,7 +42,7 @@ Still missing:
 
 | Missing | Note |
 |---|---|
-| `geo_shape`, `flat_object`, `binary`, `match_only_text`, `wildcard`, `knn_vector` | |
+| `geo_shape`, `knn_vector` | `flat_object`, `binary`, `match_only_text` and `wildcard` are done in vNEXT (ADRs 0195 to 0198) |
 | Zone ids and localized offsets in date patterns, `locale` | All 83 built-in names are read since 9.0.0 (ADR 0179), Java patterns since 3.35.0 (ADR 0075) |
 | The filters `condition`, `min_hash`, `delimited_payload`, `hunspell`, `kstem` and the decompounders, word lists from files | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155) |
 | Queries: `terms_set`, `script_score`, `more_like_this`, `geo_shape`, `geo_polygon`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |

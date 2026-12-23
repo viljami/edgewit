@@ -253,7 +253,7 @@ pub(super) fn expand(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(St
         };
         for name in names.iter().copied() {
             // A pattern that names a field and its alias has the field twice.
-            let target = mappings.target(name);
+            let target = &*mappings.target(name);
             let name = if names.contains(&target) {
                 target
             } else {
@@ -267,7 +267,7 @@ pub(super) fn expand(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(St
     }
     java_hash::in_map_order(&mut resolved, |(name, _)| name);
     for (name, _) in &mut resolved {
-        *name = mappings.target(name).to_owned();
+        *name = mappings.target(name).into_owned();
     }
     resolved
 }

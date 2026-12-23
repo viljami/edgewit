@@ -19,7 +19,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   synonyms (which [change with a request](https://viljami.github.io/edgewit/guides/custom-analyzers/#change-synonyms-with-a-request)) and n-grams, and normalizers for `keyword` fields. `ignore_malformed` and `ignore_conflicts` keep a document when a value does not fit the mapping. Scroll, point in time, `collapse`, `post_filter`, `rescore`, "did you mean" suggestions, [completion as people type](https://viljami.github.io/edgewit/guides/search-as-you-type/) and highlighting, with the [places of the words](https://viljami.github.io/edgewit/guides/highlighting/#places-of-the-words) if you ask. `profile` tells [which part of a search is slow](https://viljami.github.io/edgewit/guides/slow-searches/). SQL and PPL on a single node.
 - **Aggregations:** `terms`, histograms, ranges, `filter`, `composite`, `multi_terms`, `nested`, percentiles and their ranks, `weighted_avg`, `geo_bounds`, `cardinality`,
   `top_hits` and pipelines such as `bucket_sort` and `max_bucket`. `terms` counts are exact on any number of shards.
-- **Ingest:** streamed `_bulk`, dynamic mappings and templates, pipelines with 34 processors such as `grok`, and one that
+- **Ingest:** streamed `_bulk`, dynamic mappings and templates, `flat_object` for labels with unknown keys, pipelines with 34 processors such as `grok`, and one that
   splits a document into many.
 - **Index management:** aliases, also of data streams (8.1.0), templates, data streams (6.1.0), rollover, Index State Management with a disk budget, rollups and data retention.
 - **Clusters:** an elected manager (Raft), replicas with failover, nodes that only search, disk watermarks, zones, rolling upgrades, and search

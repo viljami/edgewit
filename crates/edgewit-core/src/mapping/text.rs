@@ -4,7 +4,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{FieldType, Mappings, Options, Properties, parse_field};
+use super::{
+    FieldType, Mappings, Options, Properties,
+    match_only::{self, MATCH_ONLY},
+    options, parse_field,
+};
 use crate::{
     analysis::{
         Analyzer, builtin, params,
@@ -29,6 +33,9 @@ pub struct TextField {
     /// Multi-fields: the same value indexed again as other types, at `{field}.{name}`.
     #[serde(default, skip_serializing_if = "Properties::is_empty")]
     pub fields: Properties,
+    /// Whether it is a `match_only_text` field ([`super::match_only`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub match_only: bool,
     #[serde(skip)]
     bound: Bound,
 }
@@ -78,6 +85,18 @@ impl Mappings {
 }
 
 impl TextField {
+    pub(super) fn of_match_only() -> Self {
+        Self {
+            match_only: true,
+            ..Self::default()
+        }
+    }
+
+    #[must_use]
+    pub fn type_name(&self) -> &'static str {
+        if self.match_only { MATCH_ONLY } else { "text" }
+    }
+
     /// The analyzer that indexes values.
     #[must_use]
     pub fn index_analyzer(&self) -> Analyzer {
@@ -169,9 +188,19 @@ impl TextField {
         ];
         if value.is_null() && OWN.contains(&param) {
             return Err(IndexError::mapper_parsing(format!(
-                "[{param}] on mapper [{}] of type [text] must not have a [null] value",
-                last(path)
+                "[{param}] on mapper [{}] of type [{}] must not have a [null] value",
+                last(path),
+                self.type_name()
             )));
+        }
+        if self.match_only
+            && let Some(known) = match_only::set(param, value)?
+        {
+            return if known {
+                Ok(true)
+            } else {
+                Err(options::unknown(param, last(path), self.type_name()))
+            };
         }
         match param {
             "analyzer" => self.analyzer = Some(params::text(value)),
@@ -198,7 +227,7 @@ impl TextField {
     /// The field as `GET /{index}/_mapping` shows it.
     pub(super) fn render(&self, render_properties: &dyn Fn(&Properties) -> Value) -> Value {
         let mut out = Map::new();
-        out.insert("type".to_owned(), "text".into());
+        out.insert("type".to_owned(), self.type_name().into());
         let index = self.index_name();
         let default = if self.bound.default_search {
             DEFAULT_SEARCH
@@ -315,9 +344,10 @@ fn multi_fields(
     let mut properties = Properties::new();
     for (name, definition) in fields {
         let field = parse_field(name, &format!("{path}.{name}"), definition, options)?;
-        if matches!(field, FieldType::Object(_)) {
+        if matches!(field, FieldType::Object(_) | FieldType::FlatObject) {
             return Err(IndexError::mapper_parsing(format!(
-                "Type [object] cannot be used in multi field [{name}]"
+                "Type [{}] cannot be used in multi field [{name}]",
+                field.name()
             )));
         }
         if matches!(field, FieldType::Alias(_)) {

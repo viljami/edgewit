@@ -122,7 +122,10 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
                 .collect();
             format!("({})", shown.join(" | "))
         }
-        Query::Places(query) => boosted(places::query(query), query.boost),
+        Query::Places(query) => boosted(
+            constant(mappings, &query.field, places::query(query)),
+            query.boost,
+        ),
         Query::Spans(query) => boosted(places::span(&query.field, &query.span), query.boost),
         Query::MultiMatch(_) => "multi_match".to_owned(),
         Query::QueryString(query) => format!("query_string({})", query.query),
@@ -202,7 +205,7 @@ fn points(field: &str, low: &str, high: &str) -> String {
 fn term(mappings: &Mappings, field: &str, value: &Value) -> String {
     let value = text(value);
     match fields::lookup(mappings, field) {
-        Some(FieldType::Text(_)) => format!("{field}:{value}"),
+        Some(FieldType::Text(text)) if !text.match_only => format!("{field}:{value}"),
         Some(kind) if integer_bounds(kind).is_some() => points(field, &value, &value),
         _ => format!(
             "ConstantScore({field}:{})",
@@ -386,13 +389,13 @@ fn phrase(mappings: &Mappings, query: &MatchPhrase) -> String {
     };
     let shown = match words.as_slice() {
         [] => return wordless(query.zero_terms_all, query.boost),
-        [one] => format!("{field}:{}", one.text),
+        [one] => constant(mappings, field, format!("{field}:{}", one.text)),
         _ => {
             let words = words.iter();
             let places: Vec<(Vec<&str>, u32)> = words
                 .map(|word| (vec![word.text.as_str()], word.position))
                 .collect();
-            places::phrase(field, &places, query.slop)
+            constant(mappings, field, places::phrase(field, &places, query.slop))
         }
     };
     boosted(shown, query.boost)
@@ -426,7 +429,17 @@ fn phrase_prefix(mappings: &Mappings, query: &PhrasePrefix) -> String {
         max_expansions: Some(query.max_expansions),
         boost: query.boost,
     };
-    boosted(places::query(&query), query.boost)
+    let shown = constant(mappings, &query.field, places::query(&query));
+    boosted(shown, query.boost)
+}
+
+/// `shown`, whose score does not depend on what it finds in a `match_only_text` field.
+fn constant(mappings: &Mappings, field: &str, shown: String) -> String {
+    if fields::is_match_only(mappings, field) {
+        format!("ConstantScore({shown})")
+    } else {
+        shown
+    }
 }
 
 /// A text query without words, which finds nothing or, with `zero_terms_query: all`, everything.

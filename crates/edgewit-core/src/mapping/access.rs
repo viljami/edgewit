@@ -3,14 +3,14 @@
 
 use serde_json::Value;
 
-use super::{MappingUpdate, Mappings, malformed, normalizer};
+use super::{FieldType, MappingUpdate, Mappings, malformed, normalizer, wildcard};
 use crate::{error::IndexError, fields};
 
 impl Mappings {
     /// Whether the field at `path` is indexed: `true` unless its mapping says `index: false`.
     #[must_use]
     pub fn is_indexed(&self, path: &str) -> bool {
-        !self.follows_options || !is_off(self.options.get(path), "index")
+        !self.follows_options || !is_off(self.given(path), "index")
     }
 
     /// Whether the field at `path` has doc values: `true` unless its mapping says `doc_values: false`; a metadata
@@ -18,7 +18,7 @@ impl Mappings {
     #[must_use]
     pub fn has_doc_values(&self, path: &str) -> bool {
         fields::metadata(path).is_none()
-            && (!self.follows_options || !is_off(self.options.get(path), "doc_values"))
+            && (!self.follows_options || !is_off(self.given(path), "doc_values"))
     }
 
     /// Whether the `keyword` field at `path` leaves `text` out: it is longer than `ignore_above`, as Java counts it.
@@ -46,15 +46,41 @@ impl Mappings {
             let Some(field) = fields::lookup_in(&self.properties, &path) else {
                 continue;
             };
+            let [from, to] =
+                [&self.options, &update.options].map(|of| wildcard::name_of(of, &path, field));
+            let given = fields::lookup_in(&update.properties, &path);
+            if given == Some(field) && from != to {
+                return Err(IndexError::illegal_argument(format!(
+                    "mapper [{path}] cannot be changed from type [{from}] to [{to}]"
+                )));
+            }
+            if matches!(
+                (given, field),
+                (Some(FieldType::FlatObject), FieldType::FlatObject)
+            ) && is_off(self.options.get(&path), "index")
+                != is_off(update.options.get(&path), "index")
+            {
+                return Err(IndexError::illegal_argument(format!(
+                    "Mapper for [{path}] conflicts with existing mapping:\n[mapper [{path}] has different [index] \
+                     values, mapper [{path}] has different [index_options] values]"
+                )));
+            }
             let mut fixed: Vec<(&str, String, String)> = Vec::new();
-            if self.follows_options {
+            let is_binary = |field: &FieldType| matches!(field, FieldType::Binary(_));
+            // One that is `binary` on one side only changes its type, which is refused as such.
+            let comparable = given.is_none_or(|given| is_binary(given) == is_binary(field));
+            if self.follows_options && comparable {
                 let (current, given) = (self.options.get(&path), update.options.get(&path));
                 fixed.extend(["index", "doc_values"].map(|param| {
                     let is_on = |options| (!is_off(options, param)).to_string();
-                    (param, is_on(current), is_on(given))
+                    let name = match (param, field) {
+                        ("index", FieldType::Binary(_)) => "store",
+                        _ => param,
+                    };
+                    (name, is_on(current), is_on(given))
                 }));
             }
-            if fields::lookup_in(&update.properties, &path) == Some(field) {
+            if given == Some(field) {
                 let name = |options| normalizer::name_of(options, &path).to_owned();
                 fixed.push(("normalizer", name(&self.options), name(&update.options)));
             }
