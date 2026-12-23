@@ -19,6 +19,7 @@ use tantivy::{
 
 use super::{
     column::{Num, Test},
+    request::Missing,
     sort::{Key, SegmentKeys, SortField, SortKind},
 };
 
@@ -299,10 +300,16 @@ impl SegmentHits {
             return false;
         };
         let bound = match worst.first() {
-            // A missing value has no place in the column's lookup.
-            _ if field.spec.missing_first => return false,
-            Some(key @ Key::Long(n)) if *key != field.missing() => Num::Int(*n),
-            Some(key @ Key::Double(n)) if *key != field.missing() => Num::Float(*n),
+            // The column's lookup knows neither missing values nor ones the sort computes.
+            _ if !field.by_best()
+                || field.spec.missing != Missing::Last
+                || field.spec.numeric_type.is_some() =>
+            {
+                return false;
+            }
+
+            Some(key @ Key::Long(n)) if *key != field.missing => Num::Int(*n),
+            Some(key @ Key::Double(n)) if *key != field.missing => Num::Float(*n),
             _ => return false,
         };
         if self.block.as_ref().is_none_or(|(end, _)| doc >= *end) {

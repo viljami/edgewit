@@ -159,7 +159,8 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     let mut hits = Vec::new();
     let (mut total, mut stopped) = (0, false);
     let mut max_score = None;
-    let mut fields = Vec::new();
+    // How each target sorts: one may hold a field as an address or a `float` where another does not.
+    let mut sorts: Vec<Vec<SortField>> = Vec::with_capacity(targets.len());
     // `top_hits` runs after the buckets are known (T-153); the engine gets the rest.
     let engine_aggs = request.aggs.as_deref().map(aggs::top_hits::strip);
     let mut aggregated = engine_aggs.as_deref().map(Reduction::new);
@@ -173,7 +174,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         if target > 0 && stop::now() {
             break;
         }
-        fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)
+        let fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)
             .map_err(|err| err.on_shard(&meta.name))?;
         let plan = Plan {
             fields: &fields,
@@ -208,8 +209,9 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
             (a, b) => a.or(b),
         };
         hits.extend(collected.hits);
+        sorts.push(fields);
     }
-    best(&fields, &mut hits, keep);
+    best(sorts.first().map_or(&[], Vec::as_slice), &mut hits, keep);
     let page: Vec<Hit> = hits
         .into_iter()
         .skip(usize::try_from(request.from).unwrap_or(usize::MAX))
@@ -218,7 +220,8 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     let mut rendered = page
         .iter()
         .map(|hit| {
-            let shown = render_hit(targets, request, &fields, hit, field_sorted, &mut markers)?;
+            let fields = &sorts[hit.target];
+            let shown = render_hit(targets, request, fields, hit, field_sorted, &mut markers)?;
             breaker::grew(breaker::size_of(&shown));
             charge.check("hits")?;
             Ok(shown)
@@ -264,11 +267,7 @@ fn sort_specs(
                     .on_shard(first),
             );
         }
-        vec![SortSpec {
-            field: "_score".to_owned(),
-            descending: true,
-            missing_first: false,
-        }]
+        vec![SortSpec::new("_score", true)]
     } else {
         request.sort.clone()
     };

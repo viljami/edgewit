@@ -208,18 +208,10 @@ pub(crate) fn fetch(
 pub(crate) fn tie_break(parsed: &mut SearchRequest) -> bool {
     let sorted = !parsed.sort.is_empty();
     if !sorted {
-        parsed.sort.push(sort_on("_score", true));
+        parsed.sort.push(SortSpec::new("_score", true));
     }
-    parsed.sort.push(sort_on("_shard_doc", false));
+    parsed.sort.push(SortSpec::new("_shard_doc", false));
     sorted
-}
-
-fn sort_on(field: &str, descending: bool) -> SortSpec {
-    SortSpec {
-        field: field.to_owned(),
-        descending,
-        missing_first: false,
-    }
 }
 
 /// A scroll page as `_search` answers it, and the sort values to continue after. The tie-breaker leaves the hits'

@@ -1,0 +1,237 @@
+//! What a `sort` entry reads on one index: the kind of its values and what a missing one sorts as, with OpenSearch's
+//! errors for parameters that do not fit the field.
+//! <https://github.com/opensearch-project/OpenSearch/blob/3.10.1/server/src/main/java/org/opensearch/search/sort/FieldSortBuilder.java>
+
+use num_traits::AsPrimitive;
+use serde_json::{Number, Value};
+
+use super::{Key, SortField, SortKind};
+use crate::{
+    aggs::render::java_double,
+    error::{ErrorKind, IndexError},
+    fields, ip, java_number,
+    mapping::{FieldType, Mappings},
+    search::request::{Missing, NumericType, SortMode, SortSpec},
+};
+
+/// The index a sort reads, for its errors.
+pub(super) struct On<'a> {
+    pub mappings: &'a Mappings,
+    pub index: &'a str,
+    pub uuid: &'a str,
+}
+
+impl On<'_> {
+    pub(super) fn field(&self, spec: &SortSpec) -> Result<SortField, IndexError> {
+        let kind = self.kind(spec)?;
+        Ok(SortField {
+            spec: spec.clone(),
+            missing: missing(spec, kind)?,
+            kind,
+        })
+    }
+
+    fn kind(&self, spec: &SortSpec) -> Result<SortKind, IndexError> {
+        let path = spec.field.as_str();
+        let unmapped;
+        let field = match path {
+            "_score" => return Ok(SortKind::Score),
+            // Its parameters are read, and mean nothing.
+            "_doc" => return Ok(SortKind::Doc),
+            "_shard_doc" => return Ok(SortKind::ShardDoc),
+            "_index" => {
+                self.check(spec, "_index", None)?;
+                return Ok(SortKind::Index);
+            }
+            _ => match fields::with_doc_values(self.mappings, path)? {
+                Some(FieldType::Object(_)) | None => {
+                    unmapped = self.unmapped(spec)?;
+                    &unmapped
+                }
+                Some(field) => field,
+            },
+        };
+        let kind = kind_of(field);
+        self.check(spec, field.name(), kind)?;
+        let kind = kind.ok_or_else(|| {
+            IndexError::illegal_argument(
+                "can't sort on geo_point field without using specific sorting feature, like geo_distance",
+            )
+        })?;
+        match spec.numeric_type {
+            None => Ok(kind),
+            Some(NumericType::Long | NumericType::Date) => Ok(SortKind::Long),
+            Some(NumericType::Double) => Ok(SortKind::Double),
+            Some(NumericType::DateNanos) if matches!(field, FieldType::Date(_)) => {
+                Err(IndexError::illegal_argument(
+                    "[numeric_type] [date_nanos] in [sort] is not supported by Edgewit yet",
+                ))
+            }
+            Some(NumericType::DateNanos) => Err(IndexError::illegal_argument(
+                "trying to convert a known date time formatter to a nanosecond one, wrong field used?",
+            )),
+        }
+    }
+
+    /// The type `unmapped_type` gives a field the index lacks.
+    fn unmapped(&self, spec: &SortSpec) -> Result<FieldType, IndexError> {
+        let path = &spec.field;
+        let Some(name) = &spec.unmapped_type else {
+            return Err(self.refuse(format!("No mapping found for [{path}] in order to sort on")));
+        };
+        match FieldType::named(name) {
+            Some(FieldType::Text(_)) => Err(fields::fielddata_disabled("__anonymous_text")),
+            Some(FieldType::Object(_)) => Err(IndexError::illegal_argument(format!(
+                "[unmapped_type] cannot be [{name}], which has no values to sort by"
+            ))),
+            Some(field) => Ok(field),
+            None => Err(IndexError::illegal_argument(format!(
+                "No mapper found for type [{name}]"
+            ))),
+        }
+    }
+
+    /// Refuses the parameters that only a number can have on a field of type `name`.
+    fn check(&self, spec: &SortSpec, name: &str, kind: Option<SortKind>) -> Result<(), IndexError> {
+        if kind.is_some_and(SortKind::numeric) {
+            return Ok(());
+        }
+        if matches!(
+            spec.mode,
+            Some(SortMode::Sum | SortMode::Avg | SortMode::Median)
+        ) {
+            return Err(self
+                .refuse("we only support AVG, MEDIAN and SUM on number based fields".to_owned()));
+        }
+        if spec.numeric_type.is_some() {
+            return Err(self.refuse(format!(
+                "[numeric_type] option cannot be set on a non-numeric field, got {name}"
+            )));
+        }
+        Ok(())
+    }
+
+    fn refuse(&self, reason: String) -> IndexError {
+        IndexError {
+            index: Some(self.index.to_owned()),
+            index_uuid: Some(self.uuid.to_owned()),
+            ..IndexError::of(ErrorKind::QueryShardException, reason)
+        }
+    }
+}
+
+/// How the values of `field` sort; `None` when they do not.
+fn kind_of(field: &FieldType) -> Option<SortKind> {
+    Some(match field {
+        FieldType::Keyword => SortKind::Keyword,
+        FieldType::Ip => SortKind::Ip,
+        FieldType::Long | FieldType::Date(_) => SortKind::Long,
+        FieldType::Integer | FieldType::Short | FieldType::Byte | FieldType::Boolean => {
+            SortKind::Int
+        }
+        FieldType::Double => SortKind::Double,
+        FieldType::Float => SortKind::Float,
+        FieldType::GeoPoint | FieldType::Text(_) | FieldType::Object(_) => return None,
+    })
+}
+
+/// The key of a document without a value: the last one, or the first with `missing: _first`, unless `missing` gives
+/// a value.
+fn missing(spec: &SortSpec, kind: SortKind) -> Result<Key, IndexError> {
+    let first = match &spec.missing {
+        Missing::Last => false,
+        Missing::First => true,
+        Missing::As(value) => return given(value, kind),
+    };
+    let high = spec.descending == first;
+    Ok(match kind {
+        SortKind::Long => Key::Long(if high { i64::MAX } else { i64::MIN }),
+        SortKind::Int => Key::Long(if high { i32::MAX } else { i32::MIN }.into()),
+        SortKind::Double | SortKind::Float => Key::Double(if high {
+            f64::INFINITY
+        } else {
+            f64::NEG_INFINITY
+        }),
+        _ => Key::Text(None),
+    })
+}
+
+/// `value`, a `missing` that names no place, as a key of `kind`: a number narrowed as Java narrows it, a string read
+/// as Java's `parseLong`, `parseInt`, `parseFloat` or `parseDouble` does.
+fn given(value: &Value, kind: SortKind) -> Result<Key, IndexError> {
+    let text = java_text(value);
+    let number = value.as_number();
+    let whole = |parsed: Option<i64>| parsed.ok_or_else(|| IndexError::number_format(&text));
+    let decimal = |parsed: Option<f64>| {
+        parsed.ok_or_else(|| {
+            if text.trim_matches(|ch: char| ch <= ' ').is_empty() {
+                IndexError::of(ErrorKind::NumberFormatException, "empty String")
+            } else {
+                IndexError::number_format(&text)
+            }
+        })
+    };
+    Ok(match (kind, number) {
+        (SortKind::Long, Some(number)) => Key::Long(long(number)),
+        (SortKind::Long, None) => Key::Long(whole(java_number::parse_long(&text))?),
+        (SortKind::Int, Some(number)) => Key::Long(int(number).into()),
+        (SortKind::Int, None) => Key::Long(whole(
+            java_number::parse_long(&text).filter(|n| i32::try_from(*n).is_ok()),
+        )?),
+        (SortKind::Double, Some(number)) => Key::Double(double(number)),
+        (SortKind::Double, None) => Key::Double(decimal(java_number::parse_double(&text))?),
+        (SortKind::Float, Some(number)) => Key::Double(single(double(number))),
+        (SortKind::Float, None) => {
+            Key::Double(decimal(java_number::parse_float(&text).map(f64::from))?)
+        }
+        (SortKind::Keyword, _) => Key::Text(Some(text)),
+        // OpenSearch reads the bytes of the text as an address, whatever they are.
+        (SortKind::Ip, _) => Key::Text(Some(ip::encode(&text).ok_or_else(|| {
+            IndexError::illegal_argument(format!("'{text}' is not an IP string literal."))
+        })?)),
+        // These always have a value.
+        (SortKind::Score | SortKind::Doc | SortKind::ShardDoc | SortKind::Index, _) => {
+            Key::Text(None)
+        }
+    })
+}
+
+/// A string as it is, and a number or boolean as Java writes it.
+fn java_text(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Number(number) if number.is_f64() => java_double(double(number)),
+        other => other.to_string(),
+    }
+}
+
+/// Java's `Number.longValue`: a fraction is cut, what is too large stops at the end, and a whole number past the end
+/// of a long keeps its low bits.
+fn long(number: &Number) -> i64 {
+    number
+        .as_i64()
+        .or_else(|| number.as_u64().map(AsPrimitive::as_))
+        .unwrap_or_else(|| double(number).as_())
+}
+
+/// Java's `Number.intValue`: like [`long`], for an int.
+fn int(number: &Number) -> i32 {
+    if number.is_f64() {
+        double(number).as_()
+    } else {
+        long(number).as_()
+    }
+}
+
+fn double(number: &Number) -> f64 {
+    number.as_f64().unwrap_or(f64::NAN)
+}
+
+/// `value` at the precision of a `float`.
+pub(super) fn single(value: f64) -> f64 {
+    let single: f32 = value.as_();
+    f64::from(single)
+}
+
+#[cfg(test)]
+mod tests;

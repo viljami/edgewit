@@ -31,6 +31,10 @@ const LONGEST: usize = 64;
 
 /// The terms of `field` under `base` (a JSON path and the string type) that `rule` lets match `term`, with their
 /// boosts; all of them, or the best `size`, in term order.
+///
+/// # Errors
+///
+/// Any tantivy failure.
 pub fn expand(
     searcher: &Searcher,
     field: Field,

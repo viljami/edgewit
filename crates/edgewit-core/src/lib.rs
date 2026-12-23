@@ -56,6 +56,7 @@ pub mod snapshot;
 pub mod sql;
 pub mod stop;
 pub mod store;
+pub mod suggest;
 pub mod template;
 pub mod units;
 pub mod update;
