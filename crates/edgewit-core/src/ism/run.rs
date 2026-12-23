@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value, json};
 
 use super::{
-    ActionKind, Condition, Policy, Rollover,
+    Action, ActionKind, Condition, Policy, Retry, Rollover, Transition, actions,
+    force_merge::{self, Merges},
     managed::{ActionMeta, Managed, Phase, Step},
     snapshot,
 };
@@ -27,12 +28,17 @@ enum Outcome {
     Deleted,
 }
 
-/// Steps every managed index once as of `now_ms`; snapshot actions use `snapshots`. Entries of deleted indices are
+/// What the actions that go on between runs need from the node.
+pub trait Api: Snapshots + Merges {}
+
+impl<T: Snapshots + Merges> Api for T {}
+
+/// Steps every managed index once as of `now_ms`; snapshots and force merges go through `api`. Entries of deleted indices are
 /// dropped. Returns a line for each index whose step failed.
 ///
 /// A repository may take minutes not to answer, so the snapshot actions run first, while others may change metadata:
 /// what they did to an index is kept if its entry is then still the same.
-pub fn run_all(engine: &Engine, now_ms: i64, snapshots: &dyn Snapshots) -> Vec<String> {
+pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
     if !engine.is_recovered() {
         return Vec::new();
     }
@@ -53,7 +59,7 @@ pub fn run_all(engine: &Engine, now_ms: i64, snapshots: &dyn Snapshots) -> Vec<S
         if takes_snapshot(&entry)
             && let Some(meta) = index_of(&name, &entry)
         {
-            let next = step(engine, &meta, entry.clone(), now_ms, snapshots);
+            let next = step(engine, &meta, entry.clone(), now_ms, api);
             snapshotted.insert(name, (entry, next));
         }
     }
@@ -72,7 +78,7 @@ pub fn run_all(engine: &Engine, now_ms: i64, snapshots: &dyn Snapshots) -> Vec<S
                     // Its next run takes the snapshot.
                     _ => continue,
                 },
-                Some(meta) => step(engine, &meta, entry, now_ms, snapshots),
+                Some(meta) => step(engine, &meta, entry, now_ms, api),
             };
             let result = match next {
                 Ok(Outcome::Keep(next)) => store.record(&name, &uuid, Some(*next)),
@@ -130,9 +136,8 @@ fn step(
     meta: &IndexMeta,
     mut managed: Managed,
     now_ms: i64,
-    snapshots: &dyn Snapshots,
+    api: &dyn Api,
 ) -> Result<Outcome, IndexError> {
-    let name = &meta.name;
     let Some(policy) = managed.policy.clone() else {
         let Some((policy, seq_no)) = engine.ism().policy(&managed.policy_id)? else {
             managed.failed = true;
@@ -185,56 +190,101 @@ fn step(
             });
             managed.consumed_retries = 0;
             managed.snapshot_name = None;
+            managed.max_num_segments = None;
         }
-        return match &action.kind {
-            ActionKind::Delete => match engine.delete_indices(name) {
-                Ok(_) => Ok(Outcome::Deleted),
-                // A data stream's newest backing index stays.
-                Err(err) if err.kind == ErrorKind::IllegalArgumentException => {
-                    managed.step = Some(Step {
-                        name: "attempt_delete".to_owned(),
-                        start_time: now_ms,
-                        status: "failed".to_owned(),
-                    });
-                    count_failure(&mut managed, action.retry.count);
-                    managed.info = message(&format!("Failed to delete index [index={name}]"));
-                    managed.info.insert("cause".to_owned(), err.reason.into());
-                    Ok(Outcome::Keep(Box::new(managed)))
-                }
-                Err(err) => Err(err),
-            },
-            ActionKind::Rollover(rollover) => {
-                attempt_rollover(
-                    engine,
-                    meta,
-                    &mut managed,
-                    rollover,
-                    action.retry.count,
-                    now_ms,
-                );
-                Ok(Outcome::Keep(Box::new(managed)))
-            }
-            ActionKind::Snapshot(action_snapshot) => {
-                snapshot::run(
-                    meta,
-                    &mut managed,
-                    action_snapshot,
-                    action.retry.count,
-                    now_ms,
-                    snapshots,
-                );
-                Ok(Outcome::Keep(Box::new(managed)))
-            }
-        };
+        if timed_out(&mut managed, action, now_ms) {
+            return Ok(Outcome::Keep(Box::new(managed)));
+        }
+        return act(engine, meta, managed, action, now_ms, api);
     }
     transition(engine, meta, &policy, &mut managed, now_ms)?;
+    Ok(Outcome::Keep(Box::new(managed)))
+}
+
+/// Fails the index's policy when `action` has gone on for longer than its `timeout`. Answers whether it has.
+fn timed_out(managed: &mut Managed, action: &Action, now_ms: i64) -> bool {
+    let limit = action.timeout.as_deref().map(millis);
+    let Some(running) = &mut managed.action else {
+        return false;
+    };
+    if limit.is_none_or(|limit| now_ms.saturating_sub(running.start_time) <= limit) {
+        return false;
+    }
+    running.failed = true;
+    managed.failed = true;
+    managed.info = message("Action timed out");
+    if let Some(step) = &mut managed.step {
+        "timed_out".clone_into(&mut step.status);
+    }
+    true
+}
+
+/// The time value `text` in milliseconds.
+fn millis(text: &str) -> i64 {
+    units::time_ms(text)
+        .and_then(|ms| i64::try_from(ms).ok())
+        .unwrap_or(i64::MAX)
+}
+
+/// Runs the next step of `action`.
+fn act(
+    engine: &Engine,
+    meta: &IndexMeta,
+    mut managed: Managed,
+    action: &Action,
+    now_ms: i64,
+    api: &dyn Api,
+) -> Result<Outcome, IndexError> {
+    let name = &meta.name;
+    let retries = action.retry.count;
+    match &action.kind {
+        ActionKind::Delete => match engine.delete_indices(name) {
+            Ok(_) => return Ok(Outcome::Deleted),
+            // A data stream's newest backing index stays.
+            Err(err) if err.kind == ErrorKind::IllegalArgumentException => {
+                managed.step = Some(Step {
+                    name: "attempt_delete".to_owned(),
+                    start_time: now_ms,
+                    status: "failed".to_owned(),
+                });
+                count_failure(&mut managed, retries);
+                managed.info = message(&format!("Failed to delete index [index={name}]"));
+                managed.info.insert("cause".to_owned(), err.reason.into());
+            }
+            Err(err) => return Err(err),
+        },
+        ActionKind::Rollover(rollover) => {
+            attempt_rollover(engine, meta, &mut managed, rollover, retries, now_ms);
+        }
+        ActionKind::Snapshot(snapshot) => {
+            snapshot::run(meta, &mut managed, snapshot, retries, now_ms, api);
+        }
+        ActionKind::ForceMerge(segments) => {
+            force_merge::run(
+                engine,
+                meta,
+                &mut managed,
+                (*segments, retries),
+                now_ms,
+                api,
+            );
+        }
+        kind => actions::run(engine, name, &mut managed, kind, retries, now_ms),
+    }
     Ok(Outcome::Keep(Box::new(managed)))
 }
 
 /// Whether the step ends its action: the last step of the action completed, or the state's transitions are being
 /// checked, which follow its actions.
 fn action_done(step: &Step) -> bool {
-    step.name == TRANSITION_STEP || (step.status == "completed" && step.name != snapshot::ATTEMPT)
+    step.name == TRANSITION_STEP
+        || (step.status == "completed"
+            && ![
+                snapshot::ATTEMPT,
+                force_merge::READ_ONLY_STEP,
+                force_merge::CALL,
+            ]
+            .contains(&step.name.as_str()))
 }
 
 /// The step that checks a state's transitions.
@@ -273,14 +323,24 @@ fn transition(
         managed.info = message(&format!("Policy has completed. [index={name}]"));
         return Ok(());
     }
-    let (_, docs, bytes) = engine.stats_of(name)?;
+    let (docs, bytes) = if !state.transitions.iter().any(Transition::counts) {
+        (0, 0)
+    } else if meta.closed {
+        managed.step = Some(Step {
+            name: TRANSITION_STEP.to_owned(),
+            start_time: now_ms,
+            status: "failed".to_owned(),
+        });
+        managed.info = message(&format!("Failed to transition index [index={name}]"));
+        managed.info.insert("cause".to_owned(), "closed".into());
+        count_failure(managed, Retry::default().count);
+        return Ok(());
+    } else {
+        let (_, docs, bytes) = engine.stats_of(name)?;
+        (docs, bytes)
+    };
     let age = now_ms.saturating_sub(i64::try_from(meta.creation_date).unwrap_or(i64::MAX));
     let since_rollover = managed.rollover_time.map(|at| now_ms.saturating_sub(at));
-    let millis = |text: &str| {
-        units::time_ms(text)
-            .and_then(|ms| i64::try_from(ms).ok())
-            .unwrap_or(i64::MAX)
-    };
     let met = |condition: &Option<Condition>| match condition {
         None | Some(Condition::Always) => true,
         Some(Condition::MinIndexAge(text)) => age >= millis(text),

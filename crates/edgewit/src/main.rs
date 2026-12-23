@@ -409,6 +409,7 @@ async fn ism_scheduler(
     api: axum::Router,
     every: Duration,
 ) {
+    let merges = Arc::default();
     let mut tick = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
@@ -416,10 +417,12 @@ async fn ism_scheduler(
         if node.settings.guards().blocked() {
             continue;
         }
-        let (engine, api) = (Arc::clone(&engine), api.clone());
+        let (engine, api, merges) = (Arc::clone(&engine), api.clone(), Arc::clone(&merges));
         let now_ms = edgewit_core::search::now();
-        match tokio::task::spawn_blocking(move || edgewit::sm_jobs::ism_tick(&engine, &api, now_ms))
-            .await
+        match tokio::task::spawn_blocking(move || {
+            edgewit::sm_jobs::ism_tick(&engine, &api, &merges, now_ms)
+        })
+        .await
         {
             Ok(failures) => {
                 for failure in failures {

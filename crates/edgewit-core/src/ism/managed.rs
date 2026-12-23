@@ -25,6 +25,8 @@ pub struct Managed {
     pub rollover_time: Option<i64>,
     /// The snapshot the current snapshot action started: its `action_properties`.
     pub snapshot_name: Option<String>,
+    /// How far the current force merge action merges: its `action_properties`.
+    pub max_num_segments: Option<u32>,
     pub failed: bool,
     pub consumed_retries: u64,
     pub policy_completed: bool,
@@ -49,7 +51,7 @@ pub struct ActionMeta {
 pub struct Step {
     pub name: String,
     pub start_time: i64,
-    /// `completed`, `condition_not_met` or `failed`.
+    /// `completed`, `condition_not_met`, `failed` or `timed_out`.
     pub status: String,
 }
 
@@ -102,6 +104,9 @@ impl Managed {
                 if let Some(snapshot) = &self.snapshot_name {
                     shown["action_properties"] = json!({"snapshot_name": snapshot});
                 }
+                if let Some(segments) = self.max_num_segments {
+                    shown["action_properties"] = json!({"max_num_segments": segments});
+                }
                 put("action", shown);
             }
             if let (None, Some(step)) = (&self.transition_to, &self.step) {
@@ -113,9 +118,11 @@ impl Managed {
             if self.policy_completed {
                 put("policy_completed", json!(true));
             }
+            // The plugin counts here what went wrong with the policy itself, not with an action.
+            let of_action = self.action.as_ref().is_some_and(|action| action.failed);
             put(
                 "retry_info",
-                json!({"failed": self.failed, "consumed_retries": self.consumed_retries}),
+                json!({"failed": self.failed && !of_action, "consumed_retries": 0}),
             );
             put("info", Value::Object(self.info.clone()));
         }

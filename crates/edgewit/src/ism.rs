@@ -53,7 +53,11 @@ pub async fn put_policy(
         })
         .transpose()?;
     let policy = Policy::parse(&id, &body, now()).map_err(OpenSearchError::from)?;
-    let (entry, created) = blocking(move || engine.ism().put(policy, if_seq_no)).await?;
+    let (entry, created) = blocking(move || {
+        engine.check_policy(&policy)?;
+        engine.ism().put(policy, if_seq_no)
+    })
+    .await?;
     let mut response = render::json(&entry.render_put(), pretty);
     if created {
         *response.status_mut() = StatusCode::CREATED;
