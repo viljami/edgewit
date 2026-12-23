@@ -8,15 +8,17 @@ use super::{FieldType, Mappings, Options, TextField, copies, values, wildcard};
 use crate::{analysis::params, document::preview, error::IndexError, fields};
 
 const EAGER: &str = "eager_global_ordinals";
+const IGNORE_Z: &str = "ignore_z_value";
 const META: &str = "meta";
 const SIMILARITY: &str = "similarity";
 const SKIP_LIST: &str = "skip_list";
 
 /// Those that an update takes over, so that one it does not mention is gone.
-const UPDATED: [&str; 7] = [
+const UPDATED: [&str; 8] = [
     copies::PARAM,
     values::COERCE,
     EAGER,
+    IGNORE_Z,
     "index_options",
     META,
     SIMILARITY,
@@ -46,6 +48,7 @@ pub(super) fn set(
         copies::PARAM => copies::parse(value),
         values::COERCE if fields::is_number(field) => Some(flag(value)?.into()),
         META => meta(name, value)?,
+        IGNORE_Z if matches!(field, FieldType::GeoPoint) => Some(ignore_z(name, value)?),
         SKIP_LIST if has_skip_list(field) => flag(value)?.then_some(Value::Bool(true)),
         EAGER if is_text || is_keyword => flag(value)?.then_some(Value::Bool(true)),
         SIMILARITY if is_text || is_keyword => similarity(name, value)?,
@@ -74,13 +77,9 @@ fn has(kind: &str, field: &FieldType, param: &str) -> bool {
     match param {
         copies::PARAM | META => true,
         // The two refuse `null` before they look at the name, but for the parameters that they read themselves.
-        _ if ["geo_point", "geo_shape"].contains(&kind) => ![
-            "coerce",
-            "ignore_malformed",
-            "ignore_z_value",
-            "orientation",
-        ]
-        .contains(&param),
+        _ if ["geo_point", "geo_shape"].contains(&kind) => {
+            !["coerce", "ignore_malformed", IGNORE_Z, "orientation"].contains(&param)
+        }
         values::COERCE => fields::is_number(field),
         SKIP_LIST => has_skip_list(field),
         "boost" | "index_options" | EAGER => is_word,
@@ -212,6 +211,15 @@ fn boost(name: &str, value: &Value) -> Result<Option<Value>, IndexError> {
         Some(1.0) => Ok(None),
         Some(_) => Err(unsupported("boost", &given, name)),
         None => Err(IndexError::number_format(&given)),
+    }
+}
+
+/// Whether a point may have an altitude, which nothing reads.
+fn ignore_z(name: &str, value: &Value) -> Result<Value, IndexError> {
+    if super::shape::flag(name, IGNORE_Z, value)? {
+        Ok(true.into())
+    } else {
+        Err(unsupported(IGNORE_Z, "false", name))
     }
 }
 

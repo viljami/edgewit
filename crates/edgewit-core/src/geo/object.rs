@@ -23,7 +23,7 @@ pub(super) fn read(object: &Map<String, Value>) -> Result<Point, Refusal> {
     }
     if has(["geohash", "geohash"]) {
         return match object.get("geohash") {
-            Some(Value::String(text)) => hash::centre(text),
+            Some(Value::String(text)) => hash::corner(text),
             _ => refused("geohash must be a string"),
         };
     }
@@ -63,6 +63,7 @@ fn geojson(object: &Map<String, Value>) -> Result<Point, Refusal> {
             lat: lat.as_f64().unwrap_or_default(),
             lon: lon.as_f64().unwrap_or_default(),
         }),
+        Some([] | [_]) => refused("[geo_point] field type should have at least two dimensions"),
         _ => refused("numeric value expected"),
     }
 }

@@ -110,7 +110,7 @@ impl ShapeField {
     }
 }
 
-fn flag(name: &str, param: &str, value: &Value) -> Result<bool, IndexError> {
+pub(super) fn flag(name: &str, param: &str, value: &Value) -> Result<bool, IndexError> {
     params::text(value).parse().map_err(|_| {
         IndexError::illegal_argument(format!("Could not convert [{name}.{param}] to boolean"))
     })

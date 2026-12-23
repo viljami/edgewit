@@ -131,26 +131,16 @@ fn whole(number: f64) -> i64 {
     format!("{number:.0}").parse().unwrap_or(0)
 }
 
-/// The south-west corner of the cell when `text` is a geohash, which a `missing` value means by one.
-#[must_use]
-pub fn corner(text: &str) -> Option<Point> {
-    let [lat, lon] = cell(text).ok()?;
-    Some(Point {
-        lat: lat.0,
-        lon: lon.0,
-    })
-}
-
-/// The centre of a geohash cell.
+/// The south-west corner of a geohash cell, which OpenSearch takes for the point that a geohash names.
 ///
 /// # Errors
 ///
 /// [`Refusal::Malformed`] in OpenSearch's words.
-pub fn centre(text: &str) -> Result<Point, Refusal> {
+pub fn corner(text: &str) -> Result<Point, Refusal> {
     let [lat, lon] = cell(text)?;
     Ok(Point {
-        lat: f64::midpoint(lat.0, lat.1),
-        lon: f64::midpoint(lon.0, lon.1),
+        lat: lat.0,
+        lon: lon.0,
     })
 }
 
@@ -159,20 +149,15 @@ fn cell(text: &str) -> Result<[(f64, f64); 2], Refusal> {
     if text.is_empty() {
         return Err(Refusal::Malformed("empty geohash".to_owned()));
     }
-    if text.len() > LONGEST {
-        return Err(Refusal::Malformed(format!("unsupported geohash [{text}]")));
-    }
     let (mut lat, mut lon) = ((-90.0_f64, 90.0_f64), (-180.0_f64, 180.0_f64));
     let mut even = true;
-    for symbol in text.bytes() {
+    // What comes after says nothing more.
+    for symbol in text.chars().take(LONGEST) {
         let index = BASE32
             .iter()
-            .position(|known| *known == symbol.to_ascii_lowercase())
+            .position(|known| char::from(*known) == symbol)
             .ok_or_else(|| {
-                Refusal::Malformed(format!(
-                    "unsupported symbol [{}] in geohash [{text}]",
-                    char::from(symbol)
-                ))
+                Refusal::Malformed(format!("unsupported symbol [{symbol}] in geohash [{text}]"))
             })?;
         for bit in (0..5).rev() {
             let range = if even { &mut lon } else { &mut lat };
