@@ -191,6 +191,11 @@ own API for snapshots and force merges. `crates/edgewit::ism` serves `_plugins/_
 the matches of a query; `index_stats` counts what `_stats` reports. `crates/edgewit` adds `msearch` (`_msearch`),
 `delete_by_query` and `stats`.
 
+`search::one_shard` finds a shard's best hits, and `search::rescore` scores them again (ADR 0158). `search::named`
+gathers the queries with a `_name` while `search::query` parses the body, and `search::annotate` adds
+`matched_queries` and `_explanation` to the hits that are answered. `search::limits` checks the windows of a search
+against the settings of its index.
+
 ## Node and cluster APIs (ADR 0019)
 
 `crates/edgewit::node` is the node's identity (config names plus ids from `<data_dir>/node.json`, which `node::claim` checks and stamps with this version before anything else opens `data_dir`, ADR 0134) and holds the
