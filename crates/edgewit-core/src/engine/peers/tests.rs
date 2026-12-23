@@ -55,7 +55,7 @@ impl Peers for Oldest {
         (self.0, self.1) >= since
     }
 
-    fn publish(&self) -> Result<(), String> {
+    fn change(&self, _: &mut dyn FnMut() -> Result<(), String>) -> Result<(), String> {
         unreachable!()
     }
 }
