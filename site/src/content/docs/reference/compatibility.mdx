@@ -70,7 +70,8 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
 - **Simple query string:** `simple_query_string` with `+`, `|`, `-`, `"phrases"~2`, `fox*`, `quikc~1`, `(groups)` and `flags`,
   joined as OpenSearch joins them: `a | b + c` is `(a | b) + c` (7.0.0).
 - **Paging and sorting:** `from`/`size`, `sort` by field, `_doc` or `_score`, `search_after`, `_source` filtering,
-  `fields` and `docvalue_fields` (with a date `format`), `track_total_hits` and `collapse` with `inner_hits` (in a cluster too, across nodes, 3.45.0).
+  `fields` and `docvalue_fields` (with a date `format`), `track_total_hits`, `collapse` with `inner_hits` (in a cluster too, across nodes, 3.45.0), and `post_filter`, `min_score`,
+  `terminate_after` and `indices_boost` (vNEXT).
 
 ## Aggregations
 
