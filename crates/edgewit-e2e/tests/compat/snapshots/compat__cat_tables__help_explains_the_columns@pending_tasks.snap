@@ -1,0 +1,22 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "insertOrder": [
+    "o",
+    "task insertion order"
+  ],
+  "priority": [
+    "p",
+    "task priority"
+  ],
+  "source": [
+    "s",
+    "task source"
+  ],
+  "timeInQueue": [
+    "t",
+    "how long task has been in queue"
+  ]
+}

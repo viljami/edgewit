@@ -1,0 +1,66 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "active_shards_percent": [
+    "asp,activeShardsPercent",
+    "active number of shards in percent"
+  ],
+  "cluster": [
+    "cl",
+    "cluster name"
+  ],
+  "discovered_cluster_manager": [
+    "dcm,dm,discovered_master",
+    "cluster manager is discovered or not"
+  ],
+  "epoch": [
+    "t,time",
+    "seconds since 1970-01-01 00:00:00"
+  ],
+  "init": [
+    "i,shards.initializing,shardsInitializing",
+    "number of initializing nodes"
+  ],
+  "max_task_wait_time": [
+    "mtwt,maxTaskWaitTime",
+    "wait time of longest task pending"
+  ],
+  "node.data": [
+    "nd,nodeData",
+    "number of nodes that can store data"
+  ],
+  "node.total": [
+    "nt,nodeTotal",
+    "total number of nodes"
+  ],
+  "pending_tasks": [
+    "pt,pendingTasks",
+    "number of pending tasks"
+  ],
+  "pri": [
+    "p,shards.primary,shardsPrimary",
+    "number of primary shards"
+  ],
+  "relo": [
+    "r,shards.relocating,shardsRelocating",
+    "number of relocating nodes"
+  ],
+  "shards": [
+    "t,sh,shards.total,shardsTotal",
+    "total number of shards"
+  ],
+  "status": [
+    "st",
+    "health status"
+  ],
+  "timestamp": [
+    "ts,hms,hhmmss",
+    "time in HH:MM:SS"
+  ],
+  "unassign": [
+    "u,shards.unassigned,shardsUnassigned",
+    "number of unassigned shards"
+  ]
+}

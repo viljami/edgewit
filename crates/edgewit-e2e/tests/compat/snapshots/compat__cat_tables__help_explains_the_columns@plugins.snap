@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "component": [
+    "c",
+    "component"
+  ],
+  "name": [
+    "n",
+    "node name"
+  ],
+  "version": [
+    "v",
+    "component version"
+  ]
+}

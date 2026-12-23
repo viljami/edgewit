@@ -1,0 +1,54 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "cluster_manager": [
+    "cm,m,master",
+    "*:current cluster manager"
+  ],
+  "cpu": [
+    "cpu",
+    "recent cpu usage"
+  ],
+  "heap.percent": [
+    "hp,heapPercent",
+    "used heap ratio"
+  ],
+  "id": [
+    "id,nodeId",
+    "unique node id"
+  ],
+  "ip": [
+    "i",
+    "ip address"
+  ],
+  "load_15m": [
+    "l",
+    "15m load avg"
+  ],
+  "load_1m": [
+    "l",
+    "1m load avg"
+  ],
+  "load_5m": [
+    "l",
+    "5m load avg"
+  ],
+  "name": [
+    "n",
+    "node name"
+  ],
+  "node.role": [
+    "r,role,nodeRole",
+    "m:master eligible node, d:data node, i:ingest node, -:coordinating node only"
+  ],
+  "node.roles": [
+    "rs,all roles",
+    "-:coordinating node only"
+  ],
+  "ram.percent": [
+    "rp,ramPercent",
+    "used machine memory ratio"
+  ]
+}

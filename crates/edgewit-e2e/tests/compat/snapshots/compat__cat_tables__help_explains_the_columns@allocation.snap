@@ -1,0 +1,42 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "disk.avail": [
+    "da,diskAvail",
+    "disk available"
+  ],
+  "disk.indices": [
+    "di,diskIndices",
+    "disk used by OpenSearch indices"
+  ],
+  "disk.percent": [
+    "dp,diskPercent",
+    "percent disk used"
+  ],
+  "disk.total": [
+    "dt,diskTotal",
+    "total capacity of all volumes"
+  ],
+  "disk.used": [
+    "du,diskUsed",
+    "disk used (total, not just OpenSearch)"
+  ],
+  "host": [
+    "h",
+    "host of node"
+  ],
+  "ip": [
+    "",
+    "ip of node"
+  ],
+  "node": [
+    "n",
+    "name of node"
+  ],
+  "shards": [
+    "s",
+    "number of shards on node"
+  ]
+}

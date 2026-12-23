@@ -1,0 +1,62 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_tables.rs
+expression: known
+---
+{
+  "committed": [
+    "ic,isCommitted",
+    "is segment committed"
+  ],
+  "compound": [
+    "ico,isCompound",
+    "is segment compound"
+  ],
+  "docs.count": [
+    "dc,docsCount",
+    "number of docs in segment"
+  ],
+  "docs.deleted": [
+    "dd,docsDeleted",
+    "number of deleted docs in segment"
+  ],
+  "generation": [
+    "g,gen",
+    "segment generation"
+  ],
+  "index": [
+    "i,idx",
+    "index name"
+  ],
+  "ip": [
+    "",
+    "ip of node where it lives"
+  ],
+  "prirep": [
+    "p,pr,primaryOrReplica",
+    "primary or replica"
+  ],
+  "searchable": [
+    "is,isSearchable",
+    "is segment searched"
+  ],
+  "segment": [
+    "seg",
+    "segment name"
+  ],
+  "shard": [
+    "s,sh",
+    "shard name"
+  ],
+  "size": [
+    "si",
+    "segment size in bytes"
+  ],
+  "size.memory": [
+    "sm,sizeMemory",
+    "segment memory in bytes"
+  ],
+  "version": [
+    "v,ver",
+    "version"
+  ]
+}
