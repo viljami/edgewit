@@ -7,9 +7,12 @@ use std::sync::Arc;
 use serde_json::Value;
 use tantivy::DocId;
 
+use place::Place;
+
 use super::{
     decimal::Decimal,
     include::Accept,
+    ip_range::IpRanges,
     request::{Agg, AggKind},
     values::{Typed, Val},
 };
@@ -32,6 +35,8 @@ pub struct Plan {
     pub dates: Option<Unit>,
     /// The `format` of numbers.
     pub decimal: Option<Decimal>,
+    /// What the aggregation makes of a point.
+    pub place: Option<Place>,
     /// The `missing` value, as the field reads it.
     pub missing: Option<Val>,
     /// `range` bounds as numbers: `(from, to)`.
@@ -59,10 +64,18 @@ impl Plan {
     /// Fills `values` with the values of `doc`, or the `missing` value when it has none.
     pub fn values(&self, columns: &Columns, doc: DocId, values: &mut Vec<Val>) {
         self.typed.values_into(columns, doc, values);
+        self.finish(values);
+    }
+
+    /// Makes of `values`, those of a document, what the aggregation takes.
+    pub fn finish(&self, values: &mut Vec<Val>) {
         if values.is_empty()
             && let Some(missing) = &self.missing
         {
             values.push(missing.clone());
+        }
+        if let Some(place) = &self.place {
+            place.read(values);
         }
         if let Some(accept) = &self.accept {
             values.retain(|value| accept.takes(&value.key()));
@@ -104,31 +117,17 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         (Some(decimal), Value::String(text)) => decimal.read(text),
         _ => bound(value, date_format.as_deref()),
     };
+    check_interval(agg)?;
     let mut ranges = Vec::new();
     let mut bounds = None;
-    let mut accept = None;
     match &agg.kind {
-        AggKind::Histogram { interval, .. } if *interval <= 0.0 => {
-            return Err(IndexError::illegal_argument(format!(
-                "interval must be positive, got: {}",
-                super::render::java_double(*interval)
-            )));
-        }
-        AggKind::DateHistogram { interval: None, .. } => {
-            return Err(IndexError::illegal_argument(
-                "Invalid interval specified, must be non-null and non-empty",
-            ));
-        }
         AggKind::Range {
             ranges: specs,
             dates,
             ..
         } => {
             if specs.is_empty() {
-                return Err(IndexError::illegal_argument(format!(
-                    "No [ranges] specified for the [{}] aggregation",
-                    agg.name
-                )));
+                return Err(no_ranges(agg));
             }
             for spec in specs {
                 let format = agg.source.format.as_deref().or(date_format.as_deref());
@@ -151,13 +150,20 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
                 ));
             }
         }
-        AggKind::Terms { order, options, .. } => {
-            order::check(&agg.subs, order)?;
-            let picks = options.picks.as_ref();
-            accept = picks.map(|picks| picks.on(&agg.name, &typed)).transpose()?;
+        AggKind::IpRange(IpRanges { ranges, .. }) if ranges.is_empty() => {
+            return Err(no_ranges(agg));
         }
+        AggKind::GeoDistance(rings) => {
+            if rings.rings.is_empty() {
+                return Err(no_ranges(agg));
+            }
+            let bounds = rings.rings.iter();
+            ranges.extend(bounds.map(|ring| (Some(ring.from), Some(ring.to))));
+        }
+        AggKind::Terms { order, .. } => order::check(&agg.subs, order)?,
         _ => {}
     }
+    let accept = accepted(agg, &typed)?;
     if let AggKind::Histogram {
         bounds: Some((min, max)),
         ..
@@ -171,9 +177,11 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
     }
     let missing = missing(agg, &typed)?;
     let typed = typed.widened(missing.as_ref());
+    kinds::check_whole(agg, &typed)?;
     let (target, scope) = super::nested::target(agg, mappings, scope)?;
     Ok(Plan {
         decimal,
+        place: Place::of(agg),
         missing,
         path,
         dates: field.and_then(Unit::of),
@@ -184,6 +192,47 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         accept: accept.map(Arc::new),
         subs: resolve_in(&agg.subs, mappings, scope)?,
     })
+}
+
+/// Refuses a histogram without a usable interval.
+fn check_interval(agg: &Agg) -> Result<(), IndexError> {
+    match &agg.kind {
+        AggKind::Histogram { interval, .. } if *interval <= 0.0 => {
+            Err(IndexError::illegal_argument(format!(
+                "interval must be positive, got: {}",
+                super::render::java_double(*interval)
+            )))
+        }
+        AggKind::DateHistogram { interval: None, .. } => Err(IndexError::illegal_argument(
+            "Invalid interval specified, must be non-null and non-empty",
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Which values `include` and `exclude` of `agg` let through.
+fn accepted(agg: &Agg, typed: &Typed) -> Result<Option<Accept>, IndexError> {
+    let (picks, is_rare) = match &agg.kind {
+        AggKind::RareTerms(rare) => (&rare.picks, true),
+        AggKind::Terms { options, .. } => (&options.picks, false),
+        _ => return Ok(None),
+    };
+    let picked = picks.as_ref().map(|picks| picks.on(&agg.name, typed));
+    picked.transpose().map_err(|err| {
+        if is_rare {
+            // OpenSearch has the same words for it as for `terms`, but another type.
+            IndexError::illegal_argument(err.reason)
+        } else {
+            err
+        }
+    })
+}
+
+fn no_ranges(agg: &Agg) -> IndexError {
+    let name = &agg.name;
+    IndexError::illegal_argument(format!(
+        "No [ranges] specified for the [{name}] aggregation"
+    ))
 }
 
 /// The aggregation's `missing` value as `typed` reads it.
@@ -231,3 +280,4 @@ fn bound(value: &Value, date_format: Option<&str>) -> Option<f64> {
 
 mod kinds;
 mod order;
+mod place;

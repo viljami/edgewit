@@ -100,6 +100,12 @@ pub enum AggKind {
         keyed: bool,
         dates: Option<super::zone::Zone>,
     },
+    IpRange(super::ip_range::IpRanges),
+    GeoDistance(Box<super::geo_distance::Rings>),
+    /// `geohash_grid` or `geotile_grid`.
+    Grid(super::grid::Cells),
+    RareTerms(super::rare_terms::Rare),
+    Adjacency(Box<super::adjacency::Matrix>),
     /// The best documents of the bucket (T-153). The aggregation engine never sees it: `top_hits::strip` takes it
     /// out, and `top_hits::fill` runs it as a search of the bucket's documents.
     TopHits(Box<crate::search::request::SearchRequest>),
@@ -145,6 +151,11 @@ impl AggKind {
             Self::DateHistogram { .. } => "date_histogram",
             Self::Range { dates: None, .. } => "range",
             Self::Range { dates: Some(_), .. } => "date_range",
+            Self::IpRange(_) => "ip_range",
+            Self::GeoDistance(_) => "geo_distance",
+            Self::Grid(cells) => cells.name(),
+            Self::RareTerms(_) => "rare_terms",
+            Self::Adjacency(_) => "adjacency_matrix",
             Self::Composite(composite) if composite.multi.is_some() => "multi_terms",
             Self::Composite(_) => "composite",
             Self::TopHits(_) => "top_hits",
@@ -167,6 +178,11 @@ impl AggKind {
                 | Self::Histogram { .. }
                 | Self::DateHistogram { .. }
                 | Self::Range { .. }
+                | Self::IpRange(_)
+                | Self::GeoDistance(_)
+                | Self::Grid(_)
+                | Self::RareTerms(_)
+                | Self::Adjacency(_)
                 | Self::Filters(_)
                 | Self::Composite(_)
         ) || self.is_single()

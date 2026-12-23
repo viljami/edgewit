@@ -23,7 +23,7 @@ pub(super) fn read(object: &Map<String, Value>) -> Result<Point, Refusal> {
     }
     if has(["geohash", "geohash"]) {
         return match object.get("geohash") {
-            Some(Value::String(text)) => hash::centre(text),
+            Some(Value::String(text)) => hash::corner(text),
             _ => refused("geohash must be a string"),
         };
     }

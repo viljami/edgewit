@@ -15,6 +15,7 @@ use crate::{
     fields,
     geo::{
         self, Point,
+        bounds::Bounds,
         shape::{
             Geometry,
             area::Area,
@@ -129,26 +130,28 @@ pub fn compile(ctx: &Context<'_>, query: &ShapeQuery) -> Result<Compiled, IndexE
 #[must_use]
 pub fn meeting(path: &str, shape: &geo::Shape) -> Compiled {
     let parts = match shape {
-        geo::Shape::Box {
+        geo::Shape::Box(Bounds {
             top,
             left,
             bottom,
             right,
-        } if left > right => vec![
-            boxed(*left, 180.0, *bottom, *top),
-            boxed(-180.0, *right, *bottom, *top),
-        ],
-        geo::Shape::Box {
-            top,
-            left,
-            bottom,
-            right,
-        } => vec![boxed(*left, *right, *bottom, *top)],
+        }) => {
+            if left > right {
+                vec![
+                    boxed(*left, 180.0, *bottom, *top),
+                    boxed(-180.0, *right, *bottom, *top),
+                ]
+            } else {
+                vec![boxed(*left, *right, *bottom, *top)]
+            }
+        }
         geo::Shape::Circle { centre, metres } => vec![Area::Circle {
             centre: *centre,
             metres: *metres,
         }],
         geo::Shape::Areas(areas) => areas.to_vec(),
+        // Those of buckets, which only points have.
+        geo::Shape::Ring { .. } | geo::Shape::Cell { .. } => Vec::new(),
     };
     Box::new(ShapesQuery::new(path, parts, Relation::Intersects))
 }
