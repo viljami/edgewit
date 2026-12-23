@@ -5,6 +5,7 @@ pub mod alerting;
 pub mod aliases;
 pub mod analyze;
 pub mod auto_create;
+pub mod background;
 pub mod bulk;
 pub mod cat;
 pub mod ccr;
