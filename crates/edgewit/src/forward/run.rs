@@ -221,7 +221,7 @@ impl Source {
         if self.terms(&meta.uuid, shards) != terms {
             return Ok(false);
         }
-        let more = page.changes.len() == MAX_SIZE;
+        let more = page.more();
         let target_index = rule.target_of(&meta.name);
         let (mut sent, mut skipped, mut error) = (0, 0, None);
         for batch in batches(&page.changes, &terms, &target_index, rule.batch_size) {
