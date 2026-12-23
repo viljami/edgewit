@@ -5,6 +5,7 @@ mod azure;
 mod gcs;
 mod remote_store;
 mod s3;
+mod searchable;
 mod url;
 
 use std::{fmt::Write as _, sync::Arc};

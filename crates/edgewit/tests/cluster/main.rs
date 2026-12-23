@@ -42,6 +42,7 @@ mod resize;
 mod rollups;
 mod routing;
 mod search_timeout;
+mod searchable;
 mod secured;
 mod segments;
 mod shared_security;
@@ -282,13 +283,18 @@ impl Cluster {
 
     /// Starts data node `name`, which joins the running cluster through its seeds; its index.
     fn add_data_node(&mut self, name: &str) -> usize {
+        self.add_node(name, "data")
+    }
+
+    /// [`Cluster::add_data_node`] with other `roles`.
+    fn add_node(&mut self, name: &str, roles: &'static str) -> usize {
         let ports = free_ports(2);
         let node = Node {
             name: name.to_owned(),
             http: SocketAddr::from(([127, 0, 0, 1], ports[0])),
             transport: ports[1],
             data_dir: self.dir.path().join(name),
-            roles: "data",
+            roles,
             child: None,
         };
         let child = spawn(&node, &self.seeds, &self.name, &self.env);

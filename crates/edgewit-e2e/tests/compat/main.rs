@@ -140,6 +140,7 @@ mod search_body;
 mod search_queue;
 mod search_timeout;
 mod search_url;
+mod searchable_snapshots;
 mod settings_api;
 mod settings_defaults;
 mod shards;
