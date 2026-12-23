@@ -64,6 +64,7 @@ pub mod render;
 pub mod repository_cleanup;
 pub mod repository_verify;
 pub mod reroute;
+pub mod resize;
 pub mod resolve;
 pub mod restore;
 pub mod rollover;

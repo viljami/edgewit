@@ -5,7 +5,7 @@
 //! Searches (`_search`, `_msearch`, `_count`, `_cat/count`, scrolls), `GET /{index}/_doc/{id}`, `_mget` and
 //! `_field_caps` apply them. Updates are refused as OpenSearch refuses them. Every other request that reads documents
 //! of a restricted index is refused with a 403 `security_exception`: `_reindex`, `_delete_by_query`,
-//! `_update_by_query` and point in time searches. In a cluster every node applies them to its own shards, from the
+//! `_update_by_query`, `_clone`, `_split`, `_shrink` and point in time searches. In a cluster every node applies them to its own shards, from the
 //! user's identity the coordinating node sends ([`super::identity`]).
 
 use std::sync::Arc;
@@ -19,7 +19,7 @@ use edgewit_core::{
 };
 use edgewit_security::{
     Subject,
-    action::{Body, Required},
+    action::{Body, RESIZE, Required},
     user::User,
 };
 use serde_json::{Map, Value};
@@ -30,6 +30,10 @@ use crate::error::OpenSearchError;
 /// OpenSearch's answer to an update of a document under document- or field-level security.
 pub const UPDATE_REFUSED: &str =
     "Update is not supported when FLS or DLS or Fieldmasking is activated";
+
+/// Its answer to a copy of such an index into a new one, which would not be restricted.
+pub const RESIZE_REFUSED: &str =
+    "Resize is not supported when FLS or DLS or Fieldmasking is activated";
 
 /// The read actions that apply restrictions; every other `indices:data/read/…` action is refused on a restricted index.
 const APPLIED: &[&str] = &[
@@ -319,12 +323,15 @@ pub fn refuse(
     for (action, expression) in &required.indices {
         let reads = action.starts_with("indices:data/read/") && !APPLIED.contains(action);
         let update = *action == "indices:data/write/update";
-        if !(reads || update || READING_WRITES.contains(action)) {
+        let resize = *action == RESIZE;
+        if !(reads || update || resize || READING_WRITES.contains(action)) {
             continue;
         }
         if let Some(index) = restricted(catalog, subject, expression) {
             return Err(if update {
                 OpenSearchError::security(UPDATE_REFUSED)
+            } else if resize {
+                OpenSearchError::security(RESIZE_REFUSED)
             } else {
                 unsupported(action, Some(&index))
             });

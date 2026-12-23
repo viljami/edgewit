@@ -80,22 +80,21 @@ impl Catalog {
     pub fn create(&self, meta: IndexMeta) -> Result<(), IndexError> {
         let mut indices = self.lock();
         data_stream::check_new(&indices, &meta)?;
-        if let Some(existing) = indices.get(&meta.name) {
-            return Err(IndexError::already_exists_with_uuid(
-                &existing.name,
-                &existing.uuid,
-            ));
-        }
-        if alias::exists(&indices, &meta.name) {
-            return Err(IndexError {
-                index_uuid: Some("_na_".to_owned()),
-                ..IndexError::invalid_new_name(&meta.name, "already exists as alias")
-            });
-        }
+        check_free(&indices, &meta.name)?;
         let mut next = indices.clone();
         next.insert(meta.name.clone(), meta);
         alias::check(&next)?;
         self.replace(&mut indices, next)
+    }
+
+    /// Checks that a new index can have the name `name`.
+    ///
+    /// # Errors
+    ///
+    /// `invalid_index_name_exception` for a bad name or an alias's, `resource_already_exists_exception` for an index's.
+    pub fn check_new(&self, name: &str) -> Result<(), IndexError> {
+        crate::name::validate(name)?;
+        check_free(&self.lock(), name)
     }
 
     #[must_use]
@@ -405,6 +404,23 @@ fn commit(dir: &Path, indices: &Indices) -> io::Result<()> {
         indices: indices.values().cloned().collect(),
     };
     atomic_file::write(dir, CATALOG_FILE, &serde_json::to_vec(&file)?)
+}
+
+/// Refuses `name` when an index or an alias has it.
+fn check_free(indices: &Indices, name: &str) -> Result<(), IndexError> {
+    if let Some(existing) = indices.get(name) {
+        return Err(IndexError::already_exists_with_uuid(
+            &existing.name,
+            &existing.uuid,
+        ));
+    }
+    if alias::exists(indices, name) {
+        return Err(IndexError {
+            index_uuid: Some("_na_".to_owned()),
+            ..IndexError::invalid_new_name(name, "already exists as alias")
+        });
+    }
+    Ok(())
 }
 
 mod blocks;

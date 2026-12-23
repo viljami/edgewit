@@ -109,7 +109,7 @@ pub(super) async fn run(context: &Arc<Context>, parts: Parts, body: Bytes) -> Re
     let id = parent.id;
     tokio::spawn(async move {
         let parts = async {
-            let mine = local(&context.cluster.running, child).await;
+            let mine = outcome_of(&context.cluster.running, child).await;
             let theirs =
                 futures_util::future::join_all(others.iter().map(|member| {
                     let request = part.request(true);
@@ -162,14 +162,14 @@ impl Part {
 }
 
 /// The number of the task `{"task": "<node>:<number>"}` names.
-async fn child_of(response: Response) -> Option<u64> {
+pub(super) async fn child_of(response: Response) -> Option<u64> {
     let bytes = to_bytes(response.into_body(), usize::MAX).await.ok()?;
     let body: Value = serde_json::from_slice(&bytes).ok()?;
     body["task"].as_str()?.rsplit_once(':')?.1.parse().ok()
 }
 
-/// The outcome of this node's part, once it is done.
-async fn local(tasks: &Tasks, child: u64) -> Outcome {
+/// The outcome of the task `child` of this node, once it is done.
+pub(super) async fn outcome_of(tasks: &Tasks, child: u64) -> Outcome {
     if let Some(mut done) = tasks.watch(child) {
         drop(done.wait_for(|done| *done).await);
     }

@@ -41,6 +41,7 @@ pub mod ppl;
 pub mod progress;
 pub mod reindex;
 pub mod render;
+pub mod resize;
 pub mod restrict;
 pub mod rollover;
 pub mod rollup;

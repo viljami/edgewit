@@ -11,7 +11,9 @@ use axum::{
     http::{Method, StatusCode, header},
     response::Response,
 };
-use edgewit_core::{catalog::IndexMeta, engine::peers::Peers, error::IndexError};
+use edgewit_core::{
+    catalog::IndexMeta, engine::peers::Peers, error::IndexError, progress::Progress,
+};
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
@@ -38,10 +40,10 @@ impl std::fmt::Debug for Gateway {
 }
 
 impl Gateway {
-    /// Sends `PUT path` with `body` through the manager's metadata path, and waits until this node has the change.
-    fn put(&self, path: &str, body: &[u8]) -> Result<(), IndexError> {
+    /// Sends `method path` with `body` through the manager's metadata path, and waits until this node has the change.
+    fn send(&self, method: Method, path: &str, body: &[u8]) -> Result<(), IndexError> {
         let mut request = request(path, String::from_utf8_lossy(body).into_owned());
-        *request.method_mut() = Method::PUT;
+        *request.method_mut() = method;
         block_on(outcome(super::route::metadata_now(&self.context, request)))
             .map(|_| ())
             .map_err(Failure::of_a_write)
@@ -107,13 +109,28 @@ impl Peers for Gateway {
         block_on(answer(super::bulk::run(&self.context, request))).map(Value::Object)
     }
 
-    fn create_index(&self, name: &str, body: Vec<u8>) -> Result<(), String> {
+    fn create_index(&self, name: &str, body: Vec<u8>, as_is: bool) -> Result<(), String> {
         let mut request = request(
             &format!("/{name}"),
             String::from_utf8_lossy(&body).into_owned(),
         );
         *request.method_mut() = Method::PUT;
+        if as_is {
+            adopting(&mut request);
+        }
         block_on(answer(super::route::metadata_now(&self.context, request))).map(|_| ())
+    }
+
+    fn copy(&self, source: &str, target: &str, progress: &Progress) -> Result<(), IndexError> {
+        block_on(super::resize::copy(
+            &self.context,
+            (source, target),
+            progress,
+        ))
+    }
+
+    fn delete_index(&self, name: &str) -> Result<(), IndexError> {
+        self.send(Method::DELETE, &format!("/{name}"), &[])
     }
 
     fn adopt_stream(&self, name: &str, body: Vec<u8>) -> Result<(), String> {
@@ -122,19 +139,16 @@ impl Peers for Gateway {
             String::from_utf8_lossy(&body).into_owned(),
         );
         *request.method_mut() = Method::PUT;
-        request.headers_mut().insert(
-            data_streams::ADOPT,
-            header::HeaderValue::from_static("true"),
-        );
+        adopting(&mut request);
         block_on(answer(super::route::metadata_now(&self.context, request))).map(|_| ())
     }
 
     fn put_mapping(&self, name: &str, body: Vec<u8>) -> Result<(), IndexError> {
-        self.put(&format!("/{name}/_mapping"), &body)
+        self.send(Method::PUT, &format!("/{name}/_mapping"), &body)
     }
 
     fn put_settings(&self, name: &str, body: Vec<u8>) -> Result<(), IndexError> {
-        self.put(&format!("/{name}/_settings"), &body)
+        self.send(Method::PUT, &format!("/{name}/_settings"), &body)
     }
 
     fn put_files(&self, files: &[(String, String)]) -> Result<(), String> {
@@ -158,7 +172,13 @@ impl Peers for Gateway {
     }
 }
 
-fn request(uri: &str, body: String) -> Request {
+/// Marks `request` as one of a restore or a resize.
+fn adopting(request: &mut Request) {
+    let value = header::HeaderValue::from_static("true");
+    request.headers_mut().insert(data_streams::ADOPT, value);
+}
+
+pub(super) fn request(uri: &str, body: String) -> Request {
     let mut request = Request::new(Body::from(body));
     *request.method_mut() = Method::POST;
     *request.uri_mut() = uri.parse().unwrap_or_default();
@@ -192,7 +212,9 @@ impl Failure {
 }
 
 /// The JSON object a response holds, or its error's reason.
-async fn answer(response: impl Future<Output = Response>) -> Result<Map<String, Value>, String> {
+pub(super) async fn answer(
+    response: impl Future<Output = Response>,
+) -> Result<Map<String, Value>, String> {
     outcome(response).await.map_err(|failure| failure.reason)
 }
 
