@@ -1,0 +1,88 @@
+---
+source: crates/edgewit-e2e/tests/compat/analysis_index.rs
+expression: "steps.as_array().unwrap()[1..]"
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "analyzer [loud] has not been configured in mappings",
+        "root_cause": [
+          {
+            "reason": "analyzer [loud] has not been configured in mappings",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"loud\":{\"analyzer\":\"loud\",\"type\":\"text\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"analysis\":{\"filter\":{\"few_words\":{\"stopwords\":[\"fox\"]}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"analysis\":{\"analyzer\":{\"loud\":{\"filter\":[\"uppercase\"],\"tokenizer\":\"standard\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to build analyzers: [loud]",
+        "root_cause": [
+          {
+            "reason": "Failed to build analyzers: [loud]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "suppressed": [
+          {
+            "reason": "[loud] Custom Analyzer [loud] failed to find tokenizer under name [nope]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"analysis\":{\"analyzer\":{\"loud\":{\"tokenizer\":\"nope\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "tokens": [
+        {
+          "end_offset": 3,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the",
+          "type": "<ALPHANUM>"
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"analyzer\":\"page\",\"text\":\"the fox\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"loud\":{\"analyzer\":\"loud\",\"type\":\"text\"}}}",
+    "status": 200
+  }
+]

@@ -35,7 +35,7 @@ use super::strip;
 #[case("<unclosed a <b>z</b> <a>", "<unclosed a z ")]
 #[case(
     "<script>a</script b>c<SCRIPT>if (a<b) x</SCRIPT>d<style type=x>s</style>e",
-    "\nc\nd\ne"
+    "\nd\ne"
 )]
 #[case(
     "<b>&nbsp;&apos;&AMP;&LT;&Lt;&COPY;&EURO;&#X41;&#65&#x;</b>",

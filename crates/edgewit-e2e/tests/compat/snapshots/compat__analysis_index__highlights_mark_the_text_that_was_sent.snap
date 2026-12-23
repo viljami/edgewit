@@ -1,0 +1,123 @@
+---
+source: crates/edgewit-e2e/tests/compat/analysis_index.rs
+expression: marked
+---
+[
+  {
+    "hits": [
+      {
+        "_id": "0",
+        "highlight": {
+          "page": [
+            "<p>The <b><em>Running</b></em> foxes are <em>:)</em></p>"
+          ]
+        }
+      },
+      {
+        "_id": "1",
+        "highlight": {
+          "page": [
+            "a fox <em>runs</em> :("
+          ]
+        }
+      }
+    ],
+    "query": {
+      "match": {
+        "page": "happy running"
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "0",
+        "highlight": {
+          "tags": [
+            "<em>Red Fox</em>, Dog"
+          ]
+        }
+      },
+      {
+        "_id": "2",
+        "highlight": {
+          "tags": [
+            "<em>red fox</em>"
+          ]
+        }
+      }
+    ],
+    "query": {
+      "match": {
+        "tags": "red fox"
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "0",
+        "highlight": {
+          "code": [
+            "<em>ab-12</em> cd-34"
+          ]
+        }
+      },
+      {
+        "_id": "1",
+        "highlight": {
+          "code": [
+            "<em>AB12</em>"
+          ]
+        }
+      }
+    ],
+    "query": {
+      "match": {
+        "code": "AB12"
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "0",
+        "highlight": {
+          "start": [
+            "<em>Internationalization</em>"
+          ]
+        }
+      },
+      {
+        "_id": "1",
+        "highlight": {
+          "start": [
+            "<em>Interval</em> training"
+          ]
+        }
+      }
+    ],
+    "query": {
+      "match": {
+        "start": "int"
+      }
+    }
+  },
+  {
+    "hits": [
+      {
+        "_id": "0",
+        "highlight": {
+          "short": [
+            "the <em>running</em> <em>foxes</em>"
+          ]
+        }
+      }
+    ],
+    "query": {
+      "match_phrase": {
+        "short": "running foxes"
+      }
+    }
+  }
+]

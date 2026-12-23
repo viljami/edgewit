@@ -4,7 +4,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{Dynamic, FieldType, MappingUpdate, Mappings, Properties};
-use crate::error::ErrorKind;
+use crate::{analysis::registry::Analyzers, error::ErrorKind};
 
 fn parsed(value: &Value) -> Mappings {
     Mappings::parse(value).expect("accepted mappings")
@@ -106,10 +106,6 @@ fn deep_dotted_name_expands_every_level() {
 #[case::unknown_type(
     json!({"properties": {"f": {"type": "nope"}}}),
     "No handler for type [nope] declared on field [f]"
-)]
-#[case::opensearch_only_analyzer(
-    json!({"properties": {"msg": {"type": "text", "analyzer": "thai"}}}),
-    "analyzer [thai] is not supported by Edgewit"
 )]
 #[case::object_multi_field(
     json!({"properties": {"msg": {"type": "text", "fields": {"o": {"properties": {}}}}}}),
@@ -240,15 +236,28 @@ fn serde_round_trips_for_the_catalog() {
 }
 
 /// OpenSearch refuses an unknown analyzer as an illegal argument, which create-index wraps.
-#[test]
-fn unknown_analyzer_is_an_illegal_argument() {
-    let value = json!({"properties": {"msg": {"type": "text", "analyzer": "nope"}}});
-    let err = Mappings::parse(&value).expect_err("refused mappings");
-    assert_eq!(err.kind, ErrorKind::IllegalArgumentException);
-    assert_eq!(
-        err.reason,
-        "analyzer [nope] has not been configured in mappings"
-    );
+#[rstest]
+#[case::unknown(
+    "nope",
+    ErrorKind::IllegalArgumentException,
+    "analyzer [nope] has not been configured in mappings"
+)]
+#[case::opensearch_only(
+    "thai",
+    ErrorKind::MapperParsingException,
+    "analyzer [thai] is not supported by Edgewit"
+)]
+fn analyzers_that_the_index_does_not_have(
+    #[case] name: &str,
+    #[case] kind: ErrorKind,
+    #[case] reason: &str,
+) {
+    let value = json!({"properties": {"msg": {"type": "text", "analyzer": name}}});
+    let mut mappings = Mappings::parse(&value).unwrap();
+
+    let err = mappings.bind(&Analyzers::builtin()).unwrap_err();
+
+    assert_eq!((err.kind, err.reason.as_str()), (kind, reason));
 }
 
 /// The parameters OpenSearch Dashboards' saved-objects index uses, shown back as given.

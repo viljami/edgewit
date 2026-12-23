@@ -30,10 +30,14 @@ fn norwegian_accents(#[case] word: &str, #[case] stem: &str) {
     assert_eq!(Stemmer::Norwegian.stem(word), stem);
 }
 
+/// Lucene's stemmers are older than the Snowball crate's: `evening` is a word of its own since, for one.
 #[rstest]
-#[case("kind", "kinder", true)]
-#[case("fietsen", "fiets", false)]
-fn dutch_given_stems(#[case] word: &str, #[case] stem: &str, #[case] given: bool) {
-    assert_eq!(Stemmer::Dutch.stem(word), stem);
-    assert_eq!(Stemmer::Dutch.is_given(word), given);
+#[case(Stemmer::OlderEnglish, "evenings", "even")]
+#[case(Stemmer::OlderEnglish, "generously", "generous")]
+#[case(Stemmer::OlderGerman, "häuser", "haus")]
+#[case(Stemmer::OlderFrench, "continuellement", "continuel")]
+#[case(Stemmer::OlderSpanish, "caballos", "caball")]
+#[case(Stemmer::OlderTurkish, "kitaplar", "kitap")]
+fn older_stemmers(#[case] stemmer: Stemmer, #[case] word: &str, #[case] stem: &str) {
+    assert_eq!(stemmer.stem(word), stem);
 }

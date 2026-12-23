@@ -11,6 +11,7 @@ mod rejection;
 #[path = "../common/response.rs"]
 mod response;
 
+mod analysis;
 mod bulk;
 mod cat;
 mod cluster;

@@ -1,0 +1,100 @@
+---
+source: crates/edgewit-e2e/tests/compat/analysis_index.rs
+expression: "json!({\"settings\": flat, \"mapping\": mapping})"
+---
+{
+  "mapping": {
+    "{index}": {
+      "mappings": {
+        "properties": {
+          "code": {
+            "analyzer": "code",
+            "type": "text"
+          },
+          "page": {
+            "analyzer": "page",
+            "type": "text"
+          },
+          "plain": {
+            "type": "text"
+          },
+          "short": {
+            "analyzer": "short",
+            "type": "text"
+          },
+          "start": {
+            "analyzer": "starts",
+            "search_analyzer": "standard",
+            "type": "text"
+          },
+          "suomi": {
+            "analyzer": "stems",
+            "type": "text"
+          },
+          "tags": {
+            "analyzer": "tags",
+            "type": "text"
+          }
+        }
+      }
+    }
+  },
+  "settings": {
+    "index.analysis.analyzer.code.char_filter": "no_hyphens",
+    "index.analysis.analyzer.code.filter": [
+      "uppercase"
+    ],
+    "index.analysis.analyzer.code.tokenizer": "whitespace",
+    "index.analysis.analyzer.default.stopwords": "_english_",
+    "index.analysis.analyzer.default.type": "standard",
+    "index.analysis.analyzer.page.char_filter": [
+      "html_strip",
+      "smileys"
+    ],
+    "index.analysis.analyzer.page.filter": [
+      "lowercase",
+      "few_words",
+      "porter_stem"
+    ],
+    "index.analysis.analyzer.page.tokenizer": "standard",
+    "index.analysis.analyzer.page.type": "custom",
+    "index.analysis.analyzer.short.stem_exclusion": [
+      "running"
+    ],
+    "index.analysis.analyzer.short.stopwords": "_none_",
+    "index.analysis.analyzer.short.type": "english",
+    "index.analysis.analyzer.starts.filter": [
+      "lowercase",
+      "start"
+    ],
+    "index.analysis.analyzer.starts.tokenizer": "standard",
+    "index.analysis.analyzer.stems.filter": [
+      "lowercase",
+      "finnish"
+    ],
+    "index.analysis.analyzer.stems.tokenizer": "letter",
+    "index.analysis.analyzer.tags.filter": "lowercase, trim",
+    "index.analysis.analyzer.tags.position_increment_gap": "0",
+    "index.analysis.analyzer.tags.tokenizer": "commas",
+    "index.analysis.analyzer.tags.type": "custom",
+    "index.analysis.char_filter.no_hyphens.pattern": "-",
+    "index.analysis.char_filter.no_hyphens.replacement": "",
+    "index.analysis.char_filter.no_hyphens.type": "pattern_replace",
+    "index.analysis.char_filter.smileys.mappings": [
+      ":)=>happy",
+      ":(=>sad"
+    ],
+    "index.analysis.char_filter.smileys.type": "mapping",
+    "index.analysis.filter.few_words.stopwords": [
+      "the",
+      "a"
+    ],
+    "index.analysis.filter.few_words.type": "stop",
+    "index.analysis.filter.finnish.language": "finnish",
+    "index.analysis.filter.finnish.type": "stemmer",
+    "index.analysis.filter.start.length": "3",
+    "index.analysis.filter.start.type": "truncate",
+    "index.analysis.tokenizer.commas.pattern": ",\\s*",
+    "index.analysis.tokenizer.commas.type": "pattern"
+  }
+}

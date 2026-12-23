@@ -1,0 +1,434 @@
+---
+source: crates/edgewit-e2e/tests/compat/analysis_index.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "tokens": [
+        {
+          "end_offset": 16,
+          "position": 1,
+          "start_offset": 11,
+          "token": "fox",
+          "type": "<ALPHANUM>"
+        },
+        {
+          "end_offset": 19,
+          "position": 2,
+          "start_offset": 17,
+          "token": "happi",
+          "type": "<ALPHANUM>"
+        },
+        {
+          "end_offset": 25,
+          "position": 104,
+          "start_offset": 22,
+          "token": "dog",
+          "type": "<ALPHANUM>"
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"analyzer\":\"page\",\"text\":[\"<b>The</b> foxes :)\",\"a dog\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        {
+          "end_offset": 7,
+          "position": 0,
+          "start_offset": 0,
+          "token": "red fox",
+          "type": "word"
+        },
+        {
+          "end_offset": 12,
+          "position": 1,
+          "start_offset": 9,
+          "token": "dog",
+          "type": "word"
+        },
+        {
+          "end_offset": 16,
+          "position": 2,
+          "start_offset": 13,
+          "token": "cat",
+          "type": "word"
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"analyzer\":\"tags\",\"text\":[\"Red Fox, Dog\",\"Cat\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        {
+          "end_offset": 3,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the",
+          "type": "<ALPHANUM>"
+        },
+        {
+          "end_offset": 11,
+          "position": 1,
+          "start_offset": 4,
+          "token": "running",
+          "type": "<ALPHANUM>"
+        },
+        {
+          "end_offset": 17,
+          "position": 2,
+          "start_offset": 12,
+          "token": "fox",
+          "type": "<ALPHANUM>"
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"analyzer\":\"short\",\"text\":\"the running foxes\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        {
+          "end_offset": 11,
+          "position": 1,
+          "start_offset": 4,
+          "token": "run",
+          "type": "<ALPHANUM>"
+        },
+        {
+          "end_offset": 17,
+          "position": 2,
+          "start_offset": 12,
+          "token": "fox",
+          "type": "<ALPHANUM>"
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"analyzer\":\"english\",\"text\":\"the running foxes\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        {
+          "end_offset": 5,
+          "position": 0,
+          "start_offset": 0,
+          "token": "AB12",
+          "type": "word"
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"field\":\"code\",\"text\":\"ab-12\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        {
+          "end_offset": 8,
+          "position": 0,
+          "start_offset": 0,
+          "token": "int",
+          "type": "<ALPHANUM>"
+        },
+        {
+          "end_offset": 17,
+          "position": 1,
+          "start_offset": 9,
+          "token": "tra",
+          "type": "<ALPHANUM>"
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"field\":\"start\",\"text\":\"Interval training\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        {
+          "end_offset": 7,
+          "position": 1,
+          "start_offset": 4,
+          "token": "fox",
+          "type": "<ALPHANUM>"
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"text\":\"The fox\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        {
+          "end_offset": 7,
+          "position": 1,
+          "start_offset": 4,
+          "token": "fox",
+          "type": "<ALPHANUM>"
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"analyzer\":\"default\",\"text\":\"The fox\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        {
+          "end_offset": 5,
+          "position": 0,
+          "start_offset": 0,
+          "token": "ABC",
+          "type": "word"
+        },
+        {
+          "end_offset": 11,
+          "position": 1,
+          "start_offset": 7,
+          "token": "EFG",
+          "type": "word"
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"char_filter\":[\"no_hyphens\"],\"filter\":[\"start\",\"uppercase\"],\"text\":\"a-bcd, efgh\",\"tokenizer\":\"commas\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "tokens": [
+        {
+          "end_offset": 11,
+          "position": 1,
+          "start_offset": 3,
+          "token": "talo",
+          "type": "<ALPHANUM>"
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"filter\":[{\"min\":3,\"type\":\"length\"},\"finnish\"],\"text\":\"ja taloissa\",\"tokenizer\":\"standard\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "detail": {
+        "charfilters": [
+          {
+            "filtered_text": [
+              "The foxes"
+            ],
+            "name": "html_strip"
+          },
+          {
+            "filtered_text": [
+              "The foxes"
+            ],
+            "name": "smileys"
+          }
+        ],
+        "custom_analyzer": true,
+        "tokenfilters": [
+          {
+            "name": "lowercase",
+            "tokens": [
+              {
+                "bytes": "[74 68 65]",
+                "end_offset": 3,
+                "position": 0,
+                "positionLength": 1,
+                "start_offset": 0,
+                "termFrequency": 1,
+                "token": "the",
+                "type": "<ALPHANUM>"
+              },
+              {
+                "bytes": "[66 6f 78 65 73]",
+                "end_offset": 16,
+                "position": 1,
+                "positionLength": 1,
+                "start_offset": 7,
+                "termFrequency": 1,
+                "token": "foxes",
+                "type": "<ALPHANUM>"
+              }
+            ]
+          },
+          {
+            "name": "few_words",
+            "tokens": [
+              {
+                "bytes": "[66 6f 78 65 73]",
+                "end_offset": 16,
+                "position": 1,
+                "positionLength": 1,
+                "start_offset": 7,
+                "termFrequency": 1,
+                "token": "foxes",
+                "type": "<ALPHANUM>"
+              }
+            ]
+          },
+          {
+            "name": "porter_stem",
+            "tokens": [
+              {
+                "bytes": "[66 6f 78]",
+                "end_offset": 16,
+                "keyword": false,
+                "position": 1,
+                "positionLength": 1,
+                "start_offset": 7,
+                "termFrequency": 1,
+                "token": "fox",
+                "type": "<ALPHANUM>"
+              }
+            ]
+          }
+        ],
+        "tokenizer": {
+          "name": "standard",
+          "tokens": [
+            {
+              "bytes": "[54 68 65]",
+              "end_offset": 3,
+              "position": 0,
+              "positionLength": 1,
+              "start_offset": 0,
+              "termFrequency": 1,
+              "token": "The",
+              "type": "<ALPHANUM>"
+            },
+            {
+              "bytes": "[66 6f 78 65 73]",
+              "end_offset": 16,
+              "position": 1,
+              "positionLength": 1,
+              "start_offset": 7,
+              "termFrequency": 1,
+              "token": "foxes",
+              "type": "<ALPHANUM>"
+            }
+          ]
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"analyzer\":\"page\",\"explain\":true,\"text\":\"The <b>foxes</b>\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "detail": {
+        "analyzer": {
+          "name": "short",
+          "tokens": [
+            {
+              "bytes": "[66 6f 78]",
+              "end_offset": 5,
+              "keyword": false,
+              "position": 0,
+              "positionLength": 1,
+              "start_offset": 0,
+              "termFrequency": 1,
+              "token": "fox",
+              "type": "<ALPHANUM>"
+            }
+          ]
+        },
+        "custom_analyzer": false
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"analyzer\":\"short\",\"explain\":true,\"text\":\"foxes\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to find analyzer [nope]",
+        "root_cause": [
+          {
+            "reason": "failed to find analyzer [nope]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"analyzer\":\"nope\",\"text\":\"x\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to find tokenizer under [nope]",
+        "root_cause": [
+          {
+            "reason": "failed to find tokenizer under [nope]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"text\":\"x\",\"tokenizer\":\"nope\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to find filter under [nope]",
+        "root_cause": [
+          {
+            "reason": "failed to find filter under [nope]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"filter\":[\"nope\"],\"text\":\"x\",\"tokenizer\":\"commas\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to find char_filter under [nope]",
+        "root_cause": [
+          {
+            "reason": "failed to find char_filter under [nope]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_analyze {\"char_filter\":[\"nope\"],\"text\":\"x\",\"tokenizer\":\"commas\"}",
+    "status": 400
+  }
+]

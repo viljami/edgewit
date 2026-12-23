@@ -3,11 +3,12 @@
 use rstest::rstest;
 
 use super::Tokenizer;
+use crate::analysis::budget::Budget;
 
 /// `(text, start, end, type)` of each token.
-fn spans(tokenizer: Tokenizer, text: &str) -> Vec<(String, usize, usize, &'static str)> {
+fn spans(tokenizer: &Tokenizer, text: &str) -> Vec<(String, usize, usize, &'static str)> {
     tokenizer
-        .tokenize(text)
+        .tokenize(text, &mut Budget::default())
         .into_iter()
         .map(|token| (token.text, token.start, token.end, token.kind))
         .collect()
@@ -16,7 +17,7 @@ fn spans(tokenizer: Tokenizer, text: &str) -> Vec<(String, usize, usize, &'stati
 #[test]
 fn standard_types_each_word_as_lucene_does() {
     let text = "1.5 a1 ひら カタカナ 한국어 ไทยภาษา ☺ 中";
-    let kinds: Vec<(String, &str)> = spans(Tokenizer::Standard(255), text)
+    let kinds: Vec<(String, &str)> = spans(&Tokenizer::Standard(255), text)
         .into_iter()
         .map(|(word, _, _, kind)| (word, kind))
         .collect();
@@ -47,7 +48,7 @@ fn standard_types_each_word_as_lucene_does() {
 #[case("ｶﾞ", "<KATAKANA>")]
 fn type_of_a_mixed_word(#[case] word: &str, #[case] kind: &'static str) {
     assert_eq!(
-        spans(Tokenizer::Standard(255), word),
+        spans(&Tokenizer::Standard(255), word),
         [(word.to_owned(), 0, word.len(), kind)]
     );
 }
@@ -55,7 +56,7 @@ fn type_of_a_mixed_word(#[case] word: &str, #[case] kind: &'static str) {
 #[test]
 fn offsets_are_bytes_of_the_text() {
     assert_eq!(
-        spans(Tokenizer::Standard(2), "ä xyz"),
+        spans(&Tokenizer::Standard(2), "ä xyz"),
         [
             ("ä".to_owned(), 0, 2, "<ALPHANUM>"),
             ("xy".to_owned(), 3, 5, "<ALPHANUM>"),
@@ -75,7 +76,7 @@ fn character_tokenizers(
     #[case] text: &str,
     #[case] expected: &[&str],
 ) {
-    let tokens = tokenizer.tokenize(text);
+    let tokens = tokenizer.tokenize(text, &mut Budget::default());
     let words: Vec<&str> = tokens.iter().map(|token| token.text.as_str()).collect();
     assert_eq!(words, expected);
     assert!(tokens.iter().all(|token| token.kind == "word"));
@@ -84,10 +85,17 @@ fn character_tokenizers(
 #[rstest]
 #[case("standard", Some(Tokenizer::Standard(255)))]
 #[case("lowercase", Some(Tokenizer::Lowercase))]
-#[case("ngram", None)]
+#[case("nope", None)]
 fn tokenizers_by_name(#[case] name: &str, #[case] expected: Option<Tokenizer>) {
-    assert_eq!(Tokenizer::named(name), expected);
-    if let Some(tokenizer) = expected {
-        assert_eq!(tokenizer.name(), name);
-    }
+    assert_eq!(Tokenizer::named(name), Ok(expected));
+}
+
+#[test]
+fn a_tokenizer_that_edgewit_does_not_have() {
+    let refusal = Tokenizer::named("uax_url_email").unwrap_err();
+
+    assert_eq!(
+        refusal.into_error().reason,
+        "tokenizer [uax_url_email] is not supported by Edgewit: see the compatibility page"
+    );
 }
