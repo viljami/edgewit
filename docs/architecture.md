@@ -315,6 +315,9 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 | Change feed (ADR 0074, 0088, 0171) | `changes`, `shard::feed`, `store::feed`, `search::among` | `changes`, `cluster::feed` |
 | Segment replication (ADR 0100) | `shard` | `cluster::segments` |
 | Remote-backed storage (ADR 0142) | `remote`, `shard::remote`, `engine::remote`, `settings::remote_store`, `snapshot::system` | `config::remote_store`, `remote_store` |
+| Adaptive replica selection (ADR 0210) | | `adaptive`, `cluster::search::plan` |
+| Weighted routing (ADR 0211) | | `weighted`, `health::awareness`, `cluster::search::plan` |
+| Zones out of service (ADR 0212) | | `decommission`, `cluster::decommission`, `cluster::discovery` |
 | Copies that only search (ADR 0144) | `shard::segments::mirror`, `settings::search` | `cluster::search_copies`, `scale`, `cluster::scale`; `state::search` in `edgewit-cluster` |
 | Searchable snapshots (ADR 0143) | `searchable`, `engine::searchable`, `settings::searchable`, `store::schema` | `searchable`, `restore::searchable`; `state::searchable` in `edgewit-cluster` |
 | Limits on searches and writes (ADR 0103, 0115, 0120, 0125) | `breaker`, `stop` | `pressure`, `search::pool` |
