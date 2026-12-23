@@ -29,10 +29,11 @@ were run against OpenSearch 3.10.1 and Edgewit 3.47.0. Edgewit refused these set
 - **`append_only.enabled: true` is refused,** because in OpenSearch it refuses updates and deletes.
 - **Settings that do change answers are not on the list.** `index.hidden` keeps an index out of wildcards, so it
   is implemented for real, on its own. `index.mapping.total_fields.limit` arrives with the mapping limits.
+- **`number_of_routing_shards` left the list** (since vNEXT): it places documents, and does so now (ADR 0097).
 
 ## Consequences
 
 - Data Prepper's templates apply unchanged. Logstash's ECS templates still wait for the mapping limits.
 - **Documented divergences.** Every write is synced before it is acknowledged, so `async` loses nothing and gains
-  nothing. Documents are placed by the default number of routing shards, so with another value a document may be in
-  another shard than on OpenSearch; `_split` does not exist in Edgewit.
+  nothing. Documents of indices created before vNEXT are placed by the default number of routing shards, whatever the
+  setting says.

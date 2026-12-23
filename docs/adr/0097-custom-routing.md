@@ -44,5 +44,9 @@ with `"_routing": {"required": true}` refuses any write or single-document read 
 - `_reindex` takes `dest.routing` (since 7.6.0): `keep`, `discard` or `=<value>`.
 - An ingest pipeline reads, sets and removes `_routing` (since 7.6.0). In a cluster the request's routing
   applies whatever the pipeline sets, because the pipeline runs on the node of the shard the request named.
-- Not yet: queries, sorts and aggregations on `_routing`; alias routing and
-  `index.routing_partition_size`.
+- `index.number_of_routing_shards` and `index.routing_partition_size` place documents as OpenSearch does (since vNEXT).
+  Before, Edgewit accepted the first and placed documents by the default, so an index created then keeps the default:
+  the routing shards an index uses are stored with it, apart from the setting that is shown. A snapshot is restored
+  document by document, so the restored index follows its setting. While a cluster still has a node from before, a new
+  index gets the default placement, and one with `routing_partition_size` is refused (400).
+- Not yet: queries, sorts and aggregations on `_routing`; alias routing.
