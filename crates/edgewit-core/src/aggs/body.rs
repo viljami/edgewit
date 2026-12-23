@@ -6,7 +6,8 @@ use serde_json::Value;
 use super::request::{AggKind, Calendar, Interval, Metric, Order, RangeSpec, Source};
 use crate::{
     error::IndexError,
-    json_tree::{Field, Kind, Node},
+    geo::cell::Grid,
+    json_tree::{Field, Kind, Node, Pos},
 };
 
 /// The body of an aggregation of type `name`, `called` so in the request.
@@ -16,10 +17,13 @@ use crate::{
 /// OpenSearch's parse errors for the body.
 pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
     let Some(fields) = node.fields() else {
-        return Err(IndexError::parsing(
-            format!("Unknown aggregation type [{name}]"),
-            node.pos,
-        ));
+        let why = if is_known(name) {
+            let token = node.token();
+            format!("Expected [START_OBJECT] under [{name}], but got a [{token}] in [{called}]")
+        } else {
+            format!("Unknown aggregation type [{name}]")
+        };
+        return Err(IndexError::parsing(why, node.pos));
     };
     if name == "weighted_avg" {
         return super::weighted::parse(node);
@@ -45,6 +49,11 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
         "date_histogram" => date_histogram(&rest)?,
         "range" => range("range", &rest)?,
         "date_range" => range("date_range", &rest)?,
+        "ip_range" => super::ip_range::parse(&rest)?,
+        "geohash_grid" => super::grid::parse(Grid::Geohash, called, &rest)?,
+        "geotile_grid" => super::grid::parse(Grid::Tile, called, &rest)?,
+        "rare_terms" => super::rare_terms::parse(called, &rest)?,
+        "geo_distance" => super::geo_distance::parse(called, &rest)?,
         "extended_stats" => {
             for field in &rest {
                 match field.name.as_str() {
@@ -77,7 +86,7 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
     };
     if source.field.is_none() {
         let known = match kind {
-            AggKind::GeoBounds { .. } => "field",
+            AggKind::GeoBounds { .. } | AggKind::IpRange(_) | AggKind::Grid(_) => "field",
             _ => "field, script",
         };
         return Err(IndexError::illegal_argument(format!(
@@ -87,9 +96,46 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
     Ok((kind, source))
 }
 
+/// Whether `name` is a type that [`body`] reads.
+fn is_known(name: &str) -> bool {
+    const KNOWN: [&str; 21] = [
+        "cardinality",
+        "date_histogram",
+        "date_range",
+        "extended_stats",
+        "geo_bounds",
+        "geo_centroid",
+        "geo_distance",
+        "geohash_grid",
+        "geotile_grid",
+        "histogram",
+        "ip_range",
+        "median_absolute_deviation",
+        "missing",
+        "percentile_ranks",
+        "percentiles",
+        "range",
+        "rare_terms",
+        "stats",
+        "terms",
+        "value_count",
+        "weighted_avg",
+    ];
+    KNOWN.contains(&name) || Metric::named(name).is_some()
+}
+
 /// Whether an aggregation of type `name` takes a `format`.
 fn formats(name: &str) -> bool {
-    !matches!(name, "cardinality" | "geo_bounds" | "geo_centroid")
+    !matches!(
+        name,
+        "cardinality"
+            | "geo_bounds"
+            | "geo_centroid"
+            | "geo_distance"
+            | "geohash_grid"
+            | "geotile_grid"
+            | "ip_range"
+    )
 }
 
 /// The `missing` value: a text, a number or a boolean.
@@ -127,6 +173,27 @@ pub(super) fn invalid(agg: &str, field: &Field) -> IndexError {
         &format!("failed to parse field [{}]", field.name),
         None,
     )
+}
+
+/// `field` of `agg` refused at `pos` for `cause`.
+pub(super) fn refused(agg: &str, field: &Field, pos: Pos, cause: IndexError) -> IndexError {
+    let what = format!("failed to parse field [{}]", field.name);
+    IndexError::x_content(pos, agg, &what, Some(cause))
+}
+
+/// `field` of `agg` refused for what stands at `pos` in it, which OpenSearch names as the root of the error.
+pub(super) fn invalid_at(agg: &str, field: &Field, pos: Pos, why: String) -> IndexError {
+    let cause = IndexError::parsing(why, pos);
+    refused(agg, field, pos, cause)
+}
+
+/// The items of `field`, a list of objects or one object.
+pub(super) fn objects<'a>(agg: &str, field: &'a Field) -> Result<&'a [Node], IndexError> {
+    match &field.value.kind {
+        Kind::Array(items) => Ok(items),
+        Kind::Object(_) => Ok(std::slice::from_ref(&field.value)),
+        _ => Err(mistyped(agg, field)),
+    }
 }
 
 /// `field` of `agg` refused for what is wrong with `part` inside it.
@@ -179,7 +246,13 @@ pub(super) fn flag(agg: &str, field: &Field) -> Result<bool, IndexError> {
     match &field.value.kind {
         Kind::Bool(value) => Ok(*value),
         Kind::String(text) if text == "true" || text == "false" => Ok(text == "true"),
-        _ => Err(invalid(agg, field)),
+        Kind::String(text) => {
+            let why =
+                format!("Failed to parse value [{text}] as only [true] or [false] are allowed.");
+            let cause = IndexError::illegal_argument(why);
+            Err(refused(agg, field, field.value.pos, cause))
+        }
+        _ => Err(mistyped(agg, field)),
     }
 }
 

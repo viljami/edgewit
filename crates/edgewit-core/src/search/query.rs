@@ -191,6 +191,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "match_phrase_prefix" => super::phrase_prefix::parse(body),
         "nested" => super::nested::parse(body),
         "constant_score" => super::constant_score::parse(body),
+        "_geo_bucket" => super::geo_query::bucket(body),
         "geo_bounding_box" => super::geo_query::bounding_box(body),
         "geo_distance" => super::geo_query::distance(body),
         name => Err(IndexError::parsing(
