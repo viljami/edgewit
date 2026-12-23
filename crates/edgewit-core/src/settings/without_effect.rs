@@ -1,6 +1,7 @@
 //! The settings clients, log shippers and their templates send that change nothing in Edgewit (ADR 0104): each is
 //! checked and refused as OpenSearch does, stored, and shown again. None of them can change an answer: they tune how
-//! OpenSearch stores its files, or when. [`HIDDEN`] is kept with them, and does have an effect (ADR 0110).
+//! OpenSearch stores its files, or when. [`HIDDEN`] (ADR 0110) and [`ROUTING_SHARDS`] (ADR 0097) are kept with them,
+//! and do have an effect.
 
 use std::time::Duration;
 
@@ -13,7 +14,7 @@ const CODECS: [&str; 4] = ["default", "lz4", "best_compression", "zlib"];
 const DURABILITY: &str = "index.translog.durability";
 const SYNC_INTERVAL: &str = "index.translog.sync_interval";
 const MIN_SYNC_INTERVAL: Duration = Duration::from_millis(100);
-/// How often the index could be split, which Edgewit does not do.
+/// Kept here to be shown as given; [`IndexSettings::placement`] says what it does.
 const ROUTING_SHARDS: &str = "index.number_of_routing_shards";
 /// The order indices recover in.
 const PRIORITY: &str = "index.priority";
@@ -71,14 +72,14 @@ pub(super) fn check(key: &str, value: &str) -> Result<(), IndexError> {
     }
 }
 
-/// Checks a new index's `number_of_routing_shards` against its shards.
+/// A new index's `number_of_routing_shards`, checked against its shards.
 ///
 /// # Errors
 ///
 /// OpenSearch's `illegal_argument_exception` when it is below the shards or no multiple of them.
-pub(super) fn check_routing_shards(settings: &IndexSettings) -> Result<(), IndexError> {
+pub(super) fn routing_shards(settings: &IndexSettings) -> Result<Option<u32>, IndexError> {
     let Some(routing) = settings.without_effect.get(ROUTING_SHARDS) else {
-        return Ok(());
+        return Ok(None);
     };
     let shards = settings.number_of_shards;
     let routing = at_least(ROUTING_SHARDS, routing, 1)?;
@@ -92,5 +93,5 @@ pub(super) fn check_routing_shards(settings: &IndexSettings) -> Result<(), Index
             "the number of source shards [{shards}] must be a factor of [{routing}]"
         )));
     }
-    Ok(())
+    Ok(Some(routing))
 }

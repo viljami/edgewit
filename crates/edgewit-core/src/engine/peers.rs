@@ -11,6 +11,7 @@ use crate::{
     catalog::IndexMeta,
     error::IndexError,
     search::{self, Target, request},
+    settings::placement,
 };
 
 /// The cluster as seen by the engine of the node that runs ISM and rollups.
@@ -76,6 +77,9 @@ pub trait Peers: Send + Sync + Debug {
     /// There is no manager, a file cannot be written, or the cluster did not accept them.
     fn put_files(&self, files: &[(String, String)]) -> Result<(), String>;
 
+    /// Whether every node has what version `since` (major, minor) added.
+    fn all_have(&self, since: (u64, u64)) -> bool;
+
     /// Runs `change`, which changes this node's metadata, while nothing else changes it, and publishes the result. The
     /// node does not follow the cluster state meanwhile, so `change` must not wait for another node.
     ///
@@ -131,6 +135,30 @@ impl Engine {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(peers);
     }
 
+    /// The new index `meta` as every node of the cluster places its documents: nodes from before
+    /// [`placement::SINCE`] know the default only.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` for a partitioned index while such a node is in the cluster.
+    pub(super) fn placed(&self, meta: &IndexMeta) -> Result<IndexMeta, IndexError> {
+        let mut meta = meta.clone();
+        if self
+            .peers()
+            .is_none_or(|peers| peers.all_have(placement::SINCE))
+        {
+            return Ok(meta);
+        }
+        if meta.settings.routing_partition_size.is_some() {
+            let (major, minor) = placement::SINCE;
+            return Err(IndexError::illegal_argument(format!(
+                "[index.routing_partition_size] needs every node of the cluster to run Edgewit {major}.{minor} or later"
+            )));
+        }
+        meta.settings.routing_shards = None;
+        Ok(meta)
+    }
+
     /// The cluster, on a node of one.
     #[must_use]
     pub fn peers(&self) -> Option<Arc<dyn Peers>> {
@@ -140,3 +168,6 @@ impl Engine {
             .clone()
     }
 }
+
+#[cfg(test)]
+mod tests;

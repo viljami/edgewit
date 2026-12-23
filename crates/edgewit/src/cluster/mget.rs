@@ -152,9 +152,8 @@ fn split(
                 .ok()
                 .and_then(|name| catalog.get(&name))
                 .and_then(|meta| {
-                    let routed = routing.as_deref().unwrap_or(id);
-                    let number =
-                        edgewit_core::routing::shard_of(routed, meta.settings.number_of_shards);
+                    let placement = meta.settings.placement();
+                    let number = placement.shard(id, routing.as_deref());
                     match state.shard(&meta.uuid, number) {
                         ShardState::Started(member) => Some(member.clone()),
                         ShardState::Unassigned | ShardState::Initializing(_) => None,

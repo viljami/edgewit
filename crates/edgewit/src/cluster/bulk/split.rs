@@ -7,7 +7,7 @@ use edgewit_core::{
 };
 use serde_json::{Map, Value};
 
-use super::{Operation, shard_of};
+use super::{Operation, Target, shard_of};
 use crate::{
     auto_create::wanted, bulk::ended, cluster::route::Context, documents::if_match,
     error::OpenSearchError,
@@ -77,10 +77,14 @@ fn place(
     meta.insert("_index".to_owned(), index.clone().into());
     meta.insert("_id".to_owned(), id.clone().into());
     let line = Map::from_iter([(kind.as_str().to_owned(), Value::Object(meta))]);
-    let target = (index, routing.unwrap_or(id));
+    let target = Target {
+        name: index,
+        id,
+        routing,
+    };
     let shard = shard_of(&context.engine, &target);
     let creates = (kind != Action::Delete && shard.is_none())
-        .then(|| target.0.clone())
+        .then(|| target.name.clone())
         .filter(|index| wanted(&context.engine, &context.node.settings, index));
     Ok(Operation {
         lines: [Value::Object(line).to_string().into(), source],

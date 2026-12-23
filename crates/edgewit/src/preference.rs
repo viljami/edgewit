@@ -8,7 +8,7 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
-use edgewit_core::search::Target;
+use edgewit_core::{routing::Placement, search::Target};
 
 use crate::{error::OpenSearchError, params};
 
@@ -32,21 +32,22 @@ pub struct Only {
 }
 
 impl Only {
-    /// Whether shard `number` of an index of `shards` shards is read.
+    /// Whether shard `number` of an index that places its documents by `placement` is read.
     #[must_use]
-    pub fn keeps(&self, shards: u32, number: u32) -> bool {
+    pub fn keeps(&self, placement: Placement, number: u32) -> bool {
         self.numbers
             .as_ref()
             .is_none_or(|numbers| numbers.contains(&number))
-            && self.routing.as_ref().is_none_or(|routing| {
-                edgewit_core::routing::search_shards(routing, shards).contains(&number)
-            })
+            && self
+                .routing
+                .as_ref()
+                .is_none_or(|routing| placement.reached(routing).contains(&number))
     }
 
     /// `targets` without the shards this leaves out.
     #[must_use]
     pub fn keep(&self, mut targets: Vec<Target>) -> Vec<Target> {
-        targets.retain(|(meta, shard)| self.keeps(meta.settings.number_of_shards, shard.number()));
+        targets.retain(|(meta, shard)| self.keeps(meta.settings.placement(), shard.number()));
         targets
     }
 

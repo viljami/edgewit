@@ -145,7 +145,7 @@ fn index_metadata(meta: &IndexMeta) -> Value {
         "mapping_version": 1,
         "settings_version": 1,
         "aliases_version": 1,
-        "routing_num_shards": meta.settings.number_of_shards,
+        "routing_num_shards": meta.settings.placement().routing_shards,
         "state": if meta.closed { "close" } else { "open" },
         "settings": rendered["settings"],
         "mappings": { "_doc": rendered["mappings"] },
