@@ -80,6 +80,10 @@ const NONE: Value = Value::Bool(false);
     json!({"moving_avg": {"buckets_path": "s", "window": 2}}),
     [NONE, is(1.0), NONE, is(2.5), is(7.0)]
 )]
+#[case::a_window_as_grafana_sends_it(
+    json!({"moving_avg": {"buckets_path": "s", "window": "2"}}),
+    [NONE, is(1.0), NONE, is(2.5), is(7.0)]
+)]
 #[case::linear_average(
     json!({"moving_avg": {"buckets_path": "s", "window": 2, "model": "linear"}}),
     [NONE, is(0.5), NONE, is(2.25), is(6.0)]
