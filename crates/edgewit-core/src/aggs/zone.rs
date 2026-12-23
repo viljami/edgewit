@@ -3,7 +3,11 @@
 //! fixed offset (`UTC`, `Z`, `+02:00`, `-0530`) or an IANA name such as `Europe/Helsinki`.
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/date-histogram/>
 
-use crate::error::IndexError;
+use super::body;
+use crate::{
+    error::{ErrorKind, IndexError},
+    json_tree::{Field, Kind},
+};
 use jiff::{
     Timestamp,
     civil::DateTime,
@@ -52,6 +56,32 @@ impl Zone {
     pub fn of_query(id: &str) -> Result<Self, IndexError> {
         Self::parse(id)
             .ok_or_else(|| IndexError::illegal_argument(format!("java.time.{}", java_reason(id))))
+    }
+
+    /// The `time_zone` that `field` gives an aggregation of type `agg`: a zone's id, or a number of hours from UTC.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `x_content_parse_exception` with Java's when it names no zone.
+    pub fn of_agg(agg: &str, field: &Field) -> Result<Self, IndexError> {
+        let id = match &field.value.kind {
+            Kind::String(id) => id.clone(),
+            Kind::Number(hours) => {
+                let hours = hours.as_f64().unwrap_or_default().trunc();
+                format!("{}{:02}", if hours < 0.0 { '-' } else { '+' }, hours.abs())
+            }
+            _ => return Err(body::mistyped(agg, field)),
+        };
+        Self::parse(&id).ok_or_else(|| {
+            let reason = java_reason(&id);
+            let (class, why) = reason.split_once(": ").unwrap_or(("", &reason));
+            let kind = if class.ends_with("RulesException") {
+                ErrorKind::ZoneRulesException
+            } else {
+                ErrorKind::DateTimeException
+            };
+            body::refused(agg, field, field.value.pos, IndexError::of(kind, why))
+        })
     }
 
     /// The offset from UTC, in milliseconds, at the instant `utc`.

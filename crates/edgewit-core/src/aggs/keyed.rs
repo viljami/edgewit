@@ -134,6 +134,13 @@ impl Keyed {
         usize::try_from(position).unwrap_or(usize::MAX)
     }
 
+    /// The bucket of `key`, if there is one.
+    #[must_use]
+    pub fn get(&self, key: &Key) -> Option<&Bucket> {
+        let place = usize::try_from(*self.index.get(key)?).ok()?;
+        self.buckets.get(place)
+    }
+
     /// The buckets in key order, with their keys.
     pub fn iter(&self) -> impl Iterator<Item = (&Key, &Bucket)> {
         self.index.iter().filter_map(|(key, place)| {

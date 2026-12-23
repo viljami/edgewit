@@ -251,6 +251,17 @@ impl Val {
         }
     }
 
+    /// The value as a time in milliseconds.
+    #[must_use]
+    pub fn millis(&self) -> Option<i64> {
+        match self {
+            Self::Int(n) => Some(*n),
+            Self::Big(_) => Some(i64::MAX),
+            Self::Float(f) => Some(to_i64(*f)),
+            Self::Text(_) | Self::Point(_) => None,
+        }
+    }
+
     /// The value as a bucket key.
     #[must_use]
     pub fn key(&self) -> Key {

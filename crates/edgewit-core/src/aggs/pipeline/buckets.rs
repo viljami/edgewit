@@ -85,5 +85,8 @@ pub(super) fn count(bucket: &Map<String, Value>) -> f64 {
 
 /// Whether the buckets of `agg` have times as keys.
 pub(super) fn has_dates(agg: &Agg) -> bool {
-    matches!(agg.kind, AggKind::DateHistogram { .. })
+    matches!(
+        agg.kind,
+        AggKind::DateHistogram { .. } | AggKind::AutoDates(_)
+    )
 }

@@ -5,6 +5,7 @@
 //! <https://docs.opensearch.org/3.10/aggregations/>
 
 pub mod adjacency;
+pub mod auto_dates;
 pub mod block;
 pub mod body;
 pub mod calendar;
@@ -43,6 +44,7 @@ pub mod tdigest;
 pub mod terms;
 pub mod top_hits;
 pub mod values;
+pub mod varied;
 pub mod weighted;
 pub mod zone;
 

@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 
 use self::{fill::fill, ranges::range};
 use super::{
+    auto_dates::AutoDates,
     calendar, composite, measure,
     plan::Plan,
     request::{Agg, AggKind, Order},
@@ -70,6 +71,12 @@ fn one(agg: &Agg, plan: &Plan, mut state: State, charge: &Charge) -> Result<Valu
             Some(one) => buckets::bucket(agg, plan, one, charge)?,
             None => Value::Null,
         },
+        (AggKind::AutoDates(asked), State::Auto(found)) => {
+            found::auto_dates(agg, plan, asked, *found, charge)?
+        }
+        (AggKind::Varied(asked), State::Varied(found)) => {
+            found::varied(agg, plan, asked, *found, charge)?
+        }
         (_, State::Buckets(buckets)) => bucketed(agg, plan, buckets.into_sorted(), charge)?,
         _ => Value::Null,
     })
@@ -187,7 +194,9 @@ fn terms(
 /// The `key` and `key_as_string` of a bucket.
 pub(super) fn shown_key(kind: &AggKind, plan: &Plan, key: &Key) -> (Value, Option<String>) {
     let text = match (kind, key) {
-        (AggKind::DateHistogram { zone, .. }, _) => plan.typed.text_in(as_f64(key), zone),
+        (AggKind::DateHistogram { zone, .. } | AggKind::AutoDates(AutoDates { zone, .. }), _) => {
+            plan.typed.text_in(as_f64(key), zone)
+        }
         (
             AggKind::Terms { .. } | AggKind::RareTerms(_) | AggKind::Histogram { .. },
             Key::Long(_) | Key::Double(_),

@@ -1,10 +1,20 @@
 //! `rare_terms`, `geohash_grid`, `geotile_grid` and `adjacency_matrix`: buckets that show in one order, only those with
-//! documents.
+//! documents; and `auto_date_histogram` and `variable_width_histogram`, whose buckets come out as the values do.
 
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
-use super::{Agg, AggKind, Bucket, Key, Order, Plan, listed, shown_key, sorted};
-use crate::{breaker::Charge, error::IndexError};
+use super::{
+    super::{
+        auto_dates::{AutoDates, Found, reduce},
+        varied::{self, Clusters, Varied},
+    },
+    Agg, AggKind, Bucket, Key, Order, Plan, listed, number, render, shown_key, sorted,
+};
+use crate::{
+    breaker::{self, Charge},
+    error::IndexError,
+    stop,
+};
 
 pub(super) fn shown(
     agg: &Agg,
@@ -35,4 +45,51 @@ pub(super) fn shown(
         (shown, text, bucket)
     });
     listed(agg, plan, entries, false, charge)
+}
+
+/// An `auto_date_histogram`: its buckets, and how long each is.
+pub(super) fn auto_dates(
+    agg: &Agg,
+    plan: &Plan,
+    asked: &AutoDates,
+    found: Found,
+    charge: &Charge,
+) -> Result<Value, IndexError> {
+    let (buckets, length) = reduce::shown(agg, asked, found)?;
+    let entries = buckets.into_iter().map(|(start, bucket)| {
+        let (shown, text) = shown_key(&agg.kind, plan, &Key::Long(start));
+        (shown, text, bucket)
+    });
+    let mut shown = listed(agg, plan, entries, false, charge)?;
+    shown["interval"] = length.into();
+    Ok(shown)
+}
+
+/// A `variable_width_histogram`: each bucket with its least number, the average and the greatest one.
+pub(super) fn varied(
+    agg: &Agg,
+    plan: &Plan,
+    asked: &Varied,
+    found: Clusters,
+    charge: &Charge,
+) -> Result<Value, IndexError> {
+    let mut list = Vec::new();
+    for one in varied::reduce::shown(agg, asked, found) {
+        if stop::shown() {
+            break;
+        }
+        let mut out = Map::new();
+        for (name, x) in [("min", one.min), ("key", one.key), ("max", one.max)] {
+            out.insert(name.into(), number(x));
+            if let Some(text) = plan.text(x) {
+                out.insert(format!("{name}_as_string"), text.into());
+            }
+        }
+        out.insert("doc_count".into(), one.bucket.count.into());
+        out.extend(render(&agg.subs, &plan.subs, one.bucket.subs, charge)?);
+        breaker::grew(breaker::bucket(&out));
+        charge.check(&agg.name)?;
+        list.push(Value::Object(out));
+    }
+    Ok(json!({"buckets": list}))
 }

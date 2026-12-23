@@ -45,11 +45,20 @@ pub fn check(
             | AggKind::GeoCentroid
             | AggKind::GeoDistance(_)
             | AggKind::Grid(_)
+            | AggKind::IpRange(_)
+            | AggKind::Varied(_)
+            | AggKind::MedianAbsoluteDeviation { .. },
+            Typed::Date(_) | Typed::Bool,
+        )
+        | (
+            AggKind::GeoBounds { .. }
+            | AggKind::GeoCentroid
+            | AggKind::GeoDistance(_)
+            | AggKind::Grid(_)
             | AggKind::IpRange(_),
             _,
         )
-        | (_, Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape)
-        | (AggKind::MedianAbsoluteDeviation { .. }, Typed::Bool | Typed::Date(_)) => {
+        | (_, Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape) => {
             let kind = field.map_or("keyword", FieldType::name);
             return Err(IndexError::illegal_argument(format!(
                 "Field [{path}] of type [{kind}] is not supported for aggregation [{}]",
