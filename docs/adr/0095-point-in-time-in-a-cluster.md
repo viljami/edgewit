@@ -2,6 +2,7 @@
 
 Status: accepted. Spec §5 (point in time). Milestone C14 of the clustering plan ("reads without refusals"), part 3b.
 Lifts the cluster refusal of point in time (ADR 0034), on the parts ADR 0094 built for scroll.
+`filters` runs in the aggregation engine since ADR 0149, on every node.
 
 ## Context
 

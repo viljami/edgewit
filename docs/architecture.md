@@ -97,8 +97,11 @@ column scans in `column`), collects and orders hits (`collect`, `sort`) and coun
 the response (`render`). `search::search` runs its `Matching` collector next to the hits collector.
 `date_render` writes dates in a field's format. For Grafana (M11, ADR 0027): `extended` renders `extended_stats`;
 `pipeline` computes the pipeline aggregations over rendered buckets, with `moving` (OpenSearch's
-`MovingFunctions`) and `script` (the arithmetic subset of `moving_fn` and `bucket_script`); `filters` runs each
-`filters` bucket as a search, as `top_hits` does.
+`MovingFunctions`) and `script` (the arithmetic subset of `moving_fn` and `bucket_script`).
+
+`filter` runs the queries of `filter` and `filters` beside the search's own, block by block, and collects `missing` and
+`global` (ADR 0149); `include` decides which `terms` get a bucket, `empty_terms` adds those without documents, and
+`plan::order` checks the paths buckets are ordered by.
 
 ## Grafana's requests (M11, ADR 0027)
 
