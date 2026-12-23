@@ -270,8 +270,9 @@ goes on:
   ignore `search.default_search_timeout`.
 - **A search stops** when its client closes the connection.
 - **In a cluster,** the node that holds a shard's primary refuses writes past its own limit too (5.1.0). A `_bulk` then
-  answers 200 with a 429 for each document of that shard: send only those again. What replicas write is not counted, and
-  the parts of a search that nodes send each other wait but are not refused.
+  answers 200 with a 429 for each document of that shard: send only those again. What replicas write is not counted.
+  A node with a full queue refuses its part of a search too (vNEXT): the next copy of the shard is asked, and
+  `_shards.failed` counts the shards that every copy refused.
 
 `GET /_nodes/stats/breaker`, `/_nodes/stats/indexing_pressure` and `/_nodes/stats/thread_pool` show each limit, what is
 in use and how many requests were refused. For example, searches limited to 40% of the memory and 10 seconds:
