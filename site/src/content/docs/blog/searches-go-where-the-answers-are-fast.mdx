@@ -1,0 +1,74 @@
+---
+title: 'Searches go where the answers are fast'
+description: 'Edgewit clusters send each search to the copy that answers first, share searches between zones by weight, and take a whole zone out of service without a failed search.'
+date: 2026-12-23T23:00:00+02:00
+authors: edgewit
+tags: [release, clustering]
+excerpt: 'One of three nodes slowed to a tenth of its speed. The cluster went from 200 searches a second to 1,160, and the 95th percentile from 93 ms to 3 ms.'
+---
+
+A node that is down is easy: nobody asks it anything. A node that is slow is worse, because it still gets its share of the
+searches, and every client waits for it.
+
+We ran three nodes in three zones, each with a copy of the same 100,000 documents, and stopped one of them for 90 of every
+100 milliseconds. Four clients searched as fast as they could:
+
+| Copies are picked | Searches a second | Median | 95th percentile | Searches on the slow node |
+|---|---|---|---|---|
+| In turn | 200 | 2.6 ms | 93.3 ms | 33% |
+| By how fast they answer (default) | 1,160 | 1.9 ms | 3.1 ms | 4% |
+
+The second row is adaptive replica selection, on by default as in OpenSearch. Each node remembers how long the others took to
+answer and how many searches wait there, and asks the best one first. The slow node still gets a few searches, which is how
+the cluster notices that it recovered: in the six seconds after we let it run again, it took 27% of them.
+
+`GET _nodes/stats/adaptive_selection` shows the ranks. `cluster.routing.use_adaptive_replica_selection: false` turns it off.
+
+## You decide the shares
+
+Weights share searches between zones by your numbers instead of by speed:
+
+```sh
+curl -X PUT localhost:9200/_cluster/routing/awareness/zone/weights -H 'content-type: application/json' \
+  -d '{"weights": {"a": "3", "b": "1", "c": "0"}, "_version": -1}'
+```
+
+| Weights a, b, c | Zone a | Zone b | Zone c |
+|---|---|---|---|
+| 1, 1, 0 | 4,575 | 4,573 | 0 |
+| 3, 1, 0 | 6,878 | 2,294 | 0 |
+
+Weight 0 empties a zone of searches, not of data: writes go on, and if the other zones lose their copies of a shard, zone c
+answers after all.
+
+## Take the zone out
+
+With its weight at 0, a zone can leave:
+
+```sh
+curl -X PUT 'localhost:9200/_cluster/decommission/awareness/zone/c?delay_timeout=2s'
+```
+
+```text
+status      nodes  health
+INIT        3      green
+DRAINING    3      green
+SUCCESSFUL  2      yellow
+```
+
+The searches already running there get the delay to finish. We kept searching through all of it: 12,005 searches, none failed.
+Yellow is the truth here, since the copies of zone c are gone. If the elected cluster manager is in the zone, another node
+takes over first.
+
+`DELETE _cluster/decommission/awareness` lets the zone return. The cluster was green again 2 seconds later.
+
+## What to use when
+
+| You have | Use |
+|---|---|
+| A node that is slow now and then | Nothing: it is the default |
+| A zone that should take less, or one to try out carefully | Weights |
+| A zone to patch, move or switch off | Weight 0, then decommission |
+
+The guide has [weights](../../guides/clustering/#share-searches-between-zones) and
+[decommission](../../guides/clustering/#take-a-zone-out-of-service). The release is vNEXT.

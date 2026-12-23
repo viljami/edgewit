@@ -40,7 +40,13 @@
 
 | Encryption on disk | none; the file system or a cloud service encrypts | `encryption.key_file` encrypts everything in the data directory (7.14.0, see [Encryption on disk](../../guides/encryption/)). `encryption.repository_key_file` encrypts snapshot repositories of every type (8.2.0); `crypto_settings` of a repository is not read |
 
-| Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection) |
+| Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries |
+
+| Adaptive replica selection | a search without a `preference` reads the copies likely to answer first; a node asks another once for each shard | the same formula and `cluster.routing.use_adaptive_replica_selection` (vNEXT). A node asks another once for all its shards, so the times in `_nodes/stats/adaptive_selection` are for a shard; the list is empty on a node alone |
+
+| Weighted routing | leads searches, `GET _doc` and `_mget` | leads searches (vNEXT); `GET _doc` and `_mget` read the primary. A weight of `NaN` or `Infinity` is a 400 |
+
+| A node of a decommissioned zone | has no cluster manager and answers most requests with a 503 | passes requests on to the other nodes (vNEXT). A request that would leave no node to vote is a 400, and there is no `FAILED` status |
 
 | A node that dies during searches | the next copy of its shards is asked; a shard without one is in `_shards.failed` | the same (7.2.0), after looking for a copy for up to 2 seconds |
 

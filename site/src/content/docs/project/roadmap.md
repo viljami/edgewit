@@ -12,12 +12,6 @@ on the [releases page](../releases/).
 1. **The last analysis parts.** `hunspell`, the tokenizers `classic` and `uax_url_email`, `min_hash`, and filters with a
    condition.
 
-## Clustering
-
-This comes beside the list above:
-
-1. **Traffic control.** Adaptive replica selection, weighted routing and zone decommission.
-
 ## Smaller steps
 
 - **`nested` queries on large results:** one that matches 226,084 of a million documents takes 6 seconds today, because
