@@ -1,0 +1,5 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_body.rs
+expression: reason
+---
+Unknown key for a VALUE_NULL in [terminate_after].

@@ -1,0 +1,5 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_body.rs
+expression: reason
+---
+Expected [START_OBJECT] in [null] but found [VALUE_NUMBER]

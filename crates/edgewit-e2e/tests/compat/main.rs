@@ -108,6 +108,7 @@ mod routing;
 mod routing_writes;
 mod scroll;
 mod search;
+mod search_body;
 mod search_queue;
 mod search_timeout;
 mod search_url;
