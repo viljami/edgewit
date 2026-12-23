@@ -819,6 +819,7 @@ dependencies = [
  "edgewit-crypto",
  "edgewit-objectstore",
  "edgewit-security",
+ "edgewit-testkit-ports",
  "edgewit-testkit-saml",
  "edgewit-testkit-snapshot",
  "fs4",
@@ -1000,8 +1001,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "edgewit-testkit-ports"
+version = "8.4.0"
+
+[[package]]
 name = "edgewit-testkit-saml"
-version = "8.2.0"
+version = "8.4.0"
 dependencies = [
  "base64 0.22.1",
  "rcgen",
