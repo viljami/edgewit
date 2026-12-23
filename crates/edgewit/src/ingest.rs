@@ -24,7 +24,9 @@ use crate::{
     cluster::{self, Cluster},
     error::OpenSearchError,
     indices::blocking,
-    params, render,
+    params,
+    pressure::Held,
+    render,
     security::Caller,
     state::AppState,
 };
@@ -44,6 +46,8 @@ pub struct Ingest {
     pub(crate) auto_create: AutoCreate,
     /// Who writes, when security is on: a pipeline may move a document only where they may write.
     pub(crate) caller: Option<Arc<Subject>>,
+    /// What the write counts for in the node's memory; `None` for one of the node itself.
+    pub(crate) held: Option<Arc<Held>>,
 }
 
 /// Where a write is when its pipelines would run (ADR 0157).
@@ -69,6 +73,7 @@ impl FromRef<AppState> for Ingest {
             },
             auto_create: AutoCreate::from_ref(state),
             caller: None,
+            held: None,
         }
     }
 }
@@ -96,6 +101,7 @@ impl FromRequestParts<AppState> for Ingest {
         let caller = parts.extensions.get::<Caller>();
         let mut ingest = Self {
             caller: caller.map(|caller| Arc::clone(&caller.0)),
+            held: parts.extensions.get().cloned(),
             ..Self::from_ref(state)
         };
         if ingest.stage == Stage::Shard && cluster::ingest::is_done(&parts.headers) {

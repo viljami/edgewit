@@ -43,7 +43,8 @@ pub struct Ingested {
     pub source: String,
 }
 
-/// How many bytes the documents of one request may be split into: as many as four documents may.
+/// How many bytes the documents of one request may be split into: as many as four documents may. A node with little memory,
+/// or many writes, has less room (`indexing_pressure.memory.limit`).
 pub const ROOM: usize = 256 << 20;
 
 /// One `index` or `create` before its pipelines.
@@ -88,7 +89,8 @@ impl Ingest {
         }
         let lookup = |id: &str| self.pipelines.pipeline(id).ok().flatten();
         let mut env = Env::new(&lookup);
-        env.room.bytes = env.room.bytes.min(*room);
+        let free = self.held.as_ref().map_or(usize::MAX, |held| held.free());
+        env.room.bytes = env.room.bytes.min(*room).min(free);
         let before = env.room.bytes;
         let mut docs = Docs::Whole(document(write)?);
         if let Some(id) = &first {
@@ -117,7 +119,11 @@ impl Ingest {
             }
             Ok(flow)
         })?;
-        *room -= before - env.room.bytes;
+        let taken = before - env.room.bytes;
+        *room -= taken;
+        if let Some(held) = &self.held {
+            held.add(u64::try_from(taken).unwrap_or(u64::MAX))?;
+        }
         let prepared = match docs {
             Docs::Whole(doc) => Prepared::Write(self.ingested(engine, write, doc)?),
             Docs::Split(docs) if !docs.is_empty() => {
