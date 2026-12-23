@@ -817,6 +817,7 @@ dependencies = [
  "edgewit-cluster",
  "edgewit-core",
  "edgewit-crypto",
+ "edgewit-notifications",
  "edgewit-objectstore",
  "edgewit-security",
  "edgewit-testkit-ports",
@@ -940,6 +941,18 @@ dependencies = [
  "rstest",
  "serde_json",
  "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "edgewit-notifications"
+version = "8.4.0"
+dependencies = [
+ "base64 0.22.1",
+ "http",
+ "rstest",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 

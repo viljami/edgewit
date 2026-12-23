@@ -4,6 +4,7 @@ pub mod audit;
 pub mod cluster;
 mod env;
 pub mod forward;
+pub mod notifications;
 pub mod plugins;
 pub mod pressure;
 pub mod reindex;
@@ -55,6 +56,8 @@ const KEYS: &[&str] = &[
     "transport.tls.ca_file",
     "path.repo",
     "ingest.geoip.database_path",
+    "notifications.ca_file",
+    "notifications.host_deny_list",
     "reindex.remote.allowlist",
     "reindex.ssl.certificate_authorities",
     "security.enabled",
@@ -146,6 +149,8 @@ pub struct Config {
     pub plugins: plugins::Plugins,
     #[serde(default)]
     pub forward: forward::Forward,
+    #[serde(default)]
+    pub notifications: notifications::Notifications,
     #[serde(default)]
     pub reindex: reindex::Reindex,
 }
@@ -330,24 +335,13 @@ pub fn load(
             return Err(invalid(&table, &sources, key, "must be at least 1"));
         }
     }
-    match (&config.tls.cert_file, &config.tls.key_file) {
-        (Some(_), None) => {
-            return Err(invalid(
-                &table,
-                &sources,
-                "tls.key_file",
-                "is needed with tls.cert_file",
-            ));
-        }
-        (None, Some(_)) => {
-            return Err(invalid(
-                &table,
-                &sources,
-                "tls.cert_file",
-                "is needed with tls.key_file",
-            ));
-        }
-        _ => {}
+    let alone = match (&config.tls.cert_file, &config.tls.key_file) {
+        (Some(_), None) => Some(("tls.key_file", "is needed with tls.cert_file")),
+        (None, Some(_)) => Some(("tls.cert_file", "is needed with tls.key_file")),
+        _ => None,
+    };
+    if let Some((key, reason)) = alone {
+        return Err(invalid(&table, &sources, key, reason));
     }
     if let Err(reason) = config.plugins.parsed() {
         // Never echoed: a sidecar URL could hold credentials put there by mistake.
@@ -359,6 +353,9 @@ pub fn load(
         )));
     }
     if let Some((key, reason)) = config.forward.check(&config.data_dir) {
+        return Err(invalid(&table, &sources, &key, reason));
+    }
+    if let Some((key, reason)) = config.notifications.check(&config.data_dir) {
         return Err(invalid(&table, &sources, &key, reason));
     }
     if let Some((key, reason)) = config.reindex.check() {

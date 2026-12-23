@@ -36,6 +36,8 @@ pub struct Node {
     pub pressure: Arc<crate::pressure::Pressure>,
     /// Forwarding to a central OpenSearch (ADR 0129).
     pub forwarder: Arc<crate::forward::Forwarder>,
+    /// Sending messages to channels (ADR 0194).
+    pub notifier: Arc<crate::notifications::Notifier>,
     /// The clusters `_reindex` may read from (ADR 0136).
     pub remotes: Arc<crate::reindex::remote::Remotes>,
     /// The cluster settings `PUT /_cluster/settings` keeps.
@@ -75,6 +77,7 @@ impl Default for Node {
             max_content_length: 104_857_600,
             pressure: Arc::default(),
             forwarder: Arc::default(),
+            notifier: Arc::default(),
             remotes: Arc::default(),
             settings: Arc::default(),
             pipelines: Arc::default(),
@@ -121,6 +124,10 @@ impl Node {
                 &config.indexing_pressure.memory.limit,
             )),
             forwarder: Arc::new(crate::forward::Forwarder::new(config).map_err(io::Error::other)?),
+            notifier: Arc::new(
+                crate::notifications::Notifier::new(&config.notifications)
+                    .map_err(io::Error::other)?,
+            ),
             remotes: Arc::new(
                 crate::reindex::remote::Remotes::new(&config.reindex).map_err(io::Error::other)?,
             ),

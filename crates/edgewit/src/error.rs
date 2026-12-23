@@ -12,6 +12,8 @@ use serde_json::{Map, Value, json};
 
 use crate::render;
 
+mod plugin;
+
 /// The one kind whose `reason` is null.
 const NO_CLUSTER_MANAGER: &str = "cluster_manager_not_discovered_exception";
 

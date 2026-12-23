@@ -272,6 +272,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_plugins", "_ism", rest @ ..] => ism(method, rest),
         ["_plugins", "_rollup", "jobs", rest @ ..] => rollups(method, rest),
         ["_plugins", "_sm", "policies", rest @ ..] => snapshot_management(method, rest),
+        ["_plugins", "_notifications", rest @ ..] => notifications(method, rest),
         ["_plugins", "_replication", rest @ ..] => replication(rest),
         ["_edgewit", target, "_changes"] => index("indices:data/read/changes", target),
         ["_edgewit", "_forward", rest @ ..] => cluster(&[forwarding(method, rest)]),
@@ -447,6 +448,19 @@ fn replication(rest: &[&str]) -> Access {
         _ => return cluster(&[UNCLASSIFIED]),
     };
     index(action, rest[0])
+}
+
+fn notifications(method: &str, rest: &[&str]) -> Access {
+    cluster(&[match (method, rest) {
+        ("GET" | "HEAD", ["configs", ..]) => "cluster:admin/opensearch/notifications/configs/get",
+        ("POST", ["configs"]) => "cluster:admin/opensearch/notifications/configs/create",
+        ("PUT", ["configs", _]) => "cluster:admin/opensearch/notifications/configs/update",
+        ("DELETE", ["configs", ..]) => "cluster:admin/opensearch/notifications/configs/delete",
+        (_, ["features"]) => "cluster:admin/opensearch/notifications/features",
+        (_, ["channels"]) => "cluster:admin/opensearch/notifications/channels/get",
+        (_, ["feature", "test", _]) => "cluster:admin/opensearch/notifications/test_message",
+        _ => UNCLASSIFIED,
+    }])
 }
 
 /// Edgewit's own forwarding rules (ADR 0129); a rule's indices are checked where its body is read.
