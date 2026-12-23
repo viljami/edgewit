@@ -1,0 +1,54 @@
+---
+source: crates/edgewit-e2e/tests/compat/expand_wildcards.rs
+expression: answers
+---
+{
+  "": [
+    200,
+    "hidden"
+  ],
+  "expand_wildcards=": [
+    200,
+    ""
+  ],
+  "expand_wildcards=all": [
+    200,
+    "closed hidden"
+  ],
+  "expand_wildcards=closed": [
+    200,
+    "closed"
+  ],
+  "expand_wildcards=closed,hidden": [
+    200,
+    "closed"
+  ],
+  "expand_wildcards=hidden": [
+    200,
+    ""
+  ],
+  "expand_wildcards=none": [
+    200,
+    ""
+  ],
+  "expand_wildcards=none,open": [
+    200,
+    "hidden"
+  ],
+  "expand_wildcards=open": [
+    200,
+    "hidden"
+  ],
+  "expand_wildcards=open,closed": [
+    200,
+    "closed hidden"
+  ],
+  "expand_wildcards=open,hidden": [
+    200,
+    "hidden"
+  ],
+  "expand_wildcards=open,none": [
+    200,
+    ""
+  ]
+}
