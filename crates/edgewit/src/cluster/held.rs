@@ -23,7 +23,7 @@ use edgewit_core::{
     search::{
         partial::{self, ShardPartial},
         pinned, request,
-        request::SearchRequest,
+        request::{Paging, SearchRequest},
     },
 };
 use serde::{Deserialize, Serialize};
@@ -307,6 +307,7 @@ fn phase(
     if context.scroll.is_some() {
         crate::search::scroll::tie_break(&mut parsed);
         parsed.timeout = None;
+        parsed.paging = Paging::Scroll;
     }
     if after.is_some() {
         parsed.search_after = after;

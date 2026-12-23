@@ -11,11 +11,11 @@ use super::{
         gate::{Gate, is_counted},
     },
     compile::{Compiled, Context},
-    filtered, hit_count,
+    filtered, hit_count, limits,
     nested::{Nesting, inner_hits},
     query::Query,
     request::SearchRequest,
-    slice,
+    rescore, slice,
     sort::{Key, SortField},
 };
 use crate::{
@@ -54,16 +54,6 @@ pub(super) fn collect_target(
 ) -> Result<(Collected, Option<ShardAggs>), IndexError> {
     aggs::composite::check_size(aggs.unwrap_or_default())?;
     aggs::terms::check(aggs.unwrap_or_default(), &meta.settings.limits)?;
-    let after = match &request.search_after {
-        Some(values) => Some(Arc::new(
-            plan.fields
-                .iter()
-                .zip(values)
-                .map(|(field, value)| field.after(value))
-                .collect::<Result<Vec<Key>, _>>()?,
-        )),
-        None => None,
-    };
     let searcher = shard.searcher();
     let ctx = Context {
         mappings: &meta.mappings,
@@ -77,9 +67,11 @@ pub(super) fn collect_target(
         nesting: Nesting::default(),
         shard: shard.number(),
     };
+    limits::check_windows(request, &ctx)?;
+    rescore::check(&request.rescore, &request.sort, &ctx)?;
     let narrow = &request.narrow;
     let hits_query = request.hits_query();
-    inner_hits::named(&hits_query)?;
+    inner_hits::named(&hits_query, ctx.limits.inner_result_window())?;
     // With no one else to see the matches it leaves out, `post_filter` is a filter of the query.
     let alone = aggs.is_none() && narrow.min_score.is_none() && narrow.terminate_after.is_none();
     let asked = if alone { &*hits_query } else { &request.query };
@@ -100,10 +92,11 @@ pub(super) fn collect_target(
     } else {
         hit_count::uncounted(&effective, &meta.mappings, &searcher)
     };
+    let fields = Arc::new(plan.fields.to_vec());
     let collector = TopHits {
-        fields: Arc::new(plan.fields.to_vec()),
-        keep: plan.keep,
-        after,
+        fields: Arc::clone(&fields),
+        keep: rescore::needed(&request.rescore, plan.keep),
+        after: after(request, plan.fields)?,
         scoring: plan.scoring,
         index: Arc::from(meta.name.as_str()),
         target: plan.target,
@@ -135,6 +128,7 @@ pub(super) fn collect_target(
     }
     .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
     collected.total = collected.total.saturating_sub(uncounted);
+    rescore::run(&request.rescore, &mut collected, (&fields, plan.keep), &ctx)?;
     if let Some(globals) = aggregating.and_then(aggs::Aggregating::globals) {
         let every = Query::MatchAll { boost: 1.0 };
         let every = filtered(&every, &request.filters, &meta.name);
@@ -155,6 +149,21 @@ pub(super) fn collect_target(
         })
         .transpose()?;
     Ok((collected, states))
+}
+
+/// The sort values the hits come after.
+fn after(
+    request: &SearchRequest,
+    fields: &[SortField],
+) -> Result<Option<Arc<Vec<Key>>>, IndexError> {
+    let Some(values) = &request.search_after else {
+        return Ok(None);
+    };
+    let keys = fields
+        .iter()
+        .zip(values)
+        .map(|(field, value)| field.after(value));
+    Ok(Some(Arc::new(keys.collect::<Result<_, _>>()?)))
 }
 
 /// Every match of `query`, which matches `every` document or not, for the hits and the aggregations.

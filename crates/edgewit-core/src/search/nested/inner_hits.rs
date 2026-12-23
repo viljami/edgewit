@@ -15,11 +15,12 @@ use crate::{
     json_tree::{Kind, Node},
     restrict,
     search::{
-        Target,
+        Target, annotate,
         collect::{Hit, best},
         compile::Context,
         fetch_fields,
         highlight::Marker,
+        named::Named,
         query::Query,
         request::{self, SearchRequest},
         sort::{SegmentKeys, SortField, SortKind, score_value},
@@ -28,8 +29,8 @@ use crate::{
 
 /// OpenSearch's default `size` for inner hits.
 const DEFAULT_SIZE: i64 = 3;
-/// OpenSearch's `index.max_inner_result_window` default.
-const MAX_WINDOW: u64 = 100;
+/// The limit of [`named`] for a query whose shard has checked it.
+const CHECKED: u64 = u64::MAX;
 /// The keys of a search body that inner hits take.
 const KEYS: &[&str] = &[
     "from",
@@ -57,6 +58,13 @@ pub struct InnerHits {
     /// The path without one.
     name: Option<String>,
     request: SearchRequest,
+}
+
+impl InnerHits {
+    /// Shows which of `queries`, the named ones of the `nested` query, match an object.
+    pub fn name_queries(&mut self, queries: Vec<Named>) {
+        self.request.named.add(queries);
+    }
 }
 
 /// Parses `inner_hits`.
@@ -99,48 +107,53 @@ pub fn parse(node: &Node) -> Result<InnerHits, IndexError> {
 }
 
 /// The `nested` queries in `query` whose inner hits show with its documents, by name. Those of a `must_not` never do.
+/// `limit` is how many hits each may ask for.
 ///
 /// # Errors
 ///
 /// OpenSearch's `illegal_argument_exception` for a name used twice, or too many hits.
-pub fn named(query: &Query) -> Result<BTreeMap<&str, (&Nested, &InnerHits)>, IndexError> {
+pub fn named(
+    query: &Query,
+    limit: u64,
+) -> Result<BTreeMap<&str, (&Nested, &InnerHits)>, IndexError> {
     let mut found = BTreeMap::new();
-    name(query, &mut found)?;
+    name(query, limit, &mut found)?;
     Ok(found)
 }
 
 fn name<'q>(
     query: &'q Query,
+    limit: u64,
     found: &mut BTreeMap<&'q str, (&'q Nested, &'q InnerHits)>,
 ) -> Result<(), IndexError> {
     match query {
         Query::Bool(bool) => {
             let clauses = [&bool.filter, &bool.must, &bool.should];
             for clause in clauses.into_iter().flatten() {
-                name(clause, found)?;
+                name(clause, limit, found)?;
             }
         }
-        Query::ConstantScore { filter, .. } => name(filter, found)?,
+        Query::ConstantScore { filter, .. } => name(filter, limit, found)?,
         Query::DisMax { queries, .. } => {
             for query in queries {
-                name(query, found)?;
+                name(query, limit, found)?;
             }
         }
         Query::Boosting(query) => {
-            name(&query.positive, found)?;
-            name(&query.negative, found)?;
+            name(&query.positive, limit, found)?;
+            name(&query.negative, limit, found)?;
         }
-        Query::FunctionScore(query) => name(&query.query, found)?,
+        Query::FunctionScore(query) => name(&query.query, limit, found)?,
         Query::Nested(nested) => {
             let Some(inner) = &nested.inner_hits else {
                 return Ok(());
             };
             let window = inner.request.from.saturating_add(inner.request.size);
-            if window > MAX_WINDOW {
+            if window > limit {
                 let name = inner.name.as_deref().unwrap_or("null");
                 return Err(IndexError::illegal_argument(format!(
                     "Inner result window is too large, the inner hit definition's [{name}]'s from + size must be less \
-                     than or equal to: [{MAX_WINDOW}] but was [{window}]. This limit can be set by changing the \
+                     than or equal to: [{limit}] but was [{window}]. This limit can be set by changing the \
                      [index.max_inner_result_window] index level setting."
                 )));
             }
@@ -150,7 +163,7 @@ fn name<'q>(
                     "[inner_hits] already contains an entry for key [{name}]"
                 )));
             }
-            named(&nested.query)?;
+            named(&nested.query, limit)?;
         }
         _ => {}
     }
@@ -169,7 +182,7 @@ pub fn add(
     now: i64,
     shown: &mut [Value],
 ) -> Result<(), IndexError> {
-    if hits.is_empty() || named(query)?.is_empty() {
+    if hits.is_empty() || named(query, CHECKED)?.is_empty() {
         return Ok(());
     }
     for (target, (meta, shard)) in targets.iter().enumerate() {
@@ -180,18 +193,7 @@ pub fn add(
         places.sort_unstable();
         let addresses: Vec<DocAddress> = places.iter().map(|(address, _)| *address).collect();
         let searcher = shard.searcher();
-        let ctx = Context {
-            mappings: &meta.mappings,
-            searcher: &searcher,
-            schema: shard.schema_fields(),
-            now,
-            index: &meta.name,
-            uuid: &meta.uuid,
-            limits: &meta.settings.limits,
-            peers: &[],
-            nesting: super::Nesting::default(),
-            shard: shard.number(),
-        };
+        let ctx = Context::of((meta, shard), &searcher, now);
         let inner = of(&ctx, meta, query, &addresses).map_err(|err| err.on_shard(&meta.name))?;
         for ((_, place), inner) in places.iter().zip(inner) {
             shown[*place]["inner_hits"] = inner.into();
@@ -211,7 +213,7 @@ fn of(
     if parents.is_empty() {
         return Ok(all);
     }
-    for (name, (nested, inner)) in named(query)? {
+    for (name, (nested, inner)) in named(query, CHECKED)? {
         for shown in &mut all {
             shown.insert(name.to_owned(), response(&inner.request, &[], &[]));
         }
@@ -296,6 +298,7 @@ impl Page<'_> {
                 address: address(object),
                 global: object.into(),
                 target: 0,
+                rescored: 0,
             })
             .collect();
         let size = |n: u64| usize::try_from(n).unwrap_or(usize::MAX);
@@ -309,13 +312,17 @@ impl Page<'_> {
         let mut parents: Vec<DocAddress> = hits.iter().map(|hit| hit.address).collect();
         parents.sort_unstable();
         let inner = of(ctx, meta, &self.nested.query, &parents)?;
+        let matched = annotate::matched(ctx, &self.request.named, &parents)?;
         let wanted = self.request.highlight.as_ref();
         let marker = wanted.map(|wanted| Marker::new(wanted, &self.nested.query, &meta.mappings));
         hits.iter()
             .map(|hit| {
                 let mut shown = self.hit(hit, &fields, marker.as_ref())?;
-                let place = parents.binary_search(&hit.address);
-                if let Some(inner) = place.ok().and_then(|place| inner.get(place))
+                let place = parents.binary_search(&hit.address).ok();
+                if let Some(Some(matched)) = place.and_then(|place| matched.get(place)) {
+                    shown.insert("matched_queries".to_owned(), matched.clone());
+                }
+                if let Some(inner) = place.and_then(|place| inner.get(place))
                     && !inner.is_empty()
                 {
                     shown.insert("inner_hits".to_owned(), inner.clone().into());

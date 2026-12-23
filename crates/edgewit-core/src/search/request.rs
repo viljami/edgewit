@@ -6,6 +6,8 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::{
+    annotate::Explain,
+    named::NamedQueries,
     query::{self, Query},
     source::SourceFilter,
 };
@@ -16,8 +18,6 @@ use crate::{
     units,
 };
 
-/// OpenSearch's `index.max_result_window` default.
-pub const MAX_RESULT_WINDOW: u64 = 10_000;
 /// `track_total_hits` when the request does not set it.
 const DEFAULT_TRACK_TOTAL_HITS: u64 = 10_000;
 
@@ -51,6 +51,12 @@ pub struct SearchRequest {
     pub hit_meta: HitMeta,
     /// `post_filter`, `min_score`, `terminate_after` and `indices_boost`.
     pub narrow: super::narrow::Narrow,
+    /// The queries with a `_name`, for `matched_queries`.
+    pub named: NamedQueries,
+    /// `explain` (ADR 0158).
+    pub explain: Explain,
+    /// `rescore` (ADR 0158).
+    pub rescore: Vec<super::rescore::Rescore>,
     /// `highlight`.
     pub highlight: Option<super::highlight::Highlight>,
     /// `slice`, for a scroll or point in time (ADR 0096).
@@ -58,9 +64,19 @@ pub struct SearchRequest {
     /// `timeout` (ADR 0115): [`Duration::MAX`] for `-1`, which has no limit whatever the node's default is; `None`
     /// when the request gives none.
     pub timeout: Option<Duration>,
+    /// What its hits are a page of; not part of the body.
+    pub paging: Paging,
     /// Refuse the search when a shard is missing or it runs out of time (`allow_partial_search_results=false`); not
     /// part of the body.
     pub whole: bool,
+}
+
+/// What the hits of a search are a page of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Paging {
+    /// Itself, or a point in time.
+    Search,
+    Scroll,
 }
 
 /// The version fields each hit shows.
@@ -93,9 +109,13 @@ impl Default for SearchRequest {
             dfs: false,
             hit_meta: HitMeta::default(),
             narrow: super::narrow::Narrow::default(),
+            named: NamedQueries::default(),
+            explain: Explain::No,
+            rescore: Vec::new(),
             highlight: None,
             slice: None,
             timeout: None,
+            paging: Paging::Search,
             whole: false,
         }
     }
@@ -150,7 +170,9 @@ pub fn search(
     let (mut source_given, mut stored_fields) = (false, false);
     for field in body.and_then(Node::fields).unwrap_or_default() {
         match field.name.as_str() {
-            "query" => request.query = query::parse(&field.value)?,
+            "query" => {
+                request.query = request.named.parsing(|| query::parse(&field.value))?;
+            }
             "from" => from = Some(integer(field)?),
             "size" => size = Some(integer(field)?),
             "sort" => request.sort = sort::parse(field)?,
@@ -195,15 +217,27 @@ pub fn search(
                 request.aggs = Some(aggs::composite::expand(parsed));
             }
             "collapse" => request.collapse = Some(super::collapse::parse(field)?),
+            "rescore" => {
+                request.rescore = request.named.parsing(|| super::rescore::parse(field))?;
+            }
             "slice" => request.slice = Some(super::slice::parse(field)?),
             "version" => request.hit_meta.version = matches!(field.value.kind, Kind::Bool(true)),
             "seq_no_primary_term" => {
                 request.hit_meta.seq_no_primary_term = matches!(field.value.kind, Kind::Bool(true));
             }
             "timeout" => request.timeout = Some(timeout(field)?),
-            "explain" => {}
+            "explain" => {
+                request.explain = if flag(field)? {
+                    Explain::Own
+                } else {
+                    Explain::No
+                };
+            }
+            "include_named_queries_score" => request.named.scored = flag(field)?,
             _ => {
-                if !super::narrow::read(&mut request.narrow, field)? {
+                let narrow = &mut request.narrow;
+                let read = request.named.parsing(|| super::narrow::read(narrow, field));
+                if !read? {
                     return Err(unknown_key(field));
                 }
             }
@@ -284,6 +318,21 @@ fn integer(field: &Field) -> Result<i64, IndexError> {
         _ => None,
     };
     number.ok_or_else(|| unknown_key(field))
+}
+
+/// `true` or `false`, or a text that says so.
+fn flag(field: &Field) -> Result<bool, IndexError> {
+    match &field.value.kind {
+        Kind::Bool(flag) => Ok(*flag),
+        Kind::String(text) => match text.as_str() {
+            "true" => Ok(true),
+            "false" => Ok(false),
+            _ => Err(IndexError::illegal_argument(format!(
+                "Failed to parse value [{text}] as only [true] or [false] are allowed."
+            ))),
+        },
+        _ => Err(unknown_key(field)),
+    }
 }
 
 /// A time value, for which a number or boolean is read as its text.

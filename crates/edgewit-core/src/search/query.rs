@@ -154,8 +154,14 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
             second.pos,
         ));
     }
-    let body = &first.value;
-    match first.name.as_str() {
+    let query = clause(first)?;
+    super::named::note(first, &query);
+    Ok(query)
+}
+
+fn clause(clause: &Field) -> Result<Query, IndexError> {
+    let body = &clause.value;
+    match clause.name.as_str() {
         "match_all" => match_all(body),
         "match_none" => super::match_none::parse(body),
         "dis_max" => super::dis_max::parse(body),

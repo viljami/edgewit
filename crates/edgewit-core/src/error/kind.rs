@@ -19,6 +19,7 @@ pub enum ErrorKind {
     /// Edgewit's or OpenSearch's own check of a change, such as the shard limit (ADR 0133).
     ValidationException,
     XContentParseException,
+    NamedObjectNotFoundException,
     JsonParseException,
     /// Document APIs before recovery ends (spec §3 D3).
     ClusterBlockException,
@@ -143,6 +144,7 @@ impl ErrorKind {
             Self::ActionRequestValidationException => "action_request_validation_exception",
             Self::ValidationException => "validation_exception",
             Self::XContentParseException => "x_content_parse_exception",
+            Self::NamedObjectNotFoundException => "named_object_not_found_exception",
             Self::JsonParseException => "json_parse_exception",
             Self::ClusterBlockException => "cluster_block_exception",
             Self::IoException => "i_o_exception",
