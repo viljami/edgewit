@@ -1,0 +1,291 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_shape.rs
+expression: shown
+---
+[
+  [
+    "s",
+    "area",
+    [
+      {
+        "coordinates": [
+          [
+            [
+              0,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              10,
+              10
+            ],
+            [
+              0,
+              10
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        ],
+        "type": "polygon"
+      }
+    ]
+  ],
+  [
+    "s",
+    "box",
+    [
+      {
+        "coordinates": [
+          [
+            0.0,
+            10.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ],
+        "type": "Envelope"
+      }
+    ]
+  ],
+  [
+    "s",
+    "high",
+    [
+      {
+        "coordinates": [
+          1.0,
+          2.0,
+          3.0
+        ],
+        "type": "Point"
+      }
+    ]
+  ],
+  [
+    "s",
+    "list",
+    [
+      {
+        "coordinates": [
+          1.0,
+          2.0
+        ],
+        "type": "Point"
+      }
+    ]
+  ],
+  [
+    "s",
+    "several",
+    [
+      {
+        "geometries": [
+          {
+            "coordinates": [
+              1.5,
+              2
+            ],
+            "type": "point"
+          },
+          {
+            "coordinates": [
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ]
+            ],
+            "type": "linestring"
+          }
+        ],
+        "type": "geometrycollection"
+      }
+    ]
+  ],
+  [
+    {
+      "field": "s",
+      "format": "wkt"
+    },
+    "area",
+    [
+      "POLYGON ((0.0 0.0, 10.0 0.0, 10.0 10.0, 0.0 10.0, 0.0 0.0))"
+    ]
+  ],
+  [
+    {
+      "field": "s",
+      "format": "wkt"
+    },
+    "box",
+    [
+      "BBOX (0, 10, 10, 0)"
+    ]
+  ],
+  [
+    {
+      "field": "s",
+      "format": "wkt"
+    },
+    "high",
+    [
+      "POINT (1 2 3)"
+    ]
+  ],
+  [
+    {
+      "field": "s",
+      "format": "wkt"
+    },
+    "list",
+    [
+      "POINT (1 2)"
+    ]
+  ],
+  [
+    {
+      "field": "s",
+      "format": "wkt"
+    },
+    "several",
+    [
+      "GEOMETRYCOLLECTION (POINT (1.5 2.0),LINESTRING (1.0 2.0, 3.0 4.0))"
+    ]
+  ],
+  [
+    {
+      "field": "s",
+      "format": "geojson"
+    },
+    "area",
+    [
+      {
+        "coordinates": [
+          [
+            [
+              0,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              10,
+              10
+            ],
+            [
+              0,
+              10
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        ],
+        "type": "polygon"
+      }
+    ]
+  ],
+  [
+    {
+      "field": "s",
+      "format": "geojson"
+    },
+    "box",
+    [
+      {
+        "coordinates": [
+          [
+            0.0,
+            10.0
+          ],
+          [
+            10.0,
+            0.0
+          ]
+        ],
+        "type": "Envelope"
+      }
+    ]
+  ],
+  [
+    {
+      "field": "s",
+      "format": "geojson"
+    },
+    "high",
+    [
+      {
+        "coordinates": [
+          1.0,
+          2.0,
+          3.0
+        ],
+        "type": "Point"
+      }
+    ]
+  ],
+  [
+    {
+      "field": "s",
+      "format": "geojson"
+    },
+    "list",
+    [
+      {
+        "coordinates": [
+          1.0,
+          2.0
+        ],
+        "type": "Point"
+      }
+    ]
+  ],
+  [
+    {
+      "field": "s",
+      "format": "geojson"
+    },
+    "several",
+    [
+      {
+        "geometries": [
+          {
+            "coordinates": [
+              1.5,
+              2
+            ],
+            "type": "point"
+          },
+          {
+            "coordinates": [
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ]
+            ],
+            "type": "linestring"
+          }
+        ],
+        "type": "geometrycollection"
+      }
+    ]
+  ]
+]

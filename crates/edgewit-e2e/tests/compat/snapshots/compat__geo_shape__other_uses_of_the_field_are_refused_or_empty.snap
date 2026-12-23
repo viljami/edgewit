@@ -1,0 +1,199 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_shape.rs
+expression: "json!({\"searches\": shown, \"field_caps\": caps[\"fields\"]})"
+---
+{
+  "field_caps": {
+    "s": {
+      "geo_shape": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "geo_shape"
+      }
+    }
+  },
+  "searches": [
+    [
+      {
+        "query": {
+          "term": {
+            "s": "x"
+          }
+        }
+      },
+      [
+        400,
+        "query_shard_exception",
+        "Geometry fields do not support exact searching, use dedicated geometry queries instead: [s]"
+      ]
+    ],
+    [
+      {
+        "query": {
+          "terms": {
+            "s": [
+              "x"
+            ]
+          }
+        }
+      },
+      [
+        400,
+        "query_shard_exception",
+        "Geometry fields do not support exact searching, use dedicated geometry queries instead: [s]"
+      ]
+    ],
+    [
+      {
+        "query": {
+          "match": {
+            "s": "x"
+          }
+        }
+      },
+      [
+        400,
+        "query_shard_exception",
+        "Geometry fields do not support exact searching, use dedicated geometry queries instead: [s]"
+      ]
+    ],
+    [
+      {
+        "query": {
+          "prefix": {
+            "s": "x"
+          }
+        }
+      },
+      [
+        400,
+        "query_shard_exception",
+        "Can only use prefix queries on keyword and text fields - not on [s] which is of type [geo_shape]"
+      ]
+    ],
+    [
+      {
+        "query": {
+          "wildcard": {
+            "s": "x"
+          }
+        }
+      },
+      [
+        400,
+        "query_shard_exception",
+        "Can only use wildcard queries on keyword and text fields - not on [s] which is of type [geo_shape]"
+      ]
+    ],
+    [
+      {
+        "query": {
+          "query_string": {
+            "query": "s:x"
+          }
+        }
+      },
+      [
+        0,
+        null
+      ]
+    ],
+    [
+      {
+        "query": {
+          "range": {
+            "s": {
+              "gte": 1
+            }
+          }
+        }
+      },
+      [
+        400,
+        "query_shard_exception",
+        "failed to create query: Field [s] of type [geo_shape] does not support range queries"
+      ]
+    ],
+    [
+      {
+        "sort": "s"
+      },
+      [
+        400,
+        "illegal_argument_exception",
+        "can't sort on geo_shape field without using specific sorting feature, like geo_distance"
+      ]
+    ],
+    [
+      {
+        "collapse": {
+          "field": "s"
+        }
+      },
+      [
+        400,
+        "illegal_argument_exception",
+        "unknown type for collapse field `s`, only keywords and numbers are accepted"
+      ]
+    ],
+    [
+      {
+        "aggs": {
+          "a": {
+            "terms": {
+              "field": "s"
+            }
+          }
+        }
+      },
+      [
+        400,
+        "illegal_argument_exception",
+        "Field [s] of type [geo_shape] is not supported for aggregation [terms]"
+      ]
+    ],
+    [
+      {
+        "aggs": {
+          "a": {
+            "max": {
+              "field": "s"
+            }
+          }
+        }
+      },
+      [
+        400,
+        "illegal_argument_exception",
+        "Field [s] of type [geo_shape] is not supported for aggregation [max]"
+      ]
+    ],
+    [
+      {
+        "aggs": {
+          "a": {
+            "value_count": {
+              "field": "s"
+            }
+          },
+          "b": {
+            "missing": {
+              "field": "s"
+            }
+          }
+        }
+      },
+      [
+        2,
+        {
+          "a": {
+            "value": 1
+          },
+          "b": {
+            "doc_count": 1
+          }
+        }
+      ]
+    ]
+  ]
+}

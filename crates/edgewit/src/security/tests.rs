@@ -459,6 +459,7 @@ mod remote_reindex;
 mod restricted;
 mod saved_objects;
 mod scrolls;
+mod shapes;
 mod sign_in;
 mod sweep;
 mod tenants;
