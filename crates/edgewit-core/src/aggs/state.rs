@@ -12,6 +12,8 @@ use super::{
     points::Points,
     reader::Reader,
     request::{Agg, AggKind},
+    sample::Sample,
+    significant,
     tdigest::Digest,
     values::{Key, Val},
     varied::Clusters,
@@ -81,6 +83,11 @@ pub enum State {
     Auto(Box<auto_dates::Found>),
     /// `variable_width_histogram`.
     Varied(Box<Clusters>),
+    /// `significant_terms`.
+    Significant(Box<significant::Found>),
+    /// A sampler while the search runs. What a shard sends is its bucket, as [`State::Ranges`].
+    #[serde(skip)]
+    Sample(Box<Sample>),
 }
 
 /// A bucket: its document count and the states of the aggregations nested in it.
@@ -142,7 +149,10 @@ impl State {
             | AggKind::Adjacency(_) => Self::Buckets(Keyed::default()),
             AggKind::AutoDates(asked) => Self::Auto(Box::new(auto_dates::Found::new(asked))),
             AggKind::Varied(_) => Self::Varied(Box::default()),
+            AggKind::Significant(_) => Self::Significant(Box::default()),
+            AggKind::Sampler(_) if shard => Self::Sample(Box::default()),
             AggKind::Filter(_)
+            | AggKind::Sampler(_)
             | AggKind::Missing
             | AggKind::Global
             | AggKind::Nested(_)
@@ -185,6 +195,7 @@ impl State {
             Self::Ranges(buckets) => Box::new(buckets.iter()),
             Self::Auto(found) => Box::new(found.buckets.iter().map(|(_, bucket)| bucket)),
             Self::Varied(found) => Box::new(found.all.iter().map(|one| &one.bucket)),
+            Self::Significant(found) => Box::new(found.buckets.iter().map(|(_, bucket)| bucket)),
             _ => Box::new(std::iter::empty()),
         }
     }
@@ -196,6 +207,7 @@ impl State {
             Self::Ranges(buckets) => Box::new(buckets.iter_mut()),
             Self::Auto(found) => Box::new(found.buckets.iter_mut()),
             Self::Varied(found) => Box::new(found.all.iter_mut().map(|one| &mut one.bucket)),
+            Self::Significant(found) => Box::new(found.buckets.iter_mut()),
             _ => Box::new(std::iter::empty()),
         }
     }
@@ -236,6 +248,8 @@ impl State {
             (Self::Points(points), Self::Points(more)) => points.merge(&more),
             (Self::Auto(found), Self::Auto(more)) => found.merge(*more, agg),
             (Self::Varied(found), Self::Varied(more)) => found.merge(*more, agg),
+            (Self::Sample(sample), Self::Sample(more)) => sample.merge(*more, agg),
+            (Self::Significant(found), Self::Significant(more)) => found.merge(*more, agg),
             (Self::Buckets(buckets), Self::Buckets(more)) => {
                 for (key, bucket) in more.into_sorted() {
                     if breaker::tripped() {
@@ -381,7 +395,9 @@ fn collect_one(
         | State::Completed(_)
         | State::Profiled(_)
         | State::Auto(_)
-        | State::Varied(_) => {}
+        | State::Varied(_)
+        | State::Significant(_)
+        | State::Sample(_) => {}
         State::Weighted(weighted) => {
             if let (Some(weights), Some(plan)) = (reader.subs.first_mut(), plan.subs.first()) {
                 weights.read_values(plan, doc);

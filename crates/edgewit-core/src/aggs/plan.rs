@@ -14,9 +14,11 @@ use super::{
     include::Accept,
     ip_range::IpRanges,
     request::{Agg, AggKind},
+    significant::text,
     values::{Typed, Val},
 };
 use crate::{
+    analysis::Analyzer,
     date_format::{self, Fill},
     error::IndexError,
     fields,
@@ -48,6 +50,8 @@ pub struct Plan {
     pub target: Option<String>,
     /// Which values get a bucket, when only some do (`include`, `exclude`).
     pub accept: Option<Arc<Accept>>,
+    /// What splits text into words, for a `significant_text`.
+    pub analyzer: Option<Analyzer>,
     pub subs: Vec<Plan>,
 }
 
@@ -101,13 +105,14 @@ fn resolve_in(aggs: &[Agg], mappings: &Mappings, scope: &str) -> Result<Vec<Plan
 
 fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError> {
     let path = agg.source.field.clone().unwrap_or_default();
-    let field = fields::with_doc_values(mappings, &path)?;
-    let typed = Typed::of(field, agg.source.format.as_deref());
-    let typed = kinds::check(agg, &path, field, typed)?;
-    if let AggKind::WeightedAvg(weight) = &agg.kind {
-        let path = weight.field.as_deref().unwrap_or_default();
-        kinds::check_weight(path, fields::with_doc_values(mappings, path)?)?;
-    }
+    let (field, typed, analyzer) = if let Some(words) = text::plan(agg, mappings, &path)? {
+        (None, words.0, words.1)
+    } else {
+        let field = fields::with_doc_values(mappings, &path)?;
+        let typed = Typed::of(field, agg.source.format.as_deref());
+        (field, kinds::check(agg, &path, field, typed)?, None)
+    };
+    check_fields(agg, mappings, &path)?;
     let decimal = kinds::decimal(agg, &path, field, &typed)?;
     let date_format = match field {
         Some(field @ (FieldType::Date(_) | FieldType::DateNanos(_))) => {
@@ -155,6 +160,7 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         AggKind::IpRange(IpRanges { ranges, .. }) if ranges.is_empty() => {
             return Err(no_ranges(agg));
         }
+        AggKind::Sampler(asked) => asked.check(&agg.subs)?,
         AggKind::AutoDates(asked) => asked.check()?,
         AggKind::Varied(asked) => asked.check(&agg.name)?,
         AggKind::GeoDistance(rings) => {
@@ -194,8 +200,25 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         bounds,
         target,
         accept: accept.map(Arc::new),
+        analyzer,
         subs: resolve_in(&agg.subs, mappings, scope)?,
     })
+}
+
+/// Refuses a weight that is no number, and significant values of a field at `path` that no query finds.
+fn check_fields(agg: &Agg, mappings: &Mappings, path: &str) -> Result<(), IndexError> {
+    match &agg.kind {
+        AggKind::WeightedAvg(weight) => {
+            let path = weight.field.as_deref().unwrap_or_default();
+            kinds::check_weight(path, fields::with_doc_values(mappings, path)?)
+        }
+        AggKind::Significant(_) if !mappings.is_indexed(path) => {
+            Err(IndexError::illegal_argument(format!(
+                "SignificantText aggregation requires fields to be searchable, but [{path}] is not"
+            )))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Refuses a histogram without a usable interval.
@@ -219,6 +242,7 @@ fn accepted(agg: &Agg, typed: &Typed) -> Result<Option<Accept>, IndexError> {
     let (picks, is_rare) = match &agg.kind {
         AggKind::RareTerms(rare) => (&rare.picks, true),
         AggKind::Terms { options, .. } => (&options.picks, false),
+        AggKind::Significant(asked) => (&asked.picks, true),
         _ => return Ok(None),
     };
     let picked = picks.as_ref().map(|picks| picks.on(&agg.name, typed));

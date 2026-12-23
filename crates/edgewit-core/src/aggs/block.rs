@@ -44,38 +44,8 @@ pub fn collect(
                 super::filter::collect(agg, plan, reader, state, docs)
             }
             State::Buckets(buckets) => {
-                // Each span's documents go to its bucket whole when its values share one; the documents of the
-                // spans between are read together.
-                let mut rest = 0;
-                let mut start = 0;
-                while let Some(&first) = docs.get(start) {
-                    let span = first / FINE;
-                    let end = start + docs[start..].partition_point(|doc| doc / FINE == span);
-                    let group = &docs[start..end];
-                    if let Some((slot, raw)) = reader.block_slot(group) {
-                        buckets_read(agg, plan, reader, buckets, &docs[rest..start]);
-                        rest = end;
-                        let (segment, count) = (reader.segment, reader.slot_count());
-                        let bucket = buckets.slot(
-                            segment,
-                            count,
-                            slot,
-                            || reader.key(agg, raw),
-                            || Bucket::new(&agg.subs, true),
-                        );
-                        bucket.count += u64::try_from(group.len()).unwrap_or(u64::MAX);
-                        collect(
-                            &agg.subs,
-                            &plan.subs,
-                            &mut reader.subs,
-                            &mut bucket.subs,
-                            group,
-                        );
-                    }
-                    start = end;
-                }
-                buckets_read(agg, plan, reader, buckets, &docs[rest..]);
-                continue;
+                keyed(agg, plan, reader, buckets, docs);
+                true
             }
             State::Stats { .. } => stats_block(plan, reader, state, docs, &mut shared),
             _ => {
@@ -93,6 +63,46 @@ pub fn collect(
     }
 }
 
+/// Adds `docs` to `buckets`, those of their values. Each span's documents go to its bucket whole when its values share
+/// one; the documents of the spans between are read together.
+pub(super) fn keyed(
+    agg: &Agg,
+    plan: &Plan,
+    reader: &mut Reader,
+    buckets: &mut Keyed,
+    docs: &[DocId],
+) {
+    let mut rest = 0;
+    let mut start = 0;
+    while let Some(&first) = docs.get(start) {
+        let span = first / FINE;
+        let end = start + docs[start..].partition_point(|doc| doc / FINE == span);
+        let group = &docs[start..end];
+        if let Some((slot, raw)) = reader.block_slot(group) {
+            buckets_read(agg, plan, reader, buckets, &docs[rest..start]);
+            rest = end;
+            let (segment, count) = (reader.segment, reader.slot_count());
+            let bucket = buckets.slot(
+                segment,
+                count,
+                slot,
+                || reader.key(agg, raw),
+                || Bucket::new(&agg.subs, true),
+            );
+            bucket.count += u64::try_from(group.len()).unwrap_or(u64::MAX);
+            collect(
+                &agg.subs,
+                &plan.subs,
+                &mut reader.subs,
+                &mut bucket.subs,
+                group,
+            );
+        }
+        start = end;
+    }
+    buckets_read(agg, plan, reader, buckets, &docs[rest..]);
+}
+
 /// Adds `docs` to a `state` whose buckets depend on the values found so far. False, having added nothing, for others.
 pub(super) fn own_buckets(
     agg: &Agg,
@@ -104,6 +114,12 @@ pub(super) fn own_buckets(
     match state {
         State::Auto(found) => super::auto_dates::collect(agg, plan, reader, found, docs),
         State::Varied(found) => super::varied::collect(agg, plan, reader, found, docs),
+        State::Sample(sample) => {
+            if let AggKind::Sampler(asked) = &agg.kind {
+                super::sample::collect(asked, plan, reader, sample, docs);
+            }
+        }
+        State::Significant(found) => super::significant::collect(agg, plan, reader, found, docs),
         _ => return false,
     }
     true

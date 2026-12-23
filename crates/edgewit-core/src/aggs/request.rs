@@ -105,6 +105,10 @@ pub enum AggKind {
     /// `geohash_grid` or `geotile_grid`.
     Grid(super::grid::Cells),
     RareTerms(super::rare_terms::Rare),
+    /// `significant_terms` or `significant_text`.
+    Significant(Box<super::significant::Significant>),
+    /// `sampler` or `diversified_sampler`.
+    Sampler(super::sample::Sampler),
     AutoDates(super::auto_dates::AutoDates),
     Varied(super::varied::Varied),
     Adjacency(Box<super::adjacency::Matrix>),
@@ -157,6 +161,9 @@ impl AggKind {
             Self::GeoDistance(_) => "geo_distance",
             Self::Grid(cells) => cells.name(),
             Self::RareTerms(_) => "rare_terms",
+            Self::Significant(asked) => asked.name(),
+            Self::Sampler(sampler) if sampler.each.is_none() => super::sample::NAME,
+            Self::Sampler(_) => super::sample::DIVERSIFIED,
             Self::AutoDates(_) => super::auto_dates::NAME,
             Self::Varied(_) => super::varied::NAME,
             Self::Adjacency(_) => "adjacency_matrix",
@@ -176,6 +183,9 @@ impl AggKind {
     /// Whether the aggregation has buckets, and so may nest others.
     #[must_use]
     pub fn has_buckets(&self) -> bool {
+        if let Self::Significant(asked) = self {
+            return asked.texts.is_none();
+        }
         matches!(
             self,
             Self::Terms { .. }
@@ -215,6 +225,7 @@ impl AggKind {
         matches!(
             self,
             Self::Filter(_)
+                | Self::Sampler(_)
                 | Self::Missing
                 | Self::Global
                 | Self::Nested(_)
@@ -341,6 +352,8 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
                         Source::default(),
                     )
                 } else if let Some(kind) = super::filter::parse(name, &entry.name, &part.value)? {
+                    (kind, Source::default())
+                } else if let Some(kind) = super::sample::parse(name, &entry.name, &part.value)? {
                     (kind, Source::default())
                 } else if let Some(kind) = super::pipeline::parse(name, &entry.name, &part.value)? {
                     (kind, Source::default())

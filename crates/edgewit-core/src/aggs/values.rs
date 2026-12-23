@@ -339,6 +339,12 @@ pub fn to_f64(n: i64) -> f64 {
     n.as_()
 }
 
+/// How many as a double.
+#[must_use]
+pub fn count_f64(n: u64) -> f64 {
+    to_f64(i64::try_from(n).unwrap_or(i64::MAX))
+}
+
 /// An `f64` rounded toward negative infinity, as an `i64` (saturating).
 #[must_use]
 pub fn to_i64(value: f64) -> i64 {

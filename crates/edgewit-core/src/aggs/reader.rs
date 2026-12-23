@@ -11,9 +11,10 @@ use tantivy::{
 use super::{
     filter::Matching,
     include::Accept,
-    objects::Step,
+    objects::{Source, Step},
     plan::Plan,
     request::{Agg, AggKind},
+    sample::Scored,
     state::bucket_key,
     values::{Key, Val},
 };
@@ -60,7 +61,11 @@ pub struct Reader {
     picked: Vec<Option<bool>>,
     /// The way to the documents of `subs`, for `nested` and `reverse_nested`.
     pub steps: Vec<Step>,
-    /// Empty for `nested` and `reverse_nested` until their objects are read (`objects::prepare`).
+    /// The scores of the block, for a sampler.
+    pub scored: Option<Arc<Scored>>,
+    /// Where the texts of a `significant_text` are.
+    pub source: Option<Arc<Source>>,
+    /// Empty for a sampler, and for `nested` and `reverse_nested` until their objects are read (`objects::prepare`).
     pub subs: Vec<Reader>,
 }
 
@@ -116,7 +121,9 @@ impl Reader {
                     picks: plan.accept.is_some(),
                     picked: Vec::new(),
                     steps: Vec::new(),
-                    subs: if super::nested::is_nested(&agg.kind) {
+                    scored: None,
+                    source: None,
+                    subs: if super::nested::is_apart(&agg.kind) {
                         Vec::new()
                     } else {
                         Self::open(&agg.subs, &plan.subs, reader, segment, lasting)?
