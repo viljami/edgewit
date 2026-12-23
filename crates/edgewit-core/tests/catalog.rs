@@ -30,6 +30,7 @@ fn meta(name: &str, uuid: &str, creation_date: u32) -> IndexMeta {
         closed: false,
         shown_fields: None,
         masked_fields: None,
+        hidden_documents: false,
     }
 }
 

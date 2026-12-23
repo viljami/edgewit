@@ -1,0 +1,346 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/part_of_a_search.rs
+expression: "Value::Object(shown)"
+---
+{
+  "alone": {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 0
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 4,
+          "offset": 0,
+          "options": [
+            {
+              "freq": 3,
+              "score": 0.75,
+              "text": "nobel"
+            },
+            {
+              "freq": 2,
+              "score": 0.75,
+              "text": "noble"
+            }
+          ],
+          "text": "nobl"
+        }
+      ]
+    },
+    "timed_out": false
+  },
+  "no suggestions": {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 0
+      }
+    },
+    "timed_out": false
+  },
+  "no suggestions, with a query": {
+    "hits": {
+      "hits": [
+        [
+          "0",
+          0.58984256
+        ]
+      ],
+      "max_score": 0.58984256,
+      "total": {
+        "relation": "eq",
+        "value": 4
+      }
+    },
+    "timed_out": false
+  },
+  "with a filter": {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 0
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 4,
+          "offset": 0,
+          "options": [
+            {
+              "freq": 3,
+              "score": 0.75,
+              "text": "nobel"
+            },
+            {
+              "freq": 2,
+              "score": 0.75,
+              "text": "noble"
+            }
+          ],
+          "text": "nobl"
+        }
+      ]
+    },
+    "timed_out": false
+  },
+  "with a query": {
+    "hits": {
+      "hits": [
+        [
+          "0",
+          0.58984256
+        ]
+      ],
+      "max_score": 0.58984256,
+      "total": {
+        "relation": "eq",
+        "value": 4
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 4,
+          "offset": 0,
+          "options": [
+            {
+              "freq": 3,
+              "score": 0.75,
+              "text": "nobel"
+            },
+            {
+              "freq": 2,
+              "score": 0.75,
+              "text": "noble"
+            }
+          ],
+          "text": "nobl"
+        }
+      ]
+    },
+    "timed_out": false
+  },
+  "with a query in the URL": {
+    "hits": {
+      "hits": [
+        [
+          "0",
+          0.58984256
+        ]
+      ],
+      "max_score": 0.58984256,
+      "total": {
+        "relation": "eq",
+        "value": 4
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 4,
+          "offset": 0,
+          "options": [
+            {
+              "freq": 3,
+              "score": 0.75,
+              "text": "nobel"
+            },
+            {
+              "freq": 2,
+              "score": 0.75,
+              "text": "noble"
+            }
+          ],
+          "text": "nobl"
+        }
+      ]
+    },
+    "timed_out": false
+  },
+  "with a size": {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 0
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 4,
+          "offset": 0,
+          "options": [
+            {
+              "freq": 3,
+              "score": 0.75,
+              "text": "nobel"
+            },
+            {
+              "freq": 2,
+              "score": 0.75,
+              "text": "noble"
+            }
+          ],
+          "text": "nobl"
+        }
+      ]
+    },
+    "timed_out": false
+  },
+  "with aggregations": {
+    "aggregations": {
+      "n": {
+        "value": 13.0
+      }
+    },
+    "hits": {
+      "hits": [
+        [
+          "0",
+          1.0
+        ]
+      ],
+      "max_score": 1.0,
+      "total": {
+        "relation": "eq",
+        "value": 14
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 4,
+          "offset": 0,
+          "options": [
+            {
+              "freq": 3,
+              "score": 0.75,
+              "text": "nobel"
+            },
+            {
+              "freq": 2,
+              "score": 0.75,
+              "text": "noble"
+            }
+          ],
+          "text": "nobl"
+        }
+      ]
+    },
+    "timed_out": false
+  },
+  "with collapsed hits": {
+    "hits": {
+      "hits": [
+        [
+          "0",
+          0.58984256
+        ],
+        [
+          "2",
+          0.58984256
+        ]
+      ],
+      "max_score": 0.58984256,
+      "total": {
+        "relation": "eq",
+        "value": 4
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 4,
+          "offset": 0,
+          "options": [
+            {
+              "freq": 3,
+              "score": 0.75,
+              "text": "nobel"
+            },
+            {
+              "freq": 2,
+              "score": 0.75,
+              "text": "noble"
+            }
+          ],
+          "text": "nobl"
+        }
+      ]
+    },
+    "timed_out": false
+  },
+  "with no hits asked for": {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 4
+      }
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 4,
+          "offset": 0,
+          "options": [
+            {
+              "freq": 3,
+              "score": 0.75,
+              "text": "nobel"
+            },
+            {
+              "freq": 2,
+              "score": 0.75,
+              "text": "noble"
+            }
+          ],
+          "text": "nobl"
+        }
+      ]
+    },
+    "timed_out": false
+  },
+  "without a total": {
+    "hits": {
+      "hits": [],
+      "max_score": null
+    },
+    "suggest": {
+      "s": [
+        {
+          "length": 4,
+          "offset": 0,
+          "options": [
+            {
+              "freq": 3,
+              "score": 0.75,
+              "text": "nobel"
+            },
+            {
+              "freq": 2,
+              "score": 0.75,
+              "text": "noble"
+            }
+          ],
+          "text": "nobl"
+        }
+      ]
+    },
+    "timed_out": false
+  }
+}

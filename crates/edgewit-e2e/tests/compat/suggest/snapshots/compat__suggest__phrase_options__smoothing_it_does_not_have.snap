@@ -1,0 +1,54 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/phrase_options.rs
+expression: shown
+---
+{
+  "a number": [
+    400,
+    "parsing_exception",
+    "[smoothing] unknown token [VALUE_NUMBER] after [laplace]",
+    "parsing_exception"
+  ],
+  "a sum other than 1": [
+    400,
+    "illegal_argument_exception",
+    "linear smoothing lambdas must sum to 1",
+    "illegal_argument_exception"
+  ],
+  "another": [
+    400,
+    "illegal_argument_exception",
+    "suggester[phrase] doesn't support object field [foo]",
+    "illegal_argument_exception"
+  ],
+  "another lambda": [
+    400,
+    "illegal_argument_exception",
+    "suggester[phrase][smoothing][linear] doesn't support field [x]",
+    "illegal_argument_exception"
+  ],
+  "bigram_lambda -1": [
+    400,
+    "illegal_argument_exception",
+    "bigram_lambda must be positive",
+    "illegal_argument_exception"
+  ],
+  "no object": [
+    400,
+    "parsing_exception",
+    "suggester[phrase] doesn't support field [smoothing]",
+    "parsing_exception"
+  ],
+  "trigram_lambda -1": [
+    400,
+    "illegal_argument_exception",
+    "trigram_lambda must be positive",
+    "illegal_argument_exception"
+  ],
+  "unigram_lambda -1": [
+    400,
+    "illegal_argument_exception",
+    "unigram_lambda must be positive",
+    "illegal_argument_exception"
+  ]
+}

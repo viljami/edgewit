@@ -1,0 +1,94 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/phrase.rs
+expression: shown
+---
+{
+  "above one": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.15866788, \"nobel prize\"",
+          "0.12358581, \"noble prize\""
+        ]
+      ]
+    ]
+  },
+  "any": {
+    "s": [
+      [
+        "0+11 \"noble prize\"",
+        [
+          "0.11230635, \"noble prize\""
+        ]
+      ]
+    ]
+  },
+  "any, with an error": {
+    "s": [
+      [
+        "0+17 \"xor the got jewel\"",
+        [
+          "0.000064291125, \"xor the got jewel\""
+        ]
+      ]
+    ]
+  },
+  "just enough words": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.13011849, \"nobel prize\"",
+          "0.1013488, \"noble prize\""
+        ]
+      ]
+    ]
+  },
+  "likely misspelled": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.098464094, \"nobel prize\"",
+          "0.07669331, \"noble prize\""
+        ]
+      ]
+    ]
+  },
+  "many times the text": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        []
+      ]
+    ]
+  },
+  "ten words": {
+    "s": [
+      [
+        "0+22 \"nobl a b c d e f g h i\"",
+        []
+      ]
+    ]
+  },
+  "too many words": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        []
+      ]
+    ]
+  },
+  "twice the text": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.13011849, \"nobel prize\"",
+          "0.1013488, \"noble prize\""
+        ]
+      ]
+    ]
+  }
+}

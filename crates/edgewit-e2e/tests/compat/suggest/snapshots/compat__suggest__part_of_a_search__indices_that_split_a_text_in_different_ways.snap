@@ -1,0 +1,83 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/part_of_a_search.rs
+expression: "Value::Object(shown)"
+---
+{
+  "7nobl": [
+    500,
+    {
+      "error": {
+        "caused_by": {
+          "reason": "Can't merge suggest entries, this might be caused by suggest calls across multiple indices with different analysis chains. Suggest entries have different text actual [nobl] expected [7nobl]",
+          "type": "illegal_state_exception"
+        },
+        "failed_shards": [],
+        "grouped": true,
+        "phase": "fetch",
+        "reason": "",
+        "root_cause": [],
+        "type": "search_phase_execution_exception"
+      },
+      "hits": {
+        "hits": null
+      },
+      "status": 500
+    }
+  ],
+  "nobl": [
+    200,
+    {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      },
+      "suggest": {
+        "s": [
+          {
+            "length": 4,
+            "offset": 0,
+            "options": [
+              {
+                "freq": 3,
+                "score": 0.75,
+                "text": "nobel"
+              },
+              {
+                "freq": 2,
+                "score": 0.75,
+                "text": "noble"
+              }
+            ],
+            "text": "nobl"
+          }
+        ]
+      },
+      "timed_out": false
+    }
+  ],
+  "nobl 7": [
+    500,
+    {
+      "error": {
+        "caused_by": {
+          "reason": "Can't merge suggest result, this might be caused by suggest calls across multiple indices with different analysis chains. Suggest entries have different sizes actual [1] expected [2]",
+          "type": "illegal_state_exception"
+        },
+        "failed_shards": [],
+        "grouped": true,
+        "phase": "fetch",
+        "reason": "",
+        "root_cause": [],
+        "type": "search_phase_execution_exception"
+      },
+      "hits": {
+        "hits": null
+      },
+      "status": 500
+    }
+  ]
+}

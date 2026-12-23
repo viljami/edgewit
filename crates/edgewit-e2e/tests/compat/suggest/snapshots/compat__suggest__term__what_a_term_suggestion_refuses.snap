@@ -1,0 +1,174 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/term.rs
+expression: shown
+---
+{
+  "a list": [
+    400,
+    "parsing_exception",
+    "suggester[term] parsing failed on [size]",
+    "parsing_exception"
+  ],
+  "a list for all": [
+    400,
+    "parsing_exception",
+    "Unknown key for a START_ARRAY in [suggest].",
+    "parsing_exception"
+  ],
+  "a list of suggestions": [
+    400,
+    "parsing_exception",
+    "unexpected token [START_ARRAY] after [a]",
+    "parsing_exception"
+  ],
+  "a suggester that is a number": [
+    400,
+    "parsing_exception",
+    "suggestion does not support [term]",
+    "parsing_exception"
+  ],
+  "a text": [
+    400,
+    "illegal_argument_exception",
+    "[suggest] does not support [a]",
+    "illegal_argument_exception"
+  ],
+  "accuracy 2": [
+    400,
+    "illegal_argument_exception",
+    "accuracy must be between 0 and 1",
+    "illegal_argument_exception"
+  ],
+  "accuracy text": [
+    400,
+    "number_format_exception",
+    "For input string: \"x\"",
+    "number_format_exception"
+  ],
+  "an empty field": [
+    400,
+    "illegal_argument_exception",
+    "suggestion field name is empty",
+    "illegal_argument_exception"
+  ],
+  "an object": [
+    400,
+    "parsing_exception",
+    "suggester[term] parsing failed on [field]",
+    "parsing_exception"
+  ],
+  "another key": [
+    400,
+    "parsing_exception",
+    "suggestion does not support [foo]",
+    "parsing_exception"
+  ],
+  "another option": [
+    400,
+    "parsing_exception",
+    "suggester[term] doesn't support field [foo]",
+    "parsing_exception"
+  ],
+  "another suggester": [
+    400,
+    "named_object_not_found_exception",
+    "[1:24] unknown field [foo]",
+    "named_object_not_found_exception"
+  ],
+  "max_edits 3": [
+    400,
+    "illegal_argument_exception",
+    "maxEdits must be between 1 and 2",
+    "illegal_argument_exception"
+  ],
+  "max_inspections -1": [
+    400,
+    "illegal_argument_exception",
+    "maxInspections must be positive",
+    "illegal_argument_exception"
+  ],
+  "max_term_freq -1": [
+    400,
+    "illegal_argument_exception",
+    "maxTermFreq must be positive",
+    "illegal_argument_exception"
+  ],
+  "max_term_freq 1.5": [
+    400,
+    "illegal_argument_exception",
+    "if maxTermFreq is greater than 1, it must not be a fraction",
+    "illegal_argument_exception"
+  ],
+  "min_doc_freq -1": [
+    400,
+    "illegal_argument_exception",
+    "minDocFreq must be positive",
+    "illegal_argument_exception"
+  ],
+  "min_doc_freq 1.5": [
+    400,
+    "illegal_argument_exception",
+    "if minDocFreq is greater than 1, it must not be a fraction",
+    "illegal_argument_exception"
+  ],
+  "min_word_length 0": [
+    400,
+    "illegal_argument_exception",
+    "minWordLength must be greater or equal to 1",
+    "illegal_argument_exception"
+  ],
+  "no field": [
+    400,
+    "parse_exception",
+    "the required field option [field] is missing",
+    "parse_exception"
+  ],
+  "no object": [
+    400,
+    "parsing_exception",
+    "Unknown key for a VALUE_STRING in [suggest].",
+    "parsing_exception"
+  ],
+  "no suggester": [
+    400,
+    "parse_exception",
+    "missing suggestion object",
+    "parse_exception"
+  ],
+  "prefix_length -1": [
+    400,
+    "illegal_argument_exception",
+    "prefixLength must be positive",
+    "illegal_argument_exception"
+  ],
+  "shard_size 0": [
+    400,
+    "illegal_argument_exception",
+    "ShardSize must be positive but was: 0",
+    "search_phase_execution_exception"
+  ],
+  "size 0": [
+    400,
+    "illegal_argument_exception",
+    "size must be positive",
+    "illegal_argument_exception"
+  ],
+  "sort": [
+    400,
+    "illegal_argument_exception",
+    "No enum constant org.opensearch.search.suggest.SortBy.X",
+    "illegal_argument_exception"
+  ],
+  "string_distance": [
+    400,
+    "illegal_argument_exception",
+    "Illegal distance option X",
+    "illegal_argument_exception"
+  ],
+  "suggest_mode": [
+    400,
+    "illegal_argument_exception",
+    "No enum constant org.opensearch.search.suggest.term.TermSuggestionBuilder.SuggestMode.X",
+    "illegal_argument_exception"
+  ]
+}

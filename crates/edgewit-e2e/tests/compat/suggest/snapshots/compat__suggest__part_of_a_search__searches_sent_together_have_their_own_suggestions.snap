@@ -1,0 +1,56 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/part_of_a_search.rs
+expression: shown
+---
+[
+  {
+    "hits": {
+      "hits": [],
+      "max_score": null,
+      "total": {
+        "relation": "eq",
+        "value": 0
+      }
+    },
+    "status": 200,
+    "suggest": {
+      "s": [
+        {
+          "length": 4,
+          "offset": 0,
+          "options": [
+            {
+              "freq": 3,
+              "score": 0.75,
+              "text": "nobel"
+            },
+            {
+              "freq": 2,
+              "score": 0.75,
+              "text": "noble"
+            }
+          ],
+          "text": "nobl"
+        }
+      ]
+    },
+    "timed_out": false
+  },
+  {
+    "hits": {
+      "hits": [
+        [
+          "9",
+          0.9082122
+        ]
+      ],
+      "max_score": 0.9082122,
+      "total": {
+        "relation": "eq",
+        "value": 1
+      }
+    },
+    "status": 200,
+    "timed_out": false
+  }
+]

@@ -1,0 +1,177 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/term.rs
+expression: shown
+---
+{
+  "beyond ascii": {
+    "s": [
+      [
+        "0+6 \"strase\"",
+        [
+          "freq 1, 0.8333333, \"straße\""
+        ]
+      ],
+      [
+        "7+5 \"naive\"",
+        [
+          "freq 1, 0.8, \"naïve\""
+        ]
+      ],
+      [
+        "13+5 \"café\"",
+        [
+          "freq 1, 0.5, \"café\""
+        ]
+      ]
+    ]
+  },
+  "few looked at": {
+    "s": [
+      [
+        "0+5 \"priza\"",
+        [
+          "freq 4, 0.8, \"prize\"",
+          "freq 1, 0.6, \"price\""
+        ]
+      ]
+    ]
+  },
+  "in capitals": {
+    "s": [
+      [
+        "0+6 \"prizze\"",
+        [
+          "freq 4, 0.8, \"prize\"",
+          "freq 1, 0.6666666, \"prized\"",
+          "freq 1, 0.6, \"price\""
+        ]
+      ]
+    ]
+  },
+  "no text": {
+    "s": []
+  },
+  "no words": {
+    "s": []
+  },
+  "one": {
+    "s": [
+      [
+        "0+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\""
+        ]
+      ],
+      [
+        "5+5 \"prize\"",
+        []
+      ]
+    ]
+  },
+  "one a shard": {
+    "s": [
+      [
+        "0+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\""
+        ]
+      ],
+      [
+        "5+5 \"prize\"",
+        []
+      ]
+    ]
+  },
+  "one a shard of two": {
+    "s": [
+      [
+        "0+5 \"priza\"",
+        [
+          "freq 4, 0.8, \"prize\""
+        ]
+      ]
+    ]
+  },
+  "one unknown word": {
+    "s": [
+      [
+        "0+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\"",
+          "freq 2, 0.75, \"noble\""
+        ]
+      ],
+      [
+        "5+5 \"prize\"",
+        []
+      ]
+    ]
+  },
+  "size as text": {
+    "s": [
+      [
+        "0+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\""
+        ]
+      ],
+      [
+        "5+5 \"prize\"",
+        []
+      ]
+    ]
+  },
+  "twice": {
+    "s": [
+      [
+        "0+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\"",
+          "freq 2, 0.75, \"noble\""
+        ]
+      ],
+      [
+        "5+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\"",
+          "freq 2, 0.75, \"noble\""
+        ]
+      ]
+    ]
+  },
+  "two units a letter": {
+    "s": [
+      [
+        "0+1 \"a\"",
+        []
+      ],
+      [
+        "2+6 \"𝒳𝒴𝒵\"",
+        [
+          "freq 1, 0.6666666, \"𝒳𝒴𝒵𝒲\""
+        ]
+      ],
+      [
+        "9+1 \"b\"",
+        []
+      ]
+    ]
+  },
+  "two unknown words": {
+    "s": [
+      [
+        "0+7 \"americn\"",
+        [
+          "freq 2, 0.85714287, \"american\"",
+          "freq 1, 0.71428573, \"americas\""
+        ]
+      ],
+      [
+        "8+7 \"footbal\"",
+        [
+          "freq 2, 0.85714287, \"football\""
+        ]
+      ]
+    ]
+  }
+}

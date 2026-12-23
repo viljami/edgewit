@@ -144,10 +144,16 @@ fn nothing_is_near_an_empty_text(
     assert_eq!(found, expected);
 }
 
-/// Lucene ranks a term shorter than its edits last, and gives it a boost of 0.
+/// Lucene ranks a term shorter than its edits last, below one with a boost of 0, and adds nothing to a score for it.
 #[test]
-fn a_boost_is_never_negative() {
+fn a_boost_below_0_weighs_nothing() {
     let near = |size| found(&["c", "cd"], "ab", rule(2, true), Some(size));
     assert_eq!(near(1), [("cd".to_owned(), 0.0)]);
-    assert_eq!(near(2), [("c".to_owned(), 0.0), ("cd".to_owned(), 0.0)]);
+    assert_eq!(near(2), [("c".to_owned(), -1.0), ("cd".to_owned(), 0.0)]);
+
+    let weight = |boost: f32| {
+        let text = "c".to_owned();
+        super::terms::Expanded { text, boost }.weight().to_bits()
+    };
+    assert_eq!([weight(-1.0), weight(0.25)], [0.0, 0.25].map(f32::to_bits));
 }

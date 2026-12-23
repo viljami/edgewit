@@ -1,0 +1,122 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/phrase.rs
+expression: shown
+---
+{
+  "a field without words": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        []
+      ]
+    ]
+  },
+  "a keyword": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        []
+      ]
+    ]
+  },
+  "a number": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        []
+      ]
+    ]
+  },
+  "an analyzer": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.030736273, \"nobel prize\"",
+          "0.027126327, \"noble prize\""
+        ]
+      ]
+    ]
+  },
+  "known synonyms": {
+    "s": [
+      [
+        "0+10 \"fast browm\"",
+        [
+          "0.046262253, \"quick brown\"",
+          "0.030933468, \"quick browm\"",
+          "0.02870884, \"fast brown\"",
+          "0.019196298, \"fast browm\""
+        ]
+      ]
+    ]
+  },
+  "no such analyzer": [
+    400,
+    "illegal_argument_exception",
+    "analyzer [nope] doesn't exists",
+    "search_phase_execution_exception"
+  ],
+  "no such field": [
+    400,
+    "illegal_argument_exception",
+    "no mapping found for field [zz]",
+    "search_phase_execution_exception"
+  ],
+  "only shingles": [
+    400,
+    "illegal_argument_exception",
+    "The default candidate generator for phrase suggest can't operate on field: [t.only_pairs] since it doesn't emit unigrams. If this is intentional try to set the candidate generator field explicitly",
+    "search_phase_execution_exception"
+  ],
+  "only shingles, as words": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.24027559, \"nobel prize\"",
+          "0.20148104, \"noble prize\""
+        ]
+      ]
+    ]
+  },
+  "only shingles, words from another field": [
+    500,
+    "illegal_state_exception",
+    "At least one unigram is required but all tokens were ngrams",
+    "search_phase_execution_exception"
+  ],
+  "shingles as words": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.0021019466, \"nobel nobel prize prize\"",
+          "0.001855075, \"noble nobel prize prize\"",
+          "0.0017625694, \"nobel noble prize prize\"",
+          "0.0015555574, \"noble noble prize prize\"",
+          "0.0013353905, \"nobel nobl prize prize\""
+        ]
+      ]
+    ]
+  },
+  "synonyms": {
+    "s": [
+      [
+        "0+9 \"fst prize\"",
+        []
+      ]
+    ]
+  },
+  "words": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.06363001, \"nobel prize\"",
+          "0.05615672, \"noble prize\""
+        ]
+      ]
+    ]
+  }
+}

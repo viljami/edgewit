@@ -383,3 +383,39 @@ async fn hits_are_scored_again_on_every_node() {
         "{found}"
     );
 }
+
+/// Each shard suggests words of its own documents, and the answer counts the documents of all.
+#[tokio::test(flavor = "multi_thread")]
+async fn suggestions_come_from_every_node() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(LOGS).await;
+    let suggest = json!({"s": {"text": "t9", "term": {
+        "field": "tag", "min_word_length": 1, "max_term_freq": 10, "sort": "frequency"
+    }}});
+    let by_tag = json!({"field": "tag"});
+    let body = json!({"suggest": suggest, "aggs": {"tags": {"terms": by_tag}}});
+    let collapsed =
+        json!({"suggest": suggest, "query": {"match_all": {}}, "collapse": by_tag, "size": 1});
+
+    for (body, hits) in [(&body, 10), (&collapsed, 1)] {
+        let (status, found) = cluster
+            .call(at, Method::POST, "/logs/_search", Some(&body.to_string()))
+            .await;
+
+        assert_eq!(status, StatusCode::OK, "{found}");
+        let options = found["suggest"]["s"][0]["options"]
+            .as_array()
+            .expect("options");
+        let shown: Vec<Value> = options
+            .iter()
+            .map(|option| json!([option["text"], option["freq"]]))
+            .collect();
+        assert_eq!(
+            shown,
+            [json!(["t0", 4]), json!(["t1", 3]), json!(["t2", 3])],
+            "{found}"
+        );
+        let shown = found["hits"]["hits"].as_array().map(Vec::len);
+        assert_eq!(shown, Some(hits), "{found}");
+    }
+}

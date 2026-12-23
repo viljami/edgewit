@@ -1,0 +1,151 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/phrase.rs
+expression: shown
+---
+{
+  "a separator": {
+    "s": [
+      [
+        "0+10 \"nobl prize\"",
+        [
+          "0.020645626, \"nobel prize\"",
+          "0.018220818, \"noble prize\""
+        ]
+      ]
+    ]
+  },
+  "laplace": {
+    "s": [
+      [
+        "0+16 \"nobl prixe winer\"",
+        [
+          "0.0056885863, \"noble prize winner\"",
+          "0.0054975282, \"nobel prize winer\"",
+          "0.005102165, \"nobel prize winter\"",
+          "0.0050571417, \"nobel prize winner\"",
+          "0.0045029204, \"nobel prize winters\""
+        ]
+      ]
+    ]
+  },
+  "laplace, alpha": {
+    "s": [
+      [
+        "0+16 \"nobl prixe winer\"",
+        [
+          "0.0043811467, \"nobel prize winer\"",
+          "0.004115527, \"noble prize winner\"",
+          "0.00406607, \"nobel prize winter\"",
+          "0.004046007, \"nobel prize winner\"",
+          "0.0035885142, \"nobel prize winters\""
+        ]
+      ]
+    ]
+  },
+  "laplace, below 0": {
+    "s": [
+      [
+        "0+16 \"nobl prixe winer\"",
+        [
+          "0.006912049, \"nobel prixe winer\"",
+          "0.0064149583, \"nobel price winer\"",
+          "0.0064149583, \"nobel prixe winner\"",
+          "0.0064149583, \"nobel prixe winter\"",
+          "0.005953617, \"nobel price winner\""
+        ]
+      ]
+    ]
+  },
+  "linear": {
+    "s": [
+      [
+        "0+16 \"nobl prixe winer\"",
+        [
+          "0.016591903, \"nobel prize winner\"",
+          "0.012635668, \"noble prize winner\"",
+          "0.004164922, \"nobel prize winter\"",
+          "0.003675756, \"nobel prize winters\"",
+          "0.003321117, \"nobel prize winer\""
+        ]
+      ]
+    ]
+  },
+  "none named": {
+    "s": [
+      [
+        "0+16 \"nobl prixe winer\"",
+        [
+          "0.08537254, \"noble prize winner\"",
+          "0.04032219, \"nobel prize winner\"",
+          "0.009795554, \"nobel prize winter\"",
+          "0.008645075, \"nobel prize winters\"",
+          "0.0078109936, \"nobel prize winer\""
+        ]
+      ]
+    ]
+  },
+  "pairs": {
+    "s": [
+      [
+        "0+17 \"the quik brwn fox\"",
+        [
+          "0.061508194, \"the quick brown fox\"",
+          "0.00077419507, \"the quik brown fox\"",
+          "0.0005443766, \"the quick brwn fox\""
+        ]
+      ]
+    ]
+  },
+  "stupid_backoff": {
+    "s": [
+      [
+        "0+16 \"nobl prixe winer\"",
+        [
+          "0.08537254, \"noble prize winner\"",
+          "0.04032219, \"nobel prize winner\"",
+          "0.009795554, \"nobel prize winter\"",
+          "0.008645075, \"nobel prize winters\"",
+          "0.0078109936, \"nobel prize winer\""
+        ]
+      ]
+    ]
+  },
+  "stupid_backoff, discount": {
+    "s": [
+      [
+        "0+16 \"nobl prixe winer\"",
+        [
+          "0.08537254, \"noble prize winner\"",
+          "0.022083748, \"nobel prize winner\"",
+          "0.005364851, \"nobel prize winter\"",
+          "0.0047347546, \"nobel prize winters\"",
+          "0.0042779427, \"nobel prize winer\""
+        ]
+      ]
+    ]
+  },
+  "threes": {
+    "s": [
+      [
+        "0+17 \"the quik brwn fox\"",
+        [
+          "0.061508194, \"the quick brown fox\"",
+          "0.0005443766, \"the quick brwn fox\"",
+          "0.00052002864, \"the quik brown fox\""
+        ]
+      ]
+    ]
+  },
+  "words alone": {
+    "s": [
+      [
+        "0+17 \"the quik brwn fox\"",
+        [
+          "0.00044861247, \"the quick brown fox\"",
+          "0.0003084934, \"the quick brwn fox\"",
+          "0.0003084934, \"the quik brown fox\""
+        ]
+      ]
+    ]
+  }
+}

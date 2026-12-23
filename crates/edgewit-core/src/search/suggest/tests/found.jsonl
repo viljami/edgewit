@@ -1,0 +1,652 @@
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t"}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.75, 3], ["noble", 0.75, 2]]], ["prize", 5, 5, []]]}
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "size": 1}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.75, 3]]], ["prize", 5, 5, []]]}
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "suggest_mode": "always"}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.75, 3], ["noble", 0.75, 2]]], ["prize", 5, 5, []]]}
+{"suggest": {"s": {"text": "noble", "term": {"field": "t", "suggest_mode": "popular"}}}}
+{"s": [["noble", 0, 5, []]]}
+{"suggest": {"s": {"text": "pric", "term": {"field": "t", "suggest_mode": "ALWAYS", "sort": "frequency"}}}}
+{"s": [["pric", 0, 4, [["prize", 0.5, 4], ["price", 0.75, 1], ["prices", 0.5, 1]]]]}
+{"suggest": {"s": {"text": "americn footbal", "term": {"field": "t"}}}}
+{"s": [["americn", 0, 7, [["american", 0.85714287, 2], ["americas", 0.71428573, 1]]], ["footbal", 8, 7, [["football", 0.85714287, 2]]]]}
+{"suggest": {"s": {"text": "amercn", "term": {"field": "t", "max_edits": 1}}}}
+{"s": [["amercn", 0, 6, []]]}
+{"suggest": {"s": {"text": "mobel", "term": {"field": "t", "prefix_length": 0}}}}
+{"s": [["mobel", 0, 5, [["nobel", 0.8, 3]]]]}
+{"suggest": {"s": {"text": "nobek", "term": {"field": "t", "prefix_length": 3}}}}
+{"s": [["nobek", 0, 5, [["nobel", 0.8, 3], ["noble", 0.6, 2]]]]}
+{"suggest": {"s": {"text": "te fo", "term": {"field": "t", "min_word_length": 2}}}}
+{"s": [["te", 0, 2, [["the", 0.5, 3]]], ["fo", 3, 2, [["for", 0.5, 1], ["fox", 0.5, 1]]]]}
+{"suggest": {"s": {"text": "nobl", "term": {"field": "t", "min_doc_freq": 2}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.75, 3]]]]}
+{"suggest": {"s": {"text": "nobl", "term": {"field": "t", "min_doc_freq": 0.1}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.75, 3], ["noble", 0.75, 2]]]]}
+{"suggest": {"s": {"text": "prize", "term": {"field": "t", "max_term_freq": 1, "suggest_mode": "always"}}}}
+{"s": [["prize", 0, 5, []]]}
+{"suggest": {"s": {"text": "prize", "term": {"field": "t", "max_term_freq": 0.5, "suggest_mode": "always"}}}}
+{"s": [["prize", 0, 5, [["price", 0.8, 1], ["prized", 0.8, 1], ["prices", 0.6, 1]]]]}
+{"suggest": {"s": {"text": "priza", "term": {"field": "t", "max_inspections": 1}}}}
+{"s": [["priza", 0, 5, [["prize", 0.8, 4], ["price", 0.6, 1], ["prized", 0.6, 1]]]]}
+{"suggest": {"s": {"text": "nobl", "term": {"field": "t", "accuracy": 0.9}}}}
+{"s": [["nobl", 0, 4, []]]}
+{"suggest": {"s": {"text": "nobl", "term": {"field": "t", "accuracy": 0.7}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.75, 3], ["noble", 0.75, 2]]]]}
+{"suggest": {"s": {"text": "noblr prixe warnin", "term": {"field": "t", "string_distance": "internal", "prefix_length": 0}}}}
+{"s": [["noblr", 0, 5, [["noble", 0.8, 2], ["nobel", 0.6, 3]]], ["prixe", 6, 5, [["prize", 0.8, 4], ["price", 0.8, 1], ["prices", 0.6, 1], ["prized", 0.6, 1]]], ["warnin", 12, 6, [["warning", 0.8333333, 1], ["warned", 0.6666666, 1]]]]}
+{"suggest": {"s": {"text": "noblr prixe warnin", "term": {"field": "t", "string_distance": "damerau_levenshtein", "prefix_length": 0}}}}
+{"s": [["noblr", 0, 5, [["noble", 0.8, 2], ["nobel", 0.6, 3]]], ["prixe", 6, 5, [["prize", 0.8, 4], ["price", 0.8, 1], ["prices", 0.6, 1], ["prized", 0.6, 1]]], ["warnin", 12, 6, [["warning", 0.8333333, 1], ["warned", 0.6666666, 1]]]]}
+{"suggest": {"s": {"text": "noblr prixe warnin", "term": {"field": "t", "string_distance": "levenshtein", "prefix_length": 0}}}}
+{"s": [["noblr", 0, 5, [["noble", 0.8, 2], ["nobel", 0.6, 3]]], ["prixe", 6, 5, [["prize", 0.8, 4], ["price", 0.8, 1], ["prices", 0.6666666, 1], ["prized", 0.6666666, 1]]], ["warnin", 12, 6, [["warning", 0.85714287, 1], ["warned", 0.6666666, 1]]]]}
+{"suggest": {"s": {"text": "noblr prixe warnin", "term": {"field": "t", "string_distance": "jaro_winkler", "prefix_length": 0}}}}
+{"s": [["noblr", 0, 5, [["noble", 0.91999996, 2], ["nobel", 0.90666664, 3]]], ["prixe", 6, 5, [["prize", 0.90666664, 4], ["price", 0.90666664, 1], ["prices", 0.8755556, 1], ["prized", 0.8755556, 1]]], ["warnin", 12, 6, [["warning", 0.9809524, 1], ["warned", 0.86666673, 1]]]]}
+{"suggest": {"s": {"text": "noblr prixe warnin", "term": {"field": "t", "string_distance": "ngram", "prefix_length": 0}}}}
+{"s": [["noblr", 0, 5, [["noble", 0.9, 2], ["nobel", 0.7, 3]]], ["prixe", 6, 5, [["prize", 0.8, 4], ["price", 0.8, 1], ["prices", 0.6666666, 1], ["prized", 0.6666666, 1]]], ["warnin", 12, 6, [["warning", 0.85714287, 1], ["warned", 0.75, 1]]]]}
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "analyzer": "keyword"}}}}
+{"s": [["nobl prize", 0, 10, []]]}
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "analyzer": "nope"}}}}
+"analyzer [nope] doesn't exists"
+{"suggest": {"s": {"text": "nobla", "term": {"field": "k"}}}}
+{"s": [["nobla", 0, 5, [["noble", 0.8, 1], ["nobel", 0.6, 2]]]]}
+{"suggest": {"s": {"text": "12", "term": {"field": "n"}}}}
+{"s": [["12", 0, 2, []]]}
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "zz"}}}}
+"no mapping found for field [zz]"
+{"suggest": {"s": {"text": "lebon", "term": {"field": "t.rev"}}}}
+{"s": [["nobel", 0, 5, []]]}
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "shard_size": 1}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.75, 3]]], ["prize", 5, 5, []]]}
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "shard_size": 0}}}}
+"ShardSize must be positive but was: 0"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "size": 0}}}}
+"size must be positive"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "size": -1}}}}
+"size must be positive"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "accuracy": 2}}}}
+"accuracy must be between 0 and 1"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "max_edits": 3}}}}
+"maxEdits must be between 1 and 2"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "max_edits": 0}}}}
+"maxEdits must be between 1 and 2"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "prefix_length": -1}}}}
+"prefixLength must be positive"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "min_word_length": 0}}}}
+"minWordLength must be greater or equal to 1"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "max_term_freq": 1.5}}}}
+"if maxTermFreq is greater than 1, it must not be a fraction"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "min_doc_freq": -1}}}}
+"minDocFreq must be positive"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "sort": "x"}}}}
+"No enum constant org.opensearch.search.suggest.SortBy.X"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "suggest_mode": "x"}}}}
+"No enum constant org.opensearch.search.suggest.term.TermSuggestionBuilder.SuggestMode.X"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "string_distance": "x"}}}}
+"Illegal distance option x"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "foo": 1}}}}
+"suggester[term] doesn't support field [foo]"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "lowercase_terms": true}}}}
+"suggester[term] doesn't support field [lowercase_terms]"
+{"suggest": {"s": {"text": "", "term": {"field": "t"}}}}
+{"s": []}
+{"suggest": {"s": {"text": "  ", "term": {"field": "t"}}}}
+{"s": []}
+{"suggest": {"s": {"text": "PRIZZE", "term": {"field": "t"}}}}
+{"s": [["prizze", 0, 6, [["prize", 0.8, 4], ["prized", 0.6666666, 1], ["price", 0.6, 1]]]]}
+{"suggest": {"s": {"text": "nobl nobl", "term": {"field": "t"}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.75, 3], ["noble", 0.75, 2]]], ["nobl", 5, 4, [["nobel", 0.75, 3], ["noble", 0.75, 2]]]]}
+{"suggest": {"s": {"text": "Nöbl", "term": {"field": "t"}}}}
+{"s": [["nöbl", 0, 4, [["nobel", 0.5, 3], ["noble", 0.5, 2]]]]}
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "size": "3"}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.75, 3], ["noble", 0.75, 2]]], ["prize", 5, 5, []]]}
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "accuracy": "0.5"}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.75, 3], ["noble", 0.75, 2]]], ["prize", 5, 5, []]]}
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "size": [1]}}}}
+"suggester[term] parsing failed on [size]"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": {"a": 1}}}}}
+"suggester[term] parsing failed on [field]"
+{"suggest": {"text": "nobl", "a": {"term": {"field": "t"}}, "b": {"text": "prizz", "term": {"field": "t"}}}}
+{"a": [["nobl", 0, 4, [["nobel", 0.75, 3], ["noble", 0.75, 2]]]], "b": [["prizz", 0, 5, [["prize", 0.8, 4], ["price", 0.6, 1], ["prized", 0.6, 1]]]]}
+{"suggest": {"a": {"term": {"field": "t"}}}}
+"The required text option is missing"
+{"suggest": {"a": {"text": "x"}}}
+"missing suggestion object"
+{"suggest": {"a": {"text": "x", "foo": {"field": "t"}}}}
+"[1:40] unknown field [foo]"
+{"suggest": {"a": "x"}}
+"[suggest] does not support [a]"
+{"suggest": {"a": [1]}}
+"unexpected token [START_ARRAY] after [a]"
+{"suggest": "x"}
+"Unknown key for a VALUE_STRING in [suggest]."
+{"suggest": {}}
+null
+{"suggest": []}
+"Unknown key for a START_ARRAY in [suggest]."
+{"suggest": {"a": {"prefix": "nobl", "term": {"field": "t"}}}}
+{"a": [["nobl", 0, 4, [["nobel", 0.75, 3], ["noble", 0.75, 2]]]]}
+{"suggest": {"a": {"regex": "nobl", "term": {"field": "t"}}}}
+{"a": [["nobl", 0, 4, [["nobel", 0.75, 3], ["noble", 0.75, 2]]]]}
+{"suggest": {"a": {"text": "nobl", "foo": 1, "term": {"field": "t"}}}}
+"suggestion does not support [foo]"
+{"suggest": {"a": {"text": "nobl", "term": {}}}}
+"the required field option [field] is missing"
+{"suggest": {"a": {"text": "nobl", "term": 1}}}
+"suggestion does not support [term]"
+{"suggest": {"a": {"text": "x", "term": {"field": ""}}}}
+"suggestion field name is empty"
+{"suggest": {"a": {"text": 12, "term": {"field": "t"}}}}
+{"a": [["12", 0, 2, []]]}
+{"suggest": {"text": 5, "a": {"term": {"field": "t"}}}}
+{"a": [["5", 0, 1, []]]}
+{"suggest": {"a": {"text": null, "term": {"field": "t"}}}}
+"The required text option is missing"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri"}}}}
+{"s": [["noble prize", 0, 11, []]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri"}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prixe", "phrase": {"field": "t.tri", "max_errors": 2}}}}
+{"s": [["nobl prixe", 0, 10, [["nobel prize", 0.12736505, null], ["noble prize", 0.09920416, null], ["nobel price", 0.014316617, null], ["nobl prize", 0.012935341, null], ["nobel prices", 0.012635144, null]]]]}
+{"suggest": {"s": {"text": "xor the got jewel", "phrase": {"field": "t.tri", "max_errors": 0.5, "confidence": 0}}}}
+{"s": [["xor the got jewel", 0, 17, [["xor the got jewel", 7.955142e-05, null]]]]}
+{"suggest": {"s": {"text": "xor the got jewel", "phrase": {"field": "t.tri", "highlight": {"pre_tag": "<em>", "post_tag": "</em>"}}}}}
+{"s": [["xor the got jewel", 0, 17, []]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t"}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.07205149, null], ["noble prize", 0.06358911, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "gram_size": 1}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.034190044, null], ["noble prize", 0.030174457, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "gram_size": 2}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "gram_size": 3, "size": 1}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null]]]]}
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "confidence": 0}}}}
+{"s": [["noble prize", 0, 11, [["noble prize", 0.11844822, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "confidence": 2}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "real_word_error_likelihood": 0.5}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.10384895, null], ["noble prize", 0.080887556, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "token_limit": 2}}}}
+{"s": [["nobl prize", 0, 10, []]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "token_limit": 3}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "force_unigrams": false}}}}
+{"s": [["nobl prize", 0, 10, [["nobel nobel prize prize", 0.0024660074, null], ["noble nobel prize prize", 0.0021763772, null], ["nobel noble prize prize", 0.0020678495, null], ["noble noble prize prize", 0.0018249826, null], ["nobel nobl prize prize", 0.0015666824, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "separator": "_"}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.022965532, null], ["noble prize", 0.020268252, null]]]]}
+{"suggest": {"s": {"text": "nobl prixe winer", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0, "smoothing": {"laplace": {}}}}}}
+{"s": [["nobl prixe winer", 0, 16, [["noble prize winner", 0.0066960203, null], ["nobel prize winer", 0.0064717815, null], ["nobel prize winner", 0.0059459927, null], ["noble prize winer", 0.004522776, null], ["nobel prixe winer", 0.0034663945, null]]]]}
+{"suggest": {"s": {"text": "nobl prixe winer", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0, "smoothing": {"laplace": {"alpha": 0.9}}}}}}
+{"s": [["nobl prixe winer", 0, 16, [["nobel prize winer", 0.005170811, null], ["noble prize winner", 0.004857157, null], ["nobel prize winner", 0.004771953, null], ["noble prize winer", 0.0038046197, null], ["nobel prixe winer", 0.0033518341, null]]]]}
+{"suggest": {"s": {"text": "nobl prixe winer", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0, "smoothing": {"stupid_backoff": {"discount": 0.1}}}}}}
+{"s": [["nobl prixe winer", 0, 16, [["noble prize winner", 0.090041436, null], ["nobel prize winner", 0.023291476, null], ["nobel prize winer", 0.0047586462, null], ["noble prize winer", 0.0037064916, null], ["nobl prize winner", 0.0012955474, null]]]]}
+{"suggest": {"s": {"text": "nobl prixe winer", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0, "smoothing": {"stupid_backoff": {}}}}}}
+{"s": [["nobl prixe winer", 0, 16, [["noble prize winner", 0.090041436, null], ["nobel prize winner", 0.04252735, null], ["nobel prize winer", 0.0086886985, null], ["noble prize winer", 0.0067675947, null], ["nobl prize winner", 0.0043191267, null]]]]}
+{"suggest": {"s": {"text": "nobl prixe winer", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0, "smoothing": {"linear_interpolation": {"trigram_lambda": 0.5, "bigram_lambda": 0.25, "unigram_lambda": 0.25}}}}}}
+"suggester[phrase] doesn't support object field [linear_interpolation]"
+{"suggest": {"s": {"text": "nobl prixe winer", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0, "smoothing": {"linear_interpolation": {}}}}}}
+"suggester[phrase] doesn't support object field [linear_interpolation]"
+{"suggest": {"s": {"text": "nobl prixe winer", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0, "smoothing": {"foo": {}}}}}}
+"suggester[phrase] doesn't support object field [foo]"
+{"suggest": {"s": {"text": "nobl prixe winer", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0, "smoothing": {"laplace": {"alpha": -1}}}}}}
+{"s": [["nobl prixe winer", 0, 16, [["nobel prixe winer", 0.00776738, null], ["nobel price winer", 0.007208777, null], ["nobel prixe winner", 0.007208777, null], ["nobel price winner", 0.0066903466, null], ["nobel prices winer", 0.006362113, null]]]]}
+{"suggest": {"s": {"text": "nobl prixe winer", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0, "smoothing": {"laplace": 1}}}}}
+"[smoothing] unknown token [VALUE_NUMBER] after [laplace]"
+{"suggest": {"s": {"text": "nobl prixe winer", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0, "smoothing": {"linear_interpolation": {"x": 1}}}}}}
+"suggester[phrase] doesn't support object field [linear_interpolation]"
+{"suggest": {"s": {"text": "nobl prixe winer", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0, "smoothing": {"linear_interpolation": {"trigram_lambda": -1}}}}}}
+"suggester[phrase] doesn't support object field [linear_interpolation]"
+{"suggest": {"s": {"text": "nobl prixe winer", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0, "smoothing": {}}}}}
+{"s": [["nobl prixe winer", 0, 16, [["noble prize winner", 0.090041436, null], ["nobel prize winner", 0.04252735, null], ["nobel prize winer", 0.008688699, null], ["noble prize winer", 0.0067675947, null], ["nobl prize winner", 0.0043191267, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "suggest_mode": "always"}]}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "suggest_mode": "always", "min_word_length": 1, "size": 10, "max_edits": 1}]}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "mobel prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t.tri"}, {"field": "t.rev", "suggest_mode": "always", "pre_filter": "rev", "post_filter": "rev"}]}}}}
+{"s": [["mobel prize", 0, 11, [["nobel prize", 0.1520719, null]]]]}
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "zz"}]}}}}
+{"s": [["noble prize", 0, 11, []]]}
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "direct_generator": [{}]}}}}
+"Required [field]"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "x": 1}]}}}}
+"[1:108] [direct_generator] unknown field [x]"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "max_edits": 4}]}}}}
+"[1:121] [direct_generator] failed to parse field [max_edits]"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "size": 0}]}}}}
+"[1:116] [direct_generator] failed to parse field [size]"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "pre_filter": "nope"}]}}}}
+"Analyzer [nope] doesn't exists"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "suggest_mode": "zz"}]}}}}
+"Illegal suggest mode zz"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "direct_generator": []}}}}
+{"s": [["noble prize", 0, 11, []]]}
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "direct_generator": {}}}}}
+"suggester[phrase]  doesn't support array field [direct_generator]"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "direct_generator": [1]}}}}
+"suggester[phrase] doesn't support field [direct_generator]"
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.bi"}}}}
+"The default candidate generator for phrase suggest can't operate on field: [t.bi] since it doesn't emit unigrams. If this is intentional try to set the candidate generator field explicitly"
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.bi", "force_unigrams": false}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.25288606, null], ["noble prize", 0.21205544, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.bi", "gram_size": 2, "direct_generator": [{"field": "t"}]}}}}
+"At least one unigram is required but all tokens were ngrams"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "n"}}}}
+{"s": [["noble prize", 0, 11, []]]}
+{"suggest": {"s": {"text": "nobl", "phrase": {"field": "k"}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.37148747, null], ["noble", 0.31150764, null]]]]}
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "zz"}}}}
+"no mapping found for field [zz]"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "max_errors": 0}}}}
+"max_error must be > 0.0"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "max_errors": -1}}}}
+"max_error must be > 0.0"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "confidence": -1}}}}
+"confidence must be >= 0.0"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "gram_size": 0}}}}
+"gramSize must be >= 1"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "token_limit": 0}}}}
+"token_limit must be >= 1"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "real_word_error_likelihood": 1.5}}}}
+{"s": [["noble prize", 0, 11, []]]}
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "real_word_error_likelihood": 0}}}}
+"real_word_error_likelihood must be > 0.0"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "foo": 1}}}}
+"suggester[phrase] doesn't support field [foo]"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "foo": [1]}}}}
+"suggester[phrase]  doesn't support array field [foo]"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "foo": {"a": 1}}}}}
+"suggester[phrase]  doesn't support array field [foo]"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "highlight": {"pre_tag": "a"}}}}}
+"Pre and post tag must both be null or both not be null."
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "highlight": {"x": "a"}}}}}
+"suggester[phrase][highlight] doesn't support field [x]"
+{"suggest": {"s": {"text": "noble prize", "phrase": {"field": "t.tri", "highlight": {}}}}}
+{"s": [["noble prize", 0, 11, []]]}
+{"suggest": {"s": {"text": "", "phrase": {"field": "t.tri"}}}}
+{"s": [["", 0, 0, []]]}
+{"suggest": {"s": {"text": "Nobl Prize", "phrase": {"field": "t.tri"}}}}
+{"s": [["Nobl Prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "analyzer": "standard"}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.034190044, null], ["noble prize", 0.030174457, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "size": 2, "shard_size": 1}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null]]]]}
+{"suggest": {"s": {"text": "amercan footbal tean", "phrase": {"field": "t.tri", "max_errors": 3}}}}
+{"s": [["amercan footbal tean", 0, 20, [["american football team", 0.09560225, null], ["american football tean", 0.007389802, null], ["americas football team", 0.005592058, null], ["amercan football team", 0.0046840776, null], ["american footbal team", 0.0008881729, null]]]]}
+{"suggest": {"s": {"text": "nobl nobl nobl", "phrase": {"field": "t.tri", "max_errors": 3}}}}
+{"s": [["nobl nobl nobl", 0, 14, [["nobel nobel nobel", 0.0021144305, null], ["nobel nobel noble", 0.0018660928, null], ["nobel noble nobel", 0.0018660928, null], ["noble nobel nobel", 0.0018660928, null], ["nobel noble noble", 0.001646922, null]]]]}
+{"suggest": {"s": {"text": "the quik brwn fox jumsp", "phrase": {"field": "t.tri", "max_errors": 0.9}}}}
+{"s": [["the quik brwn fox jumsp", 0, 23, [["the quick brown fox jumps", 0.058880262, null], ["the quick brown fox jumsp", 0.004425493, null], ["the quik brown fox jumps", 0.0005537484, null], ["the quick brwn fox jumps", 0.00038936915, null], ["the quik brwn fox jumps", 4.8499507e-05, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "size": 1.7}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.75, 3]]], ["prize", 5, 5, []]]}
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "size": "x"}}}}
+"For input string: \"x\""
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "size": "1.5"}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.75, 3]]], ["prize", 5, 5, []]]}
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "size": null}}}}
+"suggester[term] parsing failed on [size]"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": null}}}}
+"suggester[term] parsing failed on [field]"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": 5}}}}
+"no mapping found for field [5]"
+{"suggest": {"s": {"text": "nobl prize", "term": {"field": "t", "accuracy": 1e+40}}}}
+"accuracy must be between 0 and 1"
+{"suggest": {"s": {"text": ["a"], "term": {"field": "t"}}}}
+{"s": [["a", 0, 1, []]]}
+{"suggest": {"s": {"text": "nobl", "term": {"field": "t"}, "phrase": {"field": "t"}}}}
+{"s": [["nobl", 0, 4, [["nobel", 0.24293208, null], ["noble", 0.21439995, null]]]]}
+{"suggest": {"text": "nobl", "s": {"prefix": "prixe", "term": {"field": "t"}}}}
+{"s": [["prixe", 0, 5, [["prize", 0.8, 4], ["price", 0.8, 1], ["prices", 0.6, 1], ["prized", 0.6, 1]]]]}
+{"suggest": {"text": null, "s": {"text": "nobl", "term": {"field": "t"}}}}
+"unexpected token [VALUE_NULL] after [text]"
+{"suggest": {"text": ["a"], "s": {"text": "nobl", "term": {"field": "t"}}}}
+"unexpected token [START_ARRAY] after [text]"
+{"suggest": null}
+"Unknown key for a VALUE_NULL in [suggest]."
+{"suggest": 1}
+"Unknown key for a VALUE_NUMBER in [suggest]."
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "min_doc_freq": 1.5}]}}}}
+"Fractional absolute document frequencies are not allowed"
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "max_term_freq": 1.5}]}}}}
+"Fractional absolute document frequencies are not allowed"
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "accuracy": 5}]}}}}
+{"s": [["nobl prize", 0, 10, []]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "prefix_length": -1}]}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "min_word_length": -1}]}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": 5}]}}}}
+"[1:102] [direct_generator] field doesn't support values of type: VALUE_NUMBER"
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "size": "2"}]}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "size": 1.5}]}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "size": null}]}}}}
+"[1:115] [direct_generator] size doesn't support values of type: VALUE_NULL"
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "size": [1]}]}}}}
+"[1:115] [direct_generator] size doesn't support values of type: START_ARRAY"
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "suggest_mode": 1}]}}}}
+"[1:123] [direct_generator] suggest_mode doesn't support values of type: VALUE_NUMBER"
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t", "accuracy": "0.1"}]}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "direct_generator": [{"field": "t"}, 5]}}}}
+"suggester[phrase] doesn't support field [direct_generator]"
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "separator": ""}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.022965532, null], ["noble prize", 0.020268252, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "size": null}}}}
+"suggester[phrase] doesn't support field [size]"
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "max_errors": 1.9}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prixe", "phrase": {"field": "t.tri", "max_errors": 1.9}}}}
+{"s": [["nobl prixe", 0, 10, [["nobl prize", 0.012935341, null], ["nobel prixe", 0.011416098, null], ["noble prixe", 0.010075289, null], ["nobl price", 0.008688699, null], ["nobl prices", 0.00766822, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "smoothing": {"laplace": {}, "stupid_backoff": {}}}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "smoothing": {"laplace": {"alpha": "x"}}}}}}
+"For input string: \"x\""
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "smoothing": {"laplace": {"x": 1}}}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.049096137, null], ["noble prize", 0.03431062, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "highlight": {"pre_tag": null, "post_tag": null}}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "highlight": 1}}}}
+"suggester[phrase] doesn't support field [highlight]"
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "smoothing": null}}}}
+"suggester[phrase] doesn't support field [smoothing]"
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "force_unigrams": "false"}}}}
+{"s": [["nobl prize", 0, 10, [["nobel nobel prize prize", 0.0024660074, null], ["noble nobel prize prize", 0.0021763772, null], ["nobel noble prize prize", 0.0020678495, null], ["noble noble prize prize", 0.0018249826, null], ["nobel nobl prize prize", 0.0015666824, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "collate": {}}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "collate": {"foo": 1}}}}}
+"suggester[phrase][collate] doesn't support field [foo]"
+{"suggest": {"s": {"text": "nobl prize", "phrase": {"field": "t.tri", "collate": {"params": {}}}}}}
+{"s": [["nobl prize", 0, 10, [["nobel prize", 0.1372345, null], ["noble prize", 0.10689142, null]]]]}
+{"suggest": {"s": {"text": "priza", "term": {"field": "t", "max_inspections": 0, "suggest_mode": "always", "min_word_length": 9}}}}
+{"s": [["priza", 0, 5, []]]}
+{"suggest": {"s": {"text": "te", "term": {"field": "t", "string_distance": "internal", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["te", 0, 2, [["the", 0.5, 3], ["team", 0.0, 1]]]]}
+{"suggest": {"s": {"text": "fxo", "term": {"field": "t", "string_distance": "internal", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["fxo", 0, 3, [["fox", 0.6666666, 1], ["for", 0.3333333, 1]]]]}
+{"suggest": {"s": {"text": "jumpde wraned", "term": {"field": "t", "string_distance": "internal", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["jumpde", 0, 6, [["jumped", 0.8333333, 1], ["jumps", 0.6, 1]]], ["wraned", 7, 6, [["warned", 0.8333333, 1]]]]}
+{"suggest": {"s": {"text": "amerdam", "term": {"field": "t", "string_distance": "internal", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["amerdam", 0, 7, [["amsterdam", 0.71428573, 1]]]]}
+{"suggest": {"s": {"text": "te", "term": {"field": "t", "string_distance": "levenshtein", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["te", 0, 2, [["the", 0.6666666, 3], ["team", 0.5, 1]]]]}
+{"suggest": {"s": {"text": "fxo", "term": {"field": "t", "string_distance": "levenshtein", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["fxo", 0, 3, [["for", 0.3333333, 1], ["fox", 0.3333333, 1]]]]}
+{"suggest": {"s": {"text": "jumpde wraned", "term": {"field": "t", "string_distance": "levenshtein", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["jumpde", 0, 6, [["jumped", 0.6666666, 1], ["jumps", 0.6666666, 1]]], ["wraned", 7, 6, [["warned", 0.6666666, 1]]]]}
+{"suggest": {"s": {"text": "amerdam", "term": {"field": "t", "string_distance": "levenshtein", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["amerdam", 0, 7, [["amsterdam", 0.7777778, 1]]]]}
+{"suggest": {"s": {"text": "te", "term": {"field": "t", "string_distance": "jaro_winkler", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["te", 0, 2, [["team", 0.8666667, 1], ["the", 0.6111111, 3]]]]}
+{"suggest": {"s": {"text": "fxo", "term": {"field": "t", "string_distance": "jaro_winkler", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["fxo", 0, 3, [["for", 0.5555556, 1], ["fox", 0.5555556, 1]]]]}
+{"suggest": {"s": {"text": "jumpde wraned", "term": {"field": "t", "string_distance": "jaro_winkler", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["jumpde", 0, 6, [["jumped", 0.96666664, 1], ["jumps", 0.8933333, 1]]], ["wraned", 7, 6, [["warned", 0.95, 1]]]]}
+{"suggest": {"s": {"text": "amerdam", "term": {"field": "t", "string_distance": "jaro_winkler", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["amerdam", 0, 7, [["amsterdam", 0.9407407, 1]]]]}
+{"suggest": {"s": {"text": "te", "term": {"field": "t", "string_distance": "ngram", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["te", 0, 2, [["the", 0.5, 3], ["team", 0.5, 1]]]]}
+{"suggest": {"s": {"text": "fxo", "term": {"field": "t", "string_distance": "ngram", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["fxo", 0, 3, [["for", 0.5, 1], ["fox", 0.5, 1]]]]}
+{"suggest": {"s": {"text": "jumpde wraned", "term": {"field": "t", "string_distance": "ngram", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["jumpde", 0, 6, [["jumped", 0.75, 1], ["jumps", 0.75, 1]]], ["wraned", 7, 6, [["warned", 0.6666666, 1]]]]}
+{"suggest": {"s": {"text": "amerdam", "term": {"field": "t", "string_distance": "ngram", "accuracy": 0, "prefix_length": 0, "min_word_length": 1, "suggest_mode": "always", "max_term_freq": 9, "size": 9}}}}
+{"s": [["amerdam", 0, 7, [["amsterdam", 0.7222222, 1]]]]}
+{"suggest": {"s": {"text": "prized pdirces", "phrase": {"field": "t.tri", "max_errors": 0.9, "confidence": 0.1, "gram_size": 4, "analyzer": "tri", "token_limit": 3, "smoothing": {"laplace": {"alpha": 0.2}}}}}}
+{"s": [["prized pdirces", 0, 14, [["prized pdirces", 0.018609704, null], ["prized prices", 0.015956532, null]]]]}
+{"suggest": {"s": {"text": "winnr brodwn", "term": {"field": "t", "suggest_mode": "missing", "max_inspections": 2, "max_term_freq": 3}}}}
+{"s": [["winnr", 0, 5, [["winner", 0.8, 1]]], ["brodwn", 6, 6, [["brown", 0.8, 2]]]]}
+{"suggest": {"s": {"text": "it amsetrdam", "phrase": {"field": "t.tri", "max_errors": 0.5, "size": 8, "smoothing": {"linear": {"trigram_lambda": 0.65, "bigram_lambda": 0.25, "unigram_lambda": 0.1}}, "highlight": {"pre_tag": "<", "post_tag": ">"}, "direct_generator": [{"sort": "score", "string_distance": "jaro_winkler", "min_word_length": 5, "max_term_freq": 0, "size": 8, "field": "t"}, {"sort": "score", "string_distance": "damerau_levenshtein", "max_edits": 1, "max_inspections": 1, "min_word_length": 6, "field": "k"}]}}}}
+{"s": [["it amsetrdam", 0, 12, [["it amsterdam", 0.0049814484, "it <amsterdam>"]]]]}
+{"suggest": {"s": {"text": "physicss warned ero", "term": {"field": "t", "sort": "frequency", "accuracy": 0, "max_edits": 2, "min_word_length": 6}}}}
+{"s": [["physicss", 0, 8, [["physics", 0.85714287, 1]]], ["warned", 9, 6, []], ["ero", 16, 3, []]]}
+{"suggest": {"s": {"text": "foxes jmps jumpnd", "phrase": {"field": "t.tri", "max_errors": 0.5, "direct_generator": [{"max_inspections": 3, "min_word_length": 5, "min_doc_freq": 0.05, "size": 3, "field": "t.tri"}]}}}}
+{"s": [["foxes jmps jumpnd", 0, 17, [["foxes jmps jumped", 0.0008152567, null], ["foxes jmps jumps", 0.0007068621, null]]]]}
+{"suggest": {"s": {"text": "footbxalel winner ogd", "term": {"field": "t", "suggest_mode": "missing", "sort": "frequency", "string_distance": "ngram", "prefix_length": 2, "min_word_length": 1, "max_term_freq": 5, "min_doc_freq": 0, "shard_size": 2}}}}
+{"s": [["footbxalel", 0, 10, [["football", 0.7, 2]]], ["winner", 11, 6, []], ["ogd", 18, 3, []]]}
+{"suggest": {"s": {"text": "physiis the ortr", "phrase": {"field": "t.tri", "max_errors": 0.2, "real_word_error_likelihood": 0.3, "smoothing": {"linear": {"trigram_lambda": 0.2, "bigram_lambda": 0.3, "unigram_lambda": 0.5}}, "direct_generator": [{"accuracy": 0.1, "max_term_freq": 1, "field": "t"}]}}}}
+{"s": [["physiis the ortr", 0, 16, [["physics the ortr", 0.0004973942, null], ["physiis the over", 0.000393586, null]]]]}
+{"suggest": {"s": {"text": "lar prioers football", "term": {"field": "t", "suggest_mode": "missing", "accuracy": 0.6, "max_edits": 2, "min_word_length": 3, "min_doc_freq": 0, "size": 3}}}}
+{"s": [["lar", 0, 3, []], ["prioers", 4, 7, [["prices", 0.6666666, 1]]], ["football", 12, 8, []]]}
+{"suggest": {"s": {"text": "noble nsbrel prie", "phrase": {"field": "t.tri", "max_errors": 0.2, "real_word_error_likelihood": 0.99, "gram_size": 1, "direct_generator": [{"suggest_mode": "popular", "string_distance": "jaro_winkler", "max_term_freq": 3, "size": 1, "field": "t.tri"}]}}}}
+{"s": [["noble nsbrel prie", 0, 17, [["noble nsbrel prize", 0.003525098, null], ["noble nobel prie", 0.003028395, null], ["nobel nsbrel prie", 0.0019855122, null]]]]}
+{"suggest": {"s": {"text": "sarning", "term": {"field": "t.rev", "min_word_length": 6, "min_doc_freq": 0.1}}}}
+{"s": [["gninras", 0, 7, [["gninraw", 0.85714287, 1]]]]}
+{"suggest": {"s": {"text": "prizd prices winenr physiics", "phrase": {"field": "t.tri", "max_errors": 0.9, "confidence": 0.1, "smoothing": {"stupid_backoff": {"discount": 0.3}}, "direct_generator": [{"suggest_mode": "always", "prefix_length": 2, "size": 3, "field": "t.rev", "pre_filter": "rev", "post_filter": "rev"}]}}}}
+{"s": [["prizd prices winenr physiics", 0, 28, [["prizd prices winenr physics", 4.046986e-05, null], ["prizd prices winenr physiics", 2.9949942e-05, null]]]]}
+{"suggest": {"s": {"text": "warned ovntr", "term": {"field": "t", "suggest_mode": "always", "string_distance": "internal", "accuracy": 0.1, "max_edits": 2, "max_inspections": 20, "min_word_length": 3, "max_term_freq": 1}}}}
+{"s": [["warned", 0, 6, []], ["ovntr", 7, 5, [["over", 0.5, 1]]]]}
+{"suggest": {"s": {"text": "physics tze", "phrase": {"field": "t.tri", "max_errors": 0.5, "confidence": 0.1, "real_word_error_likelihood": 0.8, "gram_size": 4, "separator": "_", "force_unigrams": true, "smoothing": {"linear": {"trigram_lambda": 0.2, "bigram_lambda": 0.3, "unigram_lambda": 0.5}}, "direct_generator": [{"suggest_mode": "missing", "string_distance": "ngram", "max_edits": 2, "size": 1, "field": "t", "post_filter": "tri"}, {"min_word_length": 6, "max_term_freq": 2, "min_doc_freq": 2, "field": "t"}]}}}}
+{"s": [["physics tze", 0, 11, [["physics tze", 0.008884424, null]]]]}
+{"suggest": {"s": {"text": "jewe lauerate", "term": {"field": "t", "suggest_mode": "popular", "sort": "score", "string_distance": "internal", "accuracy": 0.6, "max_inspections": 1, "prefix_length": 2, "shard_size": 9}}}}
+{"s": [["jewe", 0, 4, [["jewel", 0.75, 1]]], ["lauerate", 5, 8, [["laureate", 0.875, 1]]]]}
+{"suggest": {"s": {"text": "god jewel amersican football", "phrase": {"field": "t.tri", "size": 1, "shard_size": 1, "token_limit": 5, "smoothing": {"linear": {"trigram_lambda": 0.2, "bigram_lambda": 0.3, "unigram_lambda": 0.5}}, "direct_generator": [{"string_distance": "damerau_levenshtein", "accuracy": 0.8, "min_word_length": 1, "min_doc_freq": 0.2, "size": 2, "field": "t.rev", "pre_filter": "rev", "post_filter": "rev"}]}}}}
+{"s": [["god jewel amersican football", 0, 28, [["god jewel american football", 0.003275712, null]]]]}
+{"suggest": {"s": {"text": "pricea prices ixorr", "term": {"field": "t", "suggest_mode": "missing", "string_distance": "internal", "prefix_length": 3, "max_term_freq": 5, "min_doc_freq": 0.05}}}}
+{"s": [["pricea", 0, 6, [["prices", 0.8333333, 1], ["price", 0.8, 1], ["prized", 0.6666666, 1], ["prize", 0.6, 4]]], ["prices", 7, 6, []], ["ixorr", 14, 5, []]]}
+{"suggest": {"s": {"text": "prizeod prized si prrize", "phrase": {"field": "t.tri", "max_errors": 0.5, "smoothing": {"laplace": {"alpha": 0.5}}}}}}
+{"s": [["prizeod prized si prrize", 0, 24, [["prize prized si prrize", 0.00049371965, null], ["prize prized si prize", 0.00045821306, null], ["prize prized si prized", 0.00042333044, null], ["prize prized si price", 0.00040439639, null], ["prized prized si prrize", 0.000363754, null]]]]}
+{"suggest": {"s": {"text": "americaan xeorr", "term": {"field": "t", "suggest_mode": "always", "accuracy": 0.8, "min_word_length": 2, "max_term_freq": 0.3}}}}
+{"s": [["americaan", 0, 9, [["american", 0.875, 2]]], ["xeorr", 10, 5, []]]}
+{"suggest": {"s": {"text": "tdhe orr", "phrase": {"field": "t.tri", "max_errors": 2, "confidence": 1, "real_word_error_likelihood": 0.8, "smoothing": {"linear": {"trigram_lambda": 0.65, "bigram_lambda": 0.25, "unigram_lambda": 0.1}}, "direct_generator": [{"suggest_mode": "always", "sort": "frequency", "string_distance": "damerau_levenshtein", "max_edits": 2, "min_word_length": 3, "max_term_freq": 3, "min_doc_freq": 2, "field": "t.rev", "pre_filter": "rev", "post_filter": "rev"}, {"accuracy": 0.8, "min_word_length": 5, "field": "t.rev", "pre_filter": "rev", "post_filter": "rev"}]}}}}
+{"s": [["tdhe orr", 0, 8, [["the orr", 0.0059676883, null]]]]}
+{"suggest": {"s": {"text": "oever pysics dozs", "term": {"field": "t", "suggest_mode": "popular", "max_edits": 1, "max_term_freq": 0, "min_doc_freq": 0.05}}}}
+{"s": [["oever", 0, 5, [["over", 0.75, 1]]], ["pysics", 6, 6, [["physics", 0.8333333, 1]]], ["dozs", 13, 4, [["dogs", 0.75, 1]]]]}
+{"suggest": {"s": {"text": "rie cause srown amstetrdam", "phrase": {"field": "t.tri", "max_errors": 2, "real_word_error_likelihood": 0.8, "size": 8, "smoothing": {"laplace": {"alpha": 0.5}}}}}}
+{"s": [["rie cause srown amstetrdam", 0, 26, [["rie cause srown amsterdam", 0.00018746362, null]]]]}
+{"suggest": {"s": {"text": "ptizes phassics", "term": {"field": "t", "string_distance": "levenshtein", "prefix_length": 1, "size": 8}}}}
+{"s": [["ptizes", 0, 6, [["prize", 0.6666666, 4], ["prices", 0.6666666, 1], ["prized", 0.6666666, 1]]], ["phassics", 7, 8, [["physics", 0.75, 1]]]]}
+{"suggest": {"s": {"text": "footblal tea is amsterdam", "phrase": {"field": "t.tri", "max_errors": 1, "direct_generator": [{"suggest_mode": "missing", "sort": "frequency", "prefix_length": 2, "min_word_length": 3, "field": "t"}]}}}}
+{"s": [["footblal tea is amsterdam", 0, 25, [["football tea is amsterdam", 9.154031e-05, null], ["footblal team is amsterdam", 6.820983e-05, null]]]]}
+{"suggest": {"s": {"text": "nobetl jumpe fox", "term": {"field": "t", "suggest_mode": "always", "accuracy": 0.1, "prefix_length": 2}}}}
+{"s": [["nobetl", 0, 6, [["nobel", 0.8, 3]]], ["jumpe", 7, 5, [["jumped", 0.8, 1], ["jumps", 0.8, 1]]], ["fox", 13, 3, []]]}
+{"suggest": {"s": {"text": "noibel prizoe pizes pricr", "phrase": {"field": "t.tri", "real_word_error_likelihood": 0.99, "gram_size": 3, "force_unigrams": false}}}}
+{"s": [["noibel prizoe pizes pricr", 0, 25, [["nobel nobel prize noibel prizoe pizes prize prizoe pizes prizoe pizes pricr prize pizes pricr prize", 6.6388245e-10, null], ["noble nobel prize noibel prizoe pizes prize prizoe pizes prizoe pizes pricr prize pizes pricr prize", 5.1709553e-10, null], ["nobel nobel prize noibel prizoe pizes prize prizoe pizes prizoe pizes pricr prize pizes pricr price", 5.052755e-10, null], ["nobel noibel prizoe noibel prizoe pizes prize prizoe pizes prizoe pizes pricr prize pizes pricr prize", 4.4754148e-10, null], ["nobel nobel prize noibel prizoe pizes prize prizoe pizes prizoe pizes pricr prices pizes pricr prize", 4.4593138e-10, null]]]]}
+{"suggest": {"s": {"text": "lzay", "term": {"field": "t", "prefix_length": 0, "size": 2}}}}
+{"s": [["lzay", 0, 4, [["lazy", 0.75, 1]]]]}
+{"suggest": {"s": {"text": "noble warned fox", "phrase": {"field": "t.tri", "max_errors": 2, "confidence": 0, "shard_size": 7, "smoothing": {"laplace": {"alpha": 0.5}}, "direct_generator": [{"suggest_mode": "missing", "max_edits": 2, "min_word_length": 1, "max_term_freq": 0.1, "field": "k"}, {"suggest_mode": "missing", "max_term_freq": 0.5, "min_doc_freq": 2, "field": "t.tri"}]}}}}
+{"s": [["noble warned fox", 0, 16, [["noble warned fox", 0.0033843825, null]]]]}
+{"suggest": {"s": {"text": "ver warninag warning", "term": {"field": "t", "suggest_mode": "popular", "sort": "score", "max_inspections": 1, "prefix_length": 0, "shard_size": 4}}}}
+{"s": [["ver", 0, 3, []], ["warninag", 4, 8, [["warning", 0.85714287, 1]]], ["warning", 13, 7, []]]}
+{"suggest": {"s": {"text": "warnntg", "phrase": {"field": "t.tri", "max_errors": 3, "real_word_error_likelihood": 1.2, "shard_size": 3, "smoothing": {"laplace": {"alpha": 0.2}}}}}}
+{"s": [["warnntg", 0, 7, [["warning", 0.11867047, null]]]]}
+{"suggest": {"s": {"text": "phsics winner", "term": {"field": "t", "sort": "score", "max_edits": 1, "max_inspections": 20, "max_term_freq": 5}}}}
+{"s": [["phsics", 0, 6, [["physics", 0.8333333, 1]]], ["winner", 7, 6, []]]}
+{"suggest": {"s": {"text": "nobln noel prize prizes", "phrase": {"field": "t.tri", "max_errors": 0.9, "analyzer": "tri", "smoothing": {"laplace": {"alpha": 0.2}}}}}}
+{"s": [["nobln noel prize prizes", 0, 23, [["nobel noel prize prizes", 0.0004497477, null], ["noble noel prize prizes", 0.00044282497, null], ["nobel noel prize prized", 0.00042486945, null], ["noble noel prize prized", 0.00041832964, null], ["nobel noel prize prize", 0.0004174034, null]]]]}
+{"suggest": {"s": {"text": "physicr amercan jewsel", "term": {"field": "t", "suggest_mode": "missing", "string_distance": "levenshtein", "accuracy": 0.1, "prefix_length": 0, "max_term_freq": 0.1, "min_doc_freq": 1, "shard_size": 4}}}}
+{"s": [["physicr", 0, 7, []], ["amercan", 8, 7, [["american", 0.875, 2]]], ["jewsel", 16, 6, []]]}
+{"suggest": {"s": {"text": "rbown fxo", "phrase": {"field": "t.tri", "max_errors": 0.5, "confidence": 0, "gram_size": 4, "force_unigrams": true, "smoothing": {"linear": {"trigram_lambda": 0.65, "bigram_lambda": 0.25, "unigram_lambda": 0.1}}}}}}
+{"s": [["rbown fxo", 0, 9, [["rbown fxo", 0.003794554, null]]]]}
+{"suggest": {"s": {"text": "zxorr", "term": {"field": "t.rev", "size": 1}}}}
+{"s": [["rroxz", 0, 5, [["rrox", 0.75, 1]]]]}
+{"suggest": {"s": {"text": "american fooball", "phrase": {"field": "t.tri", "max_errors": 2, "confidence": 3, "real_word_error_likelihood": 0.8, "shard_size": 3, "smoothing": {"stupid_backoff": {"discount": 0.3}}}}}}
+{"s": [["american fooball", 0, 16, [["american football", 0.10512729, null]]]]}
+{"suggest": {"s": {"text": "footbal", "term": {"field": "k", "min_doc_freq": 0, "shard_size": 9}}}}
+{"s": [["footbal", 0, 7, [["football", 0.85714287, 1]]]]}
+{"suggest": {"s": {"text": "fo", "phrase": {"field": "t.tri", "confidence": 0, "real_word_error_likelihood": 0.99, "gram_size": 4, "size": 3, "smoothing": {"laplace": {"alpha": 0.5}}, "direct_generator": [{"suggest_mode": "always", "prefix_length": 0, "min_word_length": 2, "max_term_freq": 0.1, "min_doc_freq": 0.3, "field": "t.rev", "pre_filter": "rev", "post_filter": "rev"}]}}}}
+{"s": [["fo", 0, 2, [["fo", 0.0857644, null]]]]}
+{"suggest": {"s": {"text": "ameirican ameircan", "term": {"field": "t", "suggest_mode": "missing", "sort": "score", "accuracy": 0.7, "prefix_length": 0, "max_term_freq": 0.1, "size": 1}}}}
+{"s": [["ameirican", 0, 9, [["american", 0.875, 2]]], ["ameircan", 10, 8, [["american", 0.875, 2]]]]}
+{"suggest": {"s": {"text": "warneing rpice ameriran", "phrase": {"field": "t.tri", "max_errors": 0.2, "shard_size": 3, "smoothing": {"linear": {"trigram_lambda": 0.65, "bigram_lambda": 0.25, "unigram_lambda": 0.1}}, "direct_generator": [{"suggest_mode": "popular", "string_distance": "ngram", "max_edits": 2, "min_word_length": 5, "size": 1, "field": "t.rev", "pre_filter": "rev", "post_filter": "rev"}, {"sort": "score", "accuracy": 0.8, "max_edits": 1, "max_inspections": 20, "prefix_length": 2, "size": 3, "field": "t"}]}}}}
+{"s": [["warneing rpice ameriran", 0, 23, [["warneing rpice american", 0.00022044177, null], ["warneing price ameriran", 0.00019157089, null], ["warning rpice ameriran", 0.00018320166, null]]]]}
+{"suggest": {"s": {"text": "amsterram americas", "term": {"field": "t", "suggest_mode": "popular", "string_distance": "levenshtein", "prefix_length": 1, "max_term_freq": 1, "shard_size": 4}}}}
+{"s": [["amsterram", 0, 9, [["amsterdam", 0.8888889, 1]]], ["americas", 10, 8, [["american", 0.875, 2]]]]}
+{"suggest": {"s": {"text": "amaterdam aercias warning", "phrase": {"field": "t.tri", "max_errors": 3, "size": 2, "shard_size": 1, "smoothing": {"stupid_backoff": {"discount": 0.3}}, "direct_generator": [{"suggest_mode": "popular", "sort": "score", "string_distance": "levenshtein", "accuracy": 0, "prefix_length": 0, "max_term_freq": 5, "min_doc_freq": 0.1, "field": "t.rev", "pre_filter": "rev", "post_filter": "rev"}]}}}}
+{"s": [["amaterdam aercias warning", 0, 25, [["amsterdam americas warning", 0.010918642, null]]]]}
+{"suggest": {"s": {"text": "footbaoll prices nobel", "term": {"field": "t", "prefix_length": 1}}}}
+{"s": [["footbaoll", 0, 9, [["football", 0.875, 2]]], ["prices", 10, 6, []], ["nobel", 17, 5, []]]}
+{"suggest": {"s": {"text": "tpirzed", "phrase": {"field": "t.tri", "max_errors": 0.5, "confidence": 0, "analyzer": "tri", "smoothing": {"linear": {"trigram_lambda": 0.65, "bigram_lambda": 0.25, "unigram_lambda": 0.1}}, "direct_generator": [{"string_distance": "damerau_levenshtein", "prefix_length": 1, "min_word_length": 5, "field": "t"}, {"suggest_mode": "popular", "sort": "frequency", "max_inspections": 2, "prefix_length": 1, "min_word_length": 6, "min_doc_freq": 0.1, "field": "t.rev", "pre_filter": "rev", "post_filter": "rev"}]}}}}
+{"s": [["tpirzed", 0, 7, [["prized", 0.1372345, null], ["tpirzed", 0.101561144, null]]]]}
+{"suggest": {"s": {"text": "nobzl", "term": {"field": "t", "suggest_mode": "popular", "sort": "frequency", "string_distance": "levenshtein", "prefix_length": 1, "min_word_length": 5, "max_term_freq": 0.5}}}}
+{"s": [["nobzl", 0, 5, [["nobel", 0.8, 3], ["noble", 0.6, 2]]]]}
+{"suggest": {"s": {"text": "prbied prsceds", "phrase": {"field": "t.tri", "max_errors": 0.9, "confidence": 0, "shard_size": 7, "smoothing": {"linear": {"trigram_lambda": 0.2, "bigram_lambda": 0.3, "unigram_lambda": 0.5}}, "direct_generator": [{"string_distance": "internal", "max_edits": 2, "min_doc_freq": 0.1, "field": "k"}]}}}}
+{"s": [["prbied prsceds", 0, 14, [["prbied prsceds", 0.0076334267, null]]]]}
+{"suggest": {"s": {"text": "amsterdam ovecr thr", "term": {"field": "t", "string_distance": "levenshtein", "accuracy": 0.3, "max_edits": 1, "prefix_length": 2, "shard_size": 4}}}}
+{"s": [["amsterdam", 0, 9, []], ["ovecr", 10, 5, [["over", 0.8, 1]]], ["thr", 16, 3, []]]}
+{"suggest": {"s": {"text": "lights is", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0.1, "smoothing": {"linear": {"trigram_lambda": 0.65, "bigram_lambda": 0.25, "unigram_lambda": 0.1}}, "highlight": {"pre_tag": "<", "post_tag": ">"}, "direct_generator": [{"suggest_mode": "popular", "sort": "score", "string_distance": "jaro_winkler", "prefix_length": 2, "max_term_freq": 3, "field": "t.rev", "pre_filter": "rev", "post_filter": "rev"}]}}}}
+{"s": [["lights is", 0, 9, [["lights is", 0.0069283857, "lights is"]]]]}
+{"suggest": {"s": {"text": "laureae for americas", "term": {"field": "t", "suggest_mode": "always", "max_inspections": 1, "max_term_freq": 2, "shard_size": 9}}}}
+{"s": [["laureae", 0, 7, [["laureate", 0.85714287, 1]]], ["for", 8, 3, []], ["americas", 12, 8, [["american", 0.875, 2]]]]}
+{"suggest": {"s": {"text": "god ejwel", "phrase": {"field": "t.tri", "max_errors": 1, "confidence": 0.1, "smoothing": {"stupid_backoff": {"discount": 0.3}}}}}}
+{"s": [["god ejwel", 0, 9, [["god ejwel", 0.008262425, null]]]]}
+{"suggest": {"s": {"text": "fo warsed", "term": {"field": "t", "suggest_mode": "always", "accuracy": 0.3, "max_edits": 1, "min_word_length": 6, "max_term_freq": 0.05, "size": 3}}}}
+{"s": [["fo", 0, 2, []], ["warsed", 3, 6, [["warned", 0.8333333, 1]]]]}
+{"suggest": {"s": {"text": "gtd ejwel american", "phrase": {"field": "t.tri", "confidence": 0.1, "real_word_error_likelihood": 1.2, "gram_size": 1, "size": 8, "shard_size": 1, "smoothing": {"linear": {"trigram_lambda": 0.65, "bigram_lambda": 0.25, "unigram_lambda": 0.1}}}}}}
+{"s": [["gtd ejwel american", 0, 18, [["gtd ejwel american", 0.0022886607, null]]]]}
+{"suggest": {"s": {"text": "pricfes", "term": {"field": "t", "suggest_mode": "popular", "sort": "frequency", "string_distance": "levenshtein", "max_term_freq": 5, "shard_size": 9}}}}
+{"s": [["pricfes", 0, 7, [["prices", 0.85714287, 1], ["price", 0.71428573, 1]]]]}
+{"suggest": {"s": {"text": "trcam os amsterdam", "phrase": {"field": "t.tri", "max_errors": 2, "real_word_error_likelihood": 0.99, "size": 2, "smoothing": {"laplace": {"alpha": 0.2}}, "direct_generator": [{"suggest_mode": "popular", "string_distance": "internal", "max_inspections": 20, "prefix_length": 1, "field": "t.tri"}, {"suggest_mode": "missing", "sort": "frequency", "string_distance": "internal", "accuracy": 0.6, "max_edits": 2, "max_term_freq": 0.05, "size": 1, "field": "k"}]}}}}
+{"s": [["trcam os amsterdam", 0, 18, [["team os amsterdam", 0.0020731257, null]]]]}
+{"suggest": {"s": {"text": "amsterdam qiucs", "term": {"field": "t", "min_word_length": 3, "max_term_freq": 2}}}}
+{"s": [["amsterdam", 0, 9, []], ["qiucs", 10, 5, [["quick", 0.6, 2]]]]}
+{"suggest": {"s": {"text": "noebl prize prizes priee", "phrase": {"field": "t.tri", "max_errors": 2, "confidence": 3, "real_word_error_likelihood": 0.3, "gram_size": 4, "direct_generator": [{"string_distance": "jaro_winkler", "max_term_freq": 0.05, "field": "t.tri"}]}}}}
+{"s": [["noebl prize prizes priee", 0, 24, [["noebl prize prices price", 0.0017431179, null], ["nobel prize prices priee", 0.0013517818, null], ["noble prize prices priee", 0.001026713, null], ["nobel prize prize priee", 0.0005275908, null], ["nobel prize prizes prize", 0.0005118354, null]]]]}
+{"suggest": {"s": {"text": "dogss wniner warned", "term": {"field": "t", "suggest_mode": "popular", "accuracy": 0.8, "max_term_freq": 0.5, "shard_size": 9}}}}
+{"s": [["dogss", 0, 5, []], ["wniner", 6, 6, [["winner", 0.8333333, 1]]], ["warned", 13, 6, []]]}
+{"suggest": {"s": {"text": "jumepd fox prie", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0.1, "gram_size": 1, "shard_size": 7, "analyzer": "standard", "smoothing": {"laplace": {"alpha": 0.2}}, "highlight": {"pre_tag": "<", "post_tag": ">"}}}}}
+{"s": [["jumepd fox prie", 0, 15, [["jumped fox prize", 0.0035594169, "<jumped> fox <prize>"], ["jumps fox prize", 0.003086165, "<jumps> fox <prize>"], ["jumped fox price", 0.002065823, "<jumped> fox <price>"], ["jumps fox price", 0.0017911559, "<jumps> fox <price>"], ["jumped fox prices", 0.0017322781, "<jumped> fox <prices>"]]]]}
+{"suggest": {"s": {"text": "oxrr lighst pirize", "term": {"field": "t", "suggest_mode": "always", "string_distance": "damerau_levenshtein", "max_edits": 1, "prefix_length": 1, "min_word_length": 1, "max_term_freq": 3}}}}
+{"s": [["oxrr", 0, 4, []], ["lighst", 5, 6, [["lights", 0.8333333, 1]]], ["pirize", 12, 6, [["prize", 0.8, 4]]]]}
+{"suggest": {"s": {"text": "quick price tema jamps", "phrase": {"field": "t.tri", "max_errors": 0.5, "smoothing": {"stupid_backoff": {"discount": 0.3}}, "direct_generator": [{"prefix_length": 2, "max_term_freq": 0.05, "field": "t"}, {"suggest_mode": "missing", "accuracy": 0, "max_edits": 2, "prefix_length": 2, "min_word_length": 1, "min_doc_freq": 2, "field": "t.tri", "post_filter": "tri"}]}}}}
+{"s": [["quick price tema jamps", 0, 22, [["quick price team jamps", 5.885144e-05, null]]]]}
+{"suggest": {"s": {"text": "prixzes", "term": {"field": "t", "max_edits": 2, "prefix_length": 3}}}}
+{"s": [["prixzes", 0, 7, [["prices", 0.6666666, 1], ["prized", 0.6666666, 1], ["prize", 0.6, 4]]]]}
+{"suggest": {"s": {"text": "quikc", "phrase": {"field": "t.tri", "max_errors": 0.2, "confidence": 1, "direct_generator": [{"string_distance": "levenshtein", "prefix_length": 3, "size": 3, "field": "t"}]}}}}
+{"s": [["quikc", 0, 5, [["quick", 0.13404961, null]]]]}
+{"suggest": {"s": {"text": "prirzed te foxns", "term": {"field": "t", "suggest_mode": "always", "string_distance": "internal", "prefix_length": 2, "max_term_freq": 0.5, "min_doc_freq": 3, "size": 2}}}}
+{"s": [["prirzed", 0, 7, [["prize", 0.6, 4]]], ["te", 8, 2, []], ["foxns", 11, 5, []]]}
+{"suggest": {"s": {"text": "teabm warnced", "phrase": {"field": "t.tri", "confidence": 1, "real_word_error_likelihood": 0.3, "size": 1, "shard_size": 3}}}}
+{"s": [["teabm warnced", 0, 13, [["teabm warned", 0.0053609954, null]]]]}
+{"suggest": {"s": {"text": "ligts etam", "term": {"field": "t", "sort": "frequency", "string_distance": "internal", "accuracy": 0.1, "prefix_length": 0, "min_word_length": 3, "max_term_freq": 0.1}}}}
+{"s": [["ligts", 0, 5, [["lights", 0.8, 1]]], ["etam", 6, 4, [["team", 0.75, 1]]]]}
+{"suggest": {"s": {"text": "prizes prfice", "phrase": {"field": "t.tri", "max_errors": 2, "gram_size": 4, "size": 1, "smoothing": {"linear": {"trigram_lambda": 0.2, "bigram_lambda": 0.3, "unigram_lambda": 0.5}}, "direct_generator": [{"suggest_mode": "popular", "field": "t.rev", "pre_filter": "rev", "post_filter": "rev"}]}}}}
+{"s": [["prizes prfice", 0, 13, [["prices price", 0.06749737, null]]]]}
+{"suggest": {"s": {"text": "lazy jiumns", "term": {"field": "t", "suggest_mode": "popular", "string_distance": "internal", "max_inspections": 1, "max_term_freq": 1, "size": 8}}}}
+{"s": [["lazy", 0, 4, []], ["jiumns", 5, 6, [["jumps", 0.6, 1]]]]}
+{"suggest": {"s": {"text": "thte xozrr godd jewel", "phrase": {"field": "t.tri", "max_errors": 0.2, "confidence": 0, "gram_size": 1, "separator": "", "smoothing": {"laplace": {"alpha": 0.5}}, "direct_generator": [{"suggest_mode": "always", "accuracy": 0.8, "prefix_length": 0, "max_term_freq": 0.5, "min_doc_freq": 0, "size": 2, "field": "k"}]}}}}
+{"s": [["thte xozrr godd jewel", 0, 21, [["thte xozrr godd jewel", 8.1156584e-05, null]]]]}
+{"suggest": {"s": {"text": "ovner bthe", "term": {"field": "t", "min_word_length": 1, "size": 1}}}}
+{"s": [["ovner", 0, 5, [["over", 0.75, 1]]], ["bthe", 6, 4, []]]}
+{"suggest": {"s": {"text": "nolbde nzobe prize pnizns", "phrase": {"field": "t.tri", "max_errors": 1, "confidence": 0, "size": 1, "smoothing": {"stupid_backoff": {"discount": 0.3}}, "direct_generator": [{"string_distance": "levenshtein", "accuracy": 0.7, "min_word_length": 5, "field": "k"}]}}}}
+{"s": [["nolbde nzobe prize pnizns", 0, 25, [["nolbde nzobe prize pnizns", 4.458812e-05, null]]]]}
+{"suggest": {"s": {"text": "warneing prfizes", "term": {"field": "t", "suggest_mode": "popular", "string_distance": "jaro_winkler", "min_word_length": 2}}}}
+{"s": [["warneing", 0, 8, [["warning", 0.97499996, 1]]], ["prfizes", 9, 7, [["prize", 0.9238096, 4], ["prices", 0.8793651, 1], ["prized", 0.8793651, 1]]]]}
+{"suggest": {"s": {"text": "is przioe god laureate", "phrase": {"field": "t.tri", "max_errors": 0.9, "size": 2, "force_unigrams": false}}}}
+{"s": [["is przioe god laureate", 0, 22, [["is is przioe is przioe god prize przioe god przioe god laureate god god laureate laureate", 1.9366711e-10, null], ["is is przioe is przioe god price przioe god przioe god laureate god god laureate laureate", 1.3008665e-10, null]]]]}
+{"suggest": {"s": {"text": "prizes", "term": {"field": "t", "suggest_mode": "missing", "string_distance": "internal", "max_edits": 2, "max_inspections": 1}}}}
+{"s": [["prizes", 0, 6, [["prices", 0.8333333, 1], ["prized", 0.8333333, 1], ["prize", 0.8, 4], ["price", 0.6, 1]]]]}
+{"suggest": {"s": {"text": "warnig ligfhts", "phrase": {"field": "t.tri", "confidence": 0, "size": 1, "token_limit": 5, "direct_generator": [{"sort": "score", "string_distance": "internal", "max_inspections": 20, "min_word_length": 3, "max_term_freq": 2, "min_doc_freq": 1, "field": "k"}]}}}}
+{"s": [["warnig ligfhts", 0, 14, [["warnig ligfhts", 0.0069283857, null]]]]}
+{"suggest": {"s": {"text": "cause lgihts american", "term": {"field": "t", "string_distance": "internal", "max_inspections": 1, "max_term_freq": 1}}}}
+{"s": [["cause", 0, 5, []], ["lgihts", 6, 6, [["lights", 0.8333333, 1]]], ["american", 13, 8, []]]}
+{"suggest": {"s": {"text": "oamsterdam ameiicas wanring leights", "phrase": {"field": "t.tri", "max_errors": 0.5, "direct_generator": [{"suggest_mode": "popular", "sort": "score", "string_distance": "ngram", "min_doc_freq": 0, "size": 8, "field": "t.tri"}]}}}}
+{"s": [["oamsterdam ameiicas wanring leights", 0, 35, [["oamsterdam ameiicas warning lights", 0.0003413304, null], ["oamsterdam american wanring lights", 6.0407045e-05, null], ["oamsterdam american warning leights", 5.7957677e-05, null], ["oamsterdam americas wanring lights", 5.2310606e-05, null], ["oamsterdam americas warning leights", 5.018953e-05, null]]]]}
+{"suggest": {"s": {"text": "warnde", "term": {"field": "t", "suggest_mode": "missing", "string_distance": "damerau_levenshtein", "accuracy": 0.6, "prefix_length": 2, "min_word_length": 5, "max_term_freq": 0.3, "shard_size": 4}}}}
+{"s": [["warnde", 0, 6, [["warned", 0.8333333, 1]]]]}
+{"suggest": {"s": {"text": "rquick iumeps", "phrase": {"field": "t.tri", "confidence": 0, "real_word_error_likelihood": 0.8, "size": 2, "force_unigrams": true, "smoothing": {"laplace": {"alpha": 0.5}}}}}}
+{"s": [["rquick iumeps", 0, 13, [["rquick iumeps", 0.010306038, null]]]]}
+{"suggest": {"s": {"text": "ove warninzg causa", "term": {"field": "t", "string_distance": "ngram", "min_word_length": 5, "max_term_freq": 0.3, "size": 2}}}}
+{"s": [["ove", 0, 3, []], ["warninzg", 4, 8, [["warning", 0.8125, 1]]], ["causa", 13, 5, [["cause", 0.9, 1]]]]}
+{"suggest": {"s": {"text": "winner ohysics imsterdam pices", "phrase": {"field": "t.tri", "confidence": 1, "real_word_error_likelihood": 0.99, "gram_size": 1, "smoothing": {"laplace": {"alpha": 0.2}}}}}}
+{"s": [["winner ohysics imsterdam pices", 0, 30, [["winner ohysics imsterdam prices", 6.722846e-05, null], ["winner ohysics imsterdam price", 5.9332542e-05, null]]]]}
+{"suggest": {"s": {"text": "dzogs americas", "term": {"field": "t", "suggest_mode": "missing", "accuracy": 0.7, "prefix_length": 1, "min_word_length": 2, "min_doc_freq": 0.05, "size": 3}}}}
+{"s": [["dzogs", 0, 5, [["dogs", 0.75, 1]]], ["americas", 6, 8, []]]}
+{"suggest": {"s": {"text": "ox ooxes", "phrase": {"field": "t.tri", "confidence": 0.1, "real_word_error_likelihood": 0.3, "analyzer": "tri", "smoothing": {"linear": {"trigram_lambda": 0.2, "bigram_lambda": 0.3, "unigram_lambda": 0.5}}, "direct_generator": [{"suggest_mode": "missing", "string_distance": "jaro_winkler", "accuracy": 0, "min_word_length": 2, "max_term_freq": 1, "size": 3, "field": "t"}, {"suggest_mode": "missing", "string_distance": "damerau_levenshtein", "accuracy": 0.8, "prefix_length": 2, "min_word_length": 2, "max_term_freq": 0.5, "min_doc_freq": 1, "field": "t"}]}}}}
+{"s": [["ox ooxes", 0, 8, [["ox ooxes", 0.0028048, null]]]]}
+{"suggest": {"s": {"text": "noebl aericaos onble", "term": {"field": "t", "suggest_mode": "missing", "max_edits": 2, "max_inspections": 2, "prefix_length": 0, "min_word_length": 1, "max_term_freq": 2, "size": 2}}}}
+{"s": [["noebl", 0, 5, [["nobel", 0.8, 3], ["noble", 0.6, 2]]], ["aericaos", 6, 8, [["americas", 0.75, 1]]], ["onble", 15, 5, [["noble", 0.8, 2]]]]}
+{"suggest": {"s": {"text": "jumsp brwn", "phrase": {"field": "t.tri", "max_errors": 3, "gram_size": 2, "direct_generator": [{"suggest_mode": "popular", "string_distance": "damerau_levenshtein", "accuracy": 0.6, "max_edits": 2, "prefix_length": 3, "size": 3, "field": "t.tri"}]}}}}
+{"s": [["jumsp brwn", 0, 10, [["jumps brwn", 0.008688699, null]]]]}
+{"suggest": {"s": {"text": "xrr", "term": {"field": "t", "suggest_mode": "popular", "sort": "frequency", "string_distance": "jaro_winkler", "max_inspections": 20, "prefix_length": 1, "min_word_length": 2, "max_term_freq": 3, "size": 8, "shard_size": 4}}}}
+{"s": [["xrr", 0, 3, [["xorr", 0.925, 1]]]]}
+{"suggest": {"s": {"text": "qxuick btown fox fxes", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0.1, "gram_size": 2, "separator": "_", "analyzer": "standard", "smoothing": {"linear": {"trigram_lambda": 0.65, "bigram_lambda": 0.25, "unigram_lambda": 0.1}}, "direct_generator": [{"suggest_mode": "popular", "string_distance": "levenshtein", "max_inspections": 3, "min_word_length": 6, "max_term_freq": 0.1, "min_doc_freq": 0.2, "field": "t"}]}}}}
+{"s": [["qxuick btown fox fxes", 0, 21, [["quick btown fox fxes", 1.0895829e-05, null], ["qxuick btown fox fxes", 7.157521e-06, null]]]]}
+{"suggest": {"s": {"text": "sgod aemrican gdo", "term": {"field": "t", "suggest_mode": "always", "sort": "frequency", "string_distance": "damerau_levenshtein", "prefix_length": 0, "size": 2}}}}
+{"s": [["sgod", 0, 4, [["god", 0.6666666, 1]]], ["aemrican", 5, 8, [["american", 0.875, 2], ["americas", 0.75, 1]]], ["gdo", 14, 3, []]]}
+{"suggest": {"s": {"text": "physrcs thae xor", "phrase": {"field": "t.tri", "max_errors": 1, "real_word_error_likelihood": 1.2, "gram_size": 3, "size": 8, "shard_size": 3, "smoothing": {"linear": {"trigram_lambda": 0.65, "bigram_lambda": 0.25, "unigram_lambda": 0.1}}}}}}
+{"s": [["physrcs thae xor", 0, 16, [["physrcs the xor", 0.0002718875, null], ["physics thae xor", 0.0002244163, null]]]]}
+{"suggest": {"s": {"text": "tream jumas jscewel", "term": {"field": "t", "max_inspections": 2, "max_term_freq": 2}}}}
+{"s": [["tream", 0, 5, [["team", 0.75, 1]]], ["jumas", 6, 5, [["jumps", 0.8, 1]]], ["jscewel", 12, 7, [["jewel", 0.6, 1]]]]}
+{"suggest": {"s": {"text": "football tseam si", "phrase": {"field": "t.tri", "max_errors": 0.2, "real_word_error_likelihood": 0.99, "size": 1, "shard_size": 7, "smoothing": {"laplace": {"alpha": 0.5}}, "direct_generator": [{"accuracy": 0, "max_edits": 2, "min_word_length": 2, "max_term_freq": 1, "field": "t"}]}}}}
+{"s": [["football tseam si", 0, 17, [["football team si", 0.005050983, null]]]]}
+{"suggest": {"s": {"text": "quic", "term": {"field": "t", "suggest_mode": "missing", "string_distance": "internal", "max_edits": 1, "max_inspections": 20, "prefix_length": 3}}}}
+{"s": [["quic", 0, 4, [["quick", 0.75, 2]]]]}
+{"suggest": {"s": {"text": "nobl for fos", "phrase": {"field": "t.tri", "max_errors": 0.5, "confidence": 1, "shard_size": 3, "smoothing": {"linear": {"trigram_lambda": 0.65, "bigram_lambda": 0.25, "unigram_lambda": 0.1}}}}}}
+{"s": [["nobl for fos", 0, 12, [["nobel for fos", 0.0003156568, null], ["noble for fos", 0.0002785832, null]]]]}
+{"suggest": {"s": {"text": "wnarning", "term": {"field": "t", "sort": "frequency", "accuracy": 0.1, "prefix_length": 0, "max_term_freq": 0.05, "size": 1}}}}
+{"s": [["wnarning", 0, 8, [["warning", 0.85714287, 1]]]]}
+{"suggest": {"s": {"text": "xorr god jeweo", "phrase": {"field": "t.tri", "max_errors": 2, "size": 1, "direct_generator": [{"suggest_mode": "missing", "string_distance": "ngram", "min_word_length": 2, "max_term_freq": 0.1, "size": 1, "field": "t"}]}}}}
+{"s": [["xorr god jeweo", 0, 14, [["xorr god jewel", 0.0081172325, null]]]]}
+{"suggest": {"s": {"text": "parized", "term": {"field": "t", "max_inspections": 1, "max_term_freq": 1, "shard_size": 1}}}}
+{"s": [["parized", 0, 7, [["prized", 0.8333333, 1]]]]}
+{"suggest": {"s": {"text": "xcorr", "phrase": {"field": "t"}}}}
+{"s": [["xcorr", 0, 5, [["xorr", 0.17978324, null]]]]}
+{"suggest": {"s": {"text": "lights foobll lauareate", "term": {"field": "t.tri", "suggest_mode": "missing", "accuracy": 0.7, "max_edits": 1, "min_word_length": 3, "max_term_freq": 1, "shard_size": 1}}}}
+{"s": [["lights", 0, 6, []], ["lights foobll", 0, 13, []], ["lights foobll lauareate", 0, 23, []], ["foobll", 7, 6, []], ["foobll lauareate", 7, 16, []], ["lauareate", 14, 9, [["laureate", 0.875, 1]]]]}
+{"suggest": {"s": {"text": "rfoxs aumps jumpez", "phrase": {"field": "t.tri", "max_errors": 0.9, "confidence": 0, "real_word_error_likelihood": 0.3, "shard_size": 7, "smoothing": {"stupid_backoff": {"discount": 0.3}}, "highlight": {"pre_tag": "<", "post_tag": ">"}, "direct_generator": [{"suggest_mode": "popular", "max_edits": 1, "prefix_length": 3, "max_term_freq": 1, "field": "t.tri"}]}}}}
+{"s": [["rfoxs aumps jumpez", 0, 18, [["rfoxs aumps jumped", 0.00017267148, "rfoxs aumps <jumped>"], ["rfoxs aumps jumpez", 8.199542e-05, "rfoxs aumps jumpez"]]]]}
+{"suggest": {"s": {"text": "winnr noboe", "term": {"field": "t", "suggest_mode": "popular", "accuracy": 0.1, "max_edits": 2, "min_doc_freq": 0.05}}}}
+{"s": [["winnr", 0, 5, [["winner", 0.8, 1]]], ["noboe", 6, 5, [["noble", 0.8, 2], ["nobel", 0.6, 3]]]]}
+{"suggest": {"s": {"text": "oinner phtsics", "phrase": {"field": "t.tri", "max_errors": 0.5, "confidence": 0.1, "smoothing": {"laplace": {"alpha": 0.5}}}}}}
+{"s": [["oinner phtsics", 0, 14, [["oinner phtsics", 0.011965136, null], ["oinner physics", 0.011442411, null]]]]}
+{"suggest": {"s": {"text": "casue nobte", "term": {"field": "t", "string_distance": "levenshtein", "accuracy": 0.3, "max_inspections": 20, "max_term_freq": 0.5}}}}
+{"s": [["casue", 0, 5, [["cause", 0.6, 1]]], ["nobte", 6, 5, [["noble", 0.8, 2], ["nobel", 0.6, 3]]]]}
+{"suggest": {"s": {"text": "zmerican nfootball", "phrase": {"field": "t.tri", "max_errors": 0.5, "confidence": 0, "real_word_error_likelihood": 1.2}}}}
+{"s": [["zmerican nfootball", 0, 18, [["zmerican nfootball", 0.008487056, null]]]]}
+{"suggest": {"s": {"text": "laureaoe", "term": {"field": "t", "suggest_mode": "missing", "min_word_length": 1, "max_term_freq": 0.3, "size": 2}}}}
+{"s": [["laureaoe", 0, 8, [["laureate", 0.875, 1]]]]}
+{"suggest": {"s": {"text": "gor jewel americna", "phrase": {"field": "t.tri", "max_errors": 1, "gram_size": 1, "force_unigrams": true, "smoothing": {"linear": {"trigram_lambda": 0.65, "bigram_lambda": 0.25, "unigram_lambda": 0.1}}}}}}
+{"s": [["gor jewel americna", 0, 18, [["gor jewel american", 0.0022009923, null], ["gor jewel americas", 0.0017261099, null]]]]}
+{"suggest": {"s": {"text": "fooatbll", "term": {"field": "t", "suggest_mode": "popular", "accuracy": 0, "max_edits": 2, "max_inspections": 1, "min_word_length": 2, "min_doc_freq": 0.05, "size": 3}}}}
+{"s": [["fooatbll", 0, 8, [["football", 0.75, 2]]]]}
+{"suggest": {"s": {"text": "ameiicas warning", "phrase": {"field": "t.tri", "max_errors": 2, "confidence": 1, "gram_size": 1, "analyzer": "tri", "direct_generator": [{"prefix_length": 0, "min_word_length": 3, "size": 2, "field": "k"}]}}}}
+{"s": [["ameiicas warning", 0, 16, [["american warning", 0.020268252, null]]]]}
+{"suggest": {"s": {"text": "pcroze wraniing quikc", "term": {"field": "t", "suggest_mode": "always", "max_edits": 2, "min_word_length": 1, "max_term_freq": 5, "size": 3, "shard_size": 2}}}}
+{"s": [["pcroze", 0, 6, [["prize", 0.6, 4]]], ["wraniing", 7, 8, [["warning", 0.71428573, 1]]], ["quikc", 16, 5, [["quick", 0.8, 2]]]]}
+{"suggest": {"s": {"text": "bron zon foxez jums", "phrase": {"field": "t", "shard_size": 7}}}}
+{"s": [["bron zon foxez jums", 0, 19, [["brown zon foxes jums", 0.00086167816, null], ["brown zon foxez jumps", 0.00083786173, null], ["bron zon foxes jumps", 0.0007225529, null], ["brown zon foxez jums", 0.00068710383, null], ["bron zon foxes jums", 0.0005925427, null]]]]}
+{"suggest": {"s": {"text": "xorr pricbe warnino", "term": {"field": "t", "suggest_mode": "popular", "sort": "score", "string_distance": "levenshtein", "accuracy": 0.3, "max_edits": 2, "min_word_length": 1, "max_term_freq": 5}}}}
+{"s": [["xorr", 0, 4, []], ["pricbe", 5, 6, [["price", 0.8333333, 1], ["prize", 0.6666666, 4], ["prices", 0.6666666, 1]]], ["warnino", 12, 7, [["warning", 0.85714287, 1]]]]}
+{"suggest": {"s": {"text": "warninfg piace browzn foxes", "phrase": {"field": "t.tri", "max_errors": 1, "confidence": 3, "size": 3, "shard_size": 3, "smoothing": {"linear": {"trigram_lambda": 0.65, "bigram_lambda": 0.25, "unigram_lambda": 0.1}}, "direct_generator": [{"suggest_mode": "popular", "string_distance": "damerau_levenshtein", "max_edits": 1, "max_inspections": 2, "prefix_length": 0, "max_term_freq": 0, "field": "t.tri"}, {"suggest_mode": "missing", "max_inspections": 1, "min_word_length": 2, "max_term_freq": 0, "field": "t.tri"}]}}}}
+{"s": [["warninfg piace browzn foxes", 0, 27, [["warninfg piace brown foxes", 7.664116e-05, null]]]]}
+{"suggest": {"s": {"text": "broon fdootblal", "term": {"field": "t", "suggest_mode": "missing", "string_distance": "jaro_winkler", "max_edits": 1, "size": 2}}}}
+{"s": [["broon", 0, 5, [["brown", 0.90666664, 2]]], ["fdootblal", 6, 9, []]]}
+{"suggest": {"s": {"text": "loaureate", "phrase": {"field": "t.tri", "max_errors": 1, "confidence": 0.1, "smoothing": {"linear": {"trigram_lambda": 0.2, "bigram_lambda": 0.3, "unigram_lambda": 0.5}}, "direct_generator": [{"suggest_mode": "popular", "sort": "frequency", "string_distance": "damerau_levenshtein", "accuracy": 0, "max_edits": 1, "prefix_length": 1, "field": "t"}]}}}}
+{"s": [["loaureate", 0, 9, [["laureate", 0.13241957, null], ["loaureate", 0.101561144, null]]]]}
+{"suggest": {"s": {"text": "footbll winner ameroican", "term": {"field": "t", "string_distance": "ngram", "accuracy": 0.8, "max_inspections": 20, "prefix_length": 3, "min_word_length": 2, "shard_size": 2}}}}
+{"s": [["footbll", 0, 7, [["football", 0.8125, 2]]], ["winner", 8, 6, []], ["ameroican", 15, 9, [["american", 0.8333333, 2]]]]}
+{"suggest": {"s": {"text": "for", "phrase": {"field": "t.tri", "max_errors": 0.5, "confidence": 0, "real_word_error_likelihood": 1.2, "smoothing": {"linear": {"trigram_lambda": 0.2, "bigram_lambda": 0.3, "unigram_lambda": 0.5}}}}}}
+{"s": [["for", 0, 3, [["for", 0.1518888, null]]]]}
+{"suggest": {"s": {"text": "amsterdam wnner", "term": {"field": "t", "sort": "frequency", "string_distance": "jaro_winkler", "max_inspections": 1, "max_term_freq": 0.3, "shard_size": 2}}}}
+{"s": [["amsterdam", 0, 9, []], ["wnner", 10, 5, [["winner", 0.95, 1]]]]}
+{"suggest": {"s": {"text": "warning igots warnnend laurerte", "phrase": {"field": "t.tri", "max_errors": 0.2, "confidence": 0.1, "direct_generator": [{"suggest_mode": "missing", "sort": "frequency", "accuracy": 0.7, "max_inspections": 20, "prefix_length": 2, "min_word_length": 3, "max_term_freq": 0.5, "size": 2, "field": "t.rev", "pre_filter": "rev", "post_filter": "rev"}]}}}}
+{"s": [["warning igots warnnend laurerte", 0, 31, [["warning igots warnnend laureate", 5.8872472e-05, null], ["warning igots warnnend laurerte", 4.3568903e-05, null]]]]}
+{"suggest": {"s": {"text": "gdod", "term": {"field": "t", "max_edits": 1, "max_inspections": 2, "min_doc_freq": 0, "size": 8, "shard_size": 1}}}}
+{"s": [["gdod", 0, 4, [["god", 0.6666666, 1]]]]}
+{"suggest": {"s": {"text": "lights sanred laureat cuase", "phrase": {"field": "t.tri", "max_errors": 3, "confidence": 0, "size": 2, "shard_size": 1, "force_unigrams": false, "direct_generator": [{"suggest_mode": "always", "sort": "frequency", "accuracy": 0.8, "max_edits": 1, "prefix_length": 1, "min_doc_freq": 0.2, "field": "t"}, {"suggest_mode": "missing", "string_distance": "damerau_levenshtein", "accuracy": 0.6, "max_inspections": 1, "prefix_length": 2, "min_word_length": 6, "field": "t.rev", "pre_filter": "rev", "post_filter": "rev"}]}}}}
+{"s": [["lights sanred laureat cuase", 0, 27, [["lights warned lights sanred laureat warned sanred laureat sanred laureat cuase laureat laureat cuase cuase", 1.2469688e-09, null]]]]}
+{"suggest": {"s": {"text": "physics xgdo prizxed", "term": {"field": "t", "sort": "frequency", "string_distance": "levenshtein", "max_edits": 1, "max_inspections": 20, "size": 3, "shard_size": 9}}}}
+{"s": [["physics", 0, 7, []], ["xgdo", 8, 4, []], ["prizxed", 13, 7, [["prized", 0.85714287, 1]]]]}
+{"suggest": {"s": {"text": "is juuis rice", "phrase": {"field": "t.tri", "max_errors": 0.5, "confidence": 0.1, "shard_size": 1, "direct_generator": [{"string_distance": "damerau_levenshtein", "min_word_length": 5, "size": 1, "field": "k"}, {"suggest_mode": "popular", "string_distance": "damerau_levenshtein", "max_edits": 1, "max_inspections": 3, "min_word_length": 5, "min_doc_freq": 1, "field": "k"}]}}}}
+{"s": [["is juuis rice", 0, 13, [["is juuis rice", 0.0006386636, null]]]]}
+{"suggest": {"s": {"text": "jewil", "term": {"field": "t", "prefix_length": 2, "min_doc_freq": 0}}}}
+{"s": [["jewil", 0, 5, [["jewel", 0.8, 1]]]]}
+{"suggest": {"s": {"text": "amricna ofootball", "phrase": {"field": "t.tri", "real_word_error_likelihood": 0.99, "size": 1, "direct_generator": [{"sort": "score", "string_distance": "levenshtein", "max_edits": 2, "prefix_length": 2, "min_word_length": 1, "field": "k"}, {"suggest_mode": "missing", "sort": "frequency", "field": "t.tri"}]}}}}
+{"s": [["amricna ofootball", 0, 17, [["american ofootball", 0.010042319, null]]]]}
+{"suggest": {"s": {"text": "amrican prize", "term": {"field": "t", "suggest_mode": "always", "sort": "score", "max_edits": 1, "max_term_freq": 0.3, "min_doc_freq": 0.2, "size": 3, "shard_size": 1}}}}
+{"s": [["amrican", 0, 7, [["american", 0.85714287, 2]]], ["prize", 8, 5, []]]}
+{"suggest": {"s": {"text": "fox foxea ujmps", "phrase": {"field": "t.tri", "max_errors": 0.5, "real_word_error_likelihood": 0.99, "gram_size": 4, "shard_size": 1}}}}
+{"s": [["fox foxea ujmps", 0, 15, [["fox foxes ujmps", 0.0008301426, null]]]]}
+{"suggest": {"s": {"text": "footbll", "term": {"field": "t", "max_edits": 1, "max_inspections": 3, "prefix_length": 0, "min_word_length": 6, "max_term_freq": 3, "size": 8}}}}
+{"s": [["footbll", 0, 7, [["football", 0.85714287, 2]]]]}
+{"suggest": {"s": {"text": "jumpea fr warnes irized", "phrase": {"field": "t.tri", "max_errors": 0.9, "confidence": 0, "size": 1, "smoothing": {"stupid_backoff": {"discount": 0.3}}, "direct_generator": [{"suggest_mode": "always", "sort": "frequency", "max_edits": 1, "size": 3, "field": "k"}, {"sort": "frequency", "min_word_length": 6, "max_term_freq": 0.1, "field": "t"}]}}}}
+{"s": [["jumpea fr warnes irized", 0, 23, [["jumped fr warned irized", 3.6116424e-05, null]]]]}
+{"suggest": {"s": {"text": "ameriacn", "term": {"field": "t", "suggest_mode": "always", "sort": "score", "string_distance": "damerau_levenshtein", "accuracy": 0.3, "min_word_length": 5, "max_term_freq": 0.1, "shard_size": 2}}}}
+{"s": [["ameriacn", 0, 8, [["american", 0.875, 2], ["americas", 0.75, 1]]]]}
+{"suggest": {"s": {"text": "pirce prifzed prices", "phrase": {"field": "t.tri", "confidence": 0, "direct_generator": [{"suggest_mode": "popular", "prefix_length": 0, "size": 3, "field": "t"}]}}}}
+{"s": [["pirce prifzed prices", 0, 20, [["price prized prices", 0.01084682, null], ["prize prize prices", 0.006767595, null], ["price prize prices", 0.005150761, null], ["prices prize prices", 0.0045458092, null], ["pirce prize prices", 0.004107227, null]]]]}
+{"suggest": {"s": {"text": "prizes", "term": {"field": "t", "string_distance": "ngram", "accuracy": 0.1, "max_inspections": 1, "prefix_length": 1, "max_term_freq": 2, "size": 3}}}}
+{"s": [["prizes", 0, 6, [["prized", 0.9166667, 1], ["prize", 0.8333333, 4], ["prices", 0.8333333, 1]]]]}
+{"suggest": {"s": {"text": "rized prices winnrr", "phrase": {"field": "t.tri", "max_errors": 2, "gram_size": 2, "force_unigrams": false, "direct_generator": [{"suggest_mode": "missing", "sort": "score", "accuracy": 0, "prefix_length": 1, "min_word_length": 3, "max_term_freq": 0.5, "min_doc_freq": 0.1, "field": "t"}, {"string_distance": "jaro_winkler", "accuracy": 0, "max_term_freq": 3, "min_doc_freq": 2, "size": 8, "field": "k"}]}}}}
+{"s": [["rized prices winnrr", 0, 19, [["rized rized prices rized prices winnrr prices prices winnrr winner", 2.588259e-07, null]]]]}
+{"suggest": {"s": {"text": "american pizes priazed", "term": {"field": "t", "suggest_mode": "popular", "string_distance": "damerau_levenshtein", "max_inspections": 2, "max_term_freq": 3, "min_doc_freq": 3, "size": 8, "shard_size": 4}}}}
+{"s": [["american", 0, 8, []], ["pizes", 9, 5, [["prize", 0.6, 4]]], ["priazed", 15, 7, [["prize", 0.6, 4]]]]}

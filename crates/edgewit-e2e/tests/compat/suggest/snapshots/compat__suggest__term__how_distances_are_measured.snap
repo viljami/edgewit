@@ -1,0 +1,252 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/term.rs
+expression: shown
+---
+{
+  "damerau_levenshtein": {
+    "s": [
+      [
+        "0+5 \"noblr\"",
+        [
+          "freq 2, 0.8, \"noble\"",
+          "freq 3, 0.6, \"nobel\""
+        ]
+      ],
+      [
+        "6+5 \"prixe\"",
+        [
+          "freq 4, 0.8, \"prize\"",
+          "freq 1, 0.8, \"price\"",
+          "freq 1, 0.6, \"prices\""
+        ]
+      ],
+      [
+        "12+6 \"warnin\"",
+        [
+          "freq 1, 0.8333333, \"warning\"",
+          "freq 1, 0.6666666, \"warned\""
+        ]
+      ],
+      [
+        "19+6 \"naivee\"",
+        [
+          "freq 1, 0.6, \"naïve\""
+        ]
+      ],
+      [
+        "26+7 \"𝒳𝒴𝒵x\"",
+        [
+          "freq 1, 0.75, \"𝒳𝒴𝒵𝒲\""
+        ]
+      ],
+      [
+        "34+8 \"fotballs\"",
+        [
+          "freq 2, 0.75, \"football\""
+        ]
+      ]
+    ]
+  },
+  "internal": {
+    "s": [
+      [
+        "0+5 \"noblr\"",
+        [
+          "freq 2, 0.8, \"noble\"",
+          "freq 3, 0.6, \"nobel\""
+        ]
+      ],
+      [
+        "6+5 \"prixe\"",
+        [
+          "freq 4, 0.8, \"prize\"",
+          "freq 1, 0.8, \"price\"",
+          "freq 1, 0.6, \"prices\""
+        ]
+      ],
+      [
+        "12+6 \"warnin\"",
+        [
+          "freq 1, 0.8333333, \"warning\"",
+          "freq 1, 0.6666666, \"warned\""
+        ]
+      ],
+      [
+        "19+6 \"naivee\"",
+        [
+          "freq 1, 0.6, \"naïve\""
+        ]
+      ],
+      [
+        "26+7 \"𝒳𝒴𝒵x\"",
+        [
+          "freq 1, 0.75, \"𝒳𝒴𝒵𝒲\""
+        ]
+      ],
+      [
+        "34+8 \"fotballs\"",
+        [
+          "freq 2, 0.75, \"football\""
+        ]
+      ]
+    ]
+  },
+  "jaro_winkler": {
+    "s": [
+      [
+        "0+5 \"noblr\"",
+        [
+          "freq 2, 0.91999996, \"noble\"",
+          "freq 3, 0.90666664, \"nobel\""
+        ]
+      ],
+      [
+        "6+5 \"prixe\"",
+        [
+          "freq 4, 0.90666664, \"prize\"",
+          "freq 1, 0.90666664, \"price\"",
+          "freq 1, 0.8755556, \"prices\""
+        ]
+      ],
+      [
+        "12+6 \"warnin\"",
+        [
+          "freq 1, 0.9809524, \"warning\"",
+          "freq 1, 0.86666673, \"warned\""
+        ]
+      ],
+      [
+        "19+6 \"naivee\"",
+        [
+          "freq 1, 0.8577778, \"naïve\""
+        ]
+      ],
+      [
+        "26+7 \"𝒳𝒴𝒵x\"",
+        [
+          "freq 1, 0.9476191, \"𝒳𝒴𝒵𝒲\""
+        ]
+      ],
+      [
+        "34+8 \"fotballs\"",
+        [
+          "freq 2, 0.93333334, \"football\""
+        ]
+      ]
+    ]
+  },
+  "jaro_winkler of little": {
+    "s": [
+      [
+        "0+2 \"te\"",
+        [
+          "freq 1, 0.8666667, \"team\"",
+          "freq 3, 0.6111111, \"the\""
+        ]
+      ]
+    ]
+  },
+  "levenshtein": {
+    "s": [
+      [
+        "0+5 \"noblr\"",
+        [
+          "freq 2, 0.8, \"noble\"",
+          "freq 3, 0.6, \"nobel\""
+        ]
+      ],
+      [
+        "6+5 \"prixe\"",
+        [
+          "freq 4, 0.8, \"prize\"",
+          "freq 1, 0.8, \"price\"",
+          "freq 1, 0.6666666, \"prices\""
+        ]
+      ],
+      [
+        "12+6 \"warnin\"",
+        [
+          "freq 1, 0.85714287, \"warning\"",
+          "freq 1, 0.6666666, \"warned\""
+        ]
+      ],
+      [
+        "19+6 \"naivee\"",
+        [
+          "freq 1, 0.6666666, \"naïve\""
+        ]
+      ],
+      [
+        "26+7 \"𝒳𝒴𝒵x\"",
+        [
+          "freq 1, 0.75, \"𝒳𝒴𝒵𝒲\""
+        ]
+      ],
+      [
+        "34+8 \"fotballs\"",
+        [
+          "freq 2, 0.75, \"football\""
+        ]
+      ]
+    ]
+  },
+  "ngram": {
+    "s": [
+      [
+        "0+5 \"noblr\"",
+        [
+          "freq 2, 0.9, \"noble\"",
+          "freq 3, 0.7, \"nobel\""
+        ]
+      ],
+      [
+        "6+5 \"prixe\"",
+        [
+          "freq 4, 0.8, \"prize\"",
+          "freq 1, 0.8, \"price\"",
+          "freq 1, 0.6666666, \"prices\""
+        ]
+      ],
+      [
+        "12+6 \"warnin\"",
+        [
+          "freq 1, 0.85714287, \"warning\"",
+          "freq 1, 0.75, \"warned\""
+        ]
+      ],
+      [
+        "19+6 \"naivee\"",
+        [
+          "freq 1, 0.6666666, \"naïve\""
+        ]
+      ],
+      [
+        "26+7 \"𝒳𝒴𝒵x\"",
+        [
+          "freq 1, 0.8125, \"𝒳𝒴𝒵𝒲\""
+        ]
+      ],
+      [
+        "34+8 \"fotballs\"",
+        [
+          "freq 2, 0.75, \"football\""
+        ]
+      ]
+    ]
+  },
+  "ngram of a letter": {
+    "s": [
+      [
+        "0+1 \"a\"",
+        []
+      ],
+      [
+        "2+2 \"te\"",
+        [
+          "freq 3, 0.5, \"the\"",
+          "freq 1, 0.5, \"team\""
+        ]
+      ]
+    ]
+  }
+}

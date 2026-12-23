@@ -1,0 +1,88 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/term.rs
+expression: shown
+---
+{
+  "a null text": [
+    400,
+    "illegal_argument_exception",
+    "The required text option is missing",
+    "search_phase_execution_exception"
+  ],
+  "a number": {
+    "a": [
+      [
+        "0+2 \"12\"",
+        []
+      ]
+    ]
+  },
+  "a prefix": {
+    "a": [
+      [
+        "0+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\"",
+          "freq 2, 0.75, \"noble\""
+        ]
+      ]
+    ]
+  },
+  "a prefix and a text": {
+    "a": [
+      [
+        "0+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\"",
+          "freq 2, 0.75, \"noble\""
+        ]
+      ]
+    ]
+  },
+  "a regex": {
+    "a": [
+      [
+        "0+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\"",
+          "freq 2, 0.75, \"noble\""
+        ]
+      ]
+    ]
+  },
+  "a text for all": {
+    "a": [
+      [
+        "0+5 \"prizz\"",
+        [
+          "freq 4, 0.8, \"prize\"",
+          "freq 1, 0.6, \"price\"",
+          "freq 1, 0.6, \"prized\""
+        ]
+      ]
+    ],
+    "b": [
+      [
+        "0+4 \"nobl\"",
+        [
+          "freq 3, 0.75, \"nobel\"",
+          "freq 2, 0.75, \"noble\""
+        ]
+      ]
+    ]
+  },
+  "no text": [
+    400,
+    "illegal_argument_exception",
+    "The required text option is missing",
+    "search_phase_execution_exception"
+  ],
+  "the text last": {
+    "b": [
+      [
+        "0+1 \"5\"",
+        []
+      ]
+    ]
+  }
+}

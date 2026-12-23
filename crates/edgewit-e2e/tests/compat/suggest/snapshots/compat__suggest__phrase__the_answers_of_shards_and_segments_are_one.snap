@@ -1,0 +1,123 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/phrase.rs
+expression: shown
+---
+{
+  "three shards": {
+    "a likely one": {
+      "s": [
+        [
+          "0+10 \"nobl prixe\"",
+          [
+            "0.14282651, \"nobel prize\"",
+            "0.14282651, \"noble prize\"",
+            "0.033482403, \"nobl prixe\"",
+            "0.025495198, \"nobel price\"",
+            "0.022500811, \"nobel prices\""
+          ]
+        ]
+      ]
+    },
+    "two of them": {
+      "s": [
+        [
+          "0+10 \"nobl prixe\"",
+          [
+            "0.14282651, \"nobel prize\"",
+            "0.14282651, \"noble prize\""
+          ]
+        ]
+      ]
+    },
+    "two words": {
+      "s": [
+        [
+          "0+10 \"nobl prixe\"",
+          [
+            "0.14282651, \"nobel prize\"",
+            "0.14282651, \"noble prize\""
+          ]
+        ]
+      ]
+    }
+  },
+  "two indices": {
+    "a likely one": {
+      "s": [
+        [
+          "0+10 \"nobl prixe\"",
+          [
+            "0.14386286, \"noble prize\"",
+            "0.14282651, \"nobel prize\"",
+            "0.033482403, \"nobl prixe\"",
+            "0.025495198, \"nobel price\"",
+            "0.022500811, \"nobel prices\""
+          ]
+        ]
+      ]
+    },
+    "two of them": {
+      "s": [
+        [
+          "0+10 \"nobl prixe\"",
+          [
+            "0.14386286, \"noble prize\"",
+            "0.14282651, \"nobel prize\""
+          ]
+        ]
+      ]
+    },
+    "two words": {
+      "s": [
+        [
+          "0+10 \"nobl prixe\"",
+          [
+            "0.14386286, \"noble prize\"",
+            "0.14282651, \"nobel prize\""
+          ]
+        ]
+      ]
+    }
+  },
+  "two segments": {
+    "a likely one": {
+      "s": [
+        [
+          "0+10 \"nobl prixe\"",
+          [
+            "0.14386286, \"noble prize\"",
+            "0.13988656, \"nobel prize\"",
+            "0.020124478, \"nobel price\"",
+            "0.018265735, \"noble price\"",
+            "0.017863339, \"nobl prize\""
+          ]
+        ]
+      ]
+    },
+    "two of them": {
+      "s": [
+        [
+          "0+10 \"nobl prixe\"",
+          [
+            "0.14386286, \"noble prize\"",
+            "0.13988656, \"nobel prize\""
+          ]
+        ]
+      ]
+    },
+    "two words": {
+      "s": [
+        [
+          "0+10 \"nobl prixe\"",
+          [
+            "0.14386286, \"noble prize\"",
+            "0.13988656, \"nobel prize\"",
+            "0.020124478, \"nobel price\"",
+            "0.018265735, \"noble price\"",
+            "0.017863339, \"nobl prize\""
+          ]
+        ]
+      ]
+    }
+  }
+}
