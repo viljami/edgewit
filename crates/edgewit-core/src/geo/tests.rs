@@ -1,7 +1,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Point, Refusal, Shape, metres, parse};
+use super::{Point, Refusal, Shape, metres, parse, parse_wrapped};
 
 #[rstest]
 #[case::object(json!({"lat": 60.1699, "lon": 24.9384}), 60.1699, 24.9384)]
@@ -78,4 +78,50 @@ fn a_box_across_the_antimeridian_wraps() {
 #[case::nautical("2nmi", 3704.0)]
 fn a_distance_reads_in_metres(#[case] text: &str, #[case] expected: f64) {
     assert_eq!(metres(text), Some(expected));
+}
+
+#[rstest]
+#[case::in_range(-90.0, -180.0, -90.0, -180.0)]
+#[case::over_the_north_pole(100.0, 3.0, 80.0, -177.0)]
+#[case::over_the_south_pole(-100.0, -3.0, -80.0, 177.0)]
+#[case::round_to_itself(400.0, 10.0, 40.0, 10.0)]
+#[case::past_the_antimeridian(10.0, 181.0, 10.0, -179.0)]
+#[case::short_of_the_antimeridian(10.0, -181.0, 10.0, 179.0)]
+#[case::half_a_circle_is_180(10.0, -540.0, 10.0, 180.0)]
+#[case::both(95.0, 200.0, 85.0, 20.0)]
+fn a_point_out_of_range_is_brought_into_it(
+    #[case] lat: f64,
+    #[case] lon: f64,
+    #[case] in_lat: f64,
+    #[case] in_lon: f64,
+) {
+    let point = parse_wrapped(&json!({"lat": lat, "lon": lon}));
+
+    assert_eq!(
+        point,
+        Some(Point {
+            lat: in_lat,
+            lon: in_lon
+        })
+    );
+}
+
+#[rstest]
+#[case::wkt_latitude(json!("POINT (0 90.5)"))]
+#[case::wkt_longitude(json!("POINT (180.5 0)"))]
+#[case::endless_latitude(json!("Infinity,1"))]
+#[case::no_longitude(json!("1,NaN"))]
+#[case::flag(json!(true))]
+fn what_is_no_point_is_not_brought_into_range(#[case] value: Value) {
+    assert_eq!(parse_wrapped(&value), None);
+    assert!(matches!(parse(&value, "loc"), Err(Refusal::Malformed(_))));
+}
+
+#[test]
+fn a_wkt_point_may_lie_on_the_edge() {
+    let edge = Point {
+        lat: -90.0,
+        lon: 180.0,
+    };
+    assert_eq!(parse(&json!("POINT (180 -90)"), "loc"), Ok(edge));
 }

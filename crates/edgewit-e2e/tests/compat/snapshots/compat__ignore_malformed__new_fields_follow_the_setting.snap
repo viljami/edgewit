@@ -1,0 +1,226 @@
+---
+source: crates/edgewit-e2e/tests/compat/ignore_malformed.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?refresh=true&filter_path=error,status,result {\"n\": 1, \"strict_n\": 1, \"at\": \"2020-01-01\"}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_source": {
+        "at": "2020-01-01",
+        "n": 1,
+        "strict_n": 1
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?filter_path=_ignored,_source",
+    "status": 200
+  },
+  {
+    "body": {
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?refresh=true&filter_path=error,status,result {\"n\": \"x\", \"at\": \"x\", \"b\": {\"c\": true}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_ignored": [
+        "at",
+        "n"
+      ],
+      "_source": {
+        "at": "x",
+        "b": {
+          "c": true
+        },
+        "n": "x"
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?filter_path=_ignored,_source",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [strict_n] of type [long] in document with id '1'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [strict_n] of type [long] in document with id '1'. Preview of field's value: 'x'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?refresh=true&filter_path=error,status,result {\"strict_n\": \"x\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_ignored": [
+        "at",
+        "n"
+      ],
+      "_source": {
+        "at": "x",
+        "b": {
+          "c": true
+        },
+        "n": "x"
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?filter_path=_ignored,_source",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "object mapping for [b] tried to parse field [b] as object, but found a concrete value",
+        "root_cause": [
+          {
+            "reason": "object mapping for [b] tried to parse field [b] as object, but found a concrete value",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?refresh=true&filter_path=error,status,result {\"b\": \"x\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_ignored": [
+        "at",
+        "n"
+      ],
+      "_source": {
+        "at": "x",
+        "b": {
+          "c": true
+        },
+        "n": "x"
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?filter_path=_ignored,_source",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Could not dynamically add mapping for field [n.a]. Existing mapping for [n] must be of type object but found [long].",
+        "root_cause": [
+          {
+            "reason": "Could not dynamically add mapping for field [n.a]. Existing mapping for [n] must be of type object but found [long].",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?refresh=true&filter_path=error,status,result {\"n.a\": 1}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_ignored": [
+        "at",
+        "n"
+      ],
+      "_source": {
+        "at": "x",
+        "b": {
+          "c": true
+        },
+        "n": "x"
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?filter_path=_ignored,_source",
+    "status": 200
+  },
+  {
+    "body": {
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?refresh=true&filter_path=error,status,result {\"b\": [{\"c\": \"no\"}, {\"c\": false}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_source": {
+        "b": [
+          {
+            "c": "no"
+          },
+          {
+            "c": false
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?filter_path=_ignored,_source",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "dynamic_templates": [
+            {
+              "strict": {
+                "mapping": {
+                  "ignore_malformed": false,
+                  "type": "long"
+                },
+                "match": "strict_*"
+              }
+            }
+          ],
+          "properties": {
+            "at": {
+              "type": "date"
+            },
+            "b": {
+              "properties": {
+                "c": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "n": {
+              "type": "long"
+            },
+            "strict_n": {
+              "ignore_malformed": false,
+              "type": "long"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  }
+]

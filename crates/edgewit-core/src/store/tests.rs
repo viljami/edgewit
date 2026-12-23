@@ -3,7 +3,7 @@ use tantivy::{
     collector::Count,
     doc,
     query::TermQuery,
-    schema::{STORED, STRING, Schema},
+    schema::{IndexRecordOption, STORED, STRING, Schema},
 };
 
 use super::*;

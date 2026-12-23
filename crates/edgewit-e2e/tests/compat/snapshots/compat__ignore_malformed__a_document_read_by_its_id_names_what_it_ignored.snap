@@ -1,0 +1,258 @@
+---
+source: crates/edgewit-e2e/tests/compat/ignore_malformed.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "0",
+      "_ignored": [
+        "list.x",
+        "at",
+        "t.n",
+        "n"
+      ],
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "at": "zz",
+        "k": "a",
+        "list": [
+          {
+            "x": "q",
+            "y": 1
+          },
+          {
+            "x": 3
+          }
+        ],
+        "n": [
+          "x",
+          1,
+          "y"
+        ],
+        "t": "abcd"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/0",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_source": {
+        "k": "a",
+        "n": 5,
+        "t": "12"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 200
+  },
+  {
+    "body": {
+      "docs": [
+        {
+          "_id": "0",
+          "_ignored": [
+            "list.x",
+            "at",
+            "t.n",
+            "n"
+          ],
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 0,
+          "_source": {
+            "at": "zz",
+            "k": "a",
+            "list": [
+              {
+                "x": "q",
+                "y": 1
+              },
+              {
+                "x": 3
+              }
+            ],
+            "n": [
+              "x",
+              1,
+              "y"
+            ],
+            "t": "abcd"
+          },
+          "_version": 1,
+          "found": true
+        },
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 1,
+          "_source": {
+            "k": "a",
+            "n": 5,
+            "t": "12"
+          },
+          "_version": 1,
+          "found": true
+        },
+        {
+          "_id": "2",
+          "_ignored": [
+            "n"
+          ],
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 2,
+          "_source": {
+            "k": "b",
+            "n": "x"
+          },
+          "_version": 1,
+          "found": true
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_mget {\"ids\": [\"0\", \"1\", \"2\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "0",
+      "_ignored": [
+        "list.x",
+        "at",
+        "t.n",
+        "n"
+      ],
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "at": "zz",
+        "k": "a",
+        "list": [
+          {
+            "x": "q",
+            "y": 1
+          },
+          {
+            "x": 3
+          }
+        ],
+        "n": [
+          "x",
+          1,
+          "y"
+        ],
+        "t": "abcd"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/0",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_source": {
+        "k": "a",
+        "n": 5,
+        "t": "12"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 200
+  },
+  {
+    "body": {
+      "docs": [
+        {
+          "_id": "0",
+          "_ignored": [
+            "list.x",
+            "at",
+            "t.n",
+            "n"
+          ],
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 0,
+          "_source": {
+            "at": "zz",
+            "k": "a",
+            "list": [
+              {
+                "x": "q",
+                "y": 1
+              },
+              {
+                "x": 3
+              }
+            ],
+            "n": [
+              "x",
+              1,
+              "y"
+            ],
+            "t": "abcd"
+          },
+          "_version": 1,
+          "found": true
+        },
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 1,
+          "_source": {
+            "k": "a",
+            "n": 5,
+            "t": "12"
+          },
+          "_version": 1,
+          "found": true
+        },
+        {
+          "_id": "2",
+          "_ignored": [
+            "n"
+          ],
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 2,
+          "_source": {
+            "k": "b",
+            "n": "x"
+          },
+          "_version": 1,
+          "found": true
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_mget {\"ids\": [\"0\", \"1\", \"2\"]}",
+    "status": 200
+  }
+]

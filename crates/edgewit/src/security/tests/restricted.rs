@@ -407,3 +407,47 @@ async fn the_change_feed_is_refused() {
         "indices:data/read/changes is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields) on [people]"
     );
 }
+
+/// OpenSearch shows the name of every field with a value that did not fit; Edgewit leaves the hidden ones out.
+#[rstest]
+#[case::search("/_search")]
+#[case::document("/_doc/1")]
+#[case::several("/_mget?ids")]
+#[tokio::test]
+async fn what_a_document_ignored_names_no_hidden_field(
+    #[case] endpoint: &str,
+    #[values(false, true)] refreshed: bool,
+) {
+    let (fixture, (name, value)) = people().await;
+    let server = &fixture.server;
+    let mappings = json!({
+        "settings": {"index.mapping.ignore_malformed": true},
+        "mappings": {"properties": {"ssn": {"type": "long"}, "age": {"type": "long"}}}
+    });
+    admin(server, "PUT", "/ages", &mappings).await;
+    let role = json!({"index_permissions": [{
+        "index_patterns": ["ages"], "fls": ["~ssn"], "allowed_actions": ["read"]
+    }], "cluster_permissions": ["cluster_composite_ops"]});
+    let api = "/_plugins/_security/api";
+    admin(server, "PUT", &format!("{api}/roles/own_documents"), &role).await;
+    let document = json!({"ssn": "x", "age": "y"});
+    admin(server, "PUT", "/ages/_doc/1", &document).await;
+    if refreshed || endpoint == "/_search" {
+        admin(server, "POST", "/ages/_refresh", &json!({})).await;
+    }
+
+    let path = format!("/ages{endpoint}");
+    let request = match endpoint {
+        "/_mget?ids" => server.post("/ages/_mget").json(&json!({"ids": ["1"]})),
+        _ => server.get(&path),
+    };
+    let answer: Value = request.add_header(name, value).await.json();
+    let shown = match endpoint {
+        "/_search" => &answer["hits"]["hits"][0],
+        "/_doc/1" => &answer,
+        _ => &answer["docs"][0],
+    };
+
+    assert_eq!(shown["_ignored"], json!(["age"]), "{answer}");
+    assert_eq!(shown["_source"], json!({"age": "y"}));
+}

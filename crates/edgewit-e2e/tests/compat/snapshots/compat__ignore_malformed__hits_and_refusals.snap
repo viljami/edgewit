@@ -1,0 +1,478 @@
+---
+source: crates/edgewit-e2e/tests/compat/ignore_malformed.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_ignored": [
+              "list.x",
+              "at",
+              "t.n",
+              "n"
+            ],
+            "_index": "{index}",
+            "_primary_term": 1,
+            "_score": 1.0,
+            "_seq_no": 0,
+            "_version": 1
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"_source\":false,\"query\":{\"ids\":{\"values\":[\"0\"]}},\"seq_no_primary_term\":true,\"version\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"_source\":false,\"query\":{\"ids\":{\"values\":[\"0\"]}},\"stored_fields\":\"_none_\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_ignored": [
+              "list.x",
+              "at",
+              "t.n",
+              "n"
+            ],
+            "_index": "{index}",
+            "_score": null,
+            "fields": {
+              "n": [
+                1
+              ]
+            },
+            "sort": [
+              1
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"_source\":false,\"docvalue_fields\":[\"n\"],\"fields\":[\"n\",\"at\",\"t.n\",\"list.x\"],\"query\":{\"ids\":{\"values\":[\"0\"]}},\"sort\":\"n\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_ignored": [
+              "list.x",
+              "at",
+              "t.n",
+              "n"
+            ],
+            "_index": "{index}",
+            "_score": 1.0,
+            "fields": {
+              "k": [
+                "a"
+              ],
+              "list.y": [
+                1
+              ],
+              "t": [
+                "abcd"
+              ]
+            }
+          },
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "fields": {
+              "k": [
+                "a"
+              ],
+              "n": [
+                5
+              ],
+              "t": [
+                "12"
+              ],
+              "t.n": [
+                12
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_ignored": [
+              "n"
+            ],
+            "_index": "{index}",
+            "_score": 1.0,
+            "fields": {
+              "k": [
+                "b"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"_source\":false,\"fields\":[\"*\"],\"query\":{\"match_all\":{}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "top": {
+          "hits": {
+            "hits": [
+              {
+                "_id": "0",
+                "_ignored": [
+                  "list.x",
+                  "at",
+                  "t.n",
+                  "n"
+                ],
+                "_index": "{index}",
+                "_score": 1.0
+              }
+            ],
+            "max_score": 1.0,
+            "total": {
+              "relation": "eq",
+              "value": 1
+            }
+          }
+        }
+      },
+      "hits": {
+        "hits": []
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"aggs\":{\"top\":{\"top_hits\":{\"_source\":false}}},\"query\":{\"ids\":{\"values\":[\"0\"]}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_ignored": [
+              "list.x",
+              "at",
+              "t.n",
+              "n"
+            ],
+            "_index": "{index}",
+            "_score": 1.0,
+            "inner_hits": {
+              "list": {
+                "hits": {
+                  "hits": [
+                    {
+                      "_id": "0",
+                      "_index": "{index}",
+                      "_nested": {
+                        "field": "list",
+                        "offset": 0
+                      },
+                      "_score": 1.0,
+                      "_source": {
+                        "x": "q",
+                        "y": 1
+                      }
+                    },
+                    {
+                      "_id": "0",
+                      "_index": "{index}",
+                      "_nested": {
+                        "field": "list",
+                        "offset": 1
+                      },
+                      "_score": 1.0,
+                      "_source": {
+                        "x": 3
+                      }
+                    }
+                  ],
+                  "max_score": 1.0,
+                  "total": {
+                    "relation": "eq",
+                    "value": 2
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"_source\":false,\"query\":{\"nested\":{\"inner_hits\":{},\"path\":\"list\",\"query\":{\"match_all\":{}}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Fielddata is not supported on field [_ignored] of type [_ignored]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Fielddata is not supported on field [_ignored] of type [_ignored]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"query\":{\"ids\":{\"values\":[\"0\"]}},\"sort\":\"_ignored\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Fielddata is not supported on field [_ignored] of type [_ignored]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Fielddata is not supported on field [_ignored] of type [_ignored]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"docvalue_fields\":[\"_ignored\"],\"query\":{\"ids\":{\"values\":[\"0\"]}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "unknown type for collapse field `_ignored`, only keywords and numbers are accepted",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "unknown type for collapse field `_ignored`, only keywords and numbers are accepted",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"collapse\":{\"field\":\"_ignored\"},\"query\":{\"ids\":{\"values\":[\"0\"]}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Fielddata is not supported on field [_ignored] of type [_ignored]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Fielddata is not supported on field [_ignored] of type [_ignored]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"aggs\":{\"a\":{\"terms\":{\"field\":\"_ignored\"}}},\"query\":{\"ids\":{\"values\":[\"0\"]}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "fields": {
+        "_ignored": {
+          "_ignored": {
+            "aggregatable": false,
+            "searchable": true,
+            "type": "_ignored"
+          }
+        }
+      },
+      "indices": [
+        "{index}"
+      ]
+    },
+    "location": null,
+    "request": "GET /{index}/_field_caps?fields=_ignored",
+    "status": 200
+  },
+  {
+    "body": {
+      "result": "created"
+    },
+    "location": "/{index}/_doc/9",
+    "request": "PUT /{index}/_doc/9?filter_path=result {\"_ignored\": \"x\"}",
+    "status": 201
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Could not dynamically add mapping for field [_ignored.a]. Existing mapping for [_ignored] must be of type object but found [_ignored].",
+        "root_cause": [
+          {
+            "reason": "Could not dynamically add mapping for field [_ignored.a]. Existing mapping for [_ignored] must be of type object but found [_ignored].",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/9 {\"_ignored.a\": \"x\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/9?filter_path=result {\"o\": {\"_ignored\": 1}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Field [_ignored] is defined more than once",
+        "root_cause": [
+          {
+            "reason": "Field [_ignored] is defined more than once",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\": {\"_ignored\": {\"type\": \"keyword\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "at": {
+              "type": "date"
+            },
+            "k": {
+              "type": "keyword"
+            },
+            "list": {
+              "properties": {
+                "x": {
+                  "type": "long"
+                },
+                "y": {
+                  "type": "long"
+                }
+              },
+              "type": "nested"
+            },
+            "n": {
+              "type": "long"
+            },
+            "o": {
+              "properties": {
+                "_ignored": {
+                  "type": "long"
+                }
+              }
+            },
+            "t": {
+              "fields": {
+                "n": {
+                  "type": "long"
+                }
+              },
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  }
+]

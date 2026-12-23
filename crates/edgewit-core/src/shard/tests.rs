@@ -362,3 +362,36 @@ fn a_search_does_not_wait_for_a_write() {
     shard.refresh().unwrap();
     assert_eq!(shard.searcher().num_docs(), 2);
 }
+
+/// `_ignored` is the same from memory, from the index and after a restart.
+#[test]
+fn a_document_names_what_it_ignored_wherever_it_is_read_from() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mappings = crate::mapping::Mappings::parse(&serde_json::json!({
+        "properties": {"n": {"type": "long"}, "at": {"type": "date"}, "ip": {"type": "ip"}}
+    }))
+    .unwrap();
+    mappings.skips.malformed = true;
+    let open = || Shard::open(dir.path(), MEMORY, &mappings).unwrap();
+    let names = |shard: &Shard, id: &str| shard.get_shown(id).unwrap().map(|(_, names)| names);
+    let expected = Some(vec!["at".to_owned(), "ip".to_owned(), "n".to_owned()]);
+
+    let shard = open();
+    index(&shard, "a", r#"{"n": "x", "at": ["y", "z"], "ip": "?"}"#);
+    index(&shard, "b", r#"{"n": 1}"#);
+    delete(&shard, "c");
+    let live = names(&shard, "a");
+    assert_eq!(names(&shard, "c"), None);
+    drop(shard);
+
+    let shard = open();
+    shard.refresh().unwrap();
+    assert_eq!(names(&shard, "a"), live);
+    assert_eq!(names(&shard, "b"), Some(Vec::new()));
+    assert_eq!(names(&shard, "c"), None);
+    let mut sorted = live;
+    if let Some(names) = &mut sorted {
+        names.sort_unstable();
+    }
+    assert_eq!(sorted, expected);
+}

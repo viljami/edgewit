@@ -1,0 +1,180 @@
+---
+source: crates/edgewit-e2e/tests/compat/metadata_fields.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [_id] of type [_id] in document with id '1'. Preview of field's value: 'null'",
+        "root_cause": [
+          {
+            "reason": "Field [_id] is a metadata field and cannot be added inside a document. Use the index API request parameters.",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?filter_path=error,status,result {\"_id\":null}",
+    "status": 400
+  },
+  {
+    "body": {
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?filter_path=error,status,result {\"_id\":[]}",
+    "status": 201
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [_id] of type [_id] in document with id '1'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "Field [_id] is a metadata field and cannot be added inside a document. Use the index API request parameters.",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?filter_path=error,status,result {\"_id\":[[],[\"x\",1]]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [_id] of type [_id] in document with id '1'. Preview of field's value: '{a=1}'",
+        "root_cause": [
+          {
+            "reason": "Field [_id] is a metadata field and cannot be added inside a document. Use the index API request parameters.",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?filter_path=error,status,result {\"_id\":{\"a\":1}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Could not dynamically add mapping for field [_id.a]. Existing mapping for [_id] must be of type object but found [_id].",
+        "root_cause": [
+          {
+            "reason": "Could not dynamically add mapping for field [_id.a]. Existing mapping for [_id] must be of type object but found [_id].",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?filter_path=error,status,result {\"_id.a\":1}",
+    "status": 400
+  },
+  {
+    "body": {
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?filter_path=error,status,result {\"o\":{\"_id\":1,\"_source\":\"x\"},\"o._index\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1?filter_path=error,status,result {\"_score\":2,\"_size\":3,\"_type\":1}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Field [_id] is defined more than once",
+        "root_cause": [
+          {
+            "reason": "Field [_id] is defined more than once",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"_id\":{\"type\":\"keyword\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"o\":{\"properties\":{\"_version\":{\"type\":\"long\"}}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"_type\":{\"type\":\"long\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "_score": {
+              "type": "long"
+            },
+            "_size": {
+              "type": "long"
+            },
+            "_type": {
+              "type": "long"
+            },
+            "o": {
+              "properties": {
+                "_id": {
+                  "type": "long"
+                },
+                "_index": {
+                  "type": "boolean"
+                },
+                "_source": {
+                  "fields": {
+                    "keyword": {
+                      "ignore_above": 256,
+                      "type": "keyword"
+                    }
+                  },
+                  "type": "text"
+                },
+                "_version": {
+                  "type": "long"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  }
+]
