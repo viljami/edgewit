@@ -8,7 +8,7 @@ fn percentiles(values: &[f64], percents: &[f64]) -> Vec<f64> {
     for value in values {
         shard.add(*value, 1.0);
     }
-    let mut merged = reduce(&mut [shard]);
+    let mut merged = reduce(&mut [shard], COMPRESSION);
     percents
         .iter()
         .map(|p| merged.quantile(p / 100.0))

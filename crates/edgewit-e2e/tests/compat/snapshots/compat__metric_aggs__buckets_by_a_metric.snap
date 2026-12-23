@@ -1,0 +1,266 @@
+---
+source: crates/edgewit-e2e/tests/compat/metric_aggs.rs
+expression: shown
+---
+{
+  "f.count": "500 aggregation_execution_exception: Invalid aggregation order path [f.count]. Ordering on a single-bucket aggregation can only be done on its doc_count. Either drop the key (a la \"f\") or change it to \"doc_count\" (a la \"f.doc_count\") or \"key\".",
+  "f.doc_count": {
+    "t": {
+      "buckets": [
+        {
+          "doc_count": 20,
+          "f": {
+            "doc_count": 13,
+            "x": {
+              "avg": 115.13333333333334,
+              "count": 15,
+              "max": 207.0,
+              "min": 11.0,
+              "sum": 1727.0
+            }
+          },
+          "key": "c"
+        },
+        {
+          "doc_count": 20,
+          "f": {
+            "doc_count": 12,
+            "x": {
+              "avg": 128.84615384615384,
+              "count": 13,
+              "max": 210.0,
+              "min": 61.0,
+              "sum": 1675.0
+            }
+          },
+          "key": "a"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 20
+    }
+  },
+  "f>x.avg": {
+    "t": {
+      "buckets": [
+        {
+          "doc_count": 20,
+          "f": {
+            "doc_count": 12,
+            "x": {
+              "avg": 134.0,
+              "count": 14,
+              "max": 203.0,
+              "min": 59.0,
+              "sum": 1876.0
+            }
+          },
+          "key": "b"
+        },
+        {
+          "doc_count": 20,
+          "f": {
+            "doc_count": 12,
+            "x": {
+              "avg": 128.84615384615384,
+              "count": 13,
+              "max": 210.0,
+              "min": 61.0,
+              "sum": 1675.0
+            }
+          },
+          "key": "a"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 20
+    }
+  },
+  "h": "500 aggregation_execution_exception: Invalid aggregation order path [h]. Buckets can only be sorted on a sub-aggregator path that is built out of zero or more single-bucket aggregations within the path and a final single-bucket or a metrics aggregation at the path end.",
+  "x": "500 aggregation_execution_exception: Invalid aggregation order path [x]. When ordering on a multi-value metrics aggregation a metric name must be specified.",
+  "x.50": {
+    "t": {
+      "buckets": [
+        {
+          "doc_count": 20,
+          "key": "a",
+          "x": {
+            "values": {
+              "1.0": 1.4375,
+              "25.0": 7.375,
+              "5.0": 1.4375,
+              "50.0": 13.3125,
+              "75.0": 20.6875,
+              "95.0": 26.625,
+              "99.0": 26.625
+            }
+          }
+        },
+        {
+          "doc_count": 20,
+          "key": "b",
+          "x": {
+            "values": {
+              "1.0": 2.1875,
+              "25.0": 7.0,
+              "5.0": 2.1875,
+              "50.0": 12.9375,
+              "75.0": 20.3125,
+              "95.0": 26.25,
+              "99.0": 26.25
+            }
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 20
+    }
+  },
+  "x.51": "500 aggregation_execution_exception: Invalid aggregation order path [x.51]. Unknown metric name [51] on multi-value metrics aggregation [x]",
+  "x.max": {
+    "t": {
+      "buckets": [
+        {
+          "doc_count": 20,
+          "key": "a",
+          "x": {
+            "avg": 93.94736842105264,
+            "count": 19,
+            "max": 210.0,
+            "min": 0.0,
+            "sum": 1785.0
+          }
+        },
+        {
+          "doc_count": 20,
+          "key": "c",
+          "x": {
+            "avg": 99.55555555555556,
+            "count": 18,
+            "max": 207.0,
+            "min": 7.0,
+            "sum": 1792.0
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 20
+    }
+  },
+  "x.max.min": "500 aggregation_execution_exception: Invalid aggregation order path [x.max.min]. The provided aggregation [x.max.min] either does not exist, or is a pipeline aggregation and cannot be used to sort the buckets.",
+  "x.std_deviation": "500 aggregation_execution_exception: Invalid aggregation order path [x.std_deviation]. Unknown metric name [std_deviation] on multi-value metrics aggregation [x]",
+  "x.sum_of_squares": {
+    "t": {
+      "buckets": [
+        {
+          "doc_count": 20,
+          "key": "b",
+          "x": {
+            "avg": 107.15789473684212,
+            "count": 19,
+            "max": 203.0,
+            "min": 14.0,
+            "std_deviation": 58.81752617240503,
+            "std_deviation_bounds": {
+              "lower": -10.477157607967952,
+              "lower_population": -10.477157607967952,
+              "lower_sampling": -13.700632582213828,
+              "upper": 224.7929470816522,
+              "upper_population": 224.7929470816522,
+              "upper_sampling": 228.01642205589803
+            },
+            "std_deviation_population": 58.81752617240503,
+            "std_deviation_sampling": 60.42926365952797,
+            "sum": 2036.0,
+            "sum_of_squares": 283904.0,
+            "variance": 3459.5013850415507,
+            "variance_population": 3459.5013850415507,
+            "variance_sampling": 3651.695906432748
+          }
+        },
+        {
+          "doc_count": 20,
+          "key": "a",
+          "x": {
+            "avg": 93.94736842105264,
+            "count": 19,
+            "max": 210.0,
+            "min": 0.0,
+            "std_deviation": 65.70946714151744,
+            "std_deviation_bounds": {
+              "lower": -37.47156586198224,
+              "lower_population": -37.47156586198224,
+              "lower_sampling": -41.072751370547365,
+              "upper": 225.3663027040875,
+              "upper_population": 225.3663027040875,
+              "upper_sampling": 228.96748821265265
+            },
+            "std_deviation_population": 65.70946714151744,
+            "std_deviation_sampling": 67.5100598958,
+            "sum": 1785.0,
+            "sum_of_squares": 249733.0,
+            "variance": 4317.73407202216,
+            "variance_population": 4317.73407202216,
+            "variance_sampling": 4557.608187134502
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 20
+    }
+  },
+  "x.value": {
+    "t": {
+      "buckets": [
+        {
+          "doc_count": 20,
+          "key": "a",
+          "x": {
+            "value": 26.625
+          }
+        },
+        {
+          "doc_count": 20,
+          "key": "b",
+          "x": {
+            "value": 26.25
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 20
+    }
+  },
+  "x>y": "500 aggregation_execution_exception: Invalid aggregation order path [x>y]. Buckets can only be sorted on a sub-aggregator path that is built out of zero or more single-bucket aggregations within the path and a final single-bucket or a metrics aggregation at the path end. [x] is not single-bucket.",
+  "x[max]": "500 aggregation_execution_exception: Invalid aggregation order path [x[max]]. Ordering on a single-value metrics aggregation can only be done on its value. Either drop the key (a la \"x\") or change it to \"value\" (a la \"x.value\")",
+  "x[min]": {
+    "t": {
+      "buckets": [
+        {
+          "doc_count": 20,
+          "key": "b",
+          "x": {
+            "avg": 107.15789473684212,
+            "count": 19,
+            "max": 203.0,
+            "min": 14.0,
+            "sum": 2036.0
+          }
+        },
+        {
+          "doc_count": 20,
+          "key": "c",
+          "x": {
+            "avg": 99.55555555555556,
+            "count": 18,
+            "max": 207.0,
+            "min": 7.0,
+            "sum": 1792.0
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 20
+    }
+  }
+}

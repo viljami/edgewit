@@ -4,7 +4,7 @@ use super::*;
 use crate::{error::ErrorKind, json_tree};
 
 fn parsed(name: &str, text: &str) -> Result<(AggKind, Source), IndexError> {
-    body(name, &json_tree::parse(text).unwrap())
+    body(name, "x", &json_tree::parse(text).unwrap())
 }
 
 #[rstest]

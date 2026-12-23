@@ -1,0 +1,300 @@
+---
+source: crates/edgewit-e2e/tests/compat/metric_aggs.rs
+expression: shown
+---
+{
+  "a boolean": "400 illegal_argument_exception: Field [b] of type [boolean] does not support custom formats",
+  "a keyword": "400 illegal_argument_exception: Field [k] of type [keyword] does not support custom formats",
+  "a malformed one": "400 illegal_argument_exception: Multiple decimal separators in pattern \"0.0.0\"",
+  "an ip": "400 illegal_argument_exception: Field [ip] of type [ip] does not support custom formats",
+  "avg": {
+    "x": {
+      "value": 100.23214285714286,
+      "value_as_string": "100.23"
+    }
+  },
+  "cardinality": "400 x_content_parse_exception: [1:42] [cardinality] unknown field [format]",
+  "composite": "400 x_content_parse_exception: [1:66] [terms] unknown field [format]",
+  "every digit": {
+    "x": {
+      "value": 100.23214285714286,
+      "value_as_string": "100.23214285714286"
+    }
+  },
+  "exponents": {
+    "x": {
+      "value": 100.23214285714286,
+      "value_as_string": "100.23E0"
+    }
+  },
+  "extended_stats": {
+    "x": {
+      "avg": 100.23214285714286,
+      "avg_as_string": "100.2",
+      "count": 56,
+      "max": 210.0,
+      "max_as_string": "210.0",
+      "min": 0.0,
+      "min_as_string": "0.0",
+      "std_deviation": 62.23515057294178,
+      "std_deviation_as_string": "62.2",
+      "std_deviation_bounds": {
+        "lower": -24.238158288740692,
+        "lower_population": -24.238158288740692,
+        "lower_sampling": -25.36460931362052,
+        "upper": 224.7024440030264,
+        "upper_population": 224.7024440030264,
+        "upper_sampling": 225.82889502790624
+      },
+      "std_deviation_bounds_as_string": {
+        "lower": "-24.2",
+        "lower_population": "-24.2",
+        "lower_sampling": "-25.4",
+        "upper": "224.7",
+        "upper_population": "224.7",
+        "upper_sampling": "225.8"
+      },
+      "std_deviation_population": 62.23515057294178,
+      "std_deviation_population_as_string": "62.2",
+      "std_deviation_sampling": 62.79837608538169,
+      "std_deviation_sampling_as_string": "62.8",
+      "sum": 5613.0,
+      "sum_as_string": "5613.0",
+      "sum_of_squares": 779503.0,
+      "sum_of_squares_as_string": "779503.0",
+      "variance": 3873.213966836735,
+      "variance_as_string": "3873.2",
+      "variance_population": 3873.213966836735,
+      "variance_population_as_string": "3873.2",
+      "variance_sampling": 3943.636038961039,
+      "variance_sampling_as_string": "3943.6"
+    }
+  },
+  "extended_stats of booleans": {
+    "x": {
+      "avg": 0.4,
+      "avg_as_string": true,
+      "count": 60,
+      "max": 1.0,
+      "max_as_string": true,
+      "min": 0.0,
+      "min_as_string": false,
+      "std_deviation": 0.48989794855663565,
+      "std_deviation_as_string": "true",
+      "std_deviation_bounds": {
+        "lower": -0.5797958971132713,
+        "lower_population": -0.5797958971132713,
+        "lower_sampling": -0.5880643635111419,
+        "upper": 1.379795897113271,
+        "upper_population": 1.379795897113271,
+        "upper_sampling": 1.388064363511142
+      },
+      "std_deviation_bounds_as_string": {
+        "lower": "true",
+        "lower_population": "true",
+        "lower_sampling": "true",
+        "upper": "true",
+        "upper_population": "true",
+        "upper_sampling": "true"
+      },
+      "std_deviation_population": 0.48989794855663565,
+      "std_deviation_population_as_string": "true",
+      "std_deviation_sampling": 0.49403218175557095,
+      "std_deviation_sampling_as_string": "true",
+      "sum": 24.0,
+      "sum_as_string": true,
+      "sum_of_squares": 24.0,
+      "sum_of_squares_as_string": true,
+      "variance": 0.24,
+      "variance_as_string": true,
+      "variance_population": 0.24,
+      "variance_population_as_string": true,
+      "variance_sampling": 0.2440677966101695,
+      "variance_sampling_as_string": true
+    }
+  },
+  "extended_stats of dates": {
+    "x": {
+      "avg": 1772280000000.0,
+      "avg_as_string": "2026-02-28T12:00:00.000Z",
+      "count": 60,
+      "max": 1776556800000.0,
+      "max_as_string": "2026-04-19T00:00:00.000Z",
+      "min": 1768003200000.0,
+      "min_as_string": "2026-01-10T00:00:00.000Z",
+      "std_deviation": 2909833479.6545873,
+      "std_deviation_as_string": "1970-02-03T16:17:13.479Z",
+      "std_deviation_bounds": {
+        "lower": 1766460333040.691,
+        "lower_population": 1766460333040.691,
+        "lower_sampling": 1766411221056.4077,
+        "upper": 1778099666959.309,
+        "upper_population": 1778099666959.309,
+        "upper_sampling": 1778148778943.5923
+      },
+      "std_deviation_bounds_as_string": {
+        "lower": "2025-12-23T03:25:33.040Z",
+        "lower_population": "2025-12-23T03:25:33.040Z",
+        "lower_sampling": "2025-12-22T13:47:01.056Z",
+        "upper": "2026-05-06T20:34:26.959Z",
+        "upper_population": "2026-05-06T20:34:26.959Z",
+        "upper_sampling": "2026-05-07T10:12:58.943Z"
+      },
+      "std_deviation_population": 2909833479.6545873,
+      "std_deviation_population_as_string": "1970-02-03T16:17:13.479Z",
+      "std_deviation_sampling": 2934389471.7962255,
+      "std_deviation_sampling_as_string": "1970-02-03T23:06:29.471Z",
+      "sum": 106336800000000.0,
+      "sum_as_string": "5339-09-06T00:00:00.000Z",
+      "sum_of_squares": 188459091931852800000000000.0,
+      "sum_of_squares_as_string": "+292278994-08-17T07:12:55.807Z",
+      "variance": 8467130879318723000.0,
+      "variance_as_string": "+268314666-05-04T02:45:22.560Z",
+      "variance_population": 8467130879318723000.0,
+      "variance_population_as_string": "+268314666-05-04T02:45:22.560Z",
+      "variance_sampling": 8610641572188532000.0,
+      "variance_sampling_as_string": "+272862339-02-27T19:28:51.712Z"
+    }
+  },
+  "histogram": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 28,
+          "key": 0.0,
+          "key_as_string": "0.0"
+        },
+        {
+          "doc_count": 21,
+          "key": 100.0,
+          "key_as_string": "100.0"
+        },
+        {
+          "doc_count": 3,
+          "key": 200.0,
+          "key_as_string": "200.0"
+        }
+      ]
+    }
+  },
+  "histogram of booleans": {
+    "x": {
+      "buckets": {
+        "false": {
+          "doc_count": 36,
+          "key": 0.0,
+          "key_as_string": "false"
+        },
+        "true": {
+          "doc_count": 24,
+          "key": 1.0,
+          "key_as_string": "true"
+        }
+      }
+    }
+  },
+  "histogram of dates": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 24,
+          "key": 1762560000000.0,
+          "key_as_string": "2025-11-08"
+        },
+        {
+          "doc_count": 36,
+          "key": 1771200000000.0,
+          "key_as_string": "2026-02-16"
+        }
+      ]
+    }
+  },
+  "max of nothing": {
+    "x": {
+      "value": null
+    }
+  },
+  "min": {
+    "x": {
+      "value": 1.4375,
+      "value_as_string": "1.4"
+    }
+  },
+  "not a text": "400 x_content_parse_exception: [1:43] [avg] format doesn't support values of type: VALUE_NUMBER",
+  "range": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 50,
+          "key": "*-1,000.5",
+          "to": 1000.5,
+          "to_as_string": "1,000.5"
+        },
+        {
+          "doc_count": 24,
+          "from": 100.0,
+          "from_as_string": "100.0",
+          "key": "100.0-*"
+        }
+      ]
+    }
+  },
+  "stats": {
+    "x": {
+      "avg": 100.23214285714286,
+      "avg_as_string": "100.2",
+      "count": 56,
+      "max": 210.0,
+      "max_as_string": "210.0",
+      "min": 0.0,
+      "min_as_string": "0.0",
+      "sum": 5613.0,
+      "sum_as_string": "5613.0"
+    }
+  },
+  "sum of nothing": {
+    "x": {
+      "value": 0.0,
+      "value_as_string": "0.0"
+    }
+  },
+  "terms": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 15,
+          "key": 2,
+          "key_as_string": "2.0"
+        },
+        {
+          "doc_count": 15,
+          "key": 4,
+          "key_as_string": "4.0"
+        },
+        {
+          "doc_count": 10,
+          "key": 1,
+          "key_as_string": "1.0"
+        },
+        {
+          "doc_count": 10,
+          "key": 3,
+          "key_as_string": "3.0"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "text around": {
+    "x": {
+      "value": 100.23214285714286,
+      "value_as_string": "100.2 ms"
+    }
+  },
+  "value_count": {
+    "x": {
+      "value": 56
+    }
+  }
+}

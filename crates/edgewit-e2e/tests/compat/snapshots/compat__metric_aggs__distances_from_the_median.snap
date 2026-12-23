@@ -1,0 +1,64 @@
+---
+source: crates/edgewit-e2e/tests/compat/metric_aggs.rs
+expression: shown
+---
+{
+  "a boolean": "400 illegal_argument_exception: Field [b] of type [boolean] is not supported for aggregation [median_absolute_deviation]",
+  "a compression of 0": "400 x_content_parse_exception: [1:58] [median_absolute_deviation] failed to parse field [compression]",
+  "a date": "400 illegal_argument_exception: Field [at] of type [date] is not supported for aggregation [median_absolute_deviation]",
+  "coarse": {
+    "x": {
+      "value": 6.298482683982684
+    }
+  },
+  "float": {
+    "x": {
+      "value": 3.5714287757873535
+    }
+  },
+  "format and missing": {
+    "x": {
+      "value": 6.4375,
+      "value_as_string": "6.4"
+    }
+  },
+  "in buckets": {
+    "t": {
+      "buckets": [
+        {
+          "doc_count": 20,
+          "key": "a",
+          "x": {
+            "value": 7.0625
+          }
+        },
+        {
+          "doc_count": 20,
+          "key": "b",
+          "x": {
+            "value": 7.0625
+          }
+        },
+        {
+          "doc_count": 20,
+          "key": "c",
+          "x": {
+            "value": 5.9375
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "long": {
+    "x": {
+      "value": 55.0
+    }
+  },
+  "no values": {
+    "x": {
+      "value": null
+    }
+  }
+}
