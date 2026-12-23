@@ -14,9 +14,7 @@ on the [releases page](../releases/).
 
 ## Clustering
 
-These come beside the list above, one at a time:
-
-1. **Search replicas.** Nodes that only search, so heavy searches never slow writes down.
+This comes beside the list above:
 
 1. **Traffic control.** Adaptive replica selection, weighted routing and zone decommission.
 
