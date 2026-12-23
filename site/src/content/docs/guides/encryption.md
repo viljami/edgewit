@@ -94,6 +94,29 @@ the file is on the same SD card. Edgewit reads the file once, at the start, so i
 
 A Raspberry Pi has no TPM of its own.
 
+## Change a key
+
+**The key of the data directory** (since vNEXT): make a new key file, name it in `encryption.key_file` and the one from before in
+`encryption.old_key_file`, and restart the node. The log says `changed the key`. Then remove `encryption.old_key_file` and the
+old file. This takes no longer than any other start, because only the small key in `encryption.json` is encrypted again.
+
+What is written afterwards has a new data key as well. If the old key leaked together with a copy of the disk, the old files
+in that copy stay readable. To replace them on the device too, start with an empty data directory and
+[restore a snapshot](../backups/).
+
+**The key of snapshots:** old snapshots keep the old key, so a node needs both for a while.
+
+1. On every node, name the new key in `encryption.repository_read_key_file`, and restart it.
+1. On every node, swap the two: the new key in `encryption.repository_key_file`, the old one in
+   `encryption.repository_read_key_file`. The next snapshot is a full one with the new key.
+1. When the last snapshot with the old key is deleted, remove `encryption.repository_read_key_file`. Indices kept in object
+   storage need the old key until their segments are merged: keep it while you use them.
+
+## Turn it off
+
+Set `encryption.decrypt` to `true` beside `encryption.key_file` and restart the node (since vNEXT). It decrypts every file before it
+listens and needs as much free space as the largest one. The log says when it is done. Then remove both settings.
+
 ## What is protected, and what is not
 
 | | |

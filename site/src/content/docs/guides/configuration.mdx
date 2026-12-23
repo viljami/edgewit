@@ -82,6 +82,9 @@ edgewit --config edgewit.toml
 | `data_dir` | `EDGEWIT_DATA_DIR` | **required** (`/data` in the image) | Indices, write-ahead log and catalog |
 | `encryption.key_file` | `EDGEWIT_ENCRYPTION__KEY_FILE` | unset | A file with the key that [encrypts everything in `data_dir`](../encryption/) (7.14.0) |
 | `encryption.repository_key_file` | `EDGEWIT_ENCRYPTION__REPOSITORY_KEY_FILE` | unset | A file with the key that [encrypts snapshot repositories](../encryption/#encrypt-snapshots), the same on every node (vNEXT) |
+| `encryption.old_key_file` | `EDGEWIT_ENCRYPTION__OLD_KEY_FILE` | unset | The key file from before, when you [change the key](../encryption/#change-a-key) (vNEXT) |
+| `encryption.repository_read_key_file` | `EDGEWIT_ENCRYPTION__REPOSITORY_READ_KEY_FILE` | unset | A second key that only opens what repositories hold (vNEXT) |
+| `encryption.decrypt` | `EDGEWIT_ENCRYPTION__DECRYPT` | `false` | [Decrypts the data directory](../encryption/#turn-it-off) at the start (vNEXT) |
 | `index_definitions_dir` | `EDGEWIT_INDEX_DEFINITIONS_DIR` | unset | [Index definition files](../index-definitions/) applied at startup |
 | `writer_memory_mb` | `EDGEWIT_WRITER_MEMORY_MB` | `50` | Writer memory per index in MiB; at least `15` (tantivy's minimum) |
 | `limits.max_body_bytes` | `EDGEWIT_LIMITS__MAX_BODY_BYTES` | `104857600` | Largest request body; larger requests get a 413 |
