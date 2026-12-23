@@ -62,6 +62,7 @@ fn ctx() -> Value {
     "if (ctx.error == null) { def n = 3; return n == 3 } return false",
     true
 )]
+#[case::a_name_with_digits("ctx.results[0].aggregations.p95.value == null", true)]
 #[case::over_lines("ctx.results[0]\n  .hits.total.value\n > 10", true)]
 fn a_condition_holds_or_not(#[case] source: &str, #[case] expected: bool) {
     let condition = Condition::parse(source).expect("a condition");
@@ -108,4 +109,18 @@ fn variables_do_not_make_a_script_larger_than_allowed() {
         .collect();
     let source = format!("def a = 1;{}return z > 1", more.concat());
     assert_eq!(Condition::parse(&source), None);
+}
+
+/// Reading a variable counts as much as what it stands for, not as all that came before it.
+#[test]
+fn many_variables_fit_when_each_is_small() {
+    let names = 'a'..='t';
+    let made: String = names
+        .clone()
+        .map(|name| format!("def {name} = 1 + 1;"))
+        .collect();
+    let read: Vec<String> = names.map(|name| name.to_string()).collect();
+    let source = format!("{made}return {} == 40", read.join(" + "));
+    let condition = Condition::parse(&source).expect("a condition");
+    assert_eq!(condition.holds(&ctx()), Ok(true));
 }
