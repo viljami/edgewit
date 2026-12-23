@@ -4,6 +4,7 @@
 mod adaptive;
 mod alerting;
 mod apis;
+mod as_one;
 mod auto_create;
 mod awareness;
 mod balance;
