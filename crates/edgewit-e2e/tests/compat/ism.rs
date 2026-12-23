@@ -13,11 +13,11 @@ use crate::{
     index::{delete_index_quietly, put_index, unique_name},
 };
 
-const POLICIES: &str = "/_plugins/_ism/policies";
+pub const POLICIES: &str = "/_plugins/_ism/policies";
 
 /// Creates a policy. On a fresh OpenSearch the first policies race to create the plugin's config index and may get
 /// 409 "already exists" or 503 while it starts; those are tried again.
-async fn create_policy(path: &str, body: &str) -> (StatusCode, Value) {
+pub async fn create_policy(path: &str, body: &str) -> (StatusCode, Value) {
     let mut answer = call("PUT", path, Some(body)).await;
     for _ in 0..50 {
         let starting = answer.0 == StatusCode::SERVICE_UNAVAILABLE

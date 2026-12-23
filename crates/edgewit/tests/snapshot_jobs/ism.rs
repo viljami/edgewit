@@ -1,24 +1,28 @@
 //! ISM's snapshot action at work (ADR 0073): it starts a snapshot of the managed index named by its template and the
 //! UTC time, then waits on later runs until the repository lists it as finished.
 
+use std::sync::Arc;
+
 use serde_json::{Value, json};
 
 use crate::{Node, node, settled, snapshots};
 
 /// 2023-11-14T22:13:20Z.
-const NOW: i64 = 1_700_000_000_000;
+pub const NOW: i64 = 1_700_000_000_000;
 
 /// One ISM run at `now`.
 pub async fn tick(node: &Node, now: i64) {
     let (engine, app) = node.parts();
-    let failures =
-        tokio::task::spawn_blocking(move || edgewit::sm_jobs::ism_tick(&engine, &app, now))
-            .await
-            .unwrap();
+    let merges = Arc::clone(&node.merges);
+    let failures = tokio::task::spawn_blocking(move || {
+        edgewit::sm_jobs::ism_tick(&engine, &app, &merges, now)
+    })
+    .await
+    .unwrap();
     assert!(failures.is_empty(), "{failures:?}");
 }
 
-async fn explain(node: &Node) -> Value {
+pub async fn explain(node: &Node) -> Value {
     let explained: Value = node.server.get("/_plugins/_ism/explain/logs").await.json();
     explained["logs"].clone()
 }
@@ -114,10 +118,14 @@ async fn a_snapshot_action_with_a_missing_repository_fails_after_its_retries() {
             .contains("missing"),
         "{explained}"
     );
-    assert_eq!(explained["retry_info"]["failed"], false, "{explained}");
+    assert_eq!(explained["action"]["failed"], false, "{explained}");
 
     tick(&node, NOW + 2000).await;
     let explained = explain(&node).await;
-    assert_eq!(explained["retry_info"]["failed"], true, "{explained}");
     assert_eq!(explained["action"]["failed"], true, "{explained}");
+    assert_eq!(
+        explained["retry_info"],
+        json!({"failed": false, "consumed_retries": 0}),
+        "as OpenSearch 3.10.1 shows it: the action failed, not the policy"
+    );
 }

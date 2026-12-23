@@ -1,6 +1,7 @@
 //! Jobs that take snapshots through the node's own API, on the test's clock: snapshot management policies
-//! (ADR 0072) and ISM's snapshot action (ADR 0073).
+//! (ADR 0072), ISM's snapshot action (ADR 0073) and the actions that change an index (ADR 0152).
 
+mod actions;
 mod ism;
 mod sm;
 mod streams;
@@ -9,6 +10,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum_test::TestServer;
+use edgewit::sm_jobs::ForceMerges;
 use edgewit_core::{catalog::Catalog, engine::Engine};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -17,6 +19,7 @@ use tempfile::TempDir;
 pub(crate) struct Node {
     engine: Arc<Engine>,
     app: Router,
+    pub(crate) merges: Arc<ForceMerges>,
     pub(crate) server: TestServer,
     _dirs: (TempDir, TempDir),
 }
@@ -48,6 +51,7 @@ pub(crate) async fn node() -> Node {
     Node {
         engine,
         app,
+        merges: Arc::default(),
         server,
         _dirs: (data, repo),
     }

@@ -103,3 +103,64 @@ fn the_analyzers_are_copied() {
     let copy = CreateBody::parse(body.to_string().as_bytes()).unwrap();
     assert_eq!(copy.settings.analysis, source.settings.analysis);
 }
+
+#[test]
+fn an_endpoint_names_its_action() {
+    let names = ["_clone", "_split", "_shrink", "_resize"]
+        .map(|endpoint| Action::of(endpoint).map(Action::name));
+    assert_eq!(names, [Some("clone"), Some("split"), Some("shrink"), None]);
+}
+
+/// The errors for a number of shards that an action cannot reach, as OpenSearch 3.10.1 words them.
+#[rstest]
+#[case::as_many(Action::Clone, 4, 4, None)]
+#[case::clone_to_more(
+    Action::Clone,
+    4,
+    8,
+    Some("the number of target shards (8) must be the same as the number of source shards (4)")
+)]
+#[case::a_factor(Action::Shrink, 4, 2, None)]
+#[case::shrink_to_more(
+    Action::Shrink,
+    4,
+    8,
+    Some("the number of target shards [8] must be less that the number of source shards [4]")
+)]
+#[case::no_factor(
+    Action::Shrink,
+    4,
+    3,
+    Some("the number of source shards [4] must be a multiple of [3]")
+)]
+#[case::a_multiple(Action::Split, 4, 8, None)]
+#[case::split_to_fewer(
+    Action::Split,
+    4,
+    2,
+    Some("the number of source shards [4] must be less that the number of target shards [2]")
+)]
+#[case::no_multiple(
+    Action::Split,
+    4,
+    6,
+    Some("the number of source shards [4] must be a factor of [6]")
+)]
+#[case::past_the_routing_shards(
+    Action::Split,
+    4,
+    32,
+    Some("the number of routing shards [16] must be a multiple of the target shards [32]")
+)]
+#[case::one_shard_into_any(Action::Split, 1, 5, None)]
+fn the_number_of_shards_an_action_reaches(
+    #[case] action: Action,
+    #[case] from: u32,
+    #[case] to: u32,
+    #[case] refused: Option<&str>,
+) {
+    let source = source(&json!({"number_of_shards": from, "number_of_routing_shards": 16}));
+    let body = json!({"settings": {"index.number_of_shards": to}});
+    let created = created((action, &body), &source, 0);
+    assert_eq!(created.err().map(|error| error.reason).as_deref(), refused);
+}
