@@ -48,10 +48,12 @@ fn bad_counts_are_refused_as_opensearch_refuses_them(#[case] value: &str, #[case
 #[test]
 fn the_timeout_defaults_to_a_minute() {
     let active = ActiveShards::parse(&[]).unwrap();
-    assert_eq!(active.timeout, Duration::from_secs(60));
-    assert_eq!(active.shown, "1m");
+    assert_eq!(active.timeout.limit, Duration::from_secs(60));
+    assert_eq!(active.timeout.shown, "1m");
     let active = ActiveShards::parse(&query(&[("timeout", "5s")])).unwrap();
-    assert_eq!(active.timeout, Duration::from_secs(5));
+    assert_eq!(active.timeout.limit, Duration::from_secs(5));
+    let active = ActiveShards::parse(&query(&[("timeout", "-1")])).unwrap();
+    assert_eq!(active.timeout.limit, Duration::ZERO);
 }
 
 #[rstest]

@@ -24,6 +24,7 @@ mod guards;
 mod held;
 mod hidden;
 mod import;
+mod inactive;
 mod narrowing;
 mod next_copy;
 mod pending;
