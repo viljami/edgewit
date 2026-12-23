@@ -170,6 +170,7 @@ the ones in force.
 | `refresh_interval` | `1s` | yes | How soon a write shows up in searches |
 | `default_pipeline`, `final_pipeline` | `_none` | yes | The [ingest pipelines](../ingestion/#ingest-pipelines) of its writes |
 | `hidden` | `false` | yes | Wildcards such as `logs-*` skip the index |
+| `blocks.write`, `blocks.read`, `blocks.read_only`, `blocks.metadata` | `false` | yes | [Blocks](#block-an-index) that freeze an index (vNEXT) |
 | `blocks.read_only_allow_delete` | `false` | yes | Refuses writes with a 429 and lets deletes through. Set by the flood-stage disk watermark |
 | `unassigned.node_left.delayed_timeout` | `1m` | yes | How long a cluster waits for a node that left before it copies the node's replicas elsewhere |
 | `routing.allocation.require.*`, `include.*`, `exclude.*` | none | yes | Which nodes may hold the index, by name, address or attribute |
@@ -185,6 +186,30 @@ the ones in force.
 `codec`, `translog.durability`, `translog.sync_interval`, `priority` and
 `append_only.enabled: false` are accepted, checked and shown, and change nothing: templates written for OpenSearch
 apply as they are. Any other setting is refused with OpenSearch's `settings_exception`.
+
+### Block an index
+
+A block protects an index that is finished, such as last month's logs:
+
+```sh
+curl -X PUT localhost:9200/logs-2026-11/_block/write
+curl -X POST localhost:9200/logs-2026-11/_doc -H 'Content-Type: application/json' -d '{"message": "late"}'
+# 403 cluster_block_exception: index [logs-2026-11] blocked by: [FORBIDDEN/8/index write (api)];
+```
+
+| Block | Refuses |
+|---|---|
+| `write` | Writing and deleting documents |
+| `read` | Searching and reading documents |
+| `read_only` | Writing and deleting documents; changing settings, mappings and aliases; merging, closing, opening, rolling over or deleting the index |
+| `metadata` | Showing or changing settings, mappings, aliases and statistics; deleting the index |
+
+Lift a block with its setting: `PUT /logs-2026-11/_settings` with `{"index.blocks.write": null}`. To lift `read_only` or
+`metadata`, send that setting alone: beside another change it is refused.
+
+- While one index has the `metadata` block, requests that list every index, such as `GET /_cat/indices`, are refused too.
+- `data.retention` waits while a block refuses deletes.
+- In a cluster, every node must run vNEXT or later before a block can be turned on.
 
 ## Cluster settings
 
