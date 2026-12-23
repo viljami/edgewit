@@ -80,5 +80,5 @@ Edgewit warns at startup about a node that is easy to reach or to read:
   Bind to `127.0.0.1:9200`, or leave security on, to make it go away.
 
 - Security on, a non-loopback address and no `tls.*`: passwords cross the network unencrypted.
-- A TLS private key that other users can read, or that anyone but its owner can change. Make it `chmod 600`, or give
+- A TLS private key, or the key file of [encryption on disk](../encryption/), that other users can read, or that anyone but its owner can change. Make it `chmod 600`, or give
   the Docker or Kubernetes secret `mode: 0400`.

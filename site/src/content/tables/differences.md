@@ -28,6 +28,8 @@
 
 | `script_fields` | Painless | only an empty `script_fields` is accepted |
 
+| Encryption on disk | none; the file system or a cloud service encrypts | `encryption.key_file` encrypts everything in the data directory (vNEXT, see [Encryption on disk](../../guides/encryption/)). Snapshots are not encrypted yet |
+
 | Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries (round robin, no adaptive replica selection) |
 
 | A node that dies during searches | the next copy of its shards is asked; a shard without one is in `_shards.failed` | the same (7.2.0), after looking for a copy for up to 2 seconds |
