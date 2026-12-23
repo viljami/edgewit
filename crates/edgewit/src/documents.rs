@@ -97,7 +97,7 @@ impl Refresh {
 )]
 pub async fn put(
     State(engine): State<Arc<Engine>>,
-    State(ingest): State<Ingest>,
+    ingest: Ingest,
     Path((index, id)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -131,7 +131,7 @@ pub async fn put(
 )]
 pub async fn post(
     State(engine): State<Arc<Engine>>,
-    State(ingest): State<Ingest>,
+    ingest: Ingest,
     Path((index, id)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -165,7 +165,7 @@ pub async fn post(
 )]
 pub async fn post_auto_id(
     State(engine): State<Arc<Engine>>,
-    State(ingest): State<Ingest>,
+    ingest: Ingest,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -199,7 +199,7 @@ pub async fn post_auto_id(
 )]
 pub async fn create_put(
     State(engine): State<Arc<Engine>>,
-    State(ingest): State<Ingest>,
+    ingest: Ingest,
     Path((index, id)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -233,7 +233,7 @@ pub async fn create_put(
 )]
 pub async fn create_post(
     State(engine): State<Arc<Engine>>,
-    State(ingest): State<Ingest>,
+    ingest: Ingest,
     Path((index, id)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,

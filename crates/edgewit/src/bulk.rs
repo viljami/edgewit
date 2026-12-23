@@ -50,7 +50,7 @@ const BATCH_BYTES: usize = 4 << 20;
 )]
 pub async fn post_all(
     State(engine): State<Arc<Engine>>,
-    State(ingest): State<Ingest>,
+    ingest: Ingest,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     headers: HeaderMap,
@@ -81,7 +81,7 @@ pub async fn post_all(
 )]
 pub async fn put_all(
     State(engine): State<Arc<Engine>>,
-    State(ingest): State<Ingest>,
+    ingest: Ingest,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     headers: HeaderMap,
@@ -113,7 +113,7 @@ pub async fn put_all(
 )]
 pub async fn post(
     State(engine): State<Arc<Engine>>,
-    State(ingest): State<Ingest>,
+    ingest: Ingest,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -146,7 +146,7 @@ pub async fn post(
 )]
 pub async fn put(
     State(engine): State<Arc<Engine>>,
-    State(ingest): State<Ingest>,
+    ingest: Ingest,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
