@@ -20,6 +20,7 @@ Elasticsearch (index-management issue 44, elasticsearch issue 49392). OpenSearch
   oldest indices of the policy with a copy there go on, as many as it takes.
 - **Age is the creation date.** It is known for every index and does not move with late documents.
 - **Two indices never go:** the one that takes the writes of a data stream or an alias, and the newest of the policy.
+  An alias of a single index takes writes without `is_write_index`, so that index stays unless it is `false`.
   Without the second, a policy over plain indices could delete the index a client writes to.
 - **An index on its way out counts as freed** for `min_free_disk`, so a slow deletion does not take the next index with it.
   One whose policy failed does not.
