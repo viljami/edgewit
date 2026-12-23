@@ -145,7 +145,7 @@ pub fn run(
             }
         }
         if refresh {
-            shard.refresh()?;
+            shard.refresh_copies()?;
         }
         if outcome.conflict.is_some() || outcome.cancelled {
             break;
