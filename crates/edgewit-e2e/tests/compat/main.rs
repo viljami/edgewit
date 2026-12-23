@@ -79,6 +79,7 @@ mod indices;
 mod ingest;
 mod ingest_parsers;
 mod ingest_processors;
+mod ingest_user_agent;
 mod ip;
 mod ism;
 mod ism_actions;
