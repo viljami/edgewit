@@ -154,6 +154,26 @@ async fn reading_indexed_values_of_a_masked_field_is_refused(
     assert!(reason(&response).starts_with(what), "{}", reason(&response));
 }
 
+/// `explain` would name the word that a query with a guess found.
+#[rstest]
+#[case::in_the_body("/patients/_search", json!({"explain": true}))]
+#[case::in_the_url("/patients/_search?explain=true", json!({}))]
+#[tokio::test]
+async fn explain_is_refused(#[case] path: &str, #[case] mut body: Value) {
+    let (fixture, (name, value)) = patients().await;
+    body["query"] = json!({"fuzzy": {"ssn": "123-45-6780"}});
+
+    let response = fixture
+        .server
+        .post(path)
+        .add_header(name, value)
+        .json(&body)
+        .await;
+
+    assert_eq!(response.status_code(), StatusCode::FORBIDDEN);
+    assert!(!response.text().contains("123-45-6789"));
+}
+
 #[tokio::test]
 async fn an_aggregation_on_an_unmasked_field_is_answered() {
     let (fixture, (name, value)) = patients().await;

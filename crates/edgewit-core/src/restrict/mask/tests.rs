@@ -81,6 +81,7 @@ fn a_search_that_reads_only_unmasked_fields_is_allowed() {
         "fields": ["ssn"],
         "docvalue_fields": ["ssn"],
         "highlight": {"fields": {"ssn": {}}},
+        "explain": false,
     });
     assert_eq!(in_use(&Hashes, &body), None);
 }
@@ -108,6 +109,22 @@ fn masked_fields_in_aggregations_sorts_and_collapse_are_found() {
         (
             json!({"sort": {"_script": {"type": "string"}}}),
             "a sort on a script",
+        ),
+        (
+            json!({"aggs": {"a": {"terms": {"field": "name"}, "aggs": {"b": {"top_hits": {"sort": [{"ssn": "asc"}]}}}}}}),
+            "a sort of [top_hits] on masked field [ssn]",
+        ),
+        (
+            json!({"query": {"bool": {"must": [{"nested": {"path": "card", "inner_hits": {"sort": "card.number"}}}]}}}),
+            "a sort of [inner_hits] on masked field [card.number]",
+        ),
+        (
+            json!({"query": {"fuzzy": {"ssn": "123-45-6780"}}, "explain": true}),
+            "[explain]",
+        ),
+        (
+            json!({"aggs": {"a": {"top_hits": {"explain": "true"}}}}),
+            "[explain]",
         ),
         (
             json!({"collapse": {"field": "ssn"}}),
