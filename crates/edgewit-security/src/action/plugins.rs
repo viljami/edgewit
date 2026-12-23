@@ -2,7 +2,20 @@
 
 use super::{Access, UNCLASSIFIED, cluster, index};
 
-pub(super) fn ism(method: &str, rest: &[&str]) -> Access {
+/// The action of `/_plugins/` and then `path`.
+pub(super) fn action(method: &str, path: &[&str]) -> Access {
+    match path {
+        ["_ism", rest @ ..] => ism(method, rest),
+        ["_rollup", "jobs", rest @ ..] => rollups(method, rest),
+        ["_sm", "policies", rest @ ..] => snapshot_management(method, rest),
+        ["_alerting", rest @ ..] => alerting(method, rest),
+        ["_notifications", rest @ ..] => notifications(method, rest),
+        ["_replication", rest @ ..] => replication(rest),
+        _ => cluster(&[UNCLASSIFIED]),
+    }
+}
+
+fn ism(method: &str, rest: &[&str]) -> Access {
     let action = match (rest, method) {
         (["policies"], _) => "cluster:admin/opendistro/ism/policy/search",
         (["policies", _], "GET" | "HEAD") => "cluster:admin/opendistro/ism/policy/get",
@@ -16,7 +29,7 @@ pub(super) fn ism(method: &str, rest: &[&str]) -> Access {
     cluster(&[action])
 }
 
-pub(super) fn rollups(method: &str, rest: &[&str]) -> Access {
+fn rollups(method: &str, rest: &[&str]) -> Access {
     let action = match (rest, method) {
         ([], _) => "cluster:admin/opendistro/rollup/search",
         ([_], "GET" | "HEAD") => "cluster:admin/opendistro/rollup/get",
@@ -30,7 +43,7 @@ pub(super) fn rollups(method: &str, rest: &[&str]) -> Access {
     cluster(&[action])
 }
 
-pub(super) fn snapshot_management(method: &str, rest: &[&str]) -> Access {
+fn snapshot_management(method: &str, rest: &[&str]) -> Access {
     let action = match (rest, method) {
         ([], _) => "cluster:admin/opensearch/snapshot_management/policy/search",
         ([_], "GET" | "HEAD") => "cluster:admin/opensearch/snapshot_management/policy/get",
@@ -45,7 +58,7 @@ pub(super) fn snapshot_management(method: &str, rest: &[&str]) -> Access {
 }
 
 /// The replication plugin's actions: on a follower index (ADR 0087) and on the auto-follow rules (ADR 0089).
-pub(super) fn replication(rest: &[&str]) -> Access {
+fn replication(rest: &[&str]) -> Access {
     let action = match rest {
         ["_autofollow"] => {
             return cluster(&["cluster:admin/plugins/replication/autofollow/update"]);
@@ -67,7 +80,29 @@ pub(super) fn replication(rest: &[&str]) -> Access {
     index(action, rest[0])
 }
 
-pub(super) fn notifications(method: &str, rest: &[&str]) -> Access {
+fn alerting(method: &str, rest: &[&str]) -> Access {
+    cluster(&[match (method, rest) {
+        ("GET", ["monitors", "alerts"]) => "cluster:admin/opendistro/alerting/alerts/get",
+        ("GET" | "POST", ["monitors", "_search"]) => {
+            "cluster:admin/opendistro/alerting/monitor/search"
+        }
+        ("POST", ["monitors", "_execute"] | ["monitors", _, "_execute"]) => {
+            "cluster:admin/opendistro/alerting/monitor/execute"
+        }
+        ("POST", ["monitors", _, "_acknowledge", "alerts"]) => {
+            "cluster:admin/opendistro/alerting/alerts/ack"
+        }
+        ("GET" | "HEAD", ["monitors", _]) => "cluster:admin/opendistro/alerting/monitor/get",
+        ("POST", ["monitors"]) | ("PUT", ["monitors", _]) => {
+            "cluster:admin/opendistro/alerting/monitor/write"
+        }
+        ("DELETE", ["monitors", _]) => "cluster:admin/opendistro/alerting/monitor/delete",
+        ("GET", ["stats"]) => "cluster:admin/opendistro/_scheduled_jobs/stats",
+        _ => UNCLASSIFIED,
+    }])
+}
+
+fn notifications(method: &str, rest: &[&str]) -> Access {
     cluster(&[match (method, rest) {
         ("GET" | "HEAD", ["configs", ..]) => "cluster:admin/opensearch/notifications/configs/get",
         ("POST", ["configs"]) => "cluster:admin/opensearch/notifications/configs/create",

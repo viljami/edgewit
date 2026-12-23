@@ -56,7 +56,7 @@ Still missing:
 | Plugin | Endpoints | Edge relevance |
 |---|---|---|
 | More SQL and PPL functions; PPL's other commands | `_plugins/_sql` beyond `SELECT` with expression columns, `GROUP BY` and the catalog (ADR 0046, ADR 0047, ADR 0050), `_plugins/_ppl` beyond `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare` (ADR 0048, ADR 0050), `_plugins/_query` | Dashboards' Query Workbench, PPL in Discover |
-| Alerting | `_plugins/_alerting` (`_plugins/_notifications` is there since vNEXT, ADR 0194) | Grafana alerting already works against Edgewit |
+| Alerting: document-level, PPL and composite monitors, comments | `_plugins/_alerting/workflows`, `…/findings`, `…/comments` | Query, bucket and cluster metrics monitors are there since vNEXT (ADR 0195), with notification channels (ADR 0194) |
 | Anomaly detection, k-NN, neural search, ML Commons, learning to rank | | Heavy for a Pi |
 | `cluster.indices.replication.strategy` | The default replication of new indices | Segment replication itself is done (3.46.0, ADR 0100) |
 | Observability, reporting, index transforms, async search | `_plugins/_transform`, `_plugins/_asynchronous_search` | Transforms overlap rollups |

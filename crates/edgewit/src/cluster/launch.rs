@@ -86,11 +86,13 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
     tokio::spawn(super::disk::run(Arc::clone(&context)));
     tokio::spawn(crate::ccr::follow::run(Arc::clone(&context)));
     tokio::spawn(crate::ccr::watch::run(Arc::clone(&context)));
-    tokio::spawn(crate::forward::run::run(crate::forward::run::Source {
+    let source = crate::forward::run::Source {
         engine: Arc::clone(&engine),
         node: Arc::clone(&node),
         cluster: Some(Arc::clone(&context)),
-    }));
+    };
+    tokio::spawn(crate::forward::run::run(source.clone()));
+    crate::alerting::run::start(source, route::router(Arc::clone(&context)));
     tokio::spawn(jobs::run_sm(
         Arc::clone(&context),
         route::router(Arc::clone(&context)),

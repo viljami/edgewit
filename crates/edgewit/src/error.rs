@@ -306,7 +306,7 @@ impl IntoResponse for OpenSearchError {
 }
 
 /// The rarely set parts of an [`OpenSearchError`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Detail {
     /// `root_cause[0].reason` when it differs from `reason`.
     root_cause: Option<String>,

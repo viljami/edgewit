@@ -45,7 +45,7 @@ pub(super) const EXPIRED: &str = "changes_expired_exception";
 /// How many pages of one index are sent before the other indices of its rule get their turn.
 const PAGES: usize = 100;
 
-/// Where the job reads and stores.
+/// Where a job that one node runs for all reads and stores.
 #[derive(Clone)]
 pub struct Source {
     pub engine: Arc<Engine>,
@@ -100,8 +100,8 @@ pub async fn run(source: Source) {
 }
 
 impl Source {
-    /// Whether this node runs the rules now.
-    fn active(&self) -> bool {
+    /// Whether this node runs the job now.
+    pub(crate) fn active(&self) -> bool {
         let forwarder = &self.node.forwarder;
         let ready = !forwarder.secured || forwarder.security.get().is_some();
         ready

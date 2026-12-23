@@ -109,6 +109,19 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         {
             Kind::Metadata
         }
+        // The manager runs the monitors, so runs and changes of the alerts keep out of each other's way there.
+        ["_plugins", "_alerting", "stats"]
+        | ["_plugins", "_alerting", "monitors", "_execute"]
+        | ["_plugins", "_alerting", "monitors", _, "_execute"]
+        | [
+            "_plugins",
+            "_alerting",
+            "monitors",
+            _,
+            "_acknowledge",
+            "alerts",
+        ] => Kind::Manager,
+        ["_plugins", "_alerting", "monitors", "_search"] => Kind::Local,
         ["_plugins", "_replication", _, "_start"] if write => Kind::RemoteMetadata,
         [
             "_index_template" | "_component_template" | "_data_stream",
@@ -118,6 +131,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         | ["_plugins", "_ism" | "_rollup" | "_sm" | "_replication", ..]
         | ["_edgewit", "_forward", ..]
         | ["_plugins", "_notifications", "configs", ..]
+        | ["_plugins", "_alerting", "monitors", ..]
             if write =>
         {
             Kind::Metadata

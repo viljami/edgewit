@@ -1,11 +1,11 @@
 //! What a script's expression is worth, with Painless' numbers: integers divide to integers, a `null` has no
 //! arithmetic, and only a boolean decides.
 
-use std::{cmp::Ordering, collections::HashMap};
+use std::{cmp::Ordering, collections::HashMap, sync::Arc};
 
 use super::{
     super::values::{to_f64, to_i64},
-    Expr, Lang, Op,
+    Expr, Lang, Op, path,
 };
 use crate::{
     aggs::moving,
@@ -14,12 +14,15 @@ use crate::{
 };
 
 /// A value of a script.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Val {
     Null,
     Bool(bool),
     Int(i64),
     Num(f64),
+    Text(Arc<str>),
+    /// An object or a list, which is only good for telling that it is there.
+    Whole,
 }
 
 /// Why a script stopped: the error under OpenSearch's `script_exception`.
@@ -73,7 +76,7 @@ impl Val {
     pub fn number(self) -> Result<f64, Failure> {
         match self {
             Self::Null => Err(Failure::Null),
-            Self::Bool(_) => Err(Failure::Type),
+            Self::Bool(_) | Self::Text(_) | Self::Whole => Err(Failure::Type),
             Self::Int(n) => Ok(to_f64(n)),
             Self::Num(x) => Ok(x),
         }
@@ -85,13 +88,15 @@ pub(super) struct Scope<'a> {
     pub params: &'a HashMap<String, Val>,
     pub values: &'a [f64],
     pub lang: Lang,
+    pub ctx: &'a serde_json::Value,
 }
 
 impl Scope<'_> {
     pub fn eval(&self, expr: &Expr) -> Result<Val, Failure> {
         Ok(match expr {
-            Expr::Literal(value) => *value,
-            Expr::Param(name) => match self.params.get(name).copied().unwrap_or(Val::Null) {
+            Expr::Literal(value) => value.clone(),
+            Expr::Ctx(steps) => path::read(self.ctx, steps),
+            Expr::Param(name) => match self.params.get(name).cloned().unwrap_or(Val::Null) {
                 Val::Int(n) if self.lang == Lang::Expression => Val::Num(to_f64(n)),
                 Val::Null if self.lang == Lang::Expression => Val::Num(0.0),
                 value => value,
@@ -156,15 +161,18 @@ impl Scope<'_> {
 
     fn binary(&self, op: Op, left: Val, right: Val) -> Result<Val, Failure> {
         if matches!(op, Op::Eq | Op::Ne) {
-            let same = match (left, right) {
+            let same = match (&left, &right) {
                 (Val::Null, Val::Null) => true,
                 (Val::Bool(a), Val::Bool(b)) => a == b,
-                (Val::Null | Val::Bool(_), _) | (_, Val::Null | Val::Bool(_)) => false,
-                (a, b) => a.number()?.partial_cmp(&b.number()?) == Some(Ordering::Equal),
+                (Val::Text(a), Val::Text(b)) => a == b,
+                (Val::Int(_) | Val::Num(_), Val::Int(_) | Val::Num(_)) => {
+                    left.number()?.partial_cmp(&right.number()?) == Some(Ordering::Equal)
+                }
+                _ => false,
             };
             return Ok(self.flag(same == (op == Op::Eq)));
         }
-        if let (Val::Int(a), Val::Int(b)) = (left, right) {
+        if let (&Val::Int(a), &Val::Int(b)) = (&left, &right) {
             let whole = match op {
                 Op::Add => Some(a.wrapping_add(b)),
                 Op::Sub => Some(a.wrapping_sub(b)),
@@ -201,8 +209,12 @@ fn math(name: &str, args: &[Val]) -> Result<Val, Failure> {
     if let (&[Val::Int(a)], "abs") = (args, name) {
         return Ok(Val::Int(a.wrapping_abs()));
     }
-    let x = args.first().map_or(Ok(f64::NAN), |arg| arg.number())?;
-    let y = args.get(1).map_or(Ok(f64::NAN), |arg| arg.number())?;
+    let x = args
+        .first()
+        .map_or(Ok(f64::NAN), |arg| arg.clone().number())?;
+    let y = args
+        .get(1)
+        .map_or(Ok(f64::NAN), |arg| arg.clone().number())?;
     let either_nan = x.is_nan() || y.is_nan();
     Ok(Val::Num(match name {
         "abs" => x.abs(),

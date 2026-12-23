@@ -1,5 +1,7 @@
 //! Reading a script: statements (`if`, `return`) over expressions, by recursive descent.
 
+use std::collections::HashMap;
+
 use super::{Expr, Lang, Op, Val};
 
 /// The most operands, operators and parentheses one script may have, which bounds the recursion that reads and runs it.
@@ -55,12 +57,15 @@ const LEVELS: &[&[(&str, Op)]] = &[
 ];
 
 pub(super) struct Parser<'a> {
-    text: &'a str,
+    pub(super) text: &'a str,
     lang: Lang,
-    parts: usize,
+    pub(super) parts: usize,
     depth: usize,
     /// How many paths end without a `return`.
     open: usize,
+    /// The variables of a condition, each with how many parts it has; `None` in the scripts of aggregations, which have
+    /// neither variables nor texts nor `ctx`.
+    pub(super) variables: Option<HashMap<String, (Expr, usize)>>,
 }
 
 impl<'a> Parser<'a> {
@@ -71,6 +76,7 @@ impl<'a> Parser<'a> {
             parts: 0,
             depth: 0,
             open: 0,
+            variables: None,
         }
     }
 
@@ -87,6 +93,9 @@ impl<'a> Parser<'a> {
     /// `if (condition) …`, with what follows as its `else`, or `return expression;`. Without a `return` on some path the
     /// script gives `null`, as in Painless.
     fn statements(&mut self) -> Option<Expr> {
+        while self.variables.is_some() && self.declares() {
+            self.declaration()?;
+        }
         self.skip();
         if self.text.is_empty() || self.text.starts_with('}') {
             self.open += 1;
@@ -140,7 +149,7 @@ impl<'a> Parser<'a> {
         is_return.then(|| self.statements())?
     }
 
-    fn choice(&mut self) -> Option<Expr> {
+    pub(super) fn choice(&mut self) -> Option<Expr> {
         self.enter()?;
         let mut expr = self.level(0)?;
         if self.eat("?") {
@@ -189,6 +198,9 @@ impl<'a> Parser<'a> {
         if self.text.starts_with('(') {
             return self.parenthesized();
         }
+        if self.variables.is_some() && self.text.starts_with(['\'', '"']) {
+            return Some(Expr::Literal(Val::Text(self.quoted()?.into())));
+        }
         let end = self
             .text
             .find(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '_'))
@@ -205,6 +217,9 @@ impl<'a> Parser<'a> {
             "params" => return self.key(),
             "Double.isNaN" => return Some(Expr::Math("isNaN", self.args(1)?)),
             _ => {}
+        }
+        if let Some((expr, parts, rest)) = self.known(word) {
+            return self.path(expr, parts, rest);
         }
         if let Some(name) = word.strip_prefix("params.") {
             return (!name.is_empty() && !name.contains('.')).then(|| Expr::Param(name.to_owned()));
@@ -241,11 +256,16 @@ impl<'a> Parser<'a> {
         if !self.eat("[") {
             return None;
         }
+        let name = self.quoted()?;
+        self.eat("]").then_some(Expr::Param(name))
+    }
+
+    /// A text in quotes.
+    pub(super) fn quoted(&mut self) -> Option<String> {
         let quote = ["'", "\""].into_iter().find(|quote| self.eat(quote))?;
-        let (name, rest) = self.text.split_once(quote)?;
+        let (text, rest) = self.text.split_once(quote)?;
         self.text = rest;
-        let name = name.to_owned();
-        (self.eat("]") && !name.contains('\\')).then_some(Expr::Param(name))
+        (!text.contains('\\')).then(|| text.to_owned())
     }
 
     fn parenthesized(&mut self) -> Option<Expr> {
@@ -293,22 +313,26 @@ impl<'a> Parser<'a> {
             .then_some(Expr::Literal(Val::Num(number)))
     }
 
+    fn count(&mut self) -> Option<()> {
+        self.add(1)
+    }
+
     fn enter(&mut self) -> Option<()> {
         self.depth += 1;
         (self.depth <= DEEPEST).then_some(())
     }
 
-    fn count(&mut self) -> Option<()> {
-        self.parts += 1;
+    pub(super) fn add(&mut self, parts: usize) -> Option<()> {
+        self.parts += parts;
         (self.parts <= MOST).then_some(())
     }
 
-    fn skip(&mut self) {
+    pub(super) fn skip(&mut self) {
         self.text = self.text.trim_start();
     }
 
     /// Takes the operator `text`, if it comes next.
-    fn eat(&mut self, text: &str) -> bool {
+    pub(super) fn eat(&mut self, text: &str) -> bool {
         self.skip();
         let rest = self.text.strip_prefix(text);
         self.text = rest.unwrap_or(self.text);
@@ -316,7 +340,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Takes the keyword `word`, if it comes next.
-    fn word(&mut self, word: &str) -> bool {
+    pub(super) fn word(&mut self, word: &str) -> bool {
         self.skip();
         let is_part = |c: char| c.is_ascii_alphanumeric() || c == '_';
         match self.text.strip_prefix(word) {

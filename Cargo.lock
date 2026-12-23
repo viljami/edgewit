@@ -814,6 +814,7 @@ dependencies = [
  "axum-test",
  "base64 0.22.1",
  "chrono",
+ "edgewit-alerting",
  "edgewit-cluster",
  "edgewit-core",
  "edgewit-crypto",
@@ -854,6 +855,17 @@ dependencies = [
  "utoipa",
  "utoipa-axum",
  "utoipa-swagger-ui",
+]
+
+[[package]]
+name = "edgewit-alerting"
+version = "8.4.0"
+dependencies = [
+ "edgewit-core",
+ "jiff",
+ "rstest",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

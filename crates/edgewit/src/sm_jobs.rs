@@ -10,11 +10,7 @@ use std::{
     time::Duration,
 };
 
-use axum::{
-    Router,
-    body::{Body, to_bytes},
-    http::{Method, Request, header},
-};
+use axum::{Router, http::Method};
 use edgewit_core::{
     engine::Engine,
     ism::{
@@ -27,7 +23,8 @@ use edgewit_core::{
     },
 };
 use serde_json::Value;
-use tower::ServiceExt as _;
+
+use crate::internal;
 
 /// How often the policies are checked. Schedules have minutes as their unit.
 pub const EVERY: Duration = Duration::from_secs(10);
@@ -88,9 +85,9 @@ impl Merges for IsmApi<'_> {
                 "/{}/_forcemerge?max_num_segments={max_segments}",
                 encode(&name)
             );
-            let ended = match send(router, Method::POST, &path, None).await {
+            let ended = match internal::send(router, Method::POST, &path, None).await {
                 Ok(answer) => outcome(&answer),
-                Err(reason) => Merge::Failed(reason),
+                Err(failed) => Merge::Failed(failed.reason),
             };
             merges.lock().insert(name, ended);
         });
@@ -128,40 +125,10 @@ impl Snapshots for IsmApi<'_> {
 impl Api<'_> {
     /// Sends a request and reads its JSON answer, or the reason of its error.
     fn call(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Value, String> {
-        tokio::runtime::Handle::current().block_on(send(self.router.clone(), method, path, body))
+        let sent = internal::send(self.router.clone(), method, path, body);
+        let answer = tokio::runtime::Handle::current().block_on(sent);
+        answer.map_err(|failed| failed.reason)
     }
-}
-
-/// Sends a request to `router` and reads its JSON answer, or the reason of its error.
-async fn send(
-    router: Router,
-    method: Method,
-    path: &str,
-    body: Option<&Value>,
-) -> Result<Value, String> {
-    let mut request = Request::builder().method(method).uri(path);
-    if body.is_some() {
-        request = request.header(header::CONTENT_TYPE, "application/json");
-    }
-    let request = request
-        .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
-        .map_err(|err| err.to_string())?;
-    let response = match router.oneshot(request).await {
-        Ok(response) => response,
-        Err(never) => match never {},
-    };
-    let ok = response.status().is_success();
-    let bytes = to_bytes(response.into_body(), usize::MAX)
-        .await
-        .map_err(|err| err.to_string())?;
-    let answer: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-    if ok {
-        return Ok(answer);
-    }
-    Err(answer["error"]["reason"].as_str().map_or_else(
-        || String::from_utf8_lossy(&bytes).into_owned(),
-        str::to_owned,
-    ))
 }
 
 impl Snapshots for Api<'_> {

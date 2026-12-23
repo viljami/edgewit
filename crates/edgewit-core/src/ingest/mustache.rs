@@ -126,7 +126,8 @@ fn lookup<'a>(doc: &'a Document, path: &str) -> Option<&'a Value> {
 }
 
 /// A value as a template writes it: a list as the map of its positions, as OpenSearch's template model holds it.
-fn display(value: &Value) -> String {
+#[must_use]
+pub fn display(value: &Value) -> String {
     match value {
         Value::Null => String::new(),
         Value::Array(items) => {
@@ -142,7 +143,7 @@ fn display(value: &Value) -> String {
 }
 
 /// Writes `text` as the inside of a JSON string, as OpenSearch escapes template values.
-fn escape_json(text: &str, out: &mut String) {
+pub fn escape_json(text: &str, out: &mut String) {
     for ch in text.chars() {
         match ch {
             '"' => out.push_str("\\\""),

@@ -38,6 +38,8 @@ pub struct Node {
     pub forwarder: Arc<crate::forward::Forwarder>,
     /// Sending messages to channels (ADR 0194).
     pub notifier: Arc<crate::notifications::Notifier>,
+    /// What the runs of monitors (ADR 0195) keep.
+    pub alerting: Arc<crate::alerting::Alerting>,
     /// The clusters `_reindex` may read from (ADR 0136).
     pub remotes: Arc<crate::reindex::remote::Remotes>,
     /// The cluster settings `PUT /_cluster/settings` keeps.
@@ -78,6 +80,7 @@ impl Default for Node {
             pressure: Arc::default(),
             forwarder: Arc::default(),
             notifier: Arc::default(),
+            alerting: Arc::default(),
             remotes: Arc::default(),
             settings: Arc::default(),
             pipelines: Arc::default(),
@@ -128,6 +131,7 @@ impl Node {
                 crate::notifications::Notifier::new(&config.notifications)
                     .map_err(io::Error::other)?,
             ),
+            alerting: Arc::default(),
             remotes: Arc::new(
                 crate::reindex::remote::Remotes::new(&config.reindex).map_err(io::Error::other)?,
             ),
