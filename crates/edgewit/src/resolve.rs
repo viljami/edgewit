@@ -12,7 +12,10 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::catalog::{Catalog, IndexMeta, glob_matches};
+use edgewit_core::{
+    alias,
+    catalog::{Catalog, IndexMeta, glob_matches},
+};
 use serde_json::{Value, json};
 
 use crate::{params, render};
@@ -48,8 +51,10 @@ fn resolve(catalog: &Catalog, expr: &str) -> Value {
     let all = catalog.list();
     let mut aliases: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for meta in &all {
-        for alias in meta.aliases.keys() {
-            aliases.entry(alias).or_default().insert(&meta.name);
+        for (owner, owned) in alias::owners(meta) {
+            for (alias, _) in owned {
+                aliases.entry(alias).or_default().insert(owner);
+            }
         }
     }
     let mut streams: BTreeMap<&str, Vec<&IndexMeta>> = BTreeMap::new();

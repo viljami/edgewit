@@ -207,7 +207,7 @@ pub fn next_name(old: &str) -> Result<String, IndexError> {
     Ok(format!("{stem}-{next:06}"))
 }
 
-/// Rolls `target` (an alias or a data stream) over to `new_index` (or the next name) when no condition is given or one is met, as of
+/// Rolls `target` (an alias, or a data stream or its alias) over to `new_index` (or the next name) when no condition is given or one is met, as of
 /// `now_ms`. With `dry_run`, checks and answers without changing anything.
 ///
 /// # Errors
@@ -228,6 +228,8 @@ pub fn run(
             "rollover target is a [concrete index] but one of [alias,data_stream] was expected",
         ));
     }
+    let streamed = catalog.stream_written_as(target);
+    let target = streamed.as_deref().unwrap_or(target);
     let stream = catalog.stream(target);
     if stream.is_some() {
         check_stream_request(new_index, request)?;

@@ -120,7 +120,7 @@ pub async fn post(
         let include_aliases = body["include_aliases"].as_bool().unwrap_or(true);
         let mut shards = 0;
         for Step { source, target, .. } in &plan {
-            let index_body = index_body(&info.indices[source].body, &body, include_aliases);
+            let index_body = index_body(&info.indices[source], &body, include_aliases);
             shards += if searched {
                 searchable::restore(&engine, (&repository, &info), (source, target), index_body)?
             } else {
@@ -131,7 +131,7 @@ pub async fn post(
             .iter()
             .filter(|step| step.of_stream)
             .map(|step| (&step.source, step.target.as_str()));
-        adopt_streams(&engine, &info, restored)?;
+        adopt_streams(&engine, &info, restored, include_aliases)?;
         Ok((plan.into_iter().map(|step| step.target).collect::<Vec<_>>(), shards))
     })
     .await?;
@@ -146,7 +146,7 @@ pub async fn post(
 }
 
 /// Makes data streams again of the restored backing indices of `info`, each given with the name it has now. One whose
-/// new name is no longer a backing index's stays an index.
+/// new name is no longer a backing index's stays an index. A stream gets its aliases back with `include_aliases`.
 ///
 /// # Errors
 ///
@@ -155,6 +155,7 @@ pub(crate) fn adopt_streams<'a>(
     engine: &Engine,
     info: &Info,
     restored: impl Iterator<Item = (&'a String, &'a str)>,
+    include_aliases: bool,
 ) -> Result<(), IndexError> {
     let mut streams: BTreeMap<String, (Backing, Vec<String>)> = BTreeMap::new();
     for (source, target) in restored {
@@ -164,10 +165,13 @@ pub(crate) fn adopt_streams<'a>(
         let Some(stream) = data_stream::stream_of(target) else {
             continue;
         };
-        let backing = Backing {
+        let mut backing = Backing {
             stream: stream.to_owned(),
             ..backing.clone()
         };
+        if !include_aliases {
+            backing.aliases.clear();
+        }
         let (_, names) = streams
             .entry(stream.to_owned())
             .or_insert_with(|| (backing, Vec::new()));
@@ -323,10 +327,20 @@ fn renamed(name: &str, of_stream: bool, (regex, replacement): &(Regex, String)) 
     format!("{prefix}{renamed}")
 }
 
+/// The create body of a snapshot index without the aliases of its data stream, which [`adopt_streams`] gives back once
+/// all backing indices are there.
+pub(crate) fn own_body(stored: &layout::Index) -> Value {
+    let mut body = stored.body.clone();
+    if let (Some(backing), Some(aliases)) = (&stored.data_stream, body["aliases"].as_object_mut()) {
+        aliases.retain(|name, _| !backing.aliases.contains_key(name));
+    }
+    body
+}
+
 /// A snapshot index's create body with the request's `index_settings` over it, `ignore_index_settings` removed,
 /// and its aliases only with `include_aliases`.
-fn index_body(stored: &Value, request: &Value, include_aliases: bool) -> Value {
-    let mut body = stored.clone();
+fn index_body(stored: &layout::Index, request: &Value, include_aliases: bool) -> Value {
+    let mut body = own_body(stored);
     if !include_aliases {
         body["aliases"] = json!({});
     }

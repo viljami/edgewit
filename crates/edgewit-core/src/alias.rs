@@ -229,10 +229,14 @@ pub fn write_index(
     }
     let flagged = |meta: &&IndexMeta| meta.aliases[name].is_write_index;
     if let Some(meta) = members.iter().find(|meta| flagged(meta) == Some(true)) {
-        return Ok(meta.name.clone());
+        let stream = meta.stream().filter(|_| meta.has_stream_alias(name));
+        let newest = stream.and_then(|stream| data_stream::write_index(indices, stream));
+        return Ok(newest.unwrap_or(meta).name.clone());
     }
     match members.as_slice() {
-        [only] if flagged(only) != Some(false) => Ok(only.name.clone()),
+        [only] if flagged(only) != Some(false) && !only.has_stream_alias(name) => {
+            Ok(only.name.clone())
+        }
         _ => Err(IndexError::illegal_argument(format!(
             "no write index is defined for alias [{name}]. The write index may be explicitly disabled using \
              is_write_index=false or the alias points to multiple indices without one being designated as a write \
@@ -257,6 +261,9 @@ pub fn single_index(
     match members(indices, name).as_slice() {
         [] if data_stream::exists(indices, name) => Err(data_stream::no_single_reads(name)),
         [] => Err(IndexError::not_found(name).for_documents()),
+        some if some.iter().any(|meta| meta.has_stream_alias(name)) => {
+            Err(data_stream::no_single_reads(name))
+        }
         [only] => Ok(only.name.clone()),
         many => Err(IndexError::illegal_argument(format!(
             "alias [{name}] has more than one index associated with it [{}], can't execute a single index op",
@@ -287,17 +294,21 @@ pub fn check(indices: &BTreeMap<String, IndexMeta>) -> Result<(), IndexError> {
                 )
             });
         }
-        let writers: Vec<&str> = members(indices, &name)
+        // The backing indices of a stream that has the alias count as one.
+        let writers: BTreeSet<&str> = members(indices, &name)
             .into_iter()
             .filter(|meta| meta.aliases[&name].is_write_index == Some(true))
-            .map(|meta| meta.name.as_str())
+            .map(|meta| match meta.stream() {
+                Some(stream) if meta.has_stream_alias(&name) => stream,
+                _ => meta.name.as_str(),
+            })
             .collect();
         if writers.len() > 1 {
             return Err(IndexError::of(
                 ErrorKind::IllegalStateException,
                 format!(
                     "alias [{name}] has more than one write index [{}]",
-                    writers.join(",")
+                    writers.into_iter().collect::<Vec<_>>().join(",")
                 ),
             ));
         }
@@ -363,19 +374,34 @@ fn reached<'a>(meta: &'a IndexMeta, part: &'a str) -> impl Iterator<Item = &'a A
         .map(|(_, alias)| alias)
 }
 
-/// The `{"<index>": {"aliases": {…}}}` body of `GET /_alias`: for each of `names`, the aliases `wanted` keeps.
+/// The index and the data stream of `meta` that have aliases of their own, with those.
+///
+/// A backing index without any is left out when its stream has some.
+pub fn owners(meta: &IndexMeta) -> impl Iterator<Item = (&str, Vec<(&String, &Alias)>)> {
+    let (streamed, own): (Vec<_>, Vec<_>) = meta
+        .aliases
+        .iter()
+        .partition(|(name, _)| meta.has_stream_alias(name));
+    let index = (!own.is_empty() || streamed.is_empty()).then_some((meta.name.as_str(), own));
+    let stream = meta.stream().filter(|_| !streamed.is_empty());
+    index
+        .into_iter()
+        .chain(stream.map(|stream| (stream, streamed)))
+}
+
+/// The `{"<index>": {"aliases": {…}}}` body of `GET /_alias`: for each of `metas`, and for the data streams of them that
+/// have aliases, the aliases `wanted` keeps.
 #[must_use]
 pub fn render(metas: &[IndexMeta], wanted: impl Fn(&str) -> bool) -> Map<String, Value> {
-    metas
-        .iter()
-        .map(|meta| {
-            let aliases: Map<String, Value> = meta
-                .aliases
-                .iter()
+    let owners = metas.iter().flat_map(owners);
+    owners
+        .map(|(owner, aliases)| {
+            let aliases: Map<String, Value> = aliases
+                .into_iter()
                 .filter(|(name, _)| wanted(name))
                 .map(|(name, alias)| (name.clone(), alias.render()))
                 .collect();
-            (meta.name.clone(), json!({ "aliases": aliases }))
+            (owner.to_owned(), json!({ "aliases": aliases }))
         })
         .collect()
 }

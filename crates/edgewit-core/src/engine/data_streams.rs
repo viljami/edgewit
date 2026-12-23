@@ -170,6 +170,7 @@ fn new_backing(
         data_stream: Some(Backing {
             stream: stream.to_owned(),
             timestamp_field,
+            aliases: std::collections::BTreeMap::new(),
         }),
         ..super::index_from(&data_stream::backing_name(stream, generation), &body)?
             .with_own_store()?

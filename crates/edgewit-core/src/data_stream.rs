@@ -4,13 +4,15 @@
 //! cannot be deleted alone, so a stream always has one, and its generation is that index's.
 //! <https://docs.opensearch.org/3.10/im-plugin/data-streams/>
 
+pub mod aliases;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::{
-    alias,
+    alias::{self, Alias},
     catalog::{IndexMeta, Indices, glob_matches},
     error::{ErrorKind, IndexError, ResourceType},
     fields,
@@ -27,6 +29,9 @@ pub struct Backing {
     pub stream: String,
     /// The `date` field every document has once.
     pub timestamp_field: String,
+    /// The aliases of the stream, which the index has too ([`aliases`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub aliases: BTreeMap<String, Alias>,
 }
 
 /// A data stream: its backing indices, oldest first.
@@ -370,7 +375,7 @@ pub fn check_write(meta: &IndexMeta, target: &str, op: Op) -> Result<(), IndexEr
     let Some(stream) = meta.stream() else {
         return Ok(());
     };
-    if target != stream {
+    if target != stream && !meta.has_stream_alias(target) {
         return check_backing(stream, op);
     }
     if op == Op::Create {

@@ -125,13 +125,14 @@ fn restore(engine: &Engine, dir: &Path) -> Result<Vec<String>, IndexError> {
         .collect();
     while let Some(position) = plan.iter().position(|entry| !entry.kept) {
         let name = plan[position].name.clone();
-        let body = &info.indices[&name].body;
-        crate::restore::restore_index(engine, &store, &info, &name, &name, body)?;
+        let body = crate::restore::own_body(&info.indices[&name]);
+        crate::restore::restore_index(engine, &store, &info, &name, &name, &body)?;
         plan.remove(position);
         write_entries(dir, &plan)?;
     }
     let restored = info.indices.keys().filter(|name| !kept.contains(name));
-    crate::restore::adopt_streams(engine, &info, restored.map(|name| (name, name.as_str())))?;
+    let restored = restored.map(|name| (name, name.as_str()));
+    crate::restore::adopt_streams(engine, &info, restored, true)?;
     Ok(kept)
 }
 
