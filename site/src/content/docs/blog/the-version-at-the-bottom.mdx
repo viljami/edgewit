@@ -1,0 +1,90 @@
+---
+title: 'The version at the bottom of the list'
+description: 'Twelve new bucket aggregations in Edgewit: what sets a result apart, maps, address blocks, rare values and histograms that find their own buckets.'
+date: 2026-12-24T00:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Of 2,479 errors, the broken version had the fewest. One aggregation shows it alone.'
+---
+
+A shop answers 200,000 requests a day, and 2,479 of them with a 500. Which version of the app is to blame? The obvious
+question is a `terms` aggregation on the errors:
+
+| `version` | Errors |
+|---|---|
+| `4.2.0` | 867 |
+| `4.1.0` | 606 |
+| `4.1.1` | 506 |
+| `4.2.1` | 500 |
+
+It says `4.2.0`, and it is wrong. Most errors come from there because most requests do. (The day is made up, so we know: we put
+the bug in `4.2.1`.)
+
+## Compared with everything else
+
+```json
+POST /requests/_search
+{"size": 0, "query": {"term": {"status": 500}}, "aggs": {
+  "versions": {"significant_terms": {"field": "version"}},
+  "paths": {"significant_terms": {"field": "path"}}
+}}
+```
+
+`significant_terms` compares the errors with the whole index:
+
+| Field | Value | Of the errors | Of all requests | Score |
+|---|---|---|---|---|
+| `version` | `4.2.1` | 500 of 2,479 | 5,974 of 200,000 | 1.16 |
+| `path` | `/checkout` | 849 of 2,479 | 39,885 of 200,000 | 0.25 |
+
+One bucket each. `4.2.1` serves 3% of the requests and 20% of the errors, and it fails at the checkout.
+
+`significant_text` does it for words. Ask it about the errors of `4.2.1`, inside a `sampler` that passes on 200 of them:
+
+```json
+{"sampler": {"shard_size": 200}, "aggs": {
+  "words": {"significant_text": {"field": "message", "size": 5}}
+}}
+```
+
+`an`, `basket`, `cannot`, `coupon`, `empty`. The message was "Cannot read coupon of an empty basket", and nobody had to
+read 500 of them.
+
+## Eight more
+
+| Question | Aggregation |
+|---|---|
+| Where on the map are they? | `geotile_grid`, `geohash_grid` |
+| How far away? | `geo_distance` |
+| From which network? | `ip_range` |
+| What did almost nobody do? | `rare_terms` |
+| Which of these conditions come together? | `adjacency_matrix` |
+| Twenty bars for any time range? | `auto_date_histogram` |
+| Fast, slow, and where is the border? | `variable_width_histogram` |
+
+The twelfth, `diversified_sampler`, takes a set number of documents of each value, so that one noisy device does not fill the
+sample.
+
+Edgewit now has every bucket aggregation of OpenSearch but `children` and `parent`, which need a `join` field.
+
+## Fast where, slow where
+
+The median of nine searches over 200,000 documents, both servers on one 4-core machine:
+
+| | Edgewit | OpenSearch 3.10.1 |
+|---|---|---|
+| `significant_terms`, 20 values | 2 ms | 2 ms |
+| `significant_terms`, 110,000 values | 76 ms | 56 ms |
+| `significant_text` in a `sampler` of 200 | 25 ms | 35 ms |
+| `variable_width_histogram`, 10 buckets | 33 ms | 46 ms |
+| `auto_date_histogram`, 10 buckets | 25 ms | 3 ms |
+
+Fields with 100,000 and more values are where OpenSearch wins. The same release narrows that gap: `significant_terms` took
+146 ms there a day ago, and `cardinality` 1,700 ms, now 56.
+
+The scores are the same to the last digit: 326 requests with significant values and samplers went to both servers, and 291
+answers were equal. The other 35 are explained in
+[ADR 0207](https://github.com/viljami/edgewit/blob/main/docs/adr/0207-samples-and-what-is-significant-in-them.md); in most
+of them OpenSearch fails and Edgewit answers.
+
+[Aggregations](../../guides/aggregations/) has an example of each. The release is vNEXT.
