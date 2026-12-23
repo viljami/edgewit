@@ -19,12 +19,20 @@ const XML: &str = "http://www.w3.org/XML/1998/namespace";
 /// The most nodes in a document. A response of a user in a thousand groups has a few thousand.
 const LARGEST: u32 = 50_000;
 
+/// The most elements inside each other, and the most namespaces. SAML needs about 10 of both. Anyone may send a document,
+/// and the time and the stack that its canonical form takes grow with them, before any signature can be checked.
+const DEEPEST: usize = 50;
+const NAMESPACES: usize = 50;
+
 /// The document `text`, whose `ID`s are unique. No DTD is read, and no processing instruction is taken.
 ///
 /// # Errors
 ///
 /// Why it is not taken.
 pub fn read(text: &str) -> Result<Document<'_>, String> {
+    if namespaces(text) > NAMESPACES {
+        return Err(format!("it has more than {NAMESPACES} namespaces"));
+    }
     let options = ParsingOptions {
         allow_dtd: false,
         nodes_limit: LARGEST,
@@ -35,6 +43,14 @@ pub fn read(text: &str) -> Result<Document<'_>, String> {
     if document.descendants().any(|node| node.is_pi()) {
         return Err("it has a processing instruction".to_owned());
     }
+    if document
+        .descendants()
+        .any(|node| node.ancestors().nth(DEEPEST + 1).is_some())
+    {
+        return Err(format!(
+            "more than {DEEPEST} of its elements are inside each other"
+        ));
+    }
     let mut ids = BTreeSet::new();
     let all = document.descendants();
     if all
@@ -44,6 +60,17 @@ pub fn read(text: &str) -> Result<Document<'_>, String> {
         return Err("two of its elements have the same ID".to_owned());
     }
     Ok(document)
+}
+
+/// How many different declarations of namespaces `text` has: at least as many as a reader finds.
+fn namespaces(text: &str) -> usize {
+    let declared = text.split("xmlns").skip(1).filter_map(|rest| {
+        let at = rest.find(['"', '\''])?;
+        let (prefix, value) = rest.split_at(at);
+        let quote = value.chars().next()?;
+        Some((prefix, value[1..].split(quote).next()))
+    });
+    declared.collect::<BTreeSet<_>>().len()
 }
 
 /// The elements in `parent` with this name.

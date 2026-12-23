@@ -17,6 +17,7 @@ use edgewit_security::{
     },
 };
 use serde::Deserialize;
+use tokio::sync::Semaphore;
 
 use super::{
     Layer,
@@ -33,6 +34,10 @@ const EXCHANGE: [&str; 2] = [
 /// The largest answer of a provider that is read: a client needs no credentials to send one.
 const LARGEST: usize = 1024 * 1024;
 
+/// How many answers are checked at once. The largest take half a second of one core, and a refused one locks nobody out, so
+/// this is all that a client without credentials can keep busy.
+static CHECKS: Semaphore = Semaphore::const_new(1);
+
 /// What is known about one provider.
 enum Known {
     Always(Arc<Idp>),
@@ -40,9 +45,14 @@ enum Known {
 }
 
 struct Asked {
+    place: Arc<Place>,
+    idp: Kept<Idp>,
+}
+
+/// Where its metadata is.
+struct Place {
     source: Source,
     fetcher: Fetcher,
-    idp: Kept<Idp>,
 }
 
 /// The SAML providers, by the name of their domain.
@@ -73,8 +83,10 @@ impl Services {
                     let fetcher = Fetcher::new(&source.tls, source.timeout)
                         .map_err(|why| format!("config.yml: authc.{}: idp: {why}", domain.name))?;
                     Known::Asked(Box::new(Asked {
-                        source: source.clone(),
-                        fetcher,
+                        place: Arc::new(Place {
+                            source: source.clone(),
+                            fetcher,
+                        }),
                         idp: Kept::default(),
                     }))
                 }
@@ -90,17 +102,13 @@ impl Services {
         match self.0.get(domain)? {
             Known::Always(idp) => Some(Arc::clone(idp)),
             Known::Asked(asked) => {
-                let Asked {
-                    source,
-                    fetcher,
-                    idp,
-                } = &**asked;
-                let ask = async {
-                    let body = fetcher.get(&source.address).await?;
+                let place = Arc::clone(&asked.place);
+                let ask = async move {
+                    let body = place.fetcher.get(&place.source.address).await?;
                     let text = std::str::from_utf8(&body).map_err(|err| err.to_string())?;
-                    source.read(text)
+                    place.source.read(text)
                 };
-                idp.get(domain, |idp| Some(idp) != old, ask).await
+                asked.idp.get(domain, |idp| Some(idp) != old, ask).await
             }
         }
     }
@@ -151,17 +159,13 @@ impl Layer {
         let encoded: String = exchange.response.split_whitespace().collect();
         let text = STANDARD.decode(encoded).ok();
         let text = text.and_then(|text| String::from_utf8(text).ok());
-        let answer = saml::Answer {
-            text: text.as_deref().unwrap_or_default(),
-            request: exchange.request.as_deref(),
-            address: exchange.address.as_deref(),
-        };
+        let text = text.unwrap_or_default();
         let idp = self.services.idp(&domain.name, None).await?;
-        let mut token = saml.exchange(&idp, answer, now());
+        let mut token = checked(saml, &idp, &text, exchange).await;
         if token == Err(Refusal::Key)
             && let Some(renewed) = self.services.idp(&domain.name, Some(&idp)).await
         {
-            token = saml.exchange(&renewed, answer, now());
+            token = checked(saml, &renewed, &text, exchange).await;
         }
         let refused = |why: &str| {
             tracing::warn!(
@@ -190,6 +194,28 @@ impl Layer {
         }
         None
     }
+}
+
+/// The token for the answer `text` of `idp`, made where it holds up no other request.
+async fn checked(
+    saml: &Saml,
+    idp: &Arc<Idp>,
+    text: &str,
+    exchange: &Exchange,
+) -> Result<String, Refusal> {
+    let (saml, idp, text) = (saml.clone(), Arc::clone(idp), text.to_owned());
+    let (request, address) = (exchange.request.clone(), exchange.address.clone());
+    let check = move || {
+        let answer = saml::Answer {
+            text: &text,
+            request: request.as_deref(),
+            address: address.as_deref(),
+        };
+        saml.exchange(&idp, answer, now())
+    };
+    let _permit = CHECKS.acquire().await;
+    let token = tokio::task::spawn_blocking(check).await;
+    token.unwrap_or_else(|err| Err(Refusal::Why(err.to_string())))
 }
 
 #[cfg(test)]
