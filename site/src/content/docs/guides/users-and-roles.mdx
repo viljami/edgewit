@@ -190,7 +190,7 @@ checked with bcrypt. Edgewit then remembers a successful sign-in for an hour.
 |---|---|---|---|
 | `security.enabled` | `EDGEWIT_SECURITY__ENABLED`, or OpenSearch's `plugins.security.disabled` (the opposite) and `DISABLE_SECURITY_PLUGIN=true` (off) | `true` | Turns users and roles on |
 | `security.source` | `EDGEWIT_SECURITY__SOURCE` | `api` | `api`: kept in the data directory and changed through the REST API. `files`: read from `config_dir` at every start |
-| `security.config_dir` | `EDGEWIT_SECURITY__CONFIG_DIR` | none | The directory of the YAML files |
+| `security.config_dir` | `EDGEWIT_SECURITY__CONFIG_DIR` | none | The directory of the YAML files. `config.yml` there turns on [single sign-on](../single-sign-on/) |
 | `security.password_strength` | `EDGEWIT_SECURITY__PASSWORD_STRENGTH` | `strong` | The minimum strength of a new password |
 | `security.password_min_length` | `EDGEWIT_SECURITY__PASSWORD_MIN_LENGTH` | none | The minimum length of a new password |
 | `security.restapi_roles_enabled` | `EDGEWIT_SECURITY__RESTAPI_ROLES_ENABLED` | `all_access,security_rest_api_access` | The roles that may manage users and roles |
@@ -362,7 +362,7 @@ hr_editor:
 
 ## Not supported yet
 
-- Users from LDAP, OpenID Connect, SAML or JWT, and client certificates for users.
+- Users from LDAP, OpenID Connect or SAML, and client certificates for users. [JSON Web Tokens](../single-sign-on/) work.
 - `PUT /_plugins/_security/api/tenancy/config`: the settings come from `security.dashboards.*`.
 - `api/securityconfig`, `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/cache`, `api/migrate` and `api/validate`.
 
