@@ -9,7 +9,7 @@ use axum::{
     http::{HeaderMap, Method, StatusCode},
     response::{IntoResponse, Response},
 };
-use edgewit_cluster::state::ShardState;
+use edgewit_cluster::{Member, state::ShardState};
 use edgewit_core::{
     catalog::IndexMeta,
     changes::{self, Page, Position, ShardRead},
@@ -108,7 +108,7 @@ pub async fn changes(
                     horizon: position.horizon,
                     size,
                 };
-                read_remote(cluster, &member.transport, &ask).await?
+                read_remote(cluster, member, &ask).await?
             }
             ShardState::Initializing(_) | ShardState::Unassigned => {
                 return Err(OpenSearchError::from(IndexError::shard_unavailable(
@@ -124,22 +124,23 @@ pub async fn changes(
     Ok((meta, page))
 }
 
-/// Reads one shard on the node at `transport`.
-async fn read_remote(cluster: &Cluster, transport: &str, ask: &Ask) -> Result<Feed, Response> {
+/// Reads one shard on `member`.
+async fn read_remote(cluster: &Cluster, member: &Member, ask: &Ask) -> Result<Feed, Response> {
     let failed = |reason: String| -> Response {
         OpenSearchError::from(IndexError::from(std::io::Error::other(reason))).into()
     };
     let body = postcard::to_allocvec(ask).map_err(|err| failed(err.to_string()))?;
+    let headers = HeaderMap::new();
+    let reply = cluster.client.send(
+        &member.transport,
+        Method::POST,
+        PATH,
+        &headers,
+        Bytes::from(body),
+        TIMEOUT,
+    );
     let reply = cluster
-        .client
-        .send(
-            transport,
-            Method::POST,
-            PATH,
-            &HeaderMap::new(),
-            Bytes::from(body),
-            TIMEOUT,
-        )
+        .unless_gone(&member.id, reply)
         .await
         .map_err(|err| failed(err.to_string()))?;
     if !reply.status.is_success() {

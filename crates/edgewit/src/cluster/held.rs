@@ -112,16 +112,17 @@ pub async fn send(
         .map_err(refused)?
     } else {
         let body = postcard::to_allocvec(&ask).map_err(|err| failed(500, err.to_string()))?;
+        let headers = HeaderMap::new();
+        let reply = cluster.client.send(
+            &member.transport,
+            Method::POST,
+            PATH,
+            &headers,
+            Bytes::from(body),
+            TIMEOUT,
+        );
         let reply = cluster
-            .client
-            .send(
-                &member.transport,
-                Method::POST,
-                PATH,
-                &HeaderMap::new(),
-                Bytes::from(body),
-                TIMEOUT,
-            )
+            .unless_gone(&member.id, reply)
             .await
             .map_err(|err| failed(503, err.to_string()))?;
         if !reply.status.is_success() {

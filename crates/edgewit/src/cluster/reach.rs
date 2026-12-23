@@ -1,7 +1,8 @@
 //! Giving up on a node that went silent (ADR 0127). A node whose process ended refuses connections at once, but one
 //! whose network is gone says nothing, and a request to it hangs until its timeout, long after the cluster counted the
 //! node as gone. So a request ends when the cluster state says that its node left, and a node that is itself cut off
-//! from the cluster manager stops waiting for others.
+//! from the cluster manager stops waiting for others: a primary for its replicas at once, any other request once the
+//! node it was sent to does not answer a probe either.
 
 use std::{
     sync::{Arc, Mutex, PoisonError},
@@ -18,8 +19,12 @@ use super::{Cluster, discovery::LIVENESS};
 /// How often a node notes whether it hears from the cluster.
 const TICK: Duration = Duration::from_millis(500);
 
-/// How long a node that is cut off still waits for an answer: the other node may be cut off with it, and answer.
+/// How long a node that is cut off still waits for an answer: the other node may be cut off with it, and answer, or
+/// refuse the connection.
 const GRACE: Duration = Duration::from_millis(500);
+
+/// How long a node that is cut off waits before it probes a node that answered once more.
+const PROBE_AGAIN: Duration = Duration::from_secs(1);
 
 /// When this node last knew it was part of the cluster.
 #[derive(Debug)]
@@ -73,11 +78,12 @@ pub async fn watch(cluster: Arc<Cluster>) {
 }
 
 impl Cluster {
-    /// `answer`, from the node `node`, unless the cluster counts the node as gone before it comes.
+    /// `answer`, from the node `node`, unless the cluster counts the node as gone before it comes, or this node is cut
+    /// off from the cluster manager and `node` does not answer a probe.
     ///
     /// # Errors
     ///
-    /// Those of `answer`, and that the node left.
+    /// Those of `answer`, and that the node left or is silent.
     pub async fn unless_gone<T>(
         &self,
         node: &str,
@@ -100,6 +106,33 @@ impl Cluster {
         tokio::select! {
             answer = answer => answer,
             () = gone => Err(format!("node [{node}] left the cluster before it answered").into()),
+            () = self.silent(node) => {
+                Err(format!("neither node [{node}] nor the cluster manager answers this node").into())
+            }
+        }
+    }
+
+    /// Waits until this node is cut off and `node` leaves a probe without an answer. A node at work on a long search
+    /// answers one, so the search goes on while the cluster elects a manager.
+    async fn silent(&self, node: &str) {
+        loop {
+            self.cut_off().await;
+            let Some(member) = self.state().members.get(node).cloned() else {
+                return;
+            };
+            if !self.answers_as(&member.transport, &member).await {
+                // A node that refuses connections also refuses the request itself, which says more: it was not taken.
+                tokio::time::sleep(GRACE).await;
+                return;
+            }
+            tokio::time::sleep(PROBE_AGAIN).await;
+        }
+    }
+
+    /// Waits until this node has not heard from the cluster manager for [`LIVENESS`].
+    async fn cut_off(&self) {
+        while self.contact.silence() < LIVENESS {
+            tokio::time::sleep(LIVENESS.saturating_sub(self.contact.silence())).await;
         }
     }
 
@@ -114,9 +147,7 @@ impl Cluster {
     ) -> Result<T, E> {
         let cut_off = async {
             tokio::time::sleep(GRACE).await;
-            while self.contact.silence() < LIVENESS {
-                tokio::time::sleep(LIVENESS.saturating_sub(self.contact.silence())).await;
-            }
+            self.cut_off().await;
         };
         tokio::select! {
             answer = answer => answer,

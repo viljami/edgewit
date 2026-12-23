@@ -129,18 +129,16 @@ async fn ask_node(
     } else {
         let bytes = postcard::to_allocvec(&ask)
             .map_err(|err| super::search::failed(500, err.to_string()))?;
-        let reply = cluster
-            .client
-            .send(
-                &member.transport,
-                Method::POST,
-                PATH,
-                &HeaderMap::new(),
-                Bytes::from(bytes),
-                TIMEOUT,
-            )
-            .await;
-        match reply {
+        let headers = HeaderMap::new();
+        let reply = cluster.client.send(
+            &member.transport,
+            Method::POST,
+            PATH,
+            &headers,
+            Bytes::from(bytes),
+            TIMEOUT,
+        );
+        match cluster.unless_gone(&member.id, reply).await {
             Ok(reply) if reply.status.is_success() => {
                 postcard::from_bytes(&reply.body).unwrap_or_else(|err| failed(500, err.to_string()))
             }
