@@ -348,6 +348,30 @@ curl -X PUT 'localhost:9200/orders' -H 'content-type: application/json' -d '{
 Here a tenant is on 2 or 3 of the 8 shards: 4 neighbouring routing shards, 2 to a shard. With the default 1024 routing
 shards, 128 to a shard, a partition of 4 would leave most tenants on one.
 
+An alias can carry the routing, so an application only needs the alias's name (vNEXT):
+
+```sh
+curl -X PUT 'localhost:9200/orders/_alias/tenant-7' -H 'content-type: application/json' \
+  -d '{"routing": "tenant-7", "filter": {"term": {"tenant": "tenant-7"}}}'
+curl -X PUT 'localhost:9200/tenant-7/_doc/1002' -H 'content-type: application/json' \
+  -d '{"tenant": "tenant-7", "total": 12}'
+curl 'localhost:9200/tenant-7/_search'
+```
+
+The document goes to the shard of `tenant-7`, and the search reads that shard. The filter keeps out other tenants whose
+routing leads to the same shard; the routing alone does not. `index_routing` and `search_routing` set the two sides
+apart, and `search_routing` takes several values: `"search_routing": "tenant-7,tenant-8"`. A pattern such as `tenant-*`
+finds the alias but reads every shard, as in OpenSearch.
+
+To see which documents have a routing, query it (vNEXT):
+
+```sh
+curl 'localhost:9200/orders/_count' -H 'content-type: application/json' \
+  -d '{"query": {"term": {"_routing": "tenant-7"}}}'
+```
+
+Documents written before vNEXT are found this way once they are written again: `_update_by_query` does that in place.
+
 Remove one tenant's documents without reading the others' shards (7.6.0):
 
 ```sh
