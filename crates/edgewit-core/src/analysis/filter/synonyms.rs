@@ -1,7 +1,10 @@
 //! The `synonym` and `synonym_graph` filters: the rules, read as Lucene 10.6's `SolrSynonymParser` and
 //! `WordnetSynonymParser` read them, and what they say about a run of words.
 
-use std::collections::HashMap;
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use super::growth::Size;
 use crate::{
@@ -24,8 +27,8 @@ pub use rules::Rules;
 /// Lucene's type of a token that a rule adds.
 const SYNONYM: &str = "SYNONYM";
 
-/// Words in a row.
-type Phrase = Vec<String>;
+/// Words in a row, shared by every entry that has them.
+type Phrase = Arc<[String]>;
 
 /// What stands for a phrase.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -48,29 +51,39 @@ pub struct Synonyms {
     updateable: bool,
     /// The most bytes and the most tokens that take the place of one phrase.
     most: (usize, usize),
+    /// How many times a rule let a phrase stand for another.
+    links: usize,
 }
 
 impl Synonyms {
-    fn add(&mut self, from: &Phrase, to: &Phrase, keeps: bool) {
-        let Some(first) = from.first() else { return };
-        let longest = self.longest.entry(first.clone()).or_default();
-        *longest = from.len().max(*longest);
-        let entry = self.entries.entry(from.clone()).or_default();
-        entry.keeps |= keeps;
-        if !entry.phrases.contains(to) {
-            entry.phrases.push(to.clone());
+    /// Lets `to` stand for `from`; `None` when that is more than `most` times.
+    fn add(&mut self, from: &Phrase, to: &Phrase, keeps: bool, most: usize) -> Option<()> {
+        self.links += 1;
+        if self.links > most {
+            return None;
         }
+        if let Some(first) = from.first() {
+            let longest = self.longest.entry(first.clone()).or_default();
+            *longest = from.len().max(*longest);
+            let entry = self.entries.entry(Arc::clone(from)).or_default();
+            entry.keeps |= keeps;
+            entry.phrases.push(Arc::clone(to));
+        }
+        Some(())
     }
 
-    /// Reckons what the rules can make of a text at most.
-    fn measure(&mut self) {
-        let sizes = self.entries.values().map(|entry| {
-            let words = || entry.phrases.iter().flatten();
-            (words().map(String::len).sum(), words().count())
-        });
-        self.most = sizes.fold((0, 0), |(bytes, words): (usize, usize), size| {
-            (bytes.max(size.0), words.max(size.1))
-        });
+    /// Drops the phrases that an entry has twice, and reckons what the rules can make of a text at most.
+    fn finish(&mut self) {
+        for entry in self.entries.values_mut() {
+            let mut seen = HashSet::new();
+            entry
+                .phrases
+                .retain(|phrase| seen.insert(Arc::clone(phrase)));
+            entry.phrases.shrink_to_fit();
+            let words = || entry.phrases.iter().flat_map(|phrase| phrase.iter());
+            let (bytes, count) = (words().map(String::len).sum(), words().count());
+            self.most = (self.most.0.max(bytes), self.most.1.max(count));
+        }
     }
 
     /// What it adds to `count` tokens at most.
@@ -97,11 +110,11 @@ impl Synonyms {
         let (_, first) = steps.first()?;
         let longest = (*self.longest.get(&first.text)?).min(steps.len());
         (1..=longest).rev().find_map(|count| {
-            let phrase: Phrase = steps[..count]
+            let phrase: Vec<String> = steps[..count]
                 .iter()
                 .map(|(_, token)| token.text.clone())
                 .collect();
-            Some((self.entries.get(&phrase)?, count))
+            Some((self.entries.get(phrase.as_slice())?, count))
         })
     }
 
@@ -123,6 +136,8 @@ pub struct Unread {
     rules: Rules,
     graph: bool,
     updateable: bool,
+    /// How many times the rules may let a phrase stand for another.
+    most: usize,
     /// The analyzer that reads the rules in the place of the filter's own.
     pub analyzer: Option<String>,
 }
@@ -133,7 +148,7 @@ impl Unread {
     /// # Errors
     ///
     /// Edgewit's `illegal_argument_exception` for what only OpenSearch has, and OpenSearch's for a flag it cannot read.
-    pub fn define(params: &Params, graph: bool) -> Result<Self, Refusal> {
+    pub fn define(params: &Params, graph: bool, most: usize) -> Result<Self, Refusal> {
         params.refuse(&["synonyms_path"])?;
         if params.has(sets::PARAM) {
             return Err(not_supported(
@@ -145,6 +160,7 @@ impl Unread {
         Ok(Self {
             rules: Rules::define(params)?,
             graph,
+            most,
             updateable: params.flag("updateable", false)?,
             analyzer: params.string("synonym_analyzer"),
         })
@@ -154,17 +170,26 @@ impl Unread {
     ///
     /// # Errors
     ///
-    /// OpenSearch's `illegal_argument_exception` for a rule that cannot be read, or that has no words left.
+    /// OpenSearch's `illegal_argument_exception` for a rule that cannot be read, or that has no words left, and Edgewit's
+    /// for rules that say too much.
     pub fn read(&self, chain: &Chain) -> Result<Synonyms, Refusal> {
         let mut synonyms = Synonyms {
             graph: self.graph,
             updateable: self.updateable,
             ..Synonyms::default()
         };
-        self.rules
-            .read(chain, |from, to, keeps| synonyms.add(from, to, keeps))
-            .ok_or_else(|| Refusal::on_use("Failed to build synonyms"))?;
-        synonyms.measure();
+        let read = self.rules.read(chain, |from, to, keeps| {
+            synonyms.add(from, to, keeps, self.most)
+        });
+        if synonyms.links > self.most {
+            return Err(Refusal::on_use(format!(
+                "the synonym rules let words stand for each other more than {} times: a rule of [n] equal words \
+                 does so [n * (n - 1)] times. Split the longest rules, or write them with [=>]",
+                self.most
+            )));
+        }
+        read.ok_or_else(|| Refusal::on_use("Failed to build synonyms"))?;
+        synonyms.finish();
         Ok(synonyms)
     }
 }
