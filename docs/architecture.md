@@ -107,6 +107,10 @@ reads a `buckets_path`, `parent` changes the buckets it stands in and `sibling` 
 `global` (ADR 0149); `include` decides which `terms` get a bucket, `empty_terms` adds those without documents, and
 `plan::order` checks the paths buckets are ordered by.
 
+`ip_range`, `geo_distance`, `grid` (`geohash_grid` and `geotile_grid`), `rare_terms` and `adjacency` parse those buckets
+(ADR 0187). `plan::place` turns a point into its distance or cell, `reader::known` reads a segment's addresses and points
+once, and `top_hits::condition` writes the query of a bucket's documents.
+
 `digests` answers `percentiles`, `percentile_ranks` and `median_absolute_deviation` from a `tdigest`, `points` holds
 `geo_bounds` and `geo_centroid`, `weighted` holds `weighted_avg`, and `measure` gives the one number of a metric that
 orders buckets. `decimal` writes and reads numbers in a `format` (ADR 0156).
