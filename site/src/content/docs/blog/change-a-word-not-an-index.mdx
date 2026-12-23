@@ -1,0 +1,55 @@
+---
+title: 'Change a word, not an index'
+description: 'Synonyms are now a list you change with one request. The next search on every node uses it, and no search fails meanwhile.'
+date: 2026-12-23T21:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'We changed a synonym 50 times under constant search. Closing and opening the index failed 6,947 of 20,164 searches. A synonyms set failed none.'
+---
+
+A customer types "telly" and finds nothing. The shop sells 1,000 televisions.
+
+The fix is one word in a list of synonyms. In OpenSearch the list is in the index settings, which change only while the
+index is closed. Or it is in a file, which somebody copies to every node.
+[Users have asked](https://github.com/opensearch-project/OpenSearch/issues/13578) for a request that does it. Edgewit 8.0
+has one:
+
+```json
+PUT /_synonyms/shop/tv
+{"synonyms": "tv, telly, television"}
+```
+
+```json
+{"result": "updated", "reloaded_indices": ["products"]}
+```
+
+The next search for "telly" finds all 1,000.
+
+## 50 changes under load
+
+Two clients searched without a pause while we changed the list 50 times.
+
+| | OpenSearch 3.10.1: close, change, open | Edgewit: change the set |
+|---|---|---|
+| One change (median) | 101 ms | 3 ms |
+| Searches that failed | 6,947 of 20,164 | 0 of 5,742 |
+
+The two ran one after the other on the same machine, Edgewit as a debug build. So the failures compare, and the number of searches does not.
+
+## How it fits together
+
+The rules are in a set, up to 10,000 of them. A filter names the set:
+
+```json
+"filter": {"shop": {"type": "synonym_graph", "synonyms_set": "shop"}}
+```
+
+- **Many indices can share a set.** 100 backing indices of a data stream hold its rules in memory once.
+- **A change applies everywhere or nowhere.** When one index cannot use a rule, the answer is a 400 with its name, and
+  every search goes on with the old rules.
+- **Only searches use a set.** Documents indexed yesterday would not know today's word, so a field with a set in its
+  `analyzer` is refused. Put it into the `search_analyzer`.
+- **In a cluster, any node takes the change,** and every node searches with it once the request is answered.
+
+A set is no file to copy, no index to close and nothing to reindex. The
+[guide](../../guides/custom-analyzers/#change-synonyms-with-a-request) has an example to paste.

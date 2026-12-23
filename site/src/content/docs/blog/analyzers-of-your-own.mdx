@@ -1,0 +1,65 @@
+---
+title: 'Analyzers of your own'
+description: 'Edgewit now takes the analyzers and normalizers you wrote for OpenSearch: 3 char filters, 12 tokenizers, over 50 token filters.'
+date: 2026-12-23T19:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A part number has four spellings and one bearing. The settings that find it in OpenSearch now find it in Edgewit, word for word.'
+---
+
+The label says `SKF-6204/2RS`. The buyer types `SKF62042RS`, or `6204`, or `2rs`. A standard analyzer has no idea that these
+belong together.
+
+OpenSearch solves this with an analyzer that you put together yourself. From 7.7 to 7.12 Edgewit learned the parts, and an
+index with such settings now moves over as it is.
+
+## One bearing, four spellings
+
+```json
+PUT /parts
+{
+  "settings": {"analysis": {
+    "filter": {"parts": {
+      "type": "word_delimiter_graph",
+      "catenate_all": true, "preserve_original": true, "split_on_numerics": false
+    }},
+    "analyzer": {
+      "part_numbers": {"tokenizer": "whitespace", "filter": ["parts", "lowercase", "flatten_graph"]},
+      "asked": {"tokenizer": "whitespace", "filter": ["lowercase"]}
+    },
+    "normalizer": {"name": {"filter": ["trim", "lowercase", "asciifolding"]}}
+  }},
+  "mappings": {"properties": {
+    "title": {"type": "text", "analyzer": "part_numbers", "search_analyzer": "asked"},
+    "maker": {"type": "keyword", "normalizer": "name"}
+  }}
+}
+```
+
+`_analyze` shows what is indexed for `SKF-6204/2RS`, the same five words in both engines:
+
+```
+skf-6204/2rs   skf62042rs   skf   6204   2rs
+```
+
+The normalizer does the same for whole values: `"Škoda "` and `"SKODA"` are one bucket, `skoda`, with two documents.
+
+## What there is
+
+| | Edgewit | For example |
+|---|---|---|
+| Char filters | 3 of 3 | `mapping`, `pattern_replace` |
+| Tokenizers | 12 of 15 | `ngram`, `path_hierarchy`, `pattern` |
+| Token filters | over 50 | `synonym_graph`, `shingle`, `edge_ngram`, `stemmer` |
+| Normalizers | yes | on `keyword` fields, in `sort` and `terms` too |
+
+What is missing is refused by name when you create the index, so you never search with half an analyzer. The
+[compatibility page](../../reference/compatibility/) lists it.
+
+## How we know
+
+459 tests ask OpenSearch 3.10.1 and Edgewit the same questions, and compare tokens, positions, offsets, hits and error texts.
+The small print is where the work was: a `pattern_replace` runs Java's regular expressions, a `synonym` rule is read by the
+filters before it, and a word that spans two positions changes what a phrase means.
+
+Start with the [guide to custom analyzers](../../guides/custom-analyzers/).
