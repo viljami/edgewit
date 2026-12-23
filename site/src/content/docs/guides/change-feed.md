@@ -42,7 +42,8 @@ The feed is an Edgewit-only endpoint. OpenSearch has no REST API for it: its cro
   with `_source=false`). Apply it as an upsert by `_id`.
 - **`delete`**: a document deleted since your position. Remove it by `_id`.
 
-Changes come in `(_seq_no, _shard)` order, at most `size` (default 1000, at most 10,000).
+Changes come in `(_seq_no, _shard)` order, at most `size` (default 1000, at most 10,000). A page of large documents ends
+early, after about 64 MiB of them (vNEXT): read on until `changes` is empty.
 
 **You get the latest state, not every write.** A document written three times since your position appears once, at
 its last write. Applying the changes in order leaves your copy with the index's documents.
@@ -69,7 +70,7 @@ A follower is then a loop of three steps: read, apply, store `next`.
 `since` holds one entry per shard, separated by commas, in shard order. For a one-shard index it is a single
 `_seq_no`, so you can start from any `_seq_no` you know. Leave `since` out to start from the beginning.
 
-When `size` cuts a read short, a shard's entry looks like `120~5000`: the position, and a horizon the server uses to
+When a page ends before the last change, a shard's entry looks like `120~5000`: the position, and a horizon the server uses to
 tell exactly which deletes you still need. Treat `next` as opaque and send it back as it is.
 
 ## Starting over: 410
