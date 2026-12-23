@@ -257,15 +257,14 @@ impl Cluster {
         .await
     }
 
-    /// The name of the elected cluster manager, as node `at` sees it.
+    /// The name of the elected cluster manager, as node `at` sees it. Waits for one: on a busy machine a heartbeat can
+    /// come so late that the nodes elect again.
     async fn manager(&self, at: usize) -> String {
+        let path = "/_cat/nodes?format=json&h=name,cluster_manager";
         let nodes = self
-            .get(at, "/_cat/nodes?format=json&h=name,cluster_manager")
+            .wait(at, path, |nodes| manager_of(nodes).is_some())
             .await;
-        nodes
-            .as_array()
-            .and_then(|rows| rows.iter().find(|row| row["cluster_manager"] == "*"))
-            .and_then(|row| row["name"].as_str())
+        manager_of(&nodes)
             .expect("an elected cluster manager")
             .to_owned()
     }
@@ -302,6 +301,13 @@ impl Cluster {
         let child = spawn(&self.nodes[at], &self.seeds, &self.name, &self.env);
         self.nodes[at].child = Some(child);
     }
+}
+
+/// The name of the cluster manager in the rows of `_cat/nodes`.
+fn manager_of(nodes: &Value) -> Option<&str> {
+    let rows = nodes.as_array()?;
+    let manager = rows.iter().find(|row| row["cluster_manager"] == "*")?;
+    manager["name"].as_str()
 }
 
 /// Starts the binary for `node`, configured by the OpenSearch image's variables, security off as these tests run
