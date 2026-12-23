@@ -101,4 +101,4 @@
 
 | Ingest pipelines | every processor, `script` and `if` | 31 processors without scripts, `grok` and `dissect` included; `script`, `if` and the others (such as `geoip` and `user_agent`) are a 400; in a cluster a pipeline may not change `_index` or `_id`, so `date_index_name` does not run there; a `_routing` it sets is ignored; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
 
-| `time_zone` in a query | `europe/helsinki` and `EST` are a 400 in `range`, and an unknown zone is a 500 in `query_string` | both names are read; an unknown zone is a 400 (vNEXT) |
+| `time_zone` in a query | `europe/helsinki` and `EST` are a 400 in `range`, and an unknown zone is a 500 in `query_string` | both names are read; an unknown zone is a 400 (7.3.0) |
