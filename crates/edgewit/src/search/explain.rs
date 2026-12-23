@@ -107,7 +107,9 @@ async fn answer(
     let engine = state.engine;
     let routing = crate::documents::read::routing(query);
     let (name, explained) = blocking(move || {
-        let (meta, shard) = engine.read_index_routed(&index, &id, routing.as_deref())?;
+        // As in OpenSearch, the routing of an alias does not count here.
+        let name = engine.catalog().single_index(&index)?;
+        let (meta, shard) = engine.read_index_routed(&name, &id, routing.as_deref())?;
         let (_, filters) = restrictions::targets(&engine, &reader, &index)?;
         let explained = search::explain::explain(&meta, &shard, &parsed, &filters, &id)?;
         Ok(((meta.name, id), explained))

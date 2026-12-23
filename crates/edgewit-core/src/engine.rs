@@ -183,8 +183,14 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// Those of [`Catalog::update_aliases`]; nothing changes then.
+    /// Those of [`Catalog::update_aliases`], and `illegal_argument_exception` for an alias with a routing while a node
+    /// that does not know it is in the cluster; nothing changes then.
     pub fn update_aliases(&self, actions: &[crate::alias::Action]) -> Result<(), IndexError> {
+        for action in actions {
+            if let crate::alias::Action::Add { alias, .. } = action {
+                self.check_routed([alias])?;
+            }
+        }
         let deleted = self.catalog.update_aliases(actions)?;
         self.drop_shards(&deleted);
         Ok(())

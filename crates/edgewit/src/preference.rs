@@ -8,7 +8,7 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
-use edgewit_core::{routing::Placement, search::Target};
+use edgewit_core::{alias::routing::Routes, catalog::IndexMeta, engine::Engine, search::Target};
 
 use crate::{error::OpenSearchError, params};
 
@@ -27,37 +27,34 @@ pub struct Preference {
 /// `routing` values reach (ADR 0097), which depend on the index's shard count.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Only {
+    /// Only the first of the shards of each index that the rest keeps.
+    pub first: bool,
     pub numbers: Option<Vec<u32>>,
     pub routing: Option<String>,
 }
 
 impl Only {
-    /// Whether shard `number` of an index that places its documents by `placement` is read.
+    /// Whether shard `number` of `meta` is read, in a search that `routes` lead.
     #[must_use]
-    pub fn keeps(&self, placement: Placement, number: u32) -> bool {
+    pub fn keeps(&self, routes: &Routes, meta: &IndexMeta, number: u32) -> bool {
         self.numbers
             .as_ref()
             .is_none_or(|numbers| numbers.contains(&number))
-            && self
-                .routing
-                .as_ref()
-                .is_none_or(|routing| placement.reached(routing).contains(&number))
+            && routes.reach(meta, number)
     }
 
-    /// `targets` without the shards this leaves out.
+    /// Where the routing of a search of `expr`, and that of its aliases, leads.
     #[must_use]
-    pub fn keep(&self, mut targets: Vec<Target>) -> Vec<Target> {
-        targets.retain(|(meta, shard)| self.keeps(meta.settings.placement(), shard.number()));
+    pub fn routes(&self, engine: &Engine, expr: &str) -> Routes {
+        engine.catalog().routes(expr, self.routing.as_deref())
+    }
+
+    /// `targets`, the shards of `expr`, without those this and the routing of its aliases leave out.
+    #[must_use]
+    pub fn keep(&self, engine: &Engine, expr: &str, mut targets: Vec<Target>) -> Vec<Target> {
+        let routes = self.routes(engine, expr);
+        targets.retain(|(meta, shard)| self.keeps(&routes, meta, shard.number()));
         targets
-    }
-
-    /// Only the first shard of each index.
-    #[must_use]
-    pub fn first() -> Self {
-        Self {
-            numbers: Some(vec![0]),
-            routing: None,
-        }
     }
 }
 
@@ -121,6 +118,7 @@ impl Preference {
     #[must_use]
     pub fn only(&self) -> Only {
         Only {
+            first: false,
             numbers: self.shards.clone(),
             routing: self.routing.clone(),
         }

@@ -326,7 +326,7 @@ pub(crate) fn answer(
     pit::no_slice(parsed, searched.index)?;
     let (targets, filters) = restrictions::targets(engine, searched.reader, searched.index)?;
     restrictions::refuse_masked(targets.iter().map(|(meta, _)| meta), raw)?;
-    let targets = searched.only.keep(targets);
+    let targets = searched.only.keep(engine, searched.index, targets);
     parsed.filters = filters;
     parsed.narrow.resolve(engine.catalog())?;
     let jobs: Vec<Job> = if targets.iter().any(|(meta, _)| meta.settings.rollup_index) {

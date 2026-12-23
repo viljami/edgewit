@@ -159,7 +159,7 @@ pub(crate) fn open(
     keep_alive: std::time::Duration,
 ) -> Result<Value, IndexError> {
     let (targets, filters) = restrictions::targets(engine, reader, index)?;
-    let targets = only.keep(targets);
+    let targets = only.keep(engine, index, targets);
     parsed.filters.clone_from(&filters);
     parsed.narrow.resolve(engine.catalog())?;
     let sorted = tie_break(&mut parsed);

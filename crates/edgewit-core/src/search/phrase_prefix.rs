@@ -98,7 +98,11 @@ pub fn compile(ctx: &Context<'_>, query: &PhrasePrefix) -> Result<Compiled, Inde
                 format!(
                     "failed to create query: Can only use phrase prefix queries on text fields - not on [{}] which is of type [{}]",
                     query.field,
-                    other.name()
+                    if query.field == fields::ROUTING {
+                        fields::ROUTING
+                    } else {
+                        other.name()
+                    }
                 ),
             ));
         }

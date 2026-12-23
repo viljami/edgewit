@@ -102,6 +102,7 @@ async fn count(
     }
     let total = blocking(move || {
         let (targets, filters) = restrictions::targets(&engine, &reader, &expr)?;
+        let targets = crate::preference::Only::default().keep(&engine, &expr, targets);
         let match_all = search::query::Query::MatchAll { boost: 1.0 };
         search::count_filtered(&targets, &match_all, &filters)
     })
@@ -204,6 +205,8 @@ async fn aliases(
             "alias" => row.alias.clone(),
             "index" => row.index.clone(),
             "filter" if row.config.filter.is_some() => "*".to_owned(),
+            "routing.index" => shown(row.config.index_routing.as_deref()),
+            "routing.search" => shown(row.config.search_routing.as_deref()),
             "is_write_index" => row
                 .config
                 .is_write_index
@@ -211,4 +214,12 @@ async fn aliases(
             _ => "-".to_owned(),
         })
     })
+}
+
+/// A routing as `_cat/aliases` shows it: `-` for none, and for an empty one.
+fn shown(routing: Option<&str>) -> String {
+    routing
+        .filter(|routing| !routing.is_empty())
+        .unwrap_or("-")
+        .to_owned()
 }

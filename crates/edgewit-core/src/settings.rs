@@ -46,7 +46,7 @@ pub struct IndexSettings {
     #[serde(default = "one")]
     pub number_of_shards: u32,
     /// The routing shards that place documents ([`Placement`]), when not OpenSearch's default. Indices created before
-    /// 7.5.0 with an `index.number_of_routing_shards` have none: their documents are where the default puts them.
+    /// 7.6.0 with an `index.number_of_routing_shards` have none: their documents are where the default puts them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub routing_shards: Option<u32>,
     /// `index.routing_partition_size`, when given ([`Placement`]).

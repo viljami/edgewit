@@ -132,7 +132,9 @@ pub fn run(
     progress: &Progress,
     write: &mut dyn FnMut(Vec<Operation>) -> Result<Vec<Applied>, IndexError>,
 ) -> Result<Reindexed, IndexError> {
-    let (targets, filters) = engine.search_targets(&request.source)?;
+    let (mut targets, filters) = engine.search_targets(&request.source)?;
+    let routes = engine.catalog().routes(&request.source, None);
+    targets.retain(|(meta, shard)| routes.reach(meta, shard.number()));
     let mut done = Reindexed::default();
     let mut left = request.max_docs.unwrap_or(u64::MAX);
     let size = request.size.clamp(1, BATCH_SIZE * 10);

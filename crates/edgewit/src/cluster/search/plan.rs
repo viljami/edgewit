@@ -124,6 +124,7 @@ pub(crate) fn plan(
     let mut names = engine.catalog().resolve(index)?;
     names.sort();
     let state = cluster.state();
+    let routes = only.routes(engine, index);
     let mut plan = Plan {
         by_node: BTreeMap::new(),
         failed: Vec::new(),
@@ -139,7 +140,8 @@ pub(crate) fn plan(
     };
     for meta in names.iter().filter_map(|name| engine.catalog().get(name)) {
         for number in (0..meta.settings.number_of_shards)
-            .filter(|n| only.keeps(meta.settings.placement(), *n))
+            .filter(|n| only.keeps(&routes, &meta, *n))
+            .take(if only.first { 1 } else { usize::MAX })
         {
             let shard = (meta.uuid.as_str(), number);
             match plan.choice.copy(&state, &cluster.local.id, shard) {

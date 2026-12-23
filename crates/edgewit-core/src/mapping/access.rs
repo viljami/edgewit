@@ -13,10 +13,12 @@ impl Mappings {
         !self.follows_options || !is_off(self.options.get(path), "index")
     }
 
-    /// Whether the field at `path` has doc values: `true` unless its mapping says `doc_values: false`.
+    /// Whether the field at `path` has doc values: `true` unless its mapping says `doc_values: false`; `_routing` has
+    /// none.
     #[must_use]
     pub fn has_doc_values(&self, path: &str) -> bool {
-        !self.follows_options || !is_off(self.options.get(path), "doc_values")
+        path != fields::ROUTING
+            && (!self.follows_options || !is_off(self.options.get(path), "doc_values"))
     }
 
     /// Whether the `keyword` field at `path` leaves `text` out: it is longer than `ignore_above`, as Java counts it.

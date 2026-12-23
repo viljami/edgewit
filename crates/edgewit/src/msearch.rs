@@ -189,8 +189,8 @@ async fn run(
                     index: &item.index,
                     reader: &reader,
                     only: &crate::preference::Only {
-                        numbers: None,
                         routing: item.routing.clone(),
+                        ..crate::preference::Only::default()
                     },
                 };
                 match answer(&engine, &searched, &mut item.parsed, &item.raw, None) {

@@ -9,7 +9,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::{Member, state::ShardState};
-use edgewit_core::{error::IndexError, if_match::IfMatch};
+use edgewit_core::{alias::routing::of_document, error::IndexError, if_match::IfMatch};
 use serde_json::Value;
 use tokio::time::Instant;
 
@@ -36,6 +36,13 @@ pub(super) async fn document(
     {
         return response;
     }
+    let name = if request.uri().path().contains("/_explain/") {
+        // Which leaves the routing of an alias out, as in OpenSearch.
+        let index = context.engine.catalog().single_index(&name);
+        index.unwrap_or(name)
+    } else {
+        name
+    };
     let routing = routing(request.uri());
     let routed = (id, routing.as_deref());
     let (parts, body) = request.into_parts();
@@ -81,7 +88,9 @@ async fn place(context: &Context, name: &str, (id, routing): Routed<'_>) -> Plac
         .or_else(|_| catalog.single_index(name))
         .ok()
         .and_then(|name| catalog.get(&name))?;
-    let number = meta.settings.placement().shard(id, routing);
+    // A routing that the alias refuses is answered here.
+    let routing = of_document(&meta, name, routing).ok()?;
+    let number = meta.settings.placement().shard(id, routing.as_deref());
     let state = bulk::placed(context, &meta.uuid).await;
     let member = match state.shard(&meta.uuid, number) {
         ShardState::Started(member) => Some(member.clone()),

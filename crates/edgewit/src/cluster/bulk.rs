@@ -21,7 +21,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::{ClusterState, Member, state::ShardState};
-use edgewit_core::{bulk::Parser, engine::Engine};
+use edgewit_core::{alias::routing::of_document, bulk::Parser, engine::Engine};
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
@@ -77,7 +77,9 @@ fn shard_of(engine: &Engine, target: &Target) -> Option<(String, u32)> {
     let catalog = engine.catalog();
     let meta = catalog.get(&catalog.write_index(&target.name).ok()?)?;
     let placement = meta.settings.placement();
-    let number = placement.shard(&target.id, target.routing.as_deref());
+    // A routing that the alias refuses is answered here.
+    let routing = of_document(&meta, &target.name, target.routing.as_deref()).ok()?;
+    let number = placement.shard(&target.id, routing.as_deref());
     Some((meta.uuid, number))
 }
 

@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 pub use parser::{Parser, token};
 
 use crate::{
+    alias::routing::of_document,
     catalog::IndexMeta,
     data_stream::{self, Op},
     document::{self, Rules},
@@ -267,7 +268,7 @@ fn resolve(engine: &Engine, name: &str) -> Result<IndexMeta, IndexError> {
     })
 }
 
-/// Points `operation` at `meta`, the index its name resolves to, when a data stream lets it. `streams` holds the
+/// Points `operation` at `meta`, the index its name resolves to, when a data stream lets it, with the routing of an alias. `streams` holds the
 /// backing index of each stream that took an operation before: OpenSearch names it in later refusals too.
 fn enter(
     meta: &IndexMeta,
@@ -276,6 +277,7 @@ fn enter(
 ) -> Result<(), IndexError> {
     let name = &operation.index;
     let checked = data_stream::check_write(meta, name, op_of(operation));
+    let routing = of_document(meta, name, operation.routing.as_deref());
     if checked.is_ok() && meta.stream() == Some(name) {
         streams.insert(name.clone(), meta.name.clone());
     }
@@ -286,7 +288,9 @@ fn enter(
     if let Some(index) = index.cloned() {
         operation.index = index;
     }
-    checked
+    checked?;
+    operation.routing = routing?;
+    Ok(())
 }
 
 /// What `operation` is to a data stream.

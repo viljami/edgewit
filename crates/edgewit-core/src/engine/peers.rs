@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 
 use super::Engine;
 use crate::{
+    alias::Alias,
     catalog::IndexMeta,
     error::IndexError,
     search::{self, Target, request},
@@ -140,23 +141,40 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// `illegal_argument_exception` for a partitioned index while such a node is in the cluster.
+    /// `illegal_argument_exception` for a partitioned index, or an alias with a routing, while such a node is in the cluster.
     pub(super) fn placed(&self, meta: &IndexMeta) -> Result<IndexMeta, IndexError> {
+        self.check_routed(meta.aliases.values())?;
         let mut meta = meta.clone();
-        if self
-            .peers()
-            .is_none_or(|peers| peers.all_have(placement::SINCE))
-        {
+        if self.all_place() {
             return Ok(meta);
         }
         if meta.settings.routing_partition_size.is_some() {
-            let (major, minor) = placement::SINCE;
-            return Err(IndexError::illegal_argument(format!(
-                "[index.routing_partition_size] needs every node of the cluster to run Edgewit {major}.{minor} or later"
-            )));
+            return Err(too_old("[index.routing_partition_size]"));
         }
         meta.settings.routing_shards = None;
         Ok(meta)
+    }
+
+    /// Whether every node knows how placement settings and alias routing place documents.
+    fn all_place(&self) -> bool {
+        self.peers()
+            .is_none_or(|peers| peers.all_have(placement::SINCE))
+    }
+
+    /// Checks that every node of the cluster applies the routing of `aliases`: an older node would write their
+    /// documents to other shards.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` for one with a routing while such a node is in the cluster.
+    pub(super) fn check_routed<'a>(
+        &self,
+        aliases: impl IntoIterator<Item = &'a Alias>,
+    ) -> Result<(), IndexError> {
+        if aliases.into_iter().any(Alias::is_routed) && !self.all_place() {
+            return Err(too_old("the routing of an alias"));
+        }
+        Ok(())
     }
 
     /// The cluster, on a node of one.
@@ -167,6 +185,14 @@ impl Engine {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
+}
+
+/// The refusal of `what` while a node from before [`placement::SINCE`] is in the cluster.
+fn too_old(what: &str) -> IndexError {
+    let (major, minor) = placement::SINCE;
+    IndexError::illegal_argument(format!(
+        "{what} needs every node of the cluster to run Edgewit {major}.{minor} or later"
+    ))
 }
 
 #[cfg(test)]
