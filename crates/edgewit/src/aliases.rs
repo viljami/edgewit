@@ -21,6 +21,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     error::OpenSearchError,
+    index_options::{self, Closed},
     indices::{blocking, bodiless, reject_path},
     params, render,
 };
@@ -320,8 +321,11 @@ async fn find(
     {
         return Err(OpenSearchError::illegal_argument("no handler found"));
     }
-    params::check(uri, query, &[params::EXPAND_WILDCARDS])?;
-    let index = index.map(|expr| crate::wildcards::hidden_by_default(query, expr));
+    params::check(uri, query, index_options::PARAMS)?;
+    let index = index
+        .map(|expr| crate::wildcards::hidden_by_default(query, expr))
+        .map(|expr| index_options::available_or_none(&catalog, query, &expr, Closed::Kept))
+        .transpose()?;
     let metas: Vec<IndexMeta> = blocking(move || {
         let metas = match index {
             Some(expr) => catalog

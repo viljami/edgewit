@@ -19,6 +19,7 @@ use super::url_query;
 use crate::{
     cluster::validate::{Shown, show},
     error::OpenSearchError,
+    index_options,
     indices::{blocking, reject_path},
     params,
     preference::Only,
@@ -157,6 +158,12 @@ async fn answer(
     let explain = params::boolean(query, "explain")?.unwrap_or(false);
     let all_shards = params::boolean(query, "all_shards")?.unwrap_or(false);
     params::boolean(query, "rewrite")?;
+    let catalog = state.engine.catalog();
+    let index = index_options::needed(catalog, query, &index)?;
+    // A closed index is not checked, also when it is named.
+    let index = catalog
+        .without_closed(&index)
+        .unwrap_or_else(index_options::nothing);
     if state.cluster.is_some() && reader.restricts() {
         return Err(OpenSearchError::illegal_argument(
             "[_validate/query] is not supported by Edgewit in a cluster yet for a user whose roles restrict documents or fields",

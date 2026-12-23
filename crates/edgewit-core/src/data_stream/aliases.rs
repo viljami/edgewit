@@ -86,7 +86,8 @@ pub(crate) fn targets(indices: &Indices, expr: &str) -> Result<Targets, IndexErr
         let mut reached: BTreeSet<String> = reached.into_iter().collect();
         if part == "_all" || part.contains('*') {
             reached.retain(|name| !only_by_stream(&indices[name], part));
-            let names = indices.values().filter_map(IndexMeta::stream);
+            let shown = indices.values().filter(|meta| meta.state_shown_to(part));
+            let names = shown.filter_map(IndexMeta::stream);
             let names = names.filter(|name| part == "_all" || glob_matches(part, name));
             let matched: BTreeSet<String> = names.map(str::to_owned).collect();
             if reached.is_empty() && matched.is_empty() {

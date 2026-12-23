@@ -19,6 +19,7 @@ use edgewit_core::engine::Engine;
 
 use crate::{
     copies,
+    index_options::{self, Closed},
     indices::{blocking, reject_path},
     params, render,
 };
@@ -33,23 +34,15 @@ enum Operation {
 impl Operation {
     fn params(self) -> &'static [&'static str] {
         match self {
-            Self::Flush => &["force", "wait_if_ongoing", "expand_wildcards"],
+            Self::Flush => &["force", "wait_if_ongoing"],
             Self::ForceMerge => &[
                 "max_num_segments",
                 "only_expunge_deletes",
                 "flush",
                 "wait_for_completion",
                 "primary_only",
-                "expand_wildcards",
             ],
-            Self::ClearCache => &[
-                "query",
-                "fielddata",
-                "request",
-                "fields",
-                "file",
-                "expand_wildcards",
-            ],
+            Self::ClearCache => &["query", "fielddata", "request", "fields", "file"],
         }
     }
 }
@@ -66,7 +59,12 @@ async fn run(
         reject_path(method, uri.path(), index)?;
     }
     let index = index.unwrap_or_else(|| "_all".to_owned());
-    params::check(uri, query, operation.params())?;
+    params::check(
+        uri,
+        query,
+        &[operation.params(), index_options::OPTIONS].concat(),
+    )?;
+    let index = index_options::available_or_none(engine.catalog(), query, &index, Closed::LeftOut)?;
     let pretty = render::is_pretty(query)?;
     let max_segments = match params::last(query, "max_num_segments") {
         Some(value) => value.parse::<usize>().map_err(|_| {

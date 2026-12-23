@@ -17,7 +17,6 @@ use edgewit_core::{
     catalog::Catalog,
     engine::{Engine, index_from},
     error::IndexError,
-    settings::Level,
 };
 use serde_json::{Map, json};
 
@@ -25,14 +24,13 @@ use crate::{
     cluster::Cluster,
     data_streams,
     error::{self, OpenSearchError},
-    index_options, params,
-    params::EXPAND_WILDCARDS,
-    render,
+    index_options::{self, Closed},
+    params, render,
     security::{Caller, restrictions::Reader},
 };
 
 /// Accepted and ignored (ADR 0002): a single node has no cluster manager to wait for.
-const DELETE_PARAMS: &[&str] = &["timeout", "cluster_manager_timeout", EXPAND_WILDCARDS];
+const DELETE_PARAMS: &[&str] = &["timeout", "cluster_manager_timeout"];
 
 /// Accepted and ignored (ADR 0002): a single node has no shards to wait for.
 const CREATE_PARAMS: &[&str] = &[
@@ -152,8 +150,13 @@ pub async fn delete(
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     reject_path(&Method::DELETE, uri.path(), &index)?;
-    params::check(&uri, &query, DELETE_PARAMS)?;
+    params::check(
+        &uri,
+        &query,
+        &[DELETE_PARAMS, index_options::OPTIONS].concat(),
+    )?;
     let pretty = render::is_pretty(&query)?;
+    let index = index_options::available_or_none(engine.catalog(), &query, &index, Closed::Kept)?;
     blocking(move || engine.delete_indices(&index)).await?;
     Ok(render::json(&json!({ "acknowledged": true }), pretty))
 }
@@ -183,12 +186,12 @@ pub async fn head(
     let path = uri.path();
     if reject_path(&Method::HEAD, path, &index).is_err()
         || (path.starts_with("/_") && index != "_all")
-        || params::check(&uri, &query, &[EXPAND_WILDCARDS]).is_err()
+        || params::check(&uri, &query, index_options::PARAMS).is_err()
         || render::is_pretty(&query).is_err()
     {
         return Err(bodiless(StatusCode::BAD_REQUEST, "application/json"));
     }
-    match blocking(move || catalog.resolve_for(&index, Level::MetadataRead)).await {
+    match index_options::metadata(catalog, Reader::new(None), &query, &index).await {
         Ok(_) => Ok(bodiless(StatusCode::OK, "application/json; charset=UTF-8")),
         Err(error) => Err(bodiless(error.status(), "application/json")),
     }

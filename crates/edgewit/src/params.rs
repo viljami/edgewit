@@ -3,7 +3,7 @@
 use axum::http::Uri;
 use edgewit_core::units;
 
-use edgewit_core::catalog::{as_sent, asks_for_hidden};
+use edgewit_core::catalog::{States, as_sent};
 
 use crate::error::OpenSearchError;
 
@@ -71,7 +71,7 @@ pub fn check(
         .collect();
     if unknown.is_empty() {
         return match last(params, EXPAND_WILDCARDS) {
-            Some(states) => Ok(asks_for_hidden(states).map(drop)?),
+            Some(states) => Ok(States::parse(states).map(drop)?),
             None => Ok(()),
         };
     }

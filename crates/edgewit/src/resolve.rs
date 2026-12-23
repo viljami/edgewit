@@ -14,13 +14,17 @@ use axum::{
 };
 use edgewit_core::{
     alias,
-    catalog::{Catalog, IndexMeta, glob_matches},
+    catalog::{Catalog, IndexMeta, States, glob_matches},
 };
 use serde_json::{Value, json};
 
-use crate::{params, render};
+use crate::{
+    index_options::{self, Closed},
+    params, render,
+    wildcards::open_by_default,
+};
 
-const PARAMS: &[&str] = &["expand_wildcards"];
+const PARAMS: &[&str] = index_options::OPTIONS;
 
 /// Handles `GET /_resolve/index/{name}`.
 ///
@@ -44,7 +48,13 @@ pub async fn get(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    Ok(render::json(&resolve(&catalog, &name), pretty))
+    // `_all` is a name here, not every index.
+    let expr = match name.as_str() {
+        "_all" => name,
+        _ => open_by_default(&query, &name),
+    };
+    let expr = index_options::available_or_none(&catalog, &query, &expr, Closed::Kept)?;
+    Ok(render::json(&resolve(&catalog, &expr), pretty))
 }
 
 fn resolve(catalog: &Catalog, expr: &str) -> Value {
@@ -63,7 +73,9 @@ fn resolve(catalog: &Catalog, expr: &str) -> Value {
     }
     let (mut indices, mut named, mut streamed) =
         (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
-    for pattern in expr.split(',') {
+    let stateless =
+        |pattern: &&str| States::of(pattern).is_some_and(|states| !states.open && !states.closed);
+    for pattern in expr.split(',').filter(|pattern| !stateless(pattern)) {
         if pattern.contains('*') {
             indices.extend(
                 all.iter()

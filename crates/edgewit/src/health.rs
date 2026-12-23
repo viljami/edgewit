@@ -15,7 +15,8 @@ use edgewit_core::{catalog::IndexMeta, engine::Engine, error::IndexError};
 use serde_json::{Value, json};
 
 use crate::{
-    cluster::Cluster, error::OpenSearchError, indices::blocking, node::Node, params, render,
+    cluster::Cluster, error::OpenSearchError, index_options, indices::blocking, node::Node, params,
+    render,
 };
 
 /// The parameters this route accepts besides the global ones.
@@ -31,6 +32,8 @@ const ALLOWED: &[&str] = &[
     "wait_for_no_relocating_shards",
     "wait_for_no_initializing_shards",
     "wait_for_events",
+    "ignore_unavailable",
+    "allow_no_indices",
     "expand_wildcards",
 ];
 
@@ -110,6 +113,9 @@ async fn answer(
     let (wanted, level) = validate(query)?;
     let attribute = params::last(query, "awareness_attribute");
     check_awareness(level, attribute, expr.is_some())?;
+    // OpenSearch checks them and waits for a missing index all the same.
+    index_options::flag(query, "ignore_unavailable")?;
+    index_options::flag(query, "allow_no_indices")?;
     let expr = expr.map(|expr| crate::wildcards::hidden_by_default(query, expr));
     let settled = params::boolean(query, "wait_for_no_relocating_shards")?.unwrap_or(false);
     let timeout = params::last(query, "timeout")

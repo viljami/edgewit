@@ -12,6 +12,7 @@ use edgewit_core::engine::Engine;
 
 use crate::{
     copies,
+    index_options::{self, Closed},
     indices::{blocking, reject_path},
     params, render,
 };
@@ -103,7 +104,8 @@ async fn refresh(
         reject_path(method, uri.path(), index)?;
     }
     let index = index.unwrap_or_else(|| "_all".to_owned());
-    params::check(uri, query, &[params::EXPAND_WILDCARDS])?;
+    params::check(uri, query, index_options::OPTIONS)?;
+    let index = index_options::available_or_none(engine.catalog(), query, &index, Closed::LeftOut)?;
     let pretty = render::is_pretty(query)?;
     let refreshed = blocking(move || engine.refresh(&index)).await?;
     Ok(copies::answer(refreshed, true, pretty))

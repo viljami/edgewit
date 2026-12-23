@@ -14,19 +14,21 @@ use edgewit_core::{
     catalog::{Catalog, IndexMeta, glob_matches},
     engine::Engine,
     error::IndexError,
-    settings::{IndexSettings, Level, Update, defaults::missing_from},
+    settings::{IndexSettings, Update, defaults::missing_from},
 };
 use serde_json::{Map, json};
 
 use crate::{
     cluster_settings::{flatten, shape},
     error::OpenSearchError,
+    index_options,
     indices::{blocking, reject_path},
     params, render,
+    security::restrictions::Reader,
 };
 
-/// The parameters `GET /{index}/_settings` accepts.
-const GET_PARAMS: &[&str] = &["flat_settings", "include_defaults", "expand_wildcards"];
+/// The parameters `GET /{index}/_settings` accepts beside the index options.
+const GET_PARAMS: &[&str] = &["flat_settings", "include_defaults"];
 
 /// Handles `GET /{index}/_settings`: each resolved index's settings, as `GET /{index}` shows them, and with
 /// `include_defaults=true` the defaults of the settings it was not given.
@@ -83,18 +85,12 @@ async fn settings(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(uri, query, GET_PARAMS)?;
+    params::check(uri, query, &[GET_PARAMS, index_options::PARAMS].concat())?;
     let pretty = render::is_pretty(query)?;
     let flat = params::boolean(query, "flat_settings")?.unwrap_or(false);
     let with_defaults = params::boolean(query, "include_defaults")?.unwrap_or(false);
-    let indices = blocking(move || {
-        let names = catalog.resolve_for(&index, Level::MetadataRead)?;
-        Ok(names
-            .iter()
-            .filter_map(|name| catalog.get(name))
-            .collect::<Vec<_>>())
-    })
-    .await?;
+    // No setting names a field.
+    let indices = index_options::metadata(catalog, Reader::new(None), query, &index).await?;
     let patterns: Option<Vec<&str>> = names.as_deref().map(|names| names.split(',').collect());
 
     let mut body = Map::new();
@@ -145,9 +141,10 @@ pub async fn put(
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&Method::PUT, uri.path(), &index)?;
-    params::check(&uri, &query, &[params::EXPAND_WILDCARDS])?;
+    params::check(&uri, &query, index_options::OPTIONS)?;
     let pretty = render::is_pretty(&query)?;
     let update = Update::from_body(&body).map_err(OpenSearchError::from)?;
+    let index = index_options::needed(engine.catalog(), &query, &index)?;
     blocking(move || change(&engine, &index, &update, |_, _| ())).await?;
     Ok(render::json(&json!({ "acknowledged": true }), pretty))
 }
