@@ -65,6 +65,7 @@ mod dynamic_mapping;
 mod dynamic_templates;
 mod encoded_names;
 mod field_aliases;
+mod field_mapping_api;
 mod field_multi_fields;
 mod field_parameters;
 mod field_parameters_documents;

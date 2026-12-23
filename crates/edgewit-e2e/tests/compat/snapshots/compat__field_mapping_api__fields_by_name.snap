@@ -1,0 +1,152 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_mapping_api.rs
+expression: steps
+---
+[
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "title": {
+            "full_name": "title",
+            "mapping": {
+              "title": {
+                "fields": {
+                  "folded": {
+                    "analyzer": "simple",
+                    "type": "text"
+                  },
+                  "raw": {
+                    "ignore_above": 20,
+                    "type": "keyword"
+                  }
+                },
+                "type": "text"
+              }
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/title",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "title.raw": {
+            "full_name": "title.raw",
+            "mapping": {
+              "raw": {
+                "ignore_above": 20,
+                "type": "keyword"
+              }
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/title.raw",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "count.word": {
+            "full_name": "count.word",
+            "mapping": {
+              "word": {
+                "type": "keyword"
+              }
+            }
+          },
+          "day": {
+            "full_name": "day",
+            "mapping": {
+              "day": {
+                "format": "yyyy-MM-dd",
+                "meta": {
+                  "unit": "day"
+                },
+                "type": "date"
+              }
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/count.word,day",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "user.home.city": {
+            "full_name": "user.home.city",
+            "mapping": {
+              "city": {
+                "type": "text"
+              }
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/user.home.city",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "lines.n": {
+            "full_name": "lines.n",
+            "mapping": {
+              "n": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/lines.n",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "labels": {
+            "full_name": "labels",
+            "mapping": {
+              "labels": {
+                "type": "flat_object"
+              }
+            }
+          },
+          "number": {
+            "full_name": "number",
+            "mapping": {
+              "number": {
+                "path": "count",
+                "type": "alias"
+              }
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/number,labels",
+    "status": 200
+  }
+]

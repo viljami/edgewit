@@ -1,0 +1,16 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_mapping_api.rs
+expression: log.finish().await
+---
+[
+  {
+    "body": {
+      "{index}": {
+        "mappings": {}
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/*",
+    "status": 200
+  }
+]

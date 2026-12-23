@@ -438,3 +438,29 @@ async fn what_a_document_ignored_names_no_hidden_field(
     assert_eq!(shown["_ignored"], json!(["age"]), "{answer}");
     assert_eq!(shown["_source"], json!({"age": "y"}));
 }
+
+#[rstest]
+#[case::index("/people", "/people/mappings/properties", &["note", "owner"])]
+#[case::mapping("/people/_mapping", "/people/mappings/properties", &["note", "owner"])]
+#[case::field_mapping("/people/_mapping/field/ssn,o*,note", "/people/mappings", &["note", "owner"])]
+#[tokio::test]
+async fn mappings_leave_hidden_fields_out(
+    #[case] path: &str,
+    #[case] fields: &str,
+    #[case] shown: &[&str],
+) {
+    let (fixture, (name, value)) = people().await;
+    let mut role = own_documents();
+    let index = &mut role["index_permissions"][0];
+    index["allowed_actions"] = json!(["read", "indices:admin/get", "indices:admin/mappings/get"]);
+    let roles = "/_plugins/_security/api/roles/own_documents";
+    admin(&fixture.server, "PUT", roles, &role).await;
+
+    let response = fixture.server.get(path).add_header(name, value).await;
+
+    response.assert_status_ok();
+    let answer: Value = response.json();
+    let found = answer.pointer(fields).and_then(Value::as_object);
+    let names: Vec<&String> = found.expect("fields").keys().collect();
+    assert_eq!(names, shown, "{answer}");
+}

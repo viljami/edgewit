@@ -1,0 +1,218 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_mapping_api.rs
+expression: steps
+---
+[
+  {
+    "body": {
+      "error": {
+        "index": "{index}-no",
+        "index_uuid": "_na_",
+        "reason": "no such index [{index}-no]",
+        "resource.id": "{index}-no",
+        "resource.type": "index_or_alias",
+        "root_cause": [
+          {
+            "index": "{index}-no",
+            "index_uuid": "_na_",
+            "reason": "no such index [{index}-no]",
+            "resource.id": "{index}-no",
+            "resource.type": "index_or_alias",
+            "type": "index_not_found_exception"
+          }
+        ],
+        "type": "index_not_found_exception"
+      },
+      "status": 404
+    },
+    "location": null,
+    "request": "GET /{index}-no/_mapping?pretty=false",
+    "status": 404
+  },
+  {
+    "body": {},
+    "location": null,
+    "request": "GET /{index}-no*/_mapping?pretty=false",
+    "status": 200
+  },
+  {
+    "body": {},
+    "location": null,
+    "request": "GET /{index}-no/_mapping?ignore_unavailable=true",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "index": "{index}-no",
+        "index_uuid": "_na_",
+        "reason": "no such index [{index}-no]",
+        "resource.id": "{index}-no",
+        "resource.type": "index_or_alias",
+        "root_cause": [
+          {
+            "index": "{index}-no",
+            "index_uuid": "_na_",
+            "reason": "no such index [{index}-no]",
+            "resource.id": "{index}-no",
+            "resource.type": "index_or_alias",
+            "type": "index_not_found_exception"
+          }
+        ],
+        "type": "index_not_found_exception"
+      },
+      "status": 404
+    },
+    "location": null,
+    "request": "GET /{index}-no/_mapping?ignore_unavailable=false",
+    "status": 404
+  },
+  {
+    "body": {
+      "error": {
+        "index": "{index}-no*",
+        "index_uuid": "_na_",
+        "reason": "no such index [{index}-no*]",
+        "resource.id": "{index}-no*",
+        "resource.type": "index_or_alias",
+        "root_cause": [
+          {
+            "index": "{index}-no*",
+            "index_uuid": "_na_",
+            "reason": "no such index [{index}-no*]",
+            "resource.id": "{index}-no*",
+            "resource.type": "index_or_alias",
+            "type": "index_not_found_exception"
+          }
+        ],
+        "type": "index_not_found_exception"
+      },
+      "status": 404
+    },
+    "location": null,
+    "request": "GET /{index}-no*/_mapping?allow_no_indices=false",
+    "status": 404
+  },
+  {
+    "body": {},
+    "location": null,
+    "request": "GET /{index}-no*/_mapping?allow_no_indices=true",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Could not convert [ignore_unavailable] to boolean",
+        "root_cause": [
+          {
+            "reason": "Could not convert [ignore_unavailable] to boolean",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}-no/_mapping?ignore_unavailable=x",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Could not convert [allow_no_indices] to boolean",
+        "root_cause": [
+          {
+            "reason": "Could not convert [allow_no_indices] to boolean",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}-no/_mapping?allow_no_indices=x",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "No valid expand wildcard value [x]",
+        "root_cause": [
+          {
+            "reason": "No valid expand wildcard value [x]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}*/_mapping?expand_wildcards=x",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "index": "{index}-no",
+        "index_uuid": "_na_",
+        "reason": "no such index [{index}-no]",
+        "resource.id": "{index}-no",
+        "resource.type": "index_or_alias",
+        "root_cause": [
+          {
+            "index": "{index}-no",
+            "index_uuid": "_na_",
+            "reason": "no such index [{index}-no]",
+            "resource.id": "{index}-no",
+            "resource.type": "index_or_alias",
+            "type": "index_not_found_exception"
+          }
+        ],
+        "type": "index_not_found_exception"
+      },
+      "status": 404
+    },
+    "location": null,
+    "request": "GET /{index}-no/_mapping?local=true",
+    "status": 404
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}-no/_mapping?local=x",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "request [/{index}-no/_mapping] contains unrecognized parameter: [foo]",
+        "root_cause": [
+          {
+            "reason": "request [/{index}-no/_mapping] contains unrecognized parameter: [foo]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}-no/_mapping?foo=1",
+    "status": 400
+  }
+]
