@@ -90,6 +90,10 @@ async fn serve() -> ExitCode {
     };
     let writer_memory = usize::try_from(config.writer_memory_mb << 20).unwrap_or(usize::MAX);
     let engine = Arc::new(Engine::new(catalog, &config.data_dir, writer_memory));
+    if let Err(err) = edgewit::remote_store::set_up(&engine, &config) {
+        eprintln!("edgewit: remote store: {err}");
+        return ExitCode::FAILURE;
+    }
     let clustered = config.discovery.is_cluster();
     let (api, cluster) = if clustered {
         match cluster_api(&config, &engine, &node).await {
@@ -118,7 +122,8 @@ async fn serve() -> ExitCode {
     };
     let https = if tls.is_some() { " (https)" } else { "" };
     tracing::info!("listening on {}{https}", config.bind);
-    spawn_background(&engine, &node, &config, clustered);
+    let cluster = cluster.map(|context| Arc::clone(&context.cluster));
+    spawn_background(&engine, &node, &config, cluster);
     let app = edgewit::wildcards::layer(app);
     // Outside users and roles, whose checks of a `_bulk`'s items read its body.
     let app = edgewit::pressure::layer(app, Arc::clone(&node.pressure));
@@ -132,7 +137,7 @@ async fn serve() -> ExitCode {
     )
     .await;
     // Spec §3 D7: commit everything, so the next start replays nothing.
-    match tokio::task::spawn_blocking(move || engine.commit_all()).await {
+    match tokio::task::spawn_blocking(move || edgewit::remote_store::commit_all(&engine)).await {
         Ok(Ok(())) => ExitCode::SUCCESS,
         Ok(Err(err)) => {
             tracing::error!("committing indices on shutdown failed: {err}");
@@ -142,21 +147,21 @@ async fn serve() -> ExitCode {
     }
 }
 
-/// Allows `path.repo`, opens object store repositories with the environment's credentials, and starts recovery and
-/// the schedulers. In a cluster the manager runs rollups and ISM
+/// Starts recovery and the schedulers. In a cluster the manager runs rollups and ISM
 /// ([`edgewit::cluster::jobs`]).
 fn spawn_background(
     engine: &Arc<Engine>,
     node: &Arc<edgewit::node::Node>,
     config: &edgewit::config::Config,
-    clustered: bool,
+    cluster: Option<Arc<edgewit::cluster::Cluster>>,
 ) {
-    engine.repositories().allow(config.path.repo.clone());
-    engine
-        .repositories()
-        .set_remote(Arc::new(edgewit_objectstore::Remote::from_env()));
+    let clustered = cluster.is_some();
     tokio::spawn(recover(Arc::clone(engine)));
     tokio::spawn(refresh_scheduler(Arc::clone(engine)));
+    tokio::spawn(edgewit::remote_store::scheduler(
+        Arc::clone(engine),
+        cluster,
+    ));
     if !clustered {
         tokio::spawn(rollup_scheduler(Arc::clone(engine), Arc::clone(node)));
     }

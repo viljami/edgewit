@@ -59,6 +59,7 @@ impl Engine {
     pub fn forget_indices(&self, uuids: &[String]) {
         for uuid in uuids {
             let _gate = self.gates.of(uuid);
+            self.leave_repositories(uuid, None);
             self.write_shards().retain(|(open, _), _| open != uuid);
             if !crate::name::is_plain_dir(uuid) {
                 tracing::warn!("not removing index directory [{uuid}]: not a plain directory name");

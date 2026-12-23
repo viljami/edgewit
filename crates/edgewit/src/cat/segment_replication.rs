@@ -106,31 +106,42 @@ async fn rows(
                 };
                 let lag = lags.get(&(meta.uuid.clone(), number, member.id.clone()));
                 let lag = lag.cloned().unwrap_or_default();
-                if !active_only || lag.checkpoints > 0 {
+                if !active_only || behind(&lag) {
                     rows.push((format!("[{}][{number}]", meta.name), member, lag));
                 }
             }
         }
     }
-    let (bytes, times) = (super::bytes(query), super::times(query));
+    let cell = cells(query);
     answer(
         query,
         "segment_replication",
         &COLUMNS,
         &rows,
-        |row, column| {
-            let (shard, member, lag) = row;
-            Some(match column {
-                "shardId" => shard.clone(),
-                "target_node" => member.name.clone(),
-                "target_host" => host_of(&member.http),
-                "checkpoints_behind" => lag.checkpoints.to_string(),
-                "bytes_behind" => bytes(lag.bytes),
-                "current_lag" => times(lag.current_ms),
-                "last_completed_lag" => times(lag.last_ms),
-                // Edgewit refuses no write because of a replica's lag.
-                _ => "0".to_owned(),
-            })
-        },
+        |(shard, member, lag), column| Some(cell(shard, member, lag, column)),
     )
 }
+
+/// Whether the replica still has a commit of its primary to copy.
+fn behind(lag: &Lag) -> bool {
+    lag.checkpoints > 0
+}
+
+/// The value of a column for a shard's replica, in the units `query` asks for.
+fn cells(query: &[(String, String)]) -> impl Fn(&str, &Member, &Lag, &str) -> String + use<> {
+    let (bytes, times) = (super::bytes(query), super::times(query));
+    move |shard, member, lag, column| match column {
+        "shardId" => shard.to_owned(),
+        "target_node" => member.name.clone(),
+        "target_host" => host_of(&member.http),
+        "checkpoints_behind" => lag.checkpoints.to_string(),
+        "bytes_behind" => bytes(lag.bytes),
+        "current_lag" => times(lag.current_ms),
+        "last_completed_lag" => times(lag.last_ms),
+        // Edgewit refuses no write because of a replica's lag.
+        _ => "0".to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests;

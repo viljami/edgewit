@@ -41,6 +41,7 @@ pub mod name;
 pub mod ppl;
 pub mod progress;
 pub mod reindex;
+pub mod remote;
 pub mod render;
 pub mod resize;
 pub mod restrict;

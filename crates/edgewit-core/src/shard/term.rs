@@ -14,6 +14,13 @@ pub trait PrimaryTerms: std::fmt::Debug + Send + Sync {
     /// The primary term in which this node holds the primary of shard `number` of index `uuid`; `None` when it does
     /// not hold it.
     fn leads(&self, uuid: &str, number: u32) -> Option<u64>;
+
+    /// The primary term in which this node holds the primary, when that term starts from the shard's repositories and
+    /// not from the files here (ADR 0142).
+    fn restores(&self, uuid: &str, number: u32) -> Option<u64> {
+        let _ = (uuid, number);
+        None
+    }
 }
 
 /// Who knows the terms; no one on a single node. Shared by every shard, those opened before it was set included.
@@ -21,6 +28,18 @@ pub trait PrimaryTerms: std::fmt::Debug + Send + Sync {
 pub struct Terms(Arc<OnceLock<Arc<dyn PrimaryTerms>>>);
 
 impl Terms {
+    /// [`PrimaryTerms::restores`]; `None` on a single node.
+    pub(crate) fn restores(&self, uuid: &str, number: u32) -> Option<u64> {
+        self.0.get()?.restores(uuid, number)
+    }
+
+    /// The term in which this node holds the primary, 1 on a single node.
+    pub(crate) fn leads(&self, uuid: &str, number: u32) -> Option<u64> {
+        self.0
+            .get()
+            .map_or(Some(1), |terms| terms.leads(uuid, number))
+    }
+
     /// Makes `terms` the source of every shard's term. The first source stays.
     pub fn set(&self, terms: Arc<dyn PrimaryTerms>) {
         let _ = self.0.set(terms);
@@ -65,9 +84,7 @@ impl Shard {
     pub(super) fn leads(&self) -> Result<u64, IndexError> {
         self.term
             .terms
-            .0
-            .get()
-            .map_or(Some(1), |terms| terms.leads(&self.term.uuid, self.number))
+            .leads(&self.term.uuid, self.number)
             .ok_or_else(|| IndexError {
                 reason: format!(
                     "[{}][{}] this node no longer holds the primary",

@@ -7,6 +7,7 @@ pub mod forward;
 pub mod plugins;
 pub mod pressure;
 pub mod reindex;
+pub mod remote_store;
 pub mod security;
 #[cfg(test)]
 mod tests;
@@ -379,6 +380,8 @@ pub fn load(
     {
         return Err(invalid(&table, &sources, key, reason));
     }
+    remote_store::read(&config.node.attr)
+        .map_err(|err| ConfigError(format!("invalid config: {err}")))?;
     Ok(config)
 }
 

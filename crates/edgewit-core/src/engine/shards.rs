@@ -101,6 +101,10 @@ impl Engine {
             to,
             segments: meta.settings.segment_replication,
         });
+        let backup = self.backup(meta, number)?;
+        if let Some(backup) = &backup {
+            self.bring_back(backup, meta, number)?;
+        }
         let shard = Arc::new(
             Shard::open(
                 &self.shard_dir(meta, number),
@@ -110,7 +114,8 @@ impl Engine {
             .with_number(number)
             .with_replication(replication)
             .with_watch(Watch::new(&meta.name, self.watchers.clone()))
-            .with_term(&meta.uuid, self.terms.clone()),
+            .with_term(&meta.uuid, self.terms.clone())
+            .with_backup(backup),
         );
         if meta.settings.segment_replication && !self.is_local(&meta.uuid, number) {
             shard.follow(true)?;
@@ -372,7 +377,7 @@ impl Engine {
         }
     }
 
-    fn close_copy(&self, uuid: &str, number: u32) {
+    pub(super) fn close_copy(&self, uuid: &str, number: u32) {
         let old = self.write_shards().remove(&(uuid.to_owned(), number));
         if let Some(old) = old {
             old.discard();
@@ -383,11 +388,13 @@ impl Engine {
     /// crash leaves of the others is then of no known term.
     fn remove_files(&self, meta: &IndexMeta, number: u32) -> io::Result<()> {
         let dir = self.shard_dir(meta, number);
-        match fs::remove_file(dir.join(crate::shard::HISTORY_FILE)) {
-            Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
-            _ => {}
+        for file in [crate::shard::HISTORY_FILE, super::remote::back::RESTORED] {
+            match fs::remove_file(dir.join(file)) {
+                Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
+                _ => {}
+            }
         }
-        for part in ["tantivy", crate::shard::WAL_DIR] {
+        for part in ["tantivy", "partial", crate::shard::WAL_DIR] {
             match fs::remove_dir_all(dir.join(part)) {
                 Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
                 _ => {}

@@ -7,7 +7,7 @@ use std::{
     collections::BTreeMap,
     io,
     path::{Component, Path, PathBuf},
-    sync::{Arc, RwLock},
+    sync::{Arc, OnceLock, RwLock},
 };
 
 use serde::{Deserialize, Serialize};
@@ -15,13 +15,14 @@ use serde_json::{Map, Value};
 
 use crate::{
     catalog::IndexMeta,
-    engine::Engine,
+    engine::{Engine, remote::deleted::Deleted},
     error::{ErrorKind, IndexError},
 };
 
 pub mod blobs;
 pub mod layout;
 pub mod store;
+pub mod system;
 
 use store::{FsStore, Store};
 
@@ -56,6 +57,10 @@ pub struct Repositories {
     dir: PathBuf,
     allowed: RwLock<Vec<PathBuf>>,
     remote: RwLock<Option<Arc<dyn Remote>>>,
+    /// Those the node's configuration defines ([`system`]).
+    system: OnceLock<BTreeMap<String, Repository>>,
+    /// What deleted indices left in them.
+    pub(crate) deleted: Deleted,
 }
 
 impl Repositories {
@@ -65,6 +70,8 @@ impl Repositories {
             dir: data_dir.to_owned(),
             allowed: RwLock::new(Vec::new()),
             remote: RwLock::new(None),
+            system: OnceLock::new(),
+            deleted: Deleted::default(),
         }
     }
 
@@ -90,11 +97,13 @@ impl Repositories {
     ///
     /// The registry cannot be read or parsed.
     pub fn all(&self) -> io::Result<BTreeMap<String, Repository>> {
-        match std::fs::read(self.dir.join(FILE)) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other),
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(BTreeMap::new()),
-            Err(err) => Err(err),
-        }
+        let mut all: BTreeMap<_, _> = match std::fs::read(self.dir.join(FILE)) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
+            Err(err) => return Err(err),
+        };
+        all.extend(self.system().clone());
+        Ok(all)
     }
 
     /// The repository `name` and its store.
@@ -140,6 +149,9 @@ impl Repositories {
             kind: kind.to_owned(),
             settings,
         };
+        if self.is_unchanged(name, &repository)? {
+            return Ok(());
+        }
         if kind == "fs" {
             std::fs::create_dir_all(self.location(name, &repository)?)?;
         } else {
@@ -170,6 +182,7 @@ impl Repositories {
                 ));
             }
             for name in matching {
+                self.may_delete(&name)?;
                 all.remove(&name);
             }
         }
@@ -198,7 +211,11 @@ impl Repositories {
     }
 
     fn save(&self, all: &BTreeMap<String, Repository>) -> Result<(), IndexError> {
-        let bytes = serde_json::to_vec_pretty(all).map_err(io::Error::other)?;
+        let own: BTreeMap<_, _> = all
+            .iter()
+            .filter(|(name, _)| !self.system().contains_key(*name))
+            .collect();
+        let bytes = serde_json::to_vec_pretty(&own).map_err(io::Error::other)?;
         crate::atomic_file::write(&self.dir, FILE, &bytes)?;
         Ok(())
     }
@@ -248,7 +265,7 @@ impl Repositories {
 }
 
 /// The body that creates an index like `meta`: its `GET /{index}` rendering without the settings OpenSearch sets
-/// itself (`uuid`, `creation_date`, `provided_name`, `version`, `replication`).
+/// itself (`uuid`, `creation_date`, `provided_name`, `version`, `replication`, `remote_store`).
 #[must_use]
 pub fn create_body(meta: &IndexMeta) -> Value {
     let mut body = crate::render::index(meta);
@@ -259,6 +276,7 @@ pub fn create_body(meta: &IndexMeta) -> Value {
             "provided_name",
             "version",
             "replication",
+            "remote_store",
         ] {
             settings.remove(private);
         }

@@ -46,6 +46,7 @@ const OF_THE_CLUSTER: &[&str] = &[
     "cluster:admin/opensearch/snapshot_management/policy/stop",
     "cluster:admin/opensearch/snapshot_management/policy/write",
     "cluster:admin/plugins/replication/autofollow/update",
+    "cluster:admin/remotestore/restore",
     "cluster:admin/repository/delete",
     "cluster:admin/repository/put",
     "cluster:admin/reroute",

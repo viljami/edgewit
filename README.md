@@ -23,6 +23,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Index management:** aliases, templates, data streams (6.1.0), rollover, Index State Management, rollups and data retention.
 - **Clusters:** an elected manager (Raft), replicas with failover, disk watermarks, zones, rolling upgrades, and search
   and replication across clusters.
+- **Shards in object storage:** a write is acknowledged once S3, Azure, Google Cloud or a shared directory holds it, and
+  the shards of a lost node come back from there (vNEXT).
 - **Backups:** incremental snapshots to a directory, S3, Azure or Google Cloud, on a schedule.
 - **Security, on by default:** HTTPS, users, roles, document- and field-level security, field masking, API keys, audit
   logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.

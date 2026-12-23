@@ -60,6 +60,7 @@ pub mod recovery;
 pub mod refresh;
 pub mod reindex;
 pub mod remote;
+pub mod remote_store;
 pub mod render;
 pub mod repository_cleanup;
 pub mod repository_verify;
@@ -337,6 +338,18 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
             routes!(explain::explain, explain::explain_post),
         ))
         .routes(documented(&[Method::POST], routes!(reroute::reroute)))
+        .routes(documented(
+            &[Method::POST],
+            routes!(remote_store::restore::restore),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(remote_store::stats::index),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(remote_store::stats::shard),
+        ))
         .routes(documented(&[Method::GET], routes!(prometheus::metrics)))
         .routes(documented(
             &[Method::GET],

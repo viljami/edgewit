@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 /// The roles OpenSearch 3.10.1 knows; `master` is the deprecated name of `cluster_manager`.
 const KNOWN_ROLES: &[&str] = &[
@@ -48,8 +48,31 @@ pub struct Node {
     /// `node.roles`: a single node holds them all, so it needs `data` and `cluster_manager` at least; in a cluster any
     /// set, `[]` being a coordinating-only node.
     pub roles: Vec<String>,
-    /// `node.attr.*`: free-form attributes, reported by `_nodes`.
+    /// `node.attr.*`: free-form attributes, reported by `_nodes`. `node.attr.remote_store.*` say where indices are kept
+    /// ([`super::remote_store`]).
+    #[serde(deserialize_with = "flat")]
     pub attr: BTreeMap<String, String>,
+}
+
+/// Reads attributes whose names have dots, which TOML nests: `a.b = "c"` is attribute `a.b`.
+fn flat<'de, D: Deserializer<'de>>(attributes: D) -> Result<BTreeMap<String, String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Attribute {
+        Value(String),
+        Nested(BTreeMap<String, Self>),
+    }
+    fn add(prefix: &str, nested: BTreeMap<String, Attribute>, all: &mut BTreeMap<String, String>) {
+        for (name, attribute) in nested {
+            match attribute {
+                Attribute::Value(value) => _ = all.insert(format!("{prefix}{name}"), value),
+                Attribute::Nested(nested) => add(&format!("{prefix}{name}."), nested, all),
+            }
+        }
+    }
+    let mut all = BTreeMap::new();
+    add("", BTreeMap::deserialize(attributes)?, &mut all);
+    Ok(all)
 }
 
 impl Default for Node {

@@ -23,6 +23,13 @@ pub fn index(meta: &IndexMeta) -> Value {
     if let Some(size) = meta.settings.routing_partition_size {
         settings["routing_partition_size"] = size.to_string().into();
     }
+    if let Some(remote) = &meta.settings.remote_store {
+        settings["remote_store"] = json!({
+            "enabled": "true",
+            "segment": { "repository": remote.segments },
+            "translog": { "repository": remote.translog },
+        });
+    }
     if let Some(expand) = &meta.settings.auto_expand_replicas {
         settings["auto_expand_replicas"] = expand.as_str().into();
     }

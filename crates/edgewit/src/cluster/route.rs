@@ -94,7 +94,9 @@ pub fn classify(method: &Method, path: &str) -> Kind {
     let write = matches!(*method, Method::PUT | Method::POST | Method::DELETE);
     match segments.as_slice() {
         ["_cluster", "settings"] if method == Method::PUT => Kind::Metadata,
-        ["_cluster", "reroute"] if method == Method::POST => Kind::Metadata,
+        ["_cluster", "reroute"] | ["_remotestore", "_restore"] if method == Method::POST => {
+            Kind::Metadata
+        }
         ["_cluster" | "_cat", "pending_tasks"]
         | [
             "_plugins",

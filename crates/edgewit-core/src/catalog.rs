@@ -4,7 +4,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs, io,
     path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard},
+    sync::{Mutex, MutexGuard, OnceLock},
 };
 
 use serde::{Deserialize, Serialize};
@@ -19,6 +19,7 @@ use crate::{
     error::IndexError,
     search::query::Query,
     settings::Level,
+    settings::remote_store::RemoteStore,
 };
 
 const CATALOG_FILE: &str = "catalog.json";
@@ -39,6 +40,8 @@ pub struct Catalog {
     /// Indices defined by files in `index_definitions_dir`: the API cannot delete them (spec §6, Q9).
     protected: Mutex<BTreeSet<String>>,
     limit: Limit,
+    /// Where new indices keep their segments and write-ahead log (ADR 0142).
+    remote: OnceLock<RemoteStore>,
 }
 
 impl Catalog {
@@ -59,6 +62,7 @@ impl Catalog {
             indices: Mutex::new(indices),
             protected: Mutex::default(),
             limit: Limit::default(),
+            remote: OnceLock::new(),
         })
     }
 
@@ -73,11 +77,25 @@ impl Catalog {
         Ok(())
     }
 
+    /// Keeps every index created from now on in the repositories `remote`. The first call counts.
+    pub fn keep_in(&self, remote: RemoteStore) {
+        let _ = self.remote.set(remote);
+    }
+
+    /// Where new indices keep their segments and write-ahead log, when in repositories.
+    #[must_use]
+    pub fn remote(&self) -> Option<&RemoteStore> {
+        self.remote.get()
+    }
+
     /// # Errors
     ///
     /// `resource_already_exists_exception` when the name exists (nothing is written), those of a new data stream when
     /// `meta` starts one, or `i_o_exception`.
-    pub fn create(&self, meta: IndexMeta) -> Result<(), IndexError> {
+    pub fn create(&self, mut meta: IndexMeta) -> Result<(), IndexError> {
+        if let Some(remote) = self.remote() {
+            meta.settings.keep_in(remote.clone());
+        }
         let mut indices = self.lock();
         data_stream::check_new(&indices, &meta)?;
         check_free(&indices, &meta.name)?;

@@ -20,6 +20,7 @@ use crate::{
     error::IndexError,
     rollup::jobs::Jobs,
     settings::Level,
+    settings::remote_store::check_replication,
     shard::{Shard, WAL_DIR},
     template::IndexTemplate,
     wal,
@@ -273,6 +274,7 @@ impl Engine {
     fn drop_shards(&self, deleted: &[IndexMeta]) {
         for meta in deleted {
             let _gate = self.gates.of(&meta.uuid);
+            self.leave_repositories(&meta.uuid, Some(meta));
             self.write_shards()
                 .retain(|(uuid, _), _| *uuid != meta.uuid);
             let dir = self.indices_dir.join(&meta.uuid);
@@ -371,6 +373,9 @@ impl Engine {
             }
             None => body.to_vec(),
         };
+        if self.catalog.remote().is_some() {
+            check_replication(&merged)?;
+        }
         index_from(name, &merged)
     }
 
@@ -460,6 +465,7 @@ pub mod copies;
 mod data_streams;
 mod documents;
 pub mod peers;
+pub(crate) mod remote;
 mod search_targets;
 mod segments;
 mod shards;

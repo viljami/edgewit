@@ -151,6 +151,14 @@ pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<
     if diff.is_empty() {
         return Ok(state.version);
     }
+    let created = |uuid: &str| !state.metadata.indices.contains_key(uuid);
+    let mut indices = engine.catalog().list().into_iter();
+    if indices.any(|meta| meta.settings.remote_store.is_some() && created(&meta.uuid))
+        && let Err(err) = crate::remote_store::members::check_all(&state, &cluster.local)
+    {
+        restore(cluster, engine, node, &state);
+        return Err(err);
+    }
     // Only what changed, once every node can apply it (ADR 0062).
     let command = if state.all_run(diff::SINCE) {
         Command::MetadataDiff(diff)
@@ -231,6 +239,7 @@ pub fn apply(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterSta
     }
     let local: HashSet<(String, u32)> = state.shards_of(&cluster.local.id).into_iter().collect();
     engine.set_replica_shards(state.replicas_of(&cluster.local.id).into_iter().collect());
+    engine.close_replaced();
     engine.set_local_shards(Some(local));
     // A copy the cluster moved elsewhere (a returning node whose primary another node took over) is stale here.
     for meta in engine.catalog().list() {
