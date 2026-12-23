@@ -42,7 +42,7 @@ pub fn parse(body: &Node) -> Result<Parsed, IndexError> {
                 }
             }
             "tie_breaker" => tie_breaker = float(NAME, param)?,
-            "boost" => boost = float(NAME, param)?,
+            "boost" => boost = query::boost(NAME, &param.value)?,
             "_name" => {}
             _ => return Err(unsupported(NAME, param)),
         }

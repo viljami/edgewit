@@ -85,6 +85,28 @@ fn hidden_fields_leave_the_mappings() {
     );
 }
 
+/// A search of the field itself finds every value in it, so one with a hidden part is hidden whole.
+#[rstest]
+#[case::everything_shown("title|~title", true)]
+#[case::another_field_hidden("~title,~fl,~flute.x,~flat2*", true)]
+#[case::shown_by_name("flat", true)]
+#[case::hidden_by_name("~flat", false)]
+#[case::part_hidden("~flat.secret", false)]
+#[case::deep_part_hidden("~flat.a.secret", false)]
+#[case::parts_hidden("~flat.*", false)]
+#[case::any_name_hidden("~*secret", false)]
+#[case::start_hidden("~flat*x", false)]
+#[case::only_a_part_shown("flat.open", false)]
+#[case::shown_whole_by_another_rule("~flat.secret|flat", true)]
+fn a_flat_object_is_searched_whole_or_not_at_all(#[case] fls: &str, #[case] expected: bool) {
+    let mappings = Mappings::parse(&json!({"properties": {
+        "title": {"type": "keyword"}, "flat": {"type": "flat_object"},
+    }}))
+    .unwrap();
+    let shown = rule(fls).mappings(&mappings);
+    assert_eq!(shown.properties.contains_key("flat"), expected);
+}
+
 /// An engine with index `people`: two documents of `kirk` and one of `spock`, each with a secret `ssn`.
 struct People {
     _dir: TempDir,
@@ -354,4 +376,27 @@ fn the_query_reads_the_other_name_of_a_restricted_field(
     parsed.filters = filters;
 
     assert_eq!(ids(&search::search(&targets, &parsed).unwrap()), ["2", "3"]);
+}
+
+/// A search that groups by a masked field is refused by its name, and `other.ssn` would not be one.
+#[rstest]
+fn a_masked_index_has_no_other_name_for_a_flat_object(people: People) {
+    let mut meta = people.engine.catalog().get("people").unwrap();
+    let update = json!({"properties": {
+        "flat": {"type": "flat_object"},
+        "other": {"type": "alias", "path": "flat"},
+        "own": {"type": "alias", "path": "owner"},
+    }});
+    let update = MappingUpdate::parse(&update).unwrap();
+    meta.mappings.merge(&update).unwrap();
+    let masks = Some(Masked(Arc::new(MaskSsn)));
+    let restriction = Restriction {
+        masks,
+        ..Restriction::default()
+    };
+    let restrictions = Restrictions::from([("people".to_owned(), restriction)]);
+
+    let seen = restrict_meta(meta, &restrictions).mappings;
+
+    assert_eq!(seen.aliases(), [("own".to_owned(), "owner")]);
 }

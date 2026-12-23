@@ -5,7 +5,7 @@ use super::{Node, Parser, term, unescape};
 /// The characters that make of the word they start something else than a bare word.
 const LEADING: &[char] = &['+', '-', '!'];
 
-impl Parser {
+impl Parser<'_> {
     /// The bare words from here on, when there are at least two; else nothing is read. A word that an operator, a
     /// boost or a `~` follows is not one of them, nor is one with a wildcard or a field.
     pub(super) fn words(&mut self) -> Option<Node> {

@@ -7,7 +7,7 @@ use crate::error::IndexError;
 
 /// The characters OpenSearch never allows in a name, as its message lists them.
 const INVALID_CHARS: [char; 10] = [' ', '"', '*', '\\', '<', '|', ',', '>', '/', '?'];
-const INVALID_CHARS_LIST: &str = r#"[ , ", *, \, <, |, ,, >, /, ?]"#;
+pub(crate) const INVALID_CHARS_LIST: &str = r#"[ , ", *, \, <, |, ,, >, /, ?]"#;
 
 /// The longest name, in UTF-8 bytes.
 const MAX_BYTES: usize = 255;

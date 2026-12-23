@@ -1,0 +1,270 @@
+---
+source: crates/edgewit-e2e/tests/compat/flat_object.rs
+expression: shown
+---
+[
+  [
+    {
+      "term": {
+        "f.nope": "x"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "term": {
+        "f.nope": {
+          "case_insensitive": true,
+          "value": "X"
+        }
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "term": {
+        "f.nope": {
+          "boost": 3,
+          "value": "x"
+        }
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "term": {
+        "f.nope": 1
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "term": {
+        "f.nope": true
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "term": {
+        "f.nope": ""
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "terms": {
+        "f.nope": [
+          "x",
+          "y"
+        ]
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "match": {
+        "f.nope": "x"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "match": {
+        "f.nope": "hello world"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "match": {
+        "f.nope": "Hello World"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "match_phrase": {
+        "f.nope": "x"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "prefix": {
+        "f.nope": "x"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "prefix": {
+        "f.nope": {
+          "case_insensitive": true,
+          "value": "X"
+        }
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "wildcard": {
+        "f.nope": "*x*"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "wildcard": {
+        "f.nope": "?"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "regexp": {
+        "f.nope": "x.?"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "range": {
+        "f.nope": {
+          "gte": "x",
+          "lt": "z"
+        }
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "range": {
+        "f.nope": {
+          "gt": "x"
+        }
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "range": {
+        "f.nope": {
+          "lte": "x"
+        }
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "range": {
+        "f.nope": {}
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "exists": {
+        "field": "f.nope"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "query_string": {
+        "fields": [
+          "f.nope"
+        ],
+        "query": "x"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "query_string": {
+        "fields": [
+          "f.nope"
+        ],
+        "query": "x*"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "query_string": {
+        "fields": [
+          "f.nope"
+        ],
+        "query": "x y"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "simple_query_string": {
+        "fields": [
+          "f.nope"
+        ],
+        "query": "x | y"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "f.nope",
+          "k"
+        ],
+        "query": "x"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "bool": {
+        "filter": [
+          {
+            "exists": {
+              "field": "f.nope"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "term": {
+              "f.nope": "x"
+            }
+          }
+        ]
+      }
+    },
+    {}
+  ]
+]

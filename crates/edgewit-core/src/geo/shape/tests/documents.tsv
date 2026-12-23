@@ -1,0 +1,110 @@
+plain	{"type": "Point", "coordinates": [1, 2]}	
+plain	{"type": "point", "coordinates": [1, 2, 3]}	
+ignore_z_value	{"type": "point", "coordinates": [1, 2, 3]}	illegal_argument_exception: found Z value [3.0] but [ignore_z_value] parameter is [false]
+plain	{"type": "point", "coordinates": []}	(built) exception: expected a single points but got a list
+plain	{"type": "point", "coordinates": [[1, 2]]}	(built) exception: expected a single points but got a list
+plain	{"type": "point", "coordinates": [181, 2]}	
+plain	{"type": "point", "coordinates": [1, 91]}	
+plain	{"type": "multipoint", "coordinates": [[1, 2], [3, 4]]}	
+plain	{"type": "multipoint", "coordinates": []}	(built) illegal_argument_exception: the list of shapes cannot be null or empty
+plain	{"type": "multipoint", "coordinates": [1, 2]}	(built) exception: expected a list of points but got a point
+plain	{"type": "linestring", "coordinates": [[1, 2], [3, 4]]}	
+plain	{"type": "linestring", "coordinates": [[1, 2]]}	(built) exception: not enough points to build a line
+plain	{"type": "linestring", "coordinates": []}	(built) exception: not enough points to build a line
+plain	{"type": "linestring", "coordinates": [[1, 2], [1, 2]]}	
+plain	{"type": "linestring", "coordinates": [1, 2]}	(built) exception: expected a list of points but got a point
+plain	{"type": "linestring", "coordinates": [[1, 2, 3], [3, 4, 5]]}	
+ignore_z_value	{"type": "linestring", "coordinates": [[1, 2, 3], [3, 4, 5]]}	illegal_argument_exception: found Z value [3.0] but [ignore_z_value] parameter is [false]
+plain	{"type": "multilinestring", "coordinates": [[[1, 2], [3, 4]], [[5, 6], [7, 8]]]}	
+plain	{"type": "multilinestring", "coordinates": []}	(built) illegal_argument_exception: the list of shapes cannot be null or empty
+plain	{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]]}	
+plain	{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[2, 2], [2, 4], [4, 4], [4, 2], [2, 2]]]}	
+plain	{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10]]]}	(built) illegal_argument_exception: first and last points of the linear ring must be the same (it must close itself): x[0]=0.0 x[3]=0.0 y[0]=0.0 y[3]=10.0
+coerce	{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10]]]}	
+plain	{"type": "polygon", "coordinates": [[[0, 0], [1, 1], [0, 0]]]}	(built) illegal_argument_exception: at least 4 polygon points required
+plain	{"type": "polygon", "coordinates": [[[0, 0], [0, 0]]]}	(built) illegal_argument_exception: at least 4 polygon points required
+plain	{"type": "polygon", "coordinates": [[]]}	(built) exception: not enough points to build a line
+plain	{"type": "polygon", "coordinates": [[[0, 0], [5, 0], [10, 0], [0, 0]]]}	invalid_shape_exception: Cannot determine orientation: edges adjacent to (0.0,0.0) coincide
+plain	{"type": "polygon", "coordinates": [[[0, 0], [0, 0], [10, 0], [10, 10], [0, 0]]]}	invalid_shape_exception: Cannot determine orientation: edges adjacent to (0.0,0.0) coincide
+plain	{"type": "polygon", "coordinates": [[[0, 0], [10, 10], [10, 0], [0, 10], [0, 0]]]}	illegal_argument_exception: Unable to Tessellate shape. Possible malformed shape detected.
+plain	{"type": "polygon", "coordinates": [[[0, 0], [10, 10], [10, 0], [0, 12], [0, 0]]]}	illegal_argument_exception: Unable to Tessellate shape. Possible malformed shape detected.
+plain	{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[20, 20], [20, 21], [21, 21], [20, 20]]]}	invalid_shape_exception: Invalid shape: Hole is not within polygon
+plain	{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[0, 0], [10, 0], [5, 5], [0, 0]]]}	illegal_argument_exception: Invalid polygon, interior cannot share more than one point with the exterior
+plain	{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[5, 5], [5, 15], [8, 15], [5, 5]]]}	illegal_argument_exception: Unable to Tessellate shape. Possible malformed shape detected.
+plain	{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [15, 0], [10, 0], [10, 10], [0, 0]]]}	invalid_shape_exception: Self-intersection at or near point [10.0,0.0]
+plain	{"type": "polygon", "coordinates": [[[0, 0], [5, 5], [10, 0], [10, 10], [5, 5], [0, 10], [0, 0]]]}	invalid_shape_exception: Self-intersection at or near point [5.0,5.0]
+plain	{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]], "orientation": "left"}	
+plain	{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]], "orientation": "x"}	(built) illegal_argument_exception: Unknown orientation [x]
+plain	{"type": "polygon", "coordinates": [[[0, 0], [0, 100], [10, 0], [0, 0]]]}	
+plain	{"type": "polygon", "coordinates": [[[170, 0], [190, 0], [190, 10], [170, 10], [170, 0]]]}	
+plain	{"type": "polygon", "coordinates": [[[170, 0], [1000, 0], [190, 10], [170, 10], [170, 0]]]}	
+plain	{"type": "multipolygon", "coordinates": [[[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]], [[[20, 20], [21, 20], [21, 21], [20, 20]]]]}	
+plain	{"type": "multipolygon", "coordinates": []}	(built) illegal_argument_exception: the list of shapes cannot be null or empty
+plain	{"type": "envelope", "coordinates": [[0, 10], [10, 0]]}	
+plain	{"type": "envelope", "coordinates": [[0, 0], [10, 10]]}	(built) illegal_argument_exception: max y cannot be less than min x
+plain	{"type": "envelope", "coordinates": [[170, 10], [-170, 0]]}	
+plain	{"type": "envelope", "coordinates": [[0, 10]]}	(built) parse_exception: invalid number of points [1] provided for geo_shape [ENVELOPE] when expecting an array of 2 coordinates
+plain	{"type": "envelope", "coordinates": [[0, 100], [10, 0]]}	illegal_argument_exception: invalid latitude 100.0; must be between -90.0 and 90.0
+plain	{"type": "bbox", "coordinates": [[0, 10], [10, 0]]}	
+plain	{"type": "circle", "coordinates": [1, 2], "radius": "10km"}	unsupported_operation_exception: circle geometry is not supported
+plain	{"type": "circle", "coordinates": [1, 2]}	(built) parse_exception: radius is not specified
+plain	{"type": "geometrycollection", "geometries": [{"type": "point", "coordinates": [1, 2]}, {"type": "linestring", "coordinates": [[1, 2], [3, 4]]}]}	
+plain	{"type": "geometrycollection", "geometries": []}	(built) illegal_argument_exception: the list of shapes cannot be null or empty
+plain	{"type": "geometrycollection"}	(built) parse_exception: geometries not included
+plain	{"type": "geometrycollection", "geometries": [{"type": "geometrycollection", "geometries": [{"type": "point", "coordinates": [1, 2]}]}]}	
+plain	{"type": "geometrycollection", "geometries": [{"type": "circle", "coordinates": [1, 2], "radius": "1m"}]}	unsupported_operation_exception: circle geometry is not supported
+plain	{"type": "point", "coordinates": [1, 2], "orientation": "left"}	(built) parse_exception: parameter orientation is not supported for type point
+plain	{"type": "point", "coordinates": [1, 2], "radius": "1m"}	(built) parse_exception: parameter radius is not supported for type point
+plain	{"type": "point", "coordinates": [1, 2], "geometries": []}	(built) parse_exception: parameter geometries is not supported for type point
+plain	{"coordinates": [1, 2]}	illegal_argument_exception: Required [type]
+plain	{"type": "foo", "coordinates": [1, 2]}	(built) illegal_argument_exception: No enum constant org.opensearch.geometry.ShapeType.FOO
+plain	{"type": "point"}	(built) parse_exception: coordinates not included
+plain	{"type": "point", "coordinates": [1, 2], "foo": {"a": [1]}}	
+plain	{"coordinates": [1, 2], "type": "POINT"}	
+plain	5	parse_exception: shape must be an object consisting of type and coordinates
+plain	true	parse_exception: shape must be an object consisting of type and coordinates
+plain	[1, 2]	parse_exception: shape must be an object consisting of type and coordinates
+plain	{}	illegal_argument_exception: Required [type]
+plain	""	parse_exception: expected word but found: END-OF-STREAM
+plain	"POINT (1 2)"	
+plain	"point(1 2)"	
+plain	"POINT (1 2 3)"	
+ignore_z_value	"POINT (1 2 3)"	illegal_argument_exception: found Z value [3.0] but [ignore_z_value] parameter is [false]
+plain	"POINT EMPTY"	
+plain	"POINT (1)"	parse_exception: expected number but found: ')'
+plain	"POINT 1 2"	parse_exception: expected EMPTY or ( but found: 1
+plain	"FOO (1 2)"	illegal_argument_exception: Unknown geometry type: foo
+plain	"POINT (1 2) x"	
+plain	"POINT (a b)"	parse_exception: invalid number found: a
+plain	"POINT (1 2"	parse_exception: expected word but found: END-OF-STREAM
+plain	"LINESTRING (1 2, 3 4)"	
+plain	"LINESTRING (1 2)"	illegal_argument_exception: at least two points in the line is required
+plain	"POLYGON ((0 0, 10 0, 10 10, 0 0))"	
+plain	"POLYGON ((0 0, 10 0, 10 10))"	illegal_argument_exception: first and last points of the linear ring must be the same (it must close itself): x[0]=0.0 x[2]=10.0 y[0]=0.0 y[2]=10.0
+coerce	"POLYGON ((0 0, 10 0, 10 10))"	
+plain	"POLYGON ((0 0, 10 0, 0 0))"	illegal_argument_exception: at least 4 polygon points required
+plain	"POLYGON (0 0, 10 0, 10 10, 0 0)"	parse_exception: expected ( but found: 0
+plain	"MULTIPOINT (1 2, 3 4)"	
+plain	"MULTIPOINT ((1 2), (3 4))"	parse_exception: expected number but found: '('
+plain	"MULTILINESTRING ((1 2, 3 4), (5 6, 7 8))"	
+plain	"MULTIPOLYGON (((0 0, 10 0, 10 10, 0 0)), ((20 20, 21 20, 21 21, 20 20)))"	
+plain	"BBOX (0, 10, 10, 0)"	
+plain	"ENVELOPE (0, 10, 10, 0)"	illegal_argument_exception: Unknown geometry type: envelope
+plain	"GEOMETRYCOLLECTION (POINT (1 2), LINESTRING (1 2, 3 4))"	
+plain	"CIRCLE (1 2 100)"	unsupported_operation_exception: circle geometry is not supported
+plain	"POINT (1,2)"	parse_exception: expected number but found: ','
+plain	"POINT (200 2)"	
+plain	"POINT (1 95)"	
+plain	"BBOX (0, 10, 0, 10)"	illegal_argument_exception: max y cannot be less than min x
+plain	"LINEARRING (0 0, 10 0, 10 10, 0 0)"	illegal_argument_exception: Unknown geometry type: linearring
+plain	"1,2"	illegal_argument_exception: Unknown geometry type: 1
+plain	"u09"	illegal_argument_exception: Unknown geometry type: u09
+plain	"POINT (1e1 -2.5E0)"	
+plain	"POLYGON ((0 0, 10 0, 10 10, 0 0), (1 1, 2 1, 2 2, 1 1))"	
+plain	"POINT # c\n (1 2)"	
+plain	"BBOX (0, 10, 100, 0)"	illegal_argument_exception: invalid latitude 100.0; must be between -90.0 and 90.0
+plain	"LINESTRING (1 2, 1 2)"	
+plain	"POINT(NaN 1)"	illegal_argument_exception: invalid longitude NaN; must be between -180.0 and 180.0
+plain	"POINT (1 2("	parse_exception: expected ) but found: '('
+plain	"POINT (nan 1)"	illegal_argument_exception: invalid longitude NaN; must be between -180.0 and 180.0
+plain	"LINESTRING (1 2 3, 4 5)"	parse_exception: coordinate dimensions do not match: ')'

@@ -94,15 +94,15 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::TooManyNestedClauses => IndexError::too_many_nested_clauses(1024),
         ErrorKind::CircuitBreakingException => IndexError::of(kind, "[request] Data too large"),
         ErrorKind::TaskCancelledException => IndexError::of(kind, "The search was cancelled"),
-        ErrorKind::SearchContextMissingException => {
-            IndexError::of(kind, "No search context found for id [1]")
-        }
+        ErrorKind::SearchContextMissingException => IndexError::of(kind, "No search context [1]"),
         ErrorKind::IndexClosedException => IndexError::closed("logs", "uuid"),
         ErrorKind::FailProcessorException
         | ErrorKind::Exception
         | ErrorKind::RefusedException
         | ErrorKind::PatternParse
         | ErrorKind::KeyParse
+        | ErrorKind::InvalidShapeException
+        | ErrorKind::UnsupportedOperationException
         | ErrorKind::FindMatch => IndexError::of(kind, "bad document"),
         ErrorKind::RemoteStatusException(_)
         | ErrorKind::ResponseException
@@ -191,6 +191,11 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::pattern_parse(ErrorKind::PatternParse, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::key_parse(ErrorKind::KeyParse, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::find_match(ErrorKind::FindMatch, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::invalid_shape(ErrorKind::InvalidShapeException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::unsupported(
+    ErrorKind::UnsupportedOperationException,
+    StatusCode::INTERNAL_SERVER_ERROR
+)]
 #[case::remote_status(ErrorKind::RemoteStatusException(401), StatusCode::UNAUTHORIZED)]
 #[case::remote_refused(ErrorKind::HttpHostConnectException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::remote_unknown(ErrorKind::UnknownHostException, StatusCode::INTERNAL_SERVER_ERROR)]

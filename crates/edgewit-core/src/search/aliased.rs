@@ -58,8 +58,8 @@ fn rename_source(source: &mut Source, mappings: &Mappings) {
 
 fn rename_field(field: &mut String, mappings: &Mappings) {
     let target = mappings.target(field);
-    if target != field {
-        *field = target.to_owned();
+    if *target != **field {
+        *field = target.into_owned();
     }
 }
 
@@ -72,6 +72,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings) {
         | Query::Exists { field, .. }
         | Query::Geo { field, .. } => field,
         Query::Range(query) => &mut query.field,
+        Query::Shape(query) => &mut query.field,
         Query::Match(query) => &mut query.field,
         Query::MatchPhrase(query) => &mut query.field,
         Query::PhrasePrefix(query) => &mut query.field,

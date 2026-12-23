@@ -1,0 +1,270 @@
+---
+source: crates/edgewit-e2e/tests/compat/flat_object.rs
+expression: shown
+---
+[
+  [
+    {
+      "term": {
+        "f.b": "x"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "term": {
+        "f.b": {
+          "case_insensitive": true,
+          "value": "X"
+        }
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "term": {
+        "f.b": {
+          "boost": 3,
+          "value": "x"
+        }
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "term": {
+        "f.b": 1
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "term": {
+        "f.b": true
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "term": {
+        "f.b": ""
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "terms": {
+        "f.b": [
+          "x",
+          "y"
+        ]
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "match": {
+        "f.b": "x"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "match": {
+        "f.b": "hello world"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "match": {
+        "f.b": "Hello World"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "match_phrase": {
+        "f.b": "x"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "prefix": {
+        "f.b": "x"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "prefix": {
+        "f.b": {
+          "case_insensitive": true,
+          "value": "X"
+        }
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "wildcard": {
+        "f.b": "*x*"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "wildcard": {
+        "f.b": "?"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "regexp": {
+        "f.b": "x.?"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "range": {
+        "f.b": {
+          "gte": "x",
+          "lt": "z"
+        }
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "range": {
+        "f.b": {
+          "gt": "x"
+        }
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "range": {
+        "f.b": {
+          "lte": "x"
+        }
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "range": {
+        "f.b": {}
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "exists": {
+        "field": "f.b"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "query_string": {
+        "fields": [
+          "f.b"
+        ],
+        "query": "x"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "query_string": {
+        "fields": [
+          "f.b"
+        ],
+        "query": "x*"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "query_string": {
+        "fields": [
+          "f.b"
+        ],
+        "query": "x y"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "simple_query_string": {
+        "fields": [
+          "f.b"
+        ],
+        "query": "x | y"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "multi_match": {
+        "fields": [
+          "f.b",
+          "k"
+        ],
+        "query": "x"
+      }
+    },
+    {}
+  ],
+  [
+    {
+      "bool": {
+        "filter": [
+          {
+            "exists": {
+              "field": "f.b"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "term": {
+              "f.b": "x"
+            }
+          }
+        ]
+      }
+    },
+    {}
+  ]
+]

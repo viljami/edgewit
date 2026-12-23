@@ -63,7 +63,9 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
             query.minimum_should_match.as_deref(),
         ));
     }
-    if query.fuzzy.is_none() && !query.last_is_prefix && of_keyword.is_none() {
+    // Its words have a score each, as those of a `keyword` do.
+    let match_only = matches!(field, FieldType::Text(text) if text.match_only);
+    if query.fuzzy.is_none() && !query.last_is_prefix && of_keyword.is_none() && !match_only {
         return None;
     }
     // OpenSearch takes the last word for a whole one when something follows it, such as a space.
@@ -81,6 +83,12 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
         (FieldType::Text(field), None) => words(field.search_analyzer()),
         // Which the field's type refuses.
         (FieldType::Completion(_), _) if query.last_is_prefix => {
+            let start = starting_with(&query.field, text, query.boost);
+            return Some(Query::TermPattern(start));
+        }
+        (FieldType::Binary(_), _)
+            if query.last_is_prefix && Analyzer::standard().ends_with_word(&text) =>
+        {
             let start = starting_with(&query.field, text, query.boost);
             return Some(Query::TermPattern(start));
         }

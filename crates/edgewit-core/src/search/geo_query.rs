@@ -3,10 +3,13 @@
 //! <https://docs.opensearch.org/3.10/query-dsl/geo-and-xy/geo-bounding-box/>
 //! <https://docs.opensearch.org/3.10/query-dsl/geo-and-xy/geodistance/>
 
+use std::cmp::Ordering;
+
 use serde_json::Value;
 
 use super::query::{Query, boost, object};
 use crate::{
+    aggs::render::java_double,
     error::IndexError,
     geo::{self, Point, Shape},
     json_tree::{Field, Kind, Node},
@@ -61,6 +64,9 @@ pub fn bounding_box(body: &Node) -> Result<Query, IndexError> {
             field.value.pos,
         ));
     };
+    if let Some(reason) = empty_box(top, left, bottom, right) {
+        return Err(IndexError::illegal_argument(reason));
+    }
     Ok(Query::Geo {
         field: field.name.clone(),
         shape: Shape::Box {
@@ -70,6 +76,26 @@ pub fn bounding_box(body: &Node) -> Result<Query, IndexError> {
             right,
         },
         boost: weight,
+    })
+}
+
+/// Why the box has no inside, in OpenSearch's words.
+fn empty_box(top: f64, left: f64, bottom: f64, right: f64) -> Option<String> {
+    let texts = |one, other, between| [java_double(one), java_double(other)].join(between);
+    match top.partial_cmp(&bottom) {
+        Some(Ordering::Equal) => {
+            let sides = texts(top, bottom, " == ");
+            return Some(format!("top cannot be the same as bottom: {sides}"));
+        }
+        Some(Ordering::Less) => {
+            let sides = texts(top, bottom, " vs. ");
+            return Some(format!("top is below bottom corner: {sides}"));
+        }
+        _ => {}
+    }
+    (left.partial_cmp(&right) == Some(Ordering::Equal)).then(|| {
+        let sides = texts(left, right, " == ");
+        format!("left cannot be the same as right: {sides}")
     })
 }
 

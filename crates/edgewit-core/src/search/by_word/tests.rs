@@ -10,7 +10,8 @@ use crate::{
 
 fn stands_for(body: &Value) -> Option<Query> {
     let mappings = Mappings::parse(&json!({"properties": {
-        "t": {"type": "text"}, "k": {"type": "keyword"}, "n": {"type": "long"},
+        "t": {"type": "text"}, "k": {"type": "keyword"}, "n": {"type": "long"}, "b": {"type": "binary"},
+        "m": {"type": "match_only_text"},
     }}))
     .unwrap();
     let node = json_tree::parse(&body.to_string()).unwrap();
@@ -25,6 +26,8 @@ fn stands_for(body: &Value) -> Option<Query> {
 #[case::no_word(json!({"match_bool_prefix": {"t": "!"}}))]
 #[case::no_field(json!({"match_bool_prefix": {"nope": "fox"}}))]
 #[case::unknown_analyzer(json!({"match_bool_prefix": {"t": {"query": "fox", "analyzer": "nope"}}}))]
+#[case::punctuation_for_bytes(json!({"match_bool_prefix": {"b": "AQ=="}}))]
+#[case::whole_bytes(json!({"match": {"b": "AQ"}}))]
 #[case::start_of_a_number(json!({"match_bool_prefix": {"n": 1}}))]
 fn these_stand_for_themselves(#[case] body: Value) {
     assert_eq!(stands_for(&body), None);
@@ -50,6 +53,7 @@ fn these_stand_for_themselves(#[case] body: Value) {
         {"fuzzy": {"t": {"value": "fox", "fuzziness": 1, "prefix_length": 2}}},
     ]}})
 )]
+#[case::start_of_bytes(json!({"match_bool_prefix": {"b": "AQ"}}), json!({"prefix": {"b": "AQ"}}))]
 #[case::last_word_is_a_prefix(
     json!({"match_bool_prefix": {"t": {"query": "quick fo", "minimum_should_match": 2, "boost": 3}}}),
     json!({"bool": {"should": [{"term": {"t": "quick"}}, {"prefix": {"t": "fo"}}], "minimum_should_match": 2, "boost": 3}})

@@ -1,0 +1,83 @@
+---
+source: crates/edgewit-e2e/tests/compat/binary_fields.rs
+expression: shown
+---
+[
+  {
+    "mappings": {
+      "properties": {
+        "both": {
+          "doc_values": true,
+          "store": true,
+          "type": "binary"
+        },
+        "kept": {
+          "type": "binary"
+        },
+        "listed": {
+          "doc_values": true,
+          "type": "binary"
+        },
+        "stored": {
+          "store": true,
+          "type": "binary"
+        }
+      }
+    }
+  },
+  [
+    "illegal_argument_exception",
+    "Mapper for [kept] conflicts with existing mapper:\n\tCannot update parameter [store] from [false] to [true]"
+  ],
+  [
+    "illegal_argument_exception",
+    "Mapper for [kept] conflicts with existing mapper:\n\tCannot update parameter [doc_values] from [false] to [true]"
+  ],
+  [
+    "illegal_argument_exception",
+    "Mapper for [listed] conflicts with existing mapper:\n\tCannot update parameter [doc_values] from [true] to [false]"
+  ],
+  [
+    "illegal_argument_exception",
+    "mapper [kept] cannot be changed from type [binary] to [keyword]"
+  ],
+  {
+    "acknowledged": true
+  },
+  [
+    "mapper_parsing_exception",
+    "unknown parameter [null_value] on mapper [more] of type [binary]"
+  ],
+  [
+    "mapper_parsing_exception",
+    "unknown parameter [ignore_malformed] on mapper [more] of type [binary]"
+  ],
+  {
+    "binary": {
+      "aggregatable": false,
+      "searchable": false,
+      "type": "binary"
+    }
+  },
+  {
+    "binary": {
+      "aggregatable": false,
+      "searchable": false,
+      "type": "binary"
+    }
+  },
+  {
+    "binary": {
+      "aggregatable": true,
+      "searchable": false,
+      "type": "binary"
+    }
+  },
+  {
+    "binary": {
+      "aggregatable": true,
+      "searchable": false,
+      "type": "binary"
+    }
+  }
+]

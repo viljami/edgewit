@@ -334,7 +334,10 @@ fn check_field(targets: &[Target], field: &str) -> Result<(), IndexError> {
                         FieldType::Text(_)
                             | FieldType::Object(_)
                             | FieldType::Completion(_)
+                            | FieldType::Binary(_)
                             | FieldType::DateNanos(_)
+                            | FieldType::GeoPoint
+                            | FieldType::GeoShape(_)
                     ) =>
             {
                 return Err(IndexError::illegal_argument(format!(
@@ -342,7 +345,7 @@ fn check_field(targets: &[Target], field: &str) -> Result<(), IndexError> {
                 ))
                 .on_shard(&meta.name));
             }
-            Some(_) if !meta.mappings.has_doc_values(meta.mappings.target(field)) => {
+            Some(_) if !meta.mappings.has_doc_values(&meta.mappings.target(field)) => {
                 return Err(IndexError::illegal_argument(format!(
                     "cannot collapse on field `{field}` without `doc_values`"
                 ))

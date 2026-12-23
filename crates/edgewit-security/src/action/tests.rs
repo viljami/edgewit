@@ -93,6 +93,8 @@ fn resize() -> Access {
 #[case::cluster_settings("PUT", "/_cluster/settings", cluster(&["cluster:admin/settings/update"]))]
 #[case::nodes_stats("GET", "/_nodes/n1/stats/jvm", cluster(&["cluster:monitor/nodes/stats"]))]
 #[case::template("PUT", "/_index_template/t", cluster(&["indices:admin/index_template/put"]))]
+#[case::legacy_template("PUT", "/_template/t", cluster(&["indices:admin/template/put"]))]
+#[case::delete_legacy_template("DELETE", "/_template/t", cluster(&["indices:admin/template/delete"]))]
 #[case::snapshot("PUT", "/_snapshot/repo/snap", cluster(&["cluster:admin/snapshot/create"]))]
 #[case::snapshot_status("GET", "/_snapshot/repo/snap/_status", cluster(&["cluster:admin/snapshot/status"]))]
 #[case::running_snapshots("GET", "/_snapshot/_status", cluster(&["cluster:admin/snapshot/status"]))]

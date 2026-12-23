@@ -1,0 +1,146 @@
+{"type": "Point", "coordinates": [1, 2]}	
+{"type": "point", "coordinates": [1, 2, 3]}	
+{"type": "point", "coordinates": [1, 2, 3, 4]}	parse_exception: geo coordinates greater than 3 dimensions are not supported
+{"type": "point", "coordinates": [1]}	parse_exception: geo coordinates must be numbers
+{"type": "point", "coordinates": ["1", "2"]}	parse_exception: geo coordinates must be numbers
+{"type": "point", "coordinates": []}	parse_exception: invalid number of points (0) provided when expecting a single coordinate ([lat, lng])
+{"type": "point", "coordinates": [[1, 2]]}	parse_exception: multipoint data provided when single point data expected.
+{"type": "point", "coordinates": null}	parse_exception: geo coordinates must be numbers
+{"type": "point", "coordinates": [null, 1]}	illegal_argument_exception: coordinates cannot contain NULL values)
+{"type": "point", "coordinates": [181, 2]}	query_shard_exception: failed to create query: invalid longitude 181.0; must be between -180.0 and 180.0
+{"type": "point", "coordinates": [1, 91]}	query_shard_exception: failed to create query: invalid latitude 91.0; must be between -90.0 and 90.0
+{"type": "point", "coordinates": {"a": 1}}	parse_exception: coordinates cannot be specified as objects
+{"type": "multipoint", "coordinates": [[1, 2], [3, 4]]}	
+{"type": "multipoint", "coordinates": []}	parse_exception: no data provided for multipoint object when expecting >0 points (e.g., [[lat, lng]] or [[lat, lng], ...])
+{"type": "multipoint", "coordinates": [1, 2]}	parse_exception: single coordinate found when expecting an array of coordinates. change type to point or change data to an array of >0 coordinates
+{"type": "linestring", "coordinates": [[1, 2], [3, 4]]}	
+{"type": "linestring", "coordinates": [[1, 2]]}	parse_exception: invalid number of points in LineString (found [1] - must be >= 2)
+{"type": "linestring", "coordinates": []}	parse_exception: invalid number of points in LineString (found [0] - must be >= 2)
+{"type": "linestring", "coordinates": [[1, 2], [1, 2]]}	
+{"type": "linestring", "coordinates": [[1, 2], [3, 4, 5]]}	parse_exception: Exception parsing coordinates: number of dimensions do not match
+{"type": "linestring", "coordinates": [[1, 2, 3], [3, 4, 5]]}	
+{"type": "multilinestring", "coordinates": [[[1, 2], [3, 4]], [[5, 6], [7, 8]]]}	
+{"type": "multilinestring", "coordinates": []}	parse_exception: invalid number of lines in MultiLineString (found [0] - must be >= 1)
+{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]]}	
+{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[2, 2], [2, 4], [4, 4], [4, 2], [2, 2]]]}	
+{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10]]]}	parse_exception: invalid LinearRing found (coordinates are not closed)
+{"type": "polygon", "coordinates": [[[0, 0], [1, 1], [0, 0]]]}	parse_exception: invalid number of points in LinearRing (found [3] - must be >= [4])
+{"type": "polygon", "coordinates": [[[0, 0], [0, 0]]]}	parse_exception: invalid number of points in LinearRing (found [2] - must be >= [4])
+{"type": "polygon", "coordinates": []}	parse_exception: invalid LinearRing provided for type polygon. Linear ring must be an array of coordinates
+{"type": "polygon", "coordinates": [[]]}	parse_exception: Invalid LinearRing found. No coordinate array provided
+{"type": "polygon", "coordinates": [[[0, 0], [5, 0], [10, 0], [0, 0]]]}	query_shard_exception: failed to create query: Cannot determine orientation: edges adjacent to (0.0,0.0) coincide
+{"type": "polygon", "coordinates": [[[0, 0], [0, 0], [10, 0], [10, 10], [0, 0]]]}	query_shard_exception: failed to create query: Cannot determine orientation: edges adjacent to (0.0,0.0) coincide
+{"type": "polygon", "coordinates": [[[0, 0], [10, 10], [10, 0], [0, 10], [0, 0]]]}	
+{"type": "polygon", "coordinates": [[[0, 0], [10, 10], [10, 0], [0, 12], [0, 0]]]}	
+{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[20, 20], [20, 21], [21, 21], [20, 20]]]}	query_shard_exception: failed to create query: Invalid shape: Hole is not within polygon
+{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[0, 0], [10, 0], [5, 5], [0, 0]]]}	query_shard_exception: failed to create query: Invalid polygon, interior cannot share more than one point with the exterior
+{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[5, 5], [5, 15], [8, 15], [5, 5]]]}	
+{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [15, 0], [10, 0], [10, 10], [0, 0]]]}	query_shard_exception: failed to create query: Self-intersection at or near point [10.0,0.0]
+{"type": "polygon", "coordinates": [[[0, 0], [5, 5], [10, 0], [10, 10], [5, 5], [0, 10], [0, 0]]]}	query_shard_exception: failed to create query: Self-intersection at or near point [5.0,5.0]
+{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]], "orientation": "left"}	
+{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]], "orientation": "x"}	illegal_argument_exception: Unknown orientation [x]
+{"type": "polygon", "coordinates": [[[0, 0], [0, 100], [10, 0], [0, 0]]]}	
+{"type": "polygon", "coordinates": [[[170, 0], [190, 0], [190, 10], [170, 10], [170, 0]]]}	
+{"type": "polygon", "coordinates": [[[170, 0], [1000, 0], [190, 10], [170, 10], [170, 0]]]}	
+{"type": "multipolygon", "coordinates": [[[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]], [[[20, 20], [21, 20], [21, 21], [20, 20]]]]}	
+{"type": "multipolygon", "coordinates": []}	
+{"type": "envelope", "coordinates": [[0, 10], [10, 0]]}	
+{"type": "envelope", "coordinates": [[0, 0], [10, 10]]}	illegal_argument_exception: max y cannot be less than min x
+{"type": "envelope", "coordinates": [[170, 10], [-170, 0]]}	
+{"type": "envelope", "coordinates": [[0, 10]]}	parse_exception: invalid number of points [1] provided for geo_shape [envelope] when expecting an array of 2 coordinates
+{"type": "envelope", "coordinates": [[0, 100], [10, 0]]}	query_shard_exception: failed to create query: invalid latitude 100.0; must be between -90.0 and 90.0
+{"type": "bbox", "coordinates": [[0, 10], [10, 0]]}	
+{"type": "circle", "coordinates": [1, 2], "radius": "10km"}	
+{"type": "geometrycollection", "geometries": [{"type": "point", "coordinates": [1, 2]}, {"type": "linestring", "coordinates": [[1, 2], [3, 4]]}]}	
+{"type": "geometrycollection", "geometries": []}	
+{"type": "geometrycollection"}	parse_exception: geometries not included
+{"type": "geometrycollection", "geometries": [{"type": "geometrycollection", "geometries": [{"type": "point", "coordinates": [1, 2]}]}]}	
+{"type": "geometrycollection", "geometries": [{"type": "circle", "coordinates": [1, 2], "radius": "1m"}]}	
+{"type": "point", "coordinates": [1, 2], "orientation": "left"}	parse_exception: cannot have [orientation] with type set to [point]
+{"type": "point", "coordinates": [1, 2], "radius": "1m"}	parse_exception: cannot have [radius] with type set to [point]
+{"type": "point", "coordinates": [1, 2], "geometries": []}	parse_exception: cannot have [geometries] with type set to [point]
+{"coordinates": [1, 2]}	parse_exception: shape type not included
+{"type": "foo", "coordinates": [1, 2]}	illegal_argument_exception: unknown geo_shape [foo]
+{"type": "point"}	parse_exception: coordinates not included
+{"type": "point", "coordinates": [1, 2], "foo": {"a": [1]}}	
+{"type": 5, "coordinates": [1, 2]}	illegal_argument_exception: unknown geo_shape [5]
+{"coordinates": [1, 2], "type": "POINT"}	
+5	parse_exception: shape must be an object consisting of type and coordinates
+true	parse_exception: shape must be an object consisting of type and coordinates
+[1, 2]	parse_exception: shape must be an object consisting of type and coordinates
+[{"type": "point", "coordinates": [1, 2]}, {"type": "point", "coordinates": [3, 4]}]	parse_exception: shape must be an object consisting of type and coordinates
+[{"type": "point", "coordinates": [1, 2]}]	parse_exception: shape must be an object consisting of type and coordinates
+["POINT (1 2)", "POINT (3 4)"]	parse_exception: shape must be an object consisting of type and coordinates
+{}	parse_exception: shape type not included
+""	parse_exception: expected word but found: END-OF-STREAM
+"POINT (1 2)"	
+"point(1 2)"	
+"POINT (1 2 3)"	
+"POINT EMPTY"	illegal_argument_exception: either shape or indexedShapeId is required
+"POINT (1)"	parse_exception: expected number but found: ')'
+"POINT 1 2"	parse_exception: expected EMPTY or ( but found: 1
+"FOO (1 2)"	illegal_argument_exception: unknown geo_shape [FOO]
+"POINT (1 2) x"	parse_exception: expected end of WKT string but found additional text: x
+"POINT (a b)"	parse_exception: invalid number found: a
+"POINT (1 2"	parse_exception: expected word but found: END-OF-STREAM
+"LINESTRING (1 2, 3 4)"	
+"LINESTRING (1 2)"	illegal_argument_exception: invalid number of points in LineString (found [1] - must be >= 2)
+"POLYGON ((0 0, 10 0, 10 10, 0 0))"	
+"POLYGON ((0 0, 10 0, 10 10))"	parse_exception: invalid number of points in LinearRing (found [3] - must be >= 4)
+"POLYGON ((0 0, 10 0, 0 0))"	parse_exception: invalid number of points in LinearRing (found [3] - must be >= 4)
+"POLYGON (0 0, 10 0, 10 10, 0 0)"	parse_exception: expected EMPTY or ( but found: 0
+"MULTIPOINT (1 2, 3 4)"	
+"MULTIPOINT ((1 2), (3 4))"	
+"MULTILINESTRING ((1 2, 3 4), (5 6, 7 8))"	
+"MULTIPOLYGON (((0 0, 10 0, 10 10, 0 0)), ((20 20, 21 20, 21 21, 20 20)))"	
+"BBOX (0, 10, 10, 0)"	
+"ENVELOPE (0, 10, 10, 0)"	
+"GEOMETRYCOLLECTION (POINT (1 2), LINESTRING (1 2, 3 4))"	
+"GEOMETRYCOLLECTION EMPTY"	illegal_argument_exception: either shape or indexedShapeId is required
+"CIRCLE (1 2 100)"	illegal_argument_exception: Unknown geometry type: circle
+"POINT (1,2)"	parse_exception: expected number but found: ','
+"POINT (200 2)"	query_shard_exception: failed to create query: invalid longitude 200.0; must be between -180.0 and 180.0
+"POINT (1 95)"	query_shard_exception: failed to create query: invalid latitude 95.0; must be between -90.0 and 90.0
+"POLYGON EMPTY"	illegal_argument_exception: either shape or indexedShapeId is required
+"BBOX (0, 10, 0, 10)"	illegal_argument_exception: max y cannot be less than min x
+"LINEARRING (0 0, 10 0, 10 10, 0 0)"	illegal_argument_exception: unknown geo_shape [LINEARRING]
+"1,2"	illegal_argument_exception: unknown geo_shape [1]
+"u09"	illegal_argument_exception: unknown geo_shape [u09]
+"MULTIPOINT EMPTY"	
+"POINT (1e1 -2.5E0)"	
+"POLYGON ((0 0, 10 0, 10 10, 0 0), (1 1, 2 1, 2 2, 1 1))"	
+"POINT # c\n (1 2)"	
+"BBOX (0, 10, 100, 0)"	query_shard_exception: failed to create query: invalid latitude 100.0; must be between -90.0 and 90.0
+"LINESTRING (1 2, 1 2)"	
+"POINT(NaN 1)"	query_shard_exception: failed to create query: invalid longitude NaN; must be between -180.0 and 180.0
+{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]], "orientation": "cw"}	
+{"type": "polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]], "orientation": "ccw"}	
+{"coordinates": [1, 2], "radius": "1m"}	
+{"geometries": [{"type": "point", "coordinates": [1, 2]}]}	
+{"type": "geometrycollection", "geometries": {"a": 1}}	parse_exception: geometries must be an array of geojson objects
+{"type": "geometrycollection", "geometries": [1]}	parse_exception: shape must be an object consisting of type and coordinates
+{"type": "point", "geometries": [{"type": "point", "coordinates": [1, 2]}]}	parse_exception: cannot have [geometries] with type set to [point]
+{"type": "polygon", "coordinates": [1, 2]}	parse_exception: invalid LinearRing provided for type polygon. Linear ring must be an array of coordinates
+{"type": "polygon", "coordinates": [[1, 2], [3, 4]]}	parse_exception: Invalid LinearRing found. Found a single coordinate when expecting a coordinate array
+{"type": "polygon", "coordinates": [[[0, 0], [1, 0], [0, 0]]]}	parse_exception: invalid number of points in LinearRing (found [3] - must be >= [4])
+{"type": "multipolygon", "coordinates": [[1, 2]]}	parse_exception: invalid LinearRing provided for type polygon. Linear ring must be an array of coordinates
+{"type": "point", "coordinates": [[1, 2], [3, 4]]}	parse_exception: multipoint data provided when single point data expected.
+{"type": "circle", "coordinates": [1, 2], "radius": "x"}	number_format_exception: For input string: "x"
+{"type": "circle", "coordinates": [1, 2], "radius": 5}	
+{"type": "MultiPoint", "coordinates": [[1, 2]]}	
+{"type": "linestring", "coordinates": [[1, 2, 3], [3, 4]]}	parse_exception: Exception parsing coordinates: number of dimensions do not match
+{"type": "point", "coordinates": ["a", 2]}	parse_exception: geo coordinates must be numbers
+{"type": "point", "coordinates": [null, 2]}	illegal_argument_exception: coordinates cannot contain NULL values)
+"MULTILINESTRING EMPTY"	
+"LINESTRING EMPTY"	illegal_argument_exception: either shape or indexedShapeId is required
+"POLYGON ((0 0, 1 0, 1 1), (0 0))"	parse_exception: invalid number of points in LinearRing (found [3] - must be >= 4)
+"GEOMETRYCOLLECTION (POINT (1 2) POINT (3 4))"	parse_exception: expected , or ) but found: POINT
+"BBOX (0 10, 10, 0)"	parse_exception: expected , but found: 10
+"POINT (1 2 3 4)"	parse_exception: expected ) but found: 4
+"point (1 2),"	parse_exception: expected end of WKT string but found additional text: ','
+"MULTIPOLYGON EMPTY"	illegal_argument_exception: either shape or indexedShapeId is required
+"BBOX EMPTY"	illegal_argument_exception: either shape or indexedShapeId is required
+"(1 2)"	illegal_argument_exception: unknown geo_shape [(]
+"POINT (1 2) POINT (3 4)"	parse_exception: expected end of WKT string but found additional text: POINT
+{"type":"envelope","coordinates":[[1,2],[3,2]]}	
+"POINT (1 2("	parse_exception: expected ) but found: '('

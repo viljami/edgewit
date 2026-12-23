@@ -19,7 +19,7 @@ Done in 3.3.0, milestone 1 (ADR 0042): the pipeline API, `_simulate`, `?pipeline
 refused. Done in 3.4.0, milestone 2 (ADR 0043): `grok` and `_ingest/processor/grok`, `dissect`, `kv`, `csv`,
 `html_strip`, `date_index_name`, `fingerprint`, `community_id` and `dest.pipeline` in `_reindex`. Done in 7.13.0
 (ADR 0153, ADR 0154): `user_agent` and `geoip`. Done in 7.13.0 (ADR 0157): pipelines that move a
-document in a cluster. Edgewit's own since 9.0.0 (ADR 0172): `split_document`.
+document in a cluster. Edgewit's own since 9.0.0 (ADR 0184): `split_document`.
 
 ## 3. Index operations
 
@@ -30,7 +30,7 @@ Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`
 | Missing | Note |
 |---|---|
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
-| `GET /{index}/_termvectors`, `/_search_shards`, `/_segments`, `/_source/{id}`, legacy `_template`, `_rank_eval` | Occasional |
+| `GET /{index}/_termvectors`, `/_search_shards`, `/_segments`, `/_source/{id}`, `_rank_eval` | Occasional |
 | `POST /_search/template`, `_render/template`, `_msearch/template` | Mustache templates |
 | ISM actions `allocation`, `shrink`, `alias`, `notification`, `rollup` and `transform`, and the change-policy API | `snapshot` done in 3.34.0 (ADR 0073), those that change the index in 7.11.0 (ADR 0152) |
 
@@ -42,10 +42,10 @@ Still missing:
 
 | Missing | Note |
 |---|---|
-| `geo_shape`, `flat_object`, `binary`, `match_only_text`, `wildcard`, `knn_vector` | |
+| `knn_vector` | `flat_object`, `binary`, `match_only_text`, `wildcard` and `geo_shape` are done in vNEXT (ADRs 0195 to 0199) |
 | Zone ids and localized offsets in date patterns, `locale` | All 83 built-in names are read since 9.0.0 (ADR 0179), Java patterns since 3.35.0 (ADR 0075) |
-| The filters `condition`, `min_hash`, `delimited_payload`, `hunspell`, `kstem` and the decompounders, word lists from files | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155) |
-| Queries: `terms_set`, `script_score`, `more_like_this`, `geo_shape`, `geo_polygon`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |
+| The filters `condition`, `min_hash`, `delimited_payload`, `hunspell` and `hyphenation_decompounder`, word lists from files | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155); every stemmer and `dictionary_decompounder` in vNEXT (ADR 0201) |
+| Queries: `terms_set`, `script_score`, `more_like_this`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |
 | Aggregations: `significant_terms`, `rare_terms`, `auto_date_histogram`, `variable_width_histogram`, `ip_range`, `geohash_grid`, `geotile_grid`, `geo_distance`, `children`, `sampler`, `diversified_sampler`, `scripted_metric`, `adjacency_matrix` | `composite` with `missing_bucket` leaves documents without a value out |
 | `routing` on `_delete_by_query`, `_update_by_query` and point in time, `dest.routing` other than `keep`, `routing_partition_size`, queries on `_routing` | Custom `routing` for documents, `_bulk`, `_mget` and searches is done (3.45.0, ADR 0097) |
 | Search body: `ext`; `collate` in `suggest` | Refused with a 400. `profile` is done (ADR 0183) |

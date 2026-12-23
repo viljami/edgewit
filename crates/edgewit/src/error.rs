@@ -347,6 +347,8 @@ fn status(error: &IndexError) -> StatusCode {
         | ErrorKind::IllegalStateException
         | ErrorKind::ClassCastException
         | ErrorKind::NullPointerException
+        | ErrorKind::InvalidShapeException
+        | ErrorKind::UnsupportedOperationException
         | ErrorKind::TaskCancelledException
         | ErrorKind::AggregationExecutionException
         | ErrorKind::AggregationInitializationException

@@ -1,0 +1,17 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_shape.rs
+expression: "json!({\"written\": shown, \"exists\": exists, \"ignored\": ignored})"
+---
+{
+  "exists": "",
+  "ignored": "",
+  "written": [
+    "open: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- x_content_parse_exception: Failed to build [geojson] after last required field arrived <- illegal_argument_exception: first and last points of the linear ring must be the same (it must close itself): x[0]=0.0 x[2]=10.0 y[0]=0.0 y[2]=10.0",
+    "open_wkt: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: first and last points of the linear ring must be the same (it must close itself): x[0]=0.0 x[2]=10.0 y[0]=0.0 y[2]=10.0",
+    "high: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: found Z value [3.0] but [ignore_z_value] parameter is [false]",
+    "high_wkt: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: found Z value [3.0] but [ignore_z_value] parameter is [false]",
+    "bow: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: Unable to Tessellate shape. Possible malformed shape detected.",
+    "number: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- parse_exception: shape must be an object consisting of type and coordinates",
+    "words: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- parse_exception: invalid number found: a"
+  ]
+}

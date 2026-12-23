@@ -1,23 +1,25 @@
-//! What a node runs besides answering requests: recovery after the start, and the schedulers of refreshes, retention,
-//! ISM, rollups, snapshot policies, forwarding rules and monitors.
+//! What the server runs beside the API: recovery after the start, and the schedulers.
 
 use std::{sync::Arc, time::Duration};
 
 use edgewit_core::engine::Engine;
 
 /// Starts recovery and the schedulers. In a cluster the manager runs rollups and ISM
-/// ([`crate::cluster::jobs`]).
+/// ([`edgewit::cluster::jobs`]).
 pub fn spawn(
     engine: &Arc<Engine>,
-    node: &Arc<crate::node::Node>,
-    config: &crate::config::Config,
-    cluster: Option<Arc<crate::cluster::Cluster>>,
+    node: &Arc<edgewit::node::Node>,
+    config: &edgewit::config::Config,
+    cluster: Option<Arc<edgewit::cluster::Cluster>>,
 ) {
     let clustered = cluster.is_some();
     tokio::spawn(recover(Arc::clone(engine)));
-    tokio::spawn(crate::snapshot_takers::end_own(Arc::clone(engine)));
+    tokio::spawn(edgewit::snapshot_takers::end_own(Arc::clone(engine)));
     tokio::spawn(refresh_scheduler(Arc::clone(engine)));
-    tokio::spawn(crate::remote_store::scheduler(Arc::clone(engine), cluster));
+    tokio::spawn(edgewit::remote_store::scheduler(
+        Arc::clone(engine),
+        cluster,
+    ));
     if !clustered {
         tokio::spawn(rollup_scheduler(Arc::clone(engine), Arc::clone(node)));
     }
@@ -26,32 +28,6 @@ pub fn spawn(
         Arc::clone(node),
         Duration::from_secs(config.retention.check_interval_secs),
     ));
-}
-
-/// The API of a single node, which also runs its ISM and snapshot management policies through it (ADR 0072), its
-/// forwarding rules (ADR 0129) and its monitors (ADR 0195).
-pub fn single_node_api(
-    engine: &Arc<Engine>,
-    node: Arc<crate::node::Node>,
-    config: &crate::config::Config,
-) -> axum::Router {
-    let ism_every = Duration::from_secs(config.ism.job_interval_secs);
-    let source = crate::forward::run::Source {
-        engine: Arc::clone(engine),
-        node: Arc::clone(&node),
-        cluster: None,
-    };
-    tokio::spawn(crate::forward::run::run(source.clone()));
-    let api = crate::app_with(Arc::clone(engine), Arc::clone(&node));
-    tokio::spawn(crate::sm_jobs::scheduler(Arc::clone(engine), api.clone()));
-    crate::alerting::run::start(source, api.clone());
-    tokio::spawn(ism_scheduler(
-        Arc::clone(engine),
-        node,
-        api.clone(),
-        ism_every,
-    ));
-    api
 }
 
 /// Replays every index's WAL (spec §3 D3). A server that cannot recover its data stops.
@@ -82,7 +58,7 @@ async fn refresh_scheduler(engine: Arc<Engine>) {
 
 /// Deletes expired documents of indices with `index.data.retention` every `every` (ADR 0012), but not from a
 /// read-only node (ADR 0133).
-async fn retention_scheduler(engine: Arc<Engine>, node: Arc<crate::node::Node>, every: Duration) {
+async fn retention_scheduler(engine: Arc<Engine>, node: Arc<edgewit::node::Node>, every: Duration) {
     let mut tick = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
@@ -108,9 +84,9 @@ async fn retention_scheduler(engine: Arc<Engine>, node: Arc<crate::node::Node>, 
 }
 
 /// Steps the indices ISM policies manage every `every` (ADR 0016), while the node is not read-only.
-async fn ism_scheduler(
+pub async fn ism_scheduler(
     engine: Arc<Engine>,
-    node: Arc<crate::node::Node>,
+    node: Arc<edgewit::node::Node>,
     api: axum::Router,
     every: Duration,
 ) {
@@ -127,10 +103,10 @@ async fn ism_scheduler(
         let now_ms = edgewit_core::search::now();
         match tokio::task::spawn_blocking(move || {
             let disk = || {
-                let disk = crate::sm_jobs::local_storage(&engine, &node.data_dir);
+                let disk = edgewit::sm_jobs::local_storage(&engine, &node.data_dir);
                 Ok(vec![disk])
             };
-            crate::sm_jobs::ism_tick(&engine, &api, &merges, &disk, now_ms)
+            edgewit::sm_jobs::ism_tick(&engine, &api, &merges, &disk, now_ms)
         })
         .await
         {
@@ -146,7 +122,7 @@ async fn ism_scheduler(
 
 /// Runs rollup jobs as their schedules come due (ADR 0013), checking every second
 /// while the node is not read-only.
-async fn rollup_scheduler(engine: Arc<Engine>, node: Arc<crate::node::Node>) {
+async fn rollup_scheduler(engine: Arc<Engine>, node: Arc<edgewit::node::Node>) {
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {

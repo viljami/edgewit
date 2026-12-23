@@ -147,7 +147,7 @@ pub fn restrict(
     let by = if slice.field == ID {
         By::Id(ctx.schema.id)
     } else {
-        let field = ctx.mappings.target(&slice.field);
+        let field = &*ctx.mappings.target(&slice.field);
         match fields::lookup(ctx.mappings, field) {
             None => {
                 return Err(IndexError::illegal_argument(format!(

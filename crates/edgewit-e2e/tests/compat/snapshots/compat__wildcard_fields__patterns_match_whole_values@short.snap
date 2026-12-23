@@ -1,0 +1,204 @@
+---
+source: crates/edgewit-e2e/tests/compat/wildcard_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "wildcard": {
+        "short": "*b*"
+      }
+    },
+    [
+      "02 1.0",
+      "06 1.0",
+      "07 1.0",
+      "08 1.0",
+      "09 1.0"
+    ]
+  ],
+  [
+    {
+      "wildcard": {
+        "short": "q*x"
+      }
+    },
+    []
+  ],
+  [
+    {
+      "wildcard": {
+        "short": "a\\*b"
+      }
+    },
+    [
+      "06 1.0"
+    ]
+  ],
+  [
+    {
+      "wildcard": {
+        "short": "a\\\\b"
+      }
+    },
+    [
+      "07 1.0"
+    ]
+  ],
+  [
+    {
+      "wildcard": {
+        "short": "?b"
+      }
+    },
+    [
+      "08 1.0"
+    ]
+  ],
+  [
+    {
+      "wildcard": {
+        "short": {
+          "case_insensitive": true,
+          "value": "*BROWN*"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "wildcard": {
+        "short": {
+          "boost": 2,
+          "value": "*log*"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "wildcard": {
+        "short": "*?ö"
+      }
+    },
+    [
+      "11 1.0"
+    ]
+  ],
+  [
+    {
+      "regexp": {
+        "short": "q.*x"
+      }
+    },
+    []
+  ],
+  [
+    {
+      "regexp": {
+        "short": "[ab]+c?"
+      }
+    },
+    [
+      "02 1.0",
+      "08 1.0",
+      "09 1.0"
+    ]
+  ],
+  [
+    {
+      "regexp": {
+        "short": {
+          "case_insensitive": true,
+          "value": "Q.*"
+        }
+      }
+    },
+    [
+      "01 1.0"
+    ]
+  ],
+  [
+    {
+      "regexp": {
+        "short": "/var/.*"
+      }
+    },
+    []
+  ],
+  [
+    {
+      "regexp": {
+        "short": "a|ab"
+      }
+    },
+    [
+      "02 1.0",
+      "08 1.0"
+    ]
+  ],
+  [
+    {
+      "regexp": {
+        "short": "(.*)og"
+      }
+    },
+    []
+  ],
+  [
+    {
+      "prefix": {
+        "short": "qu"
+      }
+    },
+    []
+  ],
+  [
+    {
+      "prefix": {
+        "short": {
+          "case_insensitive": true,
+          "value": "QU"
+        }
+      }
+    },
+    [
+      "01 1.0"
+    ]
+  ],
+  [
+    {
+      "prefix": {
+        "short": {
+          "boost": 2,
+          "value": "qu"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query_string": {
+        "query": "short:qu*"
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query_string": {
+        "query": "short:*b*"
+      }
+    },
+    [
+      "02 1.0",
+      "06 1.0",
+      "07 1.0",
+      "08 1.0",
+      "09 1.0"
+    ]
+  ]
+]

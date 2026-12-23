@@ -2,6 +2,8 @@
 //! values: what a search asks of it, it asks of that field.
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/alias/>
 
+use std::borrow::Cow;
+
 use serde_json::{Map, Value};
 
 use super::{FieldType, Mappings, Properties};
@@ -48,13 +50,23 @@ pub(crate) fn not_writable(path: &str) -> IndexError {
 }
 
 impl Mappings {
-    /// The path of the field that `path` stands for: that of its target for an alias, and its own for any other.
+    /// The path of the field that `path` stands for: that of its target for an alias, or for a path inside the
+    /// `flat_object` that an alias names, and its own for any other.
     #[must_use]
-    pub fn target<'a>(&'a self, path: &'a str) -> &'a str {
-        match fields::lookup_in(&self.properties, path) {
-            Some(FieldType::Alias(target)) => target,
-            _ => path,
+    pub fn target<'a>(&'a self, path: &'a str) -> Cow<'a, str> {
+        let alias = |path: &str| match fields::lookup_in(&self.properties, path) {
+            Some(FieldType::Alias(target)) => Some(target.as_str()),
+            _ => None,
+        };
+        if let Some(target) = alias(path) {
+            return target.into();
         }
+        let inside = path.match_indices('.').find_map(|(dot, _)| {
+            let target = alias(&path[..dot])?;
+            let field = fields::lookup_in(&self.properties, target)?;
+            matches!(field, FieldType::FlatObject).then(|| format!("{target}{}", &path[dot..]))
+        });
+        inside.map_or(path.into(), Cow::Owned)
     }
 
     /// Whether any field is an alias.

@@ -5,7 +5,6 @@ pub mod alerting;
 pub mod aliases;
 pub mod analyze;
 pub mod auto_create;
-pub mod background;
 pub mod bulk;
 pub mod cat;
 pub mod ccr;
@@ -19,6 +18,7 @@ pub mod config;
 pub mod contexts;
 pub(crate) mod copies;
 pub mod data_streams;
+mod definition_routes;
 pub mod delete_by_query;
 pub mod documents;
 pub mod encryption;
@@ -31,11 +31,13 @@ pub mod global_state;
 pub mod guards;
 pub mod health;
 pub mod index_blocks;
+pub mod indexed_shapes;
 pub mod indices;
 pub mod info;
 pub mod ingest;
 mod internal;
 pub mod ism;
+pub mod legacy_templates;
 pub mod limits;
 pub mod logging;
 pub mod maintenance;
@@ -286,7 +288,7 @@ fn documented_routes() -> OpenApiRouter<AppState> {
 /// The maintenance and search routes.
 fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     data_streams::routes(plugin_routes::routes(search_routes::routes(
-        maintenance_routes::routes(router),
+        definition_routes::routes(maintenance_routes::routes(router)),
     )))
 }
 
@@ -440,7 +442,6 @@ fn alias_and_plugin_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<App
             ),
         ))
         .routes(documented(&[Method::GET], routes!(templates::get_all)))
-        .routes(documented(&[Method::GET], routes!(templates::legacy)))
         .routes(documented(&[Method::GET], routes!(resolve::get)))
         .routes(documented(&[Method::POST], routes!(rollover::post)))
         .routes(documented(&[Method::POST], routes!(rollover::post_named)))

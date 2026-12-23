@@ -1,0 +1,79 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_shape.rs
+expression: shown
+---
+[
+  [
+    {
+      "type": "geo_shape"
+    },
+    {
+      "type": "geo_shape"
+    }
+  ],
+  [
+    {
+      "orientation": "left",
+      "type": "geo_shape"
+    },
+    {
+      "orientation": "LEFT",
+      "type": "geo_shape"
+    }
+  ],
+  [
+    {
+      "orientation": "clockwise",
+      "type": "geo_shape"
+    },
+    {
+      "orientation": "LEFT",
+      "type": "geo_shape"
+    }
+  ],
+  [
+    {
+      "orientation": "CCW",
+      "type": "geo_shape"
+    },
+    {
+      "orientation": "RIGHT",
+      "type": "geo_shape"
+    }
+  ],
+  [
+    {
+      "coerce": "false",
+      "ignore_malformed": true,
+      "type": "geo_shape"
+    },
+    {
+      "coerce": false,
+      "ignore_malformed": true,
+      "type": "geo_shape"
+    }
+  ],
+  [
+    {
+      "doc_values": false,
+      "ignore_z_value": false,
+      "type": "geo_shape"
+    },
+    {
+      "doc_values": false,
+      "ignore_z_value": false,
+      "type": "geo_shape"
+    }
+  ],
+  [
+    {
+      "index": false,
+      "store": true,
+      "type": "geo_shape"
+    },
+    {
+      "store": true,
+      "type": "geo_shape"
+    }
+  ]
+]

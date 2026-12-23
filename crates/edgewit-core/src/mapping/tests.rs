@@ -113,13 +113,9 @@ fn deep_dotted_name_expands_every_level() {
     json!({"properties": {"k": {"type": "keyword", "analyzer": "simple"}}}),
     "unknown parameter [analyzer] on mapper [k] of type [keyword]"
 )]
-#[case::binary(
-    json!({"properties": {"addr": {"type": "binary"}}}),
-    "type [binary] on field [addr] is not supported by Edgewit"
-)]
-#[case::geo_shape(
-    json!({"properties": {"g": {"type": "geo_shape"}}}),
-    "type [geo_shape] on field [g] is not supported by Edgewit"
+#[case::knn_vector(
+    json!({"properties": {"addr": {"type": "knn_vector"}}}),
+    "type [knn_vector] on field [addr] is not supported by Edgewit"
 )]
 #[case::no_type(json!({"properties": {"f": {}}}), "No type specified for field [f]")]
 #[case::nested_field_error(

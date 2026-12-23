@@ -1,15 +1,11 @@
-//! The routes that keep indices in shape, and those of component templates, ingest pipelines and synonyms sets.
+//! The routes that keep indices in shape.
 
 use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{
-    component_templates, documented, index_blocks, ingest, maintenance, open_close, resize, scale,
-    state::AppState, synonyms,
-};
+use crate::{documented, index_blocks, maintenance, open_close, resize, scale, state::AppState};
 
-/// `_flush`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_clone`, `_split`, `_shrink`, component templates, ingest pipelines and synonyms
-/// sets.
+/// `_flush`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_scale`, `_clone`, `_split` and `_shrink`.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
         .routes(documented(
@@ -51,51 +47,5 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(
             &[Method::POST, Method::PUT],
             routes!(resize::shrink),
-        ))
-        .routes(documented(
-            &[
-                Method::PUT,
-                Method::POST,
-                Method::GET,
-                Method::HEAD,
-                Method::DELETE,
-            ],
-            routes!(
-                component_templates::put,
-                component_templates::get,
-                component_templates::head,
-                component_templates::delete
-            ),
-        ))
-        .routes(documented(
-            &[Method::GET],
-            routes!(component_templates::get_all),
-        ))
-        .routes(documented(
-            &[Method::PUT, Method::GET, Method::DELETE],
-            routes!(ingest::put, ingest::get, ingest::delete),
-        ))
-        .routes(documented(&[Method::GET], routes!(ingest::get_all)))
-        .routes(documented(
-            &[Method::PUT, Method::GET, Method::DELETE],
-            routes!(synonyms::put, synonyms::get, synonyms::delete),
-        ))
-        .routes(documented(&[Method::GET], routes!(synonyms::get_all)))
-        .routes(documented(
-            &[Method::PUT, Method::GET, Method::DELETE],
-            routes!(
-                synonyms::put_rule,
-                synonyms::get_rule,
-                synonyms::delete_rule
-            ),
-        ))
-        .routes(documented(&[Method::GET], routes!(ingest::grok_patterns)))
-        .routes(documented(
-            &[Method::POST, Method::GET],
-            routes!(ingest::simulate::stored),
-        ))
-        .routes(documented(
-            &[Method::POST, Method::GET],
-            routes!(ingest::simulate::inline),
         ))
 }

@@ -24,13 +24,23 @@ use crate::{
 pub fn term(ctx: &Context<'_>, path: &str, token: &str, boost: f32) -> Compiled {
     let stats = stats_of(ctx, path);
     let clause = clause(ctx, path, &stats, &[(token, 0)], boost);
-    Box::new(TextQuery {
+    let query = TextQuery {
         field: ctx.schema.text,
         path: path.to_owned(),
         clauses: vec![clause],
         minimum: 1,
         stats,
-    })
+    };
+    scored(ctx, query, boost)
+}
+
+/// `query`, with `boost` as the score of whatever it finds in a `match_only_text` field.
+pub(super) fn scored(ctx: &Context<'_>, query: TextQuery, boost: f32) -> Compiled {
+    if fields::is_match_only(ctx.mappings, &query.path) {
+        Box::new(ConstScoreQuery::new(Box::new(query), boost))
+    } else {
+        Box::new(query)
+    }
 }
 
 /// What analyzing a full-text query's text gives: tokens to search a `text` field for, or the whole query already.
@@ -142,13 +152,14 @@ pub fn match_phrase(
     let stats = stats_of(ctx, path);
     let mut clause = clause(ctx, path, &stats, &terms, query.boost);
     clause.slop = query.slop;
-    Ok(Box::new(TextQuery {
+    let found = TextQuery {
         field: ctx.schema.text,
         path: path.to_owned(),
         clauses: vec![clause],
         minimum: 1,
         stats,
-    }))
+    };
+    Ok(scored(ctx, found, query.boost))
 }
 
 /// A `match` query: on `text`, its analyzed terms combined with `operator` and `minimum_should_match`; on any
@@ -246,7 +257,8 @@ pub fn disjunction_parts(
     let Some(FieldType::Text(text_field)) = fields::lookup(ctx.mappings, &query.field) else {
         return Ok(None);
     };
-    if !ctx.mappings.is_indexed(&query.field)
+    if text_field.match_only
+        || !ctx.mappings.is_indexed(&query.field)
         || query.operator != Operator::Or
         || query.boost.to_bits() != 1.0_f32.to_bits()
     {

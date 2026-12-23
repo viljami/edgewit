@@ -33,17 +33,7 @@ pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
             ),
         ));
     }
-    let mut template = IndexTemplate {
-        index_patterns: Vec::new(),
-        settings: None,
-        mappings: None,
-        aliases: None,
-        priority: None,
-        version: None,
-        meta: None,
-        composed_of: Vec::new(),
-        data_stream: None,
-    };
+    let mut template = IndexTemplate::default();
     let mut has_template = false;
     for field in node.fields().unwrap_or_default() {
         match field.name.as_str() {
@@ -111,8 +101,8 @@ impl Templates {
     ///
     /// `i_o_exception` when the templates cannot be read.
     pub fn missing(&self, names: &[String]) -> Result<Vec<String>, IndexError> {
-        let mut guard = self.lock();
-        let map = self.loaded(&mut guard)?;
+        let mut guard = self.store.lock();
+        let map = self.store.loaded(&mut guard)?;
         Ok(names
             .iter()
             .filter(|name| !map.contains_key(*name))
@@ -163,8 +153,8 @@ impl Templates {
         if template.composed_of.is_empty() {
             return Ok(template);
         }
-        let mut guard = self.lock();
-        let map = self.loaded(&mut guard)?;
+        let mut guard = self.store.lock();
+        let map = self.store.loaded(&mut guard)?;
         let mut composed = IndexTemplate {
             settings: None,
             mappings: None,

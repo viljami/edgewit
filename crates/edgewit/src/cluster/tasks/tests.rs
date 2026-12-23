@@ -33,6 +33,18 @@ use super::{NOT_THE_MANAGER, Priority, Tasks, of_command, of_request, why};
     Priority::Urgent,
     "create-index-template-v2 [t], cause [api]"
 )]
+#[case::legacy_template(
+    "PUT",
+    "/_template/t",
+    Priority::Urgent,
+    "create-index-template [t], cause [api]"
+)]
+#[case::legacy_template_deletion(
+    "DELETE",
+    "/_template/t",
+    Priority::Urgent,
+    "remove-index-template [t]"
+)]
 #[case::put_pipeline("PUT", "/_ingest/pipeline/p", Priority::Normal, "put-pipeline-p")]
 #[case::other("POST", "/logs/_close", Priority::Normal, "POST /logs/_close")]
 fn a_request_is_named_as_opensearch_names_its_task(

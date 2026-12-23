@@ -1,0 +1,16 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "index_patterns": [
+        "P-*"
+      ],
+      "version": "3"
+    },
+    "400 Bad Request illegal_argument_exception: Malformed [version] value, should be an integer"
+  ]
+]

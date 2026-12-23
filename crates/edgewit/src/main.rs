@@ -1,7 +1,7 @@
 //! Edgewit server binary: loads the configuration, binds `config.bind` and serves `edgewit::app(engine)` (ADR 0001,
 //! 0003). Recovery runs after the bind, so health reports red until it ends (ADR 0006).
 
-use std::{path::Path, process::ExitCode, sync::Arc};
+use std::{path::Path, process::ExitCode, sync::Arc, time::Duration};
 
 use edgewit_core::{
     catalog::Catalog,
@@ -10,6 +10,8 @@ use edgewit_core::{
 };
 
 use tokio::net::TcpListener;
+
+mod background;
 
 /// mimalloc instead of the C library's allocator (ADR 0029, spec C1): it reads the page size at runtime, so one
 /// build runs on 4K, 16K (Raspberry Pi 5) and 64K-page kernels, and it ingests about twice as fast with less memory.
@@ -105,10 +107,7 @@ async fn serve() -> ExitCode {
             }
         }
     } else {
-        (
-            edgewit::background::single_node_api(&engine, Arc::clone(&node), &config),
-            None,
-        )
+        (single_node_api(&engine, Arc::clone(&node), &config), None)
     };
     let app = match protect(api, &config, &engine, &node, cluster.as_ref()) {
         Ok(app) => app,
@@ -127,7 +126,9 @@ async fn serve() -> ExitCode {
     let https = if tls.is_some() { " (https)" } else { "" };
     tracing::info!("listening on {}{https}", config.bind);
     let cluster = cluster.map(|context| Arc::clone(&context.cluster));
-    edgewit::background::spawn(&engine, &node, &config, cluster);
+    background::spawn(&engine, &node, &config, cluster);
+    // Outside users and roles, which check the documents it reads.
+    let app = edgewit::indexed_shapes::layer(app);
     let app = edgewit::wildcards::layer(app);
     // Outside users and roles, whose checks of a `_bulk`'s items read its body.
     let app = edgewit::pressure::layer(app, Arc::clone(&node.pressure));
@@ -149,6 +150,32 @@ async fn serve() -> ExitCode {
         }
         Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
     }
+}
+
+/// The API of a single node, which also runs its ISM and snapshot management policies through it (ADR 0072), its
+/// forwarding rules (ADR 0129) and its monitors (ADR 0195).
+fn single_node_api(
+    engine: &Arc<Engine>,
+    node: Arc<edgewit::node::Node>,
+    config: &edgewit::config::Config,
+) -> axum::Router {
+    let ism_every = Duration::from_secs(config.ism.job_interval_secs);
+    let source = edgewit::forward::run::Source {
+        engine: Arc::clone(engine),
+        node: Arc::clone(&node),
+        cluster: None,
+    };
+    tokio::spawn(edgewit::forward::run::run(source.clone()));
+    let api = edgewit::app_with(Arc::clone(engine), Arc::clone(&node));
+    tokio::spawn(edgewit::sm_jobs::scheduler(Arc::clone(engine), api.clone()));
+    edgewit::alerting::run::start(source, api.clone());
+    tokio::spawn(background::ism_scheduler(
+        Arc::clone(engine),
+        node,
+        api.clone(),
+        ism_every,
+    ));
+    api
 }
 
 /// Joins the cluster (ADR 0022) and returns the API that coordinates over it, and the cluster.

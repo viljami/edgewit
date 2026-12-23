@@ -14,6 +14,7 @@ pub use options::Options;
 use render::render_properties;
 pub(super) use root::parse_dynamic;
 pub use root::{Detection, Dynamic, Restricted};
+pub use shape::ShapeField;
 pub use templates::DynamicTemplate;
 pub use text::{Seeks, TextField};
 
@@ -175,6 +176,12 @@ pub enum FieldType {
     Completion(CompletionField),
     /// Another name for the field at this path ([`alias`]).
     Alias(String),
+    /// Base64 text ([`binary`]), and whether it is checked and indexed.
+    Binary(bool),
+    /// An object of which each value is a `keyword` ([`flat`]).
+    FlatObject,
+    /// Points, lines and areas on the map ([`crate::geo::shape`]).
+    GeoShape(ShapeField),
 }
 
 impl Mappings {
@@ -315,11 +322,18 @@ fn parse_field(
             if kind == options::NESTED {
                 options::mark_nested(options, path);
                 FieldType::Object(Properties::new())
+            } else if kind == wildcard::WILDCARD {
+                wildcard::mark(options, path);
+                FieldType::Keyword
             } else {
                 FieldType::named(&kind).ok_or_else(|| types::unsupported(&kind, name))?
             }
         }
     };
+    if let FieldType::FlatObject = field {
+        flat::read(options, path, name, params)?;
+        return Ok(field);
+    }
     for (param, value) in params {
         let known = match (param.as_str(), &mut field) {
             ("type", _) => true,
@@ -343,7 +357,14 @@ fn parse_field(
                 text.set(param, value, path, options)?
                     || options::leaf_param(options, path, param, value)?
             }
+            (_, FieldType::Binary(_)) => binary::set(options, path, param, value)?,
             (_, FieldType::Completion(field)) => field.set(param, value, path)?,
+            (_, FieldType::GeoShape(field)) => field
+                .set(options, (name, path), param, value)
+                .map(|()| true)?,
+            (_, FieldType::Keyword) if wildcard::is_marked(options, path) => {
+                wildcard::set(options, path, name, param, value)?
+            }
             (_, FieldType::Keyword) => {
                 normalizer::set(options, path, name, param, value)?
                     || options::leaf_param(options, path, param, value)?
@@ -354,13 +375,15 @@ fn parse_field(
             }
         };
         if !known && matches!(field, FieldType::Object(_)) {
-            return Err(options::unsupported(name, params));
+            return Err(options::unsupported(
+                name,
+                params,
+                &["type", "properties", "dynamic", "enabled"],
+            ));
         }
         if !known {
-            return Err(IndexError::mapper_parsing(format!(
-                "unknown parameter [{param}] on mapper [{name}] of type [{}]",
-                field.name()
-            )));
+            let kind = wildcard::name_of(options, path, &field);
+            return Err(options::unknown(param, name, kind));
         }
     }
     if matches!(field, FieldType::ScaledFloat(_)) && !params.contains_key("scaling_factor") {
@@ -368,16 +391,22 @@ fn parse_field(
             "Field [scaling_factor] is required",
         ));
     }
+    if let FieldType::Binary(kept) = &mut field {
+        *kept = binary::settle(options, path);
+    }
     text::checked(field, path, options)
 }
 
 mod access;
 pub(crate) mod alias;
+pub(crate) mod binary;
 mod completion;
 mod date;
 mod dynamic;
+pub(crate) mod flat;
 mod limits;
 mod malformed;
+mod match_only;
 mod merge;
 mod normalizer;
 mod options;
@@ -385,8 +414,10 @@ mod render;
 mod root;
 pub mod routing;
 mod scaled;
+mod shape;
 mod templates;
 #[cfg(test)]
 mod tests;
 mod text;
 mod types;
+mod wildcard;

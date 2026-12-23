@@ -28,6 +28,6 @@ fn groups(count: usize) -> String {
 #[case::unclosed_groups("(".repeat(200_000), true)]
 #[case::one_operator("word + ".repeat(200_000), true)]
 fn clauses_nest_up_to_a_limit(#[case] text: String, #[case] parses: bool) {
-    let clauses = parse(&text, Operator::Or, Flags::ALL);
+    let clauses = parse(&text, Operator::Or, Flags::ALL, &|_, _| false);
     assert_eq!(clauses.is_ok(), parses);
 }

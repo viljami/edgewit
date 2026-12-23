@@ -253,13 +253,14 @@ fn any_field(
         .iter()
         .map(|(field, weight)| (field.clone(), query.boost * weight))
         .partition(|(field, _)| {
-            matches!(fields::lookup(mappings, field), Some(FieldType::Text(_)))
+            matches!(fields::lookup(mappings, field), Some(FieldType::Text(text)) if !text.match_only)
         });
     let mut queries: Vec<Query> = others
         .iter()
         .flat_map(|field| words.iter().map(move |word| (field, word)))
         .map(|((field, boost), word)| {
-            let is_keyword = fields::lookup(mappings, field) == Some(&FieldType::Keyword);
+            let is_keyword = fields::lookup(mappings, field) == Some(&FieldType::Keyword)
+                || fields::is_match_only(mappings, field);
             Query::Match(Match {
                 lenient,
                 // The word is one already, also where the field splits a text.

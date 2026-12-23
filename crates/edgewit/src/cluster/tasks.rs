@@ -307,6 +307,13 @@ pub fn of_request(method: &str, path: &str) -> (Priority, String) {
             Priority::Urgent,
             format!("create-index-template-v2 [{name}], cause [api]"),
         ),
+        ("PUT" | "POST", ["_template", name]) => (
+            Priority::Urgent,
+            format!("create-index-template [{name}], cause [api]"),
+        ),
+        ("DELETE", ["_template", name]) => {
+            (Priority::Urgent, format!("remove-index-template [{name}]"))
+        }
         ("PUT", ["_ingest", "pipeline", id]) => (Priority::Normal, format!("put-pipeline-{id}")),
         ("DELETE", ["_ingest", "pipeline", id]) => {
             (Priority::Normal, format!("delete-pipeline-{id}"))

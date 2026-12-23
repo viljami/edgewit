@@ -28,7 +28,6 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 |---|---|---|
 | `lib.rs` | `pub fn app() -> axum::Router`: every route plus the fallbacks | T-002 |
 | `main.rs` | Startup: `--version`, config, logging, bind, `serve` | T-002, then T-005/T-006 |
-| `background` | What a node runs besides answering requests: recovery after the start, and the schedulers of refreshes, retention, ISM, rollups, snapshot policies, forwarding rules and monitors | ADR 0006, 0012, 0013, 0016, 0072, 0129, 0195 |
 | `serve` | Accept loop: hyper-util auto builder (HTTP/1.1 + h2c) with `TokioTimer`, so hyper's header-read timeout runs; `serve_tls` adds a rustls handshake first | T-002, ADR 0021 |
 | `tls` | The rustls acceptor from `tls.cert_file` and `tls.key_file` (ALPN `h2`, `http/1.1`) | ADR 0021 |
 | `info` | `GET`/`HEAD /`; `OPENSEARCH_VERSION` and build metadata | T-002 |
@@ -134,7 +133,7 @@ matched words of each hit's `_source` (`highlight::terms` finds what the query l
 `highlight::phrase` the words that stand together as a phrase, `highlight::marker` cuts the fragments); `search::{simple_query_string, phrase_prefix,
 constant_score}` parse the queries Dashboards sends; `aggs::zone` gives `date_histogram` its `time_zone`
 and `aggs::meta` shows each aggregation's `meta`. `crates/edgewit` adds `filter_path` (a layer over every route),
-`resolve` (`_resolve/index`), `cat::{templates, plugins}`, `GET /_mapping`, `GET /_aliases`, `GET /_template`, and
+`resolve` (`_resolve/index`), `cat::{templates, plugins}`, `GET /_mapping`, `GET /_aliases`, and
 the `_search` URL options in `search::options`.
 
 ## Index definitions (M7, ADR 0010)

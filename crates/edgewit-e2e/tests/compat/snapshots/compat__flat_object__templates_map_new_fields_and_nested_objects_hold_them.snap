@@ -1,0 +1,60 @@
+---
+source: crates/edgewit-e2e/tests/compat/flat_object.rs
+expression: shown
+---
+[
+  {
+    "labels": {
+      "type": "flat_object"
+    },
+    "n": {
+      "properties": {
+        "f": {
+          "type": "flat_object"
+        }
+      },
+      "type": "nested"
+    }
+  },
+  [
+    {
+      "term": {
+        "labels.a.b": "x"
+      }
+    },
+    "1",
+    null
+  ],
+  [
+    {
+      "term": {
+        "labels.c": "new"
+      }
+    },
+    "1",
+    null
+  ],
+  [
+    {
+      "nested": {
+        "inner_hits": {
+          "docvalue_fields": [
+            "n.f.a"
+          ]
+        },
+        "path": "n",
+        "query": {
+          "term": {
+            "n.f.a": "y"
+          }
+        }
+      }
+    },
+    "1",
+    {
+      "n.f.a": [
+        "y"
+      ]
+    }
+  ]
+]

@@ -19,10 +19,12 @@ use crate::{aggs::zone::Zone, error::IndexError, json_tree::Node as JsonNode, ma
 pub mod ast;
 mod comparison;
 mod expand;
+mod gone;
 pub mod syntax;
 
 use expand::Expander;
-use syntax::{Node, Occur, Operator};
+use gone::Gone;
+use syntax::{IsGone, Node, Occur, Operator};
 
 /// A `query_string` query.
 #[derive(Debug, Clone, PartialEq)]
@@ -108,7 +110,7 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             "query" => query = Some(text(value)),
             "default_field" => parsed.fields = vec![(text(value), 1.0)],
             "fields" => {
-                parsed.fields = multi_match::field_list(value)?;
+                parsed.fields = multi_match::field_list("query_string", value)?;
                 parsed.listed = true;
             }
             "default_operator" => parsed.default_operator = operator(&text(value))?,
@@ -171,20 +173,23 @@ pub fn operator(name: &str) -> Result<Operator, IndexError> {
     }
 }
 
-/// The clauses of the string of `query`.
+/// The clauses of the string of the query, without those that the analyzers leave no words of.
 ///
 /// # Errors
 ///
 /// Why it does not parse; a `simple_query_string` always does, but for clauses that nest too deep.
-fn clauses(query: &QueryString) -> Result<Vec<(Occur, Node)>, String> {
+fn clauses(expander: &Expander<'_>) -> Result<Vec<(Occur, Node)>, String> {
+    let query = expander.query;
+    let gone = Gone::new(expander);
+    let is_gone: IsGone<'_> = &|field, node| gone.is_gone(field, node);
     match query.simple {
-        Some(flags) => simple::parse(&query.query, query.default_operator, flags).map_err(|_| {
+        Some(flags) => simple::parse(&query.query, query.default_operator, flags, is_gone).map_err(|_| {
             format!(
                 "[simple_query_string] query text nests parentheses deeper than the limit of [{}]",
                 simple::MAX_DEPTH
             )
         }),
-        None => syntax::parse(&query.query, query.default_operator),
+        None => syntax::parse(&query.query, query.default_operator, is_gone),
     }
 }
 
@@ -225,7 +230,12 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
             super::text::named_analyzer(ctx, kind, param, name)?;
         }
     }
-    let clauses = clauses(query).map_err(|why| match query.simple {
+    let expander = Expander {
+        mappings: ctx.mappings,
+        query,
+        runs: &|query| compile(query, ctx).is_ok(),
+    };
+    let clauses = clauses(&expander).map_err(|why| match query.simple {
         Some(_) => shard_error(ctx, format!("failed to create query: {why}")),
         None => failed(why),
     })?;
@@ -241,11 +251,6 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
     for regex in ast::regexes(&clauses) {
         limits::check_regex(ctx, regex, "[query_string]")?;
     }
-    let expander = Expander {
-        mappings: ctx.mappings,
-        query,
-        runs: &|query| compile(query, ctx).is_ok(),
-    };
     let mut top = expander
         .group(&clauses, None, query.boost)
         .map_err(failed)?;
@@ -260,12 +265,12 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
 /// that cannot hold its text. `None` when the string does not parse.
 #[must_use]
 pub fn outline(mappings: &Mappings, query: &QueryString) -> Option<Query> {
-    let clauses = clauses(query).ok()?;
     let expander = Expander {
         mappings,
         query,
         runs: &|_| true,
     };
+    let clauses = clauses(&expander).ok()?;
     let mut outline = expander.group(&clauses, None, 1.0).ok()?;
     aliased::rename(&mut outline, mappings);
     Some(outline)

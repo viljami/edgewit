@@ -1,0 +1,17 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_shape.rs
+expression: "json!({\"written\": shown, \"exists\": exists, \"ignored\": ignored})"
+---
+{
+  "exists": "high^1 high_wkt^1 open^1 open_wkt^1",
+  "ignored": "",
+  "written": [
+    "open: 201 Created ",
+    "open_wkt: 201 Created ",
+    "high: 201 Created ",
+    "high_wkt: 201 Created ",
+    "bow: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- illegal_argument_exception: Unable to Tessellate shape. Possible malformed shape detected.",
+    "number: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- parse_exception: shape must be an object consisting of type and coordinates",
+    "words: 400 Bad Request mapper_parsing_exception: failed to parse field [s] of type [geo_shape] <- parse_exception: invalid number found: a"
+  ]
+}

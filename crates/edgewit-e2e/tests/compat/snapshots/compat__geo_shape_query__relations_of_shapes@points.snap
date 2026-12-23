@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_shape_query.rs
+expression: shown
+---
+[
+  "s intersects: area area_over point point_away",
+  "flat intersects: area area_over point point_away",
+  "p intersects: 400 Bad Request \"query_shard_exception\": \"Field [p] does not support multipoint queries\"",
+  "s disjoint: area_date areas box box_date line line_date line_through list mixed point_edge points ring",
+  "flat disjoint: area_date areas box box_date line line_date line_through list mixed point_edge points ring",
+  "p disjoint: 400 Bad Request \"query_shard_exception\": \"DISJOINT query relation not supported for Field [p].\"",
+  "s within: point point_away",
+  "flat within: point point_away",
+  "p within: 400 Bad Request \"query_shard_exception\": \"WITHIN query relation not supported for Field [p].\"",
+  "s contains: ",
+  "flat contains: ",
+  "p contains: 400 Bad Request \"query_shard_exception\": \"CONTAINS query relation not supported for Field [p].\""
+]

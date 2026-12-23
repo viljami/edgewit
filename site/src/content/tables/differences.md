@@ -73,6 +73,8 @@
 
 | Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error (3.51.0; `terms` 7.13.0) |
 
+| `boost` below 0 | a 400 that writes the whole query | a 400 that names the query (vNEXT) |
+
 | Mapping limits | 1000 fields, 20 levels, 50 `nested` fields, 10,000 `nested` objects per document (`index.mapping.*.limit`) | the same limits, settings and errors (3.52.0); an index from an older release that is over a limit keeps working and refuses only new fields; restored indices and followers get limits that fit them; no `ignore_dynamic_beyond_limit` |
 
 | `include_defaults` in `GET _settings` | every index setting with its default | the settings Edgewit has (3.51.0) |
@@ -105,7 +107,7 @@
 
 | `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |
 
-| Errors | include `caused_by` from the JVM parser | leave `caused_by` out, except for a setting that is not a number and a few others; malformed JSON gets Edgewit's own message |
+| Errors | include `caused_by` from the JVM parser | leave `caused_by` out, except for a refused mapping (vNEXT), a setting that is not a number and a few others; malformed JSON gets Edgewit's own message |
 
 | Unknown route or method | a plain string error | the structured error shape, with OpenSearch's wording in `reason` |
 

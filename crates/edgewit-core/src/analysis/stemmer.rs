@@ -3,15 +3,21 @@
 
 mod arabic_script;
 mod brazilian;
+mod caumanns;
 mod galician;
 mod german;
 mod greek;
 mod indic;
 mod indonesian;
+mod kstem;
 mod latvian;
 mod light;
+mod minimal;
 pub mod named;
+mod northern;
 mod older;
+mod portuguese;
+mod rslp;
 mod rules;
 mod slavic;
 mod swedish;
@@ -55,6 +61,28 @@ pub enum Stemmer {
     Brazilian,
     Galician,
     Greek,
+    /// Light stemmers.
+    LightFinnish,
+    LightHungarian,
+    LightNorwegian,
+    LightNynorsk,
+    LightRussian,
+    LightSwedish,
+    /// Those that undo plurals and little more.
+    MinimalEnglish,
+    MinimalFrench,
+    MinimalGalician,
+    MinimalGerman,
+    MinimalNorwegian,
+    MinimalNynorsk,
+    MinimalPortuguese,
+    PluralEnglish,
+    /// Krovetz's stemmer for English.
+    Krovetz,
+    /// The RSLP stemmer for Portuguese.
+    PortugueseRslp,
+    /// What `german_stem` has.
+    Caumanns,
 }
 
 impl Stemmer {
@@ -88,6 +116,23 @@ impl Stemmer {
             Self::Brazilian => brazilian::stem(word),
             Self::Galician => galician::stem(word),
             Self::Greek => greek::stem(word),
+            Self::LightFinnish => northern::finnish(word),
+            Self::LightHungarian => northern::hungarian(word),
+            Self::LightNorwegian => northern::bokmaal(word),
+            Self::LightNynorsk => northern::nynorsk(word),
+            Self::LightRussian => northern::russian(word),
+            Self::LightSwedish => northern::swedish(word),
+            Self::MinimalEnglish => minimal::english(word),
+            Self::MinimalFrench => minimal::french(word),
+            Self::MinimalGalician => galician::minimal(word),
+            Self::MinimalGerman => minimal::german(word),
+            Self::MinimalNorwegian => minimal::bokmaal(word),
+            Self::MinimalNynorsk => minimal::nynorsk(word),
+            Self::MinimalPortuguese => portuguese::minimal(word),
+            Self::PluralEnglish => minimal::english_plural(word),
+            Self::Krovetz => kstem::stem(word),
+            Self::PortugueseRslp => portuguese::stem(word),
+            Self::Caumanns => caumanns::stem(word),
         }
     }
 }

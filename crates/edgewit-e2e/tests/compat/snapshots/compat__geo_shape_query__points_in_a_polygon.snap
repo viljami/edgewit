@@ -1,0 +1,102 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_shape_query.rs
+expression: shown
+---
+[
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":[[0,0],[0,10],[10,10],[10,0]]}}}",
+    "p_both^1 p_in^1"
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":[[0,0],[0,10],[10,10],[10,0],[0,0]]}}}",
+    "p_both^1 p_in^1"
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":[\"0,0\",{\"lat\":10,\"lon\":0},\"10,10\",\"s\"]}}}",
+    "p_both^1 p_in^1"
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":[[0,0],[10,10],[10,0],[0,10]]}}}",
+    "p_both^1 p_in^1"
+  ],
+  [
+    "{\"geo_polygon\":{\"_name\":\"q\",\"boost\":4,\"p\":{\"points\":[[0,0],[0,10],[10,10],[10,0]]}}}",
+    "p_both^4 p_in^4"
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":[[0,0],[0,10]]}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"too few points defined for geo_polygon query\""
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":[[0,0],[0,10],[0,0]]}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"too few points defined for geo_polygon query\""
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":[]}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"polygon must not be null or empty\""
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":[\"x\",[0,0],[1,1]]}}}",
+    ""
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":[[0,0],[0,95],[10,10]]}}}",
+    "400 Bad Request \"query_shard_exception\": \"illegal latitude value [95.0] for [geo_polygon]\""
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":[[0,0],[0,10],[190,10]]}}}",
+    "400 Bad Request \"query_shard_exception\": \"illegal longitude value [190.0] for [geo_polygon]\""
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":[[0,0],[0,10],[190,10]]},\"validation_method\":\"COERCE\"}}",
+    ""
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":[[0,0],[0,10],[190,10]]},\"validation_method\":\"IGNORE_MALFORMED\"}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: invalid longitude 190.0; must be between -180.0 and 180.0\""
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":[[0,0],[0,10],[190,10]]},\"validation_method\":\"x\"}}",
+    "400 Bad Request \"illegal_argument_exception\": \"operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not [x]\""
+  ],
+  [
+    "{\"geo_polygon\":{\"none\":{\"points\":[[0,0],[0,10],[10,10],[10,0]]}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to find geo_point field [none]\""
+  ],
+  [
+    "{\"geo_polygon\":{\"ignore_unmapped\":true,\"none\":{\"points\":[[0,0],[0,10],[10,10],[10,0]]}}}",
+    ""
+  ],
+  [
+    "{\"geo_polygon\":{\"k\":{\"points\":[[0,0],[0,10],[10,10],[10,0]]}}}",
+    "400 Bad Request \"query_shard_exception\": \"field [k] is not a geo_point field\""
+  ],
+  [
+    "{\"geo_polygon\":{\"s\":{\"points\":[[0,0],[0,10],[10,10],[10,0]]}}}",
+    "400 Bad Request \"query_shard_exception\": \"field [s] is not a geo_point field\""
+  ],
+  [
+    "{\"geo_polygon\":{\"foo\":1,\"p\":{\"points\":[[0,0],[0,10],[10,10],[10,0]]}}}",
+    "400 Bad Request \"parsing_exception\": \"[geo_polygon] query does not support [foo]\""
+  ],
+  [
+    "{\"geo_polygon\":{\"foo\":[1],\"p\":{\"points\":[[0,0],[0,10],[10,10],[10,0]]}}}",
+    "400 Bad Request \"parsing_exception\": \"[geo_polygon] unexpected token type [START_ARRAY]\""
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"foo\":[1]}}}",
+    "400 Bad Request \"parsing_exception\": \"[geo_polygon] query does not support [foo]\""
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":{\"points\":1}}}",
+    "400 Bad Request \"parsing_exception\": \"[geo_polygon] query does not support token type [VALUE_NUMBER] under [points]\""
+  ],
+  [
+    "{\"geo_polygon\":{\"p\":1}}",
+    "400 Bad Request \"parsing_exception\": \"[geo_polygon] query does not support [p]\""
+  ],
+  [
+    "{\"geo_polygon\":{}}",
+    "400 Bad Request \"illegal_argument_exception\": \"fieldName must not be null\""
+  ]
+]

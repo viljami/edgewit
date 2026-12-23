@@ -17,7 +17,7 @@ fn words(words: &[&str]) -> Node {
 }
 
 fn occurs(text: &str, operator: Operator) -> Vec<Occur> {
-    parse(text, operator)
+    parse(text, operator, &|_, _| false)
         .unwrap()
         .into_iter()
         .map(|(occur, _)| occur)
@@ -46,7 +46,7 @@ fn clauses_combine_as_lucenes_classic_parser(
 
 #[test]
 fn fields_groups_phrases_ranges_and_boosts_parse() {
-    let parsed = parse(r#"status:active title:(quick fox)^2 "big dog"~3 age:[1 TO 5} n:>=10 _exists_:tag name:jo*n x\:y"#, Operator::Or)
+    let parsed = parse(r#"status:active title:(quick fox)^2 "big dog"~3 age:[1 TO 5} n:>=10 _exists_:tag name:jo*n x\:y"#, Operator::Or, &|_, _| false)
         .unwrap();
     let nodes: Vec<Node> = parsed.into_iter().map(|(_, node)| node).collect();
     assert_eq!(nodes[0], term(Some("status"), "active"));
@@ -99,14 +99,17 @@ fn fields_groups_phrases_ranges_and_boosts_parse() {
 
 #[test]
 fn a_star_is_everything_or_an_existing_field() {
-    assert_eq!(parse("*", Operator::Or).unwrap()[0].1, Node::All);
     assert_eq!(
-        parse("tag:*", Operator::Or).unwrap()[0].1,
+        parse("*", Operator::Or, &|_, _| false).unwrap()[0].1,
+        Node::All
+    );
+    assert_eq!(
+        parse("tag:*", Operator::Or, &|_, _| false).unwrap()[0].1,
         Node::Exists {
             field: "tag".into()
         }
     );
-    let range = parse("n:[* TO 3]", Operator::Or).unwrap();
+    let range = parse("n:[* TO 3]", Operator::Or, &|_, _| false).unwrap();
     assert!(matches!(
         &range[0].1,
         Node::Range {
@@ -131,12 +134,18 @@ fn a_star_is_everything_or_an_existing_field() {
     "Lexical error at line 1, column 7.  Encountered: <EOF> after prefix \"/fo+\""
 )]
 fn malformed_strings_are_refused(#[case] text: &str, #[case] expected: &str) {
-    assert_eq!(parse(text, Operator::Or).unwrap_err(), expected);
+    assert_eq!(
+        parse(text, Operator::Or, &|_, _| false).unwrap_err(),
+        expected
+    );
 }
 
 #[test]
 fn regular_expressions_keep_their_text_and_take_a_boost() {
-    let parsed = parse(r"t:/fo[a-z] \/x/^2 /a b/~2 dog", Operator::Or).unwrap();
+    let parsed = parse(r"t:/fo[a-z] \/x/^2 /a b/~2 dog", Operator::Or, &|_, _| {
+        false
+    })
+    .unwrap();
     let nodes: Vec<Node> = parsed.into_iter().map(|(_, node)| node).collect();
 
     assert_eq!(
@@ -159,7 +168,10 @@ fn regular_expressions_keep_their_text_and_take_a_boost() {
 
 #[test]
 fn a_tilde_makes_a_term_fuzzy_before_or_after_its_boost() {
-    let parsed = parse(r"t:fox~ dog~1.5^2 cat^3~2 fo*~ ", Operator::Or).unwrap();
+    let parsed = parse(r"t:fox~ dog~1.5^2 cat^3~2 fo*~ ", Operator::Or, &|_, _| {
+        false
+    })
+    .unwrap();
     let nodes: Vec<Node> = parsed.into_iter().map(|(_, node)| node).collect();
 
     let fuzzy = |field: Option<&str>, text: &str, similarity, boost| Node::Fuzzy {
@@ -194,7 +206,7 @@ fn a_tilde_makes_a_term_fuzzy_before_or_after_its_boost() {
 #[case::field_after("a b f:c d", vec![words(&["a", "b"]), term(Some("f"), "c"), term(None, "d")])]
 #[case::star_after("a b *", vec![term(None, "a"), term(None, "b"), Node::All])]
 fn neighbouring_words_parse_as_one_run(#[case] text: &str, #[case] expected: Vec<Node>) {
-    let parsed = parse(text, Operator::Or).unwrap();
+    let parsed = parse(text, Operator::Or, &|_, _| false).unwrap();
     let nodes: Vec<Node> = parsed.into_iter().map(|(_, node)| node).collect();
     assert_eq!(nodes, expected);
 }

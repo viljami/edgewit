@@ -1,12 +1,13 @@
 //! The actions of a state, one run of ISM after the other: their steps, what they do to the index, and their retries.
 
-use std::cell::Cell;
+use std::{cell::Cell, collections::BTreeMap};
 
 use tempfile::TempDir;
 
 use super::*;
 use crate::{
     alias::Alias,
+    data_stream::Backing,
     settings::{Level, Update},
 };
 
@@ -320,4 +321,32 @@ fn a_deleted_index_leaves_no_entry() {
     assert_eq!(run_all(&case.engine, now, &case), [""; 0]);
     assert!(case.engine.catalog().get("logs-1").is_none());
     assert!(case.engine.ism().managed(&case.index).unwrap().is_none());
+}
+
+#[test]
+fn the_newest_index_of_a_data_stream_is_not_deleted() {
+    let newest = case(&json!([{"delete": {}}]), |index| {
+        index.data_stream = Some(Backing {
+            stream: "logs".to_owned(),
+            timestamp_field: "@timestamp".to_owned(),
+            aliases: BTreeMap::new(),
+        });
+    });
+    let reason = "Failed to delete index";
+    assert_eq!(newest.run(), ["attempt_delete", "failed", reason]);
+    assert_eq!(
+        newest.managed().info["cause"],
+        "index [logs-1] is the write index for data stream [logs] and cannot be deleted"
+    );
+}
+
+/// The index stays as it was, and so does its action: the next run deletes it once the block is gone.
+#[test]
+fn a_block_on_deleting_the_index_is_an_error_of_the_run() {
+    let blocked = case(&json!([{"delete": {}}]), without_changes);
+    let before = blocked.managed();
+    let errors = run_all(&blocked.engine, blocked.now.get() + 1000, &blocked);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("blocked by"), "{errors:?}");
+    assert_eq!(blocked.managed().step, before.step);
 }
