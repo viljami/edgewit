@@ -101,7 +101,7 @@ pub enum ActionKind {
 }
 
 /// The release that brought the actions of ADR 0152.
-pub const SINCE: (u64, u64) = (7, 10);
+pub const SINCE: (u64, u64) = (7, 11);
 
 impl ActionKind {
     /// Whether releases before [`SINCE`] cannot read it.
