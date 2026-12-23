@@ -1,0 +1,192 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_aggs.rs
+expression: shown
+---
+{
+  "filter": {
+    "f": {
+      "b": {
+        "buckets": [
+          {
+            "doc_count": 2,
+            "key": "apple",
+            "s": {
+              "value": 6.0
+            }
+          },
+          {
+            "doc_count": 1,
+            "key": "avocado",
+            "s": {
+              "value": 2.0
+            }
+          },
+          {
+            "doc_count": 1,
+            "key": "banana",
+            "s": {
+              "value": 5.0
+            }
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "doc_count": 3,
+      "sum": {
+        "value": 13.0
+      }
+    }
+  },
+  "histogram": {
+    "h": {
+      "buckets": [
+        {
+          "b": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "cherry",
+                "s": {
+                  "value": -4.0
+                }
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "best": {
+            "avg": -4.0,
+            "count": 1,
+            "max": -4.0,
+            "min": -4.0,
+            "sum": -4.0
+          },
+          "doc_count": 1,
+          "key": -4.0,
+          "s": {
+            "value": -4.0
+          }
+        },
+        {
+          "b": {
+            "buckets": [],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "best": {
+            "avg": null,
+            "count": 0,
+            "max": null,
+            "min": null,
+            "sum": 0.0
+          },
+          "change": {
+            "value": null
+          },
+          "doc_count": 0,
+          "key": -2.0,
+          "s": {
+            "value": 0.0
+          }
+        },
+        {
+          "b": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "apple",
+                "s": {
+                  "value": 1.0
+                }
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "best": {
+            "avg": 1.0,
+            "count": 1,
+            "max": 1.0,
+            "min": 1.0,
+            "sum": 1.0
+          },
+          "change": {
+            "value": null
+          },
+          "doc_count": 1,
+          "key": 0.0,
+          "s": {
+            "value": 1.0
+          }
+        },
+        {
+          "b": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "apple",
+                "s": {
+                  "value": 5.0
+                }
+              },
+              {
+                "doc_count": 1,
+                "key": "avocado",
+                "s": {
+                  "value": 2.0
+                }
+              },
+              {
+                "doc_count": 1,
+                "key": "banana",
+                "s": {
+                  "value": 5.0
+                }
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "best": {
+            "avg": 4.0,
+            "count": 3,
+            "max": 5.0,
+            "min": 2.0,
+            "sum": 12.0
+          },
+          "change": {
+            "value": 4.0
+          },
+          "doc_count": 2,
+          "key": 2.0,
+          "s": {
+            "value": 7.0
+          }
+        },
+        {
+          "b": {
+            "buckets": [],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "best": {
+            "avg": null,
+            "count": 0,
+            "max": null,
+            "min": null,
+            "sum": 0.0
+          },
+          "change": {
+            "value": null
+          },
+          "doc_count": 1,
+          "key": 4.0,
+          "s": {
+            "value": 5.0
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,135 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_aggs.rs
+expression: "sibling_results(\"extended_stats_bucket\").await"
+---
+{
+  "counts": {
+    "avg": 1.2,
+    "count": 5,
+    "max": 2.0,
+    "min": 1.0,
+    "std_deviation": 0.4,
+    "std_deviation_bounds": {
+      "lower": 0.4,
+      "lower_population": 0.4,
+      "lower_sampling": 0.3055728090000842,
+      "upper": 2.0,
+      "upper_population": 2.0,
+      "upper_sampling": 2.094427190999916
+    },
+    "std_deviation_population": 0.4,
+    "std_deviation_sampling": 0.4472135954999578,
+    "sum": 6.0,
+    "sum_of_squares": 8.0,
+    "variance": 0.15999999999999998,
+    "variance_population": 0.15999999999999998,
+    "variance_sampling": 0.19999999999999996
+  },
+  "format": {
+    "avg": 2.25,
+    "avg_as_string": "2.25",
+    "count": 4,
+    "max": 7.0,
+    "max_as_string": "7.00",
+    "min": -4.0,
+    "min_as_string": "-4.00",
+    "std_deviation": 4.205650960315181,
+    "std_deviation_as_string": "4.21",
+    "std_deviation_bounds": {
+      "lower": -6.161301920630361,
+      "lower_population": -6.161301920630361,
+      "lower_sampling": -7.462534856222311,
+      "upper": 10.66130192063036,
+      "upper_population": 10.66130192063036,
+      "upper_sampling": 11.96253485622231
+    },
+    "std_deviation_bounds_as_string": {
+      "lower": "-6.16",
+      "lower_population": "-6.16",
+      "lower_sampling": "-7.46",
+      "upper": "10.66",
+      "upper_population": "10.66",
+      "upper_sampling": "11.96"
+    },
+    "std_deviation_population": 4.205650960315181,
+    "std_deviation_population_as_string": "4.21",
+    "std_deviation_sampling": 4.856267428111155,
+    "std_deviation_sampling_as_string": "4.86",
+    "sum": 9.0,
+    "sum_as_string": "9.00",
+    "sum_of_squares": 91.0,
+    "sum_of_squares_as_string": "91.00",
+    "variance": 17.6875,
+    "variance_as_string": "17.69",
+    "variance_population": 17.6875,
+    "variance_population_as_string": "17.69",
+    "variance_sampling": 23.583333333333332,
+    "variance_sampling_as_string": "23.58"
+  },
+  "gaps as zeros": {
+    "avg": 1.8,
+    "count": 5,
+    "max": 7.0,
+    "min": -4.0,
+    "std_deviation": 3.867815921162743,
+    "std_deviation_bounds": {
+      "lower": -5.935631842325487,
+      "lower_population": -5.935631842325487,
+      "lower_sampling": -6.848699324175862,
+      "upper": 9.535631842325486,
+      "upper_population": 9.535631842325486,
+      "upper_sampling": 10.448699324175864
+    },
+    "std_deviation_population": 3.867815921162743,
+    "std_deviation_sampling": 4.324349662087931,
+    "sum": 9.0,
+    "sum_of_squares": 91.0,
+    "variance": 14.96,
+    "variance_population": 14.96,
+    "variance_sampling": 18.7
+  },
+  "no buckets": {
+    "avg": null,
+    "count": 0,
+    "max": null,
+    "min": null,
+    "std_deviation": null,
+    "std_deviation_bounds": {
+      "lower": null,
+      "lower_population": null,
+      "lower_sampling": null,
+      "upper": null,
+      "upper_population": null,
+      "upper_sampling": null
+    },
+    "std_deviation_population": null,
+    "std_deviation_sampling": null,
+    "sum": 0.0,
+    "sum_of_squares": null,
+    "variance": null,
+    "variance_population": null,
+    "variance_sampling": null
+  },
+  "sums": {
+    "avg": 1.8,
+    "count": 5,
+    "max": 6.0,
+    "min": -4.0,
+    "std_deviation": 3.6,
+    "std_deviation_bounds": {
+      "lower": -5.4,
+      "lower_population": -5.4,
+      "lower_sampling": -6.249844718999243,
+      "upper": 9.0,
+      "upper_population": 9.0,
+      "upper_sampling": 9.849844718999243
+    },
+    "std_deviation_population": 3.6,
+    "std_deviation_sampling": 4.024922359499621,
+    "sum": 9.0,
+    "sum_of_squares": 81.0,
+    "variance": 12.96,
+    "variance_population": 12.96,
+    "variance_sampling": 16.2
+  }
+}

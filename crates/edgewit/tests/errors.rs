@@ -64,7 +64,11 @@ fn index_error(kind: ErrorKind) -> IndexError {
             kind,
             "Aggregator [a] of type [avg] cannot accept sub-aggregations",
         ),
-        ErrorKind::QueryShardException => IndexError::of(kind, "failed to create query: x"),
+        ErrorKind::ScriptException
+        | ErrorKind::ArithmeticException
+        | ErrorKind::ClassCastException
+        | ErrorKind::NullPointerException
+        | ErrorKind::QueryShardException => IndexError::of(kind, "failed to create query: x"),
         ErrorKind::InvalidAliasNameException => {
             IndexError::invalid_alias("_a", ": must not start with '_', '-', or '+'")
         }
@@ -106,14 +110,11 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::UnknownHostException
         | ErrorKind::SocketTimeoutException
         | ErrorKind::SslException => IndexError::of(kind, "the remote is away"),
-        ErrorKind::RejectedExecutionException => {
+        ErrorKind::RejectedExecutionException | ErrorKind::SearchException => {
             IndexError::of(kind, "Trying to create too many scroll contexts.")
         }
         ErrorKind::ClassNotFoundException => {
             IndexError::of(kind, "org.tartarus.snowball.ext.ZzStemmer")
-        }
-        ErrorKind::SearchException => {
-            IndexError::of(kind, "`search_after` cannot be used in a scroll context.")
         }
         ErrorKind::ChangesExpiredException => IndexError::changes_expired("logs", 0, 12),
         ErrorKind::SecurityException => IndexError::security("a sort on masked field [ssn]"),
