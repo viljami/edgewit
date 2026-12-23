@@ -21,6 +21,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("index.mapping.nested_fields.limit", "50"),
     ("index.mapping.nested_objects.limit", "10000"),
     ("index.mapping.total_fields.limit", "1000"),
+    ("index.max_adjacency_matrix_filters", "100"),
     ("index.max_docvalue_fields_search", "100"),
     ("index.max_inner_result_window", "100"),
     ("index.max_ngram_diff", "1"),

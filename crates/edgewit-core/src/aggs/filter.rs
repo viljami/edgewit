@@ -1,4 +1,4 @@
-//! The buckets a query or a missing value makes: `filter`, `filters`, `missing` and `global`. The queries run beside
+//! The buckets a query or a missing value makes: `filter`, `filters`, `adjacency_matrix`, `missing` and `global`. The queries run beside
 //! the search's own: for each block of matches, [`mark`] finds the documents of the block that each query matches, and
 //! [`collect`] adds those of a bucket above to the buckets here.
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/filter/>
@@ -11,12 +11,15 @@ use tantivy::{
 };
 
 use super::{
+    adjacency::{self, Matrix},
     block,
+    keyed::Keyed,
     nested::is_nested,
     plan::Plan,
     reader::Reader,
     request::{Agg, AggKind},
-    state::State,
+    state::{Bucket, State},
+    values::Key,
 };
 use crate::{
     error::IndexError,
@@ -29,14 +32,14 @@ use crate::{
     },
 };
 
-/// The aggregation of type `kind` called `name` with the body `node`, or `None` when it is neither `filter` nor
-/// `global`.
+/// The aggregation of type `kind` called `name` with the body `node`, or `None` when it is none of `filter`, `global` and
+/// `adjacency_matrix`.
 ///
 /// # Errors
 ///
 /// OpenSearch's `parsing_exception` for a body that is no object or a parameter of `global`, and those of the query.
 pub fn parse(kind: &str, name: &str, node: &Node) -> Result<Option<AggKind>, IndexError> {
-    if !matches!(kind, "filter" | "global") {
+    if !matches!(kind, "filter" | "global" | "adjacency_matrix") {
         return Ok(None);
     }
     let Some(fields) = node.fields() else {
@@ -48,6 +51,9 @@ pub fn parse(kind: &str, name: &str, node: &Node) -> Result<Option<AggKind>, Ind
             node.pos,
         ));
     };
+    if kind == "adjacency_matrix" {
+        return adjacency::parse(name, node).map(Some);
+    }
     if kind == "filter" {
         return Ok(Some(AggKind::Filter(Box::new(query::parse(node)?))));
     }
@@ -95,6 +101,7 @@ pub fn queries(agg: &Agg) -> Vec<&Query> {
     match &agg.kind {
         AggKind::Filter(query) => vec![query],
         AggKind::Filters(filters) => filters.filters.iter().map(|(_, query)| query).collect(),
+        AggKind::Adjacency(matrix) => matrix.filters.iter().map(|(_, query)| query).collect(),
         _ => Vec::new(),
     }
 }
@@ -188,6 +195,27 @@ impl Matching {
     fn has(&self, doc: DocId) -> bool {
         self.found.binary_search(&doc).is_ok()
     }
+
+    /// Which of `docs`, in order, the query matches: a bit for each.
+    fn bits(&self, docs: &[DocId]) -> Vec<u64> {
+        let mut bits = vec![0; docs.len().div_ceil(64)];
+        let mut place = 0;
+        let first = docs.first().copied().unwrap_or_default();
+        let from = self.found.partition_point(|doc| *doc < first);
+        for &doc in &self.found[from..] {
+            if place == docs.len() {
+                break;
+            }
+            place += docs[place..]
+                .iter()
+                .take_while(|other| **other < doc)
+                .count();
+            if docs.get(place) == Some(&doc) {
+                bits[place / 64] |= 1 << (place % 64);
+            }
+        }
+        bits
+    }
 }
 
 /// Adds `docs`, all of them in the last block [`mark`] saw, to the buckets of `agg`; false for another aggregation.
@@ -198,6 +226,10 @@ pub fn collect(
     state: &mut State,
     docs: &[DocId],
 ) -> bool {
+    if let (AggKind::Adjacency(matrix), State::Buckets(buckets)) = (&agg.kind, &mut *state) {
+        shared(agg, matrix, plan, reader, buckets, docs);
+        return true;
+    }
     let State::Ranges(buckets) = state else {
         return false;
     };
@@ -220,19 +252,56 @@ pub fn collect(
         _ => return false,
     };
     for (bucket, group) in buckets.iter_mut().zip(groups) {
-        if group.is_empty() {
-            continue;
-        }
-        bucket.count += u64::try_from(group.len()).unwrap_or(u64::MAX);
-        block::collect(
-            &agg.subs,
-            &plan.subs,
-            &mut reader.subs,
-            &mut bucket.subs,
-            &group,
-        );
+        add(agg, plan, reader, bucket, &group);
     }
     true
+}
+
+/// Adds `docs` to `bucket`, one of `agg`.
+fn add(agg: &Agg, plan: &Plan, reader: &mut Reader, bucket: &mut Bucket, docs: &[DocId]) {
+    if docs.is_empty() {
+        return;
+    }
+    bucket.count += u64::try_from(docs.len()).unwrap_or(u64::MAX);
+    block::collect(
+        &agg.subs,
+        &plan.subs,
+        &mut reader.subs,
+        &mut bucket.subs,
+        docs,
+    );
+}
+
+/// Adds `docs` to the buckets of the filters of `matrix` that match them, and of each two that do.
+fn shared(
+    agg: &Agg,
+    matrix: &Matrix,
+    plan: &Plan,
+    reader: &mut Reader,
+    buckets: &mut Keyed,
+    docs: &[DocId],
+) {
+    let each: Vec<Vec<u64>> = reader.matching.iter().map(|one| one.bits(docs)).collect();
+    for (one, other) in matrix.pairs() {
+        let both =
+            |place: usize| each[one][place] & other.map_or(u64::MAX, |other| each[other][place]);
+        let count: u32 = (0..each[one].len())
+            .map(|place| both(place).count_ones())
+            .sum();
+        if count == 0 {
+            continue;
+        }
+        let key = Key::Text(matrix.key((one, other)).into());
+        let bucket = buckets.bucket(key, || Bucket::new(&agg.subs, true));
+        if agg.subs.is_empty() {
+            bucket.count += u64::from(count);
+            continue;
+        }
+        let is_in = |place: usize| both(place / 64) >> (place % 64) & 1 == 1;
+        let group = docs.iter().enumerate().filter(|(place, _)| is_in(*place));
+        let group: Vec<DocId> = group.map(|(_, doc)| *doc).collect();
+        add(agg, plan, reader, bucket, &group);
+    }
 }
 
 #[cfg(test)]

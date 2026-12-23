@@ -15,7 +15,7 @@ use super::{
     keyed::{Keyed, MAX_SLOTS},
     plan::Plan,
     reader::Reader,
-    request::Agg,
+    request::{Agg, AggKind},
     state::{self, Bucket, State},
     values::{Key, Typed, to_f64},
 };
@@ -39,6 +39,10 @@ pub fn collect(
     let mut shared: Option<(&str, Option<Summary>)> = None;
     for (((agg, plan), reader), state) in aggs.iter().zip(plans).zip(readers).zip(states) {
         let done = match state {
+            // Its buckets are those of queries, not of values.
+            _ if matches!(agg.kind, AggKind::Adjacency(_)) => {
+                super::filter::collect(agg, plan, reader, state, docs)
+            }
             State::Buckets(buckets) => {
                 // Each span's documents go to its bucket whole when its values share one; the documents of the
                 // spans between are read together.
@@ -138,7 +142,7 @@ fn gathered(
     state: &mut State,
     docs: &[DocId],
 ) -> bool {
-    let mut add = |bucket: &mut Bucket, group: &[DocId]| {
+    let add = |reader: &mut Reader, bucket: &mut Bucket, group: &[DocId]| {
         bucket.count += u64::try_from(group.len()).unwrap_or(u64::MAX);
         collect(
             &agg.subs,
@@ -152,7 +156,7 @@ fn gathered(
         State::Buckets(buckets) => {
             let mut groups: BTreeMap<Key, Vec<DocId>> = BTreeMap::new();
             for &doc in docs {
-                plan.values(&reader.columns, doc, &mut reader.values);
+                reader.read_values(plan, doc);
                 let keys = reader.values.iter();
                 for key in keys.filter_map(|value| state::bucket_key(agg, value)) {
                     let group = groups.entry(key).or_default();
@@ -162,21 +166,22 @@ fn gathered(
                 }
             }
             for (key, group) in groups {
-                add(buckets.bucket(key, || Bucket::new(&agg.subs, true)), &group);
+                let bucket = buckets.bucket(key, || Bucket::new(&agg.subs, true));
+                add(reader, bucket, &group);
             }
         }
         State::Ranges(buckets) => {
             let mut groups = vec![Vec::new(); buckets.len()];
             for &doc in docs {
-                plan.values(&reader.columns, doc, &mut reader.values);
-                for (group, range) in groups.iter_mut().zip(&plan.ranges) {
-                    if state::is_inside(&reader.values, *range) {
+                reader.read_values(plan, doc);
+                for (place, group) in groups.iter_mut().enumerate() {
+                    if reader.takes(agg, plan, place, &reader.values) {
                         group.push(doc);
                     }
                 }
             }
             for (bucket, group) in buckets.iter_mut().zip(groups) {
-                add(bucket, &group);
+                add(reader, bucket, &group);
             }
         }
         _ => return false,

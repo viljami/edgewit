@@ -67,7 +67,10 @@ impl Counter {
         buckets: &[&Map<String, Value>],
     ) -> Result<(), IndexError> {
         match kind {
-            AggKind::Range { .. } | AggKind::Filters(_) => {
+            AggKind::Range { .. }
+            | AggKind::IpRange(_)
+            | AggKind::GeoDistance(_)
+            | AggKind::Filters(_) => {
                 self.add(buckets.len())?;
                 self.add_below(subs, buckets)
             }

@@ -4,6 +4,7 @@
 use super::{
     body::{flag, orders, text, unknown, whole},
     include::{self, IncludeExclude},
+    rare_terms::Rare,
     request::{Agg, AggKind, Order},
 };
 use crate::{
@@ -42,15 +43,19 @@ impl Options {
     }
 }
 
-/// [`Options::check`] of every `terms` in `aggs`, at any depth.
+/// Refuses what the limits of an index do not allow in `aggs`, at any depth.
 ///
 /// # Errors
 ///
-/// The same.
+/// OpenSearch's `illegal_argument_exception`.
 pub fn check(aggs: &[Agg], limits: &Limits) -> Result<(), IndexError> {
     for agg in aggs {
-        if let AggKind::Terms { options, .. } = &agg.kind {
-            options.check(limits)?;
+        match &agg.kind {
+            AggKind::Terms { options, .. } => options.check(limits)?,
+            AggKind::RareTerms(Rare {
+                picks: Some(picks), ..
+            }) => picks.check_length(limits)?,
+            _ => super::adjacency::check(agg, limits)?,
         }
         check(&agg.subs, limits)?;
     }
@@ -72,7 +77,9 @@ pub fn parse(fields: &[&Field]) -> Result<AggKind, IndexError> {
             "size" => size = usize::try_from(whole("terms", field, 1)?).unwrap_or(usize::MAX),
             "min_doc_count" => min_doc_count = whole("terms", field, 0)?,
             "order" => order = orders(field)?,
-            "include" | "exclude" => options.picks = include::parse(options.picks.take(), field)?,
+            "include" | "exclude" => {
+                options.picks = include::parse("terms", options.picks.take(), field)?;
+            }
             "show_term_doc_count_error" => options.shows_error = flag("terms", field)?,
             "execution_hint" => options.hint = Some(text("terms", field)?),
             "collect_mode" => {

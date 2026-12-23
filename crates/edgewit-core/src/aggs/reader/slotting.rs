@@ -66,13 +66,15 @@ pub(super) enum Slotting {
 /// that keeps the slots few.
 pub(super) fn slotting(agg: &Agg, typed: &Typed, columns: &Columns) -> Slotting {
     let rule = match (&agg.kind, typed) {
-        (AggKind::Terms { .. }, Typed::Keyword | Typed::Ip) => {
+        (AggKind::Terms { .. } | AggKind::RareTerms(_), Typed::Keyword | Typed::Ip) => {
             return columns.only_text().map_or(Slotting::None, |column| {
                 let count = column.num_terms();
                 Slotting::Ordinals { count }
             });
         }
-        (AggKind::Terms { .. }, Typed::Integer | Typed::Date(_)) => Rule::Identity,
+        (AggKind::Terms { .. } | AggKind::RareTerms(_), Typed::Integer | Typed::Date(_)) => {
+            Rule::Identity
+        }
         (
             AggKind::Histogram {
                 interval, offset, ..
