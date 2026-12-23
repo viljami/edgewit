@@ -142,6 +142,7 @@ impl Tokenizer {
         match self {
             Self::Grams(grams) => cost(grams.most(bytes), self.longest(bytes)),
             Self::Paths(_) => cost(bytes, self.longest(bytes)),
+            Self::Pattern(pattern) if pattern.overlaps() => cost(bytes + 1, bytes),
             _ => 0,
         }
     }
@@ -160,7 +161,7 @@ impl Tokenizer {
             Self::Whitespace(max) => runs(text, |c| !is_whitespace(c), *max),
             Self::Letter | Self::Lowercase => classes::letters(text, MAX_TOKEN_LENGTH),
             Self::Keyword => vec![(0, text.len(), WORD)],
-            Self::Pattern(pattern) => pattern.spans(text),
+            Self::Pattern(pattern) => pattern.spans(text, budget),
             Self::SimplePattern(pattern) => pattern.spans(text),
             Self::CharGroup(group) => group.spans(text),
             Self::Grams(grams) => grams.spans(text, budget),
