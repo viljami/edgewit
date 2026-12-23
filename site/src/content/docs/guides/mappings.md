@@ -218,9 +218,41 @@ To find every such document, search for `{"exists": {"field": "_ignored"}}`, or 
 - In a list, the values that fit are indexed: `[20.5, "n/a"]` is found by `20.5`. A `geo_point` with one bad point has none.
 - `_ignored` names numbers, dates, addresses and points. An object where a value belongs is skipped without a word, as in
   OpenSearch, and so is what a `keyword`, `text` or `boolean` skips under the setting.
-- A value where an object belongs, such as `"user": "kirk"` when `user` has fields of its own, is still refused.
+- A value where an object belongs, such as `"user": "kirk"` when `user` has fields of its own, is still refused, unless the
+  index ignores conflicts (below).
 
 In a cluster, upgrade every node before you use it.
+
+### Conflicts with the mapping
+
+Two services write to one index. One logs `"user": {"name": "kirk"}`, the other `"user": "spock"`. The first document
+makes `user` an object, and OpenSearch refuses every document of the second. Edgewit can keep them (vNEXT):
+
+```json
+PUT /logs
+{ "settings": { "index.mapping.ignore_conflicts": true } }
+
+PUT /logs/_doc/1
+{ "message": "signed in", "user": { "name": "kirk" } }
+
+PUT /logs/_doc/2?refresh=true
+{ "message": "signed out", "user": "spock" }
+
+GET /logs/_search
+{ "query": { "term": { "_ignored": "user" } } }
+```
+
+Document 2 is found by its `message`, not by its `user`; `_ignored` says `["user"]`, and `_source` has all of it.
+
+| | `ignore_malformed` | `ignore_conflicts` |
+|---|---|---|
+| Skips | a value that does not fit a number, `date`, `ip` or `geo_point` | that, and a value for an object or an object for a value |
+| Of a list | the values that do not fit | the whole field |
+| Given | per field or for the index | for the index |
+| In OpenSearch | yes | no ([proposed](https://github.com/opensearch-project/OpenSearch/issues/23745)) |
+
+With both, a field that skips malformed values keeps the rest of its list. A metadata name such as `_id`, a mapping limit and
+`dynamic: strict` still refuse the document. The setting can be changed while the index is closed.
 
 ## Lists of objects
 
