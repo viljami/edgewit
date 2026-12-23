@@ -26,13 +26,14 @@ pub use keys::SegmentKeys;
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Key {
     Long(i64),
-    Unsigned(u64),
     Double(f64),
     /// A keyword; `None` when the document has none.
     Text(Option<String>),
     Score(f32),
     Doc(u64),
     Index(String),
+    /// An `unsigned_long`. Last, because nodes send each other keys by their place here.
+    Unsigned(u64),
 }
 
 impl Key {
