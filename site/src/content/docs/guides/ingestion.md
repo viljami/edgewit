@@ -333,7 +333,8 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT 'localhost:9200/sensors/_doc/m1?pipelin
 - **The answer has one item for a message,** in `_bulk` too: the first document that failed, or else the first. `split_into` lists
   what became of each.
 - **Limits:** 10,000 documents and 64 MiB of repeated fields for a message (a 400), 256 MiB for a request (a 429: send fewer
-  messages at a time). `if_seq_no` is a 400, and `foreach` cannot contain the processor.
+  messages at a time). The repeated fields also count towards `indexing_pressure.memory.limit`, 10% of the node's memory for all
+  writes together (vNEXT), so a node with 1 GB has room for about 100 MB. `if_seq_no` is a 400, and `foreach` cannot contain the processor.
 - **In a cluster,** every node must run 9.0.0 or later first.
 
 ### Parsing log lines
