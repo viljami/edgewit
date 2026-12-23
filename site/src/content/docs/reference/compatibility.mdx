@@ -51,7 +51,7 @@ or the OpenSearch Docker image's environment variables.
 (IPv4 and IPv6), `geo_point` (every OpenSearch input form), [`geo_shape`](../../guides/mappings/#shapes-on-the-map) (10.0.0), `completion` (8.3.0, `contexts` 9.0.0), `object`, flattened to dotted paths,
 [`flat_object`](../../guides/mappings/#an-object-with-unknown-keys) (10.0.0), [`match_only_text`](../../guides/mappings/#log-lines) (10.0.0),
 [`wildcard`](../../guides/mappings/#log-lines) (10.0.0), [`binary`](../../guides/mappings/#bytes) (10.0.0) and
-[`alias`](../../guides/mappings/#a-second-name-for-a-field) (9.0.0). `text` fields may have sub-fields, such as a `keyword` under `request.raw`.
+[`alias`](../../guides/mappings/#a-second-name-for-a-field) (9.0.0). `text` fields may have sub-fields, such as a `keyword` under `request.raw`. Fields take [`copy_to`](../../guides/mappings/#one-field-for-several), [`null_value`](../../guides/mappings/#what-stands-for-null), `coerce` and `meta` (vNEXT).
 
 ## Queries
 

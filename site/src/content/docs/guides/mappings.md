@@ -364,6 +364,52 @@ stands alone.
 To choose the stop words, keep some words from being stemmed, or build an analyzer from your own parts, see
 [Custom analyzers](../custom-analyzers/).
 
+## One field for several
+
+A search box looks for a name, whether it is a first name, a last name or a company. With `copy_to`, one field has the words of
+all three (vNEXT):
+
+```json
+PUT /people
+{ "mappings": { "properties": {
+  "first":   { "type": "text", "copy_to": "name" },
+  "last":    { "type": "text", "copy_to": "name" },
+  "company": { "type": "keyword", "copy_to": "name" },
+  "name":    { "type": "text" } } } }
+
+PUT /people/_doc/1?refresh=true
+{ "first": "Aino", "last": "Virtanen", "company": "Example Oy" }
+
+GET /people/_search
+{ "query": { "match": { "name": { "query": "aino example", "operator": "and" } } } }
+```
+
+The search reads one field instead of three, and `and` holds across them. `_source` stays as it was sent: `name` is in the index
+only.
+
+- A copy is not copied further.
+- A copy must fit its field, as a value of your own must.
+- `copy_to` can change later. Documents that are there keep the copies they have until you write them again.
+
+## What stands for `null`
+
+A `null` is not indexed, so no query finds it. `null_value` puts a value of your choice in its place (vNEXT):
+
+```json
+PUT /tickets
+{ "mappings": { "properties": {
+  "assignee": { "type": "keyword", "null_value": "nobody" } } } }
+
+PUT /tickets/_doc/1?refresh=true
+{ "assignee": null }
+
+GET /tickets/_search
+{ "query": { "term": { "assignee": "nobody" } } }
+```
+
+It works on numbers, dates, `boolean`, `ip`, `keyword`, `wildcard` and `geo_point`, and is fixed once the field is mapped. A document
+without the field, or with an empty list, has no value still.
+
 ## Fields you do not search
 
 These parameters decide what a field can be used for. They work as in OpenSearch (3.52.1):
@@ -374,6 +420,8 @@ These parameters decide what a field can be used for. They work as in OpenSearch
 | `"normalizer": "lowercase"` on a `keyword` | `Foo` and `foo` are one value to queries, sorting and aggregations (7.12.0, see [Normalizers](../custom-analyzers/#normalizers)) |
 | `"index": false` | the field is searched through its doc values, which is slower on large indices; a `text` field cannot be searched at all |
 | `"doc_values": false` | no sorting or aggregating on the field |
+| `"coerce": false` on a number | `"5"` is refused, and so is `1.5` in an integer field; without it they are read as 5 and 1 (vNEXT) |
+| `"meta": {"unit": "ms"}` | nothing in Edgewit; `_field_caps` shows it to your tools (vNEXT) |
 
 For large strings that you only read back, such as an original log line, set both to `false`: the value then costs no
 more than its place in `_source`. Without them, a refresh of 2,000 values of 10 KB takes 2.7 s instead of 0.02 s, and
