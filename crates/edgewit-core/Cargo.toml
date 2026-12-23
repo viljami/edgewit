@@ -39,6 +39,7 @@ maxminddb = "0.34"
 rstest = "0.26"
 insta = { version = "1", features = ["json", "redactions"] }
 tempfile = "3.27.0"
+edgewit-testkit-mmdb = { path = "../edgewit-testkit-mmdb" }
 
 [[bench]]
 name = "buckets"

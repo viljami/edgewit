@@ -4,12 +4,14 @@ use serde_json::{Value, json};
 
 use super::{
     Pipeline,
+    geo::Databases,
     processor::tests::document,
     processor::{Env, Flow},
 };
 
 fn refusal(body: &Value) -> String {
-    Pipeline::parse("p", body).map_or_else(|error| error.reason, |_| String::new())
+    Pipeline::parse("p", body, &Databases::default())
+        .map_or_else(|error| error.reason, |_| String::new())
 }
 
 #[test]
@@ -38,6 +40,7 @@ fn the_pipeline_on_failure_handles_what_its_processors_did_not() {
         "p",
         &json!({"processors": [{"remove": {"field": "q", "tag": "t"}}],
                 "on_failure": [{"set": {"field": "e", "value": "{{_ingest.on_failure_processor_tag}} {{_ingest.on_failure_message}}"}}]}),
+        &Databases::default(),
     )
     .unwrap();
     let lookup = |_: &str| None;
