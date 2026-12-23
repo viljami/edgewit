@@ -134,6 +134,30 @@ async fn a_primary_cut_off_from_the_cluster_refuses_writes_soon() {
     same_on_every_copy(&cluster, primary, &replicas).await;
 }
 
+/// Until the others elect a manager, they tell the new node to join through the silent one.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_that_starts_while_the_manager_is_silent_joins_through_the_next() {
+    let mut cluster = Cluster::start().await;
+    let coordinator = cluster.node("c1");
+    let manager = cluster.manager(coordinator).await;
+    let manager = cluster.node(&manager);
+
+    signal(&cluster, manager, "STOP");
+    let started = Instant::now();
+    cluster.add_data_node("d1");
+    let joined = |nodes: &Value| {
+        let mut nodes = nodes.as_array().into_iter().flatten();
+        nodes.any(|node| node["name"] == "d1")
+    };
+    cluster
+        .wait(coordinator, "/_cat/nodes?format=json", joined)
+        .await;
+    let took = started.elapsed();
+    signal(&cluster, manager, "CONT");
+
+    assert!(took < SOON, "the node took {took:?} to join");
+}
+
 /// Without a cluster manager the node that is left still counts the others as live, so only their silence tells.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_coordinating_node_cut_off_from_the_cluster_answers_soon() {
