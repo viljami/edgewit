@@ -2,10 +2,10 @@
 //! replacement syntax (`$1`, `${name}`, `\$` for a dollar sign).
 //! <https://docs.opensearch.org/3.10/ingest-pipelines/processors/gsub/>
 
-use fancy_regex::{Captures, Regex};
+use fancy_regex::Regex;
 
 use super::{Step, case::Strings};
-use crate::{error::IndexError, ingest::config::Config};
+use crate::{error::IndexError, ingest::config::Config, java_regex::Replacement};
 
 /// Compiles the option `name` as a Java regular expression.
 ///
@@ -38,73 +38,24 @@ pub fn gsub(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
 fn replace_all(pattern: &Regex, text: &str, replacement: &str) -> Result<String, IndexError> {
     let mut out = String::new();
     let mut last = 0;
+    // Java reads the replacement at the first match, so a wrong one is no error before that.
+    let mut with = None;
     for captures in pattern.captures_iter(text) {
         let captures = captures.map_err(|error| IndexError::illegal_argument(error.to_string()))?;
         let Some(whole) = captures.get(0) else {
             continue;
         };
         out.push_str(&text[last..whole.start()]);
-        expand(&captures, replacement, &mut out)?;
+        if with.is_none() {
+            with = Some(Replacement::new(replacement, pattern)?);
+        }
+        if let Some(with) = &with {
+            with.write(&captures, &mut out);
+        }
         last = whole.end();
     }
     out.push_str(&text[last..]);
     Ok(out)
-}
-
-/// Writes Java's `replacement` for `captures`.
-fn expand(
-    captures: &Captures<'_, str>,
-    replacement: &str,
-    out: &mut String,
-) -> Result<(), IndexError> {
-    let mut chars = replacement.chars().peekable();
-    while let Some(ch) = chars.next() {
-        match ch {
-            '\\' => {
-                let escaped = chars.next().ok_or_else(|| {
-                    IndexError::illegal_argument("character to be escaped is missing")
-                })?;
-                out.push(escaped);
-            }
-            '$' => {
-                let group = if chars.peek() == Some(&'{') {
-                    chars.next();
-                    let name: String = chars.by_ref().take_while(|ch| *ch != '}').collect();
-                    captures
-                        .name(&name)
-                        .ok_or_else(|| {
-                            IndexError::illegal_argument(format!("No group with name {{{name}}}"))
-                        })?
-                        .as_str()
-                        .to_owned()
-                } else {
-                    let first = chars
-                        .next()
-                        .and_then(|ch| ch.to_digit(10))
-                        .ok_or_else(|| IndexError::illegal_argument("Illegal group reference"))?;
-                    let mut number = first as usize;
-                    // Java takes more digits while they still name a group.
-                    while let Some(next) = chars.peek().and_then(|ch| ch.to_digit(10)) {
-                        let longer = number * 10 + next as usize;
-                        if longer >= captures.len() {
-                            break;
-                        }
-                        number = longer;
-                        chars.next();
-                    }
-                    if number >= captures.len() {
-                        return Err(IndexError::illegal_argument(format!("No group {number}")));
-                    }
-                    captures
-                        .get(number)
-                        .map_or_else(String::new, |found| found.as_str().to_owned())
-                };
-                out.push_str(&group);
-            }
-            ch => out.push(ch),
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

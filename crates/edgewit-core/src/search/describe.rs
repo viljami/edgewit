@@ -15,7 +15,6 @@ use super::{
     term_pattern::{Kind, TermPattern},
 };
 use crate::{
-    analysis::Analyzer,
     fields,
     mapping::{FieldType, Mappings},
 };
@@ -68,7 +67,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             let shown: Vec<String> = query
                 .fields
                 .iter()
-                .map(|(field, _)| format!("{field}:{}~{edits}", query.value))
+                .map(|(field, _)| format!("{field}:{}~{edits}", query.value_on(mappings, field)))
                 .collect();
             boosted(shown.join(" | "), query.boost)
         }
@@ -192,6 +191,9 @@ fn range(mappings: &Mappings, range: &Range) -> String {
         low.as_deref().unwrap_or("*"),
         high.as_deref().unwrap_or("*")
     );
+    if matches!(fields::lookup(mappings, field), Some(FieldType::Text(_))) {
+        return shown;
+    }
     format!("IndexOrDocValuesQuery(indexQuery={shown}, dvQuery={shown})")
 }
 
@@ -261,8 +263,8 @@ fn tokens(
     let Some(FieldType::Text(mapped)) = fields::lookup(mappings, field) else {
         return None;
     };
-    let analyzer = analyzer
-        .and_then(Analyzer::named)
+    let analyzer = mappings
+        .query_analyzer(mapped, analyzer)
         .unwrap_or_else(|| mapped.search_analyzer());
     Some(
         analyzer

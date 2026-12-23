@@ -291,7 +291,8 @@ impl Expander<'_> {
 
     /// The analyzer the query names.
     fn named(&self) -> Option<Analyzer> {
-        self.query.analyzer.as_deref().and_then(Analyzer::named)
+        let name = self.query.analyzer.as_deref()?;
+        self.mappings.analyzers.analyzer(name)
     }
 
     /// The analyzer that brings a pattern to the letters of the tokens of `field`: the query's, or the field's.
@@ -364,7 +365,7 @@ impl Expander<'_> {
             .into_iter()
             .map(|(name, weight)| {
                 let value = match fields::lookup(self.mappings, &name) {
-                    Some(FieldType::Text(text)) => normalize(self.analyzer(text), kind, pattern),
+                    Some(FieldType::Text(text)) => normalize(&self.analyzer(text), kind, pattern),
                     _ => pattern.to_owned(),
                 };
                 Query::TermPattern(TermPattern {
@@ -431,7 +432,7 @@ impl Expander<'_> {
 }
 
 /// `pattern` in the letters of `analyzer`'s tokens; a wildcard pattern piece by piece between its wildcards.
-fn normalize(analyzer: Analyzer, kind: PatternKind, pattern: &str) -> String {
+fn normalize(analyzer: &Analyzer, kind: PatternKind, pattern: &str) -> String {
     if kind != PatternKind::Wildcard {
         return analyzer.normalize(pattern);
     }

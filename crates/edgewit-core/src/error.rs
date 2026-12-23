@@ -37,6 +37,8 @@ pub struct Detail {
     pub metadata: Vec<(&'static str, String)>,
     /// The error this one was caused by, which OpenSearch shows as `caused_by`.
     pub caused_by: Option<IndexError>,
+    /// The errors this one stands for, which OpenSearch shows as `suppressed`.
+    pub suppressed: Vec<IndexError>,
 }
 
 impl IndexError {
@@ -365,6 +367,13 @@ impl IndexError {
     #[must_use]
     pub fn with_caused_by(mut self, cause: Self) -> Self {
         self.detail.get_or_insert_with(Box::default).caused_by = Some(cause);
+        self
+    }
+
+    /// This error, which stands for `errors`: OpenSearch shows them as `suppressed`.
+    #[must_use]
+    pub fn suppressing(mut self, errors: Vec<Self>) -> Self {
+        self.detail.get_or_insert_with(Box::default).suppressed = errors;
         self
     }
 

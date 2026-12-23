@@ -17,7 +17,6 @@ use super::{
     phrase::Phrase,
 };
 use crate::{
-    analysis::Analyzer,
     fields,
     mapping::{FieldType, Mappings},
 };
@@ -176,8 +175,9 @@ impl Collector<'_> {
         let Some(FieldType::Text(field)) = fields::lookup(self.mappings, field) else {
             return vec![(text.to_owned(), 0)];
         };
-        let analyzer = analyzer
-            .and_then(Analyzer::named)
+        let analyzer = self
+            .mappings
+            .query_analyzer(field, analyzer)
             .unwrap_or_else(|| field.search_analyzer());
         let tokens = analyzer.analyze(text).into_iter();
         tokens.map(|token| (token.text, token.position)).collect()
@@ -244,10 +244,7 @@ impl Collector<'_> {
             transpositions: options.transpositions,
         };
         for (field, _) in &query.fields {
-            let value = match fields::lookup(self.mappings, field) {
-                Some(FieldType::Text(text)) => query.letters.write(&query.value, text),
-                _ => query.value.clone(),
-            };
+            let value = query.value_on(self.mappings, field);
             self.word(field, Word::Fuzzy(value, rule));
         }
     }

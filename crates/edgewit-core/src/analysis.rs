@@ -1,138 +1,193 @@
-//! Lucene's built-in analyzers as OpenSearch names them (spec §5 M8, ADR 0011): `standard` (the default), `simple`,
-//! `whitespace`, `keyword`, `stop`, and one for each [`Language`]. An analyzer turns text into tokens with positions; a
-//! removed stop word leaves a gap in the positions, as Lucene's position increments do.
+//! Analyzers, which turn text into tokens with positions (spec §5 M8, ADR 0011, ADR 0140): Lucene's built-in ones, and the
+//! ones that an index defines from char filters, a tokenizer and token filters.
 
+use std::sync::{Arc, LazyLock};
+
+use chain::Chain;
+pub use token::Token;
+
+pub mod budget;
+pub mod builtin;
+pub mod chain;
+pub mod char_filter;
+pub mod definitions;
 pub mod filter;
 pub mod language;
+pub mod offsets;
+pub mod params;
 mod porter;
+mod refusal;
+pub mod registry;
 pub mod request;
 pub mod run;
 mod stemmer;
 mod stop_words;
+mod token;
 pub mod tokenizer;
 
-use filter::Filter;
-use language::Language;
-use tokenizer::Tokenizer;
+/// Lucene's `MAX_TERM_LENGTH`: the longest term it indexes, in bytes.
+pub const MAX_TERM_BYTES: usize = 32_766;
 
-/// OpenSearch's other built-in analyzers, which Edgewit does not have.
-/// <https://docs.opensearch.org/3.10/analyzers/supported-analyzers/index/>
-const OPENSEARCH_ONLY: [&str; 3] = ["pattern", "fingerprint", "thai"];
+/// Lucene's `IndexWriter.MAX_POSITION`.
+const MAX_POSITION: u32 = 2_147_483_519;
 
-/// The analyzers Edgewit has.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Analyzer {
-    Standard,
-    Simple,
-    Whitespace,
-    Keyword,
-    Stop,
-    Language(Language),
+/// Lucene's `position_increment_gap` of an analyzer in an index: the positions between two texts of one field.
+pub const POSITION_GAP: i32 = 100;
+
+/// Why a text cannot be indexed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TooLong {
+    /// This token has more than [`MAX_TERM_BYTES`].
+    Term(String),
+    /// All its tokens take more than [`budget::MAX_BYTES`].
+    Tokens,
 }
 
-/// One token: its text, its position (0-based, counted per analyzed text), its byte offsets in the text, and its
-/// Lucene type, such as `<ALPHANUM>` or `word`.
+/// An analyzer, which is cheap to clone.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Token {
-    pub text: String,
-    pub position: u32,
-    pub start: usize,
-    pub end: usize,
-    pub kind: &'static str,
+pub struct Analyzer(Arc<Built>);
+
+#[derive(Debug, PartialEq, Eq)]
+struct Built {
+    name: String,
+    chain: Chain,
+    /// What a pattern goes through, when it is not `chain`.
+    patterns: Option<Chain>,
+    /// Built from components that the index names, which `_analyze` shows one by one.
+    custom: bool,
+    gap: i32,
 }
 
 impl Analyzer {
-    /// The analyzer OpenSearch names `name`.
+    /// A built-in analyzer, under the name an index gives it.
+    #[must_use]
+    pub fn new(name: &str, chain: Chain, patterns: Option<Chain>) -> Self {
+        Self(Arc::new(Built {
+            name: name.to_owned(),
+            chain,
+            patterns,
+            custom: false,
+            gap: POSITION_GAP,
+        }))
+    }
+
+    /// An analyzer from components, which has `gap` positions between two values of a field.
+    #[must_use]
+    pub fn custom(name: &str, chain: Chain, gap: i32) -> Self {
+        Self(Arc::new(Built {
+            name: name.to_owned(),
+            chain,
+            patterns: None,
+            custom: true,
+            gap,
+        }))
+    }
+
+    /// The built-in analyzer OpenSearch names `name`.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
-        Some(match name {
-            "standard" => Self::Standard,
-            "simple" => Self::Simple,
-            "whitespace" => Self::Whitespace,
-            "keyword" => Self::Keyword,
-            "stop" => Self::Stop,
-            _ => {
-                let language = Language::ALL.into_iter().find(|l| l.name() == name)?;
-                Self::Language(language)
-            }
-        })
+        builtin::named(name)
     }
 
-    /// Whether `name` is one of OpenSearch's built-in analyzers that Edgewit does not have.
+    /// The analyzer of a text field that names none.
     #[must_use]
-    pub fn opensearch_only(name: &str) -> bool {
-        OPENSEARCH_ONLY.contains(&name)
+    pub fn standard() -> Self {
+        static STANDARD: LazyLock<Analyzer> = LazyLock::new(|| {
+            builtin::named("standard").unwrap_or_else(|| {
+                let chain = Chain {
+                    char_filters: Vec::new(),
+                    tokenizer: chain::Component::new("", tokenizer::Tokenizer::Keyword),
+                    filters: Vec::new(),
+                };
+                Analyzer::new("standard", chain, None)
+            })
+        });
+        STANDARD.clone()
     }
 
     #[must_use]
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Standard => "standard",
-            Self::Simple => "simple",
-            Self::Whitespace => "whitespace",
-            Self::Keyword => "keyword",
-            Self::Stop => "stop",
-            Self::Language(language) => language.name(),
-        }
+    pub fn name(&self) -> &str {
+        &self.0.name
     }
 
-    /// The tokenizer and the filters this analyzer is built from, as Lucene builds it.
     #[must_use]
-    pub fn parts(self) -> (Tokenizer, Vec<Filter>) {
-        match self {
-            Self::Standard => (
-                Tokenizer::Standard(tokenizer::MAX_TOKEN_LENGTH),
-                vec![Filter::Lowercase],
-            ),
-            Self::Simple => (Tokenizer::Lowercase, Vec::new()),
-            Self::Whitespace => (
-                Tokenizer::Whitespace(tokenizer::MAX_TOKEN_LENGTH),
-                Vec::new(),
-            ),
-            Self::Keyword => (Tokenizer::Keyword, Vec::new()),
-            Self::Stop => (Tokenizer::Lowercase, vec![Filter::english_stop()]),
-            Self::Language(language) => (language.tokenizer(), language.filters()),
-        }
+    pub fn chain(&self) -> &Chain {
+        &self.0.chain
     }
 
-    /// Whether the analyzer stems words, so that a token may be no word of the text.
     #[must_use]
-    pub fn stems(self) -> bool {
-        matches!(self, Self::Language(_))
+    pub fn is_custom(&self) -> bool {
+        self.0.custom
     }
 
-    /// Whether the analyzer has a given stem for `word`, one that no algorithm makes.
+    /// The positions between two texts.
     #[must_use]
-    pub fn is_given_stem(self, word: &str) -> bool {
-        self.parts().1.iter().any(
-            |filter| matches!(filter, Filter::Stem(stemmer) if stemmer.is_given(&filter::lowercase(word))),
-        )
+    pub fn gap(&self) -> i32 {
+        self.0.gap
     }
 
     /// A pattern that `query_string` looks for among this analyzer's tokens, such as `Wor*`, in their letters. It is
     /// not stemmed.
     #[must_use]
-    pub fn normalize(self, pattern: &str) -> String {
-        match self {
-            Self::Language(language) => language
-                .filters()
-                .iter()
-                .filter(|filter| filter.normalizes())
-                .fold(pattern.to_owned(), |text, filter| filter.change(&text)),
-            Self::Whitespace | Self::Keyword => pattern.to_owned(),
-            Self::Standard | Self::Simple | Self::Stop => pattern.to_lowercase(),
-        }
+    pub fn normalize(&self, pattern: &str) -> String {
+        let chain = self.0.patterns.as_ref().unwrap_or(&self.0.chain);
+        chain.normalize(pattern)
     }
 
     /// The tokens of `text`.
     #[must_use]
-    pub fn analyze(self, text: &str) -> Vec<Token> {
-        let (tokenizer, filters) = self.parts();
-        filters
-            .iter()
-            .fold(tokenizer.tokenize(text), |tokens, filter| {
-                filter.apply(tokens)
-            })
+    pub fn analyze(&self, text: &str) -> Vec<Token> {
+        self.0.chain.run(text).list
+    }
+
+    /// Whether the last token of `text` ends where the analyzer stopped reading, so that a longer word may start
+    /// with it.
+    #[must_use]
+    pub fn ends_with_word(&self, text: &str) -> bool {
+        let tokens = self.0.chain.run(text);
+        tokens
+            .list
+            .last()
+            .is_some_and(|last| last.end == tokens.end_offset)
+    }
+
+    /// The tokens of each value of a field, at the positions the index has them: `gap` positions are between two
+    /// values, as Lucene places them.
+    #[must_use]
+    pub fn analyze_values<T: AsRef<str>>(&self, values: &[T]) -> Vec<Vec<Token>> {
+        let gap = self.gap().unsigned_abs();
+        let mut next = 0_u32;
+        let mut tokens = Vec::with_capacity(values.len());
+        for value in values {
+            if !tokens.is_empty() {
+                next = next.saturating_add(gap);
+            }
+            let mut found = self.0.chain.run(value.as_ref());
+            for token in &mut found.list {
+                token.position = next.saturating_add(token.position).min(MAX_POSITION);
+            }
+            next = next.saturating_add(found.end).min(MAX_POSITION);
+            tokens.push(found.list);
+        }
+        tokens
+    }
+
+    /// Why `text` cannot be indexed, if so.
+    #[must_use]
+    pub fn too_long(&self, text: &str) -> Option<TooLong> {
+        if !self.0.chain.may_be_too_long(text.len()) {
+            return None;
+        }
+        let tokens = self.0.chain.run(text);
+        if tokens.budget.is_spent() {
+            return Some(TooLong::Tokens);
+        }
+        tokens
+            .list
+            .into_iter()
+            .map(|token| token.text)
+            .find(|token| token.len() > MAX_TERM_BYTES)
+            .map(TooLong::Term)
     }
 }
 

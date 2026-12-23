@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 
 use super::{IndexTemplate, data_stream, hidden};
 use crate::{
+    analysis::{definitions, params},
     create_body::CreateBody,
     error::{ErrorKind, IndexError},
     json_tree::{self, Field, Kind, Node},
@@ -108,8 +109,8 @@ fn unknown(field: &Field) -> IndexError {
     )
 }
 
-/// Reads `template`'s settings, mappings and aliases, and checks them as a create body; [`check_limits`] checks how
-/// large the mappings are, once the template is complete.
+/// Reads `template`'s settings, mappings and aliases, and checks them as a create body; [`check_mappings`] and
+/// [`check_analyzers`] check the rest once the template is complete.
 pub(super) fn set_template(template: &mut IndexTemplate, node: &Node) -> Result<(), IndexError> {
     let Kind::Object(fields) = &node.kind else {
         return Err(IndexError::parse("[template] must be an object"));
@@ -130,18 +131,33 @@ pub(super) fn set_template(template: &mut IndexTemplate, node: &Node) -> Result<
             }
         }
     }
-    CreateBody::read(&serde_json::to_vec(&create_body(template, &Map::new())).unwrap_or_default())?;
+    CreateBody::read_parts(&own_body(template))?;
     Ok(())
 }
 
-/// Refuses a composed template whose mappings are larger than its settings allow a new index's to be.
+/// Refuses a composed template whose mappings are larger than its settings allow a new index's to be, or name an analyzer
+/// that it does not define.
 ///
 /// # Errors
 ///
-/// Those of [`Mappings::check_limits`](crate::mapping::Mappings::check_limits).
-pub(super) fn check_limits(composed: &IndexTemplate) -> Result<(), IndexError> {
-    let body = create_body(composed, &Map::new());
-    CreateBody::parse(&serde_json::to_vec(&body).unwrap_or_default()).map(|_| ())
+/// Those of [`CreateBody::parse`].
+pub(super) fn check_mappings(composed: &IndexTemplate) -> Result<(), IndexError> {
+    CreateBody::parse(&own_body(composed)).map(|_| ())
+}
+
+/// Refuses a composed template whose settings define analyzers that cannot be built.
+///
+/// # Errors
+///
+/// Those of [`IndexSettings::analyzers`](crate::settings::IndexSettings::analyzers).
+pub(super) fn check_analyzers(composed: &IndexTemplate) -> Result<(), IndexError> {
+    let body = CreateBody::read_parts(&own_body(composed))?;
+    body.settings.analyzers().map(|_| ())
+}
+
+/// The create body that `template` alone makes.
+pub(super) fn own_body(template: &IndexTemplate) -> Vec<u8> {
+    serde_json::to_vec(&create_body(template, &Map::new())).unwrap_or_default()
 }
 
 /// Settings as flat `index.`-prefixed keys with string values, as OpenSearch normalizes them.
@@ -160,6 +176,10 @@ pub(crate) fn flatten(settings: &Value) -> BTreeMap<String, Value> {
             }
             Value::String(_) | Value::Null => {
                 out.insert(indexed(prefix), value.clone());
+            }
+            Value::Array(items) if indexed(prefix).starts_with(definitions::PREFIX) => {
+                let items = items.iter().map(|item| Value::from(params::text(item)));
+                out.insert(indexed(prefix), items.collect());
             }
             other => {
                 out.insert(indexed(prefix), Value::String(other.to_string()));
@@ -182,21 +202,18 @@ fn indexed(key: &str) -> String {
 /// Flat settings nested by their dots, as `GET` shows them.
 #[must_use]
 pub fn nest(settings: &BTreeMap<String, Value>) -> Value {
-    let mut root = Map::new();
+    let mut root = Value::Object(Map::new());
     for (key, value) in settings {
-        let mut node = &mut root;
-        let parts: Vec<&str> = key.split('.').collect();
-        let (last, path) = parts.split_last().unwrap_or((&"", &[]));
-        for part in path {
-            node = node
-                .entry((*part).to_owned())
-                .or_insert_with(|| Value::Object(Map::new()))
-                .as_object_mut()
-                .unwrap_or_else(|| unreachable!("settings keys never prefix a value"));
-        }
-        node.insert((*last).to_owned(), value.clone());
+        let slot = key.split('.').fold(&mut root, |node, part| {
+            // `analysis.analyzer` may be a value and also hold others.
+            if !node.is_object() {
+                *node = Value::Object(Map::new());
+            }
+            &mut node[part]
+        });
+        *slot = value.clone();
     }
-    Value::Object(root)
+    root
 }
 
 /// The create body for a new index: `template`'s settings, mappings and aliases under `body`'s own, which win.

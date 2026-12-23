@@ -15,9 +15,6 @@ use crate::{
     mapping::{FieldType, Mappings, TextField},
 };
 
-/// The positions between two values of a `text` field, as the index has them.
-const POSITION_GAP: usize = 100;
-
 /// What `highlight` marks in the hits of an index.
 #[derive(Debug, Clone)]
 pub struct Marker<'a> {
@@ -219,27 +216,18 @@ impl<'a> Marker<'a> {
 
 /// The tokens of a `text` field, at the positions the index has them.
 fn words<'a>(values: &[Cow<'a, str>], field: &TextField) -> Vec<Token<'a>> {
-    let analyzer = field.index_analyzer();
-    let mut tokens: Vec<Token<'a>> = Vec::new();
-    let mut next = 0;
-    for (value, text) in values.iter().enumerate() {
-        if value > 0 {
-            next += POSITION_GAP;
-        }
-        let first = next;
-        for token in analyzer.analyze(text) {
-            let position = first + usize::try_from(token.position).unwrap_or(usize::MAX - first);
-            next = position + 1;
-            tokens.push(Token {
-                text: token.text.into(),
-                position,
-                value,
-                start: token.start,
-                end: token.end,
-            });
-        }
-    }
+    let analyzed = field.index_analyzer().analyze_values(values);
+    let tokens = analyzed.into_iter().enumerate();
     tokens
+        .flat_map(|(value, tokens)| tokens.into_iter().map(move |token| (value, token)))
+        .map(|(value, token)| Token {
+            text: token.text.into(),
+            position: usize::try_from(token.position).unwrap_or(usize::MAX),
+            value,
+            start: token.start,
+            end: token.end,
+        })
+        .collect()
 }
 
 /// The values of a `keyword` field that `keep` accepts, each one token.

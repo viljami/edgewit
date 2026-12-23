@@ -28,13 +28,18 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
         return None;
     }
     let text = text(&query.query);
-    let words = |analyzer: Analyzer| -> Vec<String> {
+    // OpenSearch takes the last word for a whole one when something follows it, such as a space.
+    let mut last_is_prefix = query.last_is_prefix;
+    let mut words = |analyzer: Analyzer| -> Vec<String> {
+        last_is_prefix = last_is_prefix && analyzer.ends_with_word(&text);
         let tokens = analyzer.analyze(&text).into_iter();
         tokens.map(|token| token.text).collect()
     };
     let words = match (field, &query.analyzer) {
         // One that does not exist is refused where whole words are.
-        (FieldType::Text(_) | FieldType::Keyword, Some(name)) => words(Analyzer::named(name)?),
+        (FieldType::Text(_) | FieldType::Keyword, Some(name)) => {
+            words(mappings.analyzers.analyzer(name)?)
+        }
         (FieldType::Text(field), None) => words(field.search_analyzer()),
         (FieldType::Keyword, None) => vec![text],
         _ => {
@@ -46,7 +51,7 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
     };
     let (last, before) = words.split_last()?;
     let boost = if before.is_empty() { query.boost } else { 1.0 };
-    let last = if query.last_is_prefix {
+    let last = if last_is_prefix {
         Query::TermPattern(TermPattern {
             kind: Kind::Prefix,
             field: query.field.clone(),

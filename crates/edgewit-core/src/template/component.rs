@@ -67,7 +67,7 @@ pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
     if !has_template {
         return Err(IndexError::illegal_argument("Required [template]"));
     }
-    body::check_limits(&template)?;
+    body::check_mappings(&template)?;
     Ok(template)
 }
 
@@ -121,13 +121,13 @@ impl Templates {
     }
 
     /// Refuses the index template `name` when an index made from it and its component templates would have larger
-    /// mappings than its settings allow.
+    /// mappings than its settings allow, or analyzers that cannot be built or do not exist.
     ///
     /// # Errors
     ///
-    /// OpenSearch's `illegal_argument_exception`, caused by the limit's own; `i_o_exception`.
+    /// OpenSearch's `illegal_argument_exception`, caused by the index's own; `i_o_exception`.
     pub fn check_composed(&self, name: &str, template: &IndexTemplate) -> Result<(), IndexError> {
-        body::check_limits(&self.compose(template.clone())?).map_err(|limit| {
+        let invalid = |cause: IndexError| {
             let with = if template.composed_of.is_empty() {
                 String::new()
             } else {
@@ -140,9 +140,14 @@ impl Templates {
                 "composable template [{name}] template after composition{with} is invalid"
             ));
             // The root cause is this error too, without what caused it.
-            invalid.clone().rooted_in(invalid).with_caused_by(
+            invalid.clone().rooted_in(invalid).with_caused_by(cause)
+        };
+        let composed = self.compose(template.clone())?;
+        body::check_analyzers(&composed).map_err(invalid)?;
+        body::check_mappings(&composed).map_err(|error| {
+            invalid(
                 IndexError::illegal_argument(format!("invalid composite mappings for [{name}]"))
-                    .with_caused_by(limit),
+                    .with_caused_by(error),
             )
         })
     }

@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::{
     alias::{self, Alias},
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     mapping::Mappings,
     settings::IndexSettings,
 };
@@ -42,6 +42,26 @@ impl CreateBody {
     /// [`IndexSettings::parse`], and those of [`Mappings::parse`] wrapped as OpenSearch wraps them (`Failed to parse
     /// mapping [_doc]: ...`, the mapper's message as the root cause).
     pub fn read(body: &[u8]) -> Result<Self, IndexError> {
+        let mut parsed = Self::read_parts(body)?;
+        let analyzers = parsed.settings.analyzers()?;
+        parsed.mappings.bind(&analyzers).map_err(|err| {
+            let cause = (err.kind == ErrorKind::IllegalArgumentException).then(|| err.clone());
+            let wrapped = err.wrapped("Failed to parse mapping [_doc]: ");
+            match cause {
+                Some(cause) => wrapped.with_caused_by(cause),
+                None => wrapped,
+            }
+        })?;
+        Ok(parsed)
+    }
+
+    /// [`CreateBody::read`] without looking for the analyzers that the mappings name, for an index template: a component
+    /// template may define them.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`CreateBody::read`], but for the ones about analyzers.
+    pub fn read_parts(body: &[u8]) -> Result<Self, IndexError> {
         if body.iter().all(u8::is_ascii_whitespace) {
             return Ok(Self::default());
         }
