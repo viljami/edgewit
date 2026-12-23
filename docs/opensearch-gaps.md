@@ -17,9 +17,9 @@ Done: scroll and point in time (ADR 0034), in a cluster too (ADR 0094, ADR 0095)
 Done in 3.3.0, milestone 1 (ADR 0042): the pipeline API, `_simulate`, `?pipeline=` on writes and `_bulk`,
 `index.default_pipeline` and `index.final_pipeline`, and 23 processors that need no scripting. `script` and `if` are
 refused. Done in 3.4.0, milestone 2 (ADR 0043): `grok` and `_ingest/processor/grok`, `dissect`, `kv`, `csv`,
-`html_strip`, `date_index_name`, `fingerprint`, `community_id` and `dest.pipeline` in `_reindex`. Left: pipelines that
-move a document in a cluster (so `date_index_name` there), and the processors that need shipped data (`geoip`,
-`user_agent`).
+`html_strip`, `date_index_name`, `fingerprint`, `community_id` and `dest.pipeline` in `_reindex`. Done in vNEXT
+(ADR 0153): `user_agent`. Left: pipelines that move a document in a cluster (so `date_index_name` there), and `geoip`,
+which needs a database.
 
 ## 3. Index operations
 
