@@ -69,6 +69,8 @@ fn bodies() -> Vec<String> {
                 "owners": {"terms": {"field": "owner"}}, "ssns": {"terms": {"field": "ssn"}},
                 "rare": {"rare_terms": {"field": "owner", "max_doc_count": 100}}, "rare_ssns": {"rare_terms": {"field": "ssn"}},
                 "shared": {"adjacency_matrix": {"filters": {"every": {"match_all": {}}}}, "aggs": {"hits": {"top_hits": {}}}},
+                "best": {"sampler": {}, "aggs": {"owners": {"significant_terms": {"field": "owner", "min_doc_count": 0, "script_heuristic": {"script": "1"}}}}},
+                "words": {"significant_text": {"field": "note", "source_fields": ["note", "ssn", "owner"], "min_doc_count": 0, "script_heuristic": {"script": "1"}}},
                 "hits": {"top_hits": {}},
                 "every": {"global": {}, "aggs": {"hits": {"top_hits": {}}, "owners": {"terms": {"field": "owner"}}}},
                 "unmatched": {"terms": {"field": "owner", "min_doc_count": 0, "order": {"_count": "asc"}}}

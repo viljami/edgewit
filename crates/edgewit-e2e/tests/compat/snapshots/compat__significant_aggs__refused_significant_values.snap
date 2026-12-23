@@ -1,0 +1,34 @@
+---
+source: crates/edgewit-e2e/tests/compat/significant_aggs.rs
+expression: shown.await
+---
+{
+  "a background without the floods": {
+    "x": {
+      "bg_count": 30,
+      "buckets": [
+        {
+          "bg_count": 0,
+          "doc_count": 15,
+          "key": "storm",
+          "score": 7.0
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "a pattern for numbers": "400 illegal_argument_exception: Aggregation [x] cannot support regular expression style include/exclude settings as they can only be applied to string fields. Use an array of numeric values for include/exclude clauses used to filter numeric fields",
+  "a text": "400 illegal_argument_exception: Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [words] in order to load field data by uninverting the inverted index. Note that this can use significant memory.",
+  "aggregations inside words": "500 aggregation_initialization_exception: Aggregator [x] of type [significant_text] cannot accept sub-aggregations",
+  "an unknown hint": "400 illegal_argument_exception: Unknown `execution_hint`: [x], expected any of [map, global_ordinals]",
+  "an unknown option": "400 named_object_not_found_exception: [1:61] unknown field [order]",
+  "an unknown option of a heuristic": "400 x_content_parse_exception: [1:50] [chi_square] unknown field [x]",
+  "fewer than no documents": "400 x_content_parse_exception: [1:69] [significant_terms] failed to parse field [min_doc_count]",
+  "fractions": "500 unsupported_operation_exception: No support for examining floating point numerics",
+  "no field": "400 illegal_argument_exception: Required one of fields [field, script], but none were specified. ",
+  "no value": "400 x_content_parse_exception: [1:60] [significant_terms] failed to parse field [size]",
+  "not indexed": "400 illegal_argument_exception: SignificantText aggregation requires fields to be searchable, but [off] is not",
+  "words of fields without names": "400 x_content_parse_exception: [1:67] [significant_text] source_fields doesn't support values of type: VALUE_NUMBER",
+  "words with a hint": "400 named_object_not_found_exception: [1:52] unknown field [execution_hint]",
+  "words with a missing value": "400 named_object_not_found_exception: [1:61] unknown field [missing]"
+}

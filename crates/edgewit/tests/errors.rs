@@ -115,6 +115,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::NamedObjectNotFoundException
         | ErrorKind::ClassNotFoundException
         | ErrorKind::DateTimeException
+        | ErrorKind::UnsupportedOperationException
         | ErrorKind::ZoneRulesException => IndexError::of(kind, "a reason"),
         ErrorKind::ChangesExpiredException => IndexError::changes_expired("logs", 0, 12),
         ErrorKind::SecurityException => IndexError::security("a sort on masked field [ssn]"),
