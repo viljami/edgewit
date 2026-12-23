@@ -11,7 +11,9 @@ mod rejection;
 #[path = "../common/response.rs"]
 mod response;
 
+mod aggregation_pairs;
 mod analysis;
+mod budgets;
 mod bulk;
 mod cat;
 mod cluster;
@@ -45,4 +47,5 @@ mod search;
 mod security;
 mod server;
 mod shutdown;
+mod single;
 mod upgrade;
