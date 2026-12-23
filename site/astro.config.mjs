@@ -67,6 +67,7 @@ export default defineConfig({
 						{ label: 'Search as you type', slug: 'guides/search-as-you-type' },
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
 						{ label: 'Streaming data in', slug: 'guides/ingestion' },
+						{ label: 'Metrics from devices', slug: 'guides/metrics' },
 						{ label: 'Following an index', slug: 'guides/change-feed' },
 						{ label: 'Moving from OpenSearch', slug: 'guides/moving-from-opensearch' },
 						{ label: 'Forwarding to OpenSearch', slug: 'guides/forwarding' },
