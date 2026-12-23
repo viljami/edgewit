@@ -404,7 +404,7 @@ fn ensure_target(engine: &Engine, job: &Job, source: &IndexMeta) -> Result<(), S
             Dimension::Histogram { .. } => "double",
             Dimension::Terms { source_field } => {
                 match fields::lookup(&source.mappings, source_field) {
-                    Some(FieldType::Date(_)) => "date",
+                    Some(FieldType::Date(_) | FieldType::DateNanos(_)) => "date",
                     Some(FieldType::Boolean) => "boolean",
                     Some(
                         FieldType::Long | FieldType::Integer | FieldType::Short | FieldType::Byte,

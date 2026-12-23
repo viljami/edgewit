@@ -23,6 +23,8 @@ pub enum Indexed {
     Half(f32),
     Bool(bool),
     Date(i64),
+    /// A `date_nanos`, in nanoseconds.
+    Nanos(i64),
     /// A `text` value and the analyzer that indexes it.
     Text(String, Analyzer),
 }
@@ -167,7 +169,7 @@ pub fn with_doc_values<'a>(
 #[must_use]
 pub fn date_format(field: &FieldType) -> &str {
     match field {
-        FieldType::Date(Some(format)) => format,
+        FieldType::Date(Some(format)) | FieldType::DateNanos(Some(format)) => format,
         _ => DEFAULT_DATE_FORMAT,
     }
 }
@@ -427,7 +429,7 @@ fn read_points(field: &FieldType, value: &Value, out: &mut Vec<Indexed>) -> bool
 /// what `keyword`, `text`, `boolean` and `scaled_float` fields skip, and numbers (not texts) out of `unsigned_long`'s range.
 fn is_malformed(field: &FieldType, value: &Value) -> bool {
     match field {
-        FieldType::Date(_) | FieldType::Ip => !value.is_object(),
+        FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Ip => !value.is_object(),
         FieldType::ScaledFloat(_) => false,
         FieldType::UnsignedLong if value.is_number() => false,
         _ => is_number(field) && !value.is_object() && value != "",

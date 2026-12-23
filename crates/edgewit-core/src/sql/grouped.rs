@@ -247,7 +247,7 @@ pub fn rows(
 /// A group key as its column shows it.
 fn shown(kind: &FieldType, key: &Value) -> Value {
     match (kind, key) {
-        (FieldType::Date(_), Value::Number(millis)) => millis
+        (FieldType::Date(_) | FieldType::DateNanos(_), Value::Number(millis)) => millis
             .as_f64()
             .map_or(Value::Null, |millis| rows::timestamp(whole(millis)).into()),
         (_, Value::Null) => Value::Null,
@@ -281,7 +281,7 @@ fn aggregate_value(aggregate: &Aggregate, value: &Value, count: u64, mappings: &
         Some(FieldType::Long | FieldType::Integer | FieldType::Short | FieldType::Byte) => {
             whole(number).into()
         }
-        Some(FieldType::Date(_)) => rows::timestamp(whole(number)).into(),
+        Some(FieldType::Date(_) | FieldType::DateNanos(_)) => rows::timestamp(whole(number)).into(),
         _ => number.into(),
     }
 }

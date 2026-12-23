@@ -18,6 +18,7 @@ use tantivy::{
 
 use crate::store::FIELDS;
 
+mod dates;
 mod scan;
 pub mod spans;
 

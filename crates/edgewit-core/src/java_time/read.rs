@@ -1,74 +1,152 @@
 //! Reading text with a pattern.
 
-use super::{DAYS, Item, MONTHS, Names, Parsed, Pattern, name};
-use crate::date_format::{Unit, civil_from_days, days_from_civil};
+use super::{
+    DAYS, Item, MONTHS, Names, Number, Parsed, Pattern, Sign, ZoneForm, name, resolve::Fields,
+};
+use crate::{aggs::zone::Zone, date_format::Fill};
 
-const MILLIS_PER_DAY: i64 = 86_400_000;
-
-/// The most digits a number of any width reads, so that it fits an `i64`.
-const MOST_DIGITS: usize = 18;
-
-/// The fields a text gave.
-#[derive(Debug, Clone, Default)]
-struct Fields {
-    year: Option<i64>,
-    month: Option<i64>,
-    day: Option<i64>,
-    day_of_year: Option<i64>,
-    hour: Option<i64>,
-    hour_of_half: Option<i64>,
-    pm: Option<bool>,
-    minute: Option<i64>,
-    second: Option<i64>,
-    nanos: Option<i64>,
-    offset: Option<i64>,
+/// A date read from text, and the nanoseconds past its millisecond.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Read {
+    pub parsed: Parsed,
+    pub nanos: u32,
 }
 
 impl Pattern {
     /// `text` read with the pattern, `None` when it does not match.
     #[must_use]
     pub fn parse(&self, text: &str) -> Option<Parsed> {
-        self.read(text).map(|(parsed, _)| parsed)
+        self.read(text, Fill::Start).map(|read| read.parsed)
     }
 
-    /// `text` read with the pattern, and the smallest unit it gave.
-    pub(crate) fn read(&self, text: &str) -> Option<(Parsed, Unit)> {
-        let mut fields = Fields::default();
-        let rest = sequence(&self.items, text, &mut fields, self.names)?;
+    /// `text` read with the pattern, its missing parts filled as `fill` asks.
+    pub(crate) fn read(&self, text: &str, fill: Fill) -> Option<Read> {
+        let mut reader = Reader {
+            names: self.names,
+            any_case: false,
+            fields: Fields::default(),
+        };
+        let rest = reader.sequence(&self.items, text)?;
         if !rest.is_empty() {
             return None;
         }
-        fields.resolve()
+        reader.fields.resolve(self.style, fill)
     }
 }
 
-/// Reads `items` from the start of `text`; the text left.
-fn sequence<'t>(
-    items: &[Item],
-    mut text: &'t str,
-    fields: &mut Fields,
+/// What a text gave so far.
+#[derive(Debug, Clone)]
+struct Reader {
     names: Names,
-) -> Option<&'t str> {
-    for (at, item) in items.iter().enumerate() {
-        text = match item {
-            Item::Text(literal) => text.strip_prefix(literal.as_str())?,
-            Item::Optional(section) => {
-                let mut tried = fields.clone();
-                match sequence(section, text, &mut tried, names) {
-                    Some(rest) => {
-                        *fields = tried;
-                        rest
+    any_case: bool,
+    fields: Fields,
+}
+
+impl Reader {
+    /// Reads `items` from the start of `text`; the text left.
+    fn sequence<'t>(&mut self, items: &[Item], mut text: &'t str) -> Option<&'t str> {
+        for (at, item) in items.iter().enumerate() {
+            text = match item {
+                Item::Number(number) => self.number(*number, text, reserved(&items[at + 1..]))?,
+                Item::Optional(section) => {
+                    let mut tried = self.clone();
+                    match tried.sequence(section, text) {
+                        Some(rest) => {
+                            *self = tried;
+                            rest
+                        }
+                        None => text,
                     }
-                    None => text,
                 }
-            }
-            Item::Field(letter, width) => {
-                let reserved = reserved(&items[at + 1..]);
-                one(*letter, *width, text, reserved, fields, names)?
-            }
-        };
+                item => self.one(item, text)?,
+            };
+        }
+        Some(text)
     }
-    Some(text)
+
+    /// Reads one piece that is no number and no section.
+    fn one<'t>(&mut self, item: &Item, text: &'t str) -> Option<&'t str> {
+        match item {
+            Item::Text(literal) => {
+                let start = text.get(..literal.len())?;
+                let matches =
+                    start == literal || (self.any_case && start.eq_ignore_ascii_case(literal));
+                matches.then(|| &text[literal.len()..])
+            }
+            Item::AnyCase => {
+                self.any_case = true;
+                Some(text)
+            }
+            Item::ShortYear => {
+                let (digits, rest) = digits(text, 2, 2)?;
+                self.fields.year = digits.parse::<i64>().ok().map(|year| 2000 + year);
+                Some(rest)
+            }
+            Item::Fraction { least, most } => {
+                let (digits, rest) = digits(text, *least, *most)?;
+                self.fields.nanos = format!("{digits:0<9}").parse().ok();
+                Some(rest)
+            }
+            Item::Name('M', width) => {
+                let (at, rest) = named(text, &MONTHS, *width, self.names)?;
+                self.fields.month = Some(i64::try_from(at).ok()? + 1);
+                Some(rest)
+            }
+            Item::Name(_, width) => named(text, &DAYS, *width, self.names).map(|(_, rest)| rest),
+            Item::Half => {
+                let half = text.get(..2)?;
+                let pm = match (half, self.names) {
+                    ("AM", _) => false,
+                    ("PM", _) => true,
+                    (half, Names::English) if half.eq_ignore_ascii_case("am") => false,
+                    (half, Names::English) if half.eq_ignore_ascii_case("pm") => true,
+                    _ => return None,
+                };
+                self.fields.pm = Some(pm);
+                Some(&text[2..])
+            }
+            Item::Offset(letter, width) => {
+                let (offset, rest) = offset(*letter, *width, text)?;
+                self.fields.zone = Some(Zone::Fixed(offset));
+                Some(rest)
+            }
+            Item::Zone(form) => {
+                let (zone, rest) = zone(*form, text, self.any_case)?;
+                self.fields.zone = Some(zone);
+                Some(rest)
+            }
+            Item::Number(_) | Item::Optional(_) => None,
+        }
+    }
+
+    /// Reads a number that leaves `reserved` digits to those after it.
+    fn number<'t>(&mut self, number: Number, text: &'t str, reserved: usize) -> Option<&'t str> {
+        let (sign, unsigned) = match (text.bytes().next()?, number.sign) {
+            (b'-', Sign::Minus | Sign::PastLeast) => (Some(-1), &text[1..]),
+            (b'+', Sign::PastLeast) => (Some(1), &text[1..]),
+            _ => (None, text),
+        };
+        let run = unsigned.bytes().take_while(u8::is_ascii_digit).count();
+        let most = number
+            .most
+            .min(run.saturating_sub(reserved))
+            .max(number.least.min(run));
+        let (digits, rest) = digits(unsigned, number.least, most)?;
+        let value: i64 = digits.parse().ok()?;
+        let fits = match sign {
+            Some(-1) => value != 0,
+            sign if number.sign == Sign::PastLeast => {
+                sign.is_some() == (digits.len() > number.least)
+            }
+            _ => true,
+        };
+        if !fits {
+            return None;
+        }
+        let value = value * sign.unwrap_or(1);
+        *self.fields.slot(number.field)? = Some(value);
+        Some(rest)
+    }
 }
 
 /// The digits that the fixed-width numbers right after a number take, so that the number leaves them.
@@ -76,88 +154,12 @@ fn reserved(after: &[Item]) -> usize {
     after
         .iter()
         .map_while(|item| match item {
-            Item::Field(letter, width) => fixed(*letter, *width),
+            Item::Number(number) => number.fixed(),
+            Item::ShortYear => Some(2),
+            Item::Fraction { least, most } => (least == most).then_some(*least),
             _ => None,
         })
         .sum()
-}
-
-/// The width of a number that has a fixed one.
-fn fixed(letter: char, width: usize) -> Option<usize> {
-    match (letter, width) {
-        ('y' | 'u' | 'M' | 'd' | 'H' | 'h' | 'm' | 's', 2) => Some(2),
-        ('y' | 'u', 4..) | ('D', 3) | ('S', _) => Some(width),
-        _ => None,
-    }
-}
-
-/// Reads one field from the start of `text`; the text left.
-fn one<'t>(
-    letter: char,
-    width: usize,
-    text: &'t str,
-    reserved: usize,
-    fields: &mut Fields,
-    names: Names,
-) -> Option<&'t str> {
-    match (letter, width) {
-        ('M', 3..) => {
-            let (at, rest) = named(text, &MONTHS, width, names)?;
-            fields.month = Some(i64::try_from(at).ok()? + 1);
-            Some(rest)
-        }
-        ('E', _) => named(text, &DAYS, width, names).map(|(_, rest)| rest),
-        ('a', _) => {
-            let half = text.get(..2)?;
-            let pm = match (half, names) {
-                ("AM", _) => false,
-                ("PM", _) => true,
-                (half, Names::English) if half.eq_ignore_ascii_case("am") => false,
-                (half, Names::English) if half.eq_ignore_ascii_case("pm") => true,
-                _ => return None,
-            };
-            fields.pm = Some(pm);
-            Some(&text[2..])
-        }
-        ('Z' | 'X' | 'x', _) => {
-            let (offset, rest) = offset(letter, width, text)?;
-            fields.offset = Some(offset);
-            Some(rest)
-        }
-        ('S', _) => {
-            let (digits, rest) = digits(text, width, width)?;
-            fields.nanos = format!("{digits:0<9}").parse().ok();
-            Some(rest)
-        }
-        _ => {
-            let (least, most) = match fixed(letter, width) {
-                Some(width) => (width, width),
-                None if letter == 'D' => (width, 3),
-                None => (width, MOST_DIGITS),
-            };
-            let run = text.bytes().take_while(u8::is_ascii_digit).count();
-            let most = most.min(run.saturating_sub(reserved)).max(least.min(run));
-            let (digits, rest) = digits(text, least, most)?;
-            let value: i64 = digits.parse().ok()?;
-            let slot = match letter {
-                'y' | 'u' if width == 2 => {
-                    fields.year = Some(2000 + value);
-                    return Some(rest);
-                }
-                'y' | 'u' => &mut fields.year,
-                'M' => &mut fields.month,
-                'd' => &mut fields.day,
-                'D' => &mut fields.day_of_year,
-                'H' => &mut fields.hour,
-                'h' => &mut fields.hour_of_half,
-                'm' => &mut fields.minute,
-                's' => &mut fields.second,
-                _ => return None,
-            };
-            *slot = Some(value);
-            Some(rest)
-        }
-    }
 }
 
 /// From `least` to `most` ASCII digits at the start of `text`, as many as there are, and the text after them.
@@ -195,86 +197,69 @@ fn offset(letter: char, width: usize, text: &str) -> Option<(i64, &str)> {
     if zulu && let Some(rest) = text.strip_prefix('Z') {
         return Some((0, rest));
     }
+    let (sign, hours, rest) = hours(text)?;
+    let (minutes, rest) = match (letter, width) {
+        ('Z', 1..=3) | ('X' | 'x', 2) => digits(rest, 2, 2)?,
+        ('X' | 'x', 1) => digits(rest, 2, 2).unwrap_or(("0", rest)),
+        _ => digits(rest.strip_prefix(':')?, 2, 2)?,
+    };
+    Some((sign * seconds(hours, minutes, "0")? * 1000, rest))
+}
+
+/// A sign and two digits at the start of `text`, and the text after them.
+fn hours(text: &str) -> Option<(i64, &str, &str)> {
     let sign = match text.bytes().next()? {
         b'+' => 1,
         b'-' => -1,
         _ => return None,
     };
     let (hours, rest) = digits(&text[1..], 2, 2)?;
-    let (minutes, rest) = match (letter, width) {
-        ('Z', 1..=3) | ('X' | 'x', 2) => digits(rest, 2, 2)?,
-        ('X' | 'x', 1) => digits(rest, 2, 2).unwrap_or(("0", rest)),
-        _ => digits(rest.strip_prefix(':')?, 2, 2)?,
-    };
-    let hours: i64 = hours.parse().ok()?;
-    let minutes: i64 = minutes.parse().ok()?;
-    (hours <= 18 && minutes <= 59).then_some((sign * (hours * 60 + minutes) * 60_000, rest))
+    Some((sign, hours, rest))
 }
 
-impl Fields {
-    /// The date the fields give, and its smallest unit. A missing year is 1970, a missing month or day the first;
-    /// `h` without `a` gives no time of day, as OpenSearch reads it.
-    fn resolve(self) -> Option<(Parsed, Unit)> {
-        let year = self.year.unwrap_or(1970);
-        let (month, day) = match (self.month, self.day, self.day_of_year) {
-            (None, None, Some(of_year)) => {
-                let first = days_from_civil(year, 1, 1);
-                let (found, month, day) = civil_from_days(first + of_year - 1);
-                if of_year < 1 || found != year {
-                    return None;
-                }
-                (month, day)
-            }
-            (month, day, _) => (
-                u32::try_from(month.unwrap_or(1)).ok()?,
-                u32::try_from(day.unwrap_or(1)).ok()?,
-            ),
-        };
-        if !(1..=12).contains(&month)
-            || civil_from_days(days_from_civil(year, month, day)) != (year, month, day)
-        {
-            return None;
-        }
-        let hour = match (self.hour, self.hour_of_half, self.pm) {
-            (Some(hour), _, _) => Some(hour),
-            (None, Some(hour), Some(pm)) if (1..=12).contains(&hour) => {
-                Some(hour % 12 + if pm { 12 } else { 0 })
-            }
-            (None, Some(hour), None) if (1..=12).contains(&hour) => None,
-            (None, Some(_), _) => return None,
-            (None, None, _) => None,
-        };
-        let timed = hour.is_some();
-        let (minute, second, nanos) = if timed || self.hour_of_half.is_none() {
-            (self.minute, self.second, self.nanos)
-        } else {
-            (None, None, None)
-        };
-        if hour > Some(23) || minute > Some(59) || second > Some(59) {
-            return None;
-        }
-        let unit = [
-            (nanos.is_some(), Unit::Milli),
-            (second.is_some(), Unit::Second),
-            (minute.is_some(), Unit::Minute),
-            (hour.is_some(), Unit::Hour),
-            (self.day.is_some() || self.day_of_year.is_some(), Unit::Day),
-            (self.month.is_some(), Unit::Month),
-        ]
-        .into_iter()
-        .find_map(|(given, unit)| given.then_some(unit))
-        .unwrap_or(if self.hour_of_half.is_some() {
-            Unit::Day
-        } else {
-            Unit::Year
-        });
-        let local = days_from_civil(year, month, day) * MILLIS_PER_DAY
-            + ((hour.unwrap_or(0) * 60 + minute.unwrap_or(0)) * 60 + second.unwrap_or(0)) * 1000
-            + nanos.unwrap_or(0) / 1_000_000;
-        let parsed = match self.offset {
-            Some(offset) => Parsed::Offset(local - offset, offset),
-            None => Parsed::Local(local),
-        };
-        Some((parsed, unit))
+/// The seconds of an offset; Java takes up to 18 hours.
+fn seconds(hours: &str, minutes: &str, seconds: &str) -> Option<i64> {
+    let [hours, minutes, seconds] = [hours, minutes, seconds].map(|part| part.parse::<i64>().ok());
+    let (minutes, seconds) = (minutes?, seconds?);
+    let total = (hours? * 60 + minutes) * 60 + seconds;
+    (minutes <= 59 && seconds <= 59 && total <= 18 * 3600).then_some(total)
+}
+
+/// The zone at the start of `text` in `form`, and the text after it. A name takes all of the text.
+fn zone(form: ZoneForm, text: &str, any_case: bool) -> Option<(Zone, &str)> {
+    if let Some(rest) = text.strip_prefix('Z') {
+        return Some((Zone::UTC, rest));
     }
+    if any_case && let Some(rest) = text.strip_prefix('z') {
+        return Some((Zone::UTC, rest));
+    }
+    // `UTC+02:00` is an offset too.
+    let offset = ["UTC", "GMT", "UT"]
+        .into_iter()
+        .filter(|_| form == ZoneForm::Any)
+        .find_map(|prefix| text.strip_prefix(prefix))
+        .filter(|rest| rest.starts_with(['+', '-']));
+    let Some((sign, hour, rest)) = hours(offset.unwrap_or(text)) else {
+        let named = form == ZoneForm::Any
+            && offset.is_none()
+            && text.starts_with(|ch: char| ch.is_ascii_alphabetic());
+        return Zone::parse(text).filter(|_| named).map(|zone| (zone, ""));
+    };
+    let (minute, second, rest) = if let Some(rest) = rest.strip_prefix(':') {
+        let (minute, rest) = digits(rest, 2, 2)?;
+        match rest.strip_prefix(':') {
+            Some(rest) if form == ZoneForm::Any => {
+                let (second, rest) = digits(rest, 2, 2)?;
+                (minute, second, rest)
+            }
+            _ => (minute, "0", rest),
+        }
+    } else if form == ZoneForm::Colon {
+        return None;
+    } else {
+        let (minute, rest) = digits(rest, 2, 2).unwrap_or(("0", rest));
+        (minute, "0", rest)
+    };
+    let offset = sign * seconds(hour, minute, second)? * 1000;
+    Some((Zone::Fixed(offset), rest))
 }

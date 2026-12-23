@@ -37,6 +37,10 @@ pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
         FieldType::Date(_) => {
             date_format::millis(super::date_format(field), value).map(Indexed::Date)
         }
+        FieldType::DateNanos(_) => date_format::moment(super::date_format(field), value)?
+            .in_nanos()
+            .ok()
+            .map(Indexed::Nanos),
         FieldType::Ip => crate::ip::encode(value.as_str()?).map(Indexed::Keyword),
         FieldType::GeoPoint => {
             crate::geo::parse_wrapped(value).map(|point| Indexed::Keyword(point.indexed()))

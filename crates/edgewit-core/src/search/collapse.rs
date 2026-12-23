@@ -330,7 +330,10 @@ fn check_field(targets: &[Target], field: &str) -> Result<(), IndexError> {
                 if fields::metadata(field).is_some()
                     || matches!(
                         kind,
-                        FieldType::Text(_) | FieldType::Object(_) | FieldType::Completion(_)
+                        FieldType::Text(_)
+                            | FieldType::Object(_)
+                            | FieldType::Completion(_)
+                            | FieldType::DateNanos(_)
                     ) =>
             {
                 return Err(IndexError::illegal_argument(format!(

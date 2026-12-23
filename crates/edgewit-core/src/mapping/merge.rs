@@ -120,7 +120,10 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
         (FieldType::Object(_), _) | (_, FieldType::Object(_)) => Err(IndexError::illegal_argument(
             format!("can't merge a non object mapping [{path}] with an object mapping"),
         )),
-        (FieldType::Date(current), FieldType::Date(added)) if current != added => {
+        (FieldType::Date(current), FieldType::Date(added))
+        | (FieldType::DateNanos(current), FieldType::DateNanos(added))
+            if current != added =>
+        {
             let shown = |format: &Option<String>| {
                 format.as_deref().unwrap_or(DEFAULT_DATE_FORMAT).to_owned()
             };

@@ -2,10 +2,14 @@
 
 use std::fmt::Write;
 
-use super::{DAYS, Item, MONTHS, Names, Pattern, name};
-use crate::date_format::{civil_from_days, days_from_civil};
+use super::{DAYS, Item, MONTHS, Names, Number, Pattern, Sign, name, resolve::first_week};
+use crate::{
+    date_format::{civil_from_days, days_from_civil},
+    moment::Moment,
+};
 
 const MILLIS_PER_DAY: i64 = 86_400_000;
+const NOON: i64 = MILLIS_PER_DAY / 2;
 
 /// The parts of a local time.
 struct Local {
@@ -13,8 +17,13 @@ struct Local {
     month: u32,
     day: u32,
     day_of_year: i64,
-    weekday: usize,
+    /// From Monday, 0.
+    weekday: i64,
+    week_year: i64,
+    week: i64,
     of_day: i64,
+    /// Past the millisecond.
+    nanos: u32,
     offset: i64,
 }
 
@@ -22,17 +31,27 @@ impl Pattern {
     /// `millis` written as local time `offset` milliseconds from UTC.
     #[must_use]
     pub fn format(&self, millis: i64, offset: i64) -> String {
-        let local = millis + offset;
+        self.write(Moment::at(millis), offset)
+    }
+
+    /// `moment` written as local time `offset` milliseconds from UTC.
+    pub(crate) fn write(&self, moment: Moment, offset: i64) -> String {
+        let local = moment.millis + offset;
         let days = local.div_euclid(MILLIS_PER_DAY);
         let (year, month, day) = civil_from_days(days);
+        // 1970-01-01 was a Thursday. A week belongs to the year of its Thursday.
+        let weekday = (days + 3).rem_euclid(7);
+        let (week_year, _, _) = civil_from_days(days - weekday + 3);
         let parts = Local {
             year,
             month,
             day,
             day_of_year: days - days_from_civil(year, 1, 1) + 1,
-            // 1970-01-01 was a Thursday.
-            weekday: usize::try_from((days + 3).rem_euclid(7)).unwrap_or(0),
+            weekday,
+            week_year,
+            week: (days - first_week(week_year)) / 7 + 1,
             of_day: local.rem_euclid(MILLIS_PER_DAY),
+            nanos: moment.nanos,
             offset,
         };
         let mut out = String::new();
@@ -41,56 +60,70 @@ impl Pattern {
     }
 }
 
+/// `moment` as Java's `Instant` shows it: seconds always, and a fraction of three, six or nine digits if there is one.
+pub(crate) fn iso(moment: Moment) -> String {
+    let fraction = match (moment.millis.rem_euclid(1000), moment.nanos) {
+        (0, 0) => "",
+        (_, 0) => ".SSS",
+        (_, nanos) if nanos % 1000 == 0 => ".SSSSSS",
+        _ => ".SSSSSSSSS",
+    };
+    Pattern::compile(&format!("yyyy-MM-dd'T'HH:mm:ss{fraction}'Z'"), Names::Root)
+        .map(|pattern| pattern.write(moment, 0))
+        .unwrap_or_default()
+}
+
 fn write_items(out: &mut String, items: &[Item], parts: &Local, names: Names) {
     for item in items {
         match item {
             Item::Text(text) => out.push_str(text),
             Item::Optional(section) => write_items(out, section, parts, names),
-            Item::Field(letter, width) => write_field(out, *letter, *width, parts, names),
+            Item::AnyCase => {}
+            Item::Number(number) => write_number(out, *number, parts),
+            Item::ShortYear => {
+                let _ = write!(out, "{:02}", parts.year.rem_euclid(100));
+            }
+            Item::Fraction { least, most } => {
+                let fraction = format!("{:03}{:06}", parts.of_day % 1000, parts.nanos);
+                let digits = fraction.trim_end_matches('0').len();
+                out.push_str(&fraction[..digits.clamp(*least, *most)]);
+            }
+            Item::Name('M', width) => {
+                out.push_str(name(MONTHS[parts.month as usize - 1], *width, names));
+            }
+            Item::Name(_, width) => {
+                let day = usize::try_from(parts.weekday).unwrap_or(0);
+                out.push_str(name(DAYS[day], *width, names));
+            }
+            Item::Half => out.push_str(if parts.of_day < NOON { "AM" } else { "PM" }),
+            Item::Offset(letter, width) => write_offset(out, *letter, *width, parts.offset),
+            Item::Zone(_) => write_offset(out, 'X', 3, parts.offset),
         }
     }
 }
 
-fn write_field(out: &mut String, letter: char, width: usize, parts: &Local, names: Names) {
+fn write_number(out: &mut String, number: Number, parts: &Local) {
     let hour = parts.of_day / 3_600_000;
-    let number = match (letter, width) {
-        ('y' | 'u', 2) => parts.year.rem_euclid(100),
-        ('y' | 'u', _) => parts.year,
-        ('M', 3..) => {
-            out.push_str(name(MONTHS[parts.month as usize - 1], width, names));
-            return;
-        }
-        ('M', _) => i64::from(parts.month),
-        ('d', _) => i64::from(parts.day),
-        ('D', _) => parts.day_of_year,
-        ('H', _) => hour,
-        ('h', _) => (hour + 11) % 12 + 1,
-        ('a', _) => {
-            out.push_str(if hour < 12 { "AM" } else { "PM" });
-            return;
-        }
-        ('m', _) => parts.of_day / 60_000 % 60,
-        ('s', _) => parts.of_day / 1000 % 60,
-        ('S', _) => {
-            let fraction = format!("{:03}000000", parts.of_day % 1000);
-            out.push_str(&fraction[..width]);
-            return;
-        }
-        ('E', _) => {
-            out.push_str(name(DAYS[parts.weekday], width, names));
-            return;
-        }
-        _ => {
-            write_offset(out, letter, width, parts.offset);
-            return;
-        }
+    let value = match number.field {
+        'M' => i64::from(parts.month),
+        'd' => i64::from(parts.day),
+        'D' => parts.day_of_year,
+        'x' => parts.week_year,
+        'w' => parts.week,
+        'e' => parts.weekday + 1,
+        'H' => hour,
+        'h' => (hour + 11) % 12 + 1,
+        'm' => parts.of_day / 60_000 % 60,
+        's' => parts.of_day / 1000 % 60,
+        _ => parts.year,
     };
-    let is_year = matches!(letter, 'y' | 'u') && width >= 4;
-    if is_year && number > 0 && number.to_string().len() > width {
-        // A year past 9999 has a sign.
+    let digits = value.abs().to_string();
+    if value < 0 {
+        out.push('-');
+    } else if number.sign == Sign::PastLeast && digits.len() > number.least {
         out.push('+');
     }
-    let _ = write!(out, "{number:0width$}");
+    let _ = write!(out, "{digits:0>width$}", width = number.least);
 }
 
 /// `offset` as `Z` (`+0200`, or `Z` or `+02:00` for `ZZZZZ`), `X` (`Z` for zero, `+02` or `+0230`; `XX` `+0200`,

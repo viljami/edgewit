@@ -277,7 +277,7 @@ impl Expander<'_> {
         };
         let is_date = matches!(
             fields::lookup(self.mappings, name),
-            Some(FieldType::Date(_))
+            Some(FieldType::Date(_) | FieldType::DateNanos(_))
         );
         if !is_date || (field.is_none() && self.query.listed) {
             return None;

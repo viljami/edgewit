@@ -7,14 +7,14 @@ use serde_json::Value;
 use tantivy::query::EmptyQuery;
 
 use super::{
-    Compiled, Context, access::searched, boolean_value, column, exists, not_an_ip, number,
+    Compiled, Context, access::searched, boolean_value, column, dated, exists, not_an_ip, number,
     shard_error, text, unsigned_number,
 };
 use crate::{
-    date_math,
     error::IndexError,
     fields,
     mapping::FieldType,
+    moment::Unit,
     search::{
         column::{Num, Test},
         normalized,
@@ -44,7 +44,9 @@ fn bounds<T>(
 
 pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexError> {
     let path = &range.field;
-    let is_date = matches!(fields::lookup(ctx.mappings, path), Some(FieldType::Date(_)));
+    let is_date = fields::lookup(ctx.mappings, path)
+        .and_then(Unit::of)
+        .is_some();
     let field = match searched(ctx, path) {
         // A range without bounds is an `exists` query, and one of dates is first compared with the dates the index
         // has: both find nothing.
@@ -91,12 +93,11 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
                 ),
             ));
         }
-        FieldType::Date(_) => {
+        FieldType::Date(_) | FieldType::DateNanos(_) => {
             let format = range.format.as_deref();
             let format = format.unwrap_or_else(|| fields::date_format(field));
             let (lower, upper) = bounds(range, |value, round_up| {
-                date_math::resolve(&text(value), format, ctx.now, round_up, &range.zone)
-                    .map(Num::Int)
+                dated(ctx, field, format, value, (round_up, &range.zone)).map(Num::Int)
             })?;
             Test::Between(lower, upper)
         }

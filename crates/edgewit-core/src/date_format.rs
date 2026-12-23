@@ -5,18 +5,10 @@
 
 use serde_json::Value;
 
-use crate::java_time::{Names, Parsed, Pattern, PatternError};
-
-const MILLIS_PER_DAY: i64 = 86_400_000;
-
-/// The built-in date formats Edgewit reads, besides Java patterns (spec §4).
-const SUPPORTED_NAMES: [&str; 5] = [
-    "strict_date_optional_time",
-    "date_optional_time",
-    "strict_date_time",
-    "epoch_millis",
-    "epoch_second",
-];
+use crate::{
+    java_time::{Names, Parsed, Pattern, PatternError, Read},
+    moment::Moment,
+};
 
 /// Why a `format` was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,11 +37,8 @@ pub fn check(format: &str) -> Result<(), FormatError> {
                 "Cannot have empty element in multi date format pattern: {format}"
             )));
         }
-        if SUPPORTED_NAMES.contains(&part) {
+        if epoch_unit(part).is_some() || named(&snake(part)).is_some() {
             continue;
-        }
-        if names::is_built_in(part) {
-            return Err(FormatError::Unsupported);
         }
         Pattern::compile(part, Names::Root).map_err(|error| match error {
             PatternError::Invalid(reason) => {
@@ -94,187 +83,85 @@ pub fn parse(format: &str, text: &str, fill: Fill) -> Option<i64> {
     read(format, text, fill).map(Parsed::utc)
 }
 
+/// `value` to the nanosecond, from the first format in `format` that parses it.
+#[must_use]
+pub fn moment(format: &str, value: &Value) -> Option<Moment> {
+    let read = match value {
+        Value::String(text) => read_exactly(format, text, Fill::Start),
+        Value::Number(number) => read_exactly(format, &number.to_string(), Fill::Start),
+        _ => None,
+    }?;
+    Some(Moment {
+        millis: read.parsed.utc(),
+        nanos: read.nanos,
+    })
+}
+
 /// As [`parse`], telling a time whose offset the text gives from a local one. Epoch milliseconds and seconds are local
 /// times too: OpenSearch moves them into a query's `time_zone`.
 #[must_use]
 pub fn read(format: &str, text: &str, fill: Fill) -> Option<Parsed> {
+    read_exactly(format, text, fill).map(|read| read.parsed)
+}
+
+/// As [`read`], to the nanosecond.
+pub(crate) fn read_exactly(format: &str, text: &str, fill: Fill) -> Option<Read> {
     let format = format.strip_prefix('8').unwrap_or(format);
     format
         .split("||")
-        .find_map(|name| parse_as(name, text, fill))
+        .find_map(|name| read_as(name, text, fill))
 }
 
-fn parse_as(format: &str, text: &str, fill: Fill) -> Option<Parsed> {
-    match format {
-        "strict_date_optional_time" | "date_optional_time" => date_optional_time(text, fill),
-        "strict_date_time" => strict_date_time(text),
-        "epoch_millis" => epoch(text, 1).map(Parsed::Local),
-        "epoch_second" => epoch(text, 1000).map(Parsed::Local),
-        pattern => self::pattern(pattern, text, fill),
+fn read_as(format: &str, text: &str, fill: Fill) -> Option<Read> {
+    if let Some(named) = named(format) {
+        return named.read.read(text, fill);
+    }
+    if let Some(unit) = epoch_unit(format) {
+        return epoch(text, unit, fill);
+    }
+    match named(&snake(format)) {
+        Some(named) => named.read.read(text, fill),
+        None => Pattern::compile(format, Names::Root).ok()?.read(text, fill),
     }
 }
 
-/// An optional `-`, digits, and an optional fraction, in units of `unit` milliseconds.
-fn epoch(text: &str, unit: i64) -> Option<i64> {
+/// The nanoseconds in what a format of an epoch counts.
+pub(crate) fn epoch_unit(name: &str) -> Option<i64> {
+    match name {
+        "epoch_second" => Some(1_000_000_000),
+        "epoch_millis" => Some(1_000_000),
+        "epoch_micros" => Some(1000),
+        _ => None,
+    }
+}
+
+/// An optional `-`, digits, and an optional fraction, in units of `unit` nanoseconds. The fraction of a negative second
+/// counts forward, as in OpenSearch: `-1.5` is half a second before 1970.
+fn epoch(text: &str, unit: i64, fill: Fill) -> Option<Read> {
     let (negative, digits) = match text.strip_prefix('-') {
         Some(digits) => (true, digits),
         None => (false, text),
     };
-    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, "0"));
-    if !all_digits(whole, 1..=19) || !all_digits(fraction, 1..=9) {
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+    let places = unit.ilog10() as usize;
+    if !all_digits(whole, 1..=19) || !all_digits(fraction, 0..=places) {
         return None;
     }
-    let whole: i64 = whole.parse().ok()?;
-    let fraction = format!("{fraction:0<9}")[..9].parse::<i64>().ok()?;
-    let millis = whole.checked_mul(unit)? + fraction * unit / 1_000_000_000;
-    Some(if negative { -millis } else { millis })
-}
-
-/// `yyyy[-MM[-dd]]`, then optionally `T` and a time with an optional zone.
-fn date_optional_time(text: &str, fill: Fill) -> Option<Parsed> {
-    let (date, time) = text.split_once('T').unwrap_or((text, ""));
-    let mut parts = date.split('-');
-    let year = number(parts.next()?, 4)?;
-    let month = parts.next().map(|month| number(month, 2));
-    let day = parts.next().map(|day| number(day, 2));
-    if parts.next().is_some() {
-        return None;
-    }
-    let (month, day, last) = match (month, day) {
-        (None, None) => (1, 1, Unit::Year),
-        (Some(Some(month)), None) if (1..=12).contains(&month) => (month, 1, Unit::Month),
-        (Some(Some(month)), Some(Some(day))) if valid_day(year, month, day) => {
-            (month, day, Unit::Day)
-        }
-        _ => return None,
+    let whole = i128::from(whole.parse::<i64>().ok()?) * i128::from(unit);
+    let part: i128 = match (fraction, fill) {
+        ("", Fill::Start) => 0,
+        ("", Fill::End) => i128::from(unit) - 1,
+        (fraction, _) => format!("{fraction:0<places$}").parse().ok()?,
     };
-    let start = days_from_civil(i64::from(year), month, day) * MILLIS_PER_DAY;
-    if !text.contains('T') {
-        return Some(Parsed::Local(filled(start, last, fill)));
-    }
-    if last != Unit::Day {
-        return None;
-    }
-    let (in_day, offset, unit) = time_with_zone(time, false)?;
-    let local = filled(start + in_day, unit, fill);
-    Some(offset.map_or(Parsed::Local(local), |offset| {
-        Parsed::Offset(local - offset, offset)
-    }))
-}
-
-/// `yyyy-MM-ddTHH:mm:ss.SSS` and a zone.
-fn strict_date_time(text: &str) -> Option<Parsed> {
-    let (date, time) = text.split_once('T')?;
-    if date.len() != 10 {
-        return None;
-    }
-    let day = date_optional_time(date, Fill::Start)?.utc();
-    let (in_day, offset, _) = time_with_zone(time, true)?;
-    let offset = offset?;
-    Some(Parsed::Offset(day + in_day - offset, offset))
-}
-
-/// The smallest part a date gives, which a partial date's [`Fill::End`] completes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Unit {
-    Year,
-    Month,
-    Day,
-    Hour,
-    Minute,
-    Second,
-    Milli,
-}
-
-/// `start` or, for [`Fill::End`], the last millisecond of the `unit` that starts there; of a year or a month, of its
-/// first day.
-fn filled(start: i64, unit: Unit, fill: Fill) -> i64 {
-    if fill == Fill::Start {
-        return start;
-    }
-    let length = match unit {
-        Unit::Year | Unit::Month | Unit::Day => MILLIS_PER_DAY,
-        Unit::Hour => 3_600_000,
-        Unit::Minute => 60_000,
-        Unit::Second => 1000,
-        Unit::Milli => 1,
+    let nanos = match (negative, places) {
+        (false, _) => whole + part,
+        (true, 9) => part - whole,
+        (true, _) => -whole - part,
     };
-    start + length - 1
-}
-
-/// `HH[:mm[:ss[.fraction]]]` and an optional zone (`Z`, `±HH`, `±HHmm` or `±HH:mm`): the milliseconds after local
-/// midnight, the zone's offset, and the smallest part given. `full` asks for every part and the zone.
-fn time_with_zone(text: &str, full: bool) -> Option<(i64, Option<i64>, Unit)> {
-    let zone_at = text.find(['Z', '+', '-']).unwrap_or(text.len());
-    let (time, zone) = text.split_at(zone_at);
-    let (clock, fraction) = match time.split_once('.') {
-        Some((clock, fraction)) => (clock, Some(fraction)),
-        None => (time, None),
-    };
-    let fields: Vec<Option<u32>> = clock.split(':').map(|part| number(part, 2)).collect();
-    let limits = [23, 59, 59];
-    if fields.len() > 3
-        || !fields
-            .iter()
-            .zip(limits)
-            .all(|(field, limit)| field.is_some_and(|value| value <= limit))
-    {
-        return None;
-    }
-    if fraction.is_some_and(|digits| fields.len() != 3 || !all_digits(digits, 1..=9)) {
-        return None;
-    }
-    if full && (fields.len() != 3 || fraction.is_none() || zone.is_empty()) {
-        return None;
-    }
-    let part = |index: usize| i64::from(fields.get(index).copied().flatten().unwrap_or(0));
-    let millis = fraction.map_or(0, |digits| {
-        format!("{digits:0<3}")[..3].parse::<i64>().unwrap_or(0)
-    });
-    let unit = match (fields.len(), fraction) {
-        (_, Some(_)) => Unit::Milli,
-        (1, None) => Unit::Hour,
-        (2, None) => Unit::Minute,
-        _ => Unit::Second,
-    };
-    let local = ((part(0) * 60 + part(1)) * 60 + part(2)) * 1000 + millis;
-    let offset = if zone.is_empty() {
-        None
-    } else {
-        Some(zone_offset(zone)?)
-    };
-    Some((local, offset, unit))
-}
-
-/// The zone's offset from UTC in milliseconds.
-fn zone_offset(zone: &str) -> Option<i64> {
-    if zone == "Z" {
-        return Some(0);
-    }
-    let sign = if zone.starts_with('-') { -1 } else { 1 };
-    let offset = zone.strip_prefix(['+', '-'])?;
-    let (hours, minutes) = match offset.len() {
-        2 => (offset, "00"),
-        4 => offset.split_at(2),
-        5 => offset.split_once(':')?,
-        _ => return None,
-    };
-    let hours = number(hours, 2).filter(|hours| *hours <= 18)?;
-    let minutes = number(minutes, 2).filter(|minutes| *minutes <= 59)?;
-    Some(sign * i64::from(hours * 60 + minutes) * 60_000)
-}
-
-/// `text` read with a Java pattern ([`crate::java_time`]).
-fn pattern(pattern: &str, text: &str, fill: Fill) -> Option<Parsed> {
-    let (parsed, unit) = Pattern::compile(pattern, Names::Root).ok()?.read(text)?;
-    Some(match parsed {
-        Parsed::Offset(at, offset) => Parsed::Offset(filled(at, unit, fill), offset),
-        Parsed::Instant(at) | Parsed::Local(at) => Parsed::Local(filled(at, unit, fill)),
+    Some(Read {
+        parsed: Parsed::Local(i64::try_from(nanos.div_euclid(1_000_000)).ok()?),
+        nanos: u32::try_from(nanos.rem_euclid(1_000_000)).ok()?,
     })
-}
-
-pub(crate) fn valid_day(year: u32, month: u32, day: u32) -> bool {
-    (1..=12).contains(&month) && (1..=days_in_month(i64::from(year), month)).contains(&day)
 }
 
 fn days_in_month(year: i64, month: u32) -> u32 {
@@ -323,18 +210,14 @@ pub(crate) fn month_length(year: i64, month: u32) -> u32 {
     days_in_month(year, month)
 }
 
-/// `text` as a number when it is exactly `width` ASCII digits.
-fn number(text: &str, width: usize) -> Option<u32> {
-    all_digits(text, width..=width)
-        .then(|| text.parse().ok())
-        .flatten()
-}
-
 fn all_digits(text: &str, len: std::ops::RangeInclusive<usize>) -> bool {
     len.contains(&text.len()) && text.bytes().all(|b| b.is_ascii_digit())
 }
 
-mod names;
+mod named;
+mod table;
+
+pub(crate) use named::{named, snake};
 
 #[cfg(test)]
 mod tests;

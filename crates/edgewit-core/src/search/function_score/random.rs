@@ -16,6 +16,7 @@ use crate::{
     fields, java_hash,
     json_tree::{Field as Param, Kind},
     mapping::FieldType,
+    moment::Unit,
     search::{
         bm25::f32_of,
         column::{Columns, Num},
@@ -166,7 +167,9 @@ impl OnShard {
                 OnSegment::Place(bases.get(&reader.segment_id()).copied().unwrap_or(0))
             }
             By::Id(field) => OnSegment::Ids(self.ids(reader, *field)?),
-            By::Value(path, _) => OnSegment::Values(Columns::open(reader, path)?),
+            By::Value(path, field) => {
+                OnSegment::Values(Columns::in_millis(reader, path, Unit::of(field))?)
+            }
             By::SeqNo => OnSegment::SeqNos(
                 reader.get_store_reader(BLOCKS)?,
                 reader.schema().get_field(SEQ_NO)?,

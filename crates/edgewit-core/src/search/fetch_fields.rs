@@ -15,6 +15,7 @@ use crate::{
     fields::{self, Indexed},
     json_tree::{Field, Kind},
     mapping::{FieldType, Mappings},
+    moment::{Moment, Unit},
     search::column::Num,
     sql::rows::value_at,
 };
@@ -202,7 +203,7 @@ fn resolve<'a>(
         let Some(field) = found else {
             continue;
         };
-        if spec.format.is_some() && !matches!(field, FieldType::Date(_)) {
+        if spec.format.is_some() && Unit::of(field).is_none() {
             return Err(IndexError::illegal_argument(format!(
                 "Field [{leaf}] of type [{}] does not support custom formats in Edgewit",
                 field.name()
@@ -218,6 +219,11 @@ fn key(value: &Indexed) -> (f64, String) {
     match value {
         Indexed::Long(number) | Indexed::Date(number) => {
             (crate::aggs::values::to_f64(*number), String::new())
+        }
+        // An `f64` does not hold them all: the milliseconds first, and then the digits past them.
+        Indexed::Nanos(number) => {
+            let Moment { millis, nanos } = Unit::Nanos.moment(*number);
+            (crate::aggs::values::to_f64(millis), format!("{nanos:06}"))
         }
         Indexed::Unsigned(number) => (Num::of(*number).as_f64(), String::new()),
         Indexed::Double(number) => (*number, String::new()),
@@ -260,6 +266,11 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
         Indexed::Date(millis) => Value::String(date_render::render(
             format.unwrap_or_else(|| fields::date_format(field)),
             *millis,
+        )),
+        Indexed::Nanos(nanos) => Value::String(date_render::render_moment(
+            format.unwrap_or_else(|| fields::date_format(field)),
+            Unit::Nanos.moment(*nanos),
+            0,
         )),
     }
 }

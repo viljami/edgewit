@@ -143,7 +143,8 @@ fn values(plan: &Plan, (ctx, shown): Shown<'_>) -> Result<BTreeSet<Key>, IndexEr
     };
     let mut texts = BTreeSet::new();
     for reader in ctx.searcher.segment_readers() {
-        let columns = Columns::open(reader, &plan.path).map_err(std::io::Error::other)?;
+        let columns =
+            Columns::in_millis(reader, &plan.path, plan.dates).map_err(std::io::Error::other)?;
         if let Some(shown) = shown {
             let mut docs = shown.scorer(reader, 1.0).map_err(std::io::Error::other)?;
             while docs.doc() != TERMINATED {

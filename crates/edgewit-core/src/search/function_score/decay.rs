@@ -15,6 +15,7 @@ use crate::{
     geo::{self, Point},
     json_tree::{Kind, Node},
     mapping::FieldType,
+    moment::Unit,
     search::{
         bm25::f32_of,
         column::Columns,
@@ -177,6 +178,8 @@ impl Mode {
 pub struct OnShard {
     shape: Shape,
     field: String,
+    /// What the field counts, when it is a date.
+    dates: Option<Unit>,
     mode: Mode,
     origin: Origin,
     offset: f64,
@@ -217,7 +220,7 @@ impl Decay {
             .ok_or_else(|| refused(format!("unknown field [{field}]")))?;
         let (params, decay) = self.params()?;
         let (origin, scale, offset) = match kind {
-            FieldType::Date(_) => since(ctx, kind, &params)?,
+            FieldType::Date(_) | FieldType::DateNanos(_) => since(ctx, kind, &params)?,
             FieldType::GeoPoint => from_place(&params, field)?,
             FieldType::Long
             | FieldType::Integer
@@ -267,6 +270,7 @@ impl Decay {
         Ok(OnShard {
             shape: self.shape,
             field: field.clone(),
+            dates: Unit::of(kind),
             mode: self.mode,
             origin,
             offset,
@@ -357,7 +361,9 @@ fn from_place(params: &Params<'_>, field: &str) -> Result<(Origin, f64, f64), In
 impl OnShard {
     pub fn open(&self, reader: &SegmentReader) -> tantivy::Result<OnSegment> {
         Ok(match self.origin {
-            Origin::Number(_) => OnSegment::Numbers(Numbers::open(reader, &self.field)?),
+            Origin::Number(_) => {
+                OnSegment::Numbers(Numbers::open(reader, &self.field, self.dates)?)
+            }
             Origin::Place(_) => OnSegment::Places(Columns::open(reader, &self.field)?),
         })
     }

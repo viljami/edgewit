@@ -4,7 +4,7 @@
 //! Letters: `y` and `u` (year; `yy` is 2000–2099), `M` (`MM`, or `MMM` for `Jan`), `d`, `D` (day of year), `H`, `h`
 //! with `a` (`AM`/`PM`), `m`, `s`, `S` to `SSSSSSSSS`, `E` (`Mon`), `Z` (`+0200`; `ZZZZZ` is `Z` or `+02:00`), `X` to
 //! `XXX` (`Z`, `+02`, `+0200` or `+02:00`) and `x` to `xxx` (the same without `Z`); quoted text and `[optional]`
-//! sections. A single letter reads a number of any width and a doubled one exactly two digits, as Java does; a run of
+//! sections. For `Locale.ROOT` also `YYYY`, `w` and `e` (the ISO week's year, the week and the weekday). A single letter reads a number of any width and a doubled one exactly two digits, as Java does; a run of
 //! digits shared by adjacent numbers leaves the fixed-width ones theirs (`yyyyMMdd`).
 //!
 //! Mappings and queries use OpenSearch's `Locale.ROOT`: month and day names are their three-letter forms, also for
@@ -13,10 +13,17 @@
 //! <https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/format/DateTimeFormatter.html>
 
 mod read;
+mod resolve;
 mod write;
 
+pub(crate) use read::Read;
+pub(crate) use write::iso;
+
+/// The most digits of a number of any width, as in Java.
+const MOST_DIGITS: usize = 19;
+
 /// The letters Java knows and Edgewit does not read: a pattern with one is valid, but not supported.
-const UNSUPPORTED_LETTERS: &str = "GQqLwWYeckKFBgnNAVvzOp";
+const UNSUPPORTED_LETTERS: &str = "GQqLWckKFBgnNAVvzOp";
 
 pub(crate) const MONTHS: [&str; 12] = [
     "January",
@@ -53,12 +60,66 @@ pub enum Names {
 
 /// One piece of a pattern.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Item {
-    /// A letter repeated `width` times.
-    Field(char, usize),
+pub(crate) enum Item {
+    Number(Number),
+    /// `yy`: the last two digits of a year from 2000 on.
+    ShortYear,
+    /// The digits after the point, from `least` to `most` of them.
+    Fraction {
+        least: usize,
+        most: usize,
+    },
+    /// The name of a month (`M`) or a weekday (`E`), as this many letters ask it.
+    Name(char, usize),
+    /// `AM` or `PM`.
+    Half,
+    /// An offset as `Z`, `X` or `x` write it, this many times.
+    Offset(char, usize),
+    /// A zone at the end of a built-in format.
+    Zone(ZoneForm),
     Text(String),
+    /// From here on, the case of texts and zones does not matter.
+    AnyCase,
     /// A `[section]` that is read when it matches and always written.
     Optional(Vec<Item>),
+}
+
+/// A number from `least` to `most` digits wide. `field` is the pattern letter of what it counts; `x`, `w` and `e` are
+/// the ISO week's year, the week and the weekday.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Number {
+    pub field: char,
+    pub least: usize,
+    pub most: usize,
+    pub sign: Sign,
+}
+
+/// Which signs a number is read and written with, as Java's `SignStyle`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Sign {
+    Never,
+    /// `-` only.
+    Minus,
+    /// `-`, and `+` when it has more digits than the least.
+    PastLeast,
+}
+
+/// The zones a built-in format reads. It writes `Z` or `+02:00`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ZoneForm {
+    /// `Z`, `+02`, `+0200`, `+02:00`, `+02:00:30` or a name such as `Europe/Helsinki`.
+    Any,
+    /// `Z`, `+02`, `+0200` or `+02:00`.
+    Offset,
+    /// `Z` or `+02:00`.
+    Colon,
+}
+
+impl Number {
+    /// The width of a number that has a fixed one.
+    fn fixed(self) -> Option<usize> {
+        (self.least == self.most).then_some(self.least)
+    }
 }
 
 /// A parsed pattern.
@@ -66,6 +127,18 @@ enum Item {
 pub struct Pattern {
     items: Vec<Item>,
     names: Names,
+    style: Style,
+}
+
+/// How strictly the parts of a date must fit together, as Java's `ResolverStyle`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Style {
+    #[default]
+    Strict,
+    /// February 31st is the last day of February, and 24:00 the next day's midnight.
+    Smart,
+    /// February 31st is March 2nd.
+    Lenient,
 }
 
 /// Why a pattern was refused.
@@ -99,6 +172,14 @@ impl Parsed {
 }
 
 impl Pattern {
+    pub(crate) fn of(items: Vec<Item>, names: Names, style: Style) -> Self {
+        Self {
+            items,
+            names,
+            style,
+        }
+    }
+
     /// Parses `pattern` with English names, as the ingest processors use it; `None` when Java refuses it or it has
     /// a letter Edgewit does not read.
     #[must_use]
@@ -140,7 +221,7 @@ impl Pattern {
                         chars.next();
                         width += 1;
                     }
-                    field(ch, width)?
+                    field(ch, width, names)?
                 }
                 ch => Item::Text(ch.to_string()),
             };
@@ -154,15 +235,16 @@ impl Pattern {
                 Item::Optional(section),
             );
         }
-        Ok(Self {
-            items: stack.pop().unwrap_or_default(),
+        Ok(Self::of(
+            stack.pop().unwrap_or_default(),
             names,
-        })
+            Style::Strict,
+        ))
     }
 }
 
 /// Adds `item` to `items`, joining adjacent text.
-fn push(items: &mut Vec<Item>, item: Item) {
+pub(crate) fn push(items: &mut Vec<Item>, item: Item) {
     if let (Some(Item::Text(last)), Item::Text(text)) = (items.last_mut(), &item) {
         last.push_str(text);
         return;
@@ -199,10 +281,10 @@ fn quoted(
 }
 
 /// The field for `width` times `letter`, or Java's refusal.
-fn field(letter: char, width: usize) -> Result<Item, PatternError> {
+fn field(letter: char, width: usize, names: Names) -> Result<Item, PatternError> {
     let most = match letter {
-        'y' | 'u' => usize::MAX,
-        'd' | 'H' | 'h' | 'm' | 's' => 2,
+        'y' | 'u' | 'Y' => usize::MAX,
+        'd' | 'H' | 'h' | 'm' | 's' | 'w' => 2,
         'a' => 1,
         'D' => 3,
         'S' => {
@@ -213,7 +295,7 @@ fn field(letter: char, width: usize) -> Result<Item, PatternError> {
             }
             9
         }
-        'M' | 'E' | 'Z' | 'X' | 'x' => 5,
+        'M' | 'E' | 'Z' | 'X' | 'x' | 'e' => 5,
         letter if UNSUPPORTED_LETTERS.contains(letter) => return Err(PatternError::Unsupported),
         letter => {
             return Err(PatternError::Invalid(format!(
@@ -226,17 +308,43 @@ fn field(letter: char, width: usize) -> Result<Item, PatternError> {
             "Too many pattern letters: {letter}"
         )));
     }
-    // Narrow names, and offsets with seconds or a `GMT` prefix.
+    // Narrow names, offsets with seconds or a `GMT` prefix, and weeks that do not start on Monday.
     let unsupported = match letter {
         'M' | 'E' => width == 5,
         'Z' => width == 4,
         'X' | 'x' => width >= 4,
+        'Y' => names == Names::English || width < 4,
+        'w' => names == Names::English,
+        'e' => names == Names::English || width > 1,
         _ => false,
     };
     if unsupported {
         return Err(PatternError::Unsupported);
     }
-    Ok(Item::Field(letter, width))
+    let number = |least, most, sign| {
+        Item::Number(Number {
+            field: if letter == 'Y' { 'x' } else { letter },
+            least,
+            most,
+            sign,
+        })
+    };
+    Ok(match (letter, width) {
+        ('y' | 'u', 2) => Item::ShortYear,
+        ('y' | 'u' | 'Y', 4..) => number(width, MOST_DIGITS.max(width), Sign::PastLeast),
+        ('S', _) => Item::Fraction {
+            least: width,
+            most: width,
+        },
+        ('M' | 'E', 3..) | ('E', _) => Item::Name(letter, width),
+        ('a', _) => Item::Half,
+        ('Z' | 'X' | 'x', _) => Item::Offset(letter, width),
+        ('D', 2..) => number(width, 3, Sign::Never),
+        ('w', 1) => number(1, 2, Sign::Never),
+        ('e', _) => number(1, 1, Sign::Never),
+        ('y' | 'u', _) | (_, 1) => number(width, MOST_DIGITS, Sign::Minus),
+        _ => number(width, width, Sign::Never),
+    })
 }
 
 /// A month or day name as `width` letters ask it in `names`.
