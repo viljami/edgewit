@@ -139,6 +139,22 @@ impl Charge {
     }
 }
 
+/// Counts `bytes` that `what` keeps outside a search, until the answer is dropped.
+///
+/// # Errors
+///
+/// OpenSearch's `circuit_breaking_exception` when the node's total would pass the limit. Nothing is counted then.
+pub fn hold(bytes: usize, what: &str) -> Result<Held, IndexError> {
+    let bytes = u64::try_from(bytes).unwrap_or(u64::MAX);
+    let used = USED.fetch_add(bytes, Ordering::Relaxed);
+    let (held, used) = (Held(bytes), used.saturating_add(bytes));
+    if over(used) {
+        REFUSED.fetch_add(1, Ordering::Relaxed);
+        return Err(too_large(what, used, LIMIT.load(Ordering::Relaxed)));
+    }
+    Ok(held)
+}
+
 /// Bytes that count against the limit until this is dropped, on whatever thread.
 #[derive(Debug)]
 pub struct Held(u64);
@@ -186,6 +202,28 @@ pub fn size_of(value: &Value) -> usize {
         Value::Array(items) => VALUE + items.iter().map(size_of).sum::<usize>(),
         Value::Object(fields) => size_of_map(fields),
         _ => shallow(value),
+    }
+}
+
+/// About how many bytes `value` keeps until it is sent: itself, and its text, which moves to a place of twice the size
+/// whenever it is full.
+#[must_use]
+pub fn size_sent(value: &Value) -> usize {
+    size_of(value) + 2 * written(value)
+}
+
+/// About how long the text of `value` is.
+fn written(value: &Value) -> usize {
+    match value {
+        Value::String(string) => string.len() + 3,
+        Value::Array(items) => 3 + items.iter().map(written).sum::<usize>(),
+        Value::Object(fields) => {
+            let fields = fields.iter();
+            3 + fields
+                .map(|(name, value)| name.len() + 3 + written(value))
+                .sum::<usize>()
+        }
+        _ => 6,
     }
 }
 

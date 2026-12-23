@@ -11,8 +11,10 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::{Member, state::ShardState};
-use edgewit_core::alias::routing::of_document;
+use edgewit_core::{alias::routing::of_document, breaker};
 use serde_json::{Map, Value, json};
+
+use crate::error::OpenSearchError;
 
 use super::route::{Context, forward, percent_decode, routing, run_here};
 
@@ -72,7 +74,7 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
             (positions, response)
         }
     });
-    let mut items: Vec<(usize, Value)> = Vec::new();
+    let (mut items, mut held): (Vec<(usize, Value)>, Vec<_>) = (Vec::new(), Vec::new());
     for (positions, response) in futures_util::future::join_all(sends).await {
         if !response.status().is_success() {
             return response;
@@ -80,6 +82,11 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
         let Ok(bytes) = to_bytes(response.into_body(), usize::MAX).await else {
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         };
+        // As values, and as text again.
+        match breaker::hold(3 * bytes.len(), "mget") {
+            Ok(own) => held.push(own),
+            Err(refused) => return OpenSearchError::from(refused).into_response(),
+        }
         let Ok(Value::Object(answer)) = serde_json::from_slice::<Value>(&bytes) else {
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         };
