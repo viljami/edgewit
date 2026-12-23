@@ -25,6 +25,6 @@
 
 | SQL and PPL | both in a cluster; date functions; expressions in `WHERE`, `GROUP BY` and `ORDER BY`; PPL commands not listed above |
 
-| Security | SAML, Kerberos and client certificates; `api/securityconfig`, `allowlist`, `nodesdn`, `ssl`, `cache`; aggregations and sorts on a masked field (403); the `COMPLIANCE_EXTERNAL_CONFIG` event |
+| Security | Kerberos and client certificates for users; `api/securityconfig`, `allowlist`, `nodesdn`, `ssl`, `cache`; aggregations and sorts on a masked field (403); the `COMPLIANCE_EXTERNAL_CONFIG` event |
 
 | Other plugins | alerting, notifications, anomaly detection, k-NN, ML Commons, transforms, asynchronous search |

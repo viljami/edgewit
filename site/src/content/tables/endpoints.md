@@ -140,4 +140,4 @@
 
 | `/_plugins/<name>/…` | Forwarded to a [sidecar plugin](../../guides/plugins/) configured under that name |
 
-| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `api/audit`; `GET api/tenancy/config`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |
+| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `POST api/authtoken`, which gives a token for the answer of a SAML provider; `api/audit`; `GET api/tenancy/config`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |

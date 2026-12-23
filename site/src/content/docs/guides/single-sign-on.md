@@ -1,6 +1,6 @@
 ---
 title: Single sign-on
-description: Let users of your identity provider sign in to Edgewit with OpenID Connect, JSON Web Tokens, LDAP or Active Directory, configured as in OpenSearch.
+description: Let users of your identity provider sign in to Edgewit with OpenID Connect, SAML, JSON Web Tokens, LDAP or Active Directory, configured as in OpenSearch.
 ---
 
 Users can sign in with an identity you already manage, instead of a password kept in Edgewit. The configuration is
@@ -10,6 +10,7 @@ OpenSearch's own `config.yml`, so a file you have works here too (vNEXT).
 |---|---|---|
 | User name and password in Edgewit | `basic` | `intern` |
 | [OpenID Connect](#openid-connect): Keycloak, Entra ID, Okta | `openid` | `noop` |
+| [SAML](#saml): ADFS, Okta, Entra ID, Keycloak, with OpenSearch Dashboards | `saml` | `noop` |
 | [JSON Web Token](#json-web-tokens) with a key you copy | `jwt` | `noop` |
 | [LDAP or Active Directory](#ldap-and-active-directory): the password they have there | `basic` | `ldap` |
 
@@ -93,6 +94,67 @@ A client gets a token from the provider and sends it as `Authorization: Bearer`.
   first token comes, and has none after a restart until the provider answers.
 - **A key that the provider takes back** stops working within an hour. A new key works at once.
 - **`http://` works, but don't use it.** Whoever can change the answer on the way decides who signs in.
+
+## SAML
+
+Users of OpenSearch Dashboards sign in at your provider and come back signed in:
+
+```yaml
+      passwords:
+        order: 0
+        http_authenticator:
+          type: basic
+          challenge: false
+        authentication_backend:
+          type: intern
+      company:
+        order: 1
+        http_authenticator:
+          type: saml
+          challenge: true
+          config:
+            idp:
+              metadata_url: https://id.example.com/saml/metadata
+              entity_id: https://id.example.com/saml
+            sp:
+              entity_id: opensearch-dashboards
+            kibana_url: https://dashboards.example.com
+            roles_key: groups
+            exchange_key: ${env.SAML_EXCHANGE_KEY}
+        authentication_backend:
+          type: noop
+```
+
+`passwords` comes first here, with `challenge: false`: Dashboards itself signs in with a password, and everyone else is sent
+to the provider.
+
+At the provider, register `sp.entity_id`, with `https://dashboards.example.com/_opendistro/_security/saml/acs` as the address that takes the
+answers. In `opensearch_dashboards.yml`:
+
+```yaml
+opensearch_security.auth.type: saml
+server.xsrf.allowlist: [/_opendistro/_security/saml/acs, /_opendistro/_security/saml/acs/idpinitiated, /_opendistro/_security/saml/logout]
+```
+
+| Setting | Default | What it does |
+|---|---|---|
+| `idp.metadata_url`, `idp.metadata_file` or `idp.metadata_content` | one is required | What the provider publishes about itself, with the keys that sign its answers. Edgewit asks the address again each hour, and when a new key signs |
+| `idp.entity_id` | required | The provider's name in its metadata |
+| `idp.pemtrustedcas_filepath`, `idp.verify_hostnames` | as for [OpenID Connect](#openid-connect) | The connection to `idp.metadata_url` |
+| `sp.entity_id` | required | The name of Dashboards at the provider |
+| `kibana_url` | required | The address of Dashboards, as browsers see it |
+| `exchange_key` | required | At least 32 characters. Signs the tokens that users get after signing in, so whoever has it can sign in as anyone. The same on every node |
+| `subject_key` | the `NameID` | The attribute that is the user name |
+| `roles_key` | none | The attribute with the backend roles |
+| `roles_separator` | none | What separates the roles, if they are in one text |
+| `jwt.expiry` | `AUTO` | When users sign in again: with their session at the provider, or after an hour if it names no end. `NOW+30` is 30 minutes after signing in, `SESSION+5` 5 minutes after the session ends |
+| `sp.forceAuthn` | `false` | Whether the provider asks for the password each time |
+| `sp.signature_private_key` or `sp.signature_private_key_filepath`, `sp.signature_algorithm` | none, `RSA_SHA256` | An RSA key (`BEGIN PRIVATE KEY`) that signs what Edgewit sends to the provider |
+
+- **The provider must sign** the answer or its assertion, with SHA-256 or longer. SHA-1 is refused.
+- **Turn off encryption** of assertions at the provider. TLS protects the answer on its way.
+- **When signing in fails,** Edgewit's log says why: `the answer of the identity provider does not count: its Audience is not sp.entity_id`.
+- **Clocks** may be 3 minutes apart.
 
 ## JSON Web Tokens
 

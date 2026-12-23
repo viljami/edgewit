@@ -16,6 +16,7 @@ Look in the directory that `security.config_dir` names. Edgewit 8 ignored `confi
 | The file that OpenSearch ships, unchanged | ignored | users sign in with a password, as before |
 | `basic` with `intern` is off or missing | passwords worked | passwords are refused |
 | A `jwt` or `openid` domain is on | ignored | [tokens](../../guides/single-sign-on/) sign in |
+| A `saml` domain is on | ignored | [users sign in at the provider](../../guides/single-sign-on/#saml) |
 | An `ldap` domain is on, under `authc` or `authz` | ignored | [the directory](../../guides/single-sign-on/#ldap-and-active-directory) signs users in and gives them roles |
 | A domain is on that Edgewit does not have, such as Kerberos | ignored | Edgewit does not start, and names it |
 | `anonymous_auth_enabled`, `xff.enabled` or `disable_rest_auth` is `true` | ignored | Edgewit does not start |

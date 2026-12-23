@@ -29,7 +29,6 @@ These come beside the list above, one at a time:
 
 ## Later, if you need it
 
-- Single sign-on with SAML. [OpenID Connect, JSON Web Tokens, LDAP and Active Directory](../../guides/single-sign-on/) work today.
 
 - SQL and PPL in a cluster.
 
