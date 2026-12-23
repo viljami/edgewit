@@ -1,0 +1,60 @@
+{"seek": {"input": "prices Naïve york", "weight": 1, "contexts": {"c": ["ab", "a"]}}, "cat": ["", "ba"], "loc": []}
+{"seek": {"input": "york", "weight": 2, "contexts": {"c": ["a"]}}, "cat": ["ab"], "loc": [{"lat": 57.7, "lon": 179.95}]}
+{"seek": {"input": "prices the", "weight": 3, "contexts": {"c": ["ba"]}}, "cat": ["ab"], "loc": []}
+{"seek": {"input": "nob", "weight": 4, "contexts": {"c": ["ab"]}}, "cat": [], "loc": []}
+{"seek": {"input": "the", "weight": 5, "contexts": {"c": ["ab"]}}, "cat": ["abc"], "loc": []}
+{"seek": {"input": "of ny price", "weight": 6, "contexts": {"c": ["abc"], "g": [{"lat": 57.6, "lon": 179.95}, {"lat": 89.9, "lon": 10.4}]}}, "cat": [], "loc": [{"lat": -89.95, "lon": 10.6}]}
+{"seek": {"input": "york price", "weight": 7, "contexts": {"c": ["", "ab"], "g": [{"lat": 89.9, "lon": -120.5}]}}, "cat": [""], "loc": [{"lat": 0.0, "lon": -0.1}]}
+{"seek": {"input": "nobel a", "weight": 8, "contexts": {"c": [""], "g": [{"lat": 57.7, "lon": -120.5}]}}, "cat": ["abc"], "loc": [{"lat": 57.6, "lon": -0.1}]}
+{"seek": {"input": "né", "weight": 9, "contexts": {"c": ["a", "ba"]}}, "cat": ["ba"], "loc": [{"lat": -0.1, "lon": -120.5}]}
+{"seek": {"input": "price noble", "weight": 10, "contexts": {"c": ["ba", ""], "g": [{"lat": 89.9, "lon": 0.0}]}}, "cat": ["a"], "loc": []}
+{"seek": {"input": "a novel price", "weight": 1, "contexts": {"c": [""], "g": [{"lat": 45.0, "lon": 10.6}, {"lat": 57.6, "lon": 10.4}]}}, "cat": ["abc", ""], "loc": []}
+{"seek": {"input": "a ny noble", "weight": 2, "contexts": {"c": ["ab", "a"]}}, "cat": [], "loc": [{"lat": 89.9, "lon": -120.5}, {"lat": -0.1, "lon": -0.1}]}
+{"seek": {"input": "noble nebula straße", "weight": 3, "contexts": {"c": [""]}}, "cat": ["ab"], "loc": []}
+{"seek": {"input": "no the", "weight": 4, "contexts": {"c": ["b"], "g": [{"lat": 0.0, "lon": 179.95}, {"lat": 45.0, "lon": -0.1}]}}, "cat": ["abc"], "loc": []}
+{"seek": {"input": "Naïve new straße", "weight": 5, "contexts": {"c": ["b"]}}, "cat": ["abc"], "loc": [{"lat": -89.95, "lon": 10.6}]}
+{"seek": {"input": "the abab straße", "weight": 6, "contexts": {"c": ["abc", "ba"]}}, "cat": ["ab"], "loc": []}
+{"seek": {"input": "york novel nebula", "weight": 7, "contexts": {"c": ["b", "abc"]}}, "cat": [""], "loc": [{"lat": 57.6, "lon": -120.5}, {"lat": -0.1, "lon": 0.0}]}
+{"seek": {"input": "wi-fi price new", "weight": 8, "contexts": {"c": ["ba", "abc"], "g": [{"lat": 45.0, "lon": 0.0}, {"lat": 89.9, "lon": 0.0}]}}, "cat": ["ab", "ba"], "loc": []}
+{"seek": {"input": "abab york", "weight": 9, "contexts": {"c": ["abc", ""]}}, "cat": ["b", "abc"], "loc": []}
+{"seek": {"input": "the of york", "weight": 10, "contexts": {"c": ["abc", "ba"]}}, "cat": ["abc"], "loc": [{"lat": 57.7, "lon": -179.99}, {"lat": -89.95, "lon": 10.6}]}
+{"seek": {"input": "prices Naïve nobel", "weight": 1, "contexts": {"c": ["ba", "ab"], "g": [{"lat": 57.6, "lon": -0.1}]}}, "cat": [], "loc": []}
+{"seek": {"input": "the", "weight": 2, "contexts": {"c": ["abc"]}}, "cat": [], "loc": []}
+{"seek": {"input": "of a", "weight": 3, "contexts": {"c": ["", "ba"], "g": [{"lat": 0.1, "lon": -179.99}]}}, "cat": [], "loc": [{"lat": 45.0, "lon": 0.0}]}
+{"seek": {"input": "nobel york", "weight": 4, "contexts": {"c": ["a", "ba"]}}, "cat": ["abc"], "loc": [{"lat": 57.7, "lon": -179.99}]}
+{"seek": {"input": "price", "weight": 5, "contexts": {"c": ["ba", ""], "g": [{"lat": 0.0, "lon": 179.95}]}}, "cat": ["ba", "abc"], "loc": [{"lat": -0.1, "lon": 0.0}, {"lat": 0.0, "lon": -0.1}]}
+{"seek": {"input": "b straße", "weight": 6, "contexts": {"c": ["abc"]}}, "cat": [], "loc": []}
+{"seek": {"input": "nobel ny no", "weight": 7, "contexts": {"c": ["ab", "b"], "g": [{"lat": -89.95, "lon": -120.5}, {"lat": 0.0, "lon": 179.95}]}}, "cat": ["ba"], "loc": [{"lat": 0.0, "lon": 0.0}, {"lat": -89.95, "lon": -0.1}]}
+{"seek": {"input": "prices Naïve price", "weight": 8, "contexts": {"c": ["b", "abc"], "g": [{"lat": 57.7, "lon": -179.99}]}}, "cat": ["abc"], "loc": [{"lat": 57.6, "lon": 0.0}]}
+{"seek": {"input": "né prize price", "weight": 9, "contexts": {"c": ["a", "b"]}}, "cat": [], "loc": []}
+{"seek": {"input": "prize straße", "weight": 10, "contexts": {"c": ["abc", "ab"]}}, "cat": [], "loc": []}
+{"seek": {"input": "price straße", "weight": 1, "contexts": {"c": ["ba", "abc"]}}, "cat": ["b", "ba"], "loc": [{"lat": 57.7, "lon": 10.4}, {"lat": 0.0, "lon": 0.0}]}
+{"seek": {"input": "ab nobel né", "weight": 2, "contexts": {"c": ["", "a"]}}, "cat": ["abc"], "loc": [{"lat": 0.0, "lon": 10.4}, {"lat": 57.6, "lon": 0.0}]}
+{"seek": {"input": "of nobel é", "weight": 3, "contexts": {"c": ["", "ab"]}}, "cat": ["ba"], "loc": [{"lat": 45.0, "lon": -120.5}, {"lat": -89.95, "lon": -0.1}]}
+{"seek": {"input": "𝒳y novel", "weight": 4, "contexts": {"c": ["abc", "ab"], "g": [{"lat": 89.9, "lon": 179.95}, {"lat": 0.0, "lon": -0.1}]}}, "cat": ["a"], "loc": [{"lat": -89.95, "lon": 179.95}, {"lat": -0.1, "lon": -179.99}]}
+{"seek": {"input": "a nebula noble", "weight": 5, "contexts": {"c": [""]}}, "cat": [], "loc": [{"lat": 0.1, "lon": 0.0}, {"lat": 57.7, "lon": -120.5}]}
+{"seek": {"input": "Naïve é", "weight": 6, "contexts": {"c": ["a"], "g": [{"lat": 0.0, "lon": 0.0}]}}, "cat": [], "loc": [{"lat": 45.0, "lon": 10.4}]}
+{"seek": {"input": "né nob the", "weight": 7, "contexts": {"c": ["ba"], "g": [{"lat": -89.95, "lon": -179.99}]}}, "cat": ["ab", "b"], "loc": []}
+{"seek": {"input": "prices", "weight": 8, "contexts": {"c": ["a"], "g": [{"lat": 45.0, "lon": -0.1}, {"lat": 89.9, "lon": -179.99}]}}, "cat": [], "loc": [{"lat": 57.7, "lon": -179.99}, {"lat": -89.95, "lon": 179.95}]}
+{"seek": {"input": "noble nob", "weight": 9, "contexts": {"c": ["ba"], "g": [{"lat": 0.0, "lon": -120.5}, {"lat": 0.1, "lon": -120.5}]}}, "cat": ["abc", "ab"], "loc": [{"lat": -0.1, "lon": 179.95}, {"lat": 0.1, "lon": 0.0}]}
+{"seek": {"input": "né Naïve", "weight": 10, "contexts": {"c": [""], "g": [{"lat": 57.7, "lon": -120.5}]}}, "cat": ["ab"], "loc": []}
+{"seek": {"input": "ab", "weight": 1, "contexts": {"c": ["a", "ba"], "g": [{"lat": 57.6, "lon": -120.5}, {"lat": 0.0, "lon": -0.1}]}}, "cat": ["b", "ab"], "loc": [{"lat": 45.0, "lon": -0.1}]}
+{"seek": {"input": "nebula prize Naïve", "weight": 2, "contexts": {"c": ["ab", ""]}}, "cat": [], "loc": []}
+{"seek": {"input": "york prize", "weight": 3, "contexts": {"c": [""]}}, "cat": ["abc"], "loc": [{"lat": 89.9, "lon": -120.5}, {"lat": -89.95, "lon": -0.1}]}
+{"seek": {"input": "price nebula abab", "weight": 4, "contexts": {"c": ["b"], "g": [{"lat": 57.6, "lon": 10.6}]}}, "cat": ["abc"], "loc": [{"lat": 57.6, "lon": 179.95}, {"lat": 0.1, "lon": -179.99}]}
+{"seek": {"input": "of", "weight": 5, "contexts": {"c": ["a", "b"], "g": [{"lat": 89.9, "lon": -0.1}, {"lat": 45.0, "lon": 10.4}]}}, "cat": [], "loc": [{"lat": 45.0, "lon": -179.99}]}
+{"seek": {"input": "nob", "weight": 6, "contexts": {"c": ["ab", "ba"], "g": [{"lat": 0.0, "lon": -120.5}, {"lat": -0.1, "lon": -179.99}]}}, "cat": ["ab", "a"], "loc": [{"lat": -89.95, "lon": -120.5}]}
+{"seek": {"input": "noble", "weight": 7, "contexts": {"c": [""], "g": [{"lat": 45.0, "lon": -120.5}, {"lat": 0.0, "lon": 10.4}]}}, "cat": ["a"], "loc": [{"lat": 89.9, "lon": 0.0}]}
+{"seek": {"input": "new price né", "weight": 8, "contexts": {"c": [""], "g": [{"lat": 57.7, "lon": 179.95}]}}, "cat": ["ab", ""], "loc": []}
+{"seek": {"input": "wi-fi york", "weight": 9, "contexts": {"c": [""]}}, "cat": ["abc", "ab"], "loc": [{"lat": 89.9, "lon": 0.0}]}
+{"seek": {"input": "the 𝒳y", "weight": 10, "contexts": {"c": ["a"]}}, "cat": [], "loc": []}
+{"seek": {"input": "Naïve prices", "weight": 1, "contexts": {"c": ["ab", "a"], "g": [{"lat": 57.7, "lon": -179.99}, {"lat": 57.7, "lon": 10.6}]}}, "cat": [], "loc": [{"lat": 57.6, "lon": -0.1}]}
+{"seek": {"input": "novel straße", "weight": 2, "contexts": {"c": ["a", ""], "g": [{"lat": 45.0, "lon": 0.0}, {"lat": 57.6, "lon": 10.4}]}}, "cat": [], "loc": [{"lat": 0.1, "lon": -179.99}, {"lat": 57.6, "lon": -0.1}]}
+{"seek": {"input": "the", "weight": 3, "contexts": {"c": ["a"]}}, "cat": ["ba", "b"], "loc": []}
+{"seek": {"input": "novel", "weight": 4, "contexts": {"c": ["ba"], "g": [{"lat": 45.0, "lon": -0.1}, {"lat": -89.95, "lon": 179.95}]}}, "cat": ["ab", "ba"], "loc": []}
+{"seek": {"input": "nob Naïve nobel", "weight": 5, "contexts": {"c": ["ab"], "g": [{"lat": -0.1, "lon": -120.5}]}}, "cat": [""], "loc": [{"lat": 0.1, "lon": 179.95}]}
+{"seek": {"input": "new nob", "weight": 6, "contexts": {"c": ["b"]}}, "cat": [], "loc": [{"lat": 57.7, "lon": -0.1}, {"lat": 0.1, "lon": -179.99}]}
+{"seek": {"input": "prize prices noble", "weight": 7, "contexts": {"c": [""], "g": [{"lat": 89.9, "lon": 10.4}, {"lat": 57.7, "lon": -0.1}]}}, "cat": [""], "loc": []}
+{"seek": {"input": "ny 𝒳y", "weight": 8, "contexts": {"c": [""]}}, "cat": ["a", "abc"], "loc": [{"lat": 0.0, "lon": 179.95}, {"lat": 57.6, "lon": -0.1}]}
+{"seek": {"input": "Naïve", "weight": 9, "contexts": {"c": ["ba", "ab"], "g": [{"lat": 0.0, "lon": 10.6}, {"lat": -0.1, "lon": -0.1}]}}, "cat": [], "loc": [{"lat": -89.95, "lon": 0.0}, {"lat": 57.7, "lon": -120.5}]}
+{"seek": {"input": "new price noble", "weight": 10, "contexts": {"c": ["abc"], "g": [{"lat": 57.6, "lon": 10.6}, {"lat": -89.95, "lon": 10.6}]}}, "cat": [], "loc": [{"lat": 57.6, "lon": 10.4}, {"lat": 57.7, "lon": 10.4}]}

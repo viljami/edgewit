@@ -1,0 +1,314 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest/completion/contexts.rs
+expression: all
+---
+{
+  "a boost of 0": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "category context must be a string, number or boolean"
+  ],
+  "a list of objects": [
+    400,
+    "x_content_parse_exception",
+    "[1:43] [completion] contexts doesn't support values of type: START_ARRAY",
+    null
+  ],
+  "a misspelled text": [
+    [
+      "nab one",
+      "0",
+      12.0,
+      {
+        "c": "[a]"
+      }
+    ]
+  ],
+  "a number": [],
+  "a regular expression": [
+    [
+      "nab one",
+      "0",
+      3.0,
+      {
+        "c": "[a]"
+      }
+    ]
+  ],
+  "a reserved character": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "Illegal value [\u0000a\u001d] UTF-16 codepoint [0x1d] at position 2 is a reserved character"
+  ],
+  "a separator in it": [
+    [
+      "nab one",
+      "0",
+      3.0,
+      {
+        "c": "[a]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "c": "[a]"
+      }
+    ]
+  ],
+  "a start": [
+    [
+      "nab one",
+      "0",
+      3.0,
+      {
+        "c": "[a,ab]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "c": "[a]"
+      }
+    ]
+  ],
+  "a start and more": [
+    [
+      "nab one",
+      "0",
+      21.0,
+      {
+        "c": "[a,ab]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      3.0,
+      {
+        "c": "[a]"
+      }
+    ]
+  ],
+  "an empty list": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "Missing mandatory contexts in context query"
+  ],
+  "another name": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "Unknown context name [x], must be one of [c, g]"
+  ],
+  "another option": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "category context must be a string, number or boolean"
+  ],
+  "boosts": [
+    [
+      "nab two",
+      "1",
+      25.0,
+      {
+        "c": "[b]"
+      }
+    ],
+    [
+      "nab one",
+      "0",
+      6.0,
+      {
+        "c": "[a]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      5.0,
+      {
+        "c": "[a,b]"
+      }
+    ]
+  ],
+  "contexts of a plain field": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "suggester [plain] doesn't expect any context"
+  ],
+  "each text once": [
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "c": "[a]"
+      }
+    ]
+  ],
+  "no contexts": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "Missing mandatory contexts in context query"
+  ],
+  "none": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "Missing mandatory contexts in context query"
+  ],
+  "null": [
+    400,
+    "search_phase_execution_exception",
+    "all shards failed",
+    "category context must be an object, string, number or boolean"
+  ],
+  "of a place": [
+    [
+      "nab",
+      "8",
+      1.0,
+      {
+        "g": "[u4pr]"
+      }
+    ]
+  ],
+  "of a word": [
+    [
+      "nab",
+      "7",
+      1.0,
+      {
+        "c": "[x,y]"
+      }
+    ]
+  ],
+  "one": [
+    [
+      "nab one",
+      "0",
+      3.0,
+      {
+        "c": "[a]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "c": "[a]"
+      }
+    ]
+  ],
+  "one twice": [
+    [
+      "nab one",
+      "0",
+      21.0,
+      {
+        "c": "[a]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      7.0,
+      {
+        "c": "[a]"
+      }
+    ]
+  ],
+  "the empty one": [
+    [
+      "nab six",
+      "6",
+      1.0,
+      {
+        "c": "[]"
+      }
+    ]
+  ],
+  "the old name": [
+    [
+      "nab one",
+      "0",
+      3.0,
+      {
+        "c": "[a]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "c": "[a]"
+      }
+    ]
+  ],
+  "two": [
+    [
+      "nab two",
+      "1",
+      5.0,
+      {
+        "c": "[b]"
+      }
+    ],
+    [
+      "nab one",
+      "0",
+      3.0,
+      {
+        "c": "[a]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "c": "[a,b]"
+      }
+    ]
+  ],
+  "two names": [
+    [
+      "nab one",
+      "0",
+      3.0,
+      {
+        "c": "[a]"
+      }
+    ],
+    [
+      "nab five",
+      "4",
+      2.0,
+      {
+        "g": "[u4prux]"
+      }
+    ],
+    [
+      "nad three",
+      "2",
+      1.0,
+      {
+        "c": "[a]",
+        "g": "[u4pruy]"
+      }
+    ]
+  ]
+}
