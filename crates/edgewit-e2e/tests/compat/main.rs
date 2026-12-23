@@ -19,6 +19,7 @@ mod transcript;
 mod aggregations;
 mod aliases;
 mod analysis_char_filters;
+mod analysis_compounds;
 mod analysis_errors;
 mod analysis_filters;
 mod analysis_index;

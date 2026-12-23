@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use super::Filter;
 use crate::analysis::{
+    budget::MAX_BYTES,
     chain::{Chain, Component},
     differences::Differences,
     params::Params,
@@ -75,10 +76,58 @@ fn filters_of_patterns(#[case] filter: Result<Option<Filter>, Refusal>, #[case] 
 #[rstest]
 #[case(json!({"type": "hunspell"}), "filter [hunspell] is not supported by Edgewit: see the compatibility page")]
 #[case(json!({"type": "keep", "keep_words_path": "a.txt"}), "[keep_words_path] is not supported by Edgewit: see the compatibility page")]
-#[case(json!({"type": "cjk_bigram", "output_unigrams": true}), "[output_unigrams] is not supported by Edgewit: see the compatibility page")]
-#[case(json!({"type": "stemmer", "language": "kstem"}), "the stemmer [kstem] is not supported by Edgewit: see the compatibility page")]
+#[case(json!({"type": "dictionary_decompounder", "word_list_path": "a.txt"}), "[word_list_path] is not supported by Edgewit: see the compatibility page")]
 fn filters_that_edgewit_does_not_have(#[case] settings: Value, #[case] reason: &str) {
     assert_eq!(define(&settings).unwrap_err().into_error().reason, reason);
+}
+
+#[rstest]
+#[case::kept(json!({"type": "dutch_stem", "stem_exclusion": ["huizen"]}), "huizen", "huizen")]
+#[case::another_case(json!({"type": "dutch_stem", "stem_exclusion": ["Huizen"]}), "huizen", "huiz")]
+#[case::none(json!({"type": "french_stem", "stem_exclusion": "_none_"}), "chevaux", "cheval")]
+#[case::german(json!({"type": "german_stem", "stem_exclusion": "Tiere,x"}), "Tiere", "Tiere")]
+#[case::russian(json!({"type": "russian_stem"}), "книгами", "книг")]
+#[case::krovetz(json!({"type": "kstem"}), "libraries", "library")]
+fn stemmers_that_spare_some_words(#[case] filter: Value, #[case] word: &str, #[case] stem: &str) {
+    let filter = define(&filter).unwrap().unwrap();
+    assert!(filter.marks());
+    assert_eq!(after(filter, word), [(stem.to_owned(), 0)]);
+}
+
+/// With the characters it puts two tokens at one position, and each takes from the budget; without, neither.
+#[rstest]
+#[case::with_the_characters(true, true, 5)]
+#[case::pairs_alone(false, false, 2)]
+fn characters_and_pairs(#[case] singles: bool, #[case] flat: bool, #[case] count: usize) {
+    let filter = json!({"type": "cjk_bigram", "output_unigrams": singles});
+    let chain = Chain {
+        char_filters: Vec::new(),
+        tokenizer: Component::new("standard", Tokenizer::named("standard").unwrap().unwrap()),
+        filters: Vec::new(),
+    };
+    let mut tokens = chain.run("日本語");
+    let before = tokens.budget.clone();
+    let mut expected = before.clone();
+    if singles {
+        for _ in 0..3 {
+            expected.spend(3);
+            expected.spend(6);
+        }
+    }
+    let filter = define(&filter).unwrap().unwrap();
+
+    filter.apply(&mut tokens);
+
+    assert_eq!((tokens.flat, tokens.list.len()), (flat, count));
+    assert_eq!(filter.stacks(), singles);
+    assert_eq!(tokens.budget, expected);
+    while tokens.budget.spend(MAX_BYTES / 64) {}
+    if singles {
+        let mut spent = chain.run("日本語");
+        spent.budget = tokens.budget;
+        filter.apply(&mut spent);
+        assert_eq!(spent.list.len(), 2);
+    }
 }
 
 /// Vowel signs written as two, on the letter KA, as Lucene's `IndicNormalizer` joins them.

@@ -9,10 +9,12 @@ use crate::analysis::{
     registry::Analyzers, token::Token,
 };
 
-/// The filter of `settings`, in a chain after a tokenizer of words between spaces.
+/// The filter of `settings`, in a chain after a tokenizer of words between spaces, or for `cjk_bigram` the usual one.
 fn chain(settings: &Value) -> Chain {
     let mut definitions = Definitions::default();
-    definitions.set("analyzer.a.tokenizer", &json!("whitespace"));
+    let is_cjk = settings["type"] == "cjk_bigram";
+    let tokenizer = if is_cjk { "standard" } else { "whitespace" };
+    definitions.set("analyzer.a.tokenizer", &json!(tokenizer));
     definitions.set("analyzer.a.filter", &json!(["it"]));
     for (key, value) in settings.as_object().unwrap() {
         definitions.set(&format!("filter.it.{key}"), value);
@@ -57,6 +59,8 @@ fn size(tokens: &[Token]) -> Size {
 #[case::stems(json!({"type": "stemmer_override", "rules": ["a => abcdefgh"]}), "a a a")]
 #[case::replacement(json!({"type": "pattern_replace", "pattern": "a", "replacement": "xyzxyz"}), "aaa a")]
 #[case::fingerprint(json!({"type": "fingerprint", "separator": "+"}), "a b c d e f")]
+#[case::characters_and_pairs(json!({"type": "cjk_bigram", "output_unigrams": true}), "日本語カタカナ a")]
+#[case::compound(json!({"type": "dictionary_decompounder", "word_list": ["日", "日日", "日日日"], "min_subword_size": 1}), "日日日日日日日日日日")]
 #[case::folded(json!({"type": "asciifolding", "preserve_original": true}), "ﬃ Æ é")]
 fn a_filter_makes_no_more_than_it_says(#[case] settings: Value, #[case] text: &str) {
     let chain = chain(&settings);

@@ -2,9 +2,9 @@
 //! <https://docs.opensearch.org/3.10/analyzers/token-filters/stemmer/>
 
 use rstest::rstest;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::call::ok;
+use crate::call::{call, ok};
 
 /// The words of `text` after the token filter `kind` of `language`, with spaces between them.
 async fn stemmed(kind: &str, language: &str, text: &str) -> String {
@@ -93,4 +93,87 @@ async fn stemmer(#[case] language: &str, #[case] text: &str, #[case] stems: &str
 #[tokio::test]
 async fn snowball(#[case] language: &str, #[case] text: &str, #[case] stems: &str) {
     assert_eq!(stemmed("snowball", language, text).await, stems);
+}
+
+/// Words that OpenSearch's stemmers change or just leave: for each ending, the shortest and the longest of many. Edgewit's own
+/// tests hold its stemmers against the same list.
+const STEMS: &str = include_str!("../../../edgewit-core/src/analysis/stemmer/tests/stems.txt");
+
+#[rstest]
+#[case("german_stem")]
+#[case("kstem")]
+#[case("light_finnish")]
+#[case("light_hungarian")]
+#[case("light_norwegian")]
+#[case("light_nynorsk")]
+#[case("light_russian")]
+#[case("light_swedish")]
+#[case("minimal_english")]
+#[case("minimal_french")]
+#[case("minimal_galician")]
+#[case("minimal_german")]
+#[case("minimal_norwegian")]
+#[case("minimal_nynorsk")]
+#[case("minimal_portuguese")]
+#[case("plural_english")]
+#[case("portuguese_rslp")]
+#[tokio::test]
+async fn stems_of_a_list(#[case] language: &str) {
+    let header = format!("[{language}]");
+    let words = STEMS.lines().skip_while(|line| *line != header).skip(1);
+    let (words, stems): (Vec<&str>, Vec<&str>) = words
+        .take_while(|line| !line.starts_with('['))
+        .map(|line| line.split_once(' ').unwrap())
+        .unzip();
+    assert!(!words.is_empty());
+
+    let filter = if language == "german_stem" {
+        json!(language)
+    } else {
+        json!({"type": "stemmer", "language": language})
+    };
+    let body = json!({"tokenizer": "whitespace", "filter": [filter], "text": words.join(" ")});
+    let answer = ok("POST", "/_analyze", Some(&body.to_string())).await;
+    let tokens = answer["tokens"].as_array().unwrap();
+    let found: Vec<&str> = tokens
+        .iter()
+        .map(|t| t["token"].as_str().unwrap())
+        .collect();
+    assert_eq!(found, stems);
+}
+
+#[rstest]
+#[case::dutch(json!({"type": "dutch_stem", "stem_exclusion": ["huizen"]}), "huizen fietsen", "huizen fiets")]
+#[case::french(json!({"type": "french_stem", "stem_exclusion": "_none_"}), "chevaux", "cheval")]
+#[case::german(json!({"type": "german_stem", "stem_exclusion": "Tiere,x"}), "Tiere tiere Haustiere", "Tiere tier haustier")]
+#[case::russian(json!({"type": "russian_stem", "stem_exclusion": ["книгами"]}), "книгами", "книг")]
+#[case::krovetz(json!({"type": "kstem"}), "libraries Libraries", "library Libraries")]
+#[case::nepali(json!({"type": "stemmer", "language": "nepali"}), "किताबहरू", "किताब")]
+#[case::any_case(json!({"type": "stemmer", "language": "LIGHT_english"}), "libraries", "library")]
+#[case::snowball_german2(json!({"type": "snowball", "language": "German2"}), "haeuser", "haus")]
+#[tokio::test]
+async fn filters_with_settings(#[case] filter: Value, #[case] text: &str, #[case] stems: &str) {
+    let body = json!({"tokenizer": "whitespace", "filter": [filter], "text": text});
+    let answer = ok("POST", "/_analyze", Some(&body.to_string())).await;
+    let tokens = answer["tokens"].as_array().unwrap();
+    let found: Vec<&str> = tokens
+        .iter()
+        .map(|t| t["token"].as_str().unwrap())
+        .collect();
+    assert_eq!(found.join(" "), stems);
+}
+
+/// Spelled so, OpenSearch does not find the stemmer either.
+#[rstest]
+#[case::no_underscore("minimalgalician", "Minimalgalician")]
+#[case::one_name_of_two("minimalNorwegian", "MinimalNorwegian")]
+#[case::empty("", "")]
+#[tokio::test]
+async fn a_language_that_is_none(#[case] language: &str, #[case] class: &str) {
+    let filter = json!({"type": "stemmer", "language": language});
+    let body = json!({"tokenizer": "whitespace", "filter": [filter], "text": "a"});
+    let (status, answer) = call("POST", "/_analyze", Some(&body.to_string())).await;
+    assert_eq!(status, 400);
+    let reason = format!("Invalid stemmer class specified: {class}");
+    assert_eq!(answer["error"]["reason"], reason);
 }

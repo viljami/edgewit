@@ -76,6 +76,14 @@ fn texts_that_may_not_fit(#[case] parts: Value, #[case] bytes: usize, #[case] ex
     json!({"filter": {"type": "pattern_replace", "pattern": "(?=(.*)).", "replacement": "$1".repeat(20)}}),
     100_000
 )]
+#[case::every_part_of_a_compound(
+    json!({"filter": {
+        "type": "dictionary_decompounder",
+        "word_list": (1..=1_000).map(|letters| "a".repeat(letters)).collect::<Vec<_>>(),
+        "max_subword_size": 1_000,
+    }}),
+    100_000
+)]
 fn growth_ends(#[case] parts: Value, #[case] letters: usize) {
     assert_eq!(
         too_long(&parts, &"a".repeat(letters)),
