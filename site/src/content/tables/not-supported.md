@@ -3,7 +3,7 @@
 
 | Queries | `script_score`, `terms_set`, `more_like_this`, `intervals`, `span_*`, `geo_polygon`, `geo_shape`, k-NN and neural queries; a scoring `rewrite` |
 
-| Search body | `rescore`, `suggest`, `profile`, `ext` |
+| Search body | `suggest`, `profile`, `ext`; `explain` in `inner_hits` |
 
 | Bucket aggregations | `ip_range`, `geohash_grid`, `significant_terms`, `rare_terms`, `sampler`, `adjacency_matrix`, `auto_date_histogram`, `variable_width_histogram` |
 

@@ -16,7 +16,13 @@
 
 | `terminate_after` with `top_hits` or `collapse` | all of them see the documents before the stop | the counts do; the best hit is that of the whole bucket or group |
 
-| `explain` in a search body | an `_explanation` in each hit | accepted, and changes nothing; ask `_explain` for one document |
+| `explain` in a search | `_shard`, `_node` and `_explanation` in each hit | the same scores and steps (vNEXT); `_node` is `edgewit`, and the filter of an alias and the step for `indices_boost` are left out. Accepted without effect before |
+
+| `rescore` | scores the best hits of each shard again | the same scores, limits and errors (vNEXT); a negative `window_size` is a 400 instead of a 500 |
+
+| Named queries | `matched_queries` in each hit, with scores for `?include_named_queries_score` | the same (vNEXT); the body takes `include_named_queries_score` too, where OpenSearch ignores it. Accepted without effect before |
+
+| Search windows | `index.max_result_window` and five more settings limit how much one search may ask for | the same limits, settings and errors (vNEXT); a pattern in `docvalue_fields` counts as one field, and `_reindex` and the by-query APIs are not limited |
 
 | `script_fields` | Painless | only an empty `script_fields` is accepted |
 
