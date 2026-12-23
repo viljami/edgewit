@@ -220,6 +220,34 @@ async fn a_refused_bulk_item_is_recorded_on_its_own() {
     assert_eq!(events[0]["audit_request_body"], body);
 }
 
+#[tokio::test]
+async fn a_refused_move_by_a_pipeline_is_recorded() {
+    let (fixture, mut receive) = audited(None);
+    indices(&fixture.server).await;
+    let (header, value) = as_user("admin");
+    fixture
+        .server
+        .put("/_ingest/pipeline/move")
+        .add_header(header, value)
+        .json(&json!({"processors": [{"set": {"field": "_index", "value": "secret"}}]}))
+        .await
+        .assert_status_ok();
+    events(&mut receive);
+    let (header, value) = as_user("writer");
+
+    fixture
+        .server
+        .put("/logs-a/_doc/1?pipeline=move")
+        .add_header(header, value)
+        .json(&json!({"msg": "a"}))
+        .await
+        .assert_status(StatusCode::FORBIDDEN);
+
+    let events = events(&mut receive);
+    assert_eq!(categories(&events), ["MISSING_PRIVILEGES"]);
+    assert_eq!(events[0]["audit_trace_indices"], json!(["secret"]));
+}
+
 #[rstest]
 #[case::ignored_user("  audit:\n    ignore_users: [reader]\n")]
 #[case::ignored_request("  audit:\n    ignore_requests: ['indices:data/read/*']\n")]
