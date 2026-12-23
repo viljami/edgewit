@@ -225,3 +225,32 @@ fn an_index_written_with_lz4_keeps_reading_after_zstd_segments_join_it() {
 
     assert_eq!(store.lookup("old").unwrap().unwrap().source, r#"{"k":"a"}"#);
 }
+
+#[test]
+fn an_abandoned_store_writes_nothing_more() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut store, _) = Store::open(dir.path(), MEMORY, &mappings()).unwrap();
+    let put = |store: &mut Store, source: &str| {
+        let doc = StoredDoc {
+            source: source.to_owned(),
+            version: 1,
+            seq_no: 0,
+            routing: None,
+        };
+        let values = fields::extract(&mappings(), source);
+        store.put("1", &doc, &values).unwrap();
+    };
+    put(&mut store, r#"{"k":"a"}"#);
+    assert!(store.has_writer());
+
+    store.abandon();
+
+    assert!(!store.has_writer());
+    store.commit(1).unwrap();
+    assert_eq!(keyword_hits(&store, "k", "a"), 0);
+    // The lock of its writer is free for the store that takes its place.
+    let (mut next, _) = Store::open(dir.path(), MEMORY, &mappings()).unwrap();
+    put(&mut next, r#"{"k":"b"}"#);
+    next.commit(1).unwrap();
+    assert_eq!(keyword_hits(&next, "k", "b"), 1);
+}
