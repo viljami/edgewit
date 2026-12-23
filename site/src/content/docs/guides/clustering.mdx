@@ -119,7 +119,8 @@ Without replicas, a shard exists only on its node. While that node is gone, sear
 `_shards.failed` and writes to it answer `503`. The data comes back with the node.
 
 CI tests this for every change, on three nodes under constant writes. It cuts the cluster manager off from the others,
-slows a disk, kills each node during bulks and sets clocks an hour wrong. After each fault, every copy must hold every
+slows a disk, kills each node during bulks, sets clocks an hour wrong, and kills and freezes nodes at random moments, at
+times all data nodes at once. After the faults, every copy must hold every
 acknowledged write and the cluster must be `green` again.
 
 A node whose network goes silent, rather than its process ending, counts as gone after 5 seconds. Requests that wait for
