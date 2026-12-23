@@ -305,3 +305,39 @@ async fn pipelines_read_the_buckets_of_every_node() {
         );
     }
 }
+
+/// Ranks, deviations, weighted means and points add up over the nodes: the ten documents have `n` from 0 to 9.
+#[tokio::test(flavor = "multi_thread")]
+async fn metrics_add_up_over_the_nodes() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(LOGS).await;
+    let place = json!({"field": "place", "missing": "60,25"});
+    let body = json!({"size": 0, "aggs": {
+        "rank": {"percentile_ranks": {"field": "n", "values": [4.5]}},
+        "spread": {"median_absolute_deviation": {"field": "n"}},
+        "mean": {"weighted_avg": {"value": {"field": "n"}, "weight": {"field": "n"}}},
+        "box": {"geo_bounds": place},
+        "centre": {"geo_centroid": place},
+    }})
+    .to_string();
+    let (status, found) = cluster
+        .call(at, Method::POST, "/logs/_search", Some(&body))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{found}");
+    let aggs = &found["aggregations"];
+    assert_eq!(aggs["rank"]["values"]["4.5"], 50.0, "{aggs}");
+    // OpenSearch answers 3.0 too: a t-digest reads the median of the ten distances between two of them.
+    assert_eq!(aggs["spread"]["value"], 3.0, "{aggs}");
+    assert_eq!(aggs["mean"]["value"], 285.0 / 45.0, "{aggs}");
+    let near = |point: &Value| {
+        let off = |key: &str, at: f64| (point[key].as_f64().expect("a number") - at).abs();
+        off("lat", 60.0) < 1e-6 && off("lon", 25.0) < 1e-6
+    };
+    let bounds = &aggs["box"]["bounds"];
+    assert!(
+        near(&bounds["top_left"]) && near(&bounds["bottom_right"]),
+        "{aggs}"
+    );
+    assert_eq!(aggs["centre"]["count"], 10, "{aggs}");
+    assert!(near(&aggs["centre"]["location"]), "{aggs}");
+}
