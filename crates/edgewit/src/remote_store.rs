@@ -7,6 +7,7 @@ use edgewit_core::engine::Engine;
 use crate::{
     cluster::Cluster,
     config::{Config, remote_store},
+    encryption,
 };
 
 pub mod members;
@@ -19,7 +20,7 @@ const SECOND: Duration = Duration::from_secs(1);
 /// How often the node looks for commits to upload.
 const EVERY: Duration = Duration::from_millis(200);
 
-/// Allows `path.repo`, opens object store repositories with the environment's credentials, and keeps new indices in
+/// Allows `path.repo`, encrypts what repositories get, opens object store repositories with the environment's credentials, and keeps new indices in
 /// the repositories that `node.attr.remote_store.*` name, if any.
 ///
 /// # Errors
@@ -28,6 +29,9 @@ const EVERY: Duration = Duration::from_millis(200);
 pub fn set_up(engine: &Engine, config: &Config) -> Result<(), String> {
     let repositories = engine.repositories();
     repositories.allow(config.path.repo.clone());
+    if let Some(vault) = encryption::of_repositories(config)? {
+        repositories.encrypt(vault);
+    }
     repositories.set_remote(Arc::new(edgewit_objectstore::Remote::from_env()));
     let size = crate::searchable::cache_size(&config.node, &config.data_dir);
     repositories.cache.limit(size);

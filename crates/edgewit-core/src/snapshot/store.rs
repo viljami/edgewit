@@ -10,7 +10,10 @@ use std::{
     time::SystemTime,
 };
 
+use super::blobs;
 use crate::name::is_plain_dir;
+
+pub mod sealed;
 
 /// An object of a store.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,6 +64,15 @@ pub trait Store: Send + Sync + Debug {
     ///
     /// It cannot be removed.
     fn remove(&self, key: &str) -> io::Result<()>;
+
+    /// The name of the chunk of documents `chunk`, 64 hexadecimal digits that only its content decides.
+    ///
+    /// # Errors
+    ///
+    /// The name cannot be derived.
+    fn chunk_id(&self, chunk: &[u8]) -> io::Result<String> {
+        Ok(blobs::hash(chunk))
+    }
 
     /// Every object whose key starts with `prefix/`.
     ///
@@ -115,6 +127,10 @@ impl<T: Store + ?Sized> Store for std::sync::Arc<T> {
 
     fn remove(&self, key: &str) -> io::Result<()> {
         (**self).remove(key)
+    }
+
+    fn chunk_id(&self, chunk: &[u8]) -> io::Result<String> {
+        (**self).chunk_id(chunk)
     }
 
     fn list(&self, prefix: &str) -> io::Result<Vec<Object>> {
@@ -181,7 +197,7 @@ impl Store for FsStore {
     }
 
     fn read(&self, key: &str) -> io::Result<Option<Vec<u8>>> {
-        match crate::atomic_file::read(&self.path(key)?) {
+        match std::fs::read(self.path(key)?) {
             Ok(bytes) => Ok(Some(bytes)),
             Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(err) => Err(err),
@@ -194,7 +210,7 @@ impl Store for FsStore {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "an empty key"));
         };
         crate::atomic_file::create_dir_all(dir)?;
-        crate::atomic_file::write(dir, &name.to_string_lossy(), bytes)
+        crate::atomic_file::write_plain(dir, &name.to_string_lossy(), bytes)
     }
 
     fn touch(&self, key: &str) -> io::Result<bool> {
@@ -210,9 +226,7 @@ impl Store for FsStore {
 
     fn size(&self, key: &str) -> io::Result<Option<u64>> {
         match std::fs::metadata(self.path(key)?) {
-            Ok(metadata) if metadata.is_file() => {
-                crate::atomic_file::content_len(&self.path(key)?).map(Some)
-            }
+            Ok(metadata) if metadata.is_file() => Ok(Some(metadata.len())),
             Ok(_) => Ok(None),
             Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(err) => Err(err),

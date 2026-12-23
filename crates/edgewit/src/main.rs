@@ -92,7 +92,7 @@ async fn serve() -> ExitCode {
     let writer_memory = usize::try_from(config.writer_memory_mb << 20).unwrap_or(usize::MAX);
     let engine = Arc::new(Engine::new(catalog, &config.data_dir, writer_memory));
     if let Err(err) = edgewit::remote_store::set_up(&engine, &config) {
-        eprintln!("edgewit: remote store: {err}");
+        eprintln!("edgewit: {err}");
         return ExitCode::FAILURE;
     }
     let clustered = config.discovery.is_cluster();
@@ -229,6 +229,10 @@ fn tls_and_warnings(
             "transport.tls.key_file",
         ),
         (config.encryption.key_file.as_deref(), "encryption.key_file"),
+        (
+            config.encryption.repository_key_file.as_deref(),
+            "encryption.repository_key_file",
+        ),
     ];
     let exposed = secret_files.into_iter().filter_map(|(path, key)| {
         path.and_then(|path| edgewit::secret_file::exposure_warning(path, key))

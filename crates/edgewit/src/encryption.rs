@@ -1,11 +1,17 @@
-//! `encryption.*` (ADR 0160): the key file `data_dir` is encrypted with. The encryption itself is
-//! [`edgewit_core::vault`].
+//! `encryption.*`: the key files that `data_dir` (ADR 0160) and snapshot repositories (ADR 0161) are encrypted with. The
+//! encryption itself is [`edgewit_core::vault`].
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use edgewit_core::{
     ingest::geo,
-    vault::{self, keyring::MasterKey},
+    vault::{
+        self, Vault,
+        keyring::{Keys, MasterKey},
+    },
 };
 use serde::Deserialize;
 
@@ -17,6 +23,49 @@ use crate::config::Config;
 pub struct Encryption {
     /// A file with the master key. Everything in `data_dir` is encrypted when it is set.
     pub key_file: Option<PathBuf>,
+    /// A file with the key that snapshot repositories are encrypted with, the same on every node that uses them.
+    pub repository_key_file: Option<PathBuf>,
+}
+
+/// What the key file at `path`, the value of `setting`, holds, read by `parse`.
+///
+/// # Errors
+///
+/// It cannot be read, holds no key, or lies in `data_dir`, where it protects nothing.
+fn read<T>(
+    path: &Path,
+    setting: &str,
+    data_dir: &Path,
+    parse: impl FnOnce(&str) -> Result<T, String>,
+) -> Result<T, String> {
+    let failed = |reason: String| format!("{setting} {}: {reason}", path.display());
+    let text = std::fs::read_to_string(path).map_err(|err| failed(err.to_string()))?;
+    let key = parse(&text).map_err(failed)?;
+    if is_inside(path, data_dir) {
+        return Err(failed(
+            "must be outside data_dir: whoever has the disk would have the key too".to_owned(),
+        ));
+    }
+    Ok(key)
+}
+
+/// What seals snapshot repositories (ADR 0161), if `encryption.repository_key_file` is set.
+///
+/// # Errors
+///
+/// The key file cannot be used.
+pub fn of_repositories(config: &Config) -> Result<Option<Arc<Vault>>, String> {
+    let Some(path) = &config.encryption.repository_key_file else {
+        if config.encryption.key_file.is_some() {
+            tracing::info!(
+                "snapshots are not encrypted: encryption.repository_key_file is not set"
+            );
+        }
+        return Ok(None);
+    };
+    let setting = "encryption.repository_key_file";
+    let keys = read(path, setting, &config.data_dir, Keys::shared)?;
+    Ok(Some(Arc::new(Vault::new(keys))))
 }
 
 /// Opens `data_dir` with the key in `encryption.key_file`, and encrypts what it holds on the first start with one.
@@ -37,14 +86,7 @@ pub fn unlock(config: &Config) -> Result<(), String> {
         }
         return Ok(());
     };
-    let failed = |reason: String| format!("encryption.key_file {}: {reason}", path.display());
-    let text = std::fs::read_to_string(path).map_err(|err| failed(err.to_string()))?;
-    let master = MasterKey::parse(&text).map_err(failed)?;
-    if is_inside(path, data_dir) {
-        return Err(failed(
-            "must be outside data_dir: whoever has the disk would have the key too".to_owned(),
-        ));
-    }
+    let master = read(path, "encryption.key_file", data_dir, MasterKey::parse)?;
     let plain = plain_dirs(config);
     if let Some((key, dir)) = plain.iter().find(|(_, dir)| is_inside(data_dir, dir)) {
         return Err(format!(
