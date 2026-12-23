@@ -157,6 +157,37 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/_ism/policies/l
 `POST /_plugins/_ism/add/logs-web` and `{"policy_id": "logs"}`. `GET /_plugins/_ism/explain/logs-web` shows where each
 index stands.
 
+### Shrink what you keep
+
+An index that takes no more writes can cost less before it goes. Put a state between `hot` and `gone` (vNEXT):
+
+```json
+{
+  "name": "warm",
+  "actions": [
+    {"force_merge": {"max_num_segments": 1}},
+    {"replica_count": {"number_of_replicas": 0}}
+  ],
+  "transitions": [{"state_name": "gone", "conditions": {"min_rollover_age": "30d"}}]
+}
+```
+
+and let `hot` lead to it with `"state_name": "warm"` and `"min_rollover_age": "1d"`. These actions change an index:
+
+| Action | What it does |
+|---|---|
+| `{"read_only": {}}`, `{"read_write": {}}` | Stops the writes with the [`write` block](../configuration/#block-an-index), or lets them in again |
+| `{"force_merge": {"max_num_segments": 1}}` | Stops the writes and merges each shard down to that many segments. The policy goes on when the merge has ended |
+| `{"replica_count": {"number_of_replicas": 0}}` | Changes the number of replicas |
+| `{"index_priority": {"priority": 10}}` | Sets `index.priority` |
+| `{"close": {}}`, `{"open": {}}` | Closes the index, which keeps its files and frees its memory, or opens it |
+
+- Each action is one step or more, and an index takes one step every `ism.job_interval_secs` (5 minutes by default).
+- A failed action is tried 3 more times. `"retry": {"count": 5}` beside it changes that, and `"timeout": "2h"` ends an
+  action that takes longer. `explain` shows the reason in `info.cause`.
+- A closed index has no document count and no size, so leave a state that closes it by age.
+- In a cluster, every node must run vNEXT or later before a policy may name them.
+
 In a cluster, upgrade every node first: until then `data_stream` in a template is a 400.
 
 ## Ingest pipelines

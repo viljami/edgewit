@@ -32,7 +32,7 @@ Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
 | `GET /{index}/_termvectors`, `/_search_shards`, `/_segments`, `/_source/{id}`, legacy `_template`, `_rank_eval` | Occasional |
 | `POST /_search/template`, `_render/template`, `_msearch/template` | Mustache templates |
-| ISM actions other than `rollover`, `delete` and `snapshot` (`close`, `open`, `force_merge`, `read_only`, `replica_count`, `shrink`, `notification`) and the change-policy API | Follows the index operations above; `snapshot` done in 3.34.0 (ADR 0073) |
+| ISM actions `allocation`, `shrink`, `alias`, `notification`, `rollup` and `transform`, and the change-policy API | `snapshot` done in 3.34.0 (ADR 0073), those that change the index in vNEXT (ADR 0152) |
 
 ## 4. Mappings and queries
 
