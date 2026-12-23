@@ -314,6 +314,7 @@ fn security_layer(
         initial_admin.as_deref(),
     )
     .map_err(|err| format!("security: {err}"))?;
+    let authc = sign_in_methods(&config.security)?;
     let users = security_config.internal_users.len();
     let masks = security_config.roles.values().any(|role| {
         role.index_permissions
@@ -335,6 +336,7 @@ fn security_layer(
         .map_err(|err| format!("security: {err}"))?;
     Ok(Arc::new(
         edgewit::security::Layer::new(security, Arc::clone(engine), store, &config.security)
+            .with_authc(authc)
             .with_plugins(plugins)
             .with_tokens(
                 edgewit::security::tokens::Tokens::load(
@@ -345,6 +347,24 @@ fn security_layer(
             )
             .with_auditor(auditor(audit).map_err(|err| format!("security.audit: {err}"))?),
     ))
+}
+
+/// How users sign in (ADR 0172): `config.yml` in `security.config_dir`, read at every start.
+fn sign_in_methods(
+    security: &edgewit::config::security::Security,
+) -> Result<edgewit_security::authc::Authc, String> {
+    let Some(dir) = &security.config_dir else {
+        return Ok(edgewit_security::authc::Authc::default());
+    };
+    let authc = edgewit_security::authc::read(dir, &|name| std::env::var(name).ok())
+        .map_err(|err| format!("security: {err}"))?;
+    if !authc.unread.is_empty() {
+        tracing::warn!(
+            "config.yml: {:?} have no effect here: Edgewit reads them from its own security.* settings",
+            authc.unread
+        );
+    }
+    Ok(authc)
 }
 
 /// Creates or updates the indices defined by files in `dir`, before the server accepts a request (spec §6).
