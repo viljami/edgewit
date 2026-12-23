@@ -99,6 +99,8 @@
 
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed. A cluster reads the whole body first, so it refuses all of a malformed one (7.2.3) |
 
+| OpenTelemetry metrics | through Data Prepper, into `metrics-otel-v1` | `/_otlp/v1/metrics` takes them, into a data stream of that name with the same fields, without those that are empty; no gRPC, logs or traces (vNEXT) |
+
 | `cardinality` past `precision_threshold` | HyperLogLog++ with bias tables | a sketch of the same size read with Ertl's estimator: the same accuracy, a slightly different number |
 
 | `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |
