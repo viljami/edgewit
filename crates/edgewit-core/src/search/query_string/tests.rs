@@ -78,17 +78,8 @@ fn fields_groups_phrases_ranges_and_boosts_parse() {
             boost: None,
         }
     );
-    assert_eq!(
-        nodes[4],
-        Node::Range {
-            field: Some("n".into()),
-            lower: Some("10".into()),
-            upper: None,
-            include_lower: true,
-            include_upper: true,
-            boost: None
-        }
-    );
+    // A range only where its field is known.
+    assert_eq!(nodes[4], term(Some("n"), ">=10"));
     assert_eq!(
         nodes[5],
         Node::Exists {

@@ -153,3 +153,55 @@ async fn changes_take_the_cluster_manager_timeout(
         ]
     );
 }
+
+/// What a node reads from the cluster manager in OpenSearch takes its timeout too.
+#[rstest]
+#[case::index("/{name}")]
+#[case::mapping("/{name}/_mapping")]
+#[case::every_mapping("/_mapping")]
+#[case::settings("/{name}/_settings")]
+#[case::settings_by_name("/{name}/_settings/index.number*")]
+#[case::alias("/_alias")]
+#[case::alias_of_index("/{name}/_alias")]
+#[case::index_templates("/_index_template")]
+#[case::component_templates("/_component_template")]
+#[case::pipelines("/_ingest/pipeline")]
+#[case::health("/_cluster/health")]
+#[case::state("/_cluster/state/version")]
+#[case::cluster_settings("/_cluster/settings")]
+#[case::repositories("/_snapshot")]
+#[case::cat_indices("/_cat/indices")]
+#[case::cat_shards("/_cat/shards")]
+#[case::cat_nodes("/_cat/nodes")]
+#[case::cat_segments("/_cat/segments")]
+#[tokio::test]
+async fn reads_take_the_cluster_manager_timeout(#[case] path: &str) {
+    let name = unique_name("manager-timeout-read");
+    put_green(&format!("/{name}")).await;
+    let path = path.replace("{name}", &name);
+    let mut statuses = Vec::new();
+    let mut reasons = Vec::new();
+    for query in [
+        "cluster_manager_timeout=30s",
+        "master_timeout=30s",
+        "master_timeout=soon",
+        "cluster_manager_timeout=1s&master_timeout=1s",
+    ] {
+        let url = format!("{}{path}?{query}", base_url());
+        let response = reqwest::get(url).await.unwrap();
+        statuses.push(response.status().as_u16());
+        let answer: Value = response.json().await.unwrap_or_default();
+        reasons.push(answer["error"]["reason"].clone());
+    }
+
+    delete_index_quietly(&name).await;
+    assert_eq!(statuses, [200, 200, 400, 400], "{reasons:?}");
+    assert_eq!(
+        reasons[2..],
+        [
+            "failed to parse setting [master_timeout] with value [soon] as a time value: unit is missing or \
+             unrecognized",
+            "Please only use one of the request parameters [master_timeout, cluster_manager_timeout]."
+        ]
+    );
+}

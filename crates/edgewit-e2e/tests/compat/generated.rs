@@ -221,6 +221,33 @@ fn overlapping_bool_query(random: &mut Random) -> Value {
     json!({"bool": clauses})
 }
 
+/// A `bool` whose clauses are `bool`s of one clause, which Lucene replaces by that clause, or of a few `must` clauses,
+/// which it inlines.
+fn wrapped_bool_query(random: &mut Random) -> Value {
+    fn wrapped(random: &mut Random, depth: usize) -> Value {
+        const SHARED: [&str; 6] = ["the", "quick", "fox", "dog", "sky", "river"];
+        match random.below(10) {
+            0..=4 if depth > 0 => {
+                let occur = random.pick(&["must", "should"]);
+                json!({"bool": {occur: [wrapped(random, depth - 1)]}})
+            }
+            5 | 6 if depth > 0 => {
+                json!({"bool": {"must": [wrapped(random, depth - 1), wrapped(random, 0)]}})
+            }
+            _ => json!({"match": {"t": random.pick(&SHARED)}}),
+        }
+    }
+    let mut clauses = serde_json::Map::new();
+    for (occur, percent) in [("must", 70), ("filter", 30), ("should", 70)] {
+        if random.chance(percent) {
+            let count = random.between(1, 3);
+            let items: Vec<Value> = (0..count).map(|_| wrapped(random, 2)).collect();
+            clauses.insert(occur.into(), items.into());
+        }
+    }
+    json!({"bool": clauses})
+}
+
 /// Loads the seeded corpus into a fresh index, runs 40 queries from `generate`, each in a body with the fields of
 /// `window` (`size`, `track_total_hits`), and returns one line per query.
 async fn run(
@@ -317,6 +344,11 @@ async fn generated_overlapping_bool_queries_score_like_opensearch() {
         )
         .await
     );
+}
+
+#[tokio::test]
+async fn generated_wrapped_bool_queries_score_like_opensearch() {
+    assert_json_snapshot!(run("gen-bool-wrap", 0x5eed_0017, wrapped_bool_query, &all()).await);
 }
 
 /// Every hit.
