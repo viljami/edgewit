@@ -1,5 +1,5 @@
 ---
-source: crates/edgewit-e2e/tests/compat/compound_queries.rs
+source: crates/edgewit-e2e/tests/compat/compound_queries_shown.rs
 expression: "explained[\"explanation\"]"
 ---
 {
@@ -68,20 +68,15 @@ expression: "explained[\"explanation\"]"
       "description": "min of:",
       "details": [
         {
-          "description": "product of:",
+          "description": "Function for field n:",
           "details": [
             {
-              "description": "constant score 1.0 - no function provided",
+              "description": "exp(-0.5*pow(MIN[Math.max(Math.abs(2.0(=doc value) - 3.0(=origin))) - 1.0(=offset), 0)],2.0)/2.8853900817779268)",
               "details": [],
               "value": 1.0
-            },
-            {
-              "description": "weight",
-              "details": [],
-              "value": 2.0
             }
           ],
-          "value": 2.0
+          "value": 1.0
         },
         {
           "description": "maxBoost",
@@ -89,8 +84,8 @@ expression: "explained[\"explanation\"]"
           "value": 340282350000000000000000000000000000000.0
         }
       ],
-      "value": 2.0
+      "value": 1.0
     }
   ],
-  "value": 0.2289404
+  "value": 0.1144702
 }
