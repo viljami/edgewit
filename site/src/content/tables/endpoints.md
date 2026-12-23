@@ -76,7 +76,7 @@
 
 | `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics |
 
-| `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases, with a filter, a write index or a `routing` (7.9.0); `is_hidden` is a 400 |
+| `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases of indices, with a filter, a write index or a `routing` (7.9.0), and of data streams (vNEXT); `is_hidden` is a 400 |
 
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_index_template/{name}` | Composable index templates, with `composed_of` |
 

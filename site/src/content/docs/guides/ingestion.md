@@ -131,6 +131,30 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/logs-web/_search?pretty'
 - **Delete it all** with `DELETE /_data_stream/logs-web`.
 - **In a cluster,** upgrade every node first: until then `data_stream` in a template is a 400.
 
+### Give a stream an alias
+
+An application that uses `logs` can move from an index to a data stream without a new name (vNEXT). The alias covers both,
+and the stream takes the writes:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_aliases -H 'content-type: application/json' -d '{
+  "actions": [
+    {"add": {"index": "logs-2026", "alias": "logs", "is_write_index": false}},
+    {"add": {"index": "logs-web", "alias": "logs", "is_write_index": true}}
+  ]
+}'
+```
+
+- **Remove the old index** from the alias, or delete it, once its data is no longer needed.
+- **A write needs `"is_write_index": true`** on one stream or index, and to a stream it needs `create`.
+- **`filter`** makes an alias that shows a part: `{"filter": {"term": {"level.keyword": "error"}}}`.
+- **A rollover keeps the aliases.** `POST /logs/_rollover` rolls the stream over that takes the writes.
+- **`DELETE /logs-web/_alias/logs`** removes the alias from the stream. If the template has it too, remove it there as
+  well, or the next backing index gets it again.
+- **In a cluster,** every node must run vNEXT or later first.
+
+OpenSearch 3.10.1 has no aliases of data streams.
+
 ### Keep seven days
 
 A policy rolls the stream over and deletes each backing index in its turn. This one starts a new index every day or at
