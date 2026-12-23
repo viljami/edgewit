@@ -361,7 +361,7 @@ curl -X POST 'localhost:9200/_tasks/<node id>:12/_cancel'
 - **Balance by size.** Copies are balanced by count; disk watermarks, filters and awareness decide where a copy may go,
   shard sizes do not. There is no `total_shards_per_node`.
 - **SQL and PPL.** `_plugins/_sql` and `_plugins/_ppl` answer on a single node only.
-- **Point in time** searches do not take `top_hits`, `filters` or `collapse` with `inner_hits`.
+- **Point in time** searches do not take `top_hits` or `collapse` with `inner_hits`.
 - **Index definition files** are refused in a cluster; create indices through the API.
 - **Templates, ISM policies and rollup jobs** of a single node that joins are not moved with its indices; create them
   again.
