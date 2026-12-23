@@ -159,7 +159,7 @@ index stands.
 
 ### Shrink what you keep
 
-An index that takes no more writes can cost less before it goes. Put a state between `hot` and `gone` (vNEXT):
+An index that takes no more writes can cost less before it goes. Put a state between `hot` and `gone` (7.11.0):
 
 ```json
 {
@@ -186,7 +186,7 @@ and let `hot` lead to it with `"state_name": "warm"` and `"min_rollover_age": "1
 - A failed action is tried 3 more times. `"retry": {"count": 5}` beside it changes that, and `"timeout": "2h"` ends an
   action that takes longer. `explain` shows the reason in `info.cause`.
 - A closed index has no document count and no size, so leave a state that closes it by age.
-- In a cluster, every node must run vNEXT or later before a policy may name them.
+- In a cluster, every node must run 7.11.0 or later before a policy may name them.
 
 In a cluster, upgrade every node first: until then `data_stream` in a template is a 400.
 

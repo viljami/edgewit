@@ -80,7 +80,7 @@ Successfully confirmed segments force merged [index=logs-01]
 ## What the table taught us
 
 Our first run of it had 7.4 MB in every row. `_forcemerge` left a shard alone when it had one segment already, deleted
-lines and all. Writing this post found the mistake, and vNEXT writes such a segment again.
+lines and all. Writing this post found the mistake, and 7.11.0 writes such a segment again.
 
 ## Checked against OpenSearch
 
