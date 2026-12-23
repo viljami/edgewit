@@ -376,8 +376,8 @@ impl Page<'_> {
                 out.insert("fields".into(), shown.into());
             }
         }
-        if let Some(marked) = marker.and_then(|marker| marker.render(&alone)) {
-            out.insert("highlight".into(), marked.into());
+        if let Some(marker) = marker {
+            marker.mark(&alone, &mut out);
         }
         if !request.sort.is_empty() && !matches!(fields, [only] if only.kind == SortKind::Score) {
             let sort = fields.iter().zip(&hit.keys);
