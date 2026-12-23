@@ -1,4 +1,5 @@
 use rstest::rstest;
+use serde_json::json;
 
 use super::*;
 
@@ -106,4 +107,24 @@ fn an_unspecified_bind_address_is_published_as_loopback() {
         ..Node::default()
     };
     assert_eq!(node.publish_address().to_string(), "127.0.0.1:9201");
+}
+
+/// The directory of `geoip` databases that `config` gives shows in what a pipeline can open.
+#[test]
+fn geoip_databases_are_in_the_data_directory_or_where_the_config_says() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut config = config(dir.path());
+    let default = dir.path().join("ingest-geoip");
+    std::fs::create_dir(&default).unwrap();
+    std::fs::write(default.join("a.mmdb"), "no database").unwrap();
+    let refused = |config: &crate::config::Config| {
+        let body = json!({"processors": [{"geoip": {"field": "ip", "database_file": "a.mmdb"}}]});
+        super::pipelines(config)
+            .parse("p", &body)
+            .unwrap_err()
+            .reason
+    };
+    assert!(refused(&config).contains("cannot read"));
+    config.ingest.geoip.database_path = Some(dir.path().to_owned());
+    assert!(refused(&config).contains("doesn't exist"));
 }

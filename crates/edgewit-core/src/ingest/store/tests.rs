@@ -3,6 +3,13 @@
 use serde_json::json;
 
 use super::Pipelines;
+use crate::{
+    error::ErrorKind,
+    ingest::{
+        geo,
+        processor::{Env, Flow, tests::document},
+    },
+};
 
 #[test]
 fn pipelines_are_kept_on_disk_and_read_back() {
@@ -46,4 +53,46 @@ fn a_refused_body_is_not_stored_and_delete_needs_a_match() {
     );
     store.delete("a*").unwrap();
     assert!(store.get(None).unwrap().is_empty());
+}
+
+/// As in OpenSearch: the pipeline is still there, says why it cannot run, and runs once its database is back.
+#[test]
+fn a_pipeline_whose_database_is_gone_stays_and_says_so() {
+    let dir = tempfile::tempdir().unwrap();
+    let databases = dir.path().join(geo::DIR);
+    std::fs::create_dir(&databases).unwrap();
+    geo::tests::write(&databases);
+    let body =
+        json!({"processors": [{"geoip": {"field": "a", "database_file": "Test-City.mmdb"}}]});
+    let store = Pipelines::new(dir.path());
+    store.put("where", body.clone()).unwrap();
+    let run = |store: &Pipelines| {
+        let pipeline = store.pipeline("where").unwrap().unwrap();
+        let mut env = Env {
+            pipelines: &|_| None,
+            running: Vec::new(),
+            trace: None,
+        };
+        pipeline.run("where", &mut document(&json!({"a": "8.8.8.8"})), &mut env)
+    };
+    assert_eq!(run(&store), Ok(Flow::Continue));
+
+    let elsewhere = dir.path().join("elsewhere");
+    std::fs::rename(&databases, &elsewhere).unwrap();
+    let store = Pipelines::new(dir.path());
+    let refused = run(&store).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::IllegalStateException);
+    assert_eq!(
+        refused.reason,
+        "pipeline with id [where] could not be loaded, caused by [OpenSearchParseException[[database_file] database \
+         file [Test-City.mmdb] doesn't exist]]"
+    );
+    // A change to another one keeps it.
+    store.put("other", json!({"processors": []})).unwrap();
+    let store = Pipelines::new(dir.path()).with_databases(&elsewhere);
+    assert_eq!(
+        store.get(Some("where")).unwrap(),
+        [("where".to_owned(), body)]
+    );
+    assert_eq!(run(&store), Ok(Flow::Continue));
 }

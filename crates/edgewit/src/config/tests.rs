@@ -480,3 +480,16 @@ fn the_removed_auth_table_stops_startup_without_echoing_it() {
          DISABLE_SECURITY_PLUGIN=true. See Upgrading to 3.0"
     );
 }
+
+#[rstest]
+#[case::ours("EDGEWIT_INGEST__GEOIP__DATABASE_PATH")]
+#[case::theirs("ingest.geoip.database_path")]
+fn the_directory_of_geoip_databases_comes_from_the_environment(#[case] var: &str) {
+    let given = load_env(&[("EDGEWIT_DATA_DIR", "/d"), (var, "/geo")]).unwrap();
+    assert_eq!(
+        given.ingest.geoip.database_path.as_deref(),
+        Some(Path::new("/geo"))
+    );
+    let none = load_env(&[("EDGEWIT_DATA_DIR", "/d")]).unwrap();
+    assert_eq!(none.ingest.geoip.database_path, None);
+}

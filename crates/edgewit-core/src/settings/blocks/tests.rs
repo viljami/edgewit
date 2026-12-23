@@ -93,3 +93,11 @@ fn blocks_are_stored_when_given() {
         given
     );
 }
+
+#[test]
+fn a_block_is_named_as_the_api_names_it() {
+    assert!(Update::block("write").is_ok());
+    let refused = |name: &str| Update::block(name).unwrap_err().reason;
+    assert_eq!(refused("nope"), "No block found with name nope");
+    assert!(refused("read_only_allow_delete").contains("for internal use only"));
+}

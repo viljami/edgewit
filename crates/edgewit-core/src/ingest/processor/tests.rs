@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value, json};
 
 use super::{Env, Flow, Status, parse_list, run_all};
-use crate::ingest::{Pipeline, document::Document};
+use crate::ingest::{Pipeline, document::Document, geo::Databases};
 
 /// A document of index `logs` with id `1` and `source`.
 pub fn document(source: &Value) -> Document {
@@ -24,10 +24,16 @@ pub fn run_with(
     source: &Value,
     stored: &[(&str, Value)],
 ) -> Result<Option<Value>, String> {
-    let processors = parse_list(processors, "processors").map_err(|error| error.reason)?;
+    let processors = parse_list(processors, "processors", &Databases::default())
+        .map_err(|error| error.reason)?;
     let pipelines: Vec<(String, Arc<Pipeline>)> = stored
         .iter()
-        .map(|(id, body)| (id.to_string(), Arc::new(Pipeline::parse(id, body).unwrap())))
+        .map(|(id, body)| {
+            (
+                id.to_string(),
+                Arc::new(Pipeline::parse(id, body, &Databases::default()).unwrap()),
+            )
+        })
         .collect();
     let lookup = |id: &str| {
         pipelines
@@ -60,7 +66,7 @@ pub fn run(processor: &Value, source: &Value) -> Result<Value, String> {
 
 /// The reason a processor `{"<kind>": options}` is refused.
 pub fn refusal(processor: &Value) -> String {
-    parse_list(&json!([processor]), "processors")
+    parse_list(&json!([processor]), "processors", &Databases::default())
         .map_or_else(|error| error.reason, |_| String::new())
 }
 
@@ -102,12 +108,14 @@ fn the_trace_shows_each_processor_and_a_pipeline_processor_first() {
         &json!([{"set": {"field": "a", "value": 1, "description": "d"}}, {"pipeline": {"name": "inner"}},
                 {"fail": {"message": "x", "ignore_failure": true}}]),
         "processors",
+        &Databases::default(),
     )
     .unwrap();
     let inner = Arc::new(
         Pipeline::parse(
             "inner",
             &json!({"processors": [{"set": {"field": "b", "value": 2, "tag": "it"}}]}),
+            &Databases::default(),
         )
         .unwrap(),
     );
@@ -151,8 +159,8 @@ fn unknown_unsupported_and_scripted_processors_are_refused() {
         "No processor type exists with name [nope]"
     );
     assert_eq!(
-        refusal(&json!({"geoip": {}})),
-        "the [geoip] processor is not supported by Edgewit"
+        refusal(&json!({"ip2geo": {}})),
+        "the [ip2geo] processor is not supported by Edgewit"
     );
     assert!(refusal(&json!({"script": {"source": "ctx.a = 1"}})).contains("Painless"));
     assert!(

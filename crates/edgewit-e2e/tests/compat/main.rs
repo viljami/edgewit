@@ -77,6 +77,7 @@ mod index_settings_common;
 mod indexing_pressure;
 mod indices;
 mod ingest;
+mod ingest_geoip;
 mod ingest_parsers;
 mod ingest_processors;
 mod ingest_user_agent;
