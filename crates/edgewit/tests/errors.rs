@@ -59,7 +59,9 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::ParsingException => IndexError::parsing("unknown query [nope]", AT),
         ErrorKind::NumberFormatException => IndexError::number_format("abc"),
         ErrorKind::AggregationExecutionException
-        | ErrorKind::AggregationInitializationException => IndexError::of(
+        | ErrorKind::AggregationInitializationException
+        | ErrorKind::InputCoercionException
+        | ErrorKind::DateTimeParseException => IndexError::of(
             kind,
             "Aggregator [a] of type [avg] cannot accept sub-aggregations",
         ),
@@ -160,6 +162,8 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::parsing(ErrorKind::ParsingException, StatusCode::BAD_REQUEST)]
 #[case::query_shard(ErrorKind::QueryShardException, StatusCode::BAD_REQUEST)]
 #[case::number_format(ErrorKind::NumberFormatException, StatusCode::BAD_REQUEST)]
+#[case::input_coercion(ErrorKind::InputCoercionException, StatusCode::BAD_REQUEST)]
+#[case::date_time(ErrorKind::DateTimeParseException, StatusCode::BAD_REQUEST)]
 #[case::search_phase(ErrorKind::SearchPhaseExecutionException, StatusCode::BAD_REQUEST)]
 #[case::invalid_alias(ErrorKind::InvalidAliasNameException, StatusCode::BAD_REQUEST)]
 #[case::missing_alias(ErrorKind::AliasesNotFoundException, StatusCode::NOT_FOUND)]
