@@ -1,4 +1,4 @@
-# 0158. A disk budget as ISM conditions
+# 0165. A disk budget as ISM conditions
 
 Status: accepted. Spec §5 (Index State Management). Builds on ADR 0016 (ISM) and ADR 0152 (its actions).
 
