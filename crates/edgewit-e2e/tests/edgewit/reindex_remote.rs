@@ -1,5 +1,6 @@
 //! `_reindex` that reads from a real OpenSearch (ADR 0136), with its security on: 10,000 documents arrive with their
-//! ids and routing, and the counters are those OpenSearch gives for a copy between two indices of its own.
+//! ids and routing, and the counters are those OpenSearch gives for a copy between two indices of its own. OpenSearch's
+//! own `_reindex` copies them back out of Edgewit.
 
 use std::{collections::BTreeMap, fmt::Write as _};
 
@@ -89,6 +90,8 @@ async fn ten_thousand_documents_are_copied_from_opensearch() {
         "-e",
         "plugins.security.ssl.http.enabled=false",
         "-e",
+        "reindex.remote.allowlist=edge:*",
+        "-e",
         &password,
         "-e",
         "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m",
@@ -96,6 +99,8 @@ async fn ten_thousand_documents_are_copied_from_opensearch() {
     let edgewit = [
         "--network",
         &network.0,
+        "--network-alias",
+        "edge",
         "-e",
         "reindex.remote.allowlist=central:*",
     ];
@@ -123,6 +128,20 @@ async fn ten_thousand_documents_are_copied_from_opensearch() {
         .find(|(id, document)| copied.get(*id) != Some(document));
     assert_eq!(different, None);
     assert_eq!(copied.len(), original.len());
+
+    // And back.
+    let from_edgewit = |body: &mut Value| {
+        body["source"] = json!({"remote": {"host": "http://edge:9200"}, "index": "copy"});
+        body["dest"]["index"] = json!("back");
+    };
+    let (status, answer) = copy(&opensearch, None, from_edgewit).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["created"], DOCUMENTS, "{answer}");
+    let back = documents(&opensearch, "back").await;
+    let different = original
+        .iter()
+        .find(|(id, document)| back.get(*id) != Some(document));
+    assert_eq!(different, None);
 
     // Only what a query matches, and only the fields asked for.
     let some = |body: &mut Value| {
