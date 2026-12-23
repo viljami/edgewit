@@ -15,6 +15,7 @@ use crate::{
         fuzzy::{Fuzziness, Fuzzy},
         lucene_regex,
         multi_match::{self, MultiMatch, Type},
+        phrase_prefix::MAX_EXPANSIONS,
         query::{Bool, Query, Range},
         term_pattern::{Kind as PatternKind, TermPattern},
     },
@@ -55,8 +56,14 @@ impl Expander<'_> {
             let queries = match node {
                 Node::Words { words } if self.counts_words(field) => words
                     .iter()
-                    .map(|word| {
-                        self.text(field, word, self.query.kind, self.query.phrase_slop, 1.0)
+                    .enumerate()
+                    .map(|(at, word)| {
+                        // Only the last word is the start of one.
+                        let kind = match self.query.kind {
+                            Type::BoolPrefix if at + 1 < words.len() => Type::MostFields,
+                            kind => kind,
+                        };
+                        self.text(field, word, kind, self.query.phrase_slop, 1.0)
                     })
                     .collect(),
                 _ => vec![self.node(node, field)?],
@@ -90,7 +97,7 @@ impl Expander<'_> {
     /// text field; on several fields, or on a keyword, the words are one clause.
     fn counts_words(&self, field: Option<&str>) -> bool {
         self.query.minimum_should_match.is_some()
-            && self.query.kind != Type::Phrase
+            && !self.query.kind.is_phrase()
             && matches!(
                 &self.weighted(field, |_| true)[..],
                 [(name, _)] if matches!(fields::lookup(self.mappings, name), Some(FieldType::Text(_)))
@@ -261,7 +268,7 @@ impl Expander<'_> {
         let lenient = self.query.is_lenient();
         if let [(name, weight)] = &fields[..]
             && !name.contains('*')
-            && kind != Type::Phrase
+            && matches!(kind, Type::BestFields | Type::MostFields)
         {
             return Query::Match(Match {
                 operator: match self.query.default_operator {
@@ -289,6 +296,7 @@ impl Expander<'_> {
             zero_terms_all: false,
             lenient: Some(lenient),
             fuzzy: None,
+            max_expansions: MAX_EXPANSIONS,
             boost,
         })
     }

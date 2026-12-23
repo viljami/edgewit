@@ -2,11 +2,7 @@
 //! nothing is gathered or sorted up front, a collector that stops early stops reading, and when every clause must
 //! match, the clauses leapfrog to each other's documents instead of reading every posting of each.
 
-use tantivy::{
-    DocId, DocSet, Score, TERMINATED,
-    postings::{Postings, SegmentPostings},
-    query::Scorer,
-};
+use tantivy::{DocId, DocSet, Score, TERMINATED, postings::Postings, query::Scorer};
 
 mod block_max;
 pub mod conjunction;
@@ -15,14 +11,20 @@ mod phrase;
 pub use block_max::{Bounded, run as block_max};
 pub use phrase::run as phrase;
 
-use super::{Clause, Norms, f32_of, int_to_byte4, phrase_freq, sloppy_freq, u32_f32};
+use super::{
+    Clause, Norms, f32_of, int_to_byte4,
+    places::{Place, phrase_freq, shared, sloppy_freq},
+    u32_f32,
+};
 use crate::stop::Pace;
 
 /// One clause's documents: a term's, or those where a phrase's terms all occur (in order, within the slop).
 pub struct ClauseDocs {
-    /// One per term of the clause; the first leads.
-    postings: Vec<SegmentPostings>,
+    /// One per place of the clause; the first leads.
+    postings: Vec<Place>,
     clause: Clause,
+    /// The places that may hold the same term, for a sloppy phrase.
+    shared: Vec<usize>,
     /// Lucene's `BM25Scorer.weight`: the boosts, then the idf, in `f32`.
     weight: f32,
     doc: DocId,
@@ -33,9 +35,10 @@ pub struct ClauseDocs {
 
 impl ClauseDocs {
     /// Positioned on the first match; with no postings (a term missing from the segment) the clause matches nothing.
-    pub fn new(postings: Vec<SegmentPostings>, clause: Clause, weight: f32) -> Self {
+    pub fn new(postings: Vec<Place>, clause: Clause, weight: f32) -> Self {
         let mut docs = Self {
             postings,
+            shared: shared(&clause),
             clause,
             weight,
             doc: 0,
@@ -102,15 +105,13 @@ impl ClauseDocs {
 
     /// How often the terms occur in their places in the document every term is on.
     fn freq_here(&mut self) -> f32 {
-        let Some((first, rest)) = self.postings.split_first_mut() else {
-            return 0.0;
-        };
-        if rest.is_empty() {
-            u32_f32(first.term_freq())
-        } else if self.clause.slop > 0 {
-            sloppy_freq(first, rest, &self.clause, &mut self.positions)
-        } else {
-            phrase_freq(first, rest, &self.clause.terms, &mut self.positions)
+        match self.postings.as_mut_slice() {
+            [] => 0.0,
+            [one] => u32_f32(one.term_freq()),
+            places if self.clause.slop > 0 => {
+                sloppy_freq(places, &self.clause, &self.shared, &mut self.positions)
+            }
+            places => phrase_freq(places, &self.clause.terms, &mut self.positions),
         }
     }
 

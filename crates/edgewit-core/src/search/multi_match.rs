@@ -10,6 +10,7 @@ use super::{
     dis_max::DisMax,
     full_text::{Match, MatchPhrase, Operator, no_null, operator, slop, text, zero_terms},
     fuzzy,
+    phrase_prefix::{MAX_EXPANSIONS, PhrasePrefix},
     query::{Bool, Query, boost, object, unsupported},
     source::glob,
 };
@@ -30,6 +31,39 @@ pub enum Type {
     MostFields,
     /// `match_phrase` per field, combined as `best_fields`.
     Phrase,
+    /// `match_phrase_prefix` per field, combined as `best_fields`.
+    PhrasePrefix,
+    /// `match_bool_prefix` per field, combined as `most_fields`.
+    BoolPrefix,
+}
+
+impl Type {
+    /// Its name in the request.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::BestFields => "best_fields",
+            Self::MostFields => "most_fields",
+            Self::Phrase => "phrase",
+            Self::PhrasePrefix => "phrase_prefix",
+            Self::BoolPrefix => "bool_prefix",
+        }
+    }
+
+    /// Whether it looks for the words side by side.
+    #[must_use]
+    pub fn is_phrase(self) -> bool {
+        matches!(self, Self::Phrase | Self::PhrasePrefix)
+    }
+
+    /// How much the fields that do not score best add to the score, unless the query says.
+    #[must_use]
+    pub fn tie_breaker(self) -> f32 {
+        match self {
+            Self::MostFields | Self::BoolPrefix => 1.0,
+            _ => 0.0,
+        }
+    }
 }
 
 /// A `multi_match` query.
@@ -49,6 +83,8 @@ pub struct MultiMatch {
     pub lenient: Option<bool>,
     /// How each word finds the terms near it; `None` finds the word itself.
     pub fuzzy: Option<fuzzy::Options>,
+    /// How many terms the last word of a `phrase_prefix` may stand for.
+    pub max_expansions: usize,
     pub boost: f32,
 }
 
@@ -71,9 +107,11 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         zero_terms_all: false,
         lenient: None,
         fuzzy: None,
+        max_expansions: MAX_EXPANSIONS,
         boost: 1.0,
     };
     let mut fuzzy = fuzzy::Params::default();
+    let mut unfit = None;
     for param in object("multi_match", body)? {
         let value = no_null("multi_match", param)?;
         match param.name.as_str() {
@@ -84,11 +122,17 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             "operator" => parsed.operator = operator(value)?,
             "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),
             "analyzer" => parsed.analyzer = Some(text(value)),
-            "slop" => parsed.slop = slop("multi_match", value)?,
+            "slop" => {
+                parsed.slop = slop("multi_match", value)?;
+                if parsed.slop > 0 {
+                    unfit = Some("slop");
+                }
+            }
             "zero_terms_query" => parsed.zero_terms_all = zero_terms(value)?,
             "lenient" => parsed.lenient = Some(value.to_value() == Value::Bool(true)),
             "boost" => parsed.boost = boost("multi_match", value)?,
-            "_name" | "auto_generate_synonyms_phrase_query" | "cutoff_frequency" => {}
+            "cutoff_frequency" => unfit = Some("cutoff_frequency"),
+            "_name" | "auto_generate_synonyms_phrase_query" => {}
             _ if fuzzy.set("multi_match", param)? => {}
             _ => return Err(unsupported("multi_match", param)),
         }
@@ -99,16 +143,19 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             body.end,
         ));
     }
+    parsed.max_expansions = fuzzy.max_expansions();
     parsed.fuzzy = fuzzy.finish("multi_match")?;
-    if parsed.fuzzy.is_some() && parsed.kind == Type::Phrase {
-        return Err(IndexError::parsing(
-            "Fuzziness not allowed for type [phrase]",
-            body.end,
-        ));
-    }
-    Ok(Query::MultiMatch(parsed))
+    let refused = match unfit {
+        _ if parsed.fuzzy.is_some() && parsed.kind.is_phrase() => "Fuzziness",
+        Some("slop") if parsed.kind == Type::BoolPrefix => "[slop]",
+        Some(_) if parsed.kind == Type::BoolPrefix => "[cutoff_frequency]",
+        _ => return Ok(Query::MultiMatch(parsed)),
+    };
+    Err(IndexError::parsing(
+        format!("{refused} not allowed for type [{}]", parsed.kind.name()),
+        body.end,
+    ))
 }
-
 /// `fields`: one name or a list, each `name` or `name^boost`. A repeated name keeps its last boost.
 pub(super) fn field_list(node: &Node) -> Result<Vec<(String, f32)>, IndexError> {
     let names: Vec<String> = match &node.kind {
@@ -139,7 +186,9 @@ pub(super) fn kind(query: &str, node: &Node) -> Result<Type, IndexError> {
         "best_fields" => Ok(Type::BestFields),
         "most_fields" => Ok(Type::MostFields),
         "phrase" => Ok(Type::Phrase),
-        "cross_fields" | "phrase_prefix" | "bool_prefix" => Err(IndexError::parsing(
+        "phrase_prefix" => Ok(Type::PhrasePrefix),
+        "bool_prefix" => Ok(Type::BoolPrefix),
+        "cross_fields" => Err(IndexError::parsing(
             format!("[{query}] query type [{name}] is not supported by Edgewit"),
             node.pos,
         )),
@@ -209,6 +258,7 @@ fn field_match(query: &MultiMatch, field: &str, weight: f32) -> Match {
         zero_terms_all: query.zero_terms_all,
         lenient: lenient(query),
         fuzzy: query.fuzzy,
+        last_is_prefix: query.kind == Type::BoolPrefix,
         boost: query.boost * weight,
         ..Match::new(field, query.query.clone())
     }
@@ -216,8 +266,8 @@ fn field_match(query: &MultiMatch, field: &str, weight: f32) -> Match {
 
 /// The query `query` runs on `field`, boosted by `boost`.
 fn field_query(query: &MultiMatch, field: &str, boost: f32) -> Query {
-    if query.kind == Type::Phrase {
-        Query::MatchPhrase(MatchPhrase {
+    match query.kind {
+        Type::Phrase => Query::MatchPhrase(MatchPhrase {
             field: field.to_owned(),
             lenient: lenient(query),
             query: query.query.clone(),
@@ -225,11 +275,21 @@ fn field_query(query: &MultiMatch, field: &str, boost: f32) -> Query {
             analyzer: query.analyzer.clone(),
             zero_terms_all: query.zero_terms_all,
             boost,
-        })
-    } else {
-        let mut single = field_match(query, field, 1.0);
-        single.boost = boost;
-        Query::Match(single)
+        }),
+        Type::PhrasePrefix => Query::PhrasePrefix(PhrasePrefix {
+            field: field.to_owned(),
+            query: super::compile::text(&query.query),
+            slop: query.slop,
+            max_expansions: query.max_expansions,
+            analyzer: query.analyzer.clone(),
+            zero_terms_all: query.zero_terms_all,
+            lenient: lenient(query),
+            boost,
+        }),
+        Type::BestFields | Type::MostFields | Type::BoolPrefix => Query::Match(Match {
+            boost,
+            ..field_match(query, field, 1.0)
+        }),
     }
 }
 
@@ -238,12 +298,8 @@ fn field_query(query: &MultiMatch, field: &str, boost: f32) -> Query {
 /// clauses, with the query's own boost on the `bool`.
 #[must_use]
 pub fn as_bool(ctx: &Context<'_>, query: &MultiMatch) -> Option<Bool> {
-    let default_tie_breaker = if query.kind == Type::MostFields {
-        1.0
-    } else {
-        0.0
-    };
-    let summed = query.tie_breaker.unwrap_or(default_tie_breaker).to_bits() == 1.0_f32.to_bits();
+    let tie_breaker = query.tie_breaker.unwrap_or(query.kind.tie_breaker());
+    let summed = tie_breaker.to_bits() == 1.0_f32.to_bits();
     let fields = resolve(ctx.mappings, query);
     (summed && fields.len() > 1).then(|| Bool {
         should: fields
@@ -289,7 +345,7 @@ pub fn compile(ctx: &Context<'_>, query: &MultiMatch) -> Result<Compiled, IndexE
 /// Lucene does.
 #[must_use]
 pub fn single_match(ctx: &Context<'_>, query: &MultiMatch) -> Option<Match> {
-    if query.kind == Type::Phrase {
+    if query.kind.is_phrase() {
         return None;
     }
     match resolve(ctx.mappings, query).as_slice() {

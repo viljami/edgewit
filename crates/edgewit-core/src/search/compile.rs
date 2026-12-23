@@ -204,7 +204,8 @@ fn date(
 
 fn boolean_value(ctx: &Context<'_>, value: &Value) -> Result<bool, IndexError> {
     match fields::coerce(&FieldType::Boolean, value) {
-        Some(Indexed::Bool(flag)) => Ok(flag),
+        // An empty text is `false` in a document only.
+        Some(Indexed::Bool(flag)) if value.as_str() != Some("") => Ok(flag),
         _ => Err(shard_error(
             ctx,
             format!(

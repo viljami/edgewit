@@ -23,12 +23,14 @@ use crate::store::NORMS;
 
 mod explain;
 mod impacts;
+mod places;
 mod scored;
 mod scorer;
 
 pub use scored::Scored;
 
 use crate::stop::Pace;
+use places::Place;
 use scorer::{Bounded, ClauseDocs, TextScorer};
 
 /// Lucene's `BM25Similarity` defaults.
@@ -180,14 +182,16 @@ fn norms(reader: &SegmentReader, path: &str) -> Option<Norms> {
 }
 
 /// One scoring clause: a term, or a phrase of terms at relative positions.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Clause {
     /// The terms and their positions relative to the first.
     pub terms: Vec<(Term, u32)>,
+    /// The other terms that its last place may hold, as the end of a `match_phrase_prefix` does.
+    pub others: Vec<Term>,
     /// The clause's own boost; the query's boost multiplies it before the idf, as Lucene nests boosts.
     pub boost: f32,
     pub idf: f32,
-    /// How many documents hold each term, for the explanation (`_explain`, ADR 0045).
+    /// How many documents hold each term, `others` included, for the explanation (`_explain`, ADR 0045).
     pub doc_freqs: Vec<u64>,
     /// How far a phrase's terms may move from their places (`match_phrase`'s `slop`); 0 for the exact phrase.
     pub slop: u32,
@@ -255,7 +259,9 @@ impl Weight for TextQuery {
             let mut bounded = Vec::with_capacity(self.clauses.len());
             for (clause, docs) in self.clauses.iter().zip(self.clause_docs(reader, 1.0)?) {
                 let mut blocks = Vec::with_capacity(clause.terms.len());
-                for (term, _) in &clause.terms {
+                // The blocks of one term do not bound a place that others may take.
+                let bounding = clause.terms.len() - usize::from(!clause.others.is_empty());
+                for (term, _) in &clause.terms[..bounding] {
                     blocks.extend(impacts::blocks(reader, term, norms.as_ref())?);
                 }
                 bounded.push(Bounded { docs, blocks });
@@ -317,13 +323,20 @@ impl TextQuery {
                 IndexRecordOption::WithFreqs
             };
             let mut postings = Vec::with_capacity(clause.terms.len());
-            for (term, _) in &clause.terms {
-                if let Some(found) = index.read_postings(term, option)? {
-                    postings.push(found);
-                } else {
+            let last = clause.terms.len().saturating_sub(1);
+            for (place, (term, _)) in clause.terms.iter().enumerate() {
+                let mut found = Vec::new();
+                found.extend(index.read_postings(term, option)?);
+                if place == last {
+                    for other in &clause.others {
+                        found.extend(index.read_postings(other, option)?);
+                    }
+                }
+                let Some(place) = Place::new(found) else {
                     postings.clear();
                     break;
-                }
+                };
+                postings.push(place);
             }
             // Lucene's `BM25Scorer.weight`: the boosts, then the idf, in `f32`.
             let weight = boost * clause.boost * clause.idf;
@@ -331,69 +344,6 @@ impl TextQuery {
         }
         Ok(clauses)
     }
-}
-
-/// Reads each term's positions in the current document into `buffers`, one per term, reusing their memory.
-fn read_positions(
-    first: &mut tantivy::postings::SegmentPostings,
-    rest: &mut [tantivy::postings::SegmentPostings],
-    buffers: &mut Vec<Vec<u32>>,
-) {
-    use tantivy::postings::Postings;
-    buffers.resize_with(rest.len() + 1, Vec::new);
-    for (postings, buffer) in std::iter::once(first)
-        .chain(rest.iter_mut())
-        .zip(buffers.iter_mut())
-    {
-        postings.positions(buffer);
-    }
-}
-
-fn sloppy_freq(
-    first: &mut tantivy::postings::SegmentPostings,
-    rest: &mut [tantivy::postings::SegmentPostings],
-    clause: &Clause,
-    buffers: &mut Vec<Vec<u32>>,
-) -> f32 {
-    read_positions(first, rest, buffers);
-    let terms: Vec<(&[u32], u32, usize)> = buffers
-        .iter()
-        .zip(&clause.terms)
-        .map(|(found, (term, offset))| {
-            let id = clause
-                .terms
-                .iter()
-                .position(|(other, _)| other == term)
-                .unwrap_or(0);
-            (found.as_slice(), *offset, id)
-        })
-        .collect();
-    super::sloppy::freq(&terms, clause.slop)
-}
-
-/// How often the terms appear at their relative positions in the current document.
-fn phrase_freq(
-    first: &mut tantivy::postings::SegmentPostings,
-    rest: &mut [tantivy::postings::SegmentPostings],
-    terms: &[(Term, u32)],
-    buffers: &mut Vec<Vec<u32>>,
-) -> f32 {
-    read_positions(first, rest, buffers);
-    let Some((starts, others)) = buffers.split_first() else {
-        return 0.0;
-    };
-    let offset0 = terms[0].1;
-    let count = starts
-        .iter()
-        .filter_map(|&position| position.checked_sub(offset0))
-        .filter(|&start| {
-            others
-                .iter()
-                .zip(&terms[1..])
-                .all(|(positions, (_, offset))| positions.binary_search(&(start + offset)).is_ok())
-        })
-        .count();
-    u32::try_from(count).map_or(f32::MAX, u32_f32)
 }
 
 /// `BM25Similarity.scorer`'s cache: `1 / (k1 * ((1 - b) + b * length / avgdl))` for every encoded length.

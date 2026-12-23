@@ -45,10 +45,11 @@ struct Matcher<'a> {
 }
 
 /// The sloppy frequency of a phrase in one document. `terms` holds each query term's document positions (sorted),
-/// its position in the query and an id that is the same for the same term.
+/// its position in the query and an id that is the same for the same term. With `several`, a term may stand for
+/// several, so that those with the same id need not have the same positions.
 #[must_use]
-pub fn freq(terms: &[(&[u32], u32, usize)], slop: u32) -> f32 {
-    let mut matcher = Matcher::new(terms, slop);
+pub fn freq(terms: &[(&[u32], u32, usize)], slop: u32, several: bool) -> f32 {
+    let mut matcher = Matcher::new(terms, slop, several);
     let mut freq = 0.0_f32;
     while matcher.next_match() {
         freq += 1.0 / (1.0 + i64_f32(matcher.match_length));
@@ -57,7 +58,7 @@ pub fn freq(terms: &[(&[u32], u32, usize)], slop: u32) -> f32 {
 }
 
 impl<'a> Matcher<'a> {
-    fn new(terms: &[(&'a [u32], u32, usize)], slop: u32) -> Self {
+    fn new(terms: &[(&'a [u32], u32, usize)], slop: u32, several: bool) -> Self {
         let mut groups: Vec<Vec<usize>> = Vec::new();
         let mut group_of: Vec<(usize, usize)> = Vec::new();
         for (index, (_, _, id)) in terms.iter().enumerate() {
@@ -97,19 +98,22 @@ impl<'a> Matcher<'a> {
                 matcher.terms[index].group = Some((group, place));
             }
         }
-        matcher.positioned = matcher.init();
+        matcher.positioned = matcher.init(several);
         matcher
     }
 
     /// Lucene's `initPhrasePositions`: every term at its first position, the later occurrences of a repeated term
     /// moved on so that they start apart, then all queued.
-    fn init(&mut self) -> bool {
+    fn init(&mut self, several: bool) -> bool {
         for term in &mut self.terms {
             if !term.next_position() {
                 return false;
             }
         }
-        for members in &self.groups {
+        if several && !self.part_groups() {
+            return false;
+        }
+        for members in self.groups.iter().filter(|_| !several) {
             for (place, &index) in members.iter().enumerate().skip(1) {
                 for _ in 0..place {
                     if !self.terms[index].next_position() {
@@ -147,6 +151,41 @@ impl<'a> Matcher<'a> {
         true
     }
 
+    /// The other term of `group` at the document position of `index`.
+    fn collision(&self, group: usize, index: usize) -> Option<usize> {
+        let at = self.terms[index].document_position();
+        self.groups[group]
+            .iter()
+            .copied()
+            .find(|&other| other != index && self.terms[other].document_position() == at)
+    }
+
+    fn lesser(&self, index: usize, other: usize) -> usize {
+        let (a, b) = (&self.terms[index], &self.terms[other]);
+        if (b.position, b.offset) < (a.position, a.offset) {
+            other
+        } else {
+            index
+        }
+    }
+
+    /// Lucene's `advanceRepeatGroups` for terms that stand for several: moves those of a group on until no two are at
+    /// the same document position.
+    fn part_groups(&mut self) -> bool {
+        for group in 0..self.groups.len() {
+            for place in 0..self.groups[group].len() {
+                let index = self.groups[group][place];
+                while let Some(other) = self.collision(group, index) {
+                    let lesser = self.lesser(index, other);
+                    if !self.advance(lesser) {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    }
+
     /// Lucene's `advanceRpts`: while another occurrence of the same term sits at the same document position, move
     /// the lesser of the two on.
     fn advance_repeats(&mut self, mut index: usize) -> bool {
@@ -154,18 +193,10 @@ impl<'a> Matcher<'a> {
             return true;
         };
         loop {
-            let at = self.terms[index].document_position();
-            let collision = self.groups[group]
-                .iter()
-                .copied()
-                .find(|&other| other != index && self.terms[other].document_position() == at);
-            let Some(other) = collision else {
+            let Some(other) = self.collision(group, index) else {
                 return true;
             };
-            let (a, b) = (&self.terms[index], &self.terms[other]);
-            if (b.position, b.offset) < (a.position, a.offset) {
-                index = other;
-            }
+            index = self.lesser(index, other);
             if !self.advance(index) {
                 return false;
             }

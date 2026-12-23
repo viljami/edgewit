@@ -56,7 +56,13 @@ impl TextQuery {
     /// `weight(field:term in doc) [PerFieldSimilarity], result of:` for one clause scoring `value`.
     fn weight(&self, clause: &Clause, doc: DocId, freq: f32, value: f32, dl: f32) -> Explanation {
         let phrase = clause.terms.len() > 1;
-        let words: Vec<&str> = clause.terms.iter().map(|(term, _)| word(term)).collect();
+        let mut words: Vec<&str> = clause.terms.iter().map(|(term, _)| word(term)).collect();
+        let others: Vec<&str> = clause.others.iter().map(word).collect();
+        let any = words.pop().map(|last| match others.as_slice() {
+            [] => last.to_owned(),
+            _ => format!("({last} {})", others.join(" ")),
+        });
+        words.extend(any.as_deref());
         let shown = if phrase {
             let slop = if clause.slop > 0 {
                 format!("~{}", clause.slop)

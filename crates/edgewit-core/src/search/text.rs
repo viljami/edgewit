@@ -135,7 +135,10 @@ pub fn match_phrase(
 /// `query_shard_exception` for an unknown `analyzer`, and those of `term` on other fields.
 pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::error::IndexError> {
     if let Some(words) = by_word(ctx.mappings, query) {
-        return compile::compile(&words, ctx);
+        return match compile::compile(&words, ctx) {
+            Err(_) if query.lenient => Ok(Box::new(EmptyQuery)),
+            compiled => compiled,
+        };
     }
     let analysis = Analysis {
         name: query.name(),
@@ -311,6 +314,7 @@ fn clause(
     };
     Clause {
         terms,
+        others: Vec::new(),
         boost,
         idf,
         doc_freqs,
@@ -360,27 +364,40 @@ pub(super) fn tokens(
         .collect())
 }
 
-/// Any of `phrases` (tokens at their positions) at `path`, each within `slop` moves, scored with BM25.
-pub(super) fn phrases(
+/// The phrase `before` (tokens at their positions) and then any of `ends` at `position`, within `slop` moves, scored as
+/// Lucene's `MultiPhraseQuery`: with the idf of every term. Without `before`, any of `ends`, whose scores are summed.
+pub(super) fn phrase_prefix(
     ctx: &Context<'_>,
     path: &str,
-    phrases: &[Vec<(String, u32)>],
+    (before, ends, position): (&[(String, u32)], &[String], u32),
     slop: u32,
     boost: f32,
 ) -> Compiled {
     let stats = stats_of(ctx, path);
-    let clauses = phrases
-        .iter()
-        .map(|phrase| {
-            let terms: Vec<(&str, u32)> = phrase
+    let clauses = match ends.split_first() {
+        Some((end, others)) if !before.is_empty() => {
+            let mut terms: Vec<(&str, u32)> = before
                 .iter()
                 .map(|(text, position)| (text.as_str(), *position))
                 .collect();
-            let mut clause = clause(ctx, path, &stats, &terms, boost);
-            clause.slop = slop;
-            clause
-        })
-        .collect();
+            terms.push((end, position));
+            let mut phrase = clause(ctx, path, &stats, &terms, boost);
+            phrase.slop = slop;
+            phrase.others = others
+                .iter()
+                .map(|text| text_term(ctx, path, text))
+                .collect();
+            phrase
+                .doc_freqs
+                .extend(phrase.others.iter().map(|term| doc_freq(ctx, term)));
+            phrase.idf = stats.phrase_idf(&phrase.doc_freqs);
+            vec![phrase]
+        }
+        _ => ends
+            .iter()
+            .map(|end| clause(ctx, path, &stats, &[(end, 0)], boost))
+            .collect(),
+    };
     Box::new(TextQuery {
         field: ctx.schema.text,
         path: path.to_owned(),

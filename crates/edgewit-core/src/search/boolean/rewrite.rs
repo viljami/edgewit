@@ -9,7 +9,8 @@
 //! 6. nested conjunctions in `must` and `filter` are inlined: a `match` whose terms all must match, or a `bool` of
 //!    only `must`, `filter` and `must_not` clauses;
 //! 7. `should` clauses that all must match become `must` clauses;
-//! 8. a lone `must` clause that is a pure disjunction, without `should` clauses, becomes the `should` clauses.
+//! 8. a lone `must` clause that is a pure disjunction becomes the `should` clauses, unless there are some or some must
+//!    match.
 //!
 //! Each changes the sums that are rounded to `f32` (see the parent module), so leaving one out moves scores by an ulp
 //! or two. Clauses are compared as Lucene compares them only where Edgewit can tell: terms of a text field, alone or
@@ -204,7 +205,8 @@ impl Clauses {
     }
 
     fn lone_must_disjunction(&mut self) -> bool {
-        if !self.should.is_empty() || self.must.len() != 1 || self.must[0].parts.is_none() {
+        let asked = self.minimum > 0 || !self.should.is_empty();
+        if asked || self.must.len() != 1 || self.must[0].parts.is_none() {
             return false;
         }
         let parts = self

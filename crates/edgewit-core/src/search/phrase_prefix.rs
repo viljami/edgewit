@@ -5,7 +5,10 @@
 
 use std::collections::BTreeSet;
 
-use tantivy::{Term, query::EmptyQuery};
+use tantivy::{
+    Term,
+    query::{AllQuery, ConstScoreQuery, EmptyQuery},
+};
 
 use super::{
     compile::{Compiled, Context, shard_error},
@@ -16,7 +19,7 @@ use crate::stop::Pace;
 use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
 
 /// OpenSearch's default `max_expansions`.
-const MAX_EXPANSIONS: usize = 50;
+pub(super) const MAX_EXPANSIONS: usize = 50;
 
 /// A parsed `match_phrase_prefix`.
 #[derive(Debug, Clone, PartialEq)]
@@ -26,6 +29,10 @@ pub struct PhrasePrefix {
     pub slop: u32,
     pub max_expansions: usize,
     pub analyzer: Option<String>,
+    /// `zero_terms_query: all`: a query that analyzes to no terms matches every document.
+    pub zero_terms_all: bool,
+    /// A field that is not `text` matches nothing instead of failing (`multi_match` only).
+    pub lenient: bool,
     pub boost: f32,
 }
 
@@ -43,6 +50,8 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         slop: 0,
         max_expansions: MAX_EXPANSIONS,
         analyzer: None,
+        zero_terms_all: false,
+        lenient: false,
         boost: 1.0,
     };
     let mut query = None;
@@ -82,6 +91,7 @@ pub fn compile(ctx: &Context<'_>, query: &PhrasePrefix) -> Result<Compiled, Inde
     match fields::lookup(ctx.mappings, &query.field) {
         Some(FieldType::Text(_)) => {}
         None | Some(FieldType::Object(_)) => return Ok(Box::new(EmptyQuery)),
+        Some(_) if query.lenient => return Ok(Box::new(EmptyQuery)),
         Some(other) => {
             return Err(shard_error(
                 ctx,
@@ -95,27 +105,26 @@ pub fn compile(ctx: &Context<'_>, query: &PhrasePrefix) -> Result<Compiled, Inde
     }
     let tokens = super::text::tokens(ctx, &query.field, query.analyzer.as_deref(), &query.query)?;
     let Some((last, before)) = tokens.split_last() else {
-        return Ok(Box::new(EmptyQuery));
+        return Ok(if query.zero_terms_all {
+            Box::new(ConstScoreQuery::new(Box::new(AllQuery), query.boost))
+        } else {
+            Box::new(EmptyQuery)
+        });
     };
     if !before.is_empty() {
-        super::compile::access::check_phrase(ctx, &query.field, tokens.len())?;
+        match super::compile::access::check_phrase(ctx, &query.field, tokens.len()) {
+            Err(_) if query.lenient => return Ok(Box::new(EmptyQuery)),
+            checked => checked?,
+        }
     }
     let expansions = expand(ctx, &query.field, &last.0, query.max_expansions);
     if expansions.is_empty() {
         return Ok(Box::new(EmptyQuery));
     }
-    let phrases: Vec<Vec<(String, u32)>> = expansions
-        .into_iter()
-        .map(|term| {
-            let mut phrase = before.to_vec();
-            phrase.push((term, last.1));
-            phrase
-        })
-        .collect();
-    Ok(super::text::phrases(
+    Ok(super::text::phrase_prefix(
         ctx,
         &query.field,
-        &phrases,
+        (before, &expansions, last.1),
         query.slop,
         query.boost,
     ))

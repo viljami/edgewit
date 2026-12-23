@@ -22,21 +22,21 @@ use crate::{
 /// The query that `query` stands for, or `None` when it finds whole words only, or finds none in its text.
 #[must_use]
 pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
-    if query.fuzzy.is_none() && !query.last_is_prefix {
+    let field = fields::lookup(mappings, &query.field)?;
+    let analyzed_keyword = matches!(field, FieldType::Keyword) && query.analyzer.is_some();
+    if query.fuzzy.is_none() && !query.last_is_prefix && !analyzed_keyword {
         return None;
     }
     let text = text(&query.query);
-    let words = match fields::lookup(mappings, &query.field)? {
-        FieldType::Text(field) => {
-            let analyzer = match &query.analyzer {
-                // One that does not exist is refused where whole words are.
-                Some(name) => Analyzer::named(name)?,
-                None => field.search_analyzer(),
-            };
-            let tokens = analyzer.analyze(&text).into_iter();
-            tokens.map(|token| token.text).collect()
-        }
-        FieldType::Keyword => vec![text],
+    let words = |analyzer: Analyzer| -> Vec<String> {
+        let tokens = analyzer.analyze(&text).into_iter();
+        tokens.map(|token| token.text).collect()
+    };
+    let words = match (field, &query.analyzer) {
+        // One that does not exist is refused where whole words are.
+        (FieldType::Text(_) | FieldType::Keyword, Some(name)) => words(Analyzer::named(name)?),
+        (FieldType::Text(field), None) => words(field.search_analyzer()),
+        (FieldType::Keyword, None) => vec![text],
         _ => {
             return query
                 .fuzzy

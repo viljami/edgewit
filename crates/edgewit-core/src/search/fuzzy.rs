@@ -286,6 +286,7 @@ impl Target<'_> {
                 let clauses = terms
                     .into_iter()
                     .map(|(term, boost)| Clause {
+                        others: Vec::new(),
                         terms: vec![(term, 0)],
                         boost,
                         idf,
