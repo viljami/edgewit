@@ -17,6 +17,18 @@ const MAX_REGEX_LENGTH: &str = "index.max_regex_length";
 const MAX_NGRAM_DIFF: &str = "index.max_ngram_diff";
 /// The most that `max_shingle_size` and `min_shingle_size` of a `shingle` filter may differ.
 const MAX_SHINGLE_DIFF: &str = "index.max_shingle_diff";
+/// The most hits `from` and `size` of a search may reach together.
+const MAX_RESULT_WINDOW: &str = "index.max_result_window";
+/// The most hits `from` and `size` of one `inner_hits` or `top_hits` may reach together.
+const MAX_INNER_RESULT_WINDOW: &str = "index.max_inner_result_window";
+/// The most hits of a shard that `rescore` may score again.
+const MAX_RESCORE_WINDOW: &str = "index.max_rescore_window";
+/// The most fields `docvalue_fields` may name.
+const MAX_DOCVALUE_FIELDS: &str = "index.max_docvalue_fields_search";
+/// The most slices of a scroll.
+const MAX_SLICES_PER_SCROLL: &str = "index.max_slices_per_scroll";
+/// The most slices of a search in a point in time.
+const MAX_SLICES_PER_PIT: &str = "index.max_slices_per_pit";
 const TOTAL_FIELDS: &str = "index.mapping.total_fields.limit";
 const DEPTH: &str = "index.mapping.depth.limit";
 const NESTED_FIELDS: &str = "index.mapping.nested_fields.limit";
@@ -40,6 +52,18 @@ pub struct Limits {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_shingle_diff: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_result_window: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_inner_result_window: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_rescore_window: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_docvalue_fields_search: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_slices_per_scroll: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_slices_per_pit: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mapping_total_fields: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mapping_depth: Option<u64>,
@@ -62,6 +86,42 @@ impl Limits {
     #[must_use]
     pub fn max_regex(&self) -> usize {
         size(self.max_regex_length.unwrap_or(1000))
+    }
+
+    /// The most hits `from` and `size` may reach together.
+    #[must_use]
+    pub fn result_window(&self) -> u64 {
+        self.max_result_window.unwrap_or(10_000)
+    }
+
+    /// The most hits `from` and `size` of `inner_hits` and `top_hits` may reach together.
+    #[must_use]
+    pub fn inner_result_window(&self) -> u64 {
+        self.max_inner_result_window.unwrap_or(100)
+    }
+
+    /// The most hits a rescorer may score again: as many as a search may find, unless the index says otherwise.
+    #[must_use]
+    pub fn rescore_window(&self) -> u64 {
+        self.max_rescore_window
+            .unwrap_or_else(|| self.result_window())
+    }
+
+    /// The most fields `docvalue_fields` may name.
+    #[must_use]
+    pub fn docvalue_fields(&self) -> usize {
+        size(self.max_docvalue_fields_search.unwrap_or(100))
+    }
+
+    /// The most slices of a scroll, or of a search in a point in time.
+    #[must_use]
+    pub fn slices(&self, scroll: bool) -> u64 {
+        let limit = if scroll {
+            self.max_slices_per_scroll
+        } else {
+            self.max_slices_per_pit
+        };
+        limit.unwrap_or(1024)
     }
 
     /// How far apart the lengths of ngrams and of shingles may be.
@@ -114,6 +174,12 @@ impl Limits {
             MAX_REGEX_LENGTH => (&mut self.max_regex_length, 1, None),
             MAX_NGRAM_DIFF => (&mut self.max_ngram_diff, 0, None),
             MAX_SHINGLE_DIFF => (&mut self.max_shingle_diff, 0, None),
+            MAX_RESULT_WINDOW => (&mut self.max_result_window, 1, None),
+            MAX_INNER_RESULT_WINDOW => (&mut self.max_inner_result_window, 1, None),
+            MAX_RESCORE_WINDOW => (&mut self.max_rescore_window, 1, None),
+            MAX_DOCVALUE_FIELDS => (&mut self.max_docvalue_fields_search, 0, None),
+            MAX_SLICES_PER_SCROLL => (&mut self.max_slices_per_scroll, 1, None),
+            MAX_SLICES_PER_PIT => (&mut self.max_slices_per_pit, 1, None),
             TOTAL_FIELDS => (&mut self.mapping_total_fields, 0, None),
             DEPTH => (&mut self.mapping_depth, 1, Some(DEPTH_CEILING)),
             NESTED_FIELDS => (&mut self.mapping_nested_fields, 0, None),
@@ -124,9 +190,10 @@ impl Limits {
         *limit = value
             .map(|value| {
                 // The mapping limits are 64-bit in OpenSearch, the others 32-bit.
-                let parsed = match key {
-                    MAX_TERMS_COUNT | MAX_REGEX_LENGTH | MAX_NGRAM_DIFF | MAX_SHINGLE_DIFF => whole::<i32, u64>(key, value, min)?,
-                    _ => whole::<i64, u64>(key, value, min)?,
+                let parsed = if key.starts_with("index.mapping.") {
+                    whole::<i64, u64>(key, value, min)?
+                } else {
+                    whole::<i32, u64>(key, value, min)?
                 };
                 match ceiling {
                     Some((ceiling, property)) if parsed > ceiling => {
@@ -150,6 +217,15 @@ impl Limits {
             ("max_regex_length", self.max_regex_length),
             ("max_ngram_diff", self.max_ngram_diff),
             ("max_shingle_diff", self.max_shingle_diff),
+            ("max_result_window", self.max_result_window),
+            ("max_inner_result_window", self.max_inner_result_window),
+            ("max_rescore_window", self.max_rescore_window),
+            (
+                "max_docvalue_fields_search",
+                self.max_docvalue_fields_search,
+            ),
+            ("max_slices_per_scroll", self.max_slices_per_scroll),
+            ("max_slices_per_pit", self.max_slices_per_pit),
         ] {
             if let Some(limit) = limit {
                 settings[name] = limit.to_string().into();

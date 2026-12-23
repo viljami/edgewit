@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{
     aggs,
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     fields,
     json_tree::{self, Field, Kind},
     mapping::FieldType,
@@ -212,6 +212,7 @@ pub fn shard_phase(
 /// `request` over the best documents `heads` names, without collapsing or aggregations.
 fn narrowed(targets: &[Target], request: &SearchRequest, heads: &Heads) -> SearchRequest {
     let mut narrowed = sub(request, request.hits_query().into_owned());
+    narrowed.explain = request.explain.part_of(request);
     for (meta, _) in targets {
         // Other indices may hold a document with the same id.
         let ids = Query::Ids {
@@ -244,6 +245,13 @@ fn heads(
     collapse: &Collapse,
 ) -> Result<(Counted, Heads), IndexError> {
     let field = &collapse.field;
+    if let (Some((meta, _)), false) = (targets.first(), request.rescore.is_empty()) {
+        return Err(IndexError::of(
+            ErrorKind::SearchException,
+            "cannot use `collapse` in conjunction with `rescore`",
+        )
+        .on_shard(&meta.name));
+    }
     check_field(targets, field)?;
     if request.search_after.is_some() {
         return Err(IndexError::illegal_argument(

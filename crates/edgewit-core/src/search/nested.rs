@@ -11,6 +11,7 @@ use super::{
     boolean::scores,
     compile::{Compiled, Context, shard_error},
     full_text::text,
+    named,
     query::{self, Query, boost, unsupported},
 };
 use crate::{
@@ -109,11 +110,16 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         ));
     };
     let (mut path, mut inner, mut inner_hits) = (None, None, None);
+    let mut named = Vec::new();
     let (mut weight, mut score_mode, mut ignore_unmapped) = (1.0, ScoreMode::Avg, false);
     for param in params {
         match param.name.as_str() {
             "path" => path = Some(text(&param.value)),
-            "query" => inner = Some(query::parse(&param.value)?),
+            "query" => {
+                let (query, found) = named::collecting(|| query::parse(&param.value));
+                inner = Some(query?);
+                named = found;
+            }
             "boost" => weight = boost("nested", &param.value)?,
             "score_mode" => score_mode = ScoreMode::parse(&text(&param.value))?,
             "ignore_unmapped" => ignore_unmapped = text(&param.value) == "true",
@@ -121,6 +127,9 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             "_name" => {}
             _ => return Err(unsupported("nested", param)),
         }
+    }
+    if let Some(inner_hits) = &mut inner_hits {
+        inner_hits.name_queries(named);
     }
     let missing = |what| IndexError::illegal_argument(format!("[nested] requires '{what}' field"));
     Ok(Query::Nested(Nested {

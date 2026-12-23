@@ -1,5 +1,5 @@
 //! URL parameters of `_search` that go into its body, where every node of a cluster reads them: `sort`, `version`,
-//! `seq_no_primary_term`, `track_scores` and `terminate_after`.
+//! `seq_no_primary_term`, `track_scores`, `explain`, `include_named_queries_score` and `terminate_after`.
 
 use axum::body::Bytes;
 use serde_json::{Map, Value, json};
@@ -8,10 +8,24 @@ use super::timeout::with;
 use crate::{error::OpenSearchError, params};
 
 /// The parameters this module reads.
-pub(super) const PARAMS: &[&str] = &["sort", "terminate_after", FLAGS[0], FLAGS[1], FLAGS[2]];
+pub(super) const PARAMS: &[&str] = &[
+    "sort",
+    "terminate_after",
+    FLAGS[0],
+    FLAGS[1],
+    FLAGS[2],
+    FLAGS[3],
+    FLAGS[4],
+];
 
 /// Those that replace the boolean of the same name in the body.
-const FLAGS: [&str; 3] = ["version", "seq_no_primary_term", "track_scores"];
+const FLAGS: [&str; 5] = [
+    "version",
+    "seq_no_primary_term",
+    "track_scores",
+    "explain",
+    "include_named_queries_score",
+];
 
 /// `body` with the parameters in `query`.
 ///
@@ -21,8 +35,8 @@ const FLAGS: [&str; 3] = ["version", "seq_no_primary_term", "track_scores"];
 pub(super) fn apply(query: &[(String, String)], body: Bytes) -> Result<Bytes, OpenSearchError> {
     let mut body = body;
     for name in FLAGS {
-        // An empty value unsets the flag, as in OpenSearch.
-        let empty = params::last(query, name) == Some("");
+        // An empty value unsets the flag, as in OpenSearch, but not this one.
+        let empty = params::last(query, name) == Some("") && name != "include_named_queries_score";
         if let Some(value) = params::boolean(query, name)? {
             body = with(&body, name, &Value::Bool(value && !empty)).into();
         }
