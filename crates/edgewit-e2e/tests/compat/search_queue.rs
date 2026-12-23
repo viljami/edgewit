@@ -12,6 +12,8 @@ use crate::{
 
 const QUEUE_SIZE: &str = "thread_pool.search.queue_size";
 
+const DEFAULTS: &str = "/_cluster/settings?include_defaults=true&flat_settings=true";
+
 /// `thread_pool.search` of the one node.
 async fn pool() -> Value {
     let answer = ok("GET", "/_nodes/stats/thread_pool", None).await;
@@ -59,15 +61,13 @@ async fn nodes_stats_count_the_searches() {
 }
 
 #[tokio::test]
-async fn the_pool_is_among_the_default_settings() {
-    let path = "/_cluster/settings?include_defaults=true&flat_settings=true";
-    let defaults = ok("GET", path, None).await["defaults"].clone();
+async fn the_pool_size_is_among_the_default_settings() {
+    let defaults = ok("GET", DEFAULTS, None).await["defaults"].clone();
     let size = defaults["thread_pool.search.size"].as_str();
     assert!(
         size.and_then(|size| size.parse::<usize>().ok()) >= Some(2),
         "{size:?}"
     );
-    assert!(defaults[QUEUE_SIZE].is_string(), "{defaults}");
 }
 
 #[tokio::test]
@@ -77,12 +77,15 @@ async fn the_queue_size_is_changed_and_reset() {
     let changed = ok("PUT", put, Some(&set(json!(900)))).await;
     let shown = ok("GET", put, None).await;
     let reset = ok("PUT", put, Some(&set(Value::Null))).await;
+    // A setting that is set is not among the defaults, so this belongs here and not in a test that runs beside it.
+    let defaults = ok("GET", DEFAULTS, None).await["defaults"].clone();
 
     let answer =
         |transient: Value| json!({"acknowledged": true, "persistent": {}, "transient": transient});
     assert_eq!(changed, answer(json!({QUEUE_SIZE: "900"})));
     assert_eq!(shown["transient"][QUEUE_SIZE], "900");
     assert_eq!(reset, answer(json!({})));
+    assert!(defaults[QUEUE_SIZE].is_string(), "{defaults}");
 }
 
 #[rstest]
