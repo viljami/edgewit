@@ -87,7 +87,7 @@ pub struct Layer {
     pub authc: Authc,
     /// The keys of the identity providers among them (ADR 0173).
     providers: provider::Providers,
-    /// The directories among them (ADR 0175).
+    /// The directories among them (ADR 0192).
     directories: directory::Directories,
     checks: Semaphore,
     /// Failed logins per client address, those the other nodes of a cluster saw included (ADR 0170).

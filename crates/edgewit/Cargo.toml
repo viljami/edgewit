@@ -46,7 +46,7 @@ mimalloc = { version = "0.1.52", default-features = false }
 # The shard phase of a search between nodes (ADR 0022): a compact serde format that, unlike JSON, carries the
 # infinities aggregation states hold.
 postcard = { version = "1.1", default-features = false, features = ["alloc"] }
-# Users and roles in LDAP and Active Directory (ADR 0175): the protocol alone, over the rustls below.
+# Users and roles in LDAP and Active Directory (ADR 0192): the protocol alone, over the rustls below.
 ldap3 = { version = "0.12.1", default-features = false, features = ["tls-rustls-ring"] }
 # HTTPS (ADR 0021): rustls with ring, both already in the tree; no OpenSSL, no C toolchain for aws-lc.
 rustls = { version = "0.23.49", default-features = false, features = [

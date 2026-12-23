@@ -1,4 +1,4 @@
-//! The directories that users and their roles come from (ADR 0175), asked over LDAP when a user signs in. Who signed in
+//! The directories that users and their roles come from (ADR 0192), asked over LDAP when a user signs in. Who signed in
 //! with a password is remembered with the internal users ([`edgewit_security::Security::cached`]); the roles of users
 //! who came another way are remembered here.
 
