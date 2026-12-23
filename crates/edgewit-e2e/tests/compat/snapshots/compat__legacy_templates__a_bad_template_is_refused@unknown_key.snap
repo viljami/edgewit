@@ -1,0 +1,16 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "foo": 1,
+      "index_patterns": [
+        "P-*"
+      ]
+    },
+    "400 Bad Request parse_exception: unknown key [foo] in the template "
+  ]
+]

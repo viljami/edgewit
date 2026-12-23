@@ -98,6 +98,7 @@ mod ip;
 mod ism;
 mod ism_actions;
 mod latest;
+mod legacy_templates;
 mod limits_envelope;
 mod limits_mapping;
 mod limits_regex;

@@ -1,0 +1,16 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "index_patterns": [
+        "P-*"
+      ],
+      "settings": []
+    },
+    "400 Bad Request illegal_argument_exception: Malformed [settings] section, should include an inner object"
+  ]
+]

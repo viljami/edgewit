@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "aliases": {
+        "a b": {}
+      },
+      "index_patterns": [
+        "P-*"
+      ]
+    },
+    "400 Bad Request invalid_alias_name_exception: Invalid alias name [a b]: must not contain the following characters [ , \\, *, \\\\, <, |, ,, >, /, ?]"
+  ]
+]

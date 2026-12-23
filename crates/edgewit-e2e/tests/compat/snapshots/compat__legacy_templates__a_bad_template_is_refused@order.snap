@@ -1,0 +1,16 @@
+---
+source: crates/edgewit-e2e/tests/compat/legacy_templates.rs
+expression: shown
+---
+[
+  [
+    "PUT /_template/P-a",
+    {
+      "index_patterns": [
+        "P-*"
+      ],
+      "order": "a"
+    },
+    "400 Bad Request number_format_exception: For input string: \\a\\"
+  ]
+]
