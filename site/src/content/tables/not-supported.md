@@ -15,7 +15,7 @@
 
 | Index APIs | legacy `_template`, `_shrink`, `_split`, `_clone`, `_segments`, `_search_shards`, `_termvectors`, `/{index}/_source/{id}` |
 
-| Cluster APIs | `_cluster/stats`, `level=shards` in health, `_cat/fielddata`, `_cat/nodeattrs` |
+| Cluster APIs | `_cat/segment_replication` |
 
 | Scripts | Painless everywhere, `_scripts`, search templates; `moving_fn` and `bucket_script` take arithmetic |
 

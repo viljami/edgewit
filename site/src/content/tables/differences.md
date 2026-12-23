@@ -89,6 +89,8 @@
 
 | `GET /_prometheus/metrics` | the exporter plugin's every gauge, the whole cluster's index statistics | the gauges Edgewit has figures for (no JVM, thread pool or cache gauges); index statistics of the shards on the scraped node; the plugin's settings are not read |
 
+| `_cluster/stats` | JVM, network and cache sections | left out, as Edgewit has neither a JVM nor those caches; `packaging_types` is `edgewit` (vNEXT) |
+
 | `_cat` text tables | numbers right-aligned | every column left-aligned; JVM gauges in `_cat/nodes` are `-` |
 
 | Scripts in `moving_fn` and `bucket_script` | Painless | arithmetic only: numbers, `params.name`, `+ - * / %`, parentheses and `MovingFunctions` on `values`, every number a double; anything else is a 400 |
