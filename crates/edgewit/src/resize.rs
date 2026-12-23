@@ -256,7 +256,12 @@ pub(crate) fn failed(id: &str, reason: &str) -> IndexError {
     )
 }
 
-fn delete(engine: &Engine, target: &str) -> Result<(), IndexError> {
+/// Deletes the index `target`: through the manager in a cluster, here otherwise.
+///
+/// # Errors
+///
+/// It cannot be deleted.
+pub(crate) fn delete(engine: &Engine, target: &str) -> Result<(), IndexError> {
     match engine.peers() {
         Some(peers) => peers.delete_index(target),
         None => engine.delete_indices(target).map(|_| ()),

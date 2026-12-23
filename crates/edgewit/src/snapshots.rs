@@ -204,7 +204,7 @@ pub async fn get_snapshots(
     let ignore_unavailable = params::boolean(&query, "ignore_unavailable")?.unwrap_or(false);
     let infos = blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
-        find(&location, &repository, &names, ignore_unavailable)
+        find(&engine, &location, &repository, &names, ignore_unavailable)
     })
     .await?;
     let snapshots: Vec<Value> = infos.iter().map(describe).collect();
@@ -252,12 +252,13 @@ pub async fn delete_snapshot(
 /// `snapshot_missing_exception` for a name that matches none, unless `ignore_unavailable`; the repository cannot be
 /// read.
 pub(crate) fn find(
+    engine: &Engine,
     location: &dyn Store,
     repository: &str,
     names: &str,
     ignore_unavailable: bool,
 ) -> Result<Vec<layout::Info>, IndexError> {
-    let all = layout::list(location, repository)?;
+    let all = engine.repositories().snapshots(location, repository)?;
     let mut found: Vec<layout::Info> = Vec::new();
     for pattern in names.split(',') {
         let pattern = if pattern == "_all" { "*" } else { pattern };

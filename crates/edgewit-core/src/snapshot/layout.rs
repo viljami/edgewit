@@ -12,7 +12,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{blobs, store::Store};
+use super::{blobs, store::Store, taker::Taker};
 use crate::{
     catalog::IndexMeta,
     data_stream::Backing,
@@ -45,6 +45,9 @@ pub struct Info {
     /// Set while the snapshot is being taken in the background (ADR 0066): its shards are still being written.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub in_progress: bool,
+    /// Who takes it (ADR 0171). Snapshots of older releases do not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taker: Option<Taker>,
 }
 
 /// One index of a snapshot.
@@ -136,10 +139,12 @@ fn shard_list(
     index: &str,
     number: u32,
 ) -> io::Result<Option<blobs::List>> {
-    location
-        .read(&shard_key(snapshot, index, number, blobs::LIST)?)?
-        .map(|bytes| serde_json::from_slice(&bytes).map_err(io::Error::other))
-        .transpose()
+    let key = shard_key(snapshot, index, number, blobs::LIST)?;
+    let read = |bytes: Vec<u8>| {
+        serde_json::from_slice(&bytes)
+            .map_err(|err| io::Error::other(format!("the list of chunks {key} is damaged: {err}")))
+    };
+    location.read(&key)?.map(read).transpose()
 }
 
 /// One shard's documents.
@@ -242,6 +247,25 @@ pub fn copy_shard(
     Ok(())
 }
 
+/// Marks `info` as ended, with the shards that were not written counted as failed.
+pub fn end(location: &dyn Store, info: &mut Info) {
+    let missing: usize = info
+        .indices
+        .iter()
+        .map(|(index, meta)| missing_shards(location, &info.snapshot, index, meta.shards).len())
+        .sum();
+    info.shards_failed = u64::try_from(missing).unwrap_or(u64::MAX);
+    info.in_progress = false;
+}
+
+/// The shards of `index`, of `shards` in all, that `snapshot` does not hold.
+#[must_use]
+pub fn missing_shards(location: &dyn Store, snapshot: &str, index: &str, shards: u32) -> Vec<u32> {
+    (0..shards)
+        .filter(|number| !has_shard(location, snapshot, index, *number))
+        .collect()
+}
+
 /// Whether `snapshot` exists in `location`.
 #[must_use]
 pub fn exists(location: &dyn Store, snapshot: &str) -> bool {
@@ -275,7 +299,11 @@ pub fn read_info(
         return Err(missing(repository, snapshot));
     };
     match location.read(&key)? {
-        Some(bytes) => Ok(serde_json::from_slice(&bytes).map_err(io::Error::other)?),
+        Some(bytes) => Ok(serde_json::from_slice(&bytes).map_err(|err| {
+            io::Error::other(format!(
+                "[{repository}:{snapshot}] the snapshot's description {key} is damaged: {err}"
+            ))
+        })?),
         None => Err(missing(repository, snapshot)),
     }
 }
@@ -313,9 +341,13 @@ pub fn delete(location: &dyn Store, repository: &str, snapshot: &str) -> Result<
     let Some(info) = snapshot_key(snapshot, INFO).filter(|_| exists(location, snapshot)) else {
         return Err(missing(repository, snapshot));
     };
-    let uuid = read_info(location, repository, snapshot)?.uuid;
+    // A snapshot whose description is damaged can still be removed.
+    let uuid = read_info(location, repository, snapshot).map(|info| info.uuid);
     location.remove(&info)?;
-    let segments = is_plain_dir(&uuid).then(|| format!("{}/{uuid}", searchable::DIR));
+    let segments = uuid
+        .ok()
+        .filter(|uuid| is_plain_dir(uuid))
+        .map(|uuid| format!("{}/{uuid}", searchable::DIR));
     for dir in segments.as_deref().into_iter().chain([snapshot]) {
         match location.remove_all(dir) {
             Err(err) if err.kind() == io::ErrorKind::DirectoryNotEmpty => {}

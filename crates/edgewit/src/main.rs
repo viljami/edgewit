@@ -158,6 +158,7 @@ fn spawn_background(
 ) {
     let clustered = cluster.is_some();
     tokio::spawn(recover(Arc::clone(engine)));
+    tokio::spawn(edgewit::snapshot_takers::end_own(Arc::clone(engine)));
     tokio::spawn(refresh_scheduler(Arc::clone(engine)));
     tokio::spawn(edgewit::remote_store::scheduler(
         Arc::clone(engine),
