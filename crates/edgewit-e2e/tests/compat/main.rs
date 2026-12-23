@@ -192,3 +192,4 @@ mod update;
 mod update_by_query;
 mod weighted_routing;
 mod wildcard_fields;
+mod width_aggs;

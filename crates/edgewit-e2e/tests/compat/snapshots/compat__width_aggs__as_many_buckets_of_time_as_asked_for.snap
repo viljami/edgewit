@@ -1,0 +1,673 @@
+---
+source: crates/edgewit-e2e/tests/compat/width_aggs.rs
+expression: shown.await
+---
+{
+  "a field that is not there": {
+    "x": {
+      "buckets": [],
+      "interval": "1s"
+    }
+  },
+  "days": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 90,
+          "key": 1699920000000,
+          "key_as_string": "2023-11-14T00:00:00.000Z"
+        }
+      ],
+      "interval": "7d"
+    }
+  },
+  "five years": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 20,
+          "key": 1672531200000,
+          "key_as_string": "2023-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 30,
+          "key": 1830297600000,
+          "key_as_string": "2028-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 20,
+          "key": 1988150400000,
+          "key_as_string": "2033-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 20,
+          "key": 2145916800000,
+          "key_as_string": "2038-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 10,
+          "key": 2303683200000,
+          "key_as_string": "2043-01-01T00:00:00.000Z"
+        }
+      ],
+      "interval": "5y"
+    }
+  },
+  "hours": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 4,
+          "key": 1699999200000,
+          "key_as_string": "2023-11-14T22:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700010000000,
+          "key_as_string": "2023-11-15T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1700020800000,
+          "key_as_string": "2023-11-15T04:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1700031600000,
+          "key_as_string": "2023-11-15T07:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700042400000,
+          "key_as_string": "2023-11-15T10:00:00.000Z"
+        },
+        {
+          "doc_count": 5,
+          "key": 1700053200000,
+          "key_as_string": "2023-11-15T13:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700064000000,
+          "key_as_string": "2023-11-15T16:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700074800000,
+          "key_as_string": "2023-11-15T19:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700085600000,
+          "key_as_string": "2023-11-15T22:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700096400000,
+          "key_as_string": "2023-11-16T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1700107200000,
+          "key_as_string": "2023-11-16T04:00:00.000Z"
+        },
+        {
+          "doc_count": 6,
+          "key": 1700118000000,
+          "key_as_string": "2023-11-16T07:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700128800000,
+          "key_as_string": "2023-11-16T10:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700139600000,
+          "key_as_string": "2023-11-16T13:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700150400000,
+          "key_as_string": "2023-11-16T16:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700161200000,
+          "key_as_string": "2023-11-16T19:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700172000000,
+          "key_as_string": "2023-11-16T22:00:00.000Z"
+        },
+        {
+          "doc_count": 5,
+          "key": 1700182800000,
+          "key_as_string": "2023-11-17T01:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700193600000,
+          "key_as_string": "2023-11-17T04:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700204400000,
+          "key_as_string": "2023-11-17T07:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1700215200000,
+          "key_as_string": "2023-11-17T10:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700226000000,
+          "key_as_string": "2023-11-17T13:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700236800000,
+          "key_as_string": "2023-11-17T16:00:00.000Z"
+        },
+        {
+          "doc_count": 5,
+          "key": 1700247600000,
+          "key_as_string": "2023-11-17T19:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700258400000,
+          "key_as_string": "2023-11-17T22:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700269200000,
+          "key_as_string": "2023-11-18T01:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700280000000,
+          "key_as_string": "2023-11-18T04:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700290800000,
+          "key_as_string": "2023-11-18T07:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700301600000,
+          "key_as_string": "2023-11-18T10:00:00.000Z"
+        },
+        {
+          "doc_count": 6,
+          "key": 1700312400000,
+          "key_as_string": "2023-11-18T13:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700323200000,
+          "key_as_string": "2023-11-18T16:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1700334000000,
+          "key_as_string": "2023-11-18T19:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700344800000,
+          "key_as_string": "2023-11-18T22:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700355600000,
+          "key_as_string": "2023-11-19T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1700366400000,
+          "key_as_string": "2023-11-19T04:00:00.000Z"
+        }
+      ],
+      "interval": "3h"
+    }
+  },
+  "months": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 20,
+          "key": 1704067200000,
+          "key_as_string": "2024-01-01"
+        },
+        {
+          "doc_count": 20,
+          "key": 1706745600000,
+          "key_as_string": "2024-02-01"
+        },
+        {
+          "doc_count": 20,
+          "key": 1709251200000,
+          "key_as_string": "2024-03-01"
+        },
+        {
+          "doc_count": 20,
+          "key": 1711929600000,
+          "key_as_string": "2024-04-01"
+        },
+        {
+          "doc_count": 20,
+          "key": 1714521600000,
+          "key_as_string": "2024-05-01"
+        }
+      ],
+      "interval": "1M"
+    }
+  },
+  "numbers are milliseconds": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 100,
+          "key": 0
+        }
+      ],
+      "interval": "1s"
+    }
+  },
+  "one": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 100,
+          "key": 1672531200000,
+          "key_as_string": "2023-01-01T00:00:00.000Z"
+        }
+      ],
+      "interval": "50y"
+    }
+  },
+  "ten by default": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 9,
+          "key": 1699999200000,
+          "key_as_string": "2023-11-14T22:00:00.000Z"
+        },
+        {
+          "doc_count": 13,
+          "key": 1700042400000,
+          "key_as_string": "2023-11-15T10:00:00.000Z"
+        },
+        {
+          "doc_count": 11,
+          "key": 1700085600000,
+          "key_as_string": "2023-11-15T22:00:00.000Z"
+        },
+        {
+          "doc_count": 9,
+          "key": 1700128800000,
+          "key_as_string": "2023-11-16T10:00:00.000Z"
+        },
+        {
+          "doc_count": 12,
+          "key": 1700172000000,
+          "key_as_string": "2023-11-16T22:00:00.000Z"
+        },
+        {
+          "doc_count": 10,
+          "key": 1700215200000,
+          "key_as_string": "2023-11-17T10:00:00.000Z"
+        },
+        {
+          "doc_count": 9,
+          "key": 1700258400000,
+          "key_as_string": "2023-11-17T22:00:00.000Z"
+        },
+        {
+          "doc_count": 11,
+          "key": 1700301600000,
+          "key_as_string": "2023-11-18T10:00:00.000Z"
+        },
+        {
+          "doc_count": 6,
+          "key": 1700344800000,
+          "key_as_string": "2023-11-18T22:00:00.000Z"
+        }
+      ],
+      "interval": "12h"
+    }
+  },
+  "three hours": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 4,
+          "key": 1699999200000,
+          "key_as_string": "2023-11-14T22:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700010000000,
+          "key_as_string": "2023-11-15T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1700020800000,
+          "key_as_string": "2023-11-15T04:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1700031600000,
+          "key_as_string": "2023-11-15T07:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700042400000,
+          "key_as_string": "2023-11-15T10:00:00.000Z"
+        },
+        {
+          "doc_count": 5,
+          "key": 1700053200000,
+          "key_as_string": "2023-11-15T13:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700064000000,
+          "key_as_string": "2023-11-15T16:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700074800000,
+          "key_as_string": "2023-11-15T19:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700085600000,
+          "key_as_string": "2023-11-15T22:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700096400000,
+          "key_as_string": "2023-11-16T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1700107200000,
+          "key_as_string": "2023-11-16T04:00:00.000Z"
+        },
+        {
+          "doc_count": 6,
+          "key": 1700118000000,
+          "key_as_string": "2023-11-16T07:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700128800000,
+          "key_as_string": "2023-11-16T10:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700139600000,
+          "key_as_string": "2023-11-16T13:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700150400000,
+          "key_as_string": "2023-11-16T16:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700161200000,
+          "key_as_string": "2023-11-16T19:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700172000000,
+          "key_as_string": "2023-11-16T22:00:00.000Z"
+        },
+        {
+          "doc_count": 5,
+          "key": 1700182800000,
+          "key_as_string": "2023-11-17T01:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700193600000,
+          "key_as_string": "2023-11-17T04:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700204400000,
+          "key_as_string": "2023-11-17T07:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1700215200000,
+          "key_as_string": "2023-11-17T10:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700226000000,
+          "key_as_string": "2023-11-17T13:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700236800000,
+          "key_as_string": "2023-11-17T16:00:00.000Z"
+        },
+        {
+          "doc_count": 5,
+          "key": 1700247600000,
+          "key_as_string": "2023-11-17T19:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700258400000,
+          "key_as_string": "2023-11-17T22:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700269200000,
+          "key_as_string": "2023-11-18T01:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700280000000,
+          "key_as_string": "2023-11-18T04:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700290800000,
+          "key_as_string": "2023-11-18T07:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700301600000,
+          "key_as_string": "2023-11-18T10:00:00.000Z"
+        },
+        {
+          "doc_count": 6,
+          "key": 1700312400000,
+          "key_as_string": "2023-11-18T13:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700323200000,
+          "key_as_string": "2023-11-18T16:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1700334000000,
+          "key_as_string": "2023-11-18T19:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1700344800000,
+          "key_as_string": "2023-11-18T22:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "key": 1700355600000,
+          "key_as_string": "2023-11-19T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1700366400000,
+          "key_as_string": "2023-11-19T04:00:00.000Z"
+        }
+      ],
+      "interval": "3h"
+    }
+  },
+  "twelve hours": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 9,
+          "key": 1699999200000,
+          "key_as_string": "2023-11-14T22:00:00.000Z"
+        },
+        {
+          "doc_count": 13,
+          "key": 1700042400000,
+          "key_as_string": "2023-11-15T10:00:00.000Z"
+        },
+        {
+          "doc_count": 11,
+          "key": 1700085600000,
+          "key_as_string": "2023-11-15T22:00:00.000Z"
+        },
+        {
+          "doc_count": 9,
+          "key": 1700128800000,
+          "key_as_string": "2023-11-16T10:00:00.000Z"
+        },
+        {
+          "doc_count": 12,
+          "key": 1700172000000,
+          "key_as_string": "2023-11-16T22:00:00.000Z"
+        },
+        {
+          "doc_count": 10,
+          "key": 1700215200000,
+          "key_as_string": "2023-11-17T10:00:00.000Z"
+        },
+        {
+          "doc_count": 9,
+          "key": 1700258400000,
+          "key_as_string": "2023-11-17T22:00:00.000Z"
+        },
+        {
+          "doc_count": 11,
+          "key": 1700301600000,
+          "key_as_string": "2023-11-18T10:00:00.000Z"
+        },
+        {
+          "doc_count": 6,
+          "key": 1700344800000,
+          "key_as_string": "2023-11-18T22:00:00.000Z"
+        }
+      ],
+      "interval": "12h"
+    }
+  },
+  "two times a document": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 10,
+          "key": 1699999200000,
+          "key_as_string": "2023-11-14T22:00:00.000Z"
+        },
+        {
+          "doc_count": 14,
+          "key": 1700042400000,
+          "key_as_string": "2023-11-15T10:00:00.000Z"
+        },
+        {
+          "doc_count": 22,
+          "key": 1700085600000,
+          "key_as_string": "2023-11-15T22:00:00.000Z"
+        },
+        {
+          "doc_count": 23,
+          "key": 1700128800000,
+          "key_as_string": "2023-11-16T10:00:00.000Z"
+        },
+        {
+          "doc_count": 23,
+          "key": 1700172000000,
+          "key_as_string": "2023-11-16T22:00:00.000Z"
+        },
+        {
+          "doc_count": 23,
+          "key": 1700215200000,
+          "key_as_string": "2023-11-17T10:00:00.000Z"
+        },
+        {
+          "doc_count": 24,
+          "key": 1700258400000,
+          "key_as_string": "2023-11-17T22:00:00.000Z"
+        },
+        {
+          "doc_count": 24,
+          "key": 1700301600000,
+          "key_as_string": "2023-11-18T10:00:00.000Z"
+        },
+        {
+          "doc_count": 17,
+          "key": 1700344800000,
+          "key_as_string": "2023-11-18T22:00:00.000Z"
+        },
+        {
+          "doc_count": 13,
+          "key": 1700388000000,
+          "key_as_string": "2023-11-19T10:00:00.000Z"
+        },
+        {
+          "doc_count": 7,
+          "key": 1700431200000,
+          "key_as_string": "2023-11-19T22:00:00.000Z"
+        }
+      ],
+      "interval": "12h"
+    }
+  },
+  "years": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 20,
+          "key": 1672531200000,
+          "key_as_string": "2023-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 30,
+          "key": 1830297600000,
+          "key_as_string": "2028-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 20,
+          "key": 1988150400000,
+          "key_as_string": "2033-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 20,
+          "key": 2145916800000,
+          "key_as_string": "2038-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 10,
+          "key": 2303683200000,
+          "key_as_string": "2043-01-01T00:00:00.000Z"
+        }
+      ],
+      "interval": "5y"
+    }
+  }
+}
