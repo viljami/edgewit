@@ -223,7 +223,7 @@ impl Store for FsStore {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "an empty key"));
         };
         crate::atomic_file::create_dir_all(dir)?;
-        crate::atomic_file::write_plain(dir, &name.to_string_lossy(), bytes)
+        crate::atomic_file::write_shared(dir, &name.to_string_lossy(), bytes)
     }
 
     fn touch(&self, key: &str) -> io::Result<bool> {
