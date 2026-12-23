@@ -20,6 +20,8 @@ use edgewit_cluster::{
         disk::Thresholds,
         enable::{self, Enable},
         filter::Filters,
+        limit::{self, PerNode},
+        load,
         transient::Transient,
     },
 };
@@ -85,6 +87,7 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
                             .iter()
                             .map(|(key, value)| (key.as_str(), value.as_str())),
                     ),
+                    per_node: PerNode(meta.settings.shards_per_node.unwrap_or(-1)),
                 },
             )
         })
@@ -114,6 +117,11 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
         filters,
         awareness,
         enable: Enable::from_settings(|name| node.settings.get(name)),
+        per_node: node
+            .settings
+            .get(limit::CLUSTER)
+            .and_then(|limit| limit.parse().ok())
+            .map_or_else(PerNode::default, PerNode),
         transient: Transient::of(node.settings.transient()),
     })
 }
@@ -132,6 +140,12 @@ pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<
     if !state.all_have(enable::SINCE) {
         metadata.enable = Enable::default();
         metadata.transient = Transient::default();
+    }
+    if !state.all_have(load::SINCE) {
+        metadata.per_node = PerNode::default();
+        for index in metadata.indices.values_mut() {
+            index.per_node = PerNode::default();
+        }
     }
     let diff = MetadataDiff::between(&state.metadata, &metadata);
     if diff.is_empty() {

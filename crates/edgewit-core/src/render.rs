@@ -34,6 +34,9 @@ pub fn index(meta: &IndexMeta) -> Value {
             settings["routing"]["allocation"][group][attribute] = value.as_str().into();
         }
     }
+    if let Some(limit) = meta.settings.shards_per_node {
+        settings["routing"]["allocation"]["total_shards_per_node"] = limit.to_string().into();
+    }
     for (key, value) in &meta.settings.without_effect {
         let path = key.trim_start_matches("index.").split('.');
         *path.fold(&mut settings, |object, part| &mut object[part]) = value.as_str().into();

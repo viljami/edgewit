@@ -21,6 +21,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("index.max_terms_count", "65536"),
     ("index.priority", "1"),
     ("index.refresh_interval", "1s"),
+    ("index.routing.allocation.total_shards_per_node", "-1"),
     ("index.translog.durability", "REQUEST"),
     ("index.translog.sync_interval", "5s"),
     ("index.unassigned.node_left.delayed_timeout", "1m"),
