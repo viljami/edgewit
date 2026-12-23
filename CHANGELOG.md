@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.2.0](https://github.com/viljami/edgewit/compare/v8.1.0...v8.2.0) - 2026-12-23
+
+### Added
+
+- a change feed that waits, reads only what changed and applies dls and fls
+- failed logins count on every node of a cluster
+- change encryption keys, and turn encryption off
+- encrypt snapshot repositories with a shared key
+
+### Fixed
+
+- turning encryption off removes files a crash left half written
+- deletes of another primary are not taken for those already copied
+
 ## [8.1.0](https://github.com/viljami/edgewit/compare/v8.0.0...v8.1.0) - 2026-12-23
 
 ### Added
