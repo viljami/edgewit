@@ -1,0 +1,87 @@
+---
+title: 'The feed that waits'
+description: 'The change feed can now hold a read until something changes, finds one change among a million documents in 0.8 ms, and shows each user only what the roles allow.'
+date: 2026-12-23T21:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'One changed document in a million: 34 seconds a read before, 0.8 ms now. And you no longer have to ask twice.'
+---
+
+The [change feed](../change-feed/) tells another system what changed in an index since it last asked. It came with a list
+of what was missing. The list is now empty.
+
+## Ask once
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" \
+  'localhost:9200/_edgewit/sensors/_changes?since=1204&wait_for_changes=true&timeout=1m'
+```
+
+Nothing has changed since 1204, so nothing comes back yet. Then a sensor writes, a refresh shows the document, and within
+200 ms the read answers:
+
+```json
+{
+  "_index": "sensors",
+  "changes": [
+    {"_shard": 0, "_seq_no": 1204, "_id": "t-17", "_version": 5, "op": "index", "_source": {"temp": 21.9}}
+  ],
+  "next": "1205"
+}
+```
+
+A follower is a loop. `apply` is yours to write:
+
+```sh
+next=0
+while answer=$(curl -sf -u "$LOGIN" "$URL?since=$next&wait_for_changes=true"); do
+  apply "$answer"
+  next=$(echo "$answer" | jq -r .next)
+done
+```
+
+## One in a million
+
+We wrote 1,000,000 log lines into one shard, then changed one document at a time, 15 times, and read the feed after
+each change (4 cores at 2.1 GHz):
+
+| | Before | Now |
+|---|---|---|
+| Read that finds one change, median | 34 s | 0.8 ms |
+| Read that finds nothing | under 1 ms | under 1 ms |
+| Index on disk | 171.9 MB | 172.4 MB |
+
+Before, Edgewit opened all million documents to find the one, and the shard's writes waited until it was done. Now each
+document's `_seq_no` is also a column. The feed looks at the highest number in each segment, skips the segments that are
+older, and opens the one document it answers.
+
+Indices you already have keep their files. There, a read opens the documents of the segments that hold a change and skips the
+others after it has read them once. Copy such an index with `_reindex` to give it the column.
+
+## To each their own changes
+
+A phone that mirrors one patient's records should not learn about the others. Until now a user whose role limits
+documents or fields was refused. Now Kirk, whose role shows him his own documents without `ssn`, reads this:
+
+```json
+{
+  "_index": "people",
+  "changes": [
+    {"_shard": 0, "_seq_no": 0, "_id": "1", "_version": 1, "op": "index", "_source": {"owner": "kirk", "note": "note of kirk"}},
+    {"_shard": 0, "_seq_no": 2, "_id": "3", "_version": 1, "op": "index", "_source": {"owner": "kirk", "note": "note of kirk"}}
+  ],
+  "hidden": 1,
+  "next": "3"
+}
+```
+
+`_seq_no` 1 was Spock's. Kirk learns that something changed, and not what.
+
+Deletes are hidden from Kirk too. Once a document is gone, Edgewit cannot check whose it was, and an `_id` can say too
+much: people use e-mail addresses. So when `hidden` is above 0, his phone asks `_mget` for the ids it holds and drops
+those that are not found. The guide has [the request](../../guides/change-feed/#with-document--or-field-level-security).
+
+## Where it stands
+
+OpenSearch has no REST API for this, so the shape is Edgewit's own. Any node of a cluster answers. The release is vNEXT, and
+[Following an index](../../guides/change-feed/) is the guide.
