@@ -17,10 +17,9 @@ use axum::{
 use edgewit_core::engine::Engine;
 
 use crate::{
+    copies,
     indices::{blocking, reject_path},
-    params,
-    refresh::shards_of,
-    render,
+    params, render,
 };
 
 #[derive(Clone, Copy)]
@@ -79,18 +78,10 @@ async fn run(
     let done = blocking(move || match operation {
         Operation::Flush => engine.refresh(&index),
         Operation::ForceMerge => engine.force_merge(&index, max_segments),
-        Operation::ClearCache => Ok(engine.search_targets(&index)?.0.into_iter().fold(
-            Vec::new(),
-            |mut indices: Vec<edgewit_core::catalog::IndexMeta>, (meta, _)| {
-                if indices.last().is_none_or(|last| last.uuid != meta.uuid) {
-                    indices.push(meta);
-                }
-                indices
-            },
-        )),
+        Operation::ClearCache => engine.on_copies(&index, |_| Ok(())),
     })
     .await?;
-    Ok(render::json(&shards_of(&done), pretty))
+    Ok(copies::answer(done, false, pretty))
 }
 
 /// Handles `GET|POST /_flush`: every index.

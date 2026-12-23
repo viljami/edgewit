@@ -14,6 +14,7 @@ pub mod cluster_state;
 pub mod component_templates;
 pub mod config;
 pub mod contexts;
+pub(crate) mod copies;
 pub mod data_streams;
 pub mod delete_by_query;
 pub mod documents;

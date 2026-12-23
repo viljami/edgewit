@@ -19,7 +19,7 @@ use serde_json::Value;
 use tower::ServiceExt;
 
 use super::{Cluster, STATE_VERSION};
-use crate::{error::OpenSearchError, node::Node, security::identity};
+use crate::{copies::Indices, error::OpenSearchError, node::Node, security::identity};
 
 mod document;
 mod escape;
@@ -246,8 +246,9 @@ pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Respo
         *request.headers_mut() = parts.headers.clone();
         request
     };
-    let here = run_here(context, rebuild()).await;
-    if !here.status().is_success() {
+    let mut here = run_here(context, rebuild()).await;
+    let copies = here.extensions_mut().remove::<Indices>();
+    if copies.is_none() && !here.status().is_success() {
         return here;
     }
     let state = context.cluster.state();
@@ -262,18 +263,14 @@ pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Respo
             .map(|member| forward(context, member, rebuild())),
     )
     .await;
+    if let Some(indices) = copies {
+        let others = others.iter().zip(answers);
+        return super::copies::merge(&state, &parts.uri, indices, here, others).await;
+    }
     let (head, here_body) = here.into_parts();
     let Ok(here_body) = to_bytes(here_body, usize::MAX).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    // These count the shards from the catalog, which every node has: this node's answer is the cluster's.
-    let path = parts.uri.path();
-    if ["_refresh", "_flush", "_forcemerge", "_cache/clear"]
-        .iter()
-        .any(|end| path.ends_with(end))
-    {
-        return Response::from_parts(head, Body::from(here_body));
-    }
     let mut merged: Value = serde_json::from_slice(&here_body).unwrap_or(Value::Null);
     for answer in answers {
         if !answer.status().is_success() {

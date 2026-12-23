@@ -9,6 +9,7 @@ pub mod background;
 pub mod bulk;
 pub mod ccs;
 pub mod collapse;
+mod copies;
 pub mod copy;
 pub mod deferred;
 pub mod discovery;
