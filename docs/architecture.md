@@ -130,7 +130,9 @@ about exposure and cleartext passwords. `edgewit-core::definitions` reads `index
 
 ## Full-text search (M8, ADR 0011)
 
-`edgewit-core::analysis` tokenizes text as Lucene's analyzers do; `mapping::text` holds a `text` field's analyzers
+`edgewit-core::analysis` tokenizes text as Lucene's analyzers do. `analysis::registry` builds an index's own analyzers from
+`analysis::definitions` (`index.analysis`, ADR 0140): each is a `chain` of char filters (`offsets` keeps the places in the
+original text), a `tokenizer` and `filter`s. `java_regex` translates Java's regular expressions. `mapping::text` holds a `text` field's analyzers
 and multi-fields. `store::text` writes analyzed tokens with positions to the `_text` JSON field and lengths to
 `_norms`, through a tokenizer that reads the tokens back. `search::full_text` parses `match` and `match_phrase`, `search::multi_match`
 parses and compiles `multi_match` (with `dis_max`, and `cross_fields` for that type), `search::term_pattern` does `prefix` and `wildcard`;
