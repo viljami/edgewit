@@ -59,7 +59,7 @@ Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or `dd.MM.yyyy[ HH:mm]`, joined wi
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` fields.
 - **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (3.55.0), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
   them, `match_phrase_prefix` (on `text` fields only since 7.0.0), with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and 34 language analyzers (see
-  [Mappings](../../guides/mappings/#searching-in-your-language)), or [your own](../../guides/custom-analyzers/) (7.7.0), with [synonyms](../../guides/custom-analyzers/#synonyms) and n-grams (vNEXT). `fuzziness`, `prefix_length`,
+  [Mappings](../../guides/mappings/#searching-in-your-language)), or [your own](../../guides/custom-analyzers/) (7.7.0), with [synonyms](../../guides/custom-analyzers/#synonyms) and n-grams (7.10.0). `fuzziness`, `prefix_length`,
   `max_expansions` and `fuzzy_transpositions` find misspelled words in `match`, `multi_match` and `match_bool_prefix` (3.55.0).
   A `multi_match` of type `phrase_prefix` or `bool_prefix` completes the last word: `new yor` finds `New York` (7.4.0).
   One of type `cross_fields` finds each word in any of the fields: `will smith` in `first_name` and `last_name` (7.4.0).
