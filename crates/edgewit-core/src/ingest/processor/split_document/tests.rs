@@ -193,4 +193,20 @@ fn a_document_becomes_only_as_many_as_there_is_room_for() {
     assert_eq!(fill(2, 300, little).unwrap().bytes, 1000 - 2 * 411);
     let refused = fill(3, 300, little).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::RejectedExecutionException);
+
+    let just_enough = Room {
+        bytes: 2 * 411,
+        ..whole
+    };
+    assert_eq!(fill(2, 300, just_enough).unwrap().bytes, 0);
+    // 1,024 documents of 65,536 bytes: all that one document may become.
+    assert_eq!(fill(1024, 65_536 - 111, whole).unwrap().bytes, 0);
+}
+
+#[test]
+fn lists_and_objects_take_the_room_of_what_they_hold() {
+    let fields = json!({"a": [1, "xy"], "o": {"k": "v"}});
+    let list = 1 + 32 + 32 + (32 + 2);
+    let object = 1 + 32 + (1 + 32 + 1);
+    assert_eq!(size(fields.as_object().unwrap()), list + object);
 }
