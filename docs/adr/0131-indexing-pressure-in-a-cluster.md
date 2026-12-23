@@ -43,4 +43,5 @@ before it returns it.
 - **Documented divergences.** OpenSearch counts replica writes and refuses them past 1.5 times the limit; Edgewit does
   not count them. OpenSearch counts the primaries on the node a client asked again as `primary`; Edgewit counts those
   bytes once.
-- The parts of a search that other nodes ask for wait in the queue of ADR 0125 but are not refused.
+- The parts of a search that other nodes ask for wait in the queue of ADR 0125 but are not refused (they are since
+  ADR 0139).
