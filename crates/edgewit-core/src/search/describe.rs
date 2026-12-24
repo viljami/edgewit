@@ -13,6 +13,7 @@ use super::{
     covering::{NUM_TERMS, Needed, TermsSet},
     full_text::{Match, MatchPhrase, Operator},
     fuzzy::Fuzzy,
+    match_none::REASON,
     normalized, pairs,
     phrase_prefix::PhrasePrefix,
     places::{Place, Places},
@@ -92,9 +93,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         } => boosted(best(mappings, queries, *tie_breaker), *boost),
         // Without the fields that the user may not see.
         Query::AllFields(query) => describe(query, mappings),
-        Query::MatchNone => {
-            format!("MatchNoDocsQuery(\"{}\")", super::match_none::REASON)
-        }
+        Query::MatchNone => format!("MatchNoDocsQuery(\"{REASON}\")"),
         Query::Boosting(query) => boosted(
             format!(
                 "FunctionScoreQuery({}, scored by boost(queryboost(score({}))^{}))",
@@ -145,6 +144,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             query.boost,
         ),
         Query::RankFeature(query) => super::rank_feature::describe(mappings, query),
+        Query::Percolate(query) => super::percolate::describe(mappings, query),
         Query::Related(query) => super::related::describe::related(mappings, query),
         Query::ParentId(query) => super::related::describe::children(mappings, query),
         Query::Geo { field, .. } => format!("geo({field})"),

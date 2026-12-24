@@ -205,7 +205,10 @@ fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
         searchable: mappings.is_indexed(path)
             && !matches!(
                 field,
-                FieldType::Binary(_) | FieldType::Knn(_) | FieldType::RankFeatures
+                FieldType::Binary(_)
+                    | FieldType::Knn(_)
+                    | FieldType::RankFeatures
+                    | FieldType::Percolator
             )
             || matches!(field, FieldType::GeoPoint | FieldType::GeoShape(_)),
         aggregatable: mappings.has_doc_values(path)
@@ -215,7 +218,8 @@ fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
                 FieldType::Object(_)
                 | FieldType::Completion(_)
                 | FieldType::RankFeature
-                | FieldType::RankFeatures => false,
+                | FieldType::RankFeatures
+                | FieldType::Percolator => false,
                 _ => true,
             },
         meta: mappings.field_meta(path).cloned().unwrap_or_default(),

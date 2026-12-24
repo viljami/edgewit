@@ -1,0 +1,253 @@
+---
+source: crates/edgewit-e2e/tests/compat/percolate.rs
+expression: "all(&name, bodies).await"
+---
+[
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {}
+        }
+      }
+    },
+    [
+      400,
+      "illegal_argument_exception",
+      "Required [field]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "field": "q"
+        }
+      }
+    },
+    [
+      400,
+      "illegal_argument_exception",
+      "Required one of fields [document, documents, id], but none were specified. "
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {},
+          "documents": [
+            {}
+          ],
+          "field": "q"
+        }
+      }
+    },
+    [
+      400,
+      "illegal_argument_exception",
+      "The following fields are not allowed together: [document, documents] "
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {},
+          "field": "q",
+          "id": "1",
+          "index": "x"
+        }
+      }
+    },
+    [
+      400,
+      "illegal_argument_exception",
+      "The following fields are not allowed together: [document, id] "
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "field": "q",
+          "id": "9"
+        }
+      }
+    },
+    [
+      400,
+      "x_content_parse_exception",
+      "Failed to build [percolate] after last required field arrived"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "documents": [],
+          "field": "q"
+        }
+      }
+    },
+    [
+      400,
+      "action_request_validation_exception",
+      "Validation Failed: 1: index is missing;2: id is missing;"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": "x",
+          "field": "q"
+        }
+      }
+    },
+    [
+      400,
+      "x_content_parse_exception",
+      "[1:35] [percolate] document doesn't support values of type: VALUE_STRING"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": [
+            {}
+          ],
+          "field": "q"
+        }
+      }
+    },
+    [
+      400,
+      "x_content_parse_exception",
+      "[1:35] [percolate] document doesn't support values of type: START_ARRAY"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": null,
+          "field": "q"
+        }
+      }
+    },
+    [
+      400,
+      "x_content_parse_exception",
+      "[1:35] [percolate] document doesn't support values of type: VALUE_NULL"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "documents": [
+            "x"
+          ],
+          "field": "q"
+        }
+      }
+    },
+    [
+      400,
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {},
+          "field": "q",
+          "zz": 1
+        }
+      }
+    },
+    [
+      400,
+      "x_content_parse_exception",
+      "[1:50] [percolate] unknown field [zz]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {},
+          "field": 5
+        }
+      }
+    },
+    [
+      400,
+      "x_content_parse_exception",
+      "[1:46] [percolate] field doesn't support values of type: VALUE_NUMBER"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {},
+          "field": "k"
+        }
+      }
+    },
+    [
+      400,
+      "query_shard_exception",
+      "expected field [k] to be of type [percolator], but is of type [keyword]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {},
+          "field": "zz"
+        }
+      }
+    },
+    [
+      400,
+      "query_shard_exception",
+      "field [zz] does not exist"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {
+            "n": "x"
+          },
+          "field": "q"
+        }
+      }
+    },
+    [
+      400,
+      "mapper_parsing_exception",
+      "failed to parse field [n] of type [integer] in document with id '_temp_id'. Preview of field's value: 'x'"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": "x"
+      }
+    },
+    [
+      400,
+      "parsing_exception",
+      "[percolate] query malformed, no start_object after query name"
+    ]
+  ]
+]

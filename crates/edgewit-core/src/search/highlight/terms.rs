@@ -183,6 +183,7 @@ impl Collector<'_> {
             | Query::Ids { .. }
             | Query::Knn(_)
             | Query::RankFeature(_)
+            | Query::Percolate(_)
             | Query::Related(_)
             | Query::ParentId(_)
             | Query::Geo { .. }

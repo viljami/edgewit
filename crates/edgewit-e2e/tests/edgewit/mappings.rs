@@ -33,13 +33,9 @@ async fn create_keeps_dynamic_on_object_field() {
 }
 
 #[rstest]
-#[case::percolator(
-    r#"{"mappings":{"properties":{"addr":{"type":"percolator"}}}}"#,
-    "type [percolator] on field [addr] is not supported by Edgewit"
-)]
-#[case::percolator(
-    r#"{"mappings":{"properties":{"addr":{"type":"percolator"}}}}"#,
-    "type [percolator] on field [addr] is not supported by Edgewit"
+#[case::semantic(
+    r#"{"mappings":{"properties":{"addr":{"type":"semantic"}}}}"#,
+    "type [semantic] on field [addr] is not supported by Edgewit"
 )]
 #[case::xy_shape(
     r#"{"mappings":{"properties":{"addr":{"type":"xy_shape"}}}}"#,
@@ -114,8 +110,8 @@ async fn put_mapping_rejects_unsupported_mapping() {
             "Edgewit supports [dynamic] [strict], [false], [true], [strict_allow_templates] or [false_allow_templates], got [runtime]",
         ),
         (
-            json!({"properties": {"m": {"type": "percolator"}}}),
-            "type [percolator] on field [m] is not supported by Edgewit",
+            json!({"properties": {"m": {"type": "semantic"}}}),
+            "type [semantic] on field [m] is not supported by Edgewit",
         ),
         (
             json!({"properties": {"q": {"type": "keyword", "analyzer": "z"}}}),

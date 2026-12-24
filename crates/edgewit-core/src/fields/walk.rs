@@ -12,6 +12,7 @@ use crate::{
     features,
     mapping::{FieldType, Join, Mappings, Properties, Relation, flat, uncoerced},
     ranges::{self, Skips},
+    search::percolate,
 };
 
 /// What reads the values: the index, or the `fields` of a search, which show what `_source` has. Those are without
@@ -212,6 +213,13 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
                     out,
                 );
             }
+        }
+        Value::Object(_) if matches!(field, FieldType::Percolator) => {
+            let (words, numbers) = percolate::words_of(value, out.mappings);
+            let words = words.into_iter().map(Indexed::Keyword);
+            let numbers = numbers.into_iter().map(Indexed::Long);
+            out.values
+                .extend(words.chain(numbers).map(|kept| (path.to_owned(), kept)));
         }
         // [`crate::document`] refuses what is no vector.
         _ if let FieldType::Knn(field) = field => {

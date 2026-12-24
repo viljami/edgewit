@@ -73,6 +73,7 @@ impl Typed {
                 | FieldType::FlatObject
                 | FieldType::RankFeature
                 | FieldType::RankFeatures
+                | FieldType::Percolator
                 | FieldType::Knn(_)
                 | FieldType::Alias(_)
                 | FieldType::Multi(_),

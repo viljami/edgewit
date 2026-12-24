@@ -1,0 +1,866 @@
+---
+source: crates/edgewit-e2e/tests/compat/percolate.rs
+expression: "all(&name, bodies).await"
+---
+[
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {
+            "k": "a",
+            "n": 3,
+            "t": "the quick fox"
+          },
+          "field": "q"
+        }
+      }
+    },
+    [
+      [
+        "alias",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "all",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "best",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "bool",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "constant",
+        4.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "exists",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "function",
+        3.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "match",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "phrase",
+        0.26152915,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "term",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "terms",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "words",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {
+            "k": "b",
+            "n": 12,
+            "t": "a bonsai tree tree"
+          },
+          "field": "q"
+        }
+      }
+    },
+    [
+      [
+        "all",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "best",
+        0.1798013,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "exists",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "least",
+        1.1798013,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "match",
+        0.1798013,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "range",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "wildcard",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "without",
+        0.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "words",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {
+            "k": [
+              "ab",
+              "q"
+            ],
+            "o": [
+              {
+                "k": "x",
+                "n": 5
+              },
+              {
+                "k": "y"
+              }
+            ]
+          },
+          "field": "q"
+        }
+      }
+    },
+    [
+      [
+        "all",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "nested",
+        2.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "wildcard",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "without",
+        0.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {
+            "o": [
+              {
+                "k": "x",
+                "n": 4
+              },
+              {
+                "k": "y",
+                "n": 5
+              }
+            ]
+          },
+          "field": "q"
+        }
+      }
+    },
+    [
+      [
+        "all",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "without",
+        0.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {},
+          "field": "q"
+        }
+      }
+    },
+    [
+      [
+        "all",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "without",
+        0.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {
+            "d": "2999-01-01",
+            "g": "60.1,24.9"
+          },
+          "field": "q"
+        }
+      }
+    },
+    [
+      [
+        "all",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "date",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "near",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "without",
+        0.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "document": {
+            "k": "a",
+            "new": {
+              "y": 1
+            }
+          },
+          "field": "q"
+        }
+      }
+    },
+    [
+      500,
+      "exception",
+      "Missing value for field [n]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "documents": [
+            {
+              "k": "a",
+              "n": 3,
+              "t": "the quick fox"
+            },
+            {
+              "k": "b",
+              "n": 12,
+              "t": "a bonsai tree tree"
+            },
+            {
+              "k": [
+                "ab",
+                "q"
+              ],
+              "o": [
+                {
+                  "k": "x",
+                  "n": 5
+                },
+                {
+                  "k": "y"
+                }
+              ]
+            },
+            {
+              "o": [
+                {
+                  "k": "x",
+                  "n": 4
+                },
+                {
+                  "k": "y",
+                  "n": 5
+                }
+              ]
+            }
+          ],
+          "field": "q"
+        }
+      }
+    },
+    [
+      [
+        "alias",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "all",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0,
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      [
+        "best",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0,
+            1
+          ]
+        }
+      ],
+      [
+        "bool",
+        0.33462277,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "constant",
+        4.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "exists",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0,
+            1
+          ]
+        }
+      ],
+      [
+        "function",
+        3.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "least",
+        1.4164833,
+        {
+          "_percolator_document_slot": [
+            1
+          ]
+        }
+      ],
+      [
+        "match",
+        0.41648328,
+        {
+          "_percolator_document_slot": [
+            0,
+            1
+          ]
+        }
+      ],
+      [
+        "nested",
+        2.0,
+        {
+          "_percolator_document_slot": [
+            2
+          ]
+        }
+      ],
+      [
+        "phrase",
+        0.66924554,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "range",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            1
+          ]
+        }
+      ],
+      [
+        "term",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "terms",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "wildcard",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            1,
+            2
+          ]
+        }
+      ],
+      [
+        "without",
+        0.0,
+        {
+          "_percolator_document_slot": [
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      [
+        "words",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0,
+            1
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "documents": {
+            "k": "b",
+            "n": 12,
+            "t": "a bonsai tree tree"
+          },
+          "field": "q"
+        }
+      }
+    },
+    [
+      [
+        "all",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "best",
+        0.1798013,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "exists",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "least",
+        1.1798013,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "match",
+        0.1798013,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "range",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "wildcard",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "without",
+        0.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "words",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "percolate": {
+          "boost": 3,
+          "document": {
+            "k": "a",
+            "n": 3,
+            "t": "the quick fox"
+          },
+          "field": "q"
+        }
+      }
+    },
+    [
+      [
+        "alias",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "all",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "best",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "bool",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "constant",
+        4.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "exists",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "function",
+        3.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "match",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "phrase",
+        0.26152915,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "term",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "terms",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "words",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ]
+    ]
+  ]
+]

@@ -209,6 +209,8 @@ pub enum FieldType {
     RankFeature,
     /// Such numbers by name.
     RankFeatures,
+    /// A saved query, that a `percolate` query matches a document against ([`crate::search::percolate`]).
+    Percolator,
     /// One of the others but `text` and objects, with multi-fields ([`multi`]).
     Multi(Box<multi::MultiField>),
 }

@@ -51,7 +51,9 @@ pub fn with_doc_values<'a>(
             Err(no_fielddata(path, text.type_name()))
         }
         Some(FieldType::Text(_)) => Err(fielddata_disabled(path)),
-        Some(field @ FieldType::Completion(_)) => Err(no_fielddata(path, field.name())),
+        Some(field @ (FieldType::Completion(_) | FieldType::Percolator)) => {
+            Err(no_fielddata(path, field.name()))
+        }
         Some(field) if is_feature(field) => Err(IndexError::illegal_argument(format!(
             "[{}] fields do not support sorting, scripting or aggregating",
             field.name()

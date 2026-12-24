@@ -1,0 +1,113 @@
+---
+source: crates/edgewit-e2e/tests/compat/percolator.rs
+expression: index.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?refresh=true {\"o\":[{\"k\":\"a\",\"q\":{\"term\":{\"k\":\"a\"}}},{\"k\":\"b\",\"q\":{\"term\":{\"k\":\"b\"}}}]}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2",
+    "request": "PUT /{index}/_doc/2?refresh=true {\"o\":[{\"k\":\"b\",\"q\":{\"term\":{\"k\":\"b\"}}},{\"k\":\"c\",\"q\":{\"term\":{\"k\":\"c\"}}}]}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "3",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/3",
+    "request": "PUT /{index}/_doc/3?refresh=true {\"o\":[{\"k\":\"c\",\"q\":{\"term\":{\"k\":\"c\"}}},{\"k\":\"d\",\"q\":{\"term\":{\"k\":\"d\"}}}]}",
+    "status": 201
+  },
+  {
+    "body": {},
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.fields {\"query\":{\"percolate\":{\"document\":{\"k\":\"b\"},\"field\":\"o.q\"}},\"sort\":[\"_doc\"],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_score": 1.0
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.fields {\"query\":{\"nested\":{\"path\":\"o\",\"query\":{\"percolate\":{\"document\":{\"k\":\"b\"},\"field\":\"o.q\"}}}},\"sort\":[\"_doc\"],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 2.0
+          },
+          {
+            "_id": "2",
+            "_score": 2.0
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.fields {\"query\":{\"nested\":{\"path\":\"o\",\"query\":{\"bool\":{\"must\":[{\"percolate\":{\"document\":{\"k\":\"b\"},\"field\":\"o.q\"}},{\"term\":{\"o.k\":\"b\"}}]}}}},\"sort\":[\"_doc\"],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {},
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.fields {\"query\":{\"nested\":{\"path\":\"o\",\"query\":{\"bool\":{\"must\":[{\"percolate\":{\"document\":{\"k\":\"b\"},\"field\":\"o.q\"}},{\"term\":{\"o.k\":\"a\"}}]}}}},\"sort\":[\"_doc\"],\"track_scores\":true}",
+    "status": 200
+  }
+]

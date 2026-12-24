@@ -338,6 +338,7 @@ fn check_field(targets: &[Target], field: &str) -> Result<(), IndexError> {
                             | FieldType::Binary(_)
                             | FieldType::RankFeature
                             | FieldType::RankFeatures
+                            | FieldType::Percolator
                             | FieldType::Knn(_)
                             | FieldType::DateNanos(_)
                             | FieldType::GeoPoint
