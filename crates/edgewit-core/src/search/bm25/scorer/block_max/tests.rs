@@ -6,7 +6,7 @@ use tantivy::{
 };
 
 use super::*;
-use crate::search::bm25::{Clause, impacts, norm_cache, places::Place, scorer::TextScorer};
+use crate::search::bm25::{Clause, impacts, places::Place, scorer::TextScorer, tests::norm_cache};
 
 /// Word, weight: `a` and `b` in thousands of documents (with blocks), `c` in few (bounded by its weight).
 const WORDS: [(&str, f32); 3] = [("a", 1.3), ("b", 2.1), ("c", 4.0)];
@@ -77,7 +77,7 @@ fn skipping_keeps_the_same_best_hits(#[case] count: usize) {
     let (index, field) = segment();
     let searcher = index.reader().unwrap().searcher();
     let reader = searcher.segment_reader(0);
-    let cache = norm_cache(3.0);
+    let cache = norm_cache(3);
     let docs = clauses(reader, field, count)
         .into_iter()
         .map(|clause| clause.docs)
@@ -115,7 +115,7 @@ fn without_a_threshold_every_match_is_passed() {
     let (index, field) = segment();
     let searcher = index.reader().unwrap().searcher();
     let reader = searcher.segment_reader(0);
-    let cache = norm_cache(3.0);
+    let cache = norm_cache(3);
     let docs = clauses(reader, field, 3)
         .into_iter()
         .map(|clause| clause.docs)
@@ -198,7 +198,7 @@ fn a_phrase_skips_by_its_terms_bounds() {
     let (index, field) = phrases();
     let searcher = index.reader().unwrap().searcher();
     let reader = searcher.segment_reader(0);
-    let cache = norm_cache(3.0);
+    let cache = norm_cache(3);
     let mut scorer = TextScorer::new(vec![phrase(reader, field).docs], 1, None, &cache);
     let mut every = Vec::new();
     while scorer.doc() != TERMINATED {

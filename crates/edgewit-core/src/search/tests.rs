@@ -15,6 +15,7 @@ mod sorting;
 mod stop_words;
 mod stopping;
 mod unsigned;
+mod word_parameters;
 mod words_and_values;
 
 use super::*;

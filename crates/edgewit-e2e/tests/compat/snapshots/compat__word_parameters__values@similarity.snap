@@ -1,0 +1,105 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters.rs
+expression: seen
+---
+[
+  {
+    "answers": {
+      "keyword": {
+        "similarity": "BM25",
+        "type": "keyword"
+      },
+      "match_only_text": {
+        "similarity": "BM25",
+        "type": "match_only_text"
+      },
+      "text": {
+        "similarity": "BM25",
+        "type": "text"
+      }
+    },
+    "value": "BM25"
+  },
+  {
+    "answers": {
+      "keyword": {
+        "similarity": "boolean",
+        "type": "keyword"
+      },
+      "match_only_text": {
+        "similarity": "boolean",
+        "type": "match_only_text"
+      },
+      "text": {
+        "similarity": "boolean",
+        "type": "text"
+      }
+    },
+    "value": "boolean"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: The [classic] similarity may not be used anymore. Please use the [BM25] similarity or build a custom [scripted] similarity instead.",
+        "Failed to parse mapping [_doc]: The [classic] similarity may not be used anymore. Please use the [BM25] similarity or build a custom [scripted] similarity instead."
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: The [classic] similarity may not be used anymore. Please use the [BM25] similarity or build a custom [scripted] similarity instead.",
+        "Failed to parse mapping [_doc]: The [classic] similarity may not be used anymore. Please use the [BM25] similarity or build a custom [scripted] similarity instead."
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: The [classic] similarity may not be used anymore. Please use the [BM25] similarity or build a custom [scripted] similarity instead.",
+        "Failed to parse mapping [_doc]: The [classic] similarity may not be used anymore. Please use the [BM25] similarity or build a custom [scripted] similarity instead."
+      ]
+    },
+    "value": "classic"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: Unknown Similarity type [x] for field [f]",
+        "Unknown Similarity type [x] for field [f]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Unknown Similarity type [x] for field [f]",
+        "Unknown Similarity type [x] for field [f]"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: Unknown Similarity type [x] for field [f]",
+        "Unknown Similarity type [x] for field [f]"
+      ]
+    },
+    "value": "x"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: Unknown Similarity type [1] for field [f]",
+        "Unknown Similarity type [1] for field [f]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Unknown Similarity type [1] for field [f]",
+        "Unknown Similarity type [1] for field [f]"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: Unknown Similarity type [1] for field [f]",
+        "Unknown Similarity type [1] for field [f]"
+      ]
+    },
+    "value": 1
+  },
+  {
+    "answers": {
+      "keyword": {
+        "type": "keyword"
+      },
+      "match_only_text": {
+        "type": "match_only_text"
+      },
+      "text": {
+        "type": "text"
+      }
+    },
+    "value": null
+  }
+]

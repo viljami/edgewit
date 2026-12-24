@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters/fielddata.rs
+expression: seen
+---
+{
+  "match_only": [
+    "all shards failed",
+    "Field [match_only] of type [match_only_text] is not supported for aggregation [histogram]"
+  ],
+  "once": [
+    "all shards failed",
+    "Field [once] of type [text] is not supported for aggregation [histogram]"
+  ],
+  "without": [
+    "all shards failed",
+    "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [without] in order to load field data by uninverting the inverted index. Note that this can use significant memory."
+  ],
+  "words": [
+    "all shards failed",
+    "Field [words] of type [text] is not supported for aggregation [histogram]"
+  ],
+  "words.plain": [
+    "all shards failed",
+    "Field [words.plain] of type [text] is not supported for aggregation [histogram]"
+  ]
+}

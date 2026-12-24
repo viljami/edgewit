@@ -1,0 +1,502 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters/scores.rs
+expression: seen
+---
+{
+  "any_length fox": {
+    "description": "weight(any_length:fox in 0) [PerFieldSimilarity], result of:",
+    "details": [
+      {
+        "description": "score(freq=2.0), computed as boost * idf * tf from:",
+        "details": [
+          {
+            "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+            "details": [
+              {
+                "description": "n, number of documents containing term",
+                "details": [],
+                "value": 4
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 7
+              }
+            ],
+            "value": 0.5753642
+          },
+          {
+            "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+            "details": [
+              {
+                "description": "freq, occurrences of term within document",
+                "details": [],
+                "value": 2.0
+              },
+              {
+                "description": "k1, term saturation parameter",
+                "details": [],
+                "value": 1.2
+              },
+              {
+                "description": "b, length normalization parameter",
+                "details": [],
+                "value": 0.75
+              },
+              {
+                "description": "dl, length of field",
+                "details": [],
+                "value": 1.0
+              },
+              {
+                "description": "avgdl, average length of field",
+                "details": [],
+                "value": 5.857143
+              }
+            ],
+            "value": 0.8151094
+          }
+        ],
+        "value": 0.46898472
+      }
+    ],
+    "value": 0.46898472
+  },
+  "any_length quick fox": {
+    "description": "weight(any_length:\"quick fox\" in 0) [PerFieldSimilarity], result of:",
+    "details": [
+      {
+        "description": "score(freq=2.0), computed as boost * idf * tf from:",
+        "details": [
+          {
+            "description": "idf, sum of:",
+            "details": [
+              {
+                "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+                "details": [
+                  {
+                    "description": "n, number of documents containing term",
+                    "details": [],
+                    "value": 5
+                  },
+                  {
+                    "description": "N, total number of documents with field",
+                    "details": [],
+                    "value": 7
+                  }
+                ],
+                "value": 0.37469345
+              },
+              {
+                "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+                "details": [
+                  {
+                    "description": "n, number of documents containing term",
+                    "details": [],
+                    "value": 4
+                  },
+                  {
+                    "description": "N, total number of documents with field",
+                    "details": [],
+                    "value": 7
+                  }
+                ],
+                "value": 0.5753642
+              }
+            ],
+            "value": 0.9500576
+          },
+          {
+            "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+            "details": [
+              {
+                "description": "phraseFreq=2.0",
+                "details": [],
+                "value": 2.0
+              },
+              {
+                "description": "k1, term saturation parameter",
+                "details": [],
+                "value": 1.2
+              },
+              {
+                "description": "b, length normalization parameter",
+                "details": [],
+                "value": 0.75
+              },
+              {
+                "description": "dl, length of field",
+                "details": [],
+                "value": 1.0
+              },
+              {
+                "description": "avgdl, average length of field",
+                "details": [],
+                "value": 5.857143
+              }
+            ],
+            "value": 0.8151094
+          }
+        ],
+        "value": 0.77440083
+      }
+    ],
+    "value": 0.77440083
+  },
+  "boosted fox": {
+    "description": "weight(boosted:fox in 0) [PerFieldSimilarity], result of:",
+    "details": [
+      {
+        "description": "score(freq=2.0), computed as boost * idf * tf from:",
+        "details": [
+          {
+            "description": "boost",
+            "details": [],
+            "value": 2.0
+          },
+          {
+            "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+            "details": [
+              {
+                "description": "n, number of documents containing term",
+                "details": [],
+                "value": 4
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 7
+              }
+            ],
+            "value": 0.5753642
+          },
+          {
+            "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+            "details": [
+              {
+                "description": "freq, occurrences of term within document",
+                "details": [],
+                "value": 2.0
+              },
+              {
+                "description": "k1, term saturation parameter",
+                "details": [],
+                "value": 1.2
+              },
+              {
+                "description": "b, length normalization parameter",
+                "details": [],
+                "value": 0.75
+              },
+              {
+                "description": "dl, length of field",
+                "details": [],
+                "value": 4.0
+              },
+              {
+                "description": "avgdl, average length of field",
+                "details": [],
+                "value": 5.857143
+              }
+            ],
+            "value": 0.6861925
+          }
+        ],
+        "value": 0.7896211
+      }
+    ],
+    "value": 0.7896211
+  },
+  "boosted quick fox": {
+    "description": "weight(boosted:\"quick fox\" in 0) [PerFieldSimilarity], result of:",
+    "details": [
+      {
+        "description": "score(freq=2.0), computed as boost * idf * tf from:",
+        "details": [
+          {
+            "description": "idf, sum of:",
+            "details": [
+              {
+                "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+                "details": [
+                  {
+                    "description": "n, number of documents containing term",
+                    "details": [],
+                    "value": 5
+                  },
+                  {
+                    "description": "N, total number of documents with field",
+                    "details": [],
+                    "value": 7
+                  }
+                ],
+                "value": 0.37469345
+              },
+              {
+                "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+                "details": [
+                  {
+                    "description": "n, number of documents containing term",
+                    "details": [],
+                    "value": 4
+                  },
+                  {
+                    "description": "N, total number of documents with field",
+                    "details": [],
+                    "value": 7
+                  }
+                ],
+                "value": 0.5753642
+              }
+            ],
+            "value": 0.9500576
+          },
+          {
+            "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+            "details": [
+              {
+                "description": "phraseFreq=2.0",
+                "details": [],
+                "value": 2.0
+              },
+              {
+                "description": "k1, term saturation parameter",
+                "details": [],
+                "value": 1.2
+              },
+              {
+                "description": "b, length normalization parameter",
+                "details": [],
+                "value": 0.75
+              },
+              {
+                "description": "dl, length of field",
+                "details": [],
+                "value": 4.0
+              },
+              {
+                "description": "avgdl, average length of field",
+                "details": [],
+                "value": 5.857143
+              }
+            ],
+            "value": 0.6861925
+          }
+        ],
+        "value": 0.6519224
+      }
+    ],
+    "value": 0.6519224
+  },
+  "constant_boosted fox": {
+    "description": "weight(constant_boosted:fox in 0) [PerFieldSimilarity], result of:",
+    "details": [
+      {
+        "description": "score(BooleanWeight), computed from:",
+        "details": [
+          {
+            "description": "boost, query boost",
+            "details": [],
+            "value": 3.0
+          }
+        ],
+        "value": 3.0
+      }
+    ],
+    "value": 3.0
+  },
+  "constant_boosted quick fox": {
+    "description": "weight(constant_boosted:\"quick fox\" in 0) [PerFieldSimilarity], result of:",
+    "details": [
+      {
+        "description": "score(BooleanWeight), computed from:",
+        "details": [
+          {
+            "description": "boost, query boost",
+            "details": [],
+            "value": 1.0
+          }
+        ],
+        "value": 1.0
+      }
+    ],
+    "value": 1.0
+  },
+  "docs fox": {
+    "description": "weight(docs:fox in 0) [PerFieldSimilarity], result of:",
+    "details": [
+      {
+        "description": "score(freq=1.0), computed as boost * idf * tf from:",
+        "details": [
+          {
+            "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+            "details": [
+              {
+                "description": "n, number of documents containing term",
+                "details": [],
+                "value": 4
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 7
+              }
+            ],
+            "value": 0.5753642
+          },
+          {
+            "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+            "details": [
+              {
+                "description": "freq, occurrences of term within document",
+                "details": [],
+                "value": 1.0
+              },
+              {
+                "description": "k1, term saturation parameter",
+                "details": [],
+                "value": 1.2
+              },
+              {
+                "description": "b, length normalization parameter",
+                "details": [],
+                "value": 0.75
+              },
+              {
+                "description": "dl, length of field",
+                "details": [],
+                "value": 2.0
+              },
+              {
+                "description": "avgdl, average length of field",
+                "details": [],
+                "value": 4.285714
+              }
+            ],
+            "value": 0.5813953
+          }
+        ],
+        "value": 0.33451405
+      }
+    ],
+    "value": 0.33451405
+  },
+  "pairs fox": {
+    "description": "weight(pairs:fox in 0) [PerFieldSimilarity], result of:",
+    "details": [
+      {
+        "description": "score(freq=2.0), computed as boost * idf * tf from:",
+        "details": [
+          {
+            "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+            "details": [
+              {
+                "description": "n, number of documents containing term",
+                "details": [],
+                "value": 4
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 7
+              }
+            ],
+            "value": 0.5753642
+          },
+          {
+            "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+            "details": [
+              {
+                "description": "freq, occurrences of term within document",
+                "details": [],
+                "value": 2.0
+              },
+              {
+                "description": "k1, term saturation parameter",
+                "details": [],
+                "value": 1.2
+              },
+              {
+                "description": "b, length normalization parameter",
+                "details": [],
+                "value": 0.75
+              },
+              {
+                "description": "dl, length of field",
+                "details": [],
+                "value": 4.0
+              },
+              {
+                "description": "avgdl, average length of field",
+                "details": [],
+                "value": 5.857143
+              }
+            ],
+            "value": 0.6861925
+          }
+        ],
+        "value": 0.39481056
+      }
+    ],
+    "value": 0.39481056
+  },
+  "pairs quick fox": {
+    "description": "weight(pairs._index_phrase:quick fox in 0) [PerFieldSimilarity], result of:",
+    "details": [
+      {
+        "description": "score(freq=2.0), computed as boost * idf * tf from:",
+        "details": [
+          {
+            "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+            "details": [
+              {
+                "description": "n, number of documents containing term",
+                "details": [],
+                "value": 3
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 6
+              }
+            ],
+            "value": 0.6931472
+          },
+          {
+            "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+            "details": [
+              {
+                "description": "freq, occurrences of term within document",
+                "details": [],
+                "value": 2.0
+              },
+              {
+                "description": "k1, term saturation parameter",
+                "details": [],
+                "value": 1.2
+              },
+              {
+                "description": "b, length normalization parameter",
+                "details": [],
+                "value": 0.75
+              },
+              {
+                "description": "dl, length of field",
+                "details": [],
+                "value": 3.0
+              },
+              {
+                "description": "avgdl, average length of field",
+                "details": [],
+                "value": 5.6666665
+              }
+            ],
+            "value": 0.72033894
+          }
+        ],
+        "value": 0.49930093
+      }
+    ],
+    "value": 0.49930093
+  }
+}

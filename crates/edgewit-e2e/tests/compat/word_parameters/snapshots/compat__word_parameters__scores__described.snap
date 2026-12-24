@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters/scores.rs
+expression: seen
+---
+{
+  "{\"match\":{\"boosted\":{\"boost\":2,\"query\":\"quick fox\"}}}": "((boosted:quick)^2.0 (boosted:fox)^2.0)^2.0",
+  "{\"match\":{\"pairs\":{\"boost\":2,\"query\":\"quick fox\"}}}": "(pairs:quick pairs:fox)^2.0",
+  "{\"match\":{\"pairs_any_length\":{\"boost\":2,\"query\":\"quick fox\"}}}": "((pairs_any_length:quick)^2.0 (pairs_any_length:fox)^2.0)^2.0",
+  "{\"match_phrase\":{\"boosted\":\"the quick fox\"}}": "boosted:\"the quick fox\"",
+  "{\"match_phrase\":{\"boosted\":{\"query\":\"quick fox\",\"slop\":1}}}": "boosted:\"quick fox\"~1",
+  "{\"match_phrase\":{\"pairs\":\"the quick fox\"}}": "pairs._index_phrase:\"the quick quick fox\"",
+  "{\"match_phrase\":{\"pairs\":{\"query\":\"quick fox\",\"slop\":1}}}": "pairs:\"quick fox\"~1",
+  "{\"match_phrase\":{\"pairs_any_length\":\"the quick fox\"}}": "pairs_any_length._index_phrase:\"the quick quick fox\"",
+  "{\"match_phrase\":{\"pairs_any_length\":{\"query\":\"quick fox\",\"slop\":1}}}": "pairs_any_length:\"quick fox\"~1",
+  "{\"term\":{\"boosted\":\"fox\"}}": "(boosted:fox)^2.0",
+  "{\"term\":{\"pairs\":\"fox\"}}": "pairs:fox",
+  "{\"term\":{\"pairs_any_length\":\"fox\"}}": "(pairs_any_length:fox)^2.0"
+}

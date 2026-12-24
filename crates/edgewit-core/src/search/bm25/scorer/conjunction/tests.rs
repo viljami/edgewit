@@ -5,6 +5,7 @@ use tantivy::{
 };
 
 use super::*;
+use crate::search::bm25::tests::norm_cache;
 use crate::search::bm25::{Clause, places::Place, scorer::TextScorer};
 
 /// Word, weight: `a` and `b` in most documents (common), `c` in an eleventh of them.
@@ -102,7 +103,7 @@ fn skipping_keeps_the_same_best_hits() {
     let (index, field) = segment();
     let searcher = index.reader().unwrap().searcher();
     let reader = searcher.segment_reader(0);
-    let cache = norm_cache(3.0);
+    let cache = norm_cache(3);
     let every = every(reader, field, &cache);
     let mut hits: Vec<(f32, DocId)> = Vec::new();
     run(
@@ -130,7 +131,7 @@ fn without_a_threshold_every_match_is_passed_in_order() {
     let (index, field) = segment();
     let searcher = index.reader().unwrap().searcher();
     let reader = searcher.segment_reader(0);
-    let cache = norm_cache(3.0);
+    let cache = norm_cache(3);
     let mut passed = Vec::new();
     run(
         docs(reader, field),

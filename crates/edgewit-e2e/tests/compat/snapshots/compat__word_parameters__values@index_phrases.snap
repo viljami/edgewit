@@ -1,0 +1,106 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters.rs
+expression: seen
+---
+[
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_phrases] on mapper [f] of type [keyword]",
+        "unknown parameter [index_phrases] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Index phrases cannot be enabled on for match_only_text field. Use text field instead",
+        "Index phrases cannot be enabled on for match_only_text field. Use text field instead"
+      ],
+      "text": {
+        "index_phrases": true,
+        "type": "text"
+      }
+    },
+    "value": true
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_phrases] on mapper [f] of type [keyword]",
+        "unknown parameter [index_phrases] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": {
+        "type": "match_only_text"
+      },
+      "text": {
+        "type": "text"
+      }
+    },
+    "value": false
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_phrases] on mapper [f] of type [keyword]",
+        "unknown parameter [index_phrases] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Index phrases cannot be enabled on for match_only_text field. Use text field instead",
+        "Index phrases cannot be enabled on for match_only_text field. Use text field instead"
+      ],
+      "text": {
+        "index_phrases": true,
+        "type": "text"
+      }
+    },
+    "value": "true"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_phrases] on mapper [f] of type [keyword]",
+        "unknown parameter [index_phrases] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed.",
+        "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed."
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed.",
+        "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed."
+      ]
+    },
+    "value": "x"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_phrases] on mapper [f] of type [keyword]",
+        "unknown parameter [index_phrases] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: [index_phrases] on mapper [f] of type [match_only_text] must not have a [null] value",
+        "[index_phrases] on mapper [f] of type [match_only_text] must not have a [null] value"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: [index_phrases] on mapper [f] of type [text] must not have a [null] value",
+        "[index_phrases] on mapper [f] of type [text] must not have a [null] value"
+      ]
+    },
+    "value": null
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_phrases] on mapper [f] of type [keyword]",
+        "unknown parameter [index_phrases] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Failed to parse value [1] as only [true] or [false] are allowed.",
+        "Failed to parse mapping [_doc]: Failed to parse value [1] as only [true] or [false] are allowed."
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: Failed to parse value [1] as only [true] or [false] are allowed.",
+        "Failed to parse mapping [_doc]: Failed to parse value [1] as only [true] or [false] are allowed."
+      ]
+    },
+    "value": 1
+  }
+]

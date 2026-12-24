@@ -1,0 +1,67 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters/scores.rs
+expression: seen
+---
+{
+  "any_length": {
+    "0": 0.65356314,
+    "5": 0.77440083,
+    "6": 0.65356314
+  },
+  "boosted": {
+    "0": 0.53950644,
+    "5": 0.6519224,
+    "6": 0.25277328
+  },
+  "constant": {
+    "0": 1.0,
+    "5": 1.0,
+    "6": 1.0
+  },
+  "constant_boosted": {
+    "0": 1.0,
+    "5": 1.0,
+    "6": 1.0
+  },
+  "docs": [
+    "all shards failed",
+    "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+  ],
+  "docs_any_length": [
+    "all shards failed",
+    "failed to create query: field:[docs_any_length] was indexed without position data; cannot run PhraseQuery"
+  ],
+  "freqs": [
+    "all shards failed",
+    "failed to create query: field:[freqs] was indexed without position data; cannot run PhraseQuery"
+  ],
+  "pairs": {
+    "0": 0.428491,
+    "5": 0.49930093,
+    "6": 0.18823487
+  },
+  "pairs_any_length": {
+    "0": 0.4751412,
+    "5": 0.5638039,
+    "6": 0.4751412
+  },
+  "pairs_constant": {
+    "0": 1.0,
+    "5": 1.0,
+    "6": 1.0
+  },
+  "short_starts": [
+    "all shards failed",
+    "failed to create query: field:[short_starts] was indexed without position data; cannot run PhraseQuery"
+  ],
+  "starts": {
+    "0": 0.53950644,
+    "5": 0.6519224,
+    "6": 0.25277328
+  },
+  "vectors": {
+    "0": 0.53950644,
+    "5": 0.6519224,
+    "6": 0.25277328
+  }
+}

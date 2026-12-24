@@ -1,0 +1,124 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters.rs
+expression: seen
+---
+{
+  "boolean boost": {
+    "boost": 2.0,
+    "type": "boolean"
+  },
+  "boolean fielddata": [
+    "Failed to parse mapping [_doc]: unknown parameter [fielddata] on mapper [f] of type [boolean]",
+    "unknown parameter [fielddata] on mapper [f] of type [boolean]"
+  ],
+  "boolean index_options": {
+    "type": "boolean"
+  },
+  "boolean index_phrases": [
+    "Failed to parse mapping [_doc]: unknown parameter [index_phrases] on mapper [f] of type [boolean]",
+    "unknown parameter [index_phrases] on mapper [f] of type [boolean]"
+  ],
+  "boolean index_prefixes": [
+    "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [boolean]",
+    "unknown parameter [index_prefixes] on mapper [f] of type [boolean]"
+  ],
+  "boolean norms": [
+    "Failed to parse mapping [_doc]: unknown parameter [norms] on mapper [f] of type [boolean]",
+    "unknown parameter [norms] on mapper [f] of type [boolean]"
+  ],
+  "boolean similarity": {
+    "type": "boolean"
+  },
+  "boolean term_vector": [
+    "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [boolean]",
+    "unknown parameter [term_vector] on mapper [f] of type [boolean]"
+  ],
+  "date boost": {
+    "boost": 2.0,
+    "type": "date"
+  },
+  "date fielddata": [
+    "Failed to parse mapping [_doc]: unknown parameter [fielddata] on mapper [f] of type [date]",
+    "unknown parameter [fielddata] on mapper [f] of type [date]"
+  ],
+  "date index_options": {
+    "type": "date"
+  },
+  "date index_phrases": [
+    "Failed to parse mapping [_doc]: unknown parameter [index_phrases] on mapper [f] of type [date]",
+    "unknown parameter [index_phrases] on mapper [f] of type [date]"
+  ],
+  "date index_prefixes": [
+    "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [date]",
+    "unknown parameter [index_prefixes] on mapper [f] of type [date]"
+  ],
+  "date norms": [
+    "Failed to parse mapping [_doc]: unknown parameter [norms] on mapper [f] of type [date]",
+    "unknown parameter [norms] on mapper [f] of type [date]"
+  ],
+  "date similarity": {
+    "type": "date"
+  },
+  "date term_vector": [
+    "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [date]",
+    "unknown parameter [term_vector] on mapper [f] of type [date]"
+  ],
+  "ip boost": {
+    "type": "ip"
+  },
+  "ip fielddata": [
+    "Failed to parse mapping [_doc]: unknown parameter [fielddata] on mapper [f] of type [ip]",
+    "unknown parameter [fielddata] on mapper [f] of type [ip]"
+  ],
+  "ip index_options": {
+    "type": "ip"
+  },
+  "ip index_phrases": [
+    "Failed to parse mapping [_doc]: unknown parameter [index_phrases] on mapper [f] of type [ip]",
+    "unknown parameter [index_phrases] on mapper [f] of type [ip]"
+  ],
+  "ip index_prefixes": [
+    "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [ip]",
+    "unknown parameter [index_prefixes] on mapper [f] of type [ip]"
+  ],
+  "ip norms": [
+    "Failed to parse mapping [_doc]: unknown parameter [norms] on mapper [f] of type [ip]",
+    "unknown parameter [norms] on mapper [f] of type [ip]"
+  ],
+  "ip similarity": {
+    "type": "ip"
+  },
+  "ip term_vector": [
+    "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [ip]",
+    "unknown parameter [term_vector] on mapper [f] of type [ip]"
+  ],
+  "long boost": {
+    "type": "long"
+  },
+  "long fielddata": [
+    "Failed to parse mapping [_doc]: unknown parameter [fielddata] on mapper [f] of type [long]",
+    "unknown parameter [fielddata] on mapper [f] of type [long]"
+  ],
+  "long index_options": {
+    "type": "long"
+  },
+  "long index_phrases": [
+    "Failed to parse mapping [_doc]: unknown parameter [index_phrases] on mapper [f] of type [long]",
+    "unknown parameter [index_phrases] on mapper [f] of type [long]"
+  ],
+  "long index_prefixes": [
+    "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [long]",
+    "unknown parameter [index_prefixes] on mapper [f] of type [long]"
+  ],
+  "long norms": [
+    "Failed to parse mapping [_doc]: unknown parameter [norms] on mapper [f] of type [long]",
+    "unknown parameter [norms] on mapper [f] of type [long]"
+  ],
+  "long similarity": {
+    "type": "long"
+  },
+  "long term_vector": [
+    "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [long]",
+    "unknown parameter [term_vector] on mapper [f] of type [long]"
+  ]
+}

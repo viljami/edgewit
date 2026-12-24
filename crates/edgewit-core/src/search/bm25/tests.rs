@@ -42,6 +42,7 @@ fn idf_is_lucenes() {
     let stats = Stats {
         doc_count: 10,
         sum_total_term_freq: 40,
+        ..Stats::default()
     };
     // ln(1 + (10 - 1 + 0.5) / (1 + 0.5))
     assert_eq!(stats.idf(1).to_bits(), 1.992_430_2_f32.to_bits());
@@ -54,9 +55,39 @@ fn idf_is_lucenes() {
     assert_eq!(stats.phrase_idf(&[]).to_bits(), 0.0_f32.to_bits());
 }
 
+/// The cache for texts of `average` words.
+pub(super) fn norm_cache(average: u32) -> [f32; 256] {
+    weighed(average, Weighing::Full).norm_cache()
+}
+
+fn weighed(average: u32, weighing: Weighing) -> Stats {
+    Stats {
+        doc_count: 1,
+        sum_total_term_freq: average.into(),
+        weighing,
+    }
+}
+
+/// Without lengths every text weighs as one of a single word does.
+#[test]
+fn any_length_weighs_as_one_word() {
+    let cache = weighed(4, Weighing::AnyLength).norm_cache();
+    let one = norm_cache(4)[1].to_bits();
+    assert!(cache.iter().all(|weight| weight.to_bits() == one));
+}
+
+/// Neither how often a word occurs, nor how rare it is, nor the length counts.
+#[test]
+fn the_boost_alone_weighs() {
+    let stats = weighed(4, Weighing::Boost);
+    assert!(stats.norm_cache().iter().all(|weight| weight.is_infinite()));
+    assert_eq!(stats.idf(1).to_bits(), 1.0_f32.to_bits());
+    assert_eq!(stats.phrase_idf(&[1, 1]).to_bits(), 1.0_f32.to_bits());
+}
+
 #[test]
 fn norm_cache_scales_by_length_over_average() {
-    let cache = norm_cache(4.0);
+    let cache = norm_cache(4);
     // A document of average length: 1 / k1.
     assert!((cache[4] - 1.0 / K1).abs() < f32::EPSILON);
     assert!(cache[2] > cache[4] && cache[4] > cache[8]);

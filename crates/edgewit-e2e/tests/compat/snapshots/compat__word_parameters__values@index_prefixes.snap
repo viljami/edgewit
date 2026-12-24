@@ -1,0 +1,264 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters.rs
+expression: seen
+---
+[
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [keyword]",
+        "unknown parameter [index_prefixes] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": {
+        "type": "match_only_text"
+      },
+      "text": {
+        "type": "text"
+      }
+    },
+    "value": null
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [keyword]",
+        "unknown parameter [index_prefixes] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Index prefixes cannot be enabled on for match_only_text field. Use text field instead",
+        "Index prefixes cannot be enabled on for match_only_text field. Use text field instead"
+      ],
+      "text": {
+        "index_prefixes": {
+          "max_chars": 5,
+          "min_chars": 2
+        },
+        "type": "text"
+      }
+    },
+    "value": {}
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [keyword]",
+        "unknown parameter [index_prefixes] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Index prefixes cannot be enabled on for match_only_text field. Use text field instead",
+        "Index prefixes cannot be enabled on for match_only_text field. Use text field instead"
+      ],
+      "text": {
+        "index_prefixes": {
+          "max_chars": 5,
+          "min_chars": 1
+        },
+        "type": "text"
+      }
+    },
+    "value": {
+      "min_chars": 1
+    }
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [keyword]",
+        "unknown parameter [index_prefixes] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Index prefixes cannot be enabled on for match_only_text field. Use text field instead",
+        "Index prefixes cannot be enabled on for match_only_text field. Use text field instead"
+      ],
+      "text": {
+        "index_prefixes": {
+          "max_chars": 19,
+          "min_chars": 2
+        },
+        "type": "text"
+      }
+    },
+    "value": {
+      "max_chars": 19
+    }
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [keyword]",
+        "unknown parameter [index_prefixes] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Index prefixes cannot be enabled on for match_only_text field. Use text field instead",
+        "Index prefixes cannot be enabled on for match_only_text field. Use text field instead"
+      ],
+      "text": {
+        "index_prefixes": {
+          "max_chars": 3,
+          "min_chars": 3
+        },
+        "type": "text"
+      }
+    },
+    "value": {
+      "max_chars": "3",
+      "min_chars": "3"
+    }
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [keyword]",
+        "unknown parameter [index_prefixes] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Index prefixes cannot be enabled on for match_only_text field. Use text field instead",
+        "Index prefixes cannot be enabled on for match_only_text field. Use text field instead"
+      ],
+      "text": {
+        "index_prefixes": {
+          "max_chars": 5,
+          "min_chars": 2
+        },
+        "type": "text"
+      }
+    },
+    "value": {
+      "min_chars": null
+    }
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [keyword]",
+        "unknown parameter [index_prefixes] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: min_chars [6] must be less than max_chars [5]",
+        "Failed to parse mapping [_doc]: min_chars [6] must be less than max_chars [5]"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: min_chars [6] must be less than max_chars [5]",
+        "Failed to parse mapping [_doc]: min_chars [6] must be less than max_chars [5]"
+      ]
+    },
+    "value": {
+      "min_chars": 6
+    }
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [keyword]",
+        "unknown parameter [index_prefixes] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: min_chars [0] must be greater than zero",
+        "Failed to parse mapping [_doc]: min_chars [0] must be greater than zero"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: min_chars [0] must be greater than zero",
+        "Failed to parse mapping [_doc]: min_chars [0] must be greater than zero"
+      ]
+    },
+    "value": {
+      "min_chars": 0
+    }
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [keyword]",
+        "unknown parameter [index_prefixes] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: max_chars [20] must be less than 20",
+        "Failed to parse mapping [_doc]: max_chars [20] must be less than 20"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: max_chars [20] must be less than 20",
+        "Failed to parse mapping [_doc]: max_chars [20] must be less than 20"
+      ]
+    },
+    "value": {
+      "max_chars": 20
+    }
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [keyword]",
+        "unknown parameter [index_prefixes] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: min_chars [2] must be less than max_chars [1]",
+        "Failed to parse mapping [_doc]: min_chars [2] must be less than max_chars [1]"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: min_chars [2] must be less than max_chars [1]",
+        "Failed to parse mapping [_doc]: min_chars [2] must be less than max_chars [1]"
+      ]
+    },
+    "value": {
+      "max_chars": 1
+    }
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [keyword]",
+        "unknown parameter [index_prefixes] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: 2.5 is not an integer value",
+        "Failed to parse mapping [_doc]: 2.5 is not an integer value"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: 2.5 is not an integer value",
+        "Failed to parse mapping [_doc]: 2.5 is not an integer value"
+      ]
+    },
+    "value": {
+      "min_chars": 2.5
+    }
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [keyword]",
+        "unknown parameter [index_prefixes] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: For input string: \"x\"",
+        "Failed to parse mapping [_doc]: For input string: \"x\""
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: For input string: \"x\"",
+        "Failed to parse mapping [_doc]: For input string: \"x\""
+      ]
+    },
+    "value": {
+      "min_chars": "x"
+    }
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [keyword]",
+        "unknown parameter [index_prefixes] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [x : 1] [y : a]",
+        "Mapping definition for [f] has unsupported parameters:  [x : 1] [y : a]"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [x : 1] [y : a]",
+        "Mapping definition for [f] has unsupported parameters:  [x : 1] [y : a]"
+      ]
+    },
+    "value": {
+      "x": 1,
+      "y": "a"
+    }
+  }
+]

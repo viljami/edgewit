@@ -6,7 +6,7 @@ use tantivy::{
 };
 
 use super::*;
-use crate::search::bm25::{Clause, norm_cache, places::Place, scorer::TextScorer};
+use crate::search::bm25::{Clause, places::Place, scorer::TextScorer, tests::norm_cache};
 
 /// Hits as (score, document), best first.
 type Hits = Vec<(f32, DocId)>;
@@ -58,7 +58,7 @@ fn both_ways(keep: usize) -> (Hits, Hits, usize) {
         };
         ClauseDocs::new(postings, clause, 2.0)
     };
-    let cache = norm_cache(3.0);
+    let cache = norm_cache(3);
     let mut scorer = TextScorer::new(vec![docs()], 1, None, &cache);
     let mut every = Vec::new();
     while scorer.doc() != TERMINATED {

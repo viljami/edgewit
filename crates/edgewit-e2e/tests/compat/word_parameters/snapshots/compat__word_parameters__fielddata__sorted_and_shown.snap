@@ -1,0 +1,678 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters/fielddata.rs
+expression: seen
+---
+[
+  {
+    "answer": [
+      null,
+      [
+        [
+          "8",
+          [
+            "10",
+            8
+          ],
+          null
+        ],
+        [
+          "2",
+          [
+            "a",
+            2
+          ],
+          null
+        ],
+        [
+          "1",
+          [
+            "brown",
+            1
+          ],
+          null
+        ],
+        [
+          "0",
+          [
+            "fox",
+            0
+          ],
+          null
+        ],
+        [
+          "5",
+          [
+            "fox",
+            5
+          ],
+          null
+        ],
+        [
+          "6",
+          [
+            "fox",
+            6
+          ],
+          null
+        ],
+        [
+          "3",
+          [
+            "the",
+            3
+          ],
+          null
+        ],
+        [
+          "7",
+          [
+            null,
+            7
+          ],
+          null
+        ],
+        [
+          "none",
+          [
+            null,
+            9
+          ],
+          null
+        ]
+      ]
+    ],
+    "body": {
+      "sort": [
+        {
+          "words": "asc"
+        },
+        "n"
+      ]
+    }
+  },
+  {
+    "answer": [
+      null,
+      [
+        [
+          "6",
+          [
+            "words",
+            6
+          ],
+          null
+        ],
+        [
+          "0",
+          [
+            "the",
+            0
+          ],
+          null
+        ],
+        [
+          "2",
+          [
+            "the",
+            2
+          ],
+          null
+        ],
+        [
+          "3",
+          [
+            "the",
+            3
+          ],
+          null
+        ],
+        [
+          "8",
+          [
+            "straße",
+            8
+          ],
+          null
+        ],
+        [
+          "1",
+          [
+            "quick",
+            1
+          ],
+          null
+        ],
+        [
+          "5",
+          [
+            "quick",
+            5
+          ],
+          null
+        ],
+        [
+          "7",
+          [
+            null,
+            7
+          ],
+          null
+        ],
+        [
+          "none",
+          [
+            null,
+            9
+          ],
+          null
+        ]
+      ]
+    ],
+    "body": {
+      "sort": [
+        {
+          "words": "desc"
+        },
+        "n"
+      ]
+    }
+  },
+  {
+    "answer": [
+      null,
+      [
+        [
+          "7",
+          [
+            null,
+            7
+          ],
+          null
+        ],
+        [
+          "none",
+          [
+            null,
+            9
+          ],
+          null
+        ],
+        [
+          "1",
+          [
+            "quick",
+            1
+          ],
+          null
+        ],
+        [
+          "5",
+          [
+            "quick",
+            5
+          ],
+          null
+        ],
+        [
+          "8",
+          [
+            "straße",
+            8
+          ],
+          null
+        ],
+        [
+          "0",
+          [
+            "the",
+            0
+          ],
+          null
+        ],
+        [
+          "2",
+          [
+            "the",
+            2
+          ],
+          null
+        ],
+        [
+          "3",
+          [
+            "the",
+            3
+          ],
+          null
+        ],
+        [
+          "6",
+          [
+            "words",
+            6
+          ],
+          null
+        ]
+      ]
+    ],
+    "body": {
+      "sort": [
+        {
+          "words": {
+            "missing": "_first",
+            "mode": "max",
+            "order": "asc"
+          }
+        },
+        "n"
+      ]
+    }
+  },
+  {
+    "answer": [
+      null,
+      [
+        [
+          "2",
+          [
+            "a",
+            2
+          ],
+          null
+        ],
+        [
+          "1",
+          [
+            "brown",
+            1
+          ],
+          null
+        ],
+        [
+          "7",
+          [
+            "e",
+            7
+          ],
+          null
+        ],
+        [
+          "none",
+          [
+            "e",
+            9
+          ],
+          null
+        ],
+        [
+          "0",
+          [
+            "fox",
+            0
+          ],
+          null
+        ],
+        [
+          "5",
+          [
+            "fox",
+            5
+          ],
+          null
+        ],
+        [
+          "6",
+          [
+            "fox",
+            6
+          ],
+          null
+        ],
+        [
+          "8",
+          [
+            "quick",
+            8
+          ],
+          null
+        ],
+        [
+          "3",
+          [
+            "the",
+            3
+          ],
+          null
+        ]
+      ]
+    ],
+    "body": {
+      "sort": [
+        {
+          "words.plain": {
+            "missing": "e",
+            "order": "asc"
+          }
+        },
+        "n"
+      ]
+    }
+  },
+  {
+    "answer": [
+      "all shards failed",
+      "we only support AVG, MEDIAN and SUM on number based fields"
+    ],
+    "body": {
+      "sort": [
+        {
+          "words": {
+            "mode": "avg",
+            "order": "asc"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "answer": [
+      null,
+      [
+        [
+          "1",
+          [
+            "brown",
+            1
+          ],
+          null
+        ],
+        [
+          "0",
+          [
+            "fox",
+            0
+          ],
+          null
+        ],
+        [
+          "5",
+          [
+            "fox",
+            5
+          ],
+          null
+        ],
+        [
+          "6",
+          [
+            "fox",
+            6
+          ],
+          null
+        ],
+        [
+          "3",
+          [
+            "the",
+            3
+          ],
+          null
+        ],
+        [
+          "7",
+          [
+            null,
+            7
+          ],
+          null
+        ],
+        [
+          "none",
+          [
+            null,
+            9
+          ],
+          null
+        ]
+      ]
+    ],
+    "body": {
+      "search_after": [
+        "brown",
+        0
+      ],
+      "sort": [
+        {
+          "words": "asc"
+        },
+        "n"
+      ]
+    }
+  },
+  {
+    "answer": [
+      null,
+      [
+        [
+          "0",
+          [
+            0
+          ],
+          {
+            "words": [
+              "fox",
+              "quick",
+              "the"
+            ],
+            "words.plain": [
+              "fox",
+              "quick",
+              "the"
+            ]
+          }
+        ],
+        [
+          "1",
+          [
+            1
+          ],
+          {
+            "words": [
+              "brown",
+              "dog",
+              "quick"
+            ],
+            "words.plain": [
+              "brown",
+              "dog",
+              "quick"
+            ]
+          }
+        ],
+        [
+          "2",
+          [
+            2
+          ],
+          {
+            "words": [
+              "a",
+              "and",
+              "brown",
+              "dog",
+              "fox",
+              "quick",
+              "the"
+            ],
+            "words.plain": [
+              "a",
+              "and",
+              "brown",
+              "dog",
+              "fox",
+              "quick",
+              "the"
+            ]
+          }
+        ],
+        [
+          "3",
+          [
+            3
+          ],
+          {
+            "words": [
+              "the"
+            ],
+            "words.plain": [
+              "the"
+            ]
+          }
+        ],
+        [
+          "5",
+          [
+            5
+          ],
+          {
+            "words": [
+              "fox",
+              "quick"
+            ],
+            "words.plain": [
+              "fox",
+              "quick"
+            ]
+          }
+        ],
+        [
+          "6",
+          [
+            6
+          ],
+          {
+            "words": [
+              "fox",
+              "here",
+              "in",
+              "jumps",
+              "many",
+              "other",
+              "over",
+              "quick",
+              "text",
+              "this",
+              "words"
+            ],
+            "words.plain": [
+              "fox",
+              "here",
+              "in",
+              "jumps",
+              "many",
+              "other",
+              "over",
+              "quick",
+              "text",
+              "this",
+              "words"
+            ]
+          }
+        ],
+        [
+          "7",
+          [
+            7
+          ],
+          null
+        ],
+        [
+          "8",
+          [
+            8
+          ],
+          {
+            "words": [
+              "10",
+              "9",
+              "quick",
+              "straße"
+            ],
+            "words.plain": [
+              "quick",
+              "straße"
+            ]
+          }
+        ],
+        [
+          "none",
+          [
+            9
+          ],
+          null
+        ]
+      ]
+    ],
+    "body": {
+      "docvalue_fields": [
+        "words",
+        "words.plain"
+      ],
+      "sort": [
+        "n"
+      ]
+    }
+  },
+  {
+    "answer": [
+      "all shards failed",
+      "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [without] in order to load field data by uninverting the inverted index. Note that this can use significant memory."
+    ],
+    "body": {
+      "docvalue_fields": [
+        "without"
+      ]
+    }
+  },
+  {
+    "answer": [
+      "all shards failed",
+      "Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [without] in order to load field data by uninverting the inverted index. Note that this can use significant memory."
+    ],
+    "body": {
+      "sort": [
+        "without"
+      ]
+    }
+  },
+  {
+    "once": {
+      "text": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "text"
+      }
+    },
+    "without": {
+      "text": {
+        "aggregatable": false,
+        "searchable": true,
+        "type": "text"
+      }
+    },
+    "words": {
+      "text": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "text"
+      }
+    },
+    "words.plain": {
+      "text": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "text"
+      }
+    }
+  }
+]

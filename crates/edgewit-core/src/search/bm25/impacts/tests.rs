@@ -4,7 +4,7 @@ use tantivy::{
 };
 
 use super::*;
-use crate::search::bm25::norm_cache;
+use crate::search::bm25::tests::norm_cache;
 
 /// One segment of `docs` documents; document `d` holds the word `a` `1 + (d * 7919) % 13` times, every third none.
 fn segment(docs: u32) -> (Index, Term) {
@@ -72,7 +72,7 @@ fn pruning_keeps_the_same_best_hits() {
     let searcher = index.reader().unwrap().searcher();
     let reader = searcher.segment_reader(0);
     let blocks = blocks(reader, &term, None).unwrap().unwrap();
-    let cache = norm_cache(3.0);
+    let cache = norm_cache(3);
     let scoring = Scoring {
         weight: 1.7,
         norms: None,

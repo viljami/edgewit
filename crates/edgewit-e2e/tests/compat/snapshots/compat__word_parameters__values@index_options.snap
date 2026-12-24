@@ -1,0 +1,101 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters.rs
+expression: seen
+---
+[
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: Unknown value [positions] for field [index_options] - accepted values are [docs, freqs]",
+        "Unknown value [positions] for field [index_options] - accepted values are [docs, freqs]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Unknown value [positions] for field [index_options] - accepted values are [docs]",
+        "Unknown value [positions] for field [index_options] - accepted values are [docs]"
+      ],
+      "text": {
+        "type": "text"
+      }
+    },
+    "value": "positions"
+  },
+  {
+    "answers": {
+      "keyword": {
+        "type": "keyword"
+      },
+      "match_only_text": {
+        "type": "match_only_text"
+      },
+      "text": {
+        "index_options": "docs",
+        "type": "text"
+      }
+    },
+    "value": "docs"
+  },
+  {
+    "answers": {
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Unknown value [freqs] for field [index_options] - accepted values are [docs]",
+        "Unknown value [freqs] for field [index_options] - accepted values are [docs]"
+      ],
+      "text": {
+        "index_options": "freqs",
+        "type": "text"
+      }
+    },
+    "value": "freqs"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: Unknown value [offsets] for field [index_options] - accepted values are [docs, freqs]",
+        "Unknown value [offsets] for field [index_options] - accepted values are [docs, freqs]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Unknown value [offsets] for field [index_options] - accepted values are [docs]",
+        "Unknown value [offsets] for field [index_options] - accepted values are [docs]"
+      ],
+      "text": {
+        "index_options": "offsets",
+        "type": "text"
+      }
+    },
+    "value": "offsets"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: Unknown value [x] for field [index_options] - accepted values are [docs, freqs]",
+        "Unknown value [x] for field [index_options] - accepted values are [docs, freqs]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Unknown value [x] for field [index_options] - accepted values are [docs]",
+        "Unknown value [x] for field [index_options] - accepted values are [docs]"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: Unknown value [x] for field [index_options] - accepted values are [positions, docs, freqs, offsets]",
+        "Unknown value [x] for field [index_options] - accepted values are [positions, docs, freqs, offsets]"
+      ]
+    },
+    "value": "x"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: Unknown value [1] for field [index_options] - accepted values are [docs, freqs]",
+        "Unknown value [1] for field [index_options] - accepted values are [docs, freqs]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Unknown value [1] for field [index_options] - accepted values are [docs]",
+        "Unknown value [1] for field [index_options] - accepted values are [docs]"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: Unknown value [1] for field [index_options] - accepted values are [positions, docs, freqs, offsets]",
+        "Unknown value [1] for field [index_options] - accepted values are [positions, docs, freqs, offsets]"
+      ]
+    },
+    "value": 1
+  }
+]

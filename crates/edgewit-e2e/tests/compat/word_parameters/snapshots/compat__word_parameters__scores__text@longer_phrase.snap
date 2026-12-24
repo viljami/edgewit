@@ -1,0 +1,49 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters/scores.rs
+expression: seen
+---
+{
+  "any_length": {
+    "0": 2.4445028
+  },
+  "boosted": {
+    "0": 2.0179
+  },
+  "constant": {
+    "0": 2.0
+  },
+  "constant_boosted": {
+    "0": 2.0
+  },
+  "docs": [
+    "all shards failed",
+    "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+  ],
+  "docs_any_length": [
+    "all shards failed",
+    "failed to create query: field:[docs_any_length] was indexed without position data; cannot run PhraseQuery"
+  ],
+  "freqs": [
+    "all shards failed",
+    "failed to create query: field:[freqs] was indexed without position data; cannot run PhraseQuery"
+  ],
+  "pairs": {
+    "0": 2.129966
+  },
+  "pairs_any_length": {
+    "0": 2.3618574
+  },
+  "pairs_constant": {
+    "0": 2.0
+  },
+  "short_starts": [
+    "all shards failed",
+    "failed to create query: field:[short_starts] was indexed without position data; cannot run PhraseQuery"
+  ],
+  "starts": {
+    "0": 2.0179
+  },
+  "vectors": {
+    "0": 2.0179
+  }
+}
