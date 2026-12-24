@@ -384,6 +384,9 @@ again, and get searches once you raise the weight.
 
 A shard with no copy in another zone is out as well until the zone is back, so give indices replicas first.
 
+Most of the cluster-manager-eligible nodes in the other zones have to be running, else the request is refused. With three
+zones of one such node each, start the one that is down before you take another zone out.
+
 ## What runs where
 
 Every node answers every request. Index and mapping changes run on the cluster manager, and the answer comes once
@@ -403,7 +406,8 @@ curl -s -XPOST 'localhost:9200/_cluster/voting_config_exclusions?node_names=edge
 curl -s -XDELETE 'localhost:9200/_cluster/voting_config_exclusions'
 ```
 
-The `DELETE` waits until the excluded node has left, forgets it, and clears the exclusions. Its replicas are rebuilt
+The `POST` is refused while most of the nodes that would be left to vote are not running. The `DELETE` waits until the
+excluded node has left, forgets it, and clears the exclusions. Its replicas are rebuilt
 on the other nodes. If the node held the only copy of a shard (an index without replicas), Edgewit refuses to forget it
 and says which index: start the node again, add replicas first, or bring the shard back from
 [object storage](#keep-shards-in-object-storage).
