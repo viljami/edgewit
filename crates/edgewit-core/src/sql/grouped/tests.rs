@@ -3,7 +3,12 @@ use serde_json::{Value, json};
 use super::{Group, PAGE, aggregates, body, page, passes, rows};
 use crate::{
     mapping::Mappings,
-    sql::{SqlError, parser::select_of, rows::columns},
+    sql::{
+        SqlError,
+        expression::{Context, Dialect},
+        parser::select_of,
+        rows::columns,
+    },
 };
 
 fn mappings() -> Mappings {
@@ -52,7 +57,7 @@ fn a_group_by_becomes_a_composite_of_terms_with_its_metrics() {
     let searched = body(
         &select,
         &found,
-        &mappings(),
+        (&mappings(), &Context::new(Dialect::Sql)),
         &[false],
         Some(&json!({"g0": "x"})),
     );
@@ -77,7 +82,13 @@ fn aggregates_without_group_by_count_every_hit() {
     let select = select_of("SELECT count(*), avg(n) FROM a");
     let found = aggregates(&select);
 
-    let searched = body(&select, &found, &mappings(), &[], None);
+    let searched = body(
+        &select,
+        &found,
+        (&mappings(), &Context::new(Dialect::Sql)),
+        &[],
+        None,
+    );
     let (groups, after) = page(
         &select,
         &found,
@@ -110,7 +121,13 @@ fn an_unknown_field_is_refused() {
     let select = select_of("SELECT sum(nope) FROM a");
 
     assert_eq!(
-        body(&select, &aggregates(&select), &mappings(), &[], None),
+        body(
+            &select,
+            &aggregates(&select),
+            (&mappings(), &Context::new(Dialect::Sql)),
+            &[],
+            None
+        ),
         Err(SqlError::unknown_field("nope"))
     );
 }
@@ -205,7 +222,7 @@ fn each_pass_searches_the_groups_missing_some_fields() {
     let searched = body(
         &select,
         &aggregates(&select),
-        &mappings(),
+        (&mappings(), &Context::new(Dialect::Sql)),
         &[false, true],
         None,
     );

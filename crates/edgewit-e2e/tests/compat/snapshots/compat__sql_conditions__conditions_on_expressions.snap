@@ -1,0 +1,157 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_conditions.rs
+expression: "lines.join(\"\\n\")"
+---
+SQL n > f | 
+SQL f < n | 
+SQL 2 < n | a 3, Ab 5
+SQL 3 != n | a 1, b 2, c -4, Ab 5
+SQL n = 1 + 1 | b 2
+SQL n >= abs(-3) | a 3, Ab 5
+SQL k = upper('a') | 
+SQL k like 'a%' | a 1, a 3, Ab 5
+SQL t like 'hello a%' | a 1, a 3, Ab 5
+SQL n not in (1, 2) | a 3, c -4, Ab 5
+SQL f not in (1.5, 2.5) | a 3, c -4, Ab 5
+SQL f between 1 and 3 | a 1, b 2
+SQL f not between 1 and 3 | a 3, c -4, Ab 5
+SQL isnull(f) | a 3
+SQL isnull(ts) or n = 1 | a 1, c -4
+SQL n > 1 and (k = 'a' or f > 5) and not k = 'b' | a 3, Ab 5
+SQL not n = 1 | b 2, a 3, c -4, Ab 5
+SQL not f > 2 | a 1, a 3, c -4
+SQL not (f > 2 or n = 1) | a 3, c -4
+SQL not (f > 2 and n = 1) | a 1, b 2, a 3, c -4, Ab 5
+SQL not f != 2.5 | b 2, a 3
+SQL not f in (1.5) | b 2, a 3, c -4, Ab 5
+SQL not (f in (1.5) or n = 3) | b 2, c -4, Ab 5
+SQL not f between 1 and 3 | a 3, c -4, Ab 5
+SQL not (f + 1 > 100) | a 1, b 2, a 3, c -4, Ab 5
+SQL not (f + 1 > 2 or n > 3) | a 3, c -4
+SQL not (f + 1 > 2 and n > 0) | a 3, c -4
+SQL ts > '2024-01-31 10:15:00' | a 1, b 2
+SQL ts <= '2024-01-31' | a 3, Ab 5
+SQL ts = '2023-12-31' | a 3
+SQL ts != '2023-12-31' | a 1, b 2, Ab 5
+SQL ts between '2024-01-01' and '2024-01-31' | 
+SQL ts in ('2024-01-31 10:15:30', '2023-12-31') | a 1, a 3
+SQL ts > '2024-01-31T10:15:00Z' | a 1, b 2
+SQL ts > date('2024-01-01') | a 1, b 2
+SQL ts >= timestamp('2024-01-31 10:15:30') | a 1, b 2
+SQL ts < date_sub(timestamp('2024-02-10 00:00:00'), interval 15 day) | a 3, Ab 5
+SQL ts > date_add(now(), interval -100 year) | a 1, b 2, a 3, Ab 5
+SQL ts between date('2024-01-01') and date('2024-12-31') | a 1, b 2
+SQL time(ts) > time('11:00:00') | b 2, Ab 5
+SQL date(ts) = date('2024-01-31') | a 1
+SQL year(ts) = 2024 | a 1, b 2
+SQL year(ts) not in (2023, 2024) | c -4, Ab 5
+SQL month(ts) != 1 | b 2, a 3, Ab 5
+SQL hour(ts) = 12 or f = 0.5 | c -4, Ab 5
+SQL dayname(ts) = 'Sunday' and n > 3 | Ab 5
+SQL date_format(ts, '%Y-%m') = '2024-01' | a 1
+SQL n + 1 > 3 | a 3, Ab 5
+SQL n % 2 = 0 | b 2, c -4
+SQL n * 2 > 5 and n - 1 < 4 | a 3
+SQL sqrt(n) > 1 | b 2, a 3, Ab 5
+SQL f + 1 != 3.5 | a 1, c -4, Ab 5
+SQL ifnull(f, 0) = 0 | a 3
+SQL upper(k) = 'A' or n between 2 and 3 | a 1, b 2, a 3
+SQL length(k) + n > 6 | Ab 5
+SQL concat(k, 'x') = 'ax' | a 1, a 3
+SQL lower(k) = k | a 1, b 2, a 3, c -4
+SQL not lower(k) = k | Ab 5
+SQL isnull(upper(k)) | 
+SQL cast(n as string) = '3' | a 3
+SQL if(n > 2, 'x', 'y') = 'x' | a 3, Ab 5
+SQL 1 = 1 | a 1, b 2, a 3, c -4, Ab 5
+SQL 1 = 2 | 
+SQL n > 1 and 1 = 1 | b 2, a 3, Ab 5
+SQL zz = 1 | 400 Bad Request "SemanticCheckException": can't resolve Symbol(namespace=FIELD_NAME, name=zz) in type env
+SQL year(zz) = 1 | 400 Bad Request "SemanticCheckException": can't resolve Symbol(namespace=FIELD_NAME, name=zz) in type env
+SQL f IS NULL | a 3
+SQL f IS NOT NULL | a 1, b 2, c -4, Ab 5
+SQL upper(k) IS NULL | 
+SQL k NOT LIKE 'a%' | b 2, c -4
+SQL lower(k) NOT LIKE 'a%' | b 2, c -4
+SQL ts = DATE '2023-12-31' | a 3
+SQL CASE WHEN n > 2 THEN 'x' ELSE 'y' END = 'x' | a 3, Ab 5
+SQL t = 'hello' | a 1, b 2, a 3, c -4, Ab 5
+SQL t = 'hello a' | 
+PPL n > f | 
+PPL f < n | 
+PPL 2 < n | Ab 5, a 3
+PPL 3 != n | Ab 5, a 1, b 2, c -4
+PPL n = 1 + 1 | b 2
+PPL n >= abs(-3) | Ab 5, a 3
+PPL k = upper('a') | 
+PPL k like 'a%' | Ab 5, a 1, a 3
+PPL t like 'hello a%' | Ab 5, a 1, a 3
+PPL n not in (1, 2) | Ab 5, a 3, c -4
+PPL f not in (1.5, 2.5) | Ab 5, c -4
+PPL f between 1 and 3 | a 1, b 2
+PPL f not between 1 and 3 | Ab 5, c -4
+PPL isnull(f) | a 3
+PPL isnull(ts) or n = 1 | a 1, c -4
+PPL n > 1 and (k = 'a' or f > 5) and not k = 'b' | Ab 5, a 3
+PPL not n = 1 | Ab 5, a 3, b 2, c -4
+PPL not f > 2 | a 1, c -4
+PPL not (f > 2 or n = 1) | c -4
+PPL not (f > 2 and n = 1) | Ab 5, a 1, a 3, b 2, c -4
+PPL not f != 2.5 | b 2
+PPL not f in (1.5) | Ab 5, b 2, c -4
+PPL not (f in (1.5) or n = 3) | Ab 5, b 2, c -4
+PPL not f between 1 and 3 | Ab 5, c -4
+PPL not (f + 1 > 100) | Ab 5, a 1, b 2, c -4
+PPL not (f + 1 > 2 or n > 3) | c -4
+PPL not (f + 1 > 2 and n > 0) | c -4
+PPL ts > '2024-01-31 10:15:00' | a 1, b 2
+PPL ts <= '2024-01-31' | Ab 5, a 3
+PPL ts = '2023-12-31' | a 3
+PPL ts != '2023-12-31' | Ab 5, a 1, b 2
+PPL ts between '2024-01-01' and '2024-01-31' | 
+PPL ts in ('2024-01-31 10:15:30', '2023-12-31') | a 1, a 3
+PPL ts > '2024-01-31T10:15:00Z' | a 1, b 2
+PPL ts > date('2024-01-01') | a 1, b 2
+PPL ts >= timestamp('2024-01-31 10:15:30') | a 1, b 2
+PPL ts < date_sub(timestamp('2024-02-10 00:00:00'), interval 15 day) | Ab 5, a 3
+PPL ts > date_add(now(), interval -100 year) | Ab 5, a 1, a 3, b 2
+PPL ts between date('2024-01-01') and date('2024-12-31') | a 1, b 2
+PPL time(ts) > time('11:00:00') | Ab 5, b 2
+PPL date(ts) = date('2024-01-31') | a 1
+PPL year(ts) = 2024 | a 1, b 2
+PPL year(ts) not in (2023, 2024) | Ab 5
+PPL month(ts) != 1 | Ab 5, a 3, b 2
+PPL hour(ts) = 12 or f = 0.5 | Ab 5, c -4
+PPL dayname(ts) = 'Sunday' and n > 3 | Ab 5
+PPL date_format(ts, '%Y-%m') = '2024-01' | a 1
+PPL n + 1 > 3 | Ab 5, a 3
+PPL n % 2 = 0 | b 2, c -4
+PPL n * 2 > 5 and n - 1 < 4 | a 3
+PPL sqrt(n) > 1 | Ab 5, a 3, b 2
+PPL f + 1 != 3.5 | Ab 5, a 1, c -4
+PPL ifnull(f, 0) = 0 | a 3
+PPL upper(k) = 'A' or n between 2 and 3 | a 1, a 3, b 2
+PPL length(k) + n > 6 | Ab 5
+PPL concat(k, 'x') = 'ax' | a 1, a 3
+PPL lower(k) = k | a 1, a 3, b 2, c -4
+PPL not lower(k) = k | Ab 5
+PPL isnull(upper(k)) | 
+PPL cast(n as string) = '3' | a 3
+PPL if(n > 2, 'x', 'y') = 'x' | Ab 5, a 3
+PPL 1 = 1 | Ab 5, a 1, a 3, b 2, c -4
+PPL 1 = 2 | 
+PPL n > 1 and 1 = 1 | Ab 5, a 3, b 2
+PPL zz = 1 | 400 Bad Request "IllegalArgumentException": Field [zz] not found.
+PPL year(zz) = 1 | 400 Bad Request "IllegalArgumentException": Field [zz] not found.
+PPL b | a 1, a 3
+PPL not b | Ab 5, b 2
+PPL b and n > 1 | a 3
+PPL isnotnull(f) | Ab 5, a 1, b 2, c -4
+PPL not isnull(f) | Ab 5, a 1, b 2, c -4
+PPL like(lower(k), 'a%') | Ab 5, a 1, a 3
+PPL not like(k, 'a%') | b 2, c -4
+PPL n > 1 xor f > 1 | a 1
+PPL t = 'hello' | 
+PPL t = 'hello a' | a 1, a 3
+PPL t != 'hello a' | Ab 5, b 2, c -4
+PPL t in ('hello a') | a 1, a 3

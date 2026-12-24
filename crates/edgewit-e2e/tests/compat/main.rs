@@ -213,6 +213,7 @@ mod slice;
 mod small_field_types;
 mod sort_parameters;
 mod sql;
+mod sql_conditions;
 mod sql_cursor;
 mod sql_function_lists;
 mod sql_functions;

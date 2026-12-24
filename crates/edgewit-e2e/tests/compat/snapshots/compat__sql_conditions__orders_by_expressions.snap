@@ -1,0 +1,23 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_conditions.rs
+expression: "lines.join(\"\\n\")"
+---
+abs(n) | a 1, b 2, a 3, c -4, Ab 5
+abs(n) DESC, n | Ab 5, c -4, a 3, b 2, a 1
+f + 1, n | a 3, c -4, a 1, b 2, Ab 5
+f + 1 DESC | Ab 5, b 2, a 1, c -4, a 3
+f + 1 DESC NULLS FIRST | a 3, Ab 5, b 2, a 1, c -4
+upper(k), n DESC | a 3, a 1, Ab 5, b 2, c -4
+length(k) DESC, n | Ab 5, c -4, a 1, b 2, a 3
+month(ts), k | c -4, a 1, b 2, Ab 5, a 3
+n % 2, n | c -4, b 2, a 1, a 3, Ab 5
+if(n > 2, 0, 1), k DESC, n | a 3, Ab 5, c -4, b 2, a 1
+date(ts) DESC | b 2, a 1, a 3, Ab 5, c -4
+e.f * 0, e.n DESC | a 3, Ab 5, b 2, a 1, c -4
+2 DESC | Ab 5, a 3, b 2, a 1, c -4
+m | c -4, a 1, b 2, Ab 5, a 3
+abs(n) LIMIT 2 | a 1, b 2
+abs(n) LIMIT 2 OFFSET 1 | b 2, a 3
+both | Ab 5, a 3
+a field | Ab 5, b 2, a 3
+no order | a 3

@@ -1,13 +1,29 @@
 use rstest::rstest;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{
-    Aggregate, Column, Columns, Condition, Function, Item, Op, Order, Select, Statement, parse,
+    Aggregate, Column, Columns, Condition, Function, Item, Op, Order, Select, Statement, compared,
+    parse,
 };
-use crate::sql::SqlError;
+use crate::sql::{
+    SqlError,
+    expression::{Expr, Join},
+};
 
 fn field(name: &str) -> String {
     name.to_owned()
+}
+
+fn read(name: &str) -> Expr {
+    Expr::Field(field(name))
+}
+
+fn value(value: Value) -> Expr {
+    Expr::Literal(value)
+}
+
+fn not(expr: Expr) -> Expr {
+    Expr::Not(Box::new(expr))
 }
 
 fn select(sql: &str) -> Result<Select, SqlError> {
@@ -36,35 +52,33 @@ fn a_full_select_is_read() {
         Ok(Select {
             columns: Columns::Named(vec![column("k", Some("key")), column("o.x", None),]),
             index: field("logs-*"),
-            filter: Some(Condition::And(
-                Box::new(Condition::Compare {
-                    field: field("n"),
-                    op: Op::Ge,
-                    value: json!(1)
-                }),
-                Box::new(Condition::Not(Box::new(Condition::Or(
-                    Box::new(Condition::In {
-                        field: field("k"),
-                        values: vec![json!("a"), json!("b")],
-                        negated: false
-                    }),
-                    Box::new(Condition::Like {
-                        field: field("t"),
-                        pattern: field("a%"),
-                        negated: false
-                    }),
-                )))),
+            filter: Some(Expr::Join(
+                Join::And,
+                Box::new(compared("n", Op::Ge, json!(1))),
+                Box::new(not(Expr::Join(
+                    Join::Or,
+                    Box::new(Expr::In(
+                        Box::new(read("k")),
+                        vec![Expr::Literal(json!("a")), Expr::Literal(json!("b"))]
+                    )),
+                    Box::new(Expr::Like(
+                        Box::new(read("t")),
+                        Box::new(value(json!("a%")))
+                    )),
+                ))),
             )),
             group: vec![],
             having: None,
             order: vec![
                 Order {
                     field: field("n"),
+                    expr: Expr::Field(field("n")),
                     ascending: false,
                     nulls_first: true
                 },
                 Order {
                     field: field("k"),
+                    expr: Expr::Field(field("k")),
                     ascending: true,
                     nulls_first: true
                 },
@@ -83,10 +97,11 @@ fn columns_are_read(#[case] sql: &str, #[case] columns: Columns) {
 }
 
 #[rstest]
-#[case::is_not_null("x IS NOT NULL", Condition::Null { field: field("x"), negated: true })]
-#[case::not_between("x NOT BETWEEN 1 AND 2.5", Condition::Between { field: field("x"), low: json!(1), high: json!(2.5), negated: true })]
-#[case::not_equal("x <> true", Condition::Compare { field: field("x"), op: Op::Ne, value: json!(true) })]
-fn conditions_are_read(#[case] condition: &str, #[case] expected: Condition) {
+#[case::is_not_null("x IS NOT NULL", not(Expr::IsNull(Box::new(read("x")))))]
+#[case::not_between("x NOT BETWEEN 1 AND 2.5", not(Expr::Between(Box::new(read("x")), Box::new(value(json!(1))), Box::new(value(json!(2.5))))))]
+#[case::not_equal("x <> true", compared("x", Op::Ne, json!(true)))]
+#[case::a_function("abs(x) < y", Expr::Compare(Op::Lt, Box::new(Expr::Call(field("abs"), vec![read("x")])), Box::new(read("y"))))]
+fn conditions_are_read(#[case] condition: &str, #[case] expected: Expr) {
     let read = select(&format!("SELECT * FROM a WHERE {condition}"));
 
     assert_eq!(read.map(|select| select.filter), Ok(Some(expected)));
@@ -106,7 +121,7 @@ fn mysql_limit_takes_the_offset_first() {
 #[case::missing_columns("SELECT FROM sq", SqlError::parser("FROM", 11))]
 #[case::early_end("SELECT k FROM sq WHERE", SqlError::eof())]
 #[case::not_a_query("SELEC", SqlError::not_a_query("SELEC"))]
-#[case::trailing("SELECT k FROM sq sq", SqlError::parser("sq", 19))]
+#[case::trailing("SELECT k FROM sq sq sq", SqlError::parser("sq", 22))]
 #[case::show(
     "SHOW TABLES",
     SqlError::illegal_argument("Expected syntax example: 'SHOW TABLES LIKE <table pattern>'")
@@ -158,6 +173,7 @@ fn a_grouped_select_is_read() {
             }),
             vec![Order {
                 field: field("count(*)"),
+                expr: Expr::Field(field("count(*)")),
                 ascending: false,
                 nulls_first: false
             }],
