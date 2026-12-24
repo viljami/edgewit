@@ -577,14 +577,24 @@ These parameters decide what a field can be used for. They work as in OpenSearch
 |---|---|
 | `"ignore_above": 256` on a `keyword` | a longer value stays in `_source` but is not found, counted or sorted by; strings mapped dynamically get 256 |
 | `"normalizer": "lowercase"` on a `keyword` | `Foo` and `foo` are one value to queries, sorting and aggregations (7.12.0, see [Normalizers](../custom-analyzers/#normalizers)) |
-| `"index": false` | the field is searched through its doc values, which is slower on large indices; a `text` field cannot be searched at all |
+| `"index": false` | the field is searched through its doc values, which is slower on large indices, and a large `keyword` is much faster to write (vNEXT); a `text` field cannot be searched at all |
 | `"doc_values": false` | no sorting or aggregating on the field |
 | `"coerce": false` on a number | `"5"` is refused, and so is `1.5` in an integer field; without it they are read as 5 and 1 (12.0.0). `"index.mapping.coerce": false` in the settings does so for every number field (13.0.0) |
 | `"meta": {"unit": "ms"}` | nothing in Edgewit; `_field_caps` shows it to your tools (12.0.0) |
 
 For large strings that you only read back, such as an original log line, set both to `false`: the value then costs no
-more than its place in `_source`. Without them, a refresh of 2,000 values of 10 KB takes 2.7 s instead of 0.02 s, and
-writes wait for it (7.4.0).
+more than its place in `_source` (7.4.0). Writes wait for a refresh, and this is what one takes for 2,000 `keyword`
+values of 10 KB:
+
+| Parameters | Refresh | The field can be |
+|---|---|---|
+| none | 2.8 s | searched, sorted, aggregated |
+| `"index": false` | 0.08 s (vNEXT) | searched more slowly, sorted, aggregated |
+| `"index": false, "doc_values": false` | 0.03 s | read back |
+
+On a million documents with 100,000 different values, a `term` query takes 3.8 ms with `"index": false` and 0.8 ms
+without. This holds for indices created from vNEXT on, and in a cluster once every node runs 14.6 or
+later.
 
 With both `index` and `doc_values` off, a field is only kept: a search on it answers `Cannot search on field [f] since it
 is both not indexed, and does not have doc_values enabled.` `index` and `doc_values` are fixed once the field is mapped.
