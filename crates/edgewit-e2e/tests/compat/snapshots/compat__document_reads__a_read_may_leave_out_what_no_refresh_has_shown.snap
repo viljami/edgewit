@@ -1,0 +1,251 @@
+---
+source: crates/edgewit-e2e/tests/compat/document_reads.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1 {\"t\":\"one two\",\"k\":\"a\",\"n\":1,\"o\":{\"a\":1,\"b\":{\"c\":2,\"d\":3}}}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2?routing=x",
+    "request": "PUT /{index}/_doc/2?routing=x {\"k\":\"b\",\"n\":2}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "n": 1,
+        "o": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        },
+        "t": "one two"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "found": false
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?realtime=false",
+    "status": 404
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Document not found [{index}]/[1]",
+        "root_cause": [
+          {
+            "reason": "Document not found [{index}]/[1]",
+            "type": "resource_not_found_exception"
+          }
+        ],
+        "type": "resource_not_found_exception"
+      },
+      "status": 404
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1?realtime=false",
+    "status": 404
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "n": 1,
+        "o": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        },
+        "t": "one two"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?realtime=false&refresh=true",
+    "status": 200
+  },
+  {
+    "body": {
+      "k": "a",
+      "n": 1,
+      "o": {
+        "a": 1,
+        "b": {
+          "c": 2,
+          "d": 3
+        }
+      },
+      "t": "one two"
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1?realtime=false",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 2,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"k\":\"new\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "n": 1,
+        "o": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        },
+        "t": "one two"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?realtime=false",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 3,
+      "result": "deleted"
+    },
+    "location": null,
+    "request": "DELETE /{index}/_doc/1",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "n": 1,
+        "o": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        },
+        "t": "one two"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?realtime=false",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "found": false
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1",
+    "status": 404
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Document not found [{index}]/[1]",
+        "root_cause": [
+          {
+            "reason": "Document not found [{index}]/[1]",
+            "type": "resource_not_found_exception"
+          }
+        ],
+        "type": "resource_not_found_exception"
+      },
+      "status": 404
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1?refresh=true&realtime=false",
+    "status": 404
+  }
+]

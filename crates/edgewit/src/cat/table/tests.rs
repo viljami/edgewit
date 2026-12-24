@@ -183,7 +183,18 @@ fn a_duration_reads_as_opensearch_time_value_writes_it(#[case] millis: u64, #[ca
 #[case("nanos", "90000000000000")]
 #[case("fortnights", "1d")]
 fn time_names_the_unit_of_times(#[case] unit: &str, #[case] text: &str) {
-    assert_eq!(time_text(90_000_000, Some(unit)), text);
+    assert_eq!(time_text(90_000_000_000_000, Some(unit)), text);
+}
+
+#[rstest]
+#[case::nothing(0, "0s")]
+#[case::nanos(999, "999nanos")]
+#[case::micros(247_950, "247.9micros")]
+#[case::whole_micros(541_099, "541micros")]
+#[case::millis(1_300_000, "1.3ms")]
+#[case::hours(71_280_000_000_000, "19.8h")]
+fn a_short_time_shows_its_nanoseconds(#[case] nanos: u64, #[case] text: &str) {
+    assert_eq!(nanos_text(nanos), text);
 }
 
 #[rstest]

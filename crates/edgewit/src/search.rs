@@ -179,7 +179,7 @@ async fn run_search(
     let as_int = options::total_as_int(&request.query)?;
     request.body = options::with_url(&request.query, as_int, request.body)?;
     let pretty = render::is_pretty(&request.query)?;
-    let preference = Preference::parse(&request.query)?;
+    let preference = Preference::parse(&request.query).map_err(OpenSearchError::from)?;
     let dfs = search_type(params::last(&request.query, "search_type"))?;
     let started = Instant::now();
     let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;

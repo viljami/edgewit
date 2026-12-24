@@ -145,13 +145,6 @@ pub async fn list(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, LIST_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    params::boolean(&query, "wait_for_completion")?;
-    params::time_value(&query, "timeout")?;
-    let detail = if params::boolean(&query, "detailed")?.unwrap_or(false) {
-        Detail::Detailed
-    } else {
-        Detail::Brief
-    };
     let group = params::last(&query, "group_by").unwrap_or("nodes");
     if !matches!(group, "nodes" | "parents" | "none") {
         return Err(OpenSearchError::illegal_argument(format!(
@@ -159,13 +152,32 @@ pub async fn list(
         ))
         .into());
     }
+    let body = grouped(listed(&state, &query)?, group);
+    Ok(render::json(&body, pretty))
+}
+
+/// The tasks of this node that `query` selects, by node, the one that lists them included.
+///
+/// # Errors
+///
+/// A 400 for an invalid value.
+pub fn listed(state: &AppState, query: &[(String, String)]) -> Result<Value, OpenSearchError> {
+    params::boolean(query, "wait_for_completion")?;
+    params::time_value(query, "timeout")?;
+    let detail = if params::boolean(query, "detailed")?.unwrap_or(false) {
+        Detail::Detailed
+    } else {
+        Detail::Brief
+    };
+    if let Some(parent) = params::last(query, "parent_task_id").filter(|id| !id.is_empty()) {
+        parse(parent)?;
+    }
     let tasks = &state.tasks;
     let listing = tasks.start(LIST_ACTION, String::new(), false);
-    let wanted = filter(&query, &state.node);
+    let wanted = filter(query, &state.node);
     let running = tasks.running(&wanted, detail);
     tasks.finish(listing.id, None);
-    let body = grouped(by_node(&state.node, tasks, running), group);
-    Ok(render::json(&body, pretty))
+    Ok(by_node(&state.node, tasks, running))
 }
 
 /// `GET /_tasks`'s answer from the tasks by node, `{"nodes": {<id>: {…, "tasks": {…}}}}`, as `group_by` asks:
@@ -355,7 +367,7 @@ fn parse(task_id: &str) -> Result<(&str, Option<u64>), OpenSearchError> {
 }
 
 /// Whether a task with an action and a parent passes the `actions`, `nodes` and `parent_task_id` parameters;
-/// `parent_task_id=-1` selects any.
+/// an empty `parent_task_id` selects any.
 fn filter(query: &[(String, String)], node: &Node) -> impl Fn(&str, Option<&str>) -> bool + use<> {
     let actions: Vec<String> = params::last(query, "actions")
         .map(|list| list.split(',').map(str::trim).map(str::to_owned).collect())
@@ -366,7 +378,7 @@ fn filter(query: &[(String, String)], node: &Node) -> impl Fn(&str, Option<&str>
         })
     });
     let parent = params::last(query, "parent_task_id")
-        .filter(|parent| *parent != "-1")
+        .filter(|parent| !parent.is_empty())
         .map(str::to_owned);
     move |action, of| {
         here && parent.as_deref().is_none_or(|parent| of == Some(parent))

@@ -129,7 +129,7 @@ pub(super) async fn count(
     params::check(&request.uri, &request.query, PARAMS)?;
     request.body = url_query::apply(&request.query, request.body)?;
     let pretty = render::is_pretty(&request.query)?;
-    let preference = Preference::parse(&request.query)?;
+    let preference = Preference::parse(&request.query).map_err(OpenSearchError::from)?;
     let remote = cluster
         .as_ref()
         .is_some_and(|cluster| ccs::names_remote(cluster, &request.index));

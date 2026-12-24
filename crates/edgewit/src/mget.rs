@@ -16,11 +16,15 @@ use edgewit_core::{
     breaker::{self, Held},
     engine::Engine,
     error::{ErrorKind, IndexError},
+    if_match,
+    if_version::IfVersion,
+    ingest::java,
     search::source::SourceFilter,
 };
 use serde_json::{Map, Value, json};
 
 use crate::{
+    documents::wanted::{self, Found, Shown},
     error::OpenSearchError,
     indices::{blocking, reject_path},
     params, render,
@@ -35,13 +39,15 @@ const PARAMS: &[&str] = &[
     "refresh",
     "preference",
     "routing",
+    "stored_fields",
 ];
 
 /// One document to get.
 struct Doc {
     index: String,
     id: String,
-    source: SourceFilter,
+    shown: Shown,
+    version: IfVersion,
     /// The custom `routing` of the entry, else of the URL (ADR 0097).
     routing: Option<String>,
 }
@@ -146,16 +152,16 @@ async fn answer(
 ) -> Result<Response, Response> {
     params::check(uri, query, PARAMS)?;
     let pretty = render::is_pretty(query)?;
-    params::boolean(query, "realtime")?;
-    params::boolean(query, "refresh")?;
-    let default = url_source(query).map_err(OpenSearchError::from)?;
-    let defaults = (&default, crate::documents::read::routing(query));
+    let how = Found::parse(query)?;
+    let shown = Shown::parse(query).map_err(OpenSearchError::from)?;
+    let defaults = (shown, crate::documents::read::routing(query));
+    let known = wanted::check_preference(query);
     let docs = parse(body, index.as_deref(), &defaults).map_err(OpenSearchError::from)?;
     let (items, _held) = blocking(move || {
         let mut held = Vec::new();
         let items: Vec<Value> = docs
             .iter()
-            .map(|doc| item(&engine, &reader, doc, &mut held))
+            .map(|doc| item(&engine, &reader, (doc, how, &known), &mut held))
             .collect();
         Ok((items, held))
     })
@@ -166,36 +172,10 @@ async fn answer(
     ))
 }
 
-/// The `_source` filter the URL asks for, the default of every document.
-pub(crate) fn url_source(query: &[(String, String)]) -> Result<SourceFilter, IndexError> {
-    let list = |value: &str| -> Vec<String> {
-        value
-            .split(',')
-            .filter(|pattern| !pattern.is_empty())
-            .map(str::to_owned)
-            .collect()
-    };
-    let mut filter = match params::last(query, "_source") {
-        None | Some("" | "true") => SourceFilter::default(),
-        Some("false") => SourceFilter::parse(&Value::Bool(false))?,
-        Some(patterns) => SourceFilter {
-            includes: list(patterns),
-            ..SourceFilter::default()
-        },
-    };
-    if let Some(includes) = params::last(query, "_source_includes") {
-        filter.includes = list(includes);
-    }
-    if let Some(excludes) = params::last(query, "_source_excludes") {
-        filter.excludes = list(excludes);
-    }
-    Ok(filter)
-}
+/// The defaults of every document: what the URL shows of it, and its `routing`.
+type Defaults = (Shown, Option<String>);
 
 /// The documents the body names, in its order.
-/// The defaults of every document: the URL's `_source` filter and `routing`.
-type Defaults<'a> = (&'a SourceFilter, Option<String>);
-
 fn parse(body: &[u8], index: Option<&str>, defaults: &Defaults) -> Result<Vec<Doc>, IndexError> {
     if body.iter().all(u8::is_ascii_whitespace) {
         return Err(IndexError::of(
@@ -231,7 +211,8 @@ fn parse(body: &[u8], index: Option<&str>, defaults: &Defaults) -> Result<Vec<Do
             docs.push(Doc {
                 index: index.unwrap_or_default().to_owned(),
                 id,
-                source: defaults.0.clone(),
+                shown: defaults.0.clone(),
+                version: IfVersion::default(),
                 routing: defaults.1.clone(),
             });
             if index.is_none() && missing_index.is_none() {
@@ -258,12 +239,13 @@ fn parse(body: &[u8], index: Option<&str>, defaults: &Defaults) -> Result<Vec<Do
 fn doc(
     item: &Map<String, Value>,
     index: Option<&str>,
-    (default, routing): &Defaults,
+    (shown, routing): &Defaults,
 ) -> Result<Doc, IndexError> {
     let mut doc = Doc {
         index: index.unwrap_or_default().to_owned(),
         id: String::new(),
-        source: (*default).clone(),
+        shown: shown.clone(),
+        version: IfVersion::default(),
         routing: routing.clone(),
     };
     for (key, value) in item {
@@ -275,13 +257,11 @@ fn doc(
                     .clone_into(&mut doc.index);
             }
             "_id" => doc.id = id_text(value)?,
-            "_source" => doc.source = SourceFilter::parse(value)?,
+            "_source" => doc.shown.source = Some(SourceFilter::parse(value)?),
+            "stored_fields" => doc.shown.stored = Some(names(value)),
+            "version" => doc.version.set_version(if_match::long(value)?),
+            "version_type" => doc.version.set_type(&id_text(value)?)?,
             "routing" => doc.routing = Some(id_text(value)?).filter(|routing| !routing.is_empty()),
-            other @ ("stored_fields" | "version" | "version_type") => {
-                return Err(IndexError::illegal_argument(format!(
-                    "Edgewit does not support the _mget document key [{other}]"
-                )));
-            }
             other => {
                 return Err(IndexError::of(
                     ErrorKind::ParseException,
@@ -299,6 +279,14 @@ fn doc(
     Ok(doc)
 }
 
+/// The names in `stored_fields`, one or a list.
+fn names(value: &Value) -> Vec<String> {
+    let items = value
+        .as_array()
+        .map_or(std::slice::from_ref(value), Vec::as_slice);
+    items.iter().map(java::to_string).collect()
+}
+
 fn id_text(value: &Value) -> Result<String, IndexError> {
     match value {
         Value::String(id) => Ok(id.clone()),
@@ -309,12 +297,18 @@ fn id_text(value: &Value) -> Result<String, IndexError> {
 
 /// The answer for one document: the document, `found: false`, or the error that kept it from being read. It counts in
 /// `held` until all are sent.
-fn item(engine: &Engine, reader: &Reader, doc: &Doc, held: &mut Vec<Held>) -> Value {
+fn item(
+    engine: &Engine,
+    reader: &Reader,
+    (doc, how, known): (&Doc, Found, &Result<(), IndexError>),
+    held: &mut Vec<Held>,
+) -> Value {
     let mut read = || -> Result<Value, IndexError> {
         let (meta, shard) =
             engine.read_index_routed(&doc.index, &doc.id, doc.routing.as_deref())?;
+        known.clone()?;
         let not_found = || json!({"_index": meta.name, "_id": doc.id, "found": false});
-        let Some((stored, ignored)) = shard.get_shown(&doc.id)? else {
+        let Some((stored, ignored)) = how.read(&shard, &doc.id)? else {
             return Ok(not_found());
         };
         let source: Map<String, Value> =
@@ -322,6 +316,7 @@ fn item(engine: &Engine, reader: &Reader, doc: &Doc, held: &mut Vec<Held>) -> Va
         let Some(source) = reader.document(&meta, &shard, &doc.id, source)? else {
             return Ok(not_found());
         };
+        doc.version.check(&meta, &doc.id, stored.version)?;
         let mut out = json!({
             "_index": meta.name,
             "_id": doc.id,
@@ -337,8 +332,9 @@ fn item(engine: &Engine, reader: &Reader, doc: &Doc, held: &mut Vec<Held>) -> Va
             out["_ignored"] = ignored.into();
         }
         out["found"] = true.into();
-        if doc.source.enabled {
-            out["_source"] = Value::Object(doc.source.apply(source));
+        let filter = doc.shown.filter();
+        if filter.enabled {
+            out["_source"] = Value::Object(filter.apply(source));
         }
         held.push(breaker::hold(breaker::size_sent(&out), "mget")?);
         Ok(out)

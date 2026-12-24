@@ -295,7 +295,12 @@ pub async fn delete(
     })
     .await?;
     Ok(written_response(
-        &meta, &written.0, written.1, refresh, pretty, None,
+        &meta,
+        (&written.0, None),
+        written.1,
+        refresh,
+        pretty,
+        None,
     ))
 }
 
@@ -311,10 +316,11 @@ pub(crate) fn dropped(index: &str, id: &str) -> Value {
 }
 
 /// OpenSearch's answer to a write: 201 with `Location` when created, 404 for a delete that found nothing, else 200;
-/// with `get`, the written document as `_update` returns it when asked for its `_source`.
+/// with `get`, the written document as `_update` returns it when asked for its `_source`. The document is named by its id
+/// and its custom `routing`, which a `Location` has too.
 pub(crate) fn written_response(
     meta: &IndexMeta,
-    id: &str,
+    (id, routing): (&str, Option<&str>),
     written: Written,
     refresh: Refresh,
     pretty: bool,
@@ -346,7 +352,10 @@ pub(crate) fn written_response(
     match written.outcome {
         Outcome::Created => {
             let mut response = with_status(response, StatusCode::CREATED);
-            let location = format!("/{}/_doc/{}", encode(&meta.name), encode(id));
+            let mut location = format!("/{}/_doc/{}", encode(&meta.name), encode(id));
+            if let Some(routing) = routing {
+                location = format!("{location}?routing={}", encode(routing));
+            }
             if let Ok(location) = HeaderValue::from_str(&location) {
                 response.headers_mut().insert(header::LOCATION, location);
             }
@@ -381,5 +390,7 @@ pub(crate) mod if_match;
 pub(crate) mod index;
 pub(crate) mod op_type;
 pub mod read;
+pub(crate) mod routes;
 #[cfg(test)]
 mod tests;
+pub(crate) mod wanted;

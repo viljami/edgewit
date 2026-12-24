@@ -141,7 +141,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             Kind::Metadata
         }
         ["_search", "scroll" | "point_in_time", ..] => Kind::Held,
-        ["_tasks", ..] => Kind::Tasks,
+        ["_tasks", ..] | ["_cat", "tasks"] => Kind::Tasks,
         ["_bulk"] | [_, "_bulk"] => Kind::Bulk,
         ["_search" | "_count" | "_msearch"] | [_, "_search" | "_count" | "_msearch"] => {
             Kind::Search
@@ -174,12 +174,14 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         [index, "_doc"] if method == Method::POST => Kind::AutoId {
             index: (*index).to_owned(),
         },
-        [ix, "_doc" | "_create" | "_update" | "_explain", id] if !ix.starts_with('_') => {
-            Kind::Document {
-                index: (*ix).to_owned(),
-                id: (*id).to_owned(),
-            }
-        }
+        [
+            ix,
+            "_doc" | "_source" | "_create" | "_update" | "_explain",
+            id,
+        ] if !ix.starts_with('_') => Kind::Document {
+            index: (*ix).to_owned(),
+            id: (*id).to_owned(),
+        },
         _ => Kind::Local,
     }
 }

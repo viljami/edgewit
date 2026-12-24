@@ -33,4 +33,13 @@ impl Shard {
             (doc, ignored::in_order(names))
         }))
     }
+
+    /// [`Shard::get_shown`] as the last refresh left the document, without the writes since (`realtime=false`).
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn get_refreshed(&self, id: &str) -> io::Result<Option<(StoredDoc, Vec<String>)>> {
+        self.lock().store.lookup_shown(id)
+    }
 }

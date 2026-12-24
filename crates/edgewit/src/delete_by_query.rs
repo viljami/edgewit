@@ -86,7 +86,9 @@ pub(crate) async fn by_query(
     let pretty = render::is_pretty(query)?;
     let refresh = params::boolean(query, "refresh")?.unwrap_or(false);
     let wait = tasks::api::waits(query)?;
-    let only = Preference::parse(query)?.only();
+    let only = Preference::parse(query)
+        .map_err(OpenSearchError::from)?
+        .only();
     let started = Instant::now();
     let request = parse(query, body, rewrite)?;
     let task = match rewrite {

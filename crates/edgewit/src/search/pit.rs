@@ -66,7 +66,7 @@ pub async fn create(
         );
     };
     let keep_alive = super::scroll::keep_alive(keep, "keep_alive", SETTING, |error| error)?;
-    let preference = Preference::parse(&query)?;
+    let preference = Preference::parse(&query).map_err(OpenSearchError::from)?;
     if let Some(cluster) = cluster {
         let at = (&cluster, &engine);
         let body = crate::cluster::pit::create(at, &index, keep_alive, &preference).await?;

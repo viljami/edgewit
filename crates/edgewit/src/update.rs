@@ -71,7 +71,7 @@ pub async fn update(
     let wants_source = SOURCE_PARAMS
         .iter()
         .any(|name| params::last(&query, name).is_some());
-    let filter = crate::mget::url_source(&query).map_err(OpenSearchError::from)?;
+    let filter = crate::documents::wanted::url_source(&query).map_err(OpenSearchError::from)?;
     let condition = if_match::parse(&query)?;
     let retries = if_match::retries(&query)?;
     let refresh = Refresh::parse(&query)?;
@@ -106,7 +106,7 @@ pub async fn update(
             .if_match
             .guard(&meta, &id, shard.primary_term(), Box::new(change));
         let routing = of_document(&meta, &index, routing.as_deref())?;
-        let written = shard.write_routed(&id, routing, guarded)?;
+        let written = shard.write_routed(&id, routing.clone(), guarded)?;
         if written.outcome != Outcome::Noop {
             refresh.apply(&shard)?;
         }
@@ -117,11 +117,14 @@ pub async fn update(
         } else {
             None
         };
-        Ok((meta, (id, written, get)))
+        Ok((meta, ((id, routing), written, get)))
     })
     .await?;
-    let (id, written, get) = written;
-    Ok(written_response(&meta, &id, written, refresh, pretty, get))
+    let ((id, routing), written, get) = written;
+    let document = (id.as_str(), routing.as_deref());
+    Ok(written_response(
+        &meta, document, written, refresh, pretty, get,
+    ))
 }
 
 /// The `_source` parameters of `_update`.

@@ -70,6 +70,7 @@ fn bad_preferences_are_refused_as_opensearch_refuses_them(
     #[case] reason: &str,
 ) {
     let error = Preference::parse(&query(value)).unwrap_err();
+    let error = crate::error::OpenSearchError::from(error);
     assert_eq!(error.status(), axum::http::StatusCode::BAD_REQUEST);
     assert_eq!(error.cause()["reason"], reason);
 }

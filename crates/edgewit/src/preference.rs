@@ -8,9 +8,11 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
-use edgewit_core::{alias::routing::Routes, catalog::IndexMeta, engine::Engine, search::Target};
+use edgewit_core::{
+    alias::routing::Routes, catalog::IndexMeta, engine::Engine, error::IndexError, search::Target,
+};
 
-use crate::{error::OpenSearchError, params};
+use crate::params;
 
 /// What a search's `preference` asks for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -96,7 +98,7 @@ impl Preference {
     /// # Errors
     ///
     /// OpenSearch's `illegal_argument_exception` for a shard number that is not one, or an unknown `_` preference.
-    pub fn parse(query: &[(String, String)]) -> Result<Self, OpenSearchError> {
+    pub fn parse(query: &[(String, String)]) -> Result<Self, IndexError> {
         let routing = params::last(query, "routing").map(str::to_owned);
         let Some(value) = params::last(query, "preference") else {
             return Ok(Self {
@@ -142,11 +144,11 @@ fn hash(value: &str, shard: u32) -> u32 {
     u32::try_from(hasher.finish() & 0xFFFF_FFFF).unwrap_or(0)
 }
 
-fn shard_numbers(list: &str) -> Result<Vec<u32>, OpenSearchError> {
+fn shard_numbers(list: &str) -> Result<Vec<u32>, IndexError> {
     list.split(',')
         .map(|number| {
             number.parse().map_err(|_| {
-                OpenSearchError::illegal_argument(format!(
+                IndexError::illegal_argument(format!(
                     "Failed to parse int parameter [preference] with value [{number}]"
                 ))
             })
@@ -162,7 +164,7 @@ fn nodes(list: &str) -> Vec<String> {
 }
 
 impl Pick {
-    fn parse(value: &str) -> Result<Self, OpenSearchError> {
+    fn parse(value: &str) -> Result<Self, IndexError> {
         if value.is_empty() {
             return Ok(Self::Any);
         }
@@ -180,7 +182,7 @@ impl Pick {
             "_only_local" => Ok(Self::OnlyNodes(Vec::new())),
             "_only_nodes" => Ok(Self::OnlyNodes(nodes(list))),
             "_prefer_nodes" => Ok(Self::PreferNodes(nodes(list))),
-            _ => Err(OpenSearchError::illegal_argument(format!(
+            _ => Err(IndexError::illegal_argument(format!(
                 "no Preference for [{kind}]"
             ))),
         }

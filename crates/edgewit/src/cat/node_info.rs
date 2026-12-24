@@ -9,7 +9,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{engine::Engine, error::IndexError};
+use edgewit_core::{catalog::glob_matches, engine::Engine, error::IndexError};
 
 use super::{
     cluster::host_of,
@@ -151,12 +151,44 @@ pub async fn thread_pool(
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
+    pools(&node, "*", (&uri, &query))
+}
+
+/// Handles `GET /_cat/thread_pool/{thread_pools}`.
+///
+/// # Errors
+///
+/// As [`thread_pool`].
+#[utoipa::path(
+    get,
+    path = "/_cat/thread_pool/{thread_pools}",
+    params(("thread_pools" = String, Path, description = "A comma list of names and `*` patterns.")),
+    responses((status = 200, description = "The thread pools of those names."))
+)]
+pub async fn thread_pool_of(
+    State(node): State<Arc<Node>>,
+    Path(names): Path<String>,
+    uri: Uri,
+    Query(query): Params,
+) -> Result<Response, Response> {
+    pools(&node, &names, (&uri, &query))
+}
+
+fn pools(
+    node: &Node,
+    names: &str,
+    (uri, query): (&Uri, &[(String, String)]),
+) -> Result<Response, Response> {
     let accepted = ["local", "cluster_manager_timeout", "master_timeout", "size"];
-    if let Some(help) = THREAD_POOL.check(&uri, &query, &accepted)? {
+    if let Some(help) = THREAD_POOL.check(uri, query, &accepted)? {
         return Ok(help);
     }
     let searches = crate::search::pool::node().stats();
-    THREAD_POOL.answer(&query, &POOLS, |pool, column| {
+    // `_all` is a name like any other here, and no pool has it.
+    let patterns: Vec<&str> = names.split(',').filter(|name| *name != "_all").collect();
+    let asked = |pool: &&str| patterns.iter().any(|name| glob_matches(name, pool));
+    let shown: Vec<&str> = POOLS.into_iter().filter(asked).collect();
+    THREAD_POOL.answer(query, &shown, |pool, column| {
         Some(match column {
             "node_name" => node.name.as_str().into(),
             "name" => (*pool).into(),

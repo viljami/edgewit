@@ -8,6 +8,8 @@ use crate::{cat, documented, state::AppState};
 /// Adds every `_cat` route to `router`.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
+        .routes(documented(&[Method::GET], routes!(cat::list::list)))
+        .routes(documented(&[Method::GET], routes!(cat::tasks::tasks)))
         .routes(documented(&[Method::GET], routes!(cat::all)))
         .routes(documented(&[Method::GET], routes!(cat::some)))
         .routes(documented(&[Method::GET], routes!(cat::cluster::health)))
@@ -61,6 +63,10 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(
             &[Method::GET],
             routes!(cat::node_info::thread_pool),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::node_info::thread_pool_of),
         ))
         .routes(documented(
             &[Method::GET],
