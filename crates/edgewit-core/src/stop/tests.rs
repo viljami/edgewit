@@ -2,7 +2,12 @@
 
 use std::time::Duration;
 
-use super::{Pace, Signal, check, grace, late, listening, now, shown, within};
+use super::{Pace, Signal, check, fail, grace, late, listening, now, shown, within};
+use crate::error::{ErrorKind, IndexError};
+
+fn error(reason: &str) -> IndexError {
+    IndexError::of(ErrorKind::Exception, reason.to_owned())
+}
 
 #[test]
 fn a_search_without_a_timeout_never_stops() {
@@ -91,4 +96,57 @@ fn a_loop_that_shows_asks_once_in_a_while() {
 fn showing_gets_half_the_timeout_and_half_a_second_at_least() {
     assert_eq!(grace(Duration::from_secs(10)), Duration::from_secs(5));
     assert_eq!(grace(Duration::ZERO), Duration::from_millis(500));
+}
+
+#[test]
+fn a_failed_search_takes_no_more_documents_and_says_the_first_reason() {
+    let ((), stopped) = within(None, || {
+        fail(error("first"));
+        fail(error("second"));
+        assert!(late());
+        assert_eq!(check().unwrap_err().reason, "first");
+        assert!(!late(), "it was told: the next search goes on");
+        check().unwrap();
+    });
+    assert!(!stopped);
+}
+
+#[test]
+fn a_late_search_that_failed_is_still_late() {
+    within(Some(Duration::ZERO), || {
+        assert!(now());
+        fail(error("no value"));
+        assert_eq!(check().unwrap_err().reason, "no value");
+        assert!(late());
+    });
+}
+
+#[test]
+fn a_failure_nobody_read_reaches_the_search_outside() {
+    within(Some(Duration::from_secs(60)), || {
+        within(None, || fail(error("inside")));
+        assert!(late(), "its answer cannot be right");
+        assert_eq!(check().unwrap_err().reason, "inside");
+        assert!(!late());
+    });
+    within(Some(Duration::ZERO), || {
+        assert!(now());
+        within(None, || fail(error("inside")));
+        assert_eq!(check().unwrap_err().reason, "inside");
+        assert!(late(), "it was late before");
+    });
+    check().unwrap();
+}
+
+#[test]
+fn a_failure_outside_stays_the_first() {
+    within(Some(Duration::from_secs(60)), || {
+        fail(error("outside"));
+        within(None, || {
+            assert!(!late(), "a search of its own");
+            fail(error("inside"));
+        });
+        assert_eq!(check().unwrap_err().reason, "outside");
+        check().unwrap();
+    });
 }
