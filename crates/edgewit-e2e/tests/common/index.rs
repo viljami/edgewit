@@ -14,7 +14,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use edgewit_e2e::base_url;
+use edgewit_e2e::{base_url, client};
 use reqwest::{Response, StatusCode};
 use serde_json::Value;
 use tokio::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
@@ -52,7 +52,7 @@ pub fn unique_name(prefix: &str) -> String {
 /// asks for replicas, so it waits for yellow, not green.
 pub async fn put_index(name: &str, body: Option<&Value>) -> Response {
     let _creating = changing_cluster().await;
-    let client = reqwest::Client::new();
+    let client = client();
     let request = client.put(format!("{}/{name}", base_url()));
     let request = match body {
         Some(body) => request.json(body),
@@ -74,7 +74,7 @@ pub async fn put_index(name: &str, body: Option<&Value>) -> Response {
 /// waits for [`quiet_cluster`] holders like [`put_index`] does.
 pub async fn delete_index_quietly(name: &str) {
     let _deleting = changing_cluster().await;
-    let _ = reqwest::Client::new()
+    let _ = client()
         .delete(format!("{}/{name}", base_url()))
         .send()
         .await;

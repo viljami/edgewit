@@ -8,7 +8,7 @@
 //! its JVM parsers' own messages, which Edgewit does not reproduce (ADR 0006). An `index_uuid` other than `_na_` is
 //! random per index, so it reads `[uuid]`.
 
-use edgewit_e2e::base_url;
+use edgewit_e2e::{base_url, client};
 use reqwest::{Method, StatusCode, header::LOCATION};
 use serde_json::{Value, json};
 
@@ -42,7 +42,7 @@ impl Transcript {
     pub async fn send(&mut self, method: &str, path: &str, body: Option<&str>) -> Value {
         let method = Method::from_bytes(method.as_bytes()).unwrap();
         let url = format!("{}{}", base_url(), path.replace("{index}", &self.index));
-        let mut request = reqwest::Client::new().request(method.clone(), url);
+        let mut request = client().request(method.clone(), url);
         if let Some(body) = body {
             request = request
                 .header("content-type", "application/json")

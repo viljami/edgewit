@@ -1,6 +1,6 @@
 //! One-line JSON requests for compat tests: the status and the body.
 
-use edgewit_e2e::base_url;
+use edgewit_e2e::{base_url, client};
 use reqwest::{Method, StatusCode};
 use serde_json::Value;
 
@@ -8,7 +8,7 @@ use serde_json::Value;
 /// `null` when it is empty (a HEAD answer), a string when it is not JSON.
 pub async fn call(method: &str, path: &str, body: Option<&str>) -> (StatusCode, Value) {
     let method = Method::from_bytes(method.as_bytes()).unwrap();
-    let mut request = reqwest::Client::new().request(method, format!("{}{path}", base_url()));
+    let mut request = client().request(method, format!("{}{path}", base_url()));
     if let Some(body) = body {
         request = request
             .header("content-type", "application/json")

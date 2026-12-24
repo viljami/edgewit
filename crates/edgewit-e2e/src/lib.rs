@@ -4,10 +4,23 @@
 //! - `tests/compat.rs`: OpenSearch-compatible behavior. CI runs it against Edgewit AND real OpenSearch.
 //! - `tests/edgewit.rs`: Edgewit-only behavior (durability, security, config). Runs against Edgewit only.
 
+use reqwest::Client;
+
 /// Base URL of the server under test, from `EDGEWIT_URL` (default `http://localhost:9200`).
 #[must_use]
 pub fn base_url() -> String {
     std::env::var("EDGEWIT_URL").unwrap_or_else(|_| "http://localhost:9200".to_owned())
+}
+
+thread_local! {
+    static CLIENT: Client = Client::new();
+}
+
+/// The HTTP client of this thread, which is that of one test. It reuses its connections: thousands of tests that opened
+/// one for each request would run out of ports, as Linux keeps a closed connection's port for a minute.
+#[must_use]
+pub fn client() -> Client {
+    CLIENT.with(Client::clone)
 }
 
 /// The OpenSearch version Edgewit is compatible with, from `OPENSEARCH_VERSION` (set by CI and `make`).
