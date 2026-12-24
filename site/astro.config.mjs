@@ -108,6 +108,7 @@ export default defineConfig({
 						{ label: 'Upgrading to 8.0', slug: 'project/upgrading-to-8' },
 						{ label: 'Upgrading to 9.0', slug: 'project/upgrading-to-9' },
 						{ label: 'Upgrading to 10.0', slug: 'project/upgrading-to-10' },
+						{ label: 'Upgrading to 12.0', slug: 'project/upgrading-to-12' },
 						{ label: 'Upgrading to 11.0', slug: 'project/upgrading-to-11' },
 						{ label: 'Support and security', slug: 'project/support' },
 						{ label: 'Contributing and discussion', slug: 'project/contributing' },
