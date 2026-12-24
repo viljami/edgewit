@@ -13,10 +13,14 @@ use crate::{
     data_stream::aliases,
     error::IndexError,
     ism::{self, Policy},
+    mapping::Unindexed,
     progress::Progress,
     search::{self, Target, request},
     settings::{blocks, placement, search as search_copies},
 };
+
+/// A release whose nodes all find a `keyword` that has no term (ADR 0231).
+const COLUMNS_ALONE: (u64, u64) = (14, 6);
 
 /// The cluster as seen by the engine of the node that runs ISM and rollups.
 pub trait Peers: Send + Sync + Debug {
@@ -164,7 +168,8 @@ impl Engine {
     }
 
     /// The new index `meta` as every node of the cluster places its documents: nodes from before
-    /// [`placement::SINCE`] know the default only.
+    /// [`placement::SINCE`] know the default only. While a node from before [`COLUMNS_ALONE`] is in it, every `keyword`
+    /// has terms, which that node looks for.
     ///
     /// # Errors
     ///
@@ -174,6 +179,10 @@ impl Engine {
         self.check_blocking(meta.settings.blocks.any())?;
         self.check_searching(meta.settings.number_of_search_replicas() > 0)?;
         let mut meta = meta.clone();
+        let peers = self.peers();
+        if peers.is_none_or(|peers| peers.all_have(COLUMNS_ALONE)) {
+            meta.mappings.unindexed = Unindexed::Columns;
+        }
         if self.all_place() {
             return Ok(meta);
         }

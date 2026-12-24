@@ -315,8 +315,10 @@ impl TermScan {
                 key.extend_from_slice(&keyword);
                 terms.extend(index.terms().get(&key)?);
             }
+            // A field without terms has its keywords in the column alone.
+            let has_terms = terms.len() == matched;
             let covered: u64 = terms.iter().map(|info| u64::from(info.doc_freq)).sum();
-            if covered <= u64::from(reader.max_doc()) / WALK_SHARE {
+            if has_terms && covered <= u64::from(reader.max_doc()) / WALK_SHARE {
                 return self.postings(reader, &terms).map(Some);
             }
         }

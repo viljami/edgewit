@@ -16,7 +16,7 @@ use tantivy::{
 };
 
 use super::{
-    column::{ColumnQuery, Num, Test},
+    column::{ColumnQuery, Num, Test, among::Among},
     query::Query,
 };
 use crate::{
@@ -255,9 +255,8 @@ pub(super) fn term(
     Ok(match field {
         FieldType::Text(_) => super::text::term(ctx, path, &text(value), boost),
         FieldType::Keyword => {
-            let text = ctx.mappings.normalize(path, text(value));
-            let query = TermQuery::new(keyword_term(ctx, path, &text), IndexRecordOption::Basic);
-            constant(Box::new(query), boost * ctx.mappings.boost(path))
+            let query = keywords(ctx, path, std::slice::from_ref(value));
+            constant(query, boost * ctx.mappings.boost(path))
         }
         FieldType::Range(ends) => {
             let boost = boost * ctx.mappings.boost(path);
@@ -296,6 +295,24 @@ pub(super) fn term(
             numbers_equal(ctx, path, wanted.into_iter().collect(), boost)
         }
     })
+}
+
+/// Documents with one of `values` in the `keyword` field at `path`.
+fn keywords(ctx: &Context<'_>, path: &str, values: &[Value]) -> Compiled {
+    let texts = values
+        .iter()
+        .map(|value| ctx.mappings.normalize(path, text(value)));
+    if !ctx.mappings.has_terms(path) {
+        return Box::new(Among {
+            path: path.to_owned(),
+            texts: texts.collect(),
+        });
+    }
+    let mut terms: Vec<Term> = texts.map(|text| keyword_term(ctx, path, &text)).collect();
+    if terms.len() == 1 {
+        return Box::new(TermQuery::new(terms.remove(0), IndexRecordOption::Basic));
+    }
+    Box::new(TermSetQuery::new(terms))
 }
 
 /// A term on an `ip` field: one address, or every address of a CIDR block.
@@ -354,12 +371,7 @@ fn terms(
         return Ok(Box::new(EmptyQuery));
     };
     Ok(match field {
-        FieldType::Keyword => {
-            let terms = values
-                .iter()
-                .map(|value| keyword_term(ctx, path, &ctx.mappings.normalize(path, text(value))));
-            constant(Box::new(TermSetQuery::new(terms)), boost)
-        }
+        FieldType::Keyword => constant(keywords(ctx, path, values), boost),
         FieldType::Text(_) => {
             let terms = values.iter().map(|value| {
                 let mut term = Term::from_field_json_path(ctx.schema.text, path, true);

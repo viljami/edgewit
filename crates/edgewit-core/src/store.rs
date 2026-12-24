@@ -458,6 +458,7 @@ impl std::fmt::Debug for Store {
     }
 }
 
+mod columns;
 mod export;
 mod feed;
 mod fields_value;

@@ -18,6 +18,7 @@ use tantivy::{
 
 use crate::{fields::SEQ_NO, store::FIELDS};
 
+pub mod among;
 mod dates;
 pub mod each;
 mod scan;
@@ -26,6 +27,7 @@ pub mod texts;
 mod words;
 
 use scan::ColumnScan;
+pub use texts::Ords;
 
 /// A number as a column holds it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -91,28 +93,6 @@ pub enum Test {
     OrdsFrom(Range<u64>),
     /// A `geo_point` within the shape.
     Geo(crate::geo::Shape),
-}
-
-/// A set of keyword ordinals of one segment's column.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Ords(Vec<u64>);
-
-impl Ords {
-    pub fn insert(&mut self, ord: u64) {
-        let (word, bit) = (usize::try_from(ord / 64).unwrap_or(usize::MAX), ord % 64);
-        if self.0.len() <= word {
-            self.0.resize(word + 1, 0);
-        }
-        self.0[word] |= 1 << bit;
-    }
-
-    #[must_use]
-    pub fn contains(&self, ord: u64) -> bool {
-        usize::try_from(ord / 64)
-            .ok()
-            .and_then(|word| self.0.get(word))
-            .is_some_and(|bits| bits & (1 << (ord % 64)) != 0)
-    }
 }
 
 /// The documents of a segment of `max_doc` documents whose `columns` pass `test`, found lazily a block at a time.
@@ -276,7 +256,7 @@ impl Columns {
     /// Any tantivy failure.
     pub fn open(reader: &SegmentReader, path: &str) -> tantivy::Result<Self> {
         let mut columns = Self::open_in(reader, FIELDS, path)?;
-        if columns.numbers.is_empty() && columns.bools.is_empty() && columns.text.is_none() {
+        if columns.is_empty() {
             columns.text = words::column(reader, path)?;
         }
         Ok(columns)
@@ -308,7 +288,14 @@ impl Columns {
                 _ => {}
             }
         }
+        if root == FIELDS && columns.is_empty() {
+            columns.text = texts::without_terms(reader, path)?;
+        }
         Ok(columns)
+    }
+
+    fn is_empty(&self) -> bool {
+        self.numbers.is_empty() && self.bools.is_empty() && self.text.is_none()
     }
 
     /// The numbers of `doc`.

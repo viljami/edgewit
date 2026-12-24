@@ -4,11 +4,34 @@
 use std::ops::{Bound, Range};
 
 use tantivy::{
-    DocId,
-    columnar::{Cardinality, StrColumn, TermOrdHit},
+    DocId, SegmentReader,
+    columnar::{Cardinality, DynamicColumn, StrColumn, TermOrdHit},
 };
 
-use super::{Columns, Ords, Test};
+use super::{Columns, Test};
+use crate::store::NORMS;
+
+/// A set of keyword ordinals of one segment's column.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Ords(Vec<u64>);
+
+impl Ords {
+    pub fn insert(&mut self, ord: u64) {
+        let (word, bit) = (usize::try_from(ord / 64).unwrap_or(usize::MAX), ord % 64);
+        if self.0.len() <= word {
+            self.0.resize(word + 1, 0);
+        }
+        self.0[word] |= 1 << bit;
+    }
+
+    #[must_use]
+    pub fn contains(&self, ord: u64) -> bool {
+        usize::try_from(ord / 64)
+            .ok()
+            .and_then(|word| self.0.get(word))
+            .is_some_and(|bits| bits & (1 << (ord % 64)) != 0)
+    }
+}
 
 /// The ordinal of the first text of `column` that is `bound` or comes after it: how many texts there are when none does.
 /// `None` when the column cannot be read.
@@ -20,6 +43,24 @@ pub fn ord_from(column: &StrColumn, bound: &str) -> Option<u64> {
         Ok(TermOrdHit::Exact(ord) | TermOrdHit::Next(ord)) => Some(ord.min(count)),
         Err(_) => None,
     }
+}
+
+/// The column at `path` of a `keyword` field that has no terms, which is not among `_fields`.
+///
+/// # Errors
+///
+/// Any tantivy failure.
+pub(super) fn without_terms(
+    reader: &SegmentReader,
+    path: &str,
+) -> tantivy::Result<Option<StrColumn>> {
+    let columns = reader.fast_fields();
+    for handle in columns.dynamic_column_handles(&format!("{NORMS}.{path}"))? {
+        if let DynamicColumn::Str(column) = handle.open()? {
+            return Ok(Some(column));
+        }
+    }
+    Ok(None)
 }
 
 /// The ordinals of the texts within the bounds.
