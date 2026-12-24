@@ -1,6 +1,8 @@
 use rstest::rstest;
+use serde_json::{Value, json};
 
 use super::*;
+use crate::aggs::tests::{cause, kind_of};
 
 /// A digest of `compression` with each of `values`.
 fn digest(values: impl IntoIterator<Item = f64>, compression: f64) -> Digest {
@@ -66,4 +68,46 @@ fn the_deviation_ignores_an_outlier(#[case] split: usize) {
         .collect();
     let got = deviation(&mut shards, 1000.0);
     assert_eq!(got.to_bits(), 1.0_f64.to_bits());
+}
+
+/// `body` on a field, as an aggregation `x`.
+fn read(name: &str, mut body: Value) -> Result<AggKind, IndexError> {
+    body["field"] = json!("n");
+    kind_of(name, &body)
+}
+
+#[rstest]
+#[case::default(json!({}), COMPRESSION, &PERCENTS)]
+#[case::none(json!({"tdigest": {"compression": 0}}), 0.0, &PERCENTS)]
+#[case::given(json!({"tdigest": {"compression": 7}, "percents": ["50", 1]}), 7.0, &[1.0, 50.0])]
+fn percentiles_are_read(#[case] body: Value, #[case] compression: f64, #[case] percents: &[f64]) {
+    let expected = AggKind::Percentiles {
+        of: percents.to_vec(),
+        is_ranks: false,
+        keyed: true,
+        compression,
+    };
+    assert_eq!(read("percentiles", body).unwrap(), expected);
+}
+
+#[test]
+fn the_compression_of_a_deviation_is_read() {
+    let kind = read("median_absolute_deviation", json!({"compression": 0.5})).unwrap();
+    let expected = AggKind::MedianAbsoluteDeviation { compression: 0.5 };
+    assert_eq!(kind, expected);
+}
+
+/// OpenSearch 3.10.1's last reason.
+#[rstest]
+#[case::less_than_none("percentiles", json!({"tdigest": {"compression": -1}}), "[compression] must be greater than or equal to 0. Found [-1.0]")]
+#[case::unknown_inside("percentiles", json!({"tdigest": {"x": 1}}), "[tdigest] unknown field [x]")]
+#[case::no_deviation("median_absolute_deviation", json!({"compression": 0}), "[compression] must be greater than 0. Found [0.0] in [x]")]
+#[case::unknown_deviation("median_absolute_deviation", json!({"x": 1}), "[median_absolute_deviation] unknown field [x]")]
+fn a_digest_that_cannot_be_is_refused(
+    #[case] name: &str,
+    #[case] body: Value,
+    #[case] reason: &str,
+) {
+    let cause = cause(read(name, body));
+    assert!(cause.ends_with(reason), "{cause}");
 }
