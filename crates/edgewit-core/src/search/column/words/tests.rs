@@ -72,3 +72,31 @@ fn a_part_is_not_kept() {
     assert!(part.is_none_or(|part| count(part) < 3000));
     assert_eq!(count(column(&segment, "f").unwrap().unwrap()), 3000);
 }
+
+/// The columns that are kept stay under the limit together.
+#[test]
+fn kept_columns_have_a_limit() {
+    let segment = segment(&[json!({"f": "a b"})]);
+    let column = column(&segment, "f").unwrap().unwrap();
+    let mut cache = Cache::default();
+    let mut kept = |path: &str, bytes| {
+        cache.keep(
+            (segment.segment_id(), path.to_owned()),
+            column.clone(),
+            bytes,
+            10,
+        );
+        let paths: Vec<&str> = cache
+            .columns
+            .keys()
+            .map(|(_, path)| path.as_str())
+            .collect();
+        (paths.concat(), cache.bytes)
+    };
+    assert_eq!(kept("a", 4), ("a".to_owned(), 4));
+    assert_eq!(kept("a", 4), ("a".to_owned(), 4));
+    assert_eq!(kept("b", 6), ("ab".to_owned(), 10));
+    assert_eq!(kept("c", 11), ("ab".to_owned(), 10));
+    assert_eq!(kept("d", 1), ("d".to_owned(), 1));
+    assert_eq!(kept("e", 10), ("e".to_owned(), 10));
+}
