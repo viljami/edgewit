@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [16.1.1](https://github.com/viljami/edgewit/compare/v16.1.0...v16.1.1) - 2026-12-24
+
+### Fixed
+
+- SHOW patterns, multi-fields in SQL, X-Opaque-Id and empty samples
+
 ## [16.1.0](https://github.com/viljami/edgewit/compare/v16.0.0...v16.1.0) - 2026-12-24
 
 ### Added
