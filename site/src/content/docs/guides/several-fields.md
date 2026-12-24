@@ -56,4 +56,4 @@ The fields must be `text`, with the same analyzer for searches, and either all o
 | `2<70%` | 2: up to two words, all; for more, 70 % | 7 |
 | `2<-25% 9<-3` | 3 | 7 |
 
-The last two are conditions, which Edgewit reads since 16.2.0. Before, they asked for one word only.
+The last two are conditions, which Edgewit reads since 16.2.0. Before, they asked for one word only. A value that is no number is a 400 since vNEXT.
