@@ -4,7 +4,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::walk;
+use super::{MAX_PATHS, Paths, walk};
 use crate::mapping::{FieldType, Mappings};
 
 fn mappings() -> Mappings {
@@ -82,4 +82,25 @@ fn only_an_index_that_is_off_is_shown(#[case] params: Value, #[case] shown: Valu
     let mappings = Mappings::parse(&json!({ "properties": field(&params) })).unwrap();
     assert_eq!(mappings.properties["f"], FieldType::FlatObject);
     assert_eq!(mappings.render()["properties"], field(&shown));
+}
+
+/// An object with as many `keys`, each with `value`.
+fn wide(keys: usize, value: &Value) -> Value {
+    let entries = (0..keys).map(|key| (key.to_string(), value.clone()));
+    Value::Object(entries.collect())
+}
+
+#[rstest]
+#[case::as_many_as_there_can_be(vec![wide(MAX_PATHS, &json!(1))], true)]
+#[case::one_more(vec![wide(MAX_PATHS + 1, &json!(1))], false)]
+#[case::the_same_ones_again(vec![wide(60_000, &json!(1)), json!([wide(60_000, &json!([1, 2]))])], true)]
+#[case::nothing_in_them(vec![wide(MAX_PATHS + 1, &json!(null))], true)]
+#[case::others(vec![wide(60_000, &json!(1)), json!({"a": wide(60_000, &json!(1))})], false)]
+#[case::long_ones(vec![json!({"k".repeat(1 << 20): wide(15, &json!(1))})], true)]
+#[case::long_ones_too_often(vec![json!({"k".repeat(1 << 20): wide(16, &json!(1))})], false)]
+#[case::a_long_one_with_many_values(vec![json!({"k".repeat(1 << 20): vec![1; 16]})], false)]
+fn the_paths_of_a_document_have_a_limit(#[case] values: Vec<Value>, #[case] fits: bool) {
+    let mut paths = Paths::default();
+    let found = values.iter().try_for_each(|value| paths.add("f", value));
+    assert_eq!(found.is_ok(), fits, "{found:?}");
 }
