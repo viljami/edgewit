@@ -198,6 +198,36 @@ async fn a_restricted_user_reads_only_what_the_roles_leave_on_every_node() {
     }
 }
 
+/// Each node masks the values before it counts and sorts them, so what nodes send each other has none.
+#[tokio::test(flavor = "multi_thread")]
+async fn masked_values_are_counted_and_sorted_across_nodes() {
+    let mut cluster = Cluster::start_as(secured, Some(login("admin"))).await;
+    let coordinator = cluster.node("c1");
+    people(&cluster, coordinator).await;
+    cluster.auth = Some(login("kirk"));
+    let notes = json!({"terms": {"field": "note", "order": {"_key": "asc"}}});
+    let body = json!({"sort": ["note"], "aggs": {"notes": notes}}).to_string();
+
+    let path = "/people/_search";
+    let (_, found) = cluster
+        .call(coordinator, Method::POST, path, Some(&body))
+        .await;
+
+    let hits = found["hits"]["hits"].as_array().expect("hits");
+    let shown: Vec<&Value> = hits.iter().map(|hit| &hit["_source"]["note"]).collect();
+    let sorted: Vec<&Value> = hits.iter().map(|hit| &hit["sort"][0]).collect();
+    let buckets = found["aggregations"]["notes"]["buckets"].as_array();
+    let counted: Vec<&Value> = buckets
+        .expect("buckets")
+        .iter()
+        .map(|b| &b["key"])
+        .collect();
+    assert_eq!((shown.len(), &shown), (3, &sorted), "{found}");
+    assert_eq!(counted, sorted);
+    assert!(sorted.is_sorted_by_key(|note| note.as_str()), "{found}");
+    assert!(!found.to_string().contains("note-"), "{found}");
+}
+
 /// Each node applies the user's roles to the change feed of its shards (ADR 0171).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_restricted_user_follows_only_what_the_roles_leave_from_every_node() {
@@ -407,7 +437,7 @@ async fn inner_hits_and_field_caps_stay_restricted_across_nodes() {
         "two kirk documents, two items each: {searched}"
     );
 
-    // A nested query on the masked field still matches its real value (as in OpenSearch), but reveals nothing.
+    // A nested query on the masked field finds nothing, as in OpenSearch.
     let by_sku = json!({
         "query": {"nested": {"path": "items", "query": {"term": {"items.secret_sku": "SKU-1A"}}}}
     })
@@ -415,7 +445,7 @@ async fn inner_hits_and_field_caps_stay_restricted_across_nodes() {
     let (_, matched) = cluster
         .call(coordinator, Method::POST, "/orders/_search", Some(&by_sku))
         .await;
-    assert_eq!(ids(&matched["hits"]["hits"]), ["1"], "{matched}");
+    assert_eq!(matched["hits"]["total"]["value"], 0, "{matched}");
 
     // FLS: the hidden nested field is absent from _field_caps on the coordinating node.
     let caps = cluster

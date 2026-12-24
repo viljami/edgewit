@@ -19,7 +19,7 @@ fn keys(kind: &str, ranges: &[[End; 2]], body: &Value, most: usize) -> Vec<Key> 
     };
     let agg = agg(name, &body).unwrap();
     let mappings = Mappings::parse(&mappings).unwrap();
-    let plans = plan::resolve(std::slice::from_ref(&agg), &mappings).unwrap();
+    let plans = plan::resolve(std::slice::from_ref(&agg), &mappings, None).unwrap();
     let codes: Vec<String> = ranges
         .iter()
         .map(|range| range.map(End::code).concat())

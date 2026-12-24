@@ -1,6 +1,6 @@
 //! Field masking (ADR 0040): user `nurse` reads `patients` with `ssn` hashed, `name` hashed with SHA-256 and the last
-//! four digits of `phone` replaced, through every endpoint that shows documents; what reads a masked field's indexed
-//! values is refused.
+//! four digits of `phone` replaced, through every endpoint that shows documents, and what counts or sorts by them; what
+//! reads the real values is refused.
 
 use axum::http::{HeaderName, HeaderValue, StatusCode};
 use rstest::rstest;
@@ -27,7 +27,7 @@ async fn patients() -> (Fixture, (HeaderName, HeaderValue)) {
     admin(server, "PUT", "/patients/_doc/1", &doc).await;
     admin(server, "POST", "/patients/_refresh", &json!({})).await;
     let role = json!({
-        "cluster_permissions": ["cluster_composite_ops"],
+        "cluster_permissions": ["cluster_composite_ops", "cluster:admin/opensearch/*"],
         "index_permissions": [{
             "index_patterns": ["patients"],
             "masked_fields": ["ssn", "name::SHA-256", "phone::/[0-9]{4}$/::XXXX", "age"],
@@ -68,21 +68,26 @@ async fn a_search_shows_masked_values(#[case] path: &str) {
     assert_eq!(hit["fields"]["ssn"], json!([SSN]));
 }
 
+/// As in OpenSearch: a document that a guess finds would tell that it is right.
+#[rstest]
+#[case::search("/patients/_search", json!({"query": {"term": {"ssn": "123-45-6789"}}}), "/hits/total/value", json!(0))]
+#[case::range("/patients/_search", json!({"query": {"range": {"ssn": {"gte": "123"}}}}), "/hits/total/value", json!(0))]
+#[case::count("/patients/_count", json!({"query": {"prefix": {"phone": "555"}}}), "/count", json!(0))]
+#[case::sql("/_plugins/_sql", json!({"query": "SELECT ward FROM patients WHERE ssn = '123-45-6789'"}), "/total", json!(0))]
+#[case::has_one("/patients/_count", json!({"query": {"exists": {"field": "ssn"}}}), "/count", json!(1))]
 #[tokio::test]
-async fn a_term_query_on_the_real_value_still_matches() {
+async fn a_query_finds_no_document_by_a_real_value(
+    #[case] path: &str,
+    #[case] body: Value,
+    #[case] at: &str,
+    #[case] expected: Value,
+) {
     let (fixture, (name, value)) = patients().await;
-    let body = json!({"query": {"term": {"ssn": "123-45-6789"}}});
 
-    let answer: Value = fixture
-        .server
-        .post("/patients/_search")
-        .add_header(name, value)
-        .json(&body)
-        .await
-        .json();
+    let search = fixture.server.post(path).json(&body);
+    let answer: Value = search.add_header(name, value).await.json();
 
-    assert_eq!(answer["hits"]["total"]["value"], 1);
-    assert_eq!(answer["hits"]["hits"][0]["_source"]["ssn"], SSN);
+    assert_eq!(answer.pointer(at), Some(&expected), "{answer}");
 }
 
 #[tokio::test]
@@ -127,16 +132,14 @@ async fn get_and_mget_show_masked_values() {
 }
 
 #[rstest]
-#[case::terms_aggregation(json!({"aggs": {"x": {"terms": {"field": "ssn"}}}}), "an aggregation on masked field [ssn]")]
-#[case::rare_terms(json!({"aggs": {"x": {"rare_terms": {"field": "ssn"}}}}), "an aggregation on masked field [ssn]")]
+#[case::significant_terms(json!({"aggs": {"x": {"significant_terms": {"field": "ssn"}}}}), "an aggregation on masked field [ssn]")]
 #[case::inside_a_matrix(
-    json!({"aggs": {"x": {"adjacency_matrix": {"filters": {"every": {"match_all": {}}}}, "aggs": {"y": {"terms": {"field": "ssn"}}}}}}),
+    json!({"aggs": {"x": {"adjacency_matrix": {"filters": {"every": {"match_all": {}}}}, "aggs": {"y": {"significant_terms": {"field": "ssn"}}}}}}),
     "an aggregation on masked field [ssn]"
 )]
 #[case::significant_words(json!({"aggs": {"x": {"significant_text": {"field": "ssn"}}}}), "an aggregation on masked field [ssn]")]
-#[case::keyword_subfield(json!({"aggs": {"x": {"cardinality": {"field": "name.keyword"}}}}), "an aggregation on masked field [name.keyword]")]
-#[case::missing_in_a_filter(json!({"aggs": {"x": {"filter": {"match_all": {}}, "aggs": {"y": {"missing": {"field": "ssn"}}}}}}), "an aggregation on masked field [ssn]")]
-#[case::sort(json!({"sort": [{"phone": "asc"}]}), "a sort on masked field [phone]")]
+#[case::hits_of_a_mask(json!({"aggs": {"x": {"terms": {"field": "ssn"}, "aggs": {"y": {"top_hits": {}}}}}}), "[top_hits] in the buckets of masked field [ssn]")]
+#[case::masked_number_sort(json!({"sort": [{"age": "asc"}]}), "a sort on masked field [age]")]
 #[case::masked_number(json!({"aggs": {"x": {"max": {"field": "age"}}}}), "an aggregation on masked field [age]")]
 #[tokio::test]
 async fn reading_indexed_values_of_a_masked_field_is_refused(
@@ -158,6 +161,39 @@ async fn reading_indexed_values_of_a_masked_field_is_refused(
         "security_exception"
     );
     assert!(reason(&response).starts_with(what), "{}", reason(&response));
+}
+
+/// Each kind of request that counts or sorts the values of a masked field has their masks.
+#[rstest]
+#[case::terms(
+    "/patients/_search", json!({"aggs": {"x": {"terms": {"field": "ssn"}}}}),
+    "/aggregations/x/buckets", json!([{"key": SSN, "doc_count": 1}])
+)]
+#[case::replaced(
+    "/patients/_search", json!({"aggs": {"x": {"terms": {"field": "phone", "include": "555-X*"}}}}),
+    "/aggregations/x/buckets", json!([{"key": "555-XXXX", "doc_count": 1}])
+)]
+#[case::sort("/patients/_search", json!({"sort": ["name"]}), "/hits/hits/0/sort", json!([NAME]))]
+#[case::sql("/_plugins/_sql", json!({"query": "SELECT phone, count(*) FROM patients GROUP BY phone"}), "/datarows", json!([["555-XXXX", 1]]))]
+#[case::ppl("/_plugins/_ppl", json!({"query": "source=patients | sort phone | fields phone"}), "/datarows", json!([["555-XXXX"]]))]
+#[tokio::test]
+async fn masked_values_are_counted_and_sorted_by(
+    #[case] path: &str,
+    #[case] body: Value,
+    #[case] at: &str,
+    #[case] expected: Value,
+) {
+    let (fixture, (name, value)) = patients().await;
+
+    let response = fixture
+        .server
+        .post(path)
+        .add_header(name, value)
+        .json(&body)
+        .await;
+
+    let answer: Value = response.json();
+    assert_eq!(answer.pointer(at), Some(&expected), "{answer}");
 }
 
 /// `explain` would name the word that a query with a guess found.

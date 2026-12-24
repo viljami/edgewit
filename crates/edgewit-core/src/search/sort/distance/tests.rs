@@ -31,6 +31,7 @@ fn resolved(spec: &SortSpec, away: &Away) -> Result<SortField, IndexError> {
         index: "i",
         uuid: "u",
         documents: true,
+        masks: None,
     };
     field(&on, spec, away)
 }

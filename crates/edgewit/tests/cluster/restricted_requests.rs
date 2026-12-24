@@ -49,7 +49,7 @@ async fn a_point_in_time_shows_each_user_what_the_roles_leave_on_every_node() {
     for at in 0..cluster.nodes.len() {
         cluster.auth = Some(login("kirk"));
         let mine = post(&cluster, at, "/_search", &search).await;
-        let masked = status(&cluster, at, Method::POST, "/_search", &sort).await;
+        let sorted = post(&cluster, at, "/_search", &sort).await;
         cluster.auth = Some(login("uhura"));
         let searched = status(&cluster, at, Method::POST, "/_search", &search).await;
         let freed = status(&cluster, at, Method::DELETE, pits, &free).await;
@@ -62,7 +62,14 @@ async fn a_point_in_time_shows_each_user_what_the_roles_leave_on_every_node() {
         let owners = json!([{"key": "kirk", "doc_count": 3}]);
         assert_eq!(aggregations["owners"]["buckets"], owners);
         assert_eq!(aggregations["ssn"]["buckets"], json!([]));
-        assert_eq!((masked, searched, freed), (403, 403, 403));
+        let hits = sorted["hits"]["hits"].as_array().expect("hits");
+        let notes: Vec<_> = hits.iter().map(|hit| hit["sort"][0].as_str()).collect();
+        assert!(notes.len() == 3 && notes.is_sorted(), "{sorted}");
+        for hit in hits {
+            assert_eq!(hit["sort"][0], hit["_source"]["note"], "{sorted}");
+            assert_restricted(&hit["_source"]);
+        }
+        assert_eq!((searched, freed), (403, 403));
     }
     cluster.auth = Some(login("admin"));
     let all = post(&cluster, 0, "/_search", &search).await;

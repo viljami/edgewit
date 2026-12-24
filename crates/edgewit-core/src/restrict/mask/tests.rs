@@ -14,6 +14,10 @@ impl Mask for Hashes {
         path == "ssn" || path.starts_with("card.")
     }
 
+    fn masks_in(&self, path: &str) -> bool {
+        path == "card"
+    }
+
     fn mask(&self, path: &str, value: &str) -> Option<String> {
         self.masks(path).then(|| format!("#{}", value.len()))
     }
@@ -72,6 +76,44 @@ fn an_object_is_not_masked_by_its_name(#[case] properties: Value) {
     assert_eq!(source(&Hashes, &mappings, document.clone()), document);
 }
 
+/// `ssn` and `card.number` as keywords, `card.note` as text.
+fn mappings() -> Mappings {
+    let keyword = json!({"type": "keyword"});
+    let card = json!({"number": keyword, "expiry": {"type": "integer"}, "note": {"type": "text"},
+        "place": {"type": "geo_point"}, "more": {"type": "flat_object"}});
+    let properties = json!({"name": keyword, "ssn": keyword, "card": {"properties": card}});
+    Mappings::parse(&json!({"properties": properties})).unwrap()
+}
+
+/// What these read is masked first.
+#[rstest]
+#[case::terms(json!({"aggs": {"a": {"terms": {"field": "ssn"}}}}))]
+#[case::inside(json!({"aggs": {"a": {"terms": {"field": "ssn"}, "aggs": {"b": {"cardinality": {"field": "card.number"}}}}}}))]
+#[case::count(json!({"aggs": {"a": {"value_count": {"field": "ssn"}}}}))]
+#[case::missing(json!({"aggs": {"a": {"missing": {"field": "ssn"}}}}))]
+#[case::rare(json!({"aggregations": {"a": {"rare_terms": {"field": "ssn"}}}}))]
+#[case::pages(json!({"aggs": {"a": {"composite": {"sources": [{"s": {"terms": {"field": "ssn"}}}]}}}}))]
+#[case::multi(json!({"aggs": {"a": {"multi_terms": {"terms": [{"field": "ssn"}, {"field": "name"}]}}}}))]
+#[case::sort(json!({"sort": [{"ssn": "asc"}, "card.number"]}))]
+#[case::top_hits(json!({"aggs": {"a": {"terms": {"field": "name"}, "aggs": {"b": {"top_hits": {"sort": ["ssn"]}}}}}}))]
+#[case::another_index_has_it(json!({"aggs": {"a": {"terms": {"field": "ssn.keyword"}}}, "sort": ["ssn.keyword"]}))]
+#[case::a_note(json!({"aggs": {"a": {"terms": {"field": "name"}, "meta": {"field": "ssn"}}}}))]
+fn masked_keywords_are_counted_and_sorted_by(#[case] body: Value) {
+    assert_eq!(in_use(&Hashes, Some(&mappings()), &body), None);
+}
+
+#[rstest]
+#[case::aggregation(json!({"aggs": {"a": {"terms": {"field": "ssn"}}}}), "an aggregation on masked field [ssn]")]
+#[case::sort(json!({"sort": ["ssn"]}), "a sort on masked field [ssn]")]
+fn where_a_node_masks_no_indexed_values_nothing_reads_them(
+    #[case] body: Value,
+    #[case] found: &str,
+) {
+    assert_eq!(in_use(&Hashes, None, &body).as_deref(), Some(found));
+    let other = json!({"aggs": {"a": {"terms": {"field": "name"}}}, "sort": ["name"]});
+    assert_eq!(in_use(&Hashes, None, &other), None);
+}
+
 #[test]
 fn a_search_that_reads_only_unmasked_fields_is_allowed() {
     let body = json!({
@@ -83,44 +125,59 @@ fn a_search_that_reads_only_unmasked_fields_is_allowed() {
         "highlight": {"fields": {"ssn": {}}},
         "explain": false,
     });
-    assert_eq!(in_use(&Hashes, &body), None);
+    assert_eq!(in_use(&Hashes, Some(&mappings()), &body), None);
 }
 
 #[test]
-fn masked_fields_in_aggregations_sorts_and_collapse_are_found() {
+fn what_reads_the_real_values_is_found() {
     let cases = [
         (
-            json!({"aggs": {"by": {"terms": {"field": "ssn.keyword"}}}}),
-            "an aggregation on masked field [ssn.keyword]",
+            json!({"aggs": {"by": {"significant_terms": {"field": "ssn"}}}}),
+            "an aggregation on masked field [ssn]",
         ),
         (
-            json!({"aggregations": {"a": {"terms": {"field": "name"}, "aggs": {"b": {"cardinality": {"field": "card.number"}}}}}}),
-            "an aggregation on masked field [card.number]",
+            json!({"aggregations": {"a": {"terms": {"field": "name"}, "aggs": {"b": {"cardinality": {"field": "card.expiry"}}}}}}),
+            "an aggregation on masked field [card.expiry]",
+        ),
+        (
+            json!({"aggs": {"a": {"terms": {"field": "card.note"}}}}),
+            "an aggregation on masked field [card.note]",
+        ),
+        (
+            json!({"aggs": {"a": {"terms": {"field": "card.more.deep"}}}}),
+            "an aggregation on masked field [card.more.deep]",
+        ),
+        (
+            json!({"aggs": {"a": {"terms": {"field": "ssn"}, "aggs": {"b": {"filter": {"match_all": {}}, "aggs": {"c": {"top_hits": {}}}}}}}}),
+            "[top_hits] in the buckets of masked field [ssn]",
         ),
         (
             json!({"aggs": {"a": {"terms": {"script": {"source": "doc['ssn']"}}}}}),
             "an aggregation on a script",
         ),
         (
-            json!({"sort": [{"ssn": "asc"}]}),
-            "a sort on masked field [ssn]",
-        ),
-        (json!({"sort": "ssn"}), "a sort on masked field [ssn]"),
-        (
-            json!({"sort": [{"_geo_distance": {"unit": "km", "ssn": "1,2"}}]}),
-            "a sort on masked field [ssn]",
+            json!({"sort": [{"card.expiry": "asc"}]}),
+            "a sort on masked field [card.expiry]",
         ),
         (
-            json!({"sort": {"_geoDistance": {"ssn": [1, 2]}}}),
-            "a sort on masked field [ssn]",
+            json!({"sort": "card.more.deep"}),
+            "a sort on masked field [card.more.deep]",
+        ),
+        (
+            json!({"sort": [{"_geo_distance": {"unit": "km", "card.place": "1,2"}}]}),
+            "a sort on masked field [card.place]",
+        ),
+        (
+            json!({"sort": {"_geoDistance": {"card.place": [1, 2]}}}),
+            "a sort on masked field [card.place]",
         ),
         (
             json!({"sort": {"_script": {"type": "string"}}}),
             "a sort on a script",
         ),
         (
-            json!({"aggs": {"a": {"terms": {"field": "name"}, "aggs": {"b": {"top_hits": {"sort": [{"ssn": "asc"}]}}}}}}),
-            "a sort of [top_hits] on masked field [ssn]",
+            json!({"aggs": {"a": {"terms": {"field": "name"}, "aggs": {"b": {"top_hits": {"sort": [{"card.expiry": "asc"}]}}}}}}),
+            "a sort of [top_hits] on masked field [card.expiry]",
         ),
         (
             json!({"query": {"bool": {"must": [{"nested": {"path": "card", "inner_hits": {"sort": "card.number"}}}]}}}),
@@ -164,6 +221,10 @@ fn masked_fields_in_aggregations_sorts_and_collapse_are_found() {
         ),
     ];
     for (body, found) in cases {
-        assert_eq!(in_use(&Hashes, &body).as_deref(), Some(found), "{body}");
+        assert_eq!(
+            in_use(&Hashes, Some(&mappings()), &body).as_deref(),
+            Some(found),
+            "{body}"
+        );
     }
 }

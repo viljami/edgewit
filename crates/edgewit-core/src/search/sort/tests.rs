@@ -13,6 +13,7 @@ fn field(kind: SortKind, descending: bool) -> SortField {
         dates: None,
         is_mapped: true,
         picked: None,
+        masks: None,
     }
 }
 

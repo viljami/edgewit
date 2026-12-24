@@ -82,6 +82,24 @@ fn fields_are_matched_by_pattern(#[case] path: &str, #[case] masked: bool) {
     assert_eq!(masks.mask(path, "x").is_some(), masked);
 }
 
+#[rstest]
+#[case::itself("flat", true)]
+#[case::a_field_inside("flat.secret", true)]
+#[case::deep_inside("flat.a.b", true)]
+#[case::patterns_inside("flat.*", true)]
+#[case::patterns_from_its_start("fl*", true)]
+#[case::one_letter("fla?.x", true)]
+#[case::regex("/other/", true)]
+#[case::another("flats", false)]
+#[case::above("fla", false)]
+#[case::patterns_of_others("flats*", false)]
+fn an_object_may_have_masked_fields(#[case] entry: &str, #[case] expected: bool) {
+    assert_eq!(
+        masks(&[&["name", entry]], Config::default()).masks_in("flat"),
+        expected
+    );
+}
+
 #[test]
 fn the_first_grant_that_names_a_field_decides() {
     let masks = masks(&[&["ssn::/.*/::A"], &["ssn::/.*/::B"]], Config::default());
