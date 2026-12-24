@@ -249,16 +249,22 @@ A user with this role finds only the tickets whose `owner` is their own name, an
   [`ignore_malformed` or `ignore_conflicts`](../mappings/#one-bad-value), a value that was skipped is in no query, `dls`
   included. Name the documents to show, not those to leave out: a document whose `level` was skipped is then hidden.
 - **Where it applies:** `_search`, `_msearch`, `_count`, `_cat/count`, scrolls, `GET /{index}/_doc/{id}`, `_mget` and
-  `_field_caps`, on a single node and in a cluster, where each node applies the limits to its own shards. A get finds a document that has to match a query once it is refreshed, as a search does.
+  `_field_caps`, on a single node and in a cluster, where each node applies the limits to its own shards. For a role with
+  `dls`, a get answers a document as the last refresh left it, as a search does.
 - **Mappings:** `GET /{index}`, `GET /{index}/_mapping` and `_mapping/field` leave hidden fields out (12.0.0). Before, they
   showed the names and types of hidden fields, never their values.
 - **The filter stays private:** `_validate/query?explain=true` shows a user their query without the role's
   `dls`, as in OpenSearch.
+- **Copying and deleting by query** (vNEXT): `_reindex` copies the documents the user can read, without hidden fields and
+  with masked values masked. `_delete_by_query` deletes only documents the user can read.
+- **Point in time** (vNEXT): each search of a point in time shows what its own user can read, whoever opened it. The user
+  needs `indices:data/read/search` on the indices of the point in time, not on every index.
 - **Refused for a restricted index**, with a 403, rather than answered in full: `_update` and updates in `_bulk` (as
-  OpenSearch refuses them), `_delete_by_query`, `_update_by_query`, point in time, and, for a user with any
-  restriction, `_reindex`. `suggest` is refused for a role with `dls`: its words come from all documents.
-- **Writes stay open**, as in OpenSearch: give a restricted role `read`, not `crud`, unless its users should also write
-  documents they cannot read back.
+  OpenSearch refuses them). `suggest` is refused for a role with `dls`: its words come from all documents.
+  `_update_by_query` runs for a role with `dls` and is refused for one with `fls` or `masked_fields`: it writes back what
+  the user reads, and in OpenSearch the hidden values are lost.
+- **Writes stay open**, as in OpenSearch: a role with `crud` can write documents its users cannot read back, and replace
+  or delete any document by its id. Give a restricted role `read` if they should not.
 
 ### Field masking
 
