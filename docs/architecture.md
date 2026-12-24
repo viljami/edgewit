@@ -144,7 +144,7 @@ instead, `aligned::proven` remembers where that is, and `aligned::worth` adds up
 `tally` counts and scores the matches of each. `aggs::joined` keeps the documents of a bucket while a search runs, and leads to their
 relatives once it has.
 
-`search::percolate` runs saved queries on the documents of a request (ADR 0238): `check` refuses a query that would not run when it is
+`search::percolate` runs saved queries on the documents of a request (ADR 0240): `check` refuses a query that would not run when it is
 saved, `words` says which words it needs, `documents` puts the documents into an index in memory (`store::memory`), `saved` reads
 the queries worth a try, and `shown` adds slots and highlights to the hits. `shape_query::indexed` finds the documents that a request
 names, and the server's `indexed_shapes` reads them.

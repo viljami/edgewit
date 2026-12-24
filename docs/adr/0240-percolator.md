@@ -1,4 +1,4 @@
-# 0238. `percolator`
+# 0240. `percolator`
 
 Status: accepted. Spec §4 (mappings, queries).
 
