@@ -1,0 +1,60 @@
+---
+source: crates/edgewit-e2e/tests/compat/term_vectors.rs
+expression: "json!([answer, missing])"
+---
+[
+  {
+    "_id": "1",
+    "_index": "[index]",
+    "_version": 1,
+    "found": true,
+    "term_vectors": {
+      "docs": {
+        "field_statistics": {
+          "doc_count": 1,
+          "sum_doc_freq": 2,
+          "sum_ttf": 2
+        },
+        "terms": {
+          "one": {
+            "doc_freq": 1,
+            "term_freq": 2,
+            "tokens": [
+              {
+                "end_offset": 3,
+                "position": 0,
+                "start_offset": 0
+              },
+              {
+                "end_offset": 7,
+                "position": 1,
+                "start_offset": 4
+              }
+            ],
+            "ttf": 1
+          },
+          "two": {
+            "doc_freq": 1,
+            "term_freq": 1,
+            "tokens": [
+              {
+                "end_offset": 11,
+                "position": 2,
+                "start_offset": 8
+              }
+            ],
+            "ttf": 1
+          }
+        }
+      }
+    },
+    "took": "[took]"
+  },
+  {
+    "_id": "nope",
+    "_index": "[index]",
+    "_version": 0,
+    "found": false,
+    "took": "[took]"
+  }
+]

@@ -176,7 +176,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         },
         [
             ix,
-            "_doc" | "_source" | "_create" | "_update" | "_explain",
+            "_doc" | "_source" | "_create" | "_update" | "_explain" | "_termvectors",
             id,
         ] if !ix.starts_with('_') => Kind::Document {
             index: (*ix).to_owned(),

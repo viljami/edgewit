@@ -412,6 +412,12 @@ impl Mappings {
         self.param(path, NORMS) != Some(&Value::Bool(false))
     }
 
+    /// What `term_vector` keeps of each word of the `text` field at `path`; `None` when it keeps nothing.
+    #[must_use]
+    pub fn term_vector(&self, path: &str) -> Option<&str> {
+        self.param(path, TERM_VECTOR)?.as_str()
+    }
+
     /// Whether the index has the pairs of neighbouring words of the `text` field at `path`, under its path and [`PAIRS`].
     #[must_use]
     pub fn keeps_pairs(&self, path: &str) -> bool {

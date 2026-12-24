@@ -9,7 +9,7 @@ mod phrase;
 mod reduce;
 mod spelling;
 mod term;
-mod words;
+pub mod words;
 
 use serde::{Deserialize, Serialize};
 use tantivy::Searcher;

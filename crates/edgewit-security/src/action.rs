@@ -160,6 +160,9 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_field_caps", []) => index("indices:data/read/field_caps", target),
         ("_analyze", []) => index("indices:admin/analyze", target),
         ("_validate", ["query"]) => index("indices:admin/validate/query", target),
+        ("_termvectors", [] | [_]) => index("indices:data/read/tv", target),
+        // The request for each document is checked on its index.
+        ("_mtermvectors", []) => cluster(&["indices:data/read/mtv"]),
         ("_explain", [_]) => index("indices:data/read/explain", target),
         ("_delete_by_query", []) => index("indices:data/write/delete/byquery", target),
         ("_update_by_query", []) => index("indices:data/write/update/byquery", target),
@@ -213,6 +216,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_validate", "query"] => index("indices:admin/validate/query", "*"),
         ["_search" | "_count"] => index("indices:data/read/search", "*"),
         ["_search", "template"] => index("indices:data/read/search/template", "*"),
+        ["_mtermvectors"] => cluster(&["indices:data/read/mtv"]),
         ["_msearch", "template"] => cluster(&["indices:data/read/msearch/template"]),
         ["_render", "template", ..] => cluster(&["indices:data/read/search/template/render"]),
         ["_scripts", ..] if reading => cluster(&["cluster:admin/script/get"]),

@@ -27,6 +27,7 @@ pub mod function_score;
 pub mod fuzzy;
 mod gathered;
 pub mod geo_query;
+pub mod heap;
 pub mod highlight;
 pub mod hit_count;
 pub mod knn;
