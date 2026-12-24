@@ -43,4 +43,4 @@ Storage stays as it is, and a `nested` query is answered in two steps (`search::
 - The time grows with the candidates: a selective query stays fast, and one that most documents may match reads most of the
   shard. Hidden documents, or an index of the objects, would make that fast at the cost of a new format. The numbers are in
   the pull request.
-- Outside `nested`, a query on a field of the objects still matches the document, where OpenSearch matches nothing.
+- Outside `nested`, a query on a field of the objects still matches the document, where OpenSearch matches nothing (until ADR 0241).
