@@ -10,7 +10,7 @@ use super::{audit::Secret, forward::valid_name};
 /// The variables of the accounts: `EDGEWIT_NOTIFICATIONS__EMAIL__<NAME>__<FIELD>`.
 const PREFIX: &str = "EDGEWIT_NOTIFICATIONS__EMAIL__";
 
-const FIELDS: &[&str] = &["username", "password", "password_file"];
+const FIELDS: &[&str] = &["host", "username", "password", "password_file"];
 
 /// `notifications.*`.
 #[derive(Debug, Default, Deserialize)]
@@ -28,6 +28,9 @@ pub struct Notifications {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Account {
+    /// The mail server that gets the login. Channels come from the API, so without it whoever may write them could have
+    /// the password sent to a server of their own.
+    pub host: Option<String>,
     pub username: Option<String>,
     pub password: Option<Secret>,
     /// A file that holds the password, read again for every mail, so it can be changed while the node runs.
@@ -41,8 +44,8 @@ impl Account {
             return Some(("password_file", "and password cannot both be set"));
         }
         let password = self.password.is_some() || self.password_file.is_some();
-        if !password || self.username.is_none() {
-            return Some(("username", "and a password are set together"));
+        if !password || self.username.is_none() || self.host.is_none() {
+            return Some(("host", ", a username and a password are set together"));
         }
         let file = self.password_file.as_ref();
         file.is_some_and(|file| file.starts_with(data_dir))

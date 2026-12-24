@@ -1,15 +1,26 @@
 //! The monitors, kept in `<data_dir>/_alerting/monitors.json` (ADR 0195), replaced atomically on every change and
 //! published to the cluster. Each has the user it searches as, so only this process's user may read the directory.
 
-use std::{collections::BTreeMap, io, path::Path};
+use std::{
+    collections::BTreeMap,
+    io,
+    path::Path,
+    sync::{Arc, PoisonError},
+};
 
+use edgewit_alerting::Refusal;
 use edgewit_core::atomic_file;
 use edgewit_security::user::User;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::{error::OpenSearchError, indices::blocking, state::AppState};
+
 /// The file, below `data_dir`.
 pub const FILE: &str = "_alerting/monitors.json";
+
+/// The most bytes that all monitors have together: the job reads them every second.
+const MAX_BYTES: usize = 10 * 1024 * 1024;
 
 /// All monitors by their ids.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,9 +60,57 @@ pub fn load(data_dir: &Path) -> io::Result<Monitors> {
 ///
 /// Any I/O failure.
 pub fn save(data_dir: &Path, monitors: &Monitors) -> io::Result<()> {
-    let bytes = serde_json::to_vec(monitors).map_err(io::Error::other)?;
+    write(data_dir, &bytes_of(monitors)?)
+}
+
+fn bytes_of(monitors: &Monitors) -> io::Result<Vec<u8>> {
+    serde_json::to_vec(monitors).map_err(io::Error::other)
+}
+
+fn write(data_dir: &Path, bytes: &[u8]) -> io::Result<()> {
     let (dir, file) = FILE.split_once('/').unwrap_or(("", FILE));
-    crate::security::store::write_private(&data_dir.join(dir), file, &bytes)
+    crate::security::store::write_private(&data_dir.join(dir), file, bytes)
+}
+
+/// The stored monitors, read where that may block.
+///
+/// # Errors
+///
+/// Those of [`load`].
+pub async fn read(state: &AppState) -> Result<Monitors, OpenSearchError> {
+    let node = Arc::clone(&state.node);
+    blocking(move || Ok(load(&node.data_dir)?)).await
+}
+
+/// Applies `edit` to the monitors, stores them, and answers what `edit` does.
+///
+/// # Errors
+///
+/// Those of `edit`, and a 400 when the monitors get too large.
+pub async fn change<T: Send + 'static>(
+    state: &AppState,
+    edit: impl FnOnce(&mut Monitors) -> Result<T, Refusal> + Send + 'static,
+) -> Result<T, OpenSearchError> {
+    let node = Arc::clone(&state.node);
+    let answer = blocking(move || {
+        let file = node.alerting.file.lock();
+        let _file = file.unwrap_or_else(PoisonError::into_inner);
+        let mut monitors = load(&node.data_dir)?;
+        let before = bytes_of(&monitors)?.len();
+        let answer = match edit(&mut monitors) {
+            Ok(answer) => answer,
+            Err(refusal) => return Ok(Err(refusal)),
+        };
+        let bytes = bytes_of(&monitors)?;
+        if bytes.len() > MAX_BYTES.max(before) {
+            let reason = format!("All monitors together would have more than {MAX_BYTES} bytes");
+            return Ok(Err(Refusal::bad(reason)));
+        }
+        write(&node.data_dir, &bytes)?;
+        Ok(Ok(answer))
+    })
+    .await?;
+    answer.map_err(OpenSearchError::from)
 }
 
 #[cfg(test)]

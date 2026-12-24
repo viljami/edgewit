@@ -1,7 +1,5 @@
 //! The API of the monitors: `_plugins/_alerting/monitors`.
 
-use std::sync::{Arc, PoisonError};
-
 use axum::{
     Extension,
     body::Bytes,
@@ -28,7 +26,6 @@ use super::{
 };
 use crate::{
     error::OpenSearchError,
-    indices::blocking,
     params, render,
     security::{Caller, audit::now_millis, on_behalf},
     state::AppState,
@@ -69,7 +66,7 @@ pub async fn create(
     params::check(&uri, &query, WRITE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let (monitor, user) = requested(&state, caller, &body)?;
-    let answer = change(&state, move |monitors| {
+    let answer = store::change(&state, move |monitors| {
         if monitors.monitors.len() >= MAX_MONITORS {
             return Err(Refusal::bad(format!(
                 "This request would create more than the allowed monitors [{MAX_MONITORS}]."
@@ -114,7 +111,7 @@ pub async fn update(
         number(&query, "if_seq_no")?,
         number(&query, "if_primary_term")?,
     );
-    let answer = change(&state, move |monitors| {
+    let answer = store::change(&state, move |monitors| {
         let old = monitors.monitors.get(&id).ok_or_else(|| missing(&id))?;
         let is_same = expected.0.is_none_or(|seq_no| seq_no == old.seq_no)
             && expected.1.is_none_or(|term| term == 1);
@@ -158,7 +155,7 @@ pub async fn delete(
     params::check(&uri, &query, &["refresh"])?;
     let pretty = render::is_pretty(&query)?;
     let gone = id.clone();
-    let removed = change(&state, move |monitors| {
+    let removed = store::change(&state, move |monitors| {
         let removed = monitors.monitors.remove(&gone);
         monitors.next += u64::from(removed.is_some());
         Ok(removed)
@@ -193,7 +190,7 @@ pub async fn get(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &["version"])?;
     let pretty = render::is_pretty(&query)?;
-    let monitors = load(&state).await?;
+    let monitors = store::read(&state).await?;
     let stored = monitors.monitors.get(&id);
     let stored = stored.ok_or_else(|| refused(Refusal::status(404, "Monitor not found.")))?;
     let mut answer = shown(&id, stored);
@@ -246,7 +243,7 @@ pub async fn search(
         return Err(OpenSearchError::from(IndexError::parse(reason)).into());
     }
     let body = parse(&body)?;
-    let monitors = load(&state).await?;
+    let monitors = store::read(&state).await?;
     let entries: Vec<find::Entry> = monitors
         .monitors
         .iter()
@@ -294,7 +291,7 @@ pub async fn execute(
     uri: Uri,
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
-    let monitors = load(&state).await?;
+    let monitors = store::read(&state).await?;
     let stored = monitors.monitors.get(&id).ok_or_else(|| {
         refused(Refusal::status(
             404,
@@ -471,29 +468,4 @@ fn number(query: &Params, name: &str) -> Result<Option<u64>, OpenSearchError> {
         })
     });
     parsed.transpose()
-}
-
-/// Applies `edit` to the monitors, stores them, and answers what `edit` does.
-async fn change<T: Send + 'static>(
-    state: &AppState,
-    edit: impl FnOnce(&mut Monitors) -> Result<T, Refusal> + Send + 'static,
-) -> Result<T, OpenSearchError> {
-    let node = Arc::clone(&state.node);
-    let answer = blocking(move || {
-        let file = node.alerting.file.lock();
-        let _file = file.unwrap_or_else(PoisonError::into_inner);
-        let mut monitors = store::load(&node.data_dir)?;
-        let answer = edit(&mut monitors);
-        if answer.is_ok() {
-            store::save(&node.data_dir, &monitors)?;
-        }
-        Ok(answer)
-    })
-    .await?;
-    answer.map_err(refused)
-}
-
-async fn load(state: &AppState) -> Result<Monitors, OpenSearchError> {
-    let node = Arc::clone(&state.node);
-    blocking(move || Ok(store::load(&node.data_dir)?)).await
 }

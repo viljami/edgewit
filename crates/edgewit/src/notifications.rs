@@ -34,14 +34,25 @@ use crate::{
 /// Several ids of configurations, with commas between them.
 const IDS: &str = "config_id_list";
 
+/// The most bytes that all channels have together: every message reads them.
+const MAX_BYTES: usize = 10 * 1024 * 1024;
+
 type Params = Vec<(String, String)>;
+
+/// How the node signs in at a mail server.
+#[derive(Debug)]
+struct Login {
+    host: String,
+    user: String,
+    password: Password,
+}
 
 /// What sending needs of the node.
 #[derive(Debug, Default)]
 pub struct Notifier {
     connector: connect::Connector,
-    /// The user and the password for each mail server, by the name of its `smtp_account`.
-    logins: BTreeMap<String, (String, Password)>,
+    /// The login for each mail server, by the name of its `smtp_account`.
+    logins: BTreeMap<String, Login>,
     /// Held while the channels are read and replaced.
     file: Mutex<()>,
 }
@@ -57,7 +68,12 @@ impl Notifier {
             let key = format!("notifications.email.{name}.password_file");
             let file = account.password_file.as_deref();
             let password = Password::of(account.password.as_ref(), file, &key)?;
-            Some((name.clone(), (account.username.clone()?, password)))
+            let login = Login {
+                host: account.host.clone()?,
+                user: account.username.clone()?,
+                password,
+            };
+            Some((name.clone(), login))
         });
         Ok(Self {
             connector: connect::Connector::new(config)?,
@@ -380,8 +396,14 @@ async fn change(
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let mut channels = store::load(&node.data_dir)?;
+        let before = channels.size();
         let answer = edit(&mut channels, now_millis());
         if answer.is_ok() {
+            if channels.size() > MAX_BYTES.max(before) {
+                let reason =
+                    format!("All channels together would have more than {MAX_BYTES} bytes");
+                return Ok(Err(Refusal::bad(reason)));
+            }
             store::save(&node.data_dir, &channels)?;
         }
         Ok(answer)

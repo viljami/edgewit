@@ -2,7 +2,7 @@
 //! authorities and those of `notifications.ca_file`.
 
 use std::{
-    net::{IpAddr, SocketAddr},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     path::PathBuf,
     sync::{Arc, OnceLock},
     time::Duration,
@@ -112,9 +112,17 @@ impl Connector {
     }
 
     /// Whether nothing is sent to `address`: it is on the list, or on the link, where a cloud keeps the credentials of
-    /// its machines.
+    /// its machines. The address of no machine, `0.0.0.0` or `::`, leads to this one, so it is taken for that.
     fn denies(&self, address: IpAddr) -> bool {
-        let address = address.to_canonical();
+        let address = match address.to_canonical() {
+            IpAddr::V4(address) if address.is_unspecified() => {
+                return self.denies(Ipv4Addr::LOCALHOST.into());
+            }
+            IpAddr::V6(address) if address.is_unspecified() => {
+                return self.denies(Ipv6Addr::LOCALHOST.into());
+            }
+            address => address,
+        };
         let link = match address {
             IpAddr::V4(address) => address.is_link_local(),
             IpAddr::V6(address) => address.is_unicast_link_local(),

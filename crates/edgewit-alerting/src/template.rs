@@ -11,6 +11,12 @@ use serde_json::Value;
 
 use crate::Refusal;
 
+/// How many sections can be open at once.
+const DEEPEST: usize = 50;
+
+/// The longest text that a template writes, in bytes.
+pub const LONGEST: usize = 1024 * 1024;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Template {
     pub source: String,
@@ -53,7 +59,8 @@ struct Open {
 impl Template {
     /// # Errors
     ///
-    /// A tag or a section is not closed, or it uses partials, other delimiters or `url`, which Edgewit does not have.
+    /// A tag or a section is not closed, or it uses partials, other delimiters or `url`, which Edgewit does not have, or more than
+    /// [`DEEPEST`] sections are open.
     pub fn parse(source: &str) -> Result<Self, Refusal> {
         let refused = |what: &str| Err(Refusal::bad(format!("{what} in the template [{source}]")));
         let mut parts = Vec::new();
@@ -92,6 +99,9 @@ impl Template {
                         "join" => Kind::Join,
                         _ => Kind::Each,
                     };
+                    if open.len() == DEEPEST {
+                        return refused(&format!("More than {DEEPEST} open sections"));
+                    }
                     let before = std::mem::take(&mut parts);
                     open.push(Open { name, kind, before });
                 }
@@ -127,12 +137,38 @@ impl Template {
         })
     }
 
-    /// The template with the values of `model`.
-    #[must_use]
-    pub fn render(&self, model: &Value) -> String {
-        let mut out = String::new();
-        write(&self.parts, &mut vec![model], &mut out);
-        out
+    /// The template with the values of `model`. Sections over lists can make a short template write without an end, so
+    /// it stops after `most` bytes; what writes nothing counts too.
+    ///
+    /// # Errors
+    ///
+    /// The text is longer.
+    pub fn render(&self, model: &Value, most: usize) -> Result<String, String> {
+        let mut out = Text {
+            text: String::new(),
+            left: most,
+        };
+        match write(&self.parts, &mut vec![model], &mut out) {
+            Some(()) => Ok(out.text),
+            None => Err(format!(
+                "The text of a template is longer than {most} bytes"
+            )),
+        }
+    }
+}
+
+/// A text, and how much longer it may get.
+struct Text {
+    text: String,
+    left: usize,
+}
+
+impl Text {
+    /// Adds `more`; `None` when that is too much.
+    fn push(&mut self, more: &str) -> Option<()> {
+        self.left = self.left.checked_sub(more.len().max(1))?;
+        self.text.push_str(more);
+        Some(())
     }
 }
 
@@ -158,24 +194,31 @@ fn closed(name: String, kind: Kind, parts: Vec<Part>) -> Part {
 
 /// Where the text before a tag ends and the text after it begins, when the tag is alone on its line: the line goes.
 fn own_line(source: &str, start: usize, end: usize) -> Option<(usize, usize)> {
-    let line = source[..start].rfind('\n').map_or(0, |at| at + 1);
-    let next = source[end..]
-        .find('\n')
-        .map_or(source.len(), |at| end + at + 1);
-    let is_blank = |text: &str| text.trim().is_empty();
-    (is_blank(&source[line..start]) && is_blank(&source[end..next])).then_some((line, next))
+    let is_blank = |c: char| c.is_whitespace() && c != '\n';
+    let before = source[..start].trim_end_matches(is_blank);
+    let after = source[end..].trim_start_matches(is_blank);
+    let is_first = before.is_empty() || before.ends_with('\n');
+    let next = source.len() - after.len();
+    match after.strip_prefix('\n') {
+        Some(_) if is_first => Some((before.len(), next + 1)),
+        None if is_first && after.is_empty() => Some((before.len(), next)),
+        _ => None,
+    }
 }
 
-fn write(parts: &[Part], scopes: &mut Vec<&Value>, out: &mut String) {
+/// Writes `parts`; `None` when `out` is full.
+fn write(parts: &[Part], scopes: &mut Vec<&Value>, out: &mut Text) -> Option<()> {
     for part in parts {
         match part {
-            Part::Text(text) => out.push_str(text),
+            Part::Text(text) => out.push(text)?,
             Part::Value { path, escape } => {
                 let text = find(scopes, path).map(display).unwrap_or_default();
                 if *escape {
-                    escape_json(&text, out);
+                    let mut escaped = String::new();
+                    escape_json(&text, &mut escaped);
+                    out.push(&escaped)?;
                 } else {
-                    out.push_str(&text);
+                    out.push(&text)?;
                 }
             }
             Part::Section { path, kind, parts } => {
@@ -183,28 +226,37 @@ fn write(parts: &[Part], scopes: &mut Vec<&Value>, out: &mut String) {
                 match (kind, value) {
                     (Kind::Each, Some(Value::Array(entries))) => {
                         for entry in entries {
-                            within(parts, entry, scopes, out);
+                            within(parts, entry, scopes, out)?;
                         }
                     }
-                    (Kind::Each, Some(value)) => within(parts, value, scopes, out),
-                    (Kind::Without, None) => write(parts, scopes, out),
-                    (Kind::Json, Some(value)) => out.push_str(&value.to_string()),
+                    (Kind::Each, Some(value)) => within(parts, value, scopes, out)?,
+                    (Kind::Without, None) => write(parts, scopes, out)?,
+                    (Kind::Json, Some(value)) => out.push(&value.to_string())?,
                     (Kind::Join, Some(Value::Array(entries))) => {
                         let texts: Vec<String> = entries.iter().map(java::to_string).collect();
-                        out.push_str(&texts.join(","));
+                        out.push(&texts.join(","))?;
                     }
-                    (Kind::Join, Some(value)) => out.push_str(&java::to_string(value)),
+                    (Kind::Join, Some(value)) => out.push(&java::to_string(value))?,
                     _ => {}
                 }
             }
         }
     }
+    Some(())
 }
 
-fn within<'a>(parts: &[Part], scope: &'a Value, scopes: &mut Vec<&'a Value>, out: &mut String) {
+/// Writes `parts` for `scope`, which counts by itself, because its parts may write nothing.
+fn within<'a>(
+    parts: &[Part],
+    scope: &'a Value,
+    scopes: &mut Vec<&'a Value>,
+    out: &mut Text,
+) -> Option<()> {
+    out.push("")?;
     scopes.push(scope);
-    write(parts, scopes, out);
+    write(parts, scopes, out)?;
     scopes.pop();
+    Some(())
 }
 
 /// What `path` leads to from the innermost scope that has its first name; `.` is that scope itself.

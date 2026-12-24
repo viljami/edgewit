@@ -6,7 +6,7 @@ use crate::{
     Refusal,
     fields::{Fields, flag, list, object, text},
     schedule::Schedule,
-    template::Template,
+    template::{LONGEST, Template},
     trigger::{Trigger, When},
 };
 
@@ -313,7 +313,8 @@ impl Input {
 ///
 /// The template makes no JSON.
 pub fn body(template: &Template, start: i64, end: i64) -> Result<Value, String> {
-    let text = template.render(&json!({"period_start": start, "period_end": end}));
+    let model = json!({"period_start": start, "period_end": end});
+    let text = template.render(&model, LONGEST.max(2 * template.source.len()))?;
     serde_json::from_str(&text).map_err(|err| format!("the query is no JSON: {err}"))
 }
 
