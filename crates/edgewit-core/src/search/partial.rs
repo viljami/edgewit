@@ -295,6 +295,18 @@ pub fn reduce(
     })
 }
 
+/// Leaves the first of the sorted `hits`, as each was `rendered`, for each value of `field`.
+fn keep_best(hits: &mut Vec<Hit>, rendered: &HashMap<(usize, u64), String>, field: &str) {
+    let mut seen = std::collections::HashSet::new();
+    hits.retain(|hit| {
+        let text = rendered
+            .get(&(hit.target, hit.global))
+            .map_or("", String::as_str);
+        let value: Value = serde_json::from_str(text).unwrap_or(Value::Null);
+        seen.insert(value["fields"][field].to_string())
+    });
+}
+
 fn reduced(
     mut partials: Vec<ShardPartial>,
     metas: &BTreeMap<String, IndexMeta>,
@@ -349,15 +361,7 @@ fn reduced(
     match &request.collapse {
         Some(collapse) => {
             best(&fields, &mut hits, usize::MAX);
-            // The best hit of each value over every shard.
-            let mut seen = std::collections::HashSet::new();
-            hits.retain(|hit| {
-                let text = rendered
-                    .get(&(hit.target, hit.global))
-                    .map_or("", String::as_str);
-                let value: Value = serde_json::from_str(text).unwrap_or(Value::Null);
-                seen.insert(value["fields"][&collapse.field].to_string())
-            });
+            keep_best(&mut hits, &rendered, &collapse.field);
             hits.truncate(keep);
         }
         None => best(&fields, &mut hits, keep),

@@ -71,11 +71,7 @@ pub(super) fn collect_target(
     };
     limits::check_windows(request, &ctx)?;
     rescore::check(&request.rescore, &request.sort, &ctx)?;
-    let groups = request
-        .collapse
-        .as_ref()
-        .map(|collapse| Groups::of(meta, collapse).map(Arc::new))
-        .transpose()?;
+    let groups = groups(request, meta)?;
     let narrow = &request.narrow;
     let hits_query = request.hits_query();
     inner_hits::named(&hits_query, ctx.limits.inner_result_window())?;
@@ -143,9 +139,7 @@ pub(super) fn collect_target(
     collected.total = collected.total.saturating_sub(uncounted);
     rescore::run(&request.rescore, &mut collected, (&fields, plan.keep), &ctx)?;
     if let Some(globals) = aggregating.and_then(aggs::Aggregating::globals) {
-        let every = Query::MatchAll { boost: 1.0 };
-        let every = filtered(&every, &request.filters, &meta.name);
-        let query = clauses::compile(&every, &ctx)?;
+        let query = every(request, &meta.name, &ctx)?;
         let query = slice::restrict(query, request.slice.as_ref(), &ctx, place)?;
         searcher
             .search(&*query, &globals)
@@ -168,6 +162,20 @@ pub(super) fn collect_target(
         })
         .transpose()?;
     Ok((collected, states))
+}
+
+/// What tells the groups of a `collapse` apart.
+fn groups(request: &SearchRequest, meta: &IndexMeta) -> Result<Option<Arc<Groups>>, IndexError> {
+    let collapse = request.collapse.as_ref();
+    collapse
+        .map(|collapse| Groups::of(meta, collapse).map(Arc::new))
+        .transpose()
+}
+
+/// Every document of `index` that the search may see.
+fn every(request: &SearchRequest, index: &str, ctx: &Context<'_>) -> Result<Compiled, IndexError> {
+    let every = Query::MatchAll { boost: 1.0 };
+    clauses::compile(&filtered(&every, &request.filters, index), ctx)
 }
 
 /// The sort values the hits come after.
