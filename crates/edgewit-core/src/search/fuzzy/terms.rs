@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use tantivy::{Searcher, Term, query::FuzzyTermQuery, schema::Field};
 
-use super::{super::column::Columns, automaton::After};
+use super::{super::column::Columns, Fuzzy, automaton::After};
 use crate::stop::Pace;
 
 /// One term of the expansion.
@@ -36,6 +36,18 @@ pub struct Rule {
 /// The longest word an automaton is built for, in characters: its memory grows with the word. The terms that share a longer
 /// word's prefix are all read.
 const LONGEST: usize = 64;
+
+impl Rule {
+    /// The rule of `query`, one with a prefix as long as it may be.
+    #[must_use]
+    pub fn of(query: &Fuzzy) -> Self {
+        Self {
+            max_edits: query.options.fuzziness.distance(&query.value),
+            prefix_length: usize::try_from(query.options.prefix_length).unwrap_or(0),
+            transpositions: query.options.transpositions,
+        }
+    }
+}
 
 /// Where the terms to compare are.
 #[derive(Debug, Clone, Copy)]

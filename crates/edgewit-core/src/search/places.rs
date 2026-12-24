@@ -7,12 +7,13 @@ use std::{collections::BTreeSet, ops::RangeInclusive};
 use tantivy::{Term, query::EmptyQuery};
 
 use super::{
-    bm25::{Clause, TextQuery, spans::Part},
+    bm25::{Clause, TextQuery, spans::Placed},
     compile::{
         Compiled, Context,
         access::{check_phrase, no_positions},
     },
-    pairs, spans,
+    pairs,
+    spans::{self, Part},
     text::{doc_freq, stats_of, text_term},
 };
 use crate::{
@@ -176,11 +177,9 @@ fn by_starts(ctx: &Context<'_>, query: &Places) -> Option<Compiled> {
     if before.is_empty() {
         return Some(found(ctx, &path, &query.places, query, false));
     }
-    let any = |path: &str, place: &Place| -> Part {
+    let any = |path: &str, place: &Place| -> Part<Placed> {
         let words = place.words.iter();
-        let mut words: Vec<Part> = words
-            .map(|word| Part::Word(text_term(ctx, path, word)))
-            .collect();
+        let mut words: Vec<Part<Placed>> = words.map(|word| spans::word(ctx, path, word)).collect();
         match words.pop() {
             Some(word) if words.is_empty() => word,
             last => {
@@ -193,25 +192,28 @@ fn by_starts(ctx: &Context<'_>, query: &Places) -> Option<Compiled> {
     let mut next = 0;
     for place in before {
         if place.position > next {
-            parts.push(Part::Gap(place.position - next));
+            parts.push(Part::Gap(spans::whole(place.position - next)));
         }
         parts.push(any(&query.field, place));
         next = place.position + 1;
     }
     if last.position > next {
-        parts.push(Part::Gap(last.position - next));
+        parts.push(Part::Gap(spans::whole(last.position - next)));
     }
     parts.push(any(&path, last));
     Some(spans::of_part(
         ctx,
         &query.field,
-        Part::Near(parts),
+        Part::phrase(parts),
         query.boost,
     ))
 }
 
 /// Where the index has the starts of the words of the `text` field at `path`, and how long they are.
-fn starts_of(mappings: &Mappings, path: &str) -> Option<(String, RangeInclusive<usize>)> {
+pub(super) fn starts_of(
+    mappings: &Mappings,
+    path: &str,
+) -> Option<(String, RangeInclusive<usize>)> {
     if let Some(parts) = mappings.typed_parts(path) {
         return matches!(parts.on, Typed::Runs(_)).then(|| (parts.starts(), 0..=LONGEST));
     }

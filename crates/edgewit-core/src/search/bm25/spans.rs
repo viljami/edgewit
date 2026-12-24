@@ -1,56 +1,33 @@
 //! The documents of a phrase whose parts may differ in length, scored as Lucene's `SpanWeight` does: by how often it is
 //! in a document, with the idf of all its words.
 
-use std::collections::BTreeSet;
-
 use tantivy::{
     DocId, DocSet, Score, SegmentReader, TERMINATED, Term,
-    postings::{Postings, SegmentPostings},
     query::{EnableScoring, Explanation, Query, Scorer, Weight},
-    schema::IndexRecordOption,
 };
 
 use super::{
     Norms, Stats,
     explain::{Scored, shown_part},
-    int_to_byte4, norms, u32_f32,
+    f32_of, int_to_byte4, norms,
 };
 use crate::{
-    search::spans::{Found, Of, any, near},
+    search::spans::{found::Found, part::Part},
     stop::Pace,
 };
 
-/// A span with the terms to look for.
+/// A word of a field, with the term to look for.
 #[derive(Debug, Clone)]
-pub enum Part {
-    Word(Term),
-    Near(Vec<Part>),
-    Any(Vec<Part>),
-    Gap(u32),
-}
-
-impl Part {
-    /// Adds the terms in it to `terms`.
-    pub fn terms<'a>(&'a self, terms: &mut BTreeSet<&'a Term>) {
-        match self {
-            Self::Word(term) => {
-                terms.insert(term);
-            }
-            Self::Near(parts) | Self::Any(parts) => {
-                for part in parts {
-                    part.terms(terms);
-                }
-            }
-            Self::Gap(_) => {}
-        }
-    }
+pub struct Placed {
+    pub path: String,
+    pub term: Term,
 }
 
 #[derive(Debug, Clone)]
 pub struct SpansQuery {
     pub field: tantivy::schema::Field,
     pub path: String,
-    pub part: Part,
+    pub part: Part<Placed>,
     pub boost: f32,
     pub idf: f32,
     /// How many documents hold each word.
@@ -90,14 +67,14 @@ impl Weight for SpansQuery {
         places.seek(doc);
         let length = norms(reader, &self.path).map_or(0, |norms| norms.first(doc));
         Ok(self.stats.explain(&Scored {
-            shown: &shown_part(&self.path, &self.part),
+            shown: &shown_part(&self.part),
             doc,
             score,
             boost: self.boost,
             idf: self.idf,
             doc_freqs: &self.doc_freqs,
             is_sum: self.doc_freqs.len() > 1,
-            freq: u32_f32(count(&places.found(doc))),
+            freq: frequency(&places.found(doc)),
             freq_name: "phraseFreq",
             length: int_to_byte4(length),
         }))
@@ -105,114 +82,16 @@ impl Weight for SpansQuery {
 }
 
 impl SpansQuery {
-    fn places(&self, reader: &SegmentReader, part: &Part) -> tantivy::Result<Places> {
-        let all = |parts: &[Part]| -> tantivy::Result<Vec<Places>> {
-            parts.iter().map(|part| self.places(reader, part)).collect()
-        };
-        Ok(match part {
-            Part::Word(term) => {
-                let index = reader.inverted_index(self.field)?;
-                let option = IndexRecordOption::WithFreqsAndPositions;
-                Places::Word(index.read_postings(term, option)?.map(Box::new))
-            }
-            Part::Near(parts) => Places::Near(all(parts)?),
-            Part::Any(parts) => Places::Any(all(parts)?),
-            Part::Gap(width) => Places::Gap(*width),
-        })
+    fn places(&self, reader: &SegmentReader, part: &Part<Placed>) -> tantivy::Result<Places> {
+        Places::open(reader, self.field, part)
     }
 }
 
-/// A [`Part`] in a segment.
-enum Places {
-    /// `None` without the word in the segment.
-    Word(Option<Box<SegmentPostings>>),
-    Near(Vec<Places>),
-    Any(Vec<Places>),
-    Gap(u32),
-}
-
-impl Places {
-    /// The first document at or after `target` that may hold the span: it has the words.
-    fn seek(&mut self, target: DocId) -> DocId {
-        match self {
-            Self::Word(None) => TERMINATED,
-            Self::Word(Some(postings)) => {
-                if postings.doc() < target {
-                    postings.seek(target);
-                }
-                postings.doc()
-            }
-            Self::Any(parts) => {
-                let docs = parts.iter_mut().map(|part| part.seek(target));
-                docs.min().unwrap_or(TERMINATED)
-            }
-            Self::Near(parts) => {
-                let mut target = target;
-                let mut pace = Pace::default();
-                loop {
-                    let next = parts
-                        .iter_mut()
-                        .filter(|part| !matches!(part, Self::Gap(_)))
-                        .fold(target, |target, part| part.seek(target));
-                    if next == target || next == TERMINATED {
-                        return next;
-                    }
-                    if pace.late() {
-                        return TERMINATED;
-                    }
-                    target = next;
-                }
-            }
-            Self::Gap(_) => target,
-        }
-    }
-
-    /// How many documents may hold the span, at most.
-    fn size_hint(&self) -> u32 {
-        match self {
-            Self::Word(postings) => postings.as_ref().map_or(0, DocSet::size_hint),
-            Self::Any(parts) => {
-                let hints = parts.iter().map(Self::size_hint);
-                hints.fold(0, u32::saturating_add)
-            }
-            Self::Near(parts) => parts.iter().map(Self::size_hint).min().unwrap_or(0),
-            Self::Gap(_) => u32::MAX,
-        }
-    }
-
-    /// Where the span is in `doc`, which [`Places::seek`] went to.
-    fn found(&mut self, doc: DocId) -> Vec<Found<()>> {
-        match self {
-            Self::Word(Some(postings)) if postings.doc() == doc => {
-                let mut positions = Vec::new();
-                postings.positions(&mut positions);
-                positions
-                    .into_iter()
-                    .map(|start| Found {
-                        start,
-                        end: start + 1,
-                        marks: (),
-                    })
-                    .collect()
-            }
-            Self::Any(parts) => any(parts.iter_mut().map(|part| part.found(doc)).collect()),
-            Self::Near(parts) => {
-                let parts: Vec<Of<()>> = parts
-                    .iter_mut()
-                    .map(|part| match part {
-                        Self::Gap(width) => Of::Gap(*width),
-                        part => Of::Found(part.found(doc)),
-                    })
-                    .collect();
-                near(&parts)
-            }
-            Self::Word(_) | Self::Gap(_) => Vec::new(),
-        }
-    }
-}
-
-fn count<T>(found: &[T]) -> u32 {
-    u32::try_from(found.len()).unwrap_or(u32::MAX)
+/// How often a span is there, each counting less the wider it is, added up as Lucene does.
+fn frequency(found: &[Found<()>]) -> f32 {
+    found.iter().fold(0.0, |freq, span| {
+        f32_of(f64::from(freq) + 1.0 / (1.0 + f64::from(span.width)))
+    })
 }
 
 struct SpansScorer {
@@ -233,7 +112,7 @@ impl SpansScorer {
             if self.doc == TERMINATED {
                 return TERMINATED;
             }
-            self.freq = u32_f32(count(&self.part.found(self.doc)));
+            self.freq = frequency(&self.part.found(self.doc));
             if self.freq > 0.0 {
                 return self.doc;
             }
@@ -278,5 +157,8 @@ impl Scorer for SpansScorer {
     }
 }
 
+mod places;
 #[cfg(test)]
 mod tests;
+
+use places::Places;

@@ -39,6 +39,7 @@ impl Counter<'_> {
                 query.places.len()
             }
             Query::Spans(query) => query.span.leaves(),
+            Query::Span(query) => query.rule.leaves(),
             Query::Intervals(query) => intervals::leaves(self.ctx.mappings, query),
             Query::ParentId(_) => 2,
             Query::Blended(query) => query.words.len() * query.fields.len(),

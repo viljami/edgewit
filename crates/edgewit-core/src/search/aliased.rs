@@ -144,6 +144,10 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         Query::PhrasePrefix(query) => &mut query.field,
         Query::Places(query) => &mut query.field,
         Query::Spans(query) => &mut query.field,
+        Query::Span(query) => {
+            let mut to_target = |field: &mut String| rename_field(field, mappings);
+            return query.rule.each_field(&mut to_target);
+        }
         Query::Intervals(query) => {
             query
                 .rule

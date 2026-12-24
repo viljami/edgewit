@@ -68,6 +68,7 @@ pub mod slice;
 pub mod sloppy;
 pub mod sort;
 pub mod source;
+pub mod span_query;
 pub mod spans;
 pub mod stacked;
 pub mod statistics;

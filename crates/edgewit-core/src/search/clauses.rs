@@ -430,6 +430,7 @@ impl Counter<'_> {
             Query::Related(query) => query.boost = 1.0,
             Query::ParentId(query) => query.boost = 1.0,
             Query::Intervals(query) => query.boost = 1.0,
+            Query::Span(query) => query.boost = 1.0,
             Query::Bool(query) => query.boost = 1.0,
             Query::MatchPhrase(query) => query.boost = 1.0,
             Query::TermPattern(query) => query.boost = 1.0,

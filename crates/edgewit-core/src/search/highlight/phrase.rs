@@ -1,14 +1,7 @@
 //! The words of a phrase to mark: those that stand together as the phrase asks, found as Lucene's highlighter finds
 //! them, with a span query (`SpanNearQuery`) in place of the phrase.
 
-use super::{
-    super::{
-        heap::Heap,
-        spans::{Found, Of, Span, any, near},
-    },
-    marker::Token,
-    terms::Word,
-};
+use super::{super::heap::Heap, marker::Token, terms::Word};
 
 /// Words near each other.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,50 +81,8 @@ impl Phrase {
     }
 }
 
-/// Sets in `marked` the tokens of every place `span` is at.
-pub fn mark_spans(span: &Span, tokens: &[Token<'_>], marked: &mut [bool]) {
-    for found in find(span, tokens) {
-        for at in found.marks {
-            marked[at] = true;
-        }
-    }
-}
-
-/// Where `span` is among `tokens`, with the tokens that it takes there.
-fn find(span: &Span, tokens: &[Token<'_>]) -> Vec<Found<Vec<usize>>> {
-    let words = |is: &dyn Fn(&str) -> bool| -> Vec<Found<Vec<usize>>> {
-        let found = matching(tokens, is).into_iter();
-        found
-            .map(|at| {
-                let start = u32::try_from(tokens[at].position).unwrap_or(u32::MAX - 1);
-                Found {
-                    start,
-                    end: start + 1,
-                    marks: vec![at],
-                }
-            })
-            .collect()
-    };
-    match span {
-        Span::Word(word) => words(&|token| token == word),
-        Span::Start { start, .. } => words(&|token| token.starts_with(start)),
-        Span::Any(parts) => any(parts.iter().map(|part| find(part, tokens)).collect()),
-        Span::Near(parts) => {
-            let parts: Vec<Of<Vec<usize>>> = parts
-                .iter()
-                .map(|part| match part {
-                    Span::Gap(width) => Of::Gap(*width),
-                    part => Of::Found(find(part, tokens)),
-                })
-                .collect();
-            near(&parts)
-        }
-        Span::Gap(_) => Vec::new(),
-    }
-}
-
 /// The tokens that `is` accepts, the longest one of those at a position.
-fn matching(tokens: &[Token<'_>], is: impl Fn(&str) -> bool) -> Vec<usize> {
+pub fn matching(tokens: &[Token<'_>], is: impl Fn(&str) -> bool) -> Vec<usize> {
     let mut found: Vec<usize> = Vec::new();
     for (at, token) in tokens.iter().enumerate() {
         if !is(&token.text) {

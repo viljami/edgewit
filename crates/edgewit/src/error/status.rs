@@ -28,6 +28,7 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::SocketTimeoutException
         | ErrorKind::SslException
         | ErrorKind::IllegalStateException
+        | ErrorKind::RuntimeException
         | ErrorKind::ClassCastException
         | ErrorKind::MustacheException
         | ErrorKind::IndexOutOfBoundsException

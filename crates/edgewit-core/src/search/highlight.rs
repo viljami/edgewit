@@ -13,6 +13,7 @@ use crate::{
 pub mod length;
 mod marker;
 mod phrase;
+mod spans;
 pub(super) mod terms;
 mod values;
 

@@ -1,6 +1,9 @@
 //! Phrases, synonyms and spans as Lucene shows them.
 
-use super::super::{places::Places, spans::Span};
+use super::super::{
+    places::Places,
+    spans::{Span, whole},
+};
 
 /// `query` without its boost.
 pub(super) fn query(query: &Places) -> String {
@@ -34,9 +37,9 @@ pub(super) fn span(field: &str, span: &Span) -> String {
     match span {
         Span::Word(word) => format!("{field}:{word}"),
         Span::Start { start, .. } => format!("SpanMultiTermQueryWrapper({field}:{start}*)"),
-        Span::Near(parts) => near(&all(parts)),
+        Span::Near(parts) => near(&all(parts), 0, true),
         Span::Any(parts) => any_span(&all(parts)),
-        Span::Gap(width) => gap(*width),
+        Span::Gap(width) => gap(whole(*width)),
     }
 }
 
@@ -93,8 +96,29 @@ fn quoted(field: &str, words: &[String], slop: u32) -> String {
 }
 
 #[must_use]
-pub fn near(parts: &[String]) -> String {
-    format!("spanNear([{}], 0, true)", parts.join(", "))
+pub fn near(parts: &[String], slop: i32, in_order: bool) -> String {
+    format!("spanNear([{}], {slop}, {in_order})", parts.join(", "))
+}
+
+#[must_use]
+pub fn without([span, other]: &[String; 2], pre: i32, post: i32) -> String {
+    format!("spanNot({span}, {other}, {pre}, {post})")
+}
+
+#[must_use]
+pub fn first(span: &str, end: i32) -> String {
+    format!("spanFirst({span}, {end})")
+}
+
+/// `SpanContaining` or `SpanWithin`.
+#[must_use]
+pub fn two(name: &str, [big, little]: &[String; 2]) -> String {
+    format!("{name}({big}, {little})")
+}
+
+#[must_use]
+pub fn masked(span: &str, field: &str) -> String {
+    format!("mask({span}) as {field}")
 }
 
 #[must_use]
@@ -104,6 +128,6 @@ pub fn any_span(parts: &[String]) -> String {
 
 /// Lucene leaves out the field.
 #[must_use]
-pub fn gap(width: u32) -> String {
+pub fn gap(width: i32) -> String {
     format!("SpanGap(:{width})")
 }

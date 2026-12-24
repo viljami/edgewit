@@ -5,11 +5,14 @@ use tantivy::{DocId, SegmentReader, query::Explanation};
 
 use crate::{
     mapping::words::Weighing,
-    search::describe::{java_float, places as describe},
+    search::{
+        describe::{java_float, places as describe},
+        spans::part::Part,
+    },
 };
 
 use super::{
-    B, Clause, K1, Stats, TextQuery, byte4_to_int, f32_of, int_to_byte4, norms, spans::Part,
+    B, Clause, K1, Stats, TextQuery, byte4_to_int, f32_of, int_to_byte4, norms, spans::Placed,
     u32_f32, u64_f64,
 };
 
@@ -140,16 +143,24 @@ fn shown(path: &str, clause: &Clause) -> String {
     }
 }
 
-/// `part` in the field `path`, as Lucene shows it.
-pub(super) fn shown_part(path: &str, part: &Part) -> String {
-    let all = |parts: &[Part]| -> Vec<String> {
-        parts.iter().map(|part| shown_part(path, part)).collect()
-    };
+/// `part`, as Lucene shows it.
+pub(super) fn shown_part(part: &Part<Placed>) -> String {
+    let all = |parts: &[Part<Placed>]| parts.iter().map(shown_part).collect::<Vec<_>>();
+    let two = |parts: &[Part<Placed>; 2]| [shown_part(&parts[0]), shown_part(&parts[1])];
     match part {
-        Part::Word(term) => format!("{path}:{}", word(term)),
-        Part::Near(parts) => describe::near(&all(parts)),
+        Part::Word(placed) => format!("{}:{}", placed.path, word(&placed.term)),
+        Part::Near {
+            parts,
+            slop,
+            in_order,
+        } => describe::near(&all(parts), *slop, *in_order),
         Part::Any(parts) => describe::any_span(&all(parts)),
         Part::Gap(width) => describe::gap(*width),
+        Part::Not(parts, pre, post) => describe::without(&two(parts), *pre, *post),
+        Part::First(part, end) => describe::first(&shown_part(part), *end),
+        Part::Containing(parts) => describe::two("SpanContaining", &two(parts)),
+        Part::Within(parts) => describe::two("SpanWithin", &two(parts)),
+        Part::As(field, part) => describe::masked(&shown_part(part), field),
     }
 }
 

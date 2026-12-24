@@ -145,6 +145,8 @@ pub enum ErrorKind {
     InputCoercionException,
     /// A date in none of a field's formats, under an [`ErrorKind::IllegalArgumentException`].
     DateTimeParseException,
+    /// A Java `RuntimeException`, such as for a `span_multi` of more words than a query may have clauses (500).
+    RuntimeException,
 }
 
 impl ErrorKind {
@@ -160,6 +162,7 @@ impl ErrorKind {
                 | Self::NullPointerException
                 | Self::IllegalStateException
                 | Self::InputCoercionException
+                | Self::RuntimeException
         )
     }
 
@@ -214,6 +217,7 @@ impl ErrorKind {
             Self::InvalidAliasNameException => "invalid_alias_name_exception",
             Self::AliasesNotFoundException => "aliases_not_found_exception",
             Self::IllegalStateException => "illegal_state_exception",
+            Self::RuntimeException => "runtime_exception",
             Self::UnsupportedWeightedRoutingStateException => {
                 "unsupported_weighted_routing_state_exception"
             }

@@ -87,6 +87,8 @@ pub enum Query {
     /// Documents whose saved query matches a document.
     Percolate(super::percolate::Percolate),
     Intervals(super::intervals::Intervals),
+    /// The `span_*` queries.
+    Span(super::span_query::SpanQuery),
     /// `constant_score`: `filter`, every match scored `boost`.
     ConstantScore {
         filter: Box<Query>,
@@ -181,6 +183,9 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "script_score" => super::script_score::parse(body),
         "percolate" => super::percolate::parse(body),
         "intervals" => super::intervals::parse(body),
+        name @ ("span_term" | "span_multi" | "span_near" | "span_gap" | "span_or" | "span_not"
+        | "span_first" | "span_containing" | "span_within" | "span_field_masking"
+        | "field_masking_span") => super::span_query::parse(name, body),
         "constant_score" => super::constant_score::parse(body),
         "_geo_bucket" => super::geo_query::bucket(body),
         "geo_bounding_box" => super::geo_query::bounding_box(body),

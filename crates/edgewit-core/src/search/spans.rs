@@ -3,16 +3,17 @@
 
 use std::collections::BTreeSet;
 
-use tantivy::query::EmptyQuery;
+use tantivy::{Term, query::EmptyQuery};
 
 use super::{
-    bm25::spans::{Part, SpansQuery},
+    bm25::spans::{Placed, SpansQuery},
     compile::{Compiled, Context, access::check_phrase, shard_error},
     limits::{max_clauses, too_many},
     places::expand,
     text::{doc_freq, stats_of, text_term},
 };
 use crate::error::IndexError;
+pub use part::Part;
 
 /// What stands at a place of a phrase.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,13 +85,13 @@ pub fn compile(ctx: &Context<'_>, query: &Spans) -> Result<Compiled, IndexError>
 
 /// Documents with `part` in the field `path`, weighed by the terms in it.
 #[must_use]
-pub fn of_part(ctx: &Context<'_>, path: &str, part: Part, boost: f32) -> Compiled {
-    let mut terms = BTreeSet::new();
-    part.terms(&mut terms);
+pub fn of_part(ctx: &Context<'_>, path: &str, part: Part<Placed>, boost: f32) -> Compiled {
+    let terms: BTreeSet<&Term> = part.words().into_iter().map(|word| &word.term).collect();
     let stats = stats_of(ctx, path);
     let mut doc_freqs: Vec<u64> = terms.iter().map(|term| doc_freq(ctx, term)).collect();
     doc_freqs.retain(|doc_freq| *doc_freq > 0);
-    if doc_freqs.is_empty() {
+    // Without a text in the field there is nothing to weigh the spans by, when the words are from another field.
+    if doc_freqs.is_empty() || stats.doc_count == 0 {
         return Box::new(EmptyQuery);
     }
     Box::new(SpansQuery {
@@ -104,116 +105,41 @@ pub fn of_part(ctx: &Context<'_>, path: &str, part: Part, boost: f32) -> Compile
     })
 }
 
+/// The word `text` of the field `path`, to look for.
+#[must_use]
+pub fn word(ctx: &Context<'_>, path: &str, text: &str) -> Part<Placed> {
+    Part::Word(Placed {
+        path: path.to_owned(),
+        term: text_term(ctx, path, text),
+    })
+}
+
 /// `span` with the terms to look for.
-fn part(ctx: &Context<'_>, path: &str, span: &Span) -> Part {
+fn part(ctx: &Context<'_>, path: &str, span: &Span) -> Part<Placed> {
+    let all = |parts: &[Span]| parts.iter().map(|span| part(ctx, path, span)).collect();
     match span {
-        Span::Word(word) => Part::Word(text_term(ctx, path, word)),
+        Span::Word(text) => word(ctx, path, text),
         Span::Start {
             start,
             max_expansions,
         } => {
             let found = expand(ctx, path, std::slice::from_ref(start), *max_expansions);
-            let found = found
-                .iter()
-                .map(|word| Part::Word(text_term(ctx, path, word)));
-            Part::Any(found.collect())
+            Part::Any(found.iter().map(|text| word(ctx, path, text)).collect())
         }
-        Span::Near(parts) => Part::Near(parts.iter().map(|span| part(ctx, path, span)).collect()),
-        Span::Any(parts) => Part::Any(parts.iter().map(|span| part(ctx, path, span)).collect()),
-        Span::Gap(width) => Part::Gap(*width),
+        Span::Near(parts) => Part::phrase(all(parts)),
+        Span::Any(parts) => Part::Any(all(parts)),
+        Span::Gap(width) => Part::Gap(whole(*width)),
     }
 }
 
-/// What a span is found with: nothing for a score, the words themselves to mark them.
-pub trait Marks: Clone {
-    fn add(&mut self, other: &Self);
-}
-
-impl Marks for () {
-    fn add(&mut self, (): &Self) {}
-}
-
-impl Marks for Vec<usize> {
-    fn add(&mut self, other: &Self) {
-        self.extend(other);
-    }
-}
-
-/// Where a span is in a document: from the position of its first word to the one after its last.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Found<M> {
-    pub start: u32,
-    pub end: u32,
-    pub marks: M,
-}
-
-/// A part of a phrase: where it is, by start and then by end, or a gap.
-pub enum Of<M> {
-    Found(Vec<Found<M>>),
-    Gap(u32),
-}
-
-/// Where one of `parts` is.
+/// The width of a gap.
 #[must_use]
-pub fn any<M: Marks>(parts: Vec<Vec<Found<M>>>) -> Vec<Found<M>> {
-    let mut found: Vec<Found<M>> = parts.into_iter().flatten().collect();
-    found.sort_by_key(|found| (found.start, found.end));
-    found
+pub fn whole(width: u32) -> i32 {
+    i32::try_from(width).unwrap_or(i32::MAX)
 }
 
-/// Where `parts` are one right after the other, as Lucene's `NearSpansOrdered` finds them: from each place of the first
-/// part, each next one moves on to its nearest place, and never back.
-#[must_use]
-pub fn near<M: Marks + Default>(parts: &[Of<M>]) -> Vec<Found<M>> {
-    let Some((first, rest)) = parts.split_first() else {
-        return Vec::new();
-    };
-    let starts = match (first, rest.first()) {
-        (Of::Found(found), _) => found.clone(),
-        // A gap may be anywhere: it counts where the next part is right after it.
-        (Of::Gap(width), Some(Of::Found(next))) => {
-            let mut starts: Vec<Found<M>> = next
-                .iter()
-                .filter_map(|next| next.start.checked_sub(*width))
-                .map(|start| Found {
-                    start,
-                    end: start + width,
-                    marks: M::default(),
-                })
-                .collect();
-            starts.dedup_by_key(|found| found.start);
-            starts
-        }
-        (Of::Gap(_), _) => Vec::new(),
-    };
-    let mut at = vec![0; rest.len()];
-    let mut all = Vec::new();
-    'starts: for mut found in starts {
-        let mut apart = false;
-        for (part, at) in rest.iter().zip(&mut at) {
-            match part {
-                Of::Gap(width) => found.end = found.end.saturating_add(*width),
-                Of::Found(places) => {
-                    while places.get(*at).is_some_and(|next| next.start < found.end) {
-                        *at += 1;
-                    }
-                    let Some(next) = places.get(*at) else {
-                        break 'starts;
-                    };
-                    apart |= next.start > found.end;
-                    found.end = next.end;
-                    if !apart {
-                        found.marks.add(&next.marks);
-                    }
-                }
-            }
-        }
-        if !apart {
-            all.push(found);
-        }
-    }
-    all
-}
+pub mod found;
+pub mod part;
 
 #[cfg(test)]
 mod tests;
