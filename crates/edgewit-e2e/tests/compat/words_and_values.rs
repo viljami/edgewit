@@ -58,11 +58,14 @@ async fn filled() -> String {
         "o": {"properties": {"p": {"type": "keyword"}, "q": {"type": "text"}}},
         "ne": {"type": "nested", "properties": {"z": {"type": "keyword"}}},
         "a": {"type": "alias", "path": "n"},
+        "u": {"type": "keyword", "normalizer": "lowercase"},
+        "h": {"type": "float"},
+        "c": {"type": "scaled_float", "scaling_factor": 10},
     }}});
     let created = put_index(&index, Some(&body)).await;
     assert_eq!(created.status(), StatusCode::OK);
     let documents = [
-        json!({"e": "the quick fox", "s": "the quick fox", "t": "the quick fox", "k": "fox", "n": 0, "l": 7, "x": 0.5, "o": {"p": "one"}}),
+        json!({"e": "the quick fox", "s": "the quick fox", "t": "the quick fox", "k": "fox", "n": 0, "l": 7, "x": 0.5, "h": 1.5, "c": 1.5, "u": "Fox", "o": {"p": "one"}}),
         json!({"e": "quick", "s": "quick", "t": "quick", "k": "quick", "n": 1, "d": "2024-01-01", "o": {"q": "two"}}),
         json!({"e": "a fox and the dog", "s": "a fox and the dog", "t": "a fox and the dog", "n": 2, "i": "10.0.0.1", "ne": [{"z": "in"}]}),
         json!({"e": "the", "s": "the", "t": "the", "n": 3, "b": true}),
