@@ -1,0 +1,154 @@
+---
+source: crates/edgewit-e2e/tests/compat/histogram_frames.rs
+expression: "table(readings().await, asked).await"
+---
+{
+  "{\"composite\":{\"sources\":[{\"by\":{\"date_histogram\":{\"calendar_interval\":\"day\",\"field\":\"t\",\"offset\":\"6h\",\"time_zone\":\"Europe/Helsinki\"}}}]}}": {
+    "x": {
+      "after_key": {
+        "by": 1585368000000
+      },
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 1577851200000
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 1579406400000
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 1585368000000
+          }
+        }
+      ]
+    }
+  },
+  "{\"composite\":{\"sources\":[{\"by\":{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"min\":0},\"field\":\"t\"}}}]}}": "400 x_content_parse_exception: [1:92] [date_histogram] unknown field [extended_bounds]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"min\":0}}}}]}}": "400 x_content_parse_exception: [1:104] [date_histogram] unknown field [hard_bounds]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"keyed\":true}}}]}}": "400 x_content_parse_exception: [1:104] [date_histogram] unknown field [keyed]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"min_doc_count\":1}}}]}}": "400 x_content_parse_exception: [1:104] [date_histogram] unknown field [min_doc_count]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"+3d\"}}}]}}": {
+    "x": {
+      "after_key": {
+        "by": 1583280000000
+      },
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 1575417600000
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 1578096000000
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 1583280000000
+          }
+        }
+      ]
+    }
+  },
+  "{\"composite\":{\"sources\":[{\"by\":{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"x\"}}}]}}": "400 x_content_parse_exception: [1:113] [date_histogram] failed to parse field [offset]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":86400000}}}]}}": {
+    "x": {
+      "after_key": {
+        "by": 1583107200000
+      },
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 1575244800000
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 1577923200000
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 1583107200000
+          }
+        }
+      ]
+    }
+  },
+  "{\"composite\":{\"sources\":[{\"by\":{\"histogram\":{\"extended_bounds\":{\"min\":0},\"field\":\"n\",\"interval\":5}}}]}}": "400 x_content_parse_exception: [1:59] [histogram] unknown field [extended_bounds]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"min\":0},\"interval\":5}}}]}}": "400 x_content_parse_exception: [1:71] [histogram] unknown field [hard_bounds]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"histogram\":{\"field\":\"n\",\"interval\":5,\"keyed\":true}}}]}}": "400 x_content_parse_exception: [1:84] [histogram] unknown field [keyed]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"histogram\":{\"field\":\"n\",\"interval\":5,\"min_doc_count\":0}}}]}}": "400 x_content_parse_exception: [1:84] [histogram] unknown field [min_doc_count]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"histogram\":{\"field\":\"n\",\"interval\":5,\"offset\":2}}}]}}": "400 x_content_parse_exception: [1:84] [histogram] unknown field [offset]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"histogram\":{\"field\":\"n\",\"interval\":5}}}]}}": {
+    "x": {
+      "after_key": {
+        "by": 20.0
+      },
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 0.0
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": {
+            "by": 5.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": 20.0
+          }
+        }
+      ]
+    }
+  },
+  "{\"composite\":{\"sources\":[{\"by\":{\"terms\":{\"field\":\"k\",\"include\":\"a\"}}}]}}": "400 x_content_parse_exception: [1:67] [terms] unknown field [include]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"terms\":{\"field\":\"k\",\"min_doc_count\":1}}}]}}": "400 x_content_parse_exception: [1:67] [terms] unknown field [min_doc_count]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"terms\":{\"field\":\"k\",\"size\":5}}}]}}": "400 x_content_parse_exception: [1:67] [terms] unknown field [size]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"terms\":{\"field\":\"k\"}}}]}}": {
+    "x": {
+      "after_key": {
+        "by": "d"
+      },
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": {
+            "by": "a"
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": "b"
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": {
+            "by": "d"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,1138 @@
+---
+source: crates/edgewit-e2e/tests/compat/histogram_frames.rs
+expression: "table(name, asked.into_iter().chain(nested)).await"
+---
+{
+  "{\"aggs\":{\"by\":{\"histogram\":{\"field\":\"few\",\"hard_bounds\":{\"max\":60},\"interval\":50}},\"sum\":{\"sum\":{\"field\":\"few\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"max\":\"2020-05-05\",\"min\":\"2020-02-10\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 352,
+                "key": 0.0
+              },
+              {
+                "doc_count": 330,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 696,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z",
+          "sum": {
+            "value": 34769.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 373,
+                "key": 0.0
+              },
+              {
+                "doc_count": 357,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 744,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z",
+          "sum": {
+            "value": 37369.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 363,
+                "key": 0.0
+              },
+              {
+                "doc_count": 343,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 720,
+          "key": 1585699200000,
+          "key_as_string": "2020-04-01T00:00:00.000Z",
+          "sum": {
+            "value": 36017.0
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"by\":{\"histogram\":{\"field\":\"few\",\"hard_bounds\":{\"max\":60},\"interval\":50}},\"sum\":{\"sum\":{\"field\":\"few\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"+36h\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 20,
+                "key": 0.0
+              },
+              {
+                "doc_count": 15,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 36,
+          "key": 1575288000000,
+          "key_as_string": "2019-12-02T12:00:00.000Z",
+          "sum": {
+            "value": 1679.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 373,
+                "key": 0.0
+              },
+              {
+                "doc_count": 357,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 744,
+          "key": 1577966400000,
+          "key_as_string": "2020-01-02T12:00:00.000Z",
+          "sum": {
+            "value": 37370.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 351,
+                "key": 0.0
+              },
+              {
+                "doc_count": 331,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 696,
+          "key": 1580644800000,
+          "key_as_string": "2020-02-02T12:00:00.000Z",
+          "sum": {
+            "value": 34846.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 376,
+                "key": 0.0
+              },
+              {
+                "doc_count": 353,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 744,
+          "key": 1583150400000,
+          "key_as_string": "2020-03-02T12:00:00.000Z",
+          "sum": {
+            "value": 37200.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 367,
+                "key": 0.0
+              },
+              {
+                "doc_count": 338,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 720,
+          "key": 1585828800000,
+          "key_as_string": "2020-04-02T12:00:00.000Z",
+          "sum": {
+            "value": 35740.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 375,
+                "key": 0.0
+              },
+              {
+                "doc_count": 355,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 744,
+          "key": 1588420800000,
+          "key_as_string": "2020-05-02T12:00:00.000Z",
+          "sum": {
+            "value": 37254.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 361,
+                "key": 0.0
+              },
+              {
+                "doc_count": 345,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 720,
+          "key": 1591099200000,
+          "key_as_string": "2020-06-02T12:00:00.000Z",
+          "sum": {
+            "value": 36171.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 302,
+                "key": 0.0
+              },
+              {
+                "doc_count": 282,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 596,
+          "key": 1593691200000,
+          "key_as_string": "2020-07-02T12:00:00.000Z",
+          "sum": {
+            "value": 29715.0
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"by\":{\"histogram\":{\"field\":\"few\",\"hard_bounds\":{\"max\":60},\"interval\":50}},\"sum\":{\"sum\":{\"field\":\"few\"}}},\"date_histogram\":{\"calendar_interval\":\"week\",\"field\":\"t\",\"hard_bounds\":{\"max\":\"2020-05-05\",\"min\":\"2020-02-10\"},\"offset\":\"1d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 87,
+                "key": 0.0
+              },
+              {
+                "doc_count": 77,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 168,
+          "key": 1581379200000,
+          "key_as_string": "2020-02-11T00:00:00.000Z",
+          "sum": {
+            "value": 8242.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 87,
+                "key": 0.0
+              },
+              {
+                "doc_count": 78,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 168,
+          "key": 1581984000000,
+          "key_as_string": "2020-02-18T00:00:00.000Z",
+          "sum": {
+            "value": 8251.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 80,
+                "key": 0.0
+              },
+              {
+                "doc_count": 85,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 168,
+          "key": 1582588800000,
+          "key_as_string": "2020-02-25T00:00:00.000Z",
+          "sum": {
+            "value": 8735.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 88,
+                "key": 0.0
+              },
+              {
+                "doc_count": 76,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 168,
+          "key": 1583193600000,
+          "key_as_string": "2020-03-03T00:00:00.000Z",
+          "sum": {
+            "value": 8179.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 86,
+                "key": 0.0
+              },
+              {
+                "doc_count": 79,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 168,
+          "key": 1583798400000,
+          "key_as_string": "2020-03-10T00:00:00.000Z",
+          "sum": {
+            "value": 8300.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 81,
+                "key": 0.0
+              },
+              {
+                "doc_count": 84,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 168,
+          "key": 1584403200000,
+          "key_as_string": "2020-03-17T00:00:00.000Z",
+          "sum": {
+            "value": 8694.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 87,
+                "key": 0.0
+              },
+              {
+                "doc_count": 77,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 168,
+          "key": 1585008000000,
+          "key_as_string": "2020-03-24T00:00:00.000Z",
+          "sum": {
+            "value": 8250.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 86,
+                "key": 0.0
+              },
+              {
+                "doc_count": 79,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 168,
+          "key": 1585612800000,
+          "key_as_string": "2020-03-31T00:00:00.000Z",
+          "sum": {
+            "value": 8281.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 81,
+                "key": 0.0
+              },
+              {
+                "doc_count": 84,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 168,
+          "key": 1586217600000,
+          "key_as_string": "2020-04-07T00:00:00.000Z",
+          "sum": {
+            "value": 8686.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 87,
+                "key": 0.0
+              },
+              {
+                "doc_count": 77,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 168,
+          "key": 1586822400000,
+          "key_as_string": "2020-04-14T00:00:00.000Z",
+          "sum": {
+            "value": 8253.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 86,
+                "key": 0.0
+              },
+              {
+                "doc_count": 79,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 168,
+          "key": 1587427200000,
+          "key_as_string": "2020-04-21T00:00:00.000Z",
+          "sum": {
+            "value": 8295.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 82,
+                "key": 0.0
+              },
+              {
+                "doc_count": 83,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 168,
+          "key": 1588032000000,
+          "key_as_string": "2020-04-28T00:00:00.000Z",
+          "sum": {
+            "value": 8610.0
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"by\":{\"histogram\":{\"field\":\"few\",\"hard_bounds\":{\"max\":60},\"interval\":50}},\"sum\":{\"sum\":{\"field\":\"few\"}}},\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"20d\",\"offset\":\"-7h\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 216,
+                "key": 0.0
+              },
+              {
+                "doc_count": 200,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 425,
+          "key": 1577638800000,
+          "key_as_string": "2019-12-29T17:00:00.000Z",
+          "sum": {
+            "value": 21151.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 239,
+                "key": 0.0
+              },
+              {
+                "doc_count": 232,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 480,
+          "key": 1579366800000,
+          "key_as_string": "2020-01-18T17:00:00.000Z",
+          "sum": {
+            "value": 24269.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 243,
+                "key": 0.0
+              },
+              {
+                "doc_count": 228,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 480,
+          "key": 1581094800000,
+          "key_as_string": "2020-02-07T17:00:00.000Z",
+          "sum": {
+            "value": 23896.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 246,
+                "key": 0.0
+              },
+              {
+                "doc_count": 224,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 480,
+          "key": 1582822800000,
+          "key_as_string": "2020-02-27T17:00:00.000Z",
+          "sum": {
+            "value": 23785.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 242,
+                "key": 0.0
+              },
+              {
+                "doc_count": 228,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 480,
+          "key": 1584550800000,
+          "key_as_string": "2020-03-18T17:00:00.000Z",
+          "sum": {
+            "value": 24037.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 239,
+                "key": 0.0
+              },
+              {
+                "doc_count": 232,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 480,
+          "key": 1586278800000,
+          "key_as_string": "2020-04-07T17:00:00.000Z",
+          "sum": {
+            "value": 24248.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 243,
+                "key": 0.0
+              },
+              {
+                "doc_count": 228,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 480,
+          "key": 1588006800000,
+          "key_as_string": "2020-04-27T17:00:00.000Z",
+          "sum": {
+            "value": 23913.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 245,
+                "key": 0.0
+              },
+              {
+                "doc_count": 225,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 480,
+          "key": 1589734800000,
+          "key_as_string": "2020-05-17T17:00:00.000Z",
+          "sum": {
+            "value": 23840.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 242,
+                "key": 0.0
+              },
+              {
+                "doc_count": 228,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 480,
+          "key": 1591462800000,
+          "key_as_string": "2020-06-06T17:00:00.000Z",
+          "sum": {
+            "value": 24029.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 240,
+                "key": 0.0
+              },
+              {
+                "doc_count": 231,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 480,
+          "key": 1593190800000,
+          "key_as_string": "2020-06-26T17:00:00.000Z",
+          "sum": {
+            "value": 24177.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 130,
+                "key": 0.0
+              },
+              {
+                "doc_count": 120,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 255,
+          "key": 1594918800000,
+          "key_as_string": "2020-07-16T17:00:00.000Z",
+          "sum": {
+            "value": 12630.0
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"by\":{\"histogram\":{\"field\":\"few\",\"hard_bounds\":{\"max\":60},\"interval\":50}},\"sum\":{\"sum\":{\"field\":\"few\"}}},\"histogram\":{\"field\":\"few\",\"hard_bounds\":{\"max\":70,\"min\":25},\"interval\":10}}": {
+    "x": {
+      "buckets": [
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 495,
+                "key": 0.0
+              }
+            ]
+          },
+          "doc_count": 495,
+          "key": 30.0,
+          "sum": {
+            "value": 16533.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 396,
+                "key": 0.0
+              }
+            ]
+          },
+          "doc_count": 396,
+          "key": 40.0,
+          "sum": {
+            "value": 18216.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 396,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 396,
+          "key": 50.0,
+          "sum": {
+            "value": 21780.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 297,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 297,
+          "key": 60.0,
+          "sum": {
+            "value": 19503.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 594,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 594,
+          "key": 70.0,
+          "sum": {
+            "value": 44649.0
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"by\":{\"histogram\":{\"field\":\"few\",\"hard_bounds\":{\"max\":60},\"interval\":50}},\"sum\":{\"sum\":{\"field\":\"few\"}}},\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"max\":3100,\"min\":700},\"interval\":500}}": {
+    "x": {
+      "buckets": [
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 252,
+                "key": 0.0
+              },
+              {
+                "doc_count": 238,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 500,
+          "key": 1000.0,
+          "sum": {
+            "value": 25001.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 254,
+                "key": 0.0
+              },
+              {
+                "doc_count": 236,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 500,
+          "key": 1500.0,
+          "sum": {
+            "value": 24933.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 252,
+                "key": 0.0
+              },
+              {
+                "doc_count": 238,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 500,
+          "key": 2000.0,
+          "sum": {
+            "value": 25019.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 253,
+                "key": 0.0
+              },
+              {
+                "doc_count": 237,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 500,
+          "key": 2500.0,
+          "sum": {
+            "value": 24956.0
+          }
+        },
+        {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 252,
+                "key": 0.0
+              },
+              {
+                "doc_count": 238,
+                "key": 50.0
+              }
+            ]
+          },
+          "doc_count": 500,
+          "key": 3000.0,
+          "sum": {
+            "value": 25047.0
+          }
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"max\":\"2020-05-05\",\"min\":\"2020-02-10\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 696,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 744,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 720,
+          "key": 1585699200000,
+          "key_as_string": "2020-04-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"+36h\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 36,
+          "key": 1575288000000,
+          "key_as_string": "2019-12-02T12:00:00.000Z"
+        },
+        {
+          "doc_count": 744,
+          "key": 1577966400000,
+          "key_as_string": "2020-01-02T12:00:00.000Z"
+        },
+        {
+          "doc_count": 696,
+          "key": 1580644800000,
+          "key_as_string": "2020-02-02T12:00:00.000Z"
+        },
+        {
+          "doc_count": 744,
+          "key": 1583150400000,
+          "key_as_string": "2020-03-02T12:00:00.000Z"
+        },
+        {
+          "doc_count": 720,
+          "key": 1585828800000,
+          "key_as_string": "2020-04-02T12:00:00.000Z"
+        },
+        {
+          "doc_count": 744,
+          "key": 1588420800000,
+          "key_as_string": "2020-05-02T12:00:00.000Z"
+        },
+        {
+          "doc_count": 720,
+          "key": 1591099200000,
+          "key_as_string": "2020-06-02T12:00:00.000Z"
+        },
+        {
+          "doc_count": 596,
+          "key": 1593691200000,
+          "key_as_string": "2020-07-02T12:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"week\",\"field\":\"t\",\"hard_bounds\":{\"max\":\"2020-05-05\",\"min\":\"2020-02-10\"},\"offset\":\"1d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 168,
+          "key": 1581379200000,
+          "key_as_string": "2020-02-11T00:00:00.000Z"
+        },
+        {
+          "doc_count": 168,
+          "key": 1581984000000,
+          "key_as_string": "2020-02-18T00:00:00.000Z"
+        },
+        {
+          "doc_count": 168,
+          "key": 1582588800000,
+          "key_as_string": "2020-02-25T00:00:00.000Z"
+        },
+        {
+          "doc_count": 168,
+          "key": 1583193600000,
+          "key_as_string": "2020-03-03T00:00:00.000Z"
+        },
+        {
+          "doc_count": 168,
+          "key": 1583798400000,
+          "key_as_string": "2020-03-10T00:00:00.000Z"
+        },
+        {
+          "doc_count": 168,
+          "key": 1584403200000,
+          "key_as_string": "2020-03-17T00:00:00.000Z"
+        },
+        {
+          "doc_count": 168,
+          "key": 1585008000000,
+          "key_as_string": "2020-03-24T00:00:00.000Z"
+        },
+        {
+          "doc_count": 168,
+          "key": 1585612800000,
+          "key_as_string": "2020-03-31T00:00:00.000Z"
+        },
+        {
+          "doc_count": 168,
+          "key": 1586217600000,
+          "key_as_string": "2020-04-07T00:00:00.000Z"
+        },
+        {
+          "doc_count": 168,
+          "key": 1586822400000,
+          "key_as_string": "2020-04-14T00:00:00.000Z"
+        },
+        {
+          "doc_count": 168,
+          "key": 1587427200000,
+          "key_as_string": "2020-04-21T00:00:00.000Z"
+        },
+        {
+          "doc_count": 168,
+          "key": 1588032000000,
+          "key_as_string": "2020-04-28T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"20d\",\"offset\":\"-7h\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 425,
+          "key": 1577638800000,
+          "key_as_string": "2019-12-29T17:00:00.000Z"
+        },
+        {
+          "doc_count": 480,
+          "key": 1579366800000,
+          "key_as_string": "2020-01-18T17:00:00.000Z"
+        },
+        {
+          "doc_count": 480,
+          "key": 1581094800000,
+          "key_as_string": "2020-02-07T17:00:00.000Z"
+        },
+        {
+          "doc_count": 480,
+          "key": 1582822800000,
+          "key_as_string": "2020-02-27T17:00:00.000Z"
+        },
+        {
+          "doc_count": 480,
+          "key": 1584550800000,
+          "key_as_string": "2020-03-18T17:00:00.000Z"
+        },
+        {
+          "doc_count": 480,
+          "key": 1586278800000,
+          "key_as_string": "2020-04-07T17:00:00.000Z"
+        },
+        {
+          "doc_count": 480,
+          "key": 1588006800000,
+          "key_as_string": "2020-04-27T17:00:00.000Z"
+        },
+        {
+          "doc_count": 480,
+          "key": 1589734800000,
+          "key_as_string": "2020-05-17T17:00:00.000Z"
+        },
+        {
+          "doc_count": 480,
+          "key": 1591462800000,
+          "key_as_string": "2020-06-06T17:00:00.000Z"
+        },
+        {
+          "doc_count": 480,
+          "key": 1593190800000,
+          "key_as_string": "2020-06-26T17:00:00.000Z"
+        },
+        {
+          "doc_count": 255,
+          "key": 1594918800000,
+          "key_as_string": "2020-07-16T17:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"few\",\"hard_bounds\":{\"max\":70,\"min\":25},\"interval\":10}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 495,
+          "key": 30.0
+        },
+        {
+          "doc_count": 396,
+          "key": 40.0
+        },
+        {
+          "doc_count": 396,
+          "key": 50.0
+        },
+        {
+          "doc_count": 297,
+          "key": 60.0
+        },
+        {
+          "doc_count": 594,
+          "key": 70.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"max\":3100,\"min\":700},\"interval\":500}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 500,
+          "key": 1000.0
+        },
+        {
+          "doc_count": 500,
+          "key": 1500.0
+        },
+        {
+          "doc_count": 500,
+          "key": 2000.0
+        },
+        {
+          "doc_count": 500,
+          "key": 2500.0
+        },
+        {
+          "doc_count": 500,
+          "key": 3000.0
+        }
+      ]
+    }
+  }
+}

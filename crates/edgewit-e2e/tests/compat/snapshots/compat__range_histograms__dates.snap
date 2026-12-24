@@ -1,0 +1,568 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_histograms.rs
+expression: "table(ranged().await, asked.chain([days])).await"
+---
+{
+  "{\"date_histogram\":{\"calendar_interval\":\"day\",\"field\":\"days\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577750400000,
+          "key_as_string": "31.12.2019"
+        },
+        {
+          "doc_count": 1,
+          "key": 1577836800000,
+          "key_as_string": "01.01.2020"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"day\",\"field\":\"r\",\"hard_bounds\":{\"max\":\"2020-03-31\",\"min\":\"2020-03-27\"},\"offset\":\"6h\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1585288800000,
+          "key_as_string": "2020-03-27T06:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585375200000,
+          "key_as_string": "2020-03-28T06:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585461600000,
+          "key_as_string": "2020-03-29T06:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"day\",\"field\":\"r\",\"hard_bounds\":{\"max\":\"2020-03-31\",\"min\":\"2020-03-27\"},\"time_zone\":\"Europe/Helsinki\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1585346400000,
+          "key_as_string": "2020-03-28T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585432800000,
+          "key_as_string": "2020-03-29T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585515600000,
+          "key_as_string": "2020-03-30T00:00:00.000+03:00"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"r\",\"format\":\"yyyy-MM\",\"hard_bounds\":{\"max\":\"2020-06\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577836800000,
+          "key_as_string": "2020-01"
+        },
+        {
+          "doc_count": 2,
+          "key": 1580515200000,
+          "key_as_string": "2020-02"
+        },
+        {
+          "doc_count": 2,
+          "key": 1583020800000,
+          "key_as_string": "2020-03"
+        },
+        {
+          "doc_count": 2,
+          "key": 1585699200000,
+          "key_as_string": "2020-04"
+        },
+        {
+          "doc_count": 1,
+          "key": 1588291200000,
+          "key_as_string": "2020-05"
+        },
+        {
+          "doc_count": 1,
+          "key": 1590969600000,
+          "key_as_string": "2020-06"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"r\",\"hard_bounds\":{\"max\":\"2020-01-01\",\"min\":\"2020-01-01\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"r\",\"hard_bounds\":{\"max\":\"2020-03-15\",\"min\":\"2020-01-15\"},\"offset\":\"3d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1578096000000,
+          "key_as_string": "2020-01-04T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1580774400000,
+          "key_as_string": "2020-02-04T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"r\",\"hard_bounds\":{\"max\":\"2020-03-15\",\"min\":\"2020-01-15\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"r\",\"hard_bounds\":{\"max\":\"2020-06-15\",\"min\":\"2019-11-01\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1585699200000,
+          "key_as_string": "2020-04-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1588291200000,
+          "key_as_string": "2020-05-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1590969600000,
+          "key_as_string": "2020-06-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"week\",\"field\":\"r\",\"hard_bounds\":{\"max\":\"2020-06-15\",\"min\":\"2019-11-01\"},\"time_zone\":\"America/New_York\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1578286800000,
+          "key_as_string": "2020-01-06T00:00:00.000-05:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1578891600000,
+          "key_as_string": "2020-01-13T00:00:00.000-05:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579496400000,
+          "key_as_string": "2020-01-20T00:00:00.000-05:00"
+        },
+        {
+          "doc_count": 2,
+          "key": 1580101200000,
+          "key_as_string": "2020-01-27T00:00:00.000-05:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1580706000000,
+          "key_as_string": "2020-02-03T00:00:00.000-05:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1581310800000,
+          "key_as_string": "2020-02-10T00:00:00.000-05:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1581915600000,
+          "key_as_string": "2020-02-17T00:00:00.000-05:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1582520400000,
+          "key_as_string": "2020-02-24T00:00:00.000-05:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583125200000,
+          "key_as_string": "2020-03-02T00:00:00.000-05:00"
+        },
+        {
+          "doc_count": 0,
+          "key": 1583726400000,
+          "key_as_string": "2020-03-09T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 0,
+          "key": 1584331200000,
+          "key_as_string": "2020-03-16T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1584936000000,
+          "key_as_string": "2020-03-23T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585540800000,
+          "key_as_string": "2020-03-30T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 0,
+          "key": 1586145600000,
+          "key_as_string": "2020-04-06T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1586750400000,
+          "key_as_string": "2020-04-13T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1587355200000,
+          "key_as_string": "2020-04-20T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1587960000000,
+          "key_as_string": "2020-04-27T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1588564800000,
+          "key_as_string": "2020-05-04T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1589169600000,
+          "key_as_string": "2020-05-11T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1589774400000,
+          "key_as_string": "2020-05-18T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1590379200000,
+          "key_as_string": "2020-05-25T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1590984000000,
+          "key_as_string": "2020-06-01T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1591588800000,
+          "key_as_string": "2020-06-08T00:00:00.000-04:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1592193600000,
+          "key_as_string": "2020-06-15T00:00:00.000-04:00"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"week\",\"field\":\"r\",\"hard_bounds\":{\"max\":\"2020-06-15\",\"min\":\"2019-11-01\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1578268800000,
+          "key_as_string": "2020-01-06T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1578873600000,
+          "key_as_string": "2020-01-13T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579478400000,
+          "key_as_string": "2020-01-20T00:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1580083200000,
+          "key_as_string": "2020-01-27T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1580688000000,
+          "key_as_string": "2020-02-03T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1581292800000,
+          "key_as_string": "2020-02-10T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1581897600000,
+          "key_as_string": "2020-02-17T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1582502400000,
+          "key_as_string": "2020-02-24T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583107200000,
+          "key_as_string": "2020-03-02T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1583712000000,
+          "key_as_string": "2020-03-09T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1584316800000,
+          "key_as_string": "2020-03-16T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1584921600000,
+          "key_as_string": "2020-03-23T00:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1585526400000,
+          "key_as_string": "2020-03-30T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1586131200000,
+          "key_as_string": "2020-04-06T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1586736000000,
+          "key_as_string": "2020-04-13T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1587340800000,
+          "key_as_string": "2020-04-20T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1587945600000,
+          "key_as_string": "2020-04-27T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1588550400000,
+          "key_as_string": "2020-05-04T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1589155200000,
+          "key_as_string": "2020-05-11T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1589760000000,
+          "key_as_string": "2020-05-18T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1590364800000,
+          "key_as_string": "2020-05-25T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1590969600000,
+          "key_as_string": "2020-06-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1591574400000,
+          "key_as_string": "2020-06-08T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1592179200000,
+          "key_as_string": "2020-06-15T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"year\",\"field\":\"r\",\"hard_bounds\":{\"max\":\"2020-06-15\",\"min\":\"2019-11-01\"},\"order\":{\"_key\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 4,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"r\",\"fixed_interval\":\"7d\",\"hard_bounds\":{\"max\":\"2020-06-15\",\"min\":\"2019-11-01\"},\"time_zone\":\"Europe/Helsinki\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1578520800000,
+          "key_as_string": "2020-01-09T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579125600000,
+          "key_as_string": "2020-01-16T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579730400000,
+          "key_as_string": "2020-01-23T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 2,
+          "key": 1580335200000,
+          "key_as_string": "2020-01-30T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1580940000000,
+          "key_as_string": "2020-02-06T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1581544800000,
+          "key_as_string": "2020-02-13T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1582149600000,
+          "key_as_string": "2020-02-20T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1582754400000,
+          "key_as_string": "2020-02-27T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583359200000,
+          "key_as_string": "2020-03-05T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 0,
+          "key": 1583964000000,
+          "key_as_string": "2020-03-12T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 0,
+          "key": 1584568800000,
+          "key_as_string": "2020-03-19T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 2,
+          "key": 1585173600000,
+          "key_as_string": "2020-03-26T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585774800000,
+          "key_as_string": "2020-04-02T00:00:00.000+03:00"
+        },
+        {
+          "doc_count": 0,
+          "key": 1586379600000,
+          "key_as_string": "2020-04-09T00:00:00.000+03:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1586984400000,
+          "key_as_string": "2020-04-16T00:00:00.000+03:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1587589200000,
+          "key_as_string": "2020-04-23T00:00:00.000+03:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1588194000000,
+          "key_as_string": "2020-04-30T00:00:00.000+03:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1588798800000,
+          "key_as_string": "2020-05-07T00:00:00.000+03:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1589403600000,
+          "key_as_string": "2020-05-14T00:00:00.000+03:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1590008400000,
+          "key_as_string": "2020-05-21T00:00:00.000+03:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1590613200000,
+          "key_as_string": "2020-05-28T00:00:00.000+03:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1591218000000,
+          "key_as_string": "2020-06-04T00:00:00.000+03:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1591822800000,
+          "key_as_string": "2020-06-11T00:00:00.000+03:00"
+        }
+      ]
+    }
+  }
+}
