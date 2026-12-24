@@ -1,4 +1,4 @@
-//! SQL and PPL in a cluster (ADR 0232): a statement reads the shards of every node through any node, and a cursor
+//! SQL and PPL in a cluster (ADR 0235): a statement reads the shards of every node through any node, and a cursor
 //! goes on through any node too.
 
 use http::{Method, StatusCode};
@@ -57,6 +57,53 @@ async fn every_node_answers_a_statement_from_all_shards() {
             assert_eq!(status, StatusCode::NOT_FOUND, "{answer}");
             assert_eq!(answer["error"]["type"], "IndexNotFoundException");
         }
+    }
+}
+
+/// A condition or an order that takes more than an index has goes through the hits of every shard, and leaves no scroll.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_computed_goes_through_the_hits_of_all_shards() {
+    const MANY: i64 = 2_500;
+    let cluster = Cluster::start().await;
+    let coordinator = cluster.logs(LOGS).await;
+    let more: Vec<String> = (10..MANY)
+        .map(|n| format!("{{\"index\":{{\"_index\":\"logs\"}}}}\n{{\"n\":{n},\"tag\":\"t\"}}\n"))
+        .collect();
+    let bulk = "/_bulk?refresh=true";
+    let (status, answer) = cluster
+        .call(coordinator, Method::POST, bulk, Some(&more.concat()))
+        .await;
+    assert_eq!((status, &answer["errors"]), (StatusCode::OK, &json!(false)));
+    for at in 0..cluster.nodes.len() {
+        let rarest = "SELECT n FROM logs WHERE n % 1000 = 999 ORDER BY abs(n - 2000), n";
+        assert_eq!(
+            rows(&cluster, at, "_sql", rarest).await,
+            json!([[1999], [999]])
+        );
+
+        let every = "SELECT n FROM logs WHERE n % 2 = 1 ORDER BY n";
+        let odd: Vec<Value> = (1..MANY).step_by(2).map(|n| json!([n])).collect();
+        assert_eq!(rows(&cluster, at, "_sql", every).await, json!(odd));
+
+        let first = "SELECT n FROM logs WHERE n % 2 = 1 ORDER BY n LIMIT 2 OFFSET 600";
+        assert_eq!(
+            rows(&cluster, at, "_sql", first).await,
+            json!([[1201], [1203]])
+        );
+
+        let piped = "source=logs | where n % 1000 = 999 | sort - n | fields n";
+        assert_eq!(
+            rows(&cluster, at, "_ppl", piped).await,
+            json!([[1999], [999]])
+        );
+
+        let failed = json!({"query": "SELECT n FROM logs WHERE date(concat('x', tag)) > now()"});
+        let (status, answer) = ask(&cluster, at, "_sql", failed).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+
+        let all = "/_search/scroll/_all";
+        let (_, freed) = cluster.call(at, Method::DELETE, all, None).await;
+        assert_eq!(freed["num_freed"], 0, "{freed}");
     }
 }
 
@@ -119,6 +166,13 @@ async fn a_restricted_user_selects_only_what_the_roles_leave() {
             .expect("rows")
             .sort_by_key(ToString::to_string);
         assert_eq!(found, json!([["1"], ["3"], ["5"]]));
+        // What a role hides cannot be found through an expression either, and rows it hides stay out.
+        let computed = "SELECT _id FROM people WHERE length(owner) > 0 ORDER BY upper(owner)";
+        let found = rows(&cluster, at, "_sql", computed).await;
+        assert_eq!(found.as_array().map(Vec::len), Some(3), "{found}");
+        let probe = json!({"query": "SELECT _id FROM people WHERE length(ssn) > 0"});
+        let (status, answer) = ask(&cluster, at, "_sql", probe).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
         let counted = "source=people | stats count() by owner";
         assert_eq!(
             rows(&cluster, at, "_ppl", counted).await,
