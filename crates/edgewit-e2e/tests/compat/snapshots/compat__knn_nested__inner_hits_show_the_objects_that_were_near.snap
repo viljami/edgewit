@@ -1,0 +1,13 @@
+---
+source: crates/edgewit-e2e/tests/compat/knn_nested.rs
+expression: lines
+---
+[
+  "\"1\" 2 1.0 \"body\"",
+  "\"2\" 2 0.5 \"end\"",
+  "\"1\" 2 1.0 \"body\"",
+  "\"1\" 1 0.33333334 \"body\"",
+  "\"1\" 0 0.11111111 \"intro\"",
+  "\"2\" 2 0.5 \"end\"",
+  "\"2\" 1 0.11111111 \"body\""
+]

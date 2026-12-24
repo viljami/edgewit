@@ -1,0 +1,27 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_score.rs
+expression: lines
+---
+[
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{},\"source\":\"knn_score\"}}}} => 400 query_shard_exception: failed to create query: Missing parameter [field]",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"query_value\":[1,1]},\"source\":\"knn_score\"}}}} => 400 query_shard_exception: failed to create query: Missing parameter [space_type]",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"query_value\":[1,1],\"space_type\":\"l2\"},\"source\":\"knn_score\"}}}} => 400 query_shard_exception: failed to create query: Missing parameter [field]",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"space_type\":\"l2\"},\"source\":\"knn_score\"}}}} => 400 query_shard_exception: failed to create query: Missing parameter [query_value]",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"query_value\":[1,1],\"space_type\":\"foo\"},\"source\":\"knn_score\"}}}} => 400 query_shard_exception: failed to create query: Invalid space type. Please refer to the available space types.",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"query_value\":[1,1],\"space_type\":\"hamming\"},\"source\":\"knn_score\"}}}} => 400 query_shard_exception: failed to create query: Incompatible field_type for hamming space. The data type should be [BINARY] but got FLOAT",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"k\",\"query_value\":[1,1],\"space_type\":\"l2\"},\"source\":\"knn_score\"}}}} => 400 query_shard_exception: failed to create query: Incompatible field_type for l2 space. The field type must be knn_vector.",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"query_value\":[1],\"space_type\":\"l2\"},\"source\":\"knn_score\"}}}} => 400 query_shard_exception: failed to create query: Object's length=1 does not match the expected length=2.",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"query_value\":[0,0],\"space_type\":\"cosinesimil\"},\"source\":\"knn_score\"}}}} => 400 query_shard_exception: failed to create query: zero vector is not supported when space type is [cosinesimil]",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"y\",\"query_value\":[1.5,1],\"space_type\":\"l2\"},\"source\":\"knn_score\"}}}} => 400 query_shard_exception: failed to create query: [data_type] field was set as [byte] in index mapping. But, KNN vector values are floats instead of byte integers",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"source\":\"foo\"}}}} => 400 illegal_argument_exception: Unknown script name foo",
+  "{\"query\":{\"script_score\":{}}} => 400 illegal_argument_exception: Required [query, script]",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}}}}} => 400 illegal_argument_exception: Required [script]",
+  "{\"query\":{\"script_score\":{\"script\":{\"lang\":\"knn\",\"source\":\"knn_score\"}}}} => 400 illegal_argument_exception: Required [query]",
+  "{\"query\":{\"script_score\":[]}} => 400 parsing_exception: [script_score] query malformed, no start_object after query name",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"source\":\"knn_score\"},\"x\":1}}} => 400 x_content_parse_exception: [1:97] [script_score] unknown field [x]",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":5}}} => 400 x_content_parse_exception: [1:61] [script_score] script doesn't support values of type: VALUE_NUMBER",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\"}}}} => 400 x_content_parse_exception: [1:74] [script_score] failed to parse field [script]",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"source\":\"knn_score\",\"x\":1}}}} => 400 x_content_parse_exception: [1:96] [script] unknown field [x]",
+  "{\"query\":{\"script_score\":{\"min_score\":\"x\",\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"source\":\"knn_score\"}}}} => 400 x_content_parse_exception: [1:39] [script_score] failed to parse field [min_score]",
+  "{\"query\":{\"script_score\":{\"min_score\":[],\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"source\":\"knn_score\"}}}} => 400 x_content_parse_exception: [1:39] [script_score] min_score doesn't support values of type: START_ARRAY"
+]

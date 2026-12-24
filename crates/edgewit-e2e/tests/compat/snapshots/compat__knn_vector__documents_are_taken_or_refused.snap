@@ -1,0 +1,28 @@
+---
+source: crates/edgewit-e2e/tests/compat/knn_vector.rs
+expression: lines
+---
+[
+  "{\"f\":[1,\"2.5\"]} => created",
+  "{\"f\":\"AACAPwAAgD8=\"} => updated",
+  "{\"f\":null} => updated",
+  "{\"f\":[1]} => 400 mapper_parsing_exception: failed to parse field [f] of type [knn_vector] in document with id '1'. Preview of field's value: 'null'",
+  "{\"f\":5} => 400 mapper_parsing_exception: failed to parse field [f] of type [knn_vector] in document with id '1'. Preview of field's value: 'null'",
+  "{\"f\":[]} => 400 mapper_parsing_exception: failed to parse field [f] of type [knn_vector] in document with id '1'. Preview of field's value: 'null'",
+  "{\"f\":[1,\"x\"]} => 400 mapper_parsing_exception: failed to parse field [f] of type [knn_vector] in document with id '1'. Preview of field's value: 'x'",
+  "{\"f\":[1e+39,1]} => 400 mapper_parsing_exception: failed to parse field [f] of type [knn_vector] in document with id '1'. Preview of field's value: 'Infinity'",
+  "{\"f\":[\"NaN\",1]} => 400 mapper_parsing_exception: failed to parse field [f] of type [knn_vector] in document with id '1'. Preview of field's value: 'NaN'",
+  "{\"f\":\"AQ==\"} => 400 mapper_parsing_exception: failed to parse field [f] of type [knn_vector] in document with id '1'. Preview of field's value: 'AQ=='",
+  "{\"h\":[65504,1e-9]} => updated",
+  "{\"h\":[70000,1]} => 400 mapper_parsing_exception: failed to parse field [h] of type [knn_vector] in document with id '1'. Preview of field's value: '70000'",
+  "{\"b\":[-128,127]} => updated",
+  "{\"b\":[1,2.5]} => 400 mapper_parsing_exception: failed to parse field [b] of type [knn_vector] in document with id '1'. Preview of field's value: '2.5'",
+  "{\"b\":[1,200]} => 400 mapper_parsing_exception: failed to parse field [b] of type [knn_vector] in document with id '1'. Preview of field's value: '200'",
+  "{\"i\":[7]} => updated",
+  "{\"i\":[1,2]} => 400 mapper_parsing_exception: failed to parse field [i] of type [knn_vector] in document with id '1'. Preview of field's value: 'null'",
+  "{\"c\":[0,1]} => updated",
+  "{\"c\":[0,0]} => 400 mapper_parsing_exception: failed to parse field [c] of type [knn_vector] in document with id '1'. Preview of field's value: 'null'",
+  "{\"c\":[1e-30,0]} => 400 mapper_parsing_exception: failed to parse field [c] of type [knn_vector] in document with id '1'. Preview of field's value: 'null'",
+  "{\"o\":[{\"v\":[1,2]},{\"v\":null}]} => updated",
+  "{\"o\":[{\"v\":[1,2]},{\"v\":[1,2]}]} => 400 illegal_argument_exception: [NativeEngineKNNVectorWriter]VectorValuesField \"o.v\" appears more than once in this document (only one value is allowed per field)"
+]

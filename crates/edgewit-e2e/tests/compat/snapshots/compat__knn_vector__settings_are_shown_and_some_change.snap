@@ -1,0 +1,15 @@
+---
+source: crates/edgewit-e2e/tests/compat/knn_vector.rs
+expression: lines
+---
+[
+  "{\"index.knn.algo_param.ef_search\":100} => acknowledged",
+  "{\"index.knn.algo_param.ef_search\":1} => 400 illegal_argument_exception: Failed to parse value [1] for setting [index.knn.algo_param.ef_search] must be >= 2",
+  "{\"index.knn.advanced.approximate_threshold\":-1} => acknowledged",
+  "{\"index.knn.advanced.approximate_threshold\":-2} => 400 illegal_argument_exception: Failed to parse value [-2] for setting [index.knn.advanced.approximate_threshold] must be >= -1",
+  "{\"index.knn.disk.vector.shard_level_rescoring_disabled\":\"x\"} => 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "knn: \"true\"",
+  "knn.advanced: {\"approximate_threshold\":\"-1\"}",
+  "knn.algo_param: {\"ef_search\":\"100\"}",
+  "knn.derived_source: {\"enabled\":\"true\"}"
+]

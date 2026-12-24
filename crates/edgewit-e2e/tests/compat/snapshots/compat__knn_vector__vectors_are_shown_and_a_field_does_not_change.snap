@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/knn_vector.rs
+expression: lines
+---
+[
+  "{\"b\":[1,-1],\"f\":[1.5,2.5],\"h\":[\"AACAPwAAAEA=\"]}",
+  "{\"knn_vector\":{\"aggregatable\":true,\"searchable\":false,\"type\":\"knn_vector\"}}",
+  "{\"dimension\":3} => 400 illegal_argument_exception: Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [dimension] from [2] to [3]",
+  "{\"data_type\":\"byte\",\"dimension\":2} => 400 illegal_argument_exception: Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [data_type] from [FLOAT] to [BYTE]",
+  "{\"dimension\":2,\"space_type\":\"l2\"} => 400 illegal_argument_exception: Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [space_type] from [undefined] to [l2]",
+  "{\"dimension\":2,\"method\":{\"name\":\"hnsw\"}} => 400 illegal_argument_exception: Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [method] from [null] to [hnsw]",
+  "{\"dimension\":2,\"mode\":\"on_disk\"} => 400 illegal_argument_exception: Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [mode] from [null] to [on_disk]",
+  "{\"dimension\":2} => acknowledged"
+]

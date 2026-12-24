@@ -1,0 +1,11 @@
+---
+source: crates/edgewit-e2e/tests/compat/knn_vector.rs
+expression: "mapped(&json!({}), params).await"
+---
+[
+  "{} => {\"dimension\":8,\"doc_values\":true,\"type\":\"knn_vector\"}",
+  "{\"space_type\":\"l1\"} => {\"dimension\":8,\"doc_values\":true,\"space_type\":\"l1\",\"type\":\"knn_vector\"}",
+  "{\"dimension\":17000} => {\"dimension\":17000,\"doc_values\":true,\"type\":\"knn_vector\"}",
+  "{\"method\":{\"name\":\"hnsw\"}} => 400 mapper_parsing_exception: Failed to parse mapping [_doc]: Cannot set modelId or method parameters when index.knn setting is false",
+  "{\"mode\":\"on_disk\"} => 400 mapper_parsing_exception: Compression and mode can not be specified in a flat mapping configuration for field: v"
+]

@@ -1,0 +1,10 @@
+---
+source: crates/edgewit-e2e/tests/compat/knn_vector.rs
+expression: lines
+---
+[
+  "{\"knn\":{\"w\":{\"k\":2,\"vector\":[1,1]}}} => [\"\\\"1\\\" 0.5\"]",
+  "{\"exists\":{\"field\":\"w\"}} => [\"\\\"1\\\" 1.0\"]",
+  "{\"exists\":{\"field\":\"v*\"}} => [\"\\\"1\\\" 1.0\"]",
+  "{\"query_string\":{\"query\":\"w:*\"}} => [\"\\\"1\\\" 1.0\"]"
+]
