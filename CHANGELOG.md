@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [16.3.0](https://github.com/viljami/edgewit/compare/v16.2.0...v16.3.0) - 2026-12-24
+
+### Added
+
+- the more_like_this query
+
 ## [16.2.0](https://github.com/viljami/edgewit/compare/v16.1.1...v16.2.0) - 2026-12-24
 
 ### Added

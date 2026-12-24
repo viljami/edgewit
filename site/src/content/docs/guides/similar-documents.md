@@ -3,7 +3,7 @@ title: Similar documents
 description: Find documents like the one on the screen, or like a text, with more_like_this.
 ---
 
-A reader has finished a recipe. What else is like it? `more_like_this` (vNEXT) takes the words that tell this document from the others, and searches for them:
+A reader has finished a recipe. What else is like it? `more_like_this` (16.3.0) takes the words that tell this document from the others, and searches for them:
 
 ```bash
 curl -X PUT 'localhost:9200/recipes' -H 'content-type: application/json' -d '{
