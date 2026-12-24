@@ -6,13 +6,14 @@ use serde_json::Value;
 
 use super::{
     Env, Flow, Step,
-    date::{Format, formats, zoned},
+    date::{Format, formats, read},
 };
 use crate::{
     aggs::zone::Zone,
+    date_format, date_render,
     error::{ErrorKind, IndexError},
     ingest::{config::Config, document::Document, java, mustache::Template},
-    java_time::Pattern,
+    java_time::language_tag,
 };
 
 const DEFAULT_FORMAT: &str = "yyyy-MM-dd'T'HH:mm:ss.SSSXX";
@@ -24,7 +25,10 @@ struct DateIndexName {
     rounding: Template,
     format: Option<Template>,
     formats: Vec<Format>,
-    zone: Zone,
+    /// As [`crate::java_time::tag`] shows it.
+    locale: String,
+    /// `None` when the processor names none.
+    zone: Option<Zone>,
     zone_id: String,
 }
 
@@ -45,28 +49,37 @@ pub fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
         None => vec![Value::from(DEFAULT_FORMAT)],
     };
     let formats = formats(config, "date_formats", &names)?;
-    let zone_id = config
-        .opt_string("timezone")?
-        .unwrap_or_else(|| "UTC".to_owned());
-    let Some(zone) = Zone::parse(&zone_id) else {
-        return Err(config.wrap(IndexError::of(
-            ErrorKind::Exception,
-            format!("java.time.zone.ZoneRulesException: Unknown time-zone ID: {zone_id}"),
-        )));
+    let zone_id = config.opt_string("timezone")?;
+    let zone = match &zone_id {
+        None => None,
+        Some(id) => Some(Zone::parse(id).ok_or_else(|| {
+            config.wrap(IndexError::of(
+                ErrorKind::Exception,
+                format!("java.time.zone.ZoneRulesException: Unknown time-zone ID: {id}"),
+            ))
+        })?),
     };
-    // Names of months and days are written in English, whatever the `locale`.
-    config.opt_string("locale")?;
+    let locale = match config.opt_string("locale")? {
+        None => "en".to_owned(),
+        Some(given) => language_tag(&given).ok_or_else(|| {
+            config.wrap(IndexError::of(
+                ErrorKind::Exception,
+                format!(
+                    "java.lang.IllegalArgumentException: Invalid language tag specified: {given}"
+                ),
+            ))
+        })?,
+    };
     Ok(Box::new(DateIndexName {
         field,
         prefix,
         rounding,
         format,
         formats,
-        zone_id: if zone.fixed() == Some(0) {
-            "UTC".to_owned()
-        } else {
-            zone_id
-        },
+        locale,
+        zone_id: zone_id
+            .filter(|_| zone.as_ref().is_some_and(|zone| zone.fixed() != Some(0)))
+            .unwrap_or_else(|| "UTC".to_owned()),
         zone,
     }))
 }
@@ -74,9 +87,10 @@ pub fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
 impl Step for DateIndexName {
     fn run(&self, doc: &mut Document, _env: &mut Env<'_>) -> Result<Flow, IndexError> {
         let text = java::to_string(doc.get(&self.field)?);
-        let (millis, offset) = zoned(&self.formats, &text, &self.zone).ok_or_else(|| {
-            IndexError::illegal_argument(format!("unable to parse date [{text}]"))
-        })?;
+        let (moment, offset) = read(&self.formats, &text, self.zone.as_ref(), &self.locale)
+            .ok_or_else(|| {
+                IndexError::illegal_argument(format!("unable to parse date [{text}]"))
+            })?;
         let prefix = self
             .prefix
             .as_ref()
@@ -87,12 +101,12 @@ impl Step for DateIndexName {
             .format
             .as_ref()
             .map_or_else(|| "yyyy-MM-dd".to_owned(), |format| format.render(doc));
-        let pattern = Pattern::new(&format).ok_or_else(|| {
+        date_format::check(&format).map_err(|_| {
             IndexError::illegal_argument(format!(
                 "the date pattern [{format}] is not supported by Edgewit"
             ))
         })?;
-        let date = pattern.format(millis, offset);
+        let date = date_render::render_moment(&format, moment, offset);
         let name = format!(
             "<{prefix}{{{date}||/{rounding}{{{format}|{}}}}}>",
             self.zone_id

@@ -173,7 +173,7 @@ impl Mappings {
     #[must_use]
     pub fn coerces(&self, path: &str) -> bool {
         let given = self.options.get(path).and_then(|given| given.get(COERCE));
-        given != Some(&Value::Bool(false))
+        given.and_then(Value::as_bool).unwrap_or(!self.skips.strict)
     }
 }
 

@@ -42,7 +42,7 @@ Still missing:
 
 | Missing | Note |
 |---|---|
-| Zone ids and localized offsets in date patterns, `locale` | All 83 built-in names are read since 9.0.0 (ADR 0179), Java patterns since 3.35.0 (ADR 0075) |
+| Zone ids and localized offsets in date patterns | All 83 built-in names are read since 9.0.0 (ADR 0179), Java patterns since 3.35.0 (ADR 0075), `locale` since vNEXT (ADR 0215) |
 | The filters `condition`, `min_hash`, `delimited_payload`, `hunspell` and `hyphenation_decompounder`, word lists from files | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155); every stemmer and `dictionary_decompounder` in 10.0.0 (ADR 0201) |
 | Queries: `terms_set`, `script_score` with `painless`, `more_like_this`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural` | `knn`, and `script_score` with `knn_score`, are done (12.1.0, ADR 0187) |
 | Aggregations: `significant_terms`, `rare_terms`, `auto_date_histogram`, `variable_width_histogram`, `ip_range`, `geohash_grid`, `geotile_grid`, `geo_distance`, `children`, `sampler`, `diversified_sampler`, `scripted_metric`, `adjacency_matrix` | `composite` with `missing_bucket` leaves documents without a value out |

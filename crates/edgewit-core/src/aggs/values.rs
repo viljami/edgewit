@@ -59,11 +59,9 @@ impl Typed {
             Some(FieldType::Double | FieldType::ScaledFloat(_)) => Self::Double,
             Some(FieldType::Float | FieldType::HalfFloat) => Self::Float,
             Some(FieldType::Boolean) => Self::Bool,
-            Some(date @ (FieldType::Date(_) | FieldType::DateNanos(_))) => Self::Date(
-                format
-                    .unwrap_or_else(|| fields::date_format(date))
-                    .to_owned(),
-            ),
+            Some(date @ (FieldType::Date(_) | FieldType::DateNanos(_))) => {
+                Self::Date(date_format::for_field(format, fields::date_format(date)).into_owned())
+            }
             // `plan` refuses text, completion and vector fields before this.
             Some(
                 FieldType::Object(_)

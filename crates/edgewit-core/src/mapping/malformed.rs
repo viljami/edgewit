@@ -67,13 +67,15 @@ pub(super) fn reset(options: &mut Options, path: &str) {
     }
 }
 
-/// What an index leaves out of its documents, unless a field says otherwise.
+/// How an index takes the values of its documents, unless a field says otherwise.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Skips {
     /// Values that do not fit their field (`index.mapping.ignore_malformed`).
     pub malformed: bool,
     /// Fields whose value the mapping cannot take (`index.mapping.ignore_conflicts`, [`crate::fields::Conflicts`]).
     pub conflicts: bool,
+    /// Numbers are only taken as numbers, and integers without a fraction (`index.mapping.coerce: false`).
+    pub strict: bool,
 }
 
 impl Mappings {

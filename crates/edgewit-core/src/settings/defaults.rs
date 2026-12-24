@@ -15,6 +15,8 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("index.codec", "default"),
     ("index.default_pipeline", "_none"),
     ("index.final_pipeline", "_none"),
+    // What OpenSearch shows, though its number fields coerce when the setting is not given.
+    ("index.mapping.coerce", "false"),
     ("index.mapping.depth.limit", "20"),
     ("index.mapping.field_name_length.limit", "50000"),
     ("index.mapping.ignore_malformed", "false"),

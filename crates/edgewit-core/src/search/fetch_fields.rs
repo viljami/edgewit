@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 use crate::{
     aggs::render::java_double,
     catalog::glob_matches,
-    date_render, decimal,
+    date_format, date_render, decimal,
     document::preview,
     error::IndexError,
     fields::{self, Indexed},
@@ -380,11 +380,11 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
         Indexed::Double(number) => Value::from(*number),
         Indexed::Bool(flag) => Value::Bool(*flag),
         Indexed::Date(millis) => Value::String(date_render::render(
-            format.unwrap_or_else(|| fields::date_format(field)),
+            &date_format::for_field(format, fields::date_format(field)),
             *millis,
         )),
         Indexed::Nanos(nanos) => Value::String(date_render::render_moment(
-            format.unwrap_or_else(|| fields::date_format(field)),
+            &date_format::for_field(format, fields::date_format(field)),
             Unit::Nanos.moment(*nanos),
             0,
         )),

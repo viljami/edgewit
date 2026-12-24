@@ -5,8 +5,7 @@
 use std::sync::Arc;
 
 use super::{
-    DEFAULT_DATE_FORMAT, FieldType, MappingUpdate, Mappings, Properties, SearchedBy,
-    completion::contexts,
+    FieldType, MappingUpdate, Mappings, Properties, SearchedBy, completion::contexts, date,
 };
 use crate::{aggs::render::java_double, analysis::registry::Analyzers, error::IndexError};
 
@@ -161,18 +160,11 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
             current.name()
         ))),
         (FieldType::Date(current), FieldType::Date(added))
-        | (FieldType::DateNanos(current), FieldType::DateNanos(added))
-            if current != added =>
-        {
-            let shown = |format: &Option<String>| {
-                format.as_deref().unwrap_or(DEFAULT_DATE_FORMAT).to_owned()
-            };
-            Err(IndexError::illegal_argument(format!(
-                "Mapper for [{path}] conflicts with existing mapper:\n\tCannot update parameter [format] from [{}] to [{}]",
-                shown(current),
-                shown(added)
-            )))
-        }
+        | (FieldType::DateNanos(current), FieldType::DateNanos(added)) => unchanged(
+            path,
+            &date::shown(current.as_deref()),
+            &date::shown(added.as_deref()),
+        ),
         (FieldType::ScaledFloat(current), FieldType::ScaledFloat(added)) if current != added => {
             Err(IndexError::illegal_argument(format!(
                 "Mapper for [{path}] conflicts with existing mapper:\n\tCannot update parameter [scaling_factor] from \

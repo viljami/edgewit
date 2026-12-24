@@ -398,6 +398,7 @@ fn parse_field(
     if let FieldType::Binary(kept) = &mut field {
         *kept = binary::settle(options, path);
     }
+    date::settle(&mut field, path, options);
     if fields.is_empty() {
         text::checked(field, path, options)
     } else {
@@ -436,6 +437,9 @@ fn set_param(
         }
         ("print_format", FieldType::Date(_) | FieldType::DateNanos(_)) => {
             options::print_format(options, path, name, value)?
+        }
+        ("locale", FieldType::Date(_) | FieldType::DateNanos(_)) => {
+            date::locale(options, path, value)?
         }
         (_, FieldType::Text(text)) => {
             text.set(param, value, path, options)?

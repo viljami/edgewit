@@ -1,6 +1,6 @@
 //! The date that the fields read from a text give.
 
-use super::{Parsed, Style, read::Read};
+use super::{Parsed, Style, locale::Week, read::Read};
 use crate::{
     aggs::zone::Zone,
     date_format::{Fill, civil_from_days, days_from_civil, month_length},
@@ -29,6 +29,8 @@ pub(super) struct Fields {
     pub second: Option<i64>,
     pub nanos: Option<i64>,
     pub zone: Option<Zone>,
+    /// Whether a pattern's `Z`, `X` or `x` read the zone.
+    pub is_offset: bool,
 }
 
 impl Fields {
@@ -52,12 +54,18 @@ impl Fields {
 
     /// The date the fields give. A missing year is 1970, a missing month or day the first. A missing time is midnight,
     /// or at [`Fill::End`] the last of the day, hour, minute or second; OpenSearch is less strict there.
-    pub fn resolve(self, style: Style, fill: Fill) -> Option<Read> {
+    pub fn resolve(mut self, style: Style, fill: Fill, weeks: Week) -> Option<Read> {
+        if let Fill::Ingest { year, has_zone } = fill {
+            if has_zone && self.is_offset {
+                self.zone = None;
+            }
+            self.be_in(year);
+        }
         let style = match fill {
-            Fill::Start => style,
+            Fill::Start | Fill::Ingest { .. } => style,
             Fill::End => Style::Smart,
         };
-        let days = self.days(style)?;
+        let days = self.days(style, weeks)?;
         let (of_day, nanos) = self.time(style, fill)?;
         // On its own, 24:00 is the first midnight of 1970.
         let dated = self.year.is_some() || self.month.is_some() || self.week_year.is_some();
@@ -77,10 +85,30 @@ impl Fields {
         Some(Read { parsed, nanos })
     }
 
+    /// Moves a date that names no year, nor a week of a year, to `year`.
+    fn be_in(&mut self, year: i64) {
+        let of_week = self.week_year.is_some() && self.week.is_some();
+        if self.year.is_some() || of_week {
+            return;
+        }
+        let month = self.month.and_then(|month| u32::try_from(month).ok());
+        let last = month_length(year, month.unwrap_or(1));
+        *self = Self {
+            year: Some(year),
+            day: self.day.map(|day| match day {
+                1..=31 => day.min(last.into()),
+                _ => day,
+            }),
+            day_of_year: None,
+            zone: None,
+            ..self.clone()
+        };
+    }
+
     /// The day, since 1970-01-01.
-    fn days(&self, style: Style) -> Option<i64> {
+    fn days(&self, style: Style, weeks: Week) -> Option<i64> {
         if let Some(year) = self.week_year.filter(|_| self.year.is_none()) {
-            return week_days(year, self.week, self.weekday);
+            return week_days(year, self.week, self.weekday, weeks);
         }
         let year = self.year.unwrap_or(1970);
         if year.abs() > LAST_YEAR {
@@ -125,7 +153,7 @@ impl Fields {
         let timed = hour.is_some() || self.hour_of_half.is_none();
         let part = |given: Option<i64>, last: i64| match (given.filter(|_| timed), fill) {
             (Some(given), _) => given,
-            (None, Fill::Start) => 0,
+            (None, Fill::Start | Fill::Ingest { .. }) => 0,
             (None, Fill::End) => last,
         };
         let (hour, minute) = (part(hour, 23), part(self.minute, 59));
@@ -142,16 +170,16 @@ impl Fields {
     }
 }
 
-/// The day of an ISO week: its Monday unless `weekday` says otherwise, and that of the first week without `week`. Without
-/// `weekday`, week 53 of a year with 52 is the first of the next, as in OpenSearch.
-fn week_days(year: i64, week: Option<i64>, weekday: Option<i64>) -> Option<i64> {
+/// The day of one of `weeks`: its first unless `weekday` says otherwise, and that of the first week without `week`.
+/// Without `weekday`, week 53 of a year with 52 is the first of the next, as in OpenSearch.
+fn week_days(year: i64, week: Option<i64>, weekday: Option<i64>, weeks: Week) -> Option<i64> {
     if year.abs() > LAST_YEAR {
         return None;
     }
-    let first = first_week(year);
+    let first = first_week(year, weeks);
     let week = week.unwrap_or(1);
     let last = if weekday.is_some() {
-        (first_week(year + 1) - first) / 7
+        (first_week(year + 1, weeks) - first) / 7
     } else {
         53
     };
@@ -159,8 +187,19 @@ fn week_days(year: i64, week: Option<i64>, weekday: Option<i64>) -> Option<i64> 
     ((1..=last).contains(&week) && (1..=7).contains(&day)).then(|| first + (week - 1) * 7 + day - 1)
 }
 
-/// The Monday of the first ISO week of `year`: the week with January 4th.
-pub(super) fn first_week(year: i64) -> i64 {
-    let fourth = days_from_civil(year, 1, 4);
-    fourth - (fourth + 3).rem_euclid(7)
+/// The first day of the first of `weeks` of `year`: the week with January 4th when a week needs four days to count.
+pub(super) fn first_week(year: i64, weeks: Week) -> i64 {
+    let counted = days_from_civil(year, 1, 1) + weeks.least - 1;
+    counted - (counted + 3 - weeks.starts).rem_euclid(7)
+}
+
+/// The year that the week of `days`, a day of `year`, belongs to.
+pub(super) fn week_year(days: i64, year: i64, weeks: Week) -> i64 {
+    if days >= first_week(year + 1, weeks) {
+        year + 1
+    } else if days < first_week(year, weeks) {
+        year - 1
+    } else {
+        year
+    }
 }
