@@ -19,7 +19,5 @@ on the [releases page](../releases/).
 ## Later, if you need it
 
 
-- SQL and PPL in a cluster.
-
 - WebAssembly plugins. [Sidecar plugins](../../guides/plugins/) cover whole features today; WebAssembly would add
   custom code per document, such as an ingest processor.

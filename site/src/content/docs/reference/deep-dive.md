@@ -45,7 +45,7 @@ Quickwit on the same data.
   rollover, close and open.
 - **Search:** structured, full-text, fuzzy, regular expression, query string and geo queries, 35 language analyzers, [custom
   analyzers](../../guides/custom-analyzers/), 13 bucket, 15 metric and 15 pipeline aggregations, scroll and point in time.
-- **SQL and PPL** on a single node.
+- **SQL and PPL**.
 - **Ingest pipelines** with 31 processors, `grok` and `dissect` among them.
 - **Lifecycle:** Index State Management, index rollups, data retention, and scheduled
   [snapshots](../../guides/backups/) to a directory, S3, Azure or Google Cloud.
@@ -73,7 +73,6 @@ as Grafana's data source choose their query format from it. CI, on every change:
 ## Limits
 
 - **No Painless.** Pipeline aggregations take arithmetic, comparisons and `if`; ingest pipelines and updates take no scripts.
-- **SQL and PPL** do not run in a cluster.
 - **Private networks.** Edgewit serves HTTPS, limits connections and request sizes, and blocks an address after 10 failed
   logins, but it is not tested against the open internet.
 
