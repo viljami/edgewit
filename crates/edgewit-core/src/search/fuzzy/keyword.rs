@@ -18,7 +18,7 @@ use super::super::{
     bm25::{Scored, Stats, f32_of},
     column::Columns,
 };
-use crate::stop::Pace;
+use crate::{mapping::words::Weighing, stop::Pace};
 
 /// Lucene's `BM25Similarity` defaults.
 const K1: f32 = 1.2;
@@ -34,9 +34,13 @@ pub struct KeywordTerms {
 }
 
 impl KeywordTerms {
-    /// `BM25Similarity`'s cached norm for length 1, from the statistics of a keyword path.
+    /// `BM25Similarity`'s cached norm for length 1, from the statistics of a keyword path; infinite where the boost alone
+    /// counts.
     #[must_use]
     pub fn norm_inverse(stats: Stats) -> f32 {
+        if stats.weighing == Weighing::Boost {
+            return f32::INFINITY;
+        }
         let avgdl = f32_of(as_f64(stats.sum_total_term_freq) / as_f64(stats.doc_count));
         1.0 / (K1 * ((1.0 - B) + B * 1.0 / avgdl))
     }

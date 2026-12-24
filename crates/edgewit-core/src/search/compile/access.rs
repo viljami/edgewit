@@ -48,9 +48,9 @@ pub fn searched<'a>(ctx: &Context<'a>, path: &str) -> Result<Option<&'a FieldTyp
 ///
 /// # Errors
 ///
-/// OpenSearch's `query_shard_exception` for a field that is not indexed.
+/// OpenSearch's `query_shard_exception` for a field that is not indexed, or without the places of its words.
 pub fn check_phrase(ctx: &Context<'_>, path: &str, tokens: usize) -> Result<(), IndexError> {
-    if tokens > 1 && !ctx.mappings.is_indexed(path) {
+    if tokens > 1 && !(ctx.mappings.is_indexed(path) && ctx.mappings.has_positions(path)) {
         return Err(no_positions(ctx, path));
     }
     searched(ctx, path).map(drop)

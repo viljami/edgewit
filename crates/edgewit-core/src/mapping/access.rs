@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::{
     FieldType, MappingUpdate, Mappings, given as shared, malformed, normalizer, shape, wildcard,
+    words,
 };
 use crate::{error::IndexError, fields};
 
@@ -87,7 +88,14 @@ impl Mappings {
                     (name, is_on(current), is_on(given))
                 }));
             }
-            if given.is_some_and(|given| given.name() == field.name()) {
+            if let Some(given) = given
+                && given.name() == field.name()
+            {
+                fixed.extend(words::fixed(
+                    field,
+                    [self.options.get(&path), update.options.get(&path)],
+                    [field, given].map(FieldType::analyzer_params),
+                ));
                 let [from, to] = [&self.options, &update.options]
                     .map(|options| shared::fixed(options, &path, field));
                 let pairs = from.into_iter().zip(to);

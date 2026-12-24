@@ -3,11 +3,14 @@
 
 use tantivy::{DocId, SegmentReader, query::Explanation};
 
-use crate::search::describe::{java_float, places as describe};
+use crate::{
+    mapping::words::Weighing,
+    search::describe::{java_float, places as describe},
+};
 
 use super::{
-    B, Clause, K1, Stats, TextQuery, byte4_to_int, f32_of, int_to_byte4, norm_cache, norms,
-    spans::Part, u32_f32, u64_f64,
+    B, Clause, K1, Stats, TextQuery, byte4_to_int, f32_of, int_to_byte4, norms, spans::Part,
+    u32_f32, u64_f64,
 };
 
 /// A clause's score in a document, and what it comes from.
@@ -38,6 +41,12 @@ impl Stats {
             ),
             clause.score,
         );
+        if self.weighing == Weighing::Boost {
+            let mut score = Explanation::new("score(BooleanWeight), computed from:", clause.score);
+            score.add_const("boost, query boost", clause.boost);
+            weight.add_detail(score);
+            return weight;
+        }
         let mut score = Explanation::new_with_string(
             format!(
                 "score(freq={}), computed as boost * idf * tf from:",
@@ -80,12 +89,16 @@ impl Stats {
     }
 
     fn explain_tf(self, clause: &Scored<'_>) -> Explanation {
-        let (freq, dl) = (clause.freq, u32_f32(byte4_to_int(clause.length)));
+        let length = match self.weighing {
+            Weighing::Full => byte4_to_int(clause.length),
+            Weighing::AnyLength | Weighing::Boost => 1,
+        };
+        let (freq, dl) = (clause.freq, u32_f32(length));
         let avgdl = self.avgdl();
-        let norm = K1 * ((1.0 - B) + B * dl / avgdl);
+        let inverse = 1.0 / (K1 * ((1.0 - B) + B * dl / avgdl));
         let mut tf = Explanation::new(
             "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
-            freq / (freq + norm),
+            1.0 - 1.0 / (1.0 + freq * inverse),
         );
         if clause.freq_name.is_empty() {
             tf.add_const("freq, occurrences of term within document", freq);
@@ -97,7 +110,16 @@ impl Stats {
         }
         tf.add_const("k1, term saturation parameter", K1);
         tf.add_const("b, length normalization parameter", B);
-        tf.add_const("dl, length of field", dl);
+        // Longer ones are kept with 4 significant bits.
+        let is_exact = length <= 40;
+        tf.add_const(
+            if is_exact {
+                "dl, length of field"
+            } else {
+                "dl, length of field (approximate)"
+            },
+            dl,
+        );
         tf.add_const("avgdl, average length of field", avgdl);
         tf
     }
@@ -150,7 +172,7 @@ impl TextQuery {
         let norms = norms(reader, &self.path);
         let length = norms.as_ref().map_or(0, |norms| norms.first(doc));
         let encoded = int_to_byte4(length);
-        let inverse = norm_cache(self.stats.avgdl())[usize::from(encoded)];
+        let inverse = self.stats.norm_cache()[usize::from(encoded)];
         let mut matching = Vec::new();
         for (clause, mut docs) in self.clauses.iter().zip(self.clause_docs(reader, 1.0)?) {
             if let Some(freq) = docs.freq_at(doc) {

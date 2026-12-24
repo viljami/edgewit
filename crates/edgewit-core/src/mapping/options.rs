@@ -1,8 +1,8 @@
 //! Mapping parameters that change no field type (spec §4), kept by field path: an object's `dynamic` and `enabled`,
 //! `nested` (an object whose array items Edgewit stores as one object's values), the leaf parameters `index`,
-//! `doc_values`, `store`, `ignore_above` and `norms`, and a date's `print_format`. `GET` shows them as they were
+//! `doc_values`, `store` and `ignore_above`, and a date's `print_format`. `GET` shows them as they were
 //! given; `dynamic` and `enabled` decide which document fields are checked and indexed, and [`super::access`] what
-//! `index`, `doc_values` and `ignore_above` mean. `store` and `norms` change nothing.
+//! `index`, `doc_values` and `ignore_above` mean. `store` changes nothing.
 
 use std::collections::BTreeMap;
 
@@ -91,7 +91,7 @@ pub(super) fn leaf_param(
     value: &Value,
 ) -> Result<bool, IndexError> {
     let stored = match param {
-        "index" | "doc_values" | "store" | "norms" => Value::Bool(boolean(path, param, value)?),
+        "index" | "doc_values" | "store" => Value::Bool(boolean(path, param, value)?),
         "ignore_above" => {
             let limit = value
                 .as_u64()

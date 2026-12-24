@@ -16,7 +16,9 @@ use tantivy::{
 };
 
 use super::{
+    bm25::Stats,
     column::{ColumnQuery, Columns, Num, Test},
+    fuzzy::keyword::KeywordTerms,
     query::Query,
 };
 use crate::{
@@ -24,7 +26,7 @@ use crate::{
     date_math,
     error::{ErrorKind, IndexError},
     fields::{self, Indexed},
-    mapping::FieldType,
+    mapping::{FieldType, words::Weighing},
     moment::Unit,
     store::FIELDS,
 };
@@ -247,7 +249,7 @@ pub(super) fn term(
         FieldType::Keyword => {
             let text = ctx.mappings.normalize(path, text(value));
             let query = TermQuery::new(keyword_term(ctx, path, &text), IndexRecordOption::Basic);
-            constant(Box::new(query), boost)
+            constant(Box::new(query), boost * ctx.mappings.boost(path))
         }
         FieldType::Ip => ip_term(ctx, path, value, boost)?,
         FieldType::GeoPoint | FieldType::GeoShape(_) => return Err(exact_geo(ctx, path)),
@@ -260,6 +262,7 @@ pub(super) fn term(
             } else {
                 1.0
             };
+            let boost = boost * ctx.mappings.boost(path);
             column(path, Test::Bool(flag), score * boost)
         }
         FieldType::Date(_) | FieldType::DateNanos(_) => {
@@ -271,7 +274,7 @@ pub(super) fn term(
                     Bound::Included(Num::Int(lower)),
                     Bound::Included(Num::Int(upper)),
                 ),
-                boost,
+                boost * ctx.mappings.boost(path),
             )
         }
         FieldType::Object(_) => Box::new(EmptyQuery),
@@ -325,33 +328,30 @@ fn not_an_ip(ctx: &Context<'_>, value: &Value) -> IndexError {
     )
 }
 
-/// Lucene's BM25 score of a one-term boolean match: no norms, so the length factor is 1.
+/// Lucene's BM25 score of a one-term boolean match: no norms, so every document is as long as one word.
 fn bm25(ctx: &Context<'_>, path: &str, flag: bool) -> f32 {
-    let (mut with_value, mut with_field) = (0_u64, 0_u64);
+    let (mut with_value, mut with_field, mut held) = (0_u64, 0_u64, 0_u64);
     let segments = ctx.weighed_by().iter().flat_map(Searcher::segment_readers);
     for reader in segments {
         let Ok(columns) = Columns::open(reader, path) else {
             continue;
         };
         for doc in 0..reader.max_doc() {
-            let mut values = columns.bools(doc).peekable();
-            if values.peek().is_some() {
-                with_field += 1;
-            }
-            if values.any(|value| value == flag) {
-                with_value += 1;
-            }
+            let values = columns.bools(doc);
+            let [yes, no] =
+                values.fold([false; 2], |[yes, no], value| [yes || value, no || !value]);
+            with_field += u64::from(yes || no);
+            held += u64::from(yes) + u64::from(no);
+            with_value += u64::from(if flag { yes } else { no });
         }
     }
-    let (df, dc) = (with_value.to_string(), with_field.to_string());
-    let (df, dc): (f64, f64) = (df.parse().unwrap_or(0.0), dc.parse().unwrap_or(0.0));
-    let idf: f32 = (1.0 + (dc - df + 0.5) / (df + 0.5))
-        .ln()
-        .to_string()
-        .parse()
-        .unwrap_or(0.0);
-    let norm_inverse = 1.0_f32 / 1.2_f32;
-    idf - idf / (1.0 + norm_inverse)
+    let stats = Stats {
+        doc_count: with_field,
+        sum_total_term_freq: held,
+        weighing: Weighing::AnyLength,
+    };
+    let idf = stats.idf(with_value);
+    idf - idf / (1.0 + KeywordTerms::norm_inverse(stats))
 }
 
 fn terms(
@@ -389,7 +389,16 @@ fn terms(
             let lines: Vec<String> = values.iter().map(text).collect();
             completion::lines(ctx, path, &lines, boost)
         }
-        FieldType::Boolean | FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Ip => {
+        FieldType::Boolean => {
+            let flags = values.iter().map(|value| boolean_value(ctx, value));
+            let flags = flags.collect::<Result<Vec<_>, _>>()?;
+            if flags.contains(&!flags[0]) {
+                exists(ctx, path, boost)
+            } else {
+                term(ctx, path, &flags[0].into(), boost)?
+            }
+        }
+        FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Ip => {
             let clauses = values
                 .iter()
                 .map(|value| Ok((Occur::Should, term(ctx, path, value, 1.0)?)))

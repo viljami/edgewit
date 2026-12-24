@@ -45,7 +45,7 @@ pub fn numeric(ctx: &Context<'_>, field: &str) -> Result<(), IndexError> {
         | None => Ok(()),
         Some(kind) => Err(failed(&format!(
             "field [{field}] of type [{}] holds no numbers",
-            kind.name()
+            fields::mapped_name(ctx.mappings, field, kind)
         ))),
     }
 }

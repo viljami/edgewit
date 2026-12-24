@@ -180,7 +180,7 @@ fn no_fielddata(path: &str, kind: &str) -> IndexError {
 ///
 /// # Errors
 ///
-/// OpenSearch's `illegal_argument_exception` for a `text` field, and for one with `doc_values: false`.
+/// OpenSearch's `illegal_argument_exception` for a `text` field without `fielddata`, and for one with `doc_values: false`.
 pub fn with_doc_values<'a>(
     mappings: &'a Mappings,
     path: &str,
@@ -195,6 +195,8 @@ pub fn with_doc_values<'a>(
         )));
     }
     match lookup(mappings, path) {
+        // Its words are read as the values of a `keyword` field are.
+        Some(FieldType::Text(_)) if mappings.has_fielddata(path) => Ok(Some(&FieldType::Keyword)),
         Some(FieldType::Text(_)) => Err(fielddata_disabled(path)),
         Some(field @ FieldType::Completion(_)) => Err(no_fielddata(path, field.name())),
         Some(field) if !mappings.has_doc_values(path) => {
@@ -205,6 +207,16 @@ pub fn with_doc_values<'a>(
             )))
         }
         field => Ok(field),
+    }
+}
+
+/// The type that the field at `path`, read as `field`, is mapped as.
+#[must_use]
+pub fn mapped_name(mappings: &Mappings, path: &str, field: &FieldType) -> &'static str {
+    let path = &*mappings.target(path);
+    match lookup(mappings, path) {
+        Some(FieldType::Text(text)) => text.type_name(),
+        _ => mappings.type_name(path, field),
     }
 }
 
@@ -292,6 +304,7 @@ pub fn indexed(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
     let skipped = found.skipped(mappings);
     let mut out = found.kept(mappings);
     out.retain(|(path, value)| is_indexed(mappings, path, value));
+    kept::keep(mappings, &mut out);
     let names = skipped.into_iter().map(Indexed::Keyword);
     out.extend(names.map(|name| (IGNORED.to_owned(), name)));
     out
@@ -328,12 +341,14 @@ pub fn of_object(
     };
     let mut out = found.kept(mappings);
     out.retain(|(path, value)| is_indexed(mappings, path, value) && !is_left_out(path));
+    kept::keep(mappings, &mut out);
     out
 }
 
 mod coerce;
 mod completions;
 mod conflicts;
+mod kept;
 mod multi;
 mod walk;
 

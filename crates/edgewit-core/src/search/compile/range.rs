@@ -11,7 +11,7 @@ use super::{
     access::searched,
     boolean_value, column, dated, exists, not_an_ip,
     number::{number, unsigned_number},
-    shard_error, text,
+    shard_error, term, text,
 };
 use crate::{
     error::IndexError,
@@ -84,7 +84,7 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
                 .collect();
             match flags[..] {
                 [] => return Ok(Box::new(EmptyQuery)),
-                [flag] => Test::Bool(flag),
+                [flag] => return term(ctx, path, &flag.into(), range.boost),
                 _ => return Ok(exists(ctx, path, range.boost)),
             }
         }

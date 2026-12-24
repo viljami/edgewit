@@ -1,9 +1,37 @@
 //! Text values whose tokens cannot be indexed.
 
 use crate::{
-    analysis::{MAX_TERM_BYTES, TooLong, budget::MAX_BYTES},
+    analysis::{MAX_TERM_BYTES, TooLong, budget::MAX_BYTES, kept::Kept},
     error::IndexError,
+    mapping::{Mappings, TextField, words::PAIRS},
 };
+
+/// Refuses `value` for the `text` field `field` at `path` when a token of it, or two next to each other in a field with
+/// `index_phrases`, is too long for the index.
+///
+/// # Errors
+///
+/// Those of [`error`].
+pub fn check(
+    mappings: &Mappings,
+    path: &str,
+    field: &TextField,
+    value: &str,
+) -> Result<(), IndexError> {
+    if !mappings.is_indexed(path) {
+        return Ok(());
+    }
+    let analyzer = field.index_analyzer();
+    if let Some(why) = analyzer.too_long(value) {
+        return Err(error(path, &why));
+    }
+    if mappings.keeps_pairs(path)
+        && let Some(why) = analyzer.keeping(Kept::Pairs, false).too_long(value)
+    {
+        return Err(error(&format!("{path}{PAIRS}"), &why));
+    }
+    Ok(())
+}
 
 /// Lucene's error for a token that is too long for its index, and Edgewit's for a text with too many of them.
 pub fn error(field: &str, why: &TooLong) -> IndexError {
@@ -28,3 +56,6 @@ pub fn error(field: &str, why: &TooLong) -> IndexError {
         term.len()
     ))
 }
+
+#[cfg(test)]
+mod tests;

@@ -19,7 +19,10 @@ use tantivy::{
     schema::IndexRecordOption,
 };
 
-use crate::store::{NORMS, SHARED};
+use crate::{
+    mapping::words::Weighing,
+    store::{NORMS, SHARED},
+};
 
 mod explain;
 mod impacts;
@@ -43,6 +46,7 @@ const B: f32 = 0.75;
 pub struct Stats {
     pub doc_count: u64,
     pub sum_total_term_freq: u64,
+    pub weighing: Weighing,
 }
 
 impl Stats {
@@ -63,15 +67,38 @@ impl Stats {
         f32_of(u64_f64(self.sum_total_term_freq) / u64_f64(self.doc_count))
     }
 
-    /// Lucene's `idf`: `(float) Math.log(1 + (docCount - docFreq + 0.5) / (docFreq + 0.5))`.
+    /// `BM25Similarity.scorer`'s cache: `1 / (k1 * ((1 - b) + b * length / avgdl))` for every encoded length. Without
+    /// norms every length is 1. Where the boost alone counts it is infinite, with which any frequency gives the whole weight.
+    fn norm_cache(self) -> [f32; 256] {
+        let of = |length: u32| 1.0 / (K1 * ((1.0 - B) + B * u32_f32(length) / self.avgdl()));
+        match self.weighing {
+            Weighing::Boost => [f32::INFINITY; 256],
+            Weighing::AnyLength => [of(1); 256],
+            Weighing::Full => {
+                let mut cache = [0.0_f32; 256];
+                for (byte, slot) in (0_u8..=255).zip(cache.iter_mut()) {
+                    *slot = of(byte4_to_int(byte));
+                }
+                cache
+            }
+        }
+    }
+
+    /// Lucene's `idf`: `(float) Math.log(1 + (docCount - docFreq + 0.5) / (docFreq + 0.5))`; 1 where the boost alone counts.
     #[must_use]
     pub fn idf(self, doc_freq: u64) -> f32 {
+        if self.weighing == Weighing::Boost {
+            return 1.0;
+        }
         f32_of(idf_f64(doc_freq, self.doc_count))
     }
 
     /// The idf of a phrase: each term's `f32` idf, summed in `f64`, as Lucene's `idfExplain` for several terms.
     #[must_use]
     pub fn phrase_idf(self, doc_freqs: &[u64]) -> f32 {
+        if self.weighing == Weighing::Boost {
+            return 1.0;
+        }
         f32_of(
             doc_freqs
                 .iter()
@@ -259,7 +286,7 @@ impl Weight for TextQuery {
         {
             let norms = norms(reader, &self.path);
             if let Some(blocks) = impacts::blocks(reader, term, norms.as_ref())? {
-                let cache = norm_cache(self.stats.avgdl());
+                let cache = self.stats.norm_cache();
                 let scoring = impacts::Scoring {
                     weight: clause.boost * clause.idf,
                     norms: norms.as_ref(),
@@ -273,7 +300,7 @@ impl Weight for TextQuery {
             && clause.slop == 0
         {
             let norms = norms(reader, &self.path);
-            let cache = norm_cache(self.stats.avgdl());
+            let cache = self.stats.norm_cache();
             for docs in self.clause_docs(reader, 1.0)? {
                 scorer::phrase(docs, norms.as_ref(), &cache, threshold, callback);
             }
@@ -293,7 +320,7 @@ impl Weight for TextQuery {
                 }
                 bounded.push(Bounded { docs, blocks });
             }
-            let cache = norm_cache(self.stats.avgdl());
+            let cache = self.stats.norm_cache();
             scorer::block_max(bounded, norms.as_ref(), &cache, threshold, callback);
             return Ok(());
         }
@@ -331,7 +358,7 @@ impl TextQuery {
             self.clause_docs(reader, boost)?,
             self.minimum,
             norms(reader, &self.path),
-            &norm_cache(self.stats.avgdl()),
+            &self.stats.norm_cache(),
         ))
     }
 
@@ -367,16 +394,6 @@ impl TextQuery {
         }
         Ok(clauses)
     }
-}
-
-/// `BM25Similarity.scorer`'s cache: `1 / (k1 * ((1 - b) + b * length / avgdl))` for every encoded length.
-fn norm_cache(avgdl: f32) -> [f32; 256] {
-    let mut cache = [0.0_f32; 256];
-    for (byte, slot) in (0_u8..=255).zip(cache.iter_mut()) {
-        let length = u32_f32(byte4_to_int(byte));
-        *slot = 1.0 / (K1 * ((1.0 - B) + B * length / avgdl));
-    }
-    cache
 }
 
 /// Lucene's `SmallFloat.intToByte4`: lengths up to 23 exactly, longer ones with 4 significant bits.

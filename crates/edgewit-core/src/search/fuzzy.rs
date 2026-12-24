@@ -353,7 +353,10 @@ fn keyword_stats(
     base: &[u8],
     path: &str,
 ) -> tantivy::Result<super::bm25::Stats> {
-    let mut sum = super::bm25::Stats::default();
+    let mut sum = super::bm25::Stats {
+        weighing: ctx.mappings.weighing(path),
+        ..Default::default()
+    };
     for searcher in ctx.weighed_by() {
         let stats = keyword::stats(searcher, field, base, path)?;
         sum.doc_count += stats.doc_count;

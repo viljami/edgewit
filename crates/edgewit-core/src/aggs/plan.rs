@@ -100,16 +100,24 @@ fn resolve_in(aggs: &[Agg], mappings: &Mappings, scope: &str) -> Result<Vec<Plan
     aggs.iter().map(|agg| plan(agg, mappings, scope)).collect()
 }
 
+/// The name of the type of `field` at `path` in errors.
+fn kind<'a>(mappings: &'a Mappings, path: &str, field: Option<&'a FieldType>) -> &'a str {
+    field.map_or("keyword", |field| {
+        fields::mapped_name(mappings, path, field)
+    })
+}
+
 fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError> {
     let path = agg.source.field.clone().unwrap_or_default();
     let field = fields::with_doc_values(mappings, &path)?;
     let typed = Typed::of(field, agg.source.format.as_deref());
-    let typed = kinds::check(agg, &path, field, typed)?;
+    let typed = kinds::check(agg, &path, kind(mappings, &path, field), typed)?;
     if let AggKind::WeightedAvg(weight) = &agg.kind {
         let path = weight.field.as_deref().unwrap_or_default();
-        kinds::check_weight(path, fields::with_doc_values(mappings, path)?)?;
+        let weight = fields::with_doc_values(mappings, path)?;
+        kinds::check_weight(&Typed::of(weight, None), path, kind(mappings, path, weight))?;
     }
-    let decimal = kinds::decimal(agg, &path, field, &typed)?;
+    let decimal = kinds::decimal(agg, &path, kind(mappings, &path, field), &typed)?;
     let date_format = match field {
         Some(field @ (FieldType::Date(_) | FieldType::DateNanos(_))) => {
             Some(fields::date_format(field).to_owned())
@@ -121,7 +129,6 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         _ => bound(value, date_format.as_deref()),
     };
     let mut ranges = Vec::new();
-    let mut bounds = None;
     let mut accept = None;
     match &agg.kind {
         AggKind::Histogram { interval, .. } if *interval <= 0.0 => {
@@ -174,17 +181,12 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         }
         _ => {}
     }
-    if let AggKind::Histogram {
-        bounds: Some((min, max)),
-        ..
-    }
-    | AggKind::DateHistogram {
-        bounds: Some((min, max)),
-        ..
-    } = &agg.kind
-    {
-        bounds = Some((number(min), number(max)));
-    }
+    let bounds = match &agg.kind {
+        AggKind::Histogram { bounds, .. } | AggKind::DateHistogram { bounds, .. } => {
+            bounds.as_ref().map(|(min, max)| (number(min), number(max)))
+        }
+        _ => None,
+    };
     let missing = missing(agg, &typed)?;
     let typed = typed.widened(missing.as_ref());
     let (target, scope) = super::nested::target(agg, mappings, scope)?;

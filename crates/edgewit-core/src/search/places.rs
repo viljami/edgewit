@@ -7,14 +7,20 @@ use std::collections::BTreeSet;
 use tantivy::{Term, query::EmptyQuery};
 
 use super::{
-    bm25::{Clause, TextQuery},
+    bm25::{Clause, TextQuery, spans::Part},
     compile::{
         Compiled, Context,
         access::{check_phrase, no_positions},
     },
+    pairs, spans,
     text::{doc_freq, stats_of, text_term},
 };
-use crate::{error::IndexError, fields, mapping::FieldType, stop::Pace};
+use crate::{
+    error::IndexError,
+    fields,
+    mapping::{FieldType, words::STARTS},
+    stop::Pace,
+};
 
 /// The words that one place may hold.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -45,13 +51,25 @@ pub fn compile(ctx: &Context<'_>, query: &Places) -> Result<Compiled, IndexError
     let path = query.field.as_str();
     match fields::lookup(ctx.mappings, path) {
         None | Some(FieldType::Object(_)) => return Ok(Box::new(EmptyQuery)),
-        Some(FieldType::Text(_)) => check_phrase(ctx, path, query.places.len())?,
+        // The start of a word that has a place before it is a phrase, whatever was there.
+        Some(FieldType::Text(_)) => match query.places.last() {
+            Some(last) if query.max_expansions.is_some() && last.position > 0 => {
+                check_phrase(ctx, path, 2)?;
+            }
+            _ => check_phrase(ctx, path, query.places.len())?,
+        },
         Some(_) => return Err(no_positions(ctx, path)),
+    }
+    if let Some(found) = by_starts(ctx, query) {
+        return Ok(found);
     }
     let mut places = query.places.clone();
     let first = places.first().map_or(0, |place| place.position);
     for place in &mut places {
         place.position -= first;
+    }
+    if let Some((path, pairs)) = pairs::of_places(ctx.mappings, query) {
+        return Ok(found(ctx, &path, &pairs, query, true));
     }
     if let (Some(max), Some(last)) = (query.max_expansions, places.last_mut()) {
         last.words = expand(ctx, path, &last.words, max);
@@ -59,6 +77,13 @@ pub fn compile(ctx: &Context<'_>, query: &Places) -> Result<Compiled, IndexError
     if places.is_empty() || places.iter().any(|place| place.words.is_empty()) {
         return Ok(Box::new(EmptyQuery));
     }
+    let apart = query.max_expansions.is_some();
+    Ok(found(ctx, path, &places, query, apart))
+}
+
+/// Documents with one of the words of each of `places` at `path`. With `apart` those of a single place have a score each,
+/// and else they are synonyms.
+fn found(ctx: &Context<'_>, path: &str, places: &[Place], query: &Places, apart: bool) -> Compiled {
     let stats = stats_of(ctx, path);
     let clause = |places: &[Place]| -> Clause {
         let mut found = Clause {
@@ -75,9 +100,9 @@ pub fn compile(ctx: &Context<'_>, query: &Places) -> Result<Compiled, IndexError
         }
         found
     };
-    let clauses = match (places.as_slice(), query.max_expansions) {
+    let clauses = match places {
         // Words of one place, not of a phrase: the score of each counts.
-        ([place], Some(_)) => {
+        [place] if apart => {
             let words = place.words.iter().map(|word| {
                 let mut one = clause(&[Place {
                     words: vec![word.clone()],
@@ -93,7 +118,7 @@ pub fn compile(ctx: &Context<'_>, query: &Places) -> Result<Compiled, IndexError
             });
             words.collect()
         }
-        ([place], None) => {
+        [place] => {
             // Lucene keeps the words in the order of their bytes, and weighs them as the most frequent one.
             let mut words = place.words.clone();
             words.sort_unstable();
@@ -107,7 +132,7 @@ pub fn compile(ctx: &Context<'_>, query: &Places) -> Result<Compiled, IndexError
             one.idf = stats.idf(most);
             vec![one]
         }
-        (places, _) => {
+        places => {
             let mut phrase = clause(places);
             let words = places.iter().flat_map(|place| &place.words);
             phrase.doc_freqs = words
@@ -127,7 +152,61 @@ pub fn compile(ctx: &Context<'_>, query: &Places) -> Result<Compiled, IndexError
         minimum: 1,
         stats,
     };
-    Ok(super::text::scored(ctx, found, query.boost))
+    super::text::scored(ctx, found, query.boost)
+}
+
+/// The phrase `query` whose last place holds starts of words, found by the starts that its field has in the index; `None`
+/// when it has none of their lengths, or the words may be apart. Words missing before the first of several count, as in
+/// OpenSearch: it matches where the text has as many before it.
+fn by_starts(ctx: &Context<'_>, query: &Places) -> Option<Compiled> {
+    if query.max_expansions.is_none() || query.slop > 0 {
+        return None;
+    }
+    let lengths = ctx.mappings.keeps_starts(&query.field)?;
+    let (last, before) = query.places.split_last()?;
+    let is_kept = |start: &String| {
+        let length = start.encode_utf16().count();
+        (lengths.min..=lengths.max).contains(&length)
+    };
+    if !last.words.iter().all(is_kept) {
+        return None;
+    }
+    let path = format!("{}{STARTS}", query.field);
+    if before.is_empty() {
+        return Some(found(ctx, &path, &query.places, query, false));
+    }
+    let any = |path: &str, place: &Place| -> Part {
+        let words = place.words.iter();
+        let mut words: Vec<Part> = words
+            .map(|word| Part::Word(text_term(ctx, path, word)))
+            .collect();
+        match words.pop() {
+            Some(word) if words.is_empty() => word,
+            last => {
+                words.extend(last);
+                Part::Any(words)
+            }
+        }
+    };
+    let mut parts = Vec::new();
+    let mut next = 0;
+    for place in before {
+        if place.position > next {
+            parts.push(Part::Gap(place.position - next));
+        }
+        parts.push(any(&query.field, place));
+        next = place.position + 1;
+    }
+    if last.position > next {
+        parts.push(Part::Gap(last.position - next));
+    }
+    parts.push(any(&path, last));
+    Some(spans::of_part(
+        ctx,
+        &query.field,
+        Part::Near(parts),
+        query.boost,
+    ))
 }
 
 /// The indexed words of `path` that start with one of `starts`, those of the first one first and in the order of the

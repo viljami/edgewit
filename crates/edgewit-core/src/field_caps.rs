@@ -190,7 +190,8 @@ fn index_caps(meta: &IndexMeta, patterns: &[&str]) -> Vec<(String, Caps)> {
     out.into_iter().collect()
 }
 
-/// The capabilities of a field mapped at `path`: a `text` field has no per-document values to aggregate. One with
+/// The capabilities of a field mapped at `path`: a `text` field has no per-document values to
+/// aggregate without `fielddata`. One with
 /// `index: false` is not called searchable, though its doc values can be searched.
 fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
     Caps {
@@ -199,10 +200,11 @@ fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
             || matches!(field, FieldType::GeoPoint | FieldType::GeoShape(_)),
         aggregatable: mappings.has_doc_values(path)
             && mappings.flat(path).is_none()
-            && !matches!(
-                field,
-                FieldType::Text(_) | FieldType::Object(_) | FieldType::Completion(_)
-            ),
+            && match field {
+                FieldType::Text(_) => mappings.has_fielddata(path),
+                FieldType::Object(_) | FieldType::Completion(_) => false,
+                _ => true,
+            },
         meta: mappings.field_meta(path).cloned().unwrap_or_default(),
     }
 }
