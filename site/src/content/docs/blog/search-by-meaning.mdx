@@ -1,0 +1,85 @@
+---
+title: 'Search by meaning, in the memory of a Raspberry Pi'
+description: 'Edgewit has OpenSearch vector search: knn_vector fields and the knn query, with no graph to build or to hold in memory. How it works, what it costs, and where OpenSearch is the better choice.'
+date: 2026-12-24T00:05:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Vector search usually means a graph in memory. Edgewit reads one bit of each number from disk instead, and compares the best in full.'
+---
+
+Somebody searches the notes of a building for "engine is overheating". The note that helps says "Motor too hot to touch
+after an hour". The two have no word in common.
+
+A search for the words finds "Smoke alarm battery **is** low" and "Pump leaks when the valve **is** closed".
+
+An embedding model turns each text into a list of numbers, a vector, so that texts that mean the same get vectors close
+to each other. Edgewit now keeps such vectors and finds the nearest, with OpenSearch's fields and queries. We gave eight
+notes and four questions to a small model, all-MiniLM-L6-v2:
+
+| Question | Nearest note |
+|---|---|
+| engine is overheating | Motor too hot to touch after an hour |
+| something makes noise | The fan in the cabinet rattles at night |
+| fire safety | Smoke alarm battery is low |
+| cannot close the entrance | Boiler room door does not lock |
+
+The model runs outside Edgewit, wherever you like. Edgewit gets the numbers.
+
+## The usual way is a graph
+
+OpenSearch builds a graph over the vectors. A search walks from one vector to a nearer one, and has seen only a few of
+them when it arrives. That is how it searches millions fast. The graph takes time to build, again at each merge, and has to
+be in memory to be fast.
+
+On a server that is a fair price. On a Raspberry Pi that also runs something else, it is most of the machine.
+
+## Compare them all, but briefly
+
+Edgewit has no graph. It compares the question with every vector, which a processor does well: the next number is always
+where it expects it. The answer is exact, and a new document costs no more than its numbers.
+
+The slow part is reading. A vector of 384 numbers is 1,536 bytes, and 100,000 of them are 154 MB for each search. So a field
+can ask for less:
+
+```json
+{"type": "knn_vector", "dimension": 384, "space_type": "cosinesimil", "mode": "on_disk"}
+```
+
+Edgewit then also keeps a sketch of each vector: for each number one bit, whether it is below zero, and two numbers that
+make up for what the bits do not say. A search compares the 100,000 sketches, 6 MB, and then the best hundred vectors in
+full.
+
+That sounds like a guess, so we counted. Of 23,000 English sentences, 200 were the questions, and we compared the answers
+with the true ones: 99.6 % of the ten nearest were there, and 99.9 % of the hundred nearest.
+
+## Next to OpenSearch
+
+100,000 random vectors with 384 dimensions, `k` of 10, one shard merged into one segment, one search at a time, on the same
+4-core server:
+
+| | Edgewit | Edgewit, `on_disk` | OpenSearch 3.10.1 |
+|---|---|---|---|
+| Index and merge | 5 s | 6 s | 87 s |
+| Search, median | 39 ms | 9 ms | 11 ms |
+| Search with a filter that leaves 10 % | 5 ms | 3 ms | 8 ms |
+| Graph in memory | none | none | 165 MB |
+| On disk | 310 MB | 315 MB | 649 MB |
+
+OpenSearch ran with its defaults and a heap of 512 MB, and can be tuned. The table also has a limit that it does not show.
+Edgewit's time grows with the number of vectors: ten times as many take ten times as long. A graph's hardly does. For ten
+million vectors, take OpenSearch. For the notes, manuals and events of one site, you do not need the graph.
+
+## The rest of it
+
+- **A filter inside the `knn`** chooses what to search, so you still get `k` answers, and get them faster.
+- **Several vectors for a document.** Give each part of a long text its own, in a `nested` field, and the document is found
+  by its nearest part. `inner_hits` shows which.
+- **Words and meaning.** Put a `knn` and a `match` in one `bool`, and both scores count.
+- **`script_score` with `knn_score`** ranks what any query finds.
+- **Smaller numbers.** `half_float`, `byte` and `binary` vectors, for models that make them.
+
+Mappings and queries written for OpenSearch work as they are. We recorded the answers of OpenSearch to 15 test cases, with
+scores and error texts, and Edgewit gives the same. What it does not have, such as `neural` and `hybrid` queries and trained
+models, is on the [compatibility page](../../reference/compatibility/).
+
+The [vector search guide](../../guides/vector-search/) starts with an index and three documents.
