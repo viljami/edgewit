@@ -106,7 +106,7 @@
 
 | `more_like_this` with `nested` fields | how rare a word is goes by documents and objects | by documents outside `nested`, and inside it in a shard of more than 10,000 documents; otherwise by objects (16.3.0) |
 
-| a name given twice in a JSON object | a 400 with the byte offset | the same, with line and column (vNEXT) |
+| a name given twice in a JSON object | a 400 with the byte offset | the same, with line and column (17.0.0) |
 
 | Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error (3.51.0; `terms` 7.13.0) |
 
