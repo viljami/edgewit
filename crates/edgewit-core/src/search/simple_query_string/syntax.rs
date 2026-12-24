@@ -3,7 +3,7 @@
 //! `+` finds the documents with `a` and those without `b`. What an operator cannot join is ignored.
 
 use super::{
-    super::query_string::ast::{IsGone, Node, Occur, Operator},
+    super::query_string::ast::{IsGone, Node, Occur, Operator, everything},
     flags::Flags,
 };
 
@@ -30,7 +30,7 @@ pub fn parse(
     is_gone: IsGone<'_>,
 ) -> Result<Vec<(Occur, Node)>, TooDeep> {
     if text.trim() == "*" {
-        return Ok(vec![(Occur::Should, Node::All)]);
+        return Ok(vec![(Occur::Alone, everything())]);
     }
     let chars: Vec<char> = text.chars().collect();
     let parser = Parser {
@@ -49,7 +49,7 @@ pub fn parse(
             node: Node::Group { clauses, .. },
             ..
         }) => clauses,
-        Some(tree) => vec![(Occur::Should, tree.node)],
+        Some(tree) => vec![(Occur::Alone, tree.node)],
     })
 }
 
@@ -105,7 +105,7 @@ impl State {
             tree = Tree {
                 node: group(vec![
                     (Occur::MustNot, tree.node),
-                    (Occur::Should, Node::All),
+                    (Occur::Should, everything()),
                 ]),
                 depth: tree.depth + 1,
             };

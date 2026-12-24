@@ -59,7 +59,7 @@ impl Expander<'_> {
         for (occur, node) in clauses {
             let queries = match node {
                 Node::Words { words }
-                    if self.counts_words(field)
+                    if self.counts_words(field, &words.join(" "))
                         && self.comparison(field, &words.join(" "), 1.0).is_none() =>
                 {
                     let gone = Gone::new(self);
@@ -79,9 +79,15 @@ impl Expander<'_> {
                 }
                 _ => vec![self.node(node, field)?],
             };
+            let is_bare = clauses.len() == 1
+                && queries.len() == 1
+                && (*occur == Occur::Alone || matches!(node, Node::Words { .. }));
+            if is_bare && let Some(query) = queries.first() {
+                return Ok(boosted(query.clone(), boost));
+            }
             match occur {
                 Occur::Must => bool_query.must.extend(queries),
-                Occur::Should => bool_query.should.extend(queries),
+                Occur::Should | Occur::Alone => bool_query.should.extend(queries),
                 Occur::MustNot => bool_query.must_not.extend(queries),
             }
         }
@@ -98,45 +104,44 @@ impl Expander<'_> {
                 bool_query.filter.push(all);
             }
         }
-        let single =
-            bool_query.must_not.is_empty() && bool_query.must.len() + bool_query.should.len() == 1;
-        if single && boost.to_bits() == 1.0_f32.to_bits() {
-            return Ok(bool_query
-                .must
-                .pop()
-                .or_else(|| bool_query.should.pop())
-                .unwrap_or(Query::MatchAll { boost: 1.0 }));
-        }
         Ok(Query::Bool(bool_query))
     }
 
     /// Whether each of neighbouring words is a clause that `minimum_should_match` counts, as Lucene has it on one
     /// text field, or on the like text fields of `cross_fields`; on others, or on a keyword, the words are one clause.
-    fn counts_words(&self, field: Option<&str>) -> bool {
-        self.query.minimum_should_match.is_some()
-            && !self.query.kind.is_phrase()
-            && match self.weighted(field, |_| true).as_slice() {
-                [(name, _)] => {
-                    matches!(
-                        fields::lookup(self.mappings, name),
-                        Some(FieldType::Text(_))
-                    )
-                }
-                several => {
-                    let analyzer = self.query.analyzer.as_deref();
-                    self.query.kind == Type::CrossFields
-                        && cross_fields::by_word(self.mappings, several, analyzer)
-                }
+    /// A field whose analyzer leaves no words of `text` is not one of them.
+    fn counts_words(&self, field: Option<&str>, text: &str) -> bool {
+        if self.query.minimum_should_match.is_none() || self.query.kind.is_phrase() {
+            return false;
+        }
+        let mut searched = self.weighted(field, |_| true);
+        if self.query.kind != Type::CrossFields {
+            searched.retain(|(name, _)| match fields::lookup(self.mappings, name) {
+                Some(FieldType::Text(kind)) => !self.analyzer(kind).analyze(text).is_empty(),
+                _ => true,
+            });
+        }
+        match searched.as_slice() {
+            [(name, _)] => {
+                matches!(
+                    fields::lookup(self.mappings, name),
+                    Some(FieldType::Text(_))
+                )
             }
+            several => {
+                let analyzer = self.query.analyzer.as_deref();
+                self.query.kind == Type::CrossFields
+                    && cross_fields::by_word(self.mappings, several, analyzer)
+            }
+        }
     }
 
     fn node(&self, node: &Node, inherited: Option<&str>) -> Result<Query, String> {
+        if let Some(exists) = self.exists(node, inherited) {
+            return Ok(exists);
+        }
         Ok(match node {
-            Node::All => Query::MatchAll { boost: 1.0 },
-            Node::Exists { field } => Query::Exists {
-                field: field.clone(),
-                boost: 1.0,
-            },
+            Node::Exists { boost, .. } => self.any(boost.unwrap_or(1.0)),
             Node::Group {
                 field,
                 clauses,
@@ -171,6 +176,10 @@ impl Expander<'_> {
                     (&mut phrase, &self.query.quote_analyzer)
                 {
                     phrase.analyzer = Some(name.clone());
+                }
+                if let (Query::MultiMatch(phrase), None) = (&mut phrase, self.query.simple) {
+                    // The type of the query says how its fields add up, not that a phrase is one of `phrase`.
+                    phrase.tie_breaker = Some(self.query.tie_breaker());
                 }
                 phrase
             }
@@ -417,7 +426,7 @@ impl Expander<'_> {
 
     /// One query per field, combined as OpenSearch combines them: the best field's score, plus `tie_breaker` times the
     /// others'. A lenient query leaves out the fields that cannot hold the text; nothing matches when none is left.
-    fn best_of(&self, mut queries: Vec<Query>) -> Query {
+    pub(super) fn best_of(&self, mut queries: Vec<Query>) -> Query {
         if self.query.is_lenient() {
             queries.retain(|query| (self.runs)(query));
         }
@@ -445,6 +454,22 @@ impl Expander<'_> {
             .into_iter()
             .filter(|(name, _)| named || fields::lookup(self.mappings, name).is_some_and(&keep))
             .collect()
+    }
+}
+
+/// `query` with its score times `boost`; a `bool` stays one.
+fn boosted(query: Query, boost: f32) -> Query {
+    match query {
+        query if boost.to_bits() == 1.0_f32.to_bits() => query,
+        Query::Bool(mut query) => {
+            query.boost *= boost;
+            Query::Bool(query)
+        }
+        query => Query::DisMax {
+            queries: vec![query],
+            tie_breaker: 0.0,
+            boost,
+        },
     }
 }
 

@@ -59,6 +59,9 @@ const RESERVED: [&str; 10] = [
     "_version",
 ];
 
+/// The metadata fields that every document has.
+pub const IN_EVERY_DOCUMENT: [&str; 4] = ["_id", "_index", "_seq_no", "_version"];
+
 /// Whether the field at `path` is one that OpenSearch keeps to itself: `_id` is, `user._id` is not.
 #[must_use]
 pub fn is_reserved(path: &str) -> bool {

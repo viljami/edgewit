@@ -18,6 +18,7 @@ use crate::{aggs::zone::Zone, error::IndexError, json_tree::Node as JsonNode, ma
 
 pub mod ast;
 mod comparison;
+mod exists;
 mod expand;
 mod gone;
 pub mod syntax;

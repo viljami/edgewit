@@ -6,6 +6,9 @@ pub enum Occur {
     Must,
     Should,
     MustNot,
+    /// The only clause of its group, written without an operator: the group is that clause, and no `bool` that
+    /// `minimum_should_match` counts the clauses of.
+    Alone,
 }
 
 /// One clause of the parsed query.
@@ -18,9 +21,7 @@ pub enum Node {
         boost: Option<f32>,
     },
     /// Two or more neighbouring terms of the group's field: one text for each field, unescaped.
-    Words {
-        words: Vec<String>,
-    },
+    Words { words: Vec<String> },
     Phrase {
         field: Option<String>,
         text: String,
@@ -54,11 +55,11 @@ pub enum Node {
         include_upper: bool,
         boost: Option<f32>,
     },
+    /// `*`: the documents that have the field, or every one if the field is `*`.
     Exists {
-        field: String,
+        field: Option<String>,
+        boost: Option<f32>,
     },
-    /// `*` on every field.
-    All,
     Group {
         field: Option<String>,
         clauses: Vec<(Occur, Node)>,
@@ -78,13 +79,19 @@ pub enum Operator {
     And,
 }
 
-/// A word as a term, a pattern, `*` (every document, or a field that exists) or a phrase-free term.
+/// Every document.
+#[must_use]
+pub fn everything() -> Node {
+    Node::Exists {
+        field: Some("*".to_owned()),
+        boost: None,
+    }
+}
+
+/// A word as a term, a pattern or a lone `*`.
 pub(super) fn term(field: Option<String>, raw: &str) -> Node {
     if raw == "*" {
-        return match field {
-            Some(field) if field != "*" => Node::Exists { field },
-            _ => Node::All,
-        };
+        return Node::Exists { field, boost: None };
     }
     let mut escaped = false;
     let wild = raw.chars().any(|c| {
@@ -135,6 +142,10 @@ pub(super) fn with_boost(node: Node, value: f32) -> Node {
             slop,
             boost: Some(value),
         },
+        Node::Exists { field, .. } => Node::Exists {
+            field,
+            boost: Some(value),
+        },
         Node::Pattern { field, pattern, .. } => Node::Pattern {
             field,
             pattern,
@@ -176,7 +187,7 @@ pub(super) fn with_boost(node: Node, value: f32) -> Node {
             clauses,
             boost: Some(value),
         },
-        other => other,
+        Node::Words { .. } => node,
     }
 }
 

@@ -1,19 +1,34 @@
 //! The `exists` query (spec §3).
 
-use tantivy::query::{BooleanQuery, EmptyQuery, Occur};
+use tantivy::query::{AllQuery, BooleanQuery, EmptyQuery, Occur};
 
 use super::{Compiled, Context, access::is_searchable, constant};
-use crate::search::column::{ColumnQuery, Test};
+use crate::search::{
+    column::{ColumnQuery, Test},
+    multi_match::expand,
+    source::glob,
+};
 use crate::{
     fields,
     mapping::{FieldType, Mappings, Properties},
     store::{FIELDS, NORMS},
 };
 
-/// Documents with a value of the field at `path`, or of a field in the object there.
+/// Documents with a value of the field at `path`, of a field in the object there, or of one that the pattern `path` matches.
 #[must_use]
 pub fn exists(ctx: &Context<'_>, path: &str, boost: f32) -> Compiled {
     let mut leaves = Vec::new();
+    if in_every_document(path) {
+        return constant(Box::new(AllQuery), boost);
+    }
+    if path.contains('*') {
+        for (leaf, _) in expand(ctx.mappings, &[(path.to_owned(), 1.0)]) {
+            if let Some(field) = fields::lookup(ctx.mappings, &leaf) {
+                leaves.push((leaf, column_root(field)));
+            }
+        }
+        return any_of(ctx, leaves, boost);
+    }
     match fields::lookup(ctx.mappings, path) {
         None => return Box::new(EmptyQuery),
         Some(FieldType::Object(properties)) => {
@@ -21,6 +36,18 @@ pub fn exists(ctx: &Context<'_>, path: &str, boost: f32) -> Compiled {
         }
         Some(field) => leaves.push((ctx.mappings.target(path).into_owned(), column_root(field))),
     }
+    any_of(ctx, leaves, boost)
+}
+
+/// Whether every document has the field at `path`, or one that this pattern matches.
+fn in_every_document(path: &str) -> bool {
+    fields::IN_EVERY_DOCUMENT
+        .iter()
+        .any(|name| glob(path, name))
+}
+
+/// Documents with a value of one of `leaves`, each with its [`column_root`].
+fn any_of(ctx: &Context<'_>, leaves: Vec<(String, &'static str)>, boost: f32) -> Compiled {
     let clauses: Vec<(Occur, Compiled)> = leaves
         .into_iter()
         .filter(|(leaf, _)| {

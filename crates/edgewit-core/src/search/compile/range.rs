@@ -7,8 +7,11 @@ use serde_json::Value;
 use tantivy::query::EmptyQuery;
 
 use super::{
-    Compiled, Context, access::searched, boolean_value, column, dated, exists, not_an_ip, number,
-    shard_error, text, unsigned_number,
+    Compiled, Context,
+    access::searched,
+    boolean_value, column, dated, exists, not_an_ip,
+    number::{number, unsigned_number},
+    shard_error, text,
 };
 use crate::{
     error::IndexError,
