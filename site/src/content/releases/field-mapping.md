@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 12.0.0
 ---
 
 [`GET /{index}/_mapping/field/{fields}`](../../guides/mappings/#look-up-one-field) shows the mapping of single fields. Mappings

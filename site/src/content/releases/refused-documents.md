@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 12.0.0
 ---
 
 A refused document says why its value does not fit, in `caused_by`. A `geo_point` takes an altitude, and a geohash is the south-west

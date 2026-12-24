@@ -64,7 +64,7 @@
 
 | `PUT`, `GET /{index}/_mapping` | Add fields; get mappings |
 
-| `GET [/{index}]/_mapping/field/{fields}` | The mapping of single fields, by full name or `*` pattern (vNEXT) |
+| `GET [/{index}]/_mapping/field/{fields}` | The mapping of single fields, by full name or `*` pattern (12.0.0) |
 
 | `PUT`, `GET /{index}/_settings`, `GET /{index}/_settings/{name}` | Get and change index settings, with `flat_settings` |
 

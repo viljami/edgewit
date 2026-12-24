@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 12.0.0
 ---
 
 **Breaking:** a lone `*` in a `query_string` is the documents that have one of its fields, not every document, and

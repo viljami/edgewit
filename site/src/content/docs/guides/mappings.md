@@ -367,7 +367,7 @@ To choose the stop words, keep some words from being stemmed, or build an analyz
 ## One field for several
 
 A search box looks for a name, whether it is a first name, a last name or a company. With `copy_to`, one field has the words of
-all three (vNEXT):
+all three (12.0.0):
 
 ```json
 PUT /people
@@ -395,7 +395,7 @@ only.
 ## One value, read in several ways
 
 A product code is a number to sort by, and a text to search by its first digits. `fields` indexes one value as both. `text` fields
-always had it; since vNEXT every type but objects and `flat_object` does:
+always had it; since 12.0.0 every type but objects and `flat_object` does:
 
 ```json
 PUT /products
@@ -419,7 +419,7 @@ GET /products/_search
 
 ## What stands for `null`
 
-A `null` is not indexed, so no query finds it. `null_value` puts a value of your choice in its place (vNEXT):
+A `null` is not indexed, so no query finds it. `null_value` puts a value of your choice in its place (12.0.0):
 
 ```json
 PUT /tickets
@@ -439,7 +439,7 @@ without the field, or with an empty list, has no value still.
 ## How words count
 
 A `text` field finds words, and scores a document by how often they occur, how rare they are and how long the text is. These
-parameters change that, with the scores of OpenSearch (vNEXT):
+parameters change that, with the scores of OpenSearch (12.0.0):
 
 | Parameter | Effect | Use it for |
 |---|---|---|
@@ -480,8 +480,8 @@ These parameters decide what a field can be used for. They work as in OpenSearch
 | `"normalizer": "lowercase"` on a `keyword` | `Foo` and `foo` are one value to queries, sorting and aggregations (7.12.0, see [Normalizers](../custom-analyzers/#normalizers)) |
 | `"index": false` | the field is searched through its doc values, which is slower on large indices; a `text` field cannot be searched at all |
 | `"doc_values": false` | no sorting or aggregating on the field |
-| `"coerce": false` on a number | `"5"` is refused, and so is `1.5` in an integer field; without it they are read as 5 and 1 (vNEXT) |
-| `"meta": {"unit": "ms"}` | nothing in Edgewit; `_field_caps` shows it to your tools (vNEXT) |
+| `"coerce": false` on a number | `"5"` is refused, and so is `1.5` in an integer field; without it they are read as 5 and 1 (12.0.0) |
+| `"meta": {"unit": "ms"}` | nothing in Edgewit; `_field_caps` shows it to your tools (12.0.0) |
 
 For large strings that you only read back, such as an original log line, set both to `false`: the value then costs no
 more than its place in `_source`. Without them, a refresh of 2,000 values of 10 KB takes 2.7 s instead of 0.02 s, and
@@ -529,7 +529,7 @@ To find every such document, search for `{"exists": {"field": "_ignored"}}`, or 
 | `"index.mapping.ignore_malformed": true` in the settings | every field that does not say otherwise; it can be changed while the index is closed |
 
 - In a list, the values that fit are indexed: `[20.5, "n/a"]` is found by `20.5`. A `geo_point` with one bad point has none.
-- Without it, the document is refused, and `caused_by` says why (vNEXT): `Value [300] is out of range for a byte`.
+- Without it, the document is refused, and `caused_by` says why (12.0.0): `Value [300] is out of range for a byte`.
 - `_ignored` names numbers, dates, addresses and points. An object where a value belongs is skipped without a word, as in
   OpenSearch, and so is what a `keyword`, `text` or `boolean` skips under the setting.
 - A value where an object belongs, such as `"user": "kirk"` when `user` has fields of its own, is still refused, unless the
@@ -611,7 +611,7 @@ documents. Nothing has to be reindexed.
 
 ## Look up one field
 
-`GET /{index}/_mapping/field/{fields}` shows the mapping of the fields you name, by full name or pattern (vNEXT):
+`GET /{index}/_mapping/field/{fields}` shows the mapping of the fields you name, by full name or pattern (12.0.0):
 
 ```json
 GET /logs-*/_mapping/field/message,host.*
