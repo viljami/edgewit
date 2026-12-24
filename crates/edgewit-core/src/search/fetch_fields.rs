@@ -231,7 +231,12 @@ fn given(
     }
     Ok(match field {
         FieldType::Completion(_) => Some(as_given(mappings, source, target)),
-        FieldType::Binary(_) | FieldType::Knn(_) | FieldType::RankFeatures if !docvalues => {
+        FieldType::Binary(_)
+        | FieldType::Knn(_)
+        | FieldType::RankFeatures
+        | FieldType::Percolator
+            if !docvalues =>
+        {
             Some(as_given(mappings, source, target))
         }
         FieldType::Range(ends) => {
@@ -371,7 +376,7 @@ fn resolve<'a>(
 /// Refuses a `format` for a `field`, found at `leaf`, that has none.
 fn check_format(leaf: &str, field: &FieldType, docvalues: bool) -> Result<(), IndexError> {
     let why = match field {
-        FieldType::Binary(_) | FieldType::RankFeatures if !docvalues => {
+        FieldType::Binary(_) | FieldType::RankFeatures | FieldType::Percolator if !docvalues => {
             " doesn't support formats.".to_owned()
         }
         FieldType::GeoShape(_) | FieldType::Binary(_) => return Ok(()),

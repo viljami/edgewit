@@ -34,6 +34,22 @@ pub(super) fn add_values(
     }
 }
 
+/// An index without documents, and its fields.
+#[must_use]
+pub fn nothing() -> Option<(Searcher, SchemaFields)> {
+    let (schema, [id, source, _, seq_no, fields, text, norms]) = super::schema::fixed();
+    let fields = SchemaFields {
+        id,
+        source,
+        fields,
+        text,
+        norms,
+        seq_no,
+    };
+    let empty = Memory::new(&schema, fields).ok()?.searcher().ok()?;
+    Some((empty, fields))
+}
+
 /// An index in memory, of one segment, or none without documents: tantivy cannot look for terms in an empty segment.
 pub struct Memory {
     writer: SingleSegmentIndexWriter,
@@ -81,6 +97,25 @@ impl Memory {
         if let Some(seq_no) = seq_no {
             document.add_u64(self.schema.seq_no, seq_no);
         }
+        add_values(&mut document, &self.schema, values);
+        self.is_empty = false;
+        self.writer.add_document(document).map_err(io::Error::other)
+    }
+
+    /// Adds a document after the others, with its `_id` and its JSON.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn add_whole(
+        &mut self,
+        id: &str,
+        source: &str,
+        values: &[(String, Indexed)],
+    ) -> io::Result<()> {
+        let mut document = TantivyDocument::new();
+        document.add_text(self.schema.id, id);
+        document.add_bytes(self.schema.source, source.as_bytes());
         add_values(&mut document, &self.schema, values);
         self.is_empty = false;
         self.writer.add_document(document).map_err(io::Error::other)

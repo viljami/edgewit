@@ -39,6 +39,7 @@ pub fn tests<'a>(ctx: &Context<'_>, query: &'a Query) -> Option<(&'a str, Vec<Te
             | FieldType::Binary(_)
             | FieldType::RankFeature
             | FieldType::RankFeatures
+            | FieldType::Percolator
             | FieldType::Object(_)
     );
     let is_place = matches!(field, FieldType::GeoPoint) && !matches!(query, Query::Exists { .. });

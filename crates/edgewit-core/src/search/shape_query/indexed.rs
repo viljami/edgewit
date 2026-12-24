@@ -1,5 +1,5 @@
-//! `indexed_shape`: a query whose shape is in a document. The server reads the document before it parses the search, on
-//! whatever node that is, and puts the shape into the request ([`fill`]).
+//! `indexed_shape`, a query whose shape is in a document, and `percolate` with the `id` of one. The server reads the document
+//! before it parses the search, on whatever node that is, and puts the shape or the document into the request ([`fill`]).
 
 use serde_json::{Value, json};
 
@@ -12,46 +12,99 @@ use crate::{
 };
 
 pub(super) const PARAM: &str = "indexed_shape";
-/// Where [`fill`] puts the shape. OpenSearch passes over names it does not know, so nobody else's is ever read.
-const FOUND: &str = "_edgewit_shape";
+/// The query that matches a document.
+const PERCOLATE: &str = "percolate";
+/// Where [`fill`] puts the shape or the document. OpenSearch passes over names it does not know, so nobody else's is ever read.
+pub(in crate::search) const FOUND: &str = "_edgewit_shape";
 
 /// Where [`fill`] puts why there is none: the type of the error, and its reason.
-const REFUSED: &str = "_edgewit_refused";
+pub(in crate::search) const REFUSED: &str = "_edgewit_refused";
 
-/// A document that has a shape.
+/// A document that a request names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
     pub index: String,
     pub id: String,
     pub routing: Option<String>,
-    path: String,
-    /// Where its `indexed_shape` is in the request.
+    wanted: Wanted,
+    /// Where the object that names it is in the request.
     at: Pos,
 }
 
+/// What a request wants of a document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Wanted {
+    /// The shape at this path.
+    Shape(String),
+    /// All of it, in this version if one is given.
+    Whole(Option<String>),
+}
+
+/// The text of the parameter `name` of the object `node`.
+fn param(node: &Node, name: &str) -> Option<String> {
+    let param = node.fields()?.iter().rfind(|param| param.name == name);
+    param.map(|param| text(&param.value.to_value()))
+}
+
 impl Place {
-    fn of(node: &Node) -> Option<Self> {
-        let params = node.fields()?;
-        let given = |name: &str| {
-            let param = params.iter().rfind(|param| param.name == name);
-            param.map(|param| text(&param.value.to_value()))
-        };
+    /// The document that the `percolate` query `node` names, if it does.
+    fn of_document(node: &Node) -> Option<Self> {
+        Some(Self {
+            id: param(node, "id")?,
+            index: param(node, "index")?,
+            wanted: Wanted::Whole(param(node, "version")),
+            routing: param(node, "routing"),
+            at: node.pos,
+        })
+    }
+
+    fn of_shape(node: &Node) -> Option<Self> {
+        let given = |name: &str| param(node, name);
         Some(Self {
             id: given("id")?,
             index: given("index").unwrap_or_else(|| "shapes".to_owned()),
-            path: given("path").unwrap_or_else(|| "shape".to_owned()),
+            wanted: Wanted::Shape(given("path").unwrap_or_else(|| "shape".to_owned())),
             routing: given("routing"),
             at: node.pos,
         })
     }
 
-    /// The shape in the document's `source`, which is `None` when there is no such document.
+    /// What the request wants of the document that `answer`, that of a `GET`, shows.
     ///
     /// # Errors
     ///
-    /// OpenSearch's for a missing document, or one without the shape.
-    pub fn shape_in(&self, source: Option<&Value>) -> Result<Value, IndexError> {
-        let Self { id, path, .. } = self;
+    /// OpenSearch's for a missing document, one in another version, or one without the shape.
+    pub fn found_in(&self, answer: &Value) -> Result<Value, IndexError> {
+        let source = answer.get("_source");
+        match &self.wanted {
+            Wanted::Shape(path) => self.shape_in(source, path),
+            Wanted::Whole(version) => {
+                let named = format!("indexed document [{}/{}]", self.index, self.id);
+                let source = source.ok_or_else(|| {
+                    if answer["found"] == true {
+                        IndexError::illegal_argument(format!("{named} source disabled"))
+                    } else {
+                        let why = format!("{named} couldn't be found");
+                        IndexError::of_kind(ErrorKind::ResourceNotFoundException, why)
+                    }
+                })?;
+                let current = answer["_version"].to_string();
+                match version {
+                    Some(version) if *version != current => Err(IndexError::of_kind(
+                        ErrorKind::VersionConflictEngineException,
+                        format!(
+                            "[{}]: version conflict, current version [{current}] is different than the one provided [{version}]",
+                            self.id
+                        ),
+                    )),
+                    _ => Ok(source.clone()),
+                }
+            }
+        }
+    }
+
+    fn shape_in(&self, source: Option<&Value>, path: &str) -> Result<Value, IndexError> {
+        let id = &self.id;
         let source = source.ok_or_else(|| {
             IndexError::illegal_argument(format!("Shape with ID [{id}] not found"))
         })?;
@@ -65,14 +118,17 @@ impl Place {
     }
 }
 
-/// Whether `body`, a request, may have an `indexed_shape`.
+/// Whether `body`, a request, may name a document.
 #[must_use]
 pub fn may_be_in(body: &[u8]) -> bool {
-    let name = PARAM.as_bytes();
-    body.windows(name.len()).any(|window| window == name)
+    let has = |name: &str| {
+        body.windows(name.len())
+            .any(|window| window == name.as_bytes())
+    };
+    has(PARAM) || has(PERCOLATE)
 }
 
-/// The documents whose shapes `request` asks for, in the order of the request; none in one that is no JSON.
+/// The documents that `request` names, in the order of the request; none in one that is no JSON.
 #[must_use]
 pub fn places(request: &str) -> Vec<Place> {
     let mut out = Vec::new();
@@ -92,7 +148,11 @@ fn collect(node: &Node, out: &mut Vec<Place>) {
                     if is_given(params) {
                         continue;
                     }
-                    out.extend(Place::of(&param.value));
+                    out.extend(Place::of_shape(&param.value));
+                } else if param.name == PERCOLATE
+                    && let Some(place) = Place::of_document(&param.value)
+                {
+                    out.push(place);
                 } else {
                     collect(&param.value, out);
                 }
@@ -109,7 +169,7 @@ pub(super) fn is_given(params: &[Field]) -> bool {
         .any(|param| param.name == "shape" && param.value.kind != Kind::Null)
 }
 
-/// `request` with what was found at each of its [`places`]: the shape, or why there is none.
+/// `request` with what was found at each of its [`places`]: the shape or the document, or why there is none.
 #[must_use]
 pub fn fill(request: &str, found: &[(Place, Result<Value, IndexError>)]) -> String {
     let mut out = String::with_capacity(request.len());
@@ -135,9 +195,11 @@ pub fn fill(request: &str, found: &[(Place, Result<Value, IndexError>)]) -> Stri
 }
 
 /// The error that [`fill`] wrote.
-fn refusal(value: &Value) -> IndexError {
+pub(in crate::search) fn refusal(value: &Value) -> IndexError {
     let part = |at: usize| value.get(at).and_then(Value::as_str).unwrap_or_default();
     let kinds = [
+        ErrorKind::ResourceNotFoundException,
+        ErrorKind::VersionConflictEngineException,
         ErrorKind::IllegalStateException,
         ErrorKind::IndexNotFoundException,
         ErrorKind::SecurityException,

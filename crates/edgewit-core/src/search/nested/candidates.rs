@@ -1,6 +1,9 @@
 //! Which documents may match a `nested` query, told from the values its documents have over all their objects.
 
-use tantivy::{DocAddress, DocSet, TERMINATED, query::EnableScoring};
+use tantivy::{
+    DocAddress, DocSet, TERMINATED,
+    query::{EnableScoring, Query as TantivyQuery},
+};
 
 use super::{Nested, Nesting, ScoreMode, levels};
 use crate::{
@@ -88,6 +91,10 @@ pub fn relaxed(ctx: &Context<'_>, query: &Query) -> Result<Query, IndexError> {
         Query::AllFields(query) => Query::AllFields(Box::new(relaxed(&ctx.all_fields(), query)?)),
         Query::Nested(nested) => relaxed(ctx, &nested.query)?,
         Query::QueryString(query) => relaxed(ctx, &query_string::expand(ctx, query)?)?,
+        Query::Percolate(query) => Query::Exists {
+            field: query.field.clone(),
+            boost: query.boost,
+        },
         // One object may lie otherwise than all of them do.
         Query::Shape(query) => Query::Exists {
             field: query.field.clone(),
@@ -124,9 +131,10 @@ pub fn required(ctx: &Context<'_>, bool: &Bool) -> Result<Vec<Query>, IndexError
         .collect()
 }
 
-fn has_nested(query: &Query) -> bool {
+/// Whether `query` has a query that is compiled into the documents it finds.
+pub(super) fn has_nested(query: &Query) -> bool {
     match query {
-        Query::Nested(_) => true,
+        Query::Nested(_) | Query::Percolate(_) => true,
         Query::Bool(bool) => [&bool.must, &bool.filter, &bool.should, &bool.must_not]
             .into_iter()
             .flatten()
@@ -156,6 +164,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::TermPattern(_)
         | Query::ConstantScore { .. }
         | Query::AllFields(_)
+        | Query::Percolate(_)
         | Query::MatchNone => false,
         Query::Term { field, .. } | Query::TermsSet(TermsSet { field, .. }) => {
             is_weighed_field(mappings, field)
@@ -211,6 +220,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::TermsSet(query) => query.fields(),
         Query::Range(range) => vec![&range.field],
         Query::Shape(query) => vec![&query.field],
+        Query::Percolate(query) => vec![&query.field],
         Query::RankFeature(query) => vec![&query.field],
         Query::Knn(query) => {
             // Any other filter is for documents.
@@ -292,8 +302,20 @@ pub fn find(ctx: &Context<'_>, queries: Vec<Query>) -> Result<Vec<DocAddress>, I
 ///
 /// Those of the query.
 pub fn matching(ctx: &Context<'_>, query: &Query) -> Result<Vec<DocAddress>, IndexError> {
+    matches_of(ctx, &*compile::compile(query, ctx)?)
+}
+
+/// [`matching`] of a query that is compiled.
+///
+/// # Errors
+///
+/// Any tantivy failure.
+pub fn matches_of(
+    ctx: &Context<'_>,
+    query: &dyn TantivyQuery,
+) -> Result<Vec<DocAddress>, IndexError> {
     let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
-    let weight = compile::compile(query, ctx)?
+    let weight = query
         .weight(EnableScoring::disabled_from_searcher(ctx.searcher))
         .map_err(io)?;
     let mut found = Vec::new();

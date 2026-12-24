@@ -355,6 +355,7 @@ fn holds_values(field: &FieldType) -> bool {
             | FieldType::Binary(_)
             | FieldType::RankFeature
             | FieldType::RankFeatures
+            | FieldType::Percolator
             | FieldType::GeoPoint
             | FieldType::GeoShape(_)
             | FieldType::Object(_)

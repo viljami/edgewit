@@ -147,7 +147,8 @@ pub fn each(
     };
     let weighed = read.scored && candidates::is_weighed(ctx.mappings, &read.query.query);
     let batch = || {
-        let kept = read.shown.is_some();
+        // A saved query is read from the object that has it.
+        let kept = read.shown.is_some() || candidates::has_nested(&read.query.query);
         Batch::new(
             ctx,
             &read.query.path,

@@ -1,7 +1,12 @@
 //! What a document is checked against.
 
 use super::Routed;
-use crate::{catalog::IndexMeta, data_stream::Backing, mapping::Mappings};
+use crate::{
+    catalog::IndexMeta,
+    data_stream::Backing,
+    mapping::Mappings,
+    search::compile::{Context, Place},
+};
 
 /// What a document is checked against: an index's mappings, and how deep and how large one document may be.
 #[derive(Debug, Clone, Copy)]
@@ -17,6 +22,8 @@ pub struct Rules<'a> {
     /// The data stream the index is a backing index of (ADR 0130).
     pub data_stream: Option<&'a Backing>,
     pub routed: Routed<'a>,
+    /// The index, for the queries that a document saves.
+    pub on: Place<'a>,
 }
 
 impl<'a> Rules<'a> {
@@ -35,6 +42,22 @@ impl<'a> Rules<'a> {
             nested_objects: own(limits.nested_objects()),
             data_stream: meta.data_stream.as_ref(),
             routed: Routed::By(None),
+            on: Place::of(meta),
+        }
+    }
+
+    /// The rules of the index that `ctx` searches, for a document that a query brings.
+    #[must_use]
+    pub fn for_query(ctx: &Context<'a>) -> Self {
+        let mappings = ctx.mappings.all_fields();
+        Self {
+            mappings,
+            known: mappings,
+            depth: ctx.limits.depth(),
+            nested_objects: ctx.limits.nested_objects(),
+            data_stream: None,
+            routed: Routed::By(None),
+            on: ctx.place(),
         }
     }
 

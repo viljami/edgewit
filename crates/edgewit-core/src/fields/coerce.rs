@@ -75,6 +75,7 @@ pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
         | FieldType::Object(_)
         | FieldType::FlatObject
         | FieldType::RankFeatures
+        | FieldType::Percolator
         | FieldType::Completion(_)
         | FieldType::Knn(_)
         | FieldType::Range(_)

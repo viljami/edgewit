@@ -12,6 +12,7 @@ use super::{
     explain,
     named::{Named, NamedQueries},
     nested::Nesting,
+    percolate,
     query::Query,
     request::{SearchRequest, flag},
     rescore::Rescore,
@@ -51,7 +52,8 @@ impl Explain {
     }
 }
 
-/// Adds `matched_queries` and `_explanation` to `shown`, the documents at `hits` as a response shows them.
+/// Adds `matched_queries`, what `percolate` queries say, and `_explanation` to `shown`, the documents at `hits` as a
+/// response shows them.
 ///
 /// # Errors
 ///
@@ -63,7 +65,9 @@ pub fn add(
     now: i64,
     shown: &mut [Value],
 ) -> Result<(), IndexError> {
-    if request.named.queries.is_empty() && request.explain == Explain::No {
+    let base = &request.query;
+    let percolates = percolate::shown::is_in(base);
+    if request.named.queries.is_empty() && request.explain == Explain::No && !percolates {
         return Ok(());
     }
     for (target, (meta, shard)) in targets.iter().enumerate() {
@@ -98,6 +102,16 @@ pub fn add(
             if let Some(matched) = matched {
                 shown[*place]["matched_queries"] = matched;
             }
+        }
+        if percolates {
+            let mut found: Vec<(DocAddress, &mut Value)> = shown
+                .iter_mut()
+                .zip(hits)
+                .filter(|(_, hit)| hit.target == target)
+                .map(|(shown, hit)| (hit.address, shown))
+                .collect();
+            percolate::shown::add(&ctx, base, request.highlight.as_ref(), &mut found)
+                .map_err(on_shard)?;
         }
         let query = match &request.explain {
             Explain::No => continue,
