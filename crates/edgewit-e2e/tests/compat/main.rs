@@ -153,6 +153,8 @@ mod occ;
 mod open_close;
 mod other_names;
 mod params;
+mod percolate;
+mod percolator;
 mod phrase;
 mod pipeline_aggs;
 mod pipeline_refusals;

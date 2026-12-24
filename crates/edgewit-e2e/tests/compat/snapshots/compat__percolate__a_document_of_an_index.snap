@@ -1,0 +1,381 @@
+---
+source: crates/edgewit-e2e/tests/compat/percolate.rs
+expression: answers
+---
+[
+  [
+    {},
+    [
+      [
+        "alias",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "all",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "best",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "bool",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "constant",
+        4.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "exists",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "function",
+        3.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "match",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "phrase",
+        0.26152915,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "term",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "terms",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "words",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "version": 1
+    },
+    [
+      [
+        "alias",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "all",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "best",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "bool",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "constant",
+        4.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "exists",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "function",
+        3.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "match",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "phrase",
+        0.26152915,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "term",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "terms",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "words",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "version": 7
+    },
+    [
+      409,
+      "version_conflict_engine_exception",
+      "[doc]: version conflict, current version [1] is different than the one provided [7]"
+    ]
+  ],
+  [
+    {
+      "id": "other"
+    },
+    [
+      404,
+      "resource_not_found_exception",
+      "indexed document [{index}/other] couldn't be found"
+    ]
+  ],
+  [
+    {
+      "index": "no-such-index"
+    },
+    [
+      404,
+      "index_not_found_exception",
+      "no such index [no-such-index]"
+    ]
+  ],
+  [
+    {
+      "preference": "_local",
+      "routing": "doc"
+    },
+    [
+      [
+        "alias",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "all",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "best",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "bool",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "constant",
+        4.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "exists",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "function",
+        3.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "match",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "phrase",
+        0.26152915,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "term",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "terms",
+        1.0,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ],
+      [
+        "words",
+        0.13076457,
+        {
+          "_percolator_document_slot": [
+            0
+          ]
+        }
+      ]
+    ]
+  ],
+  12
+]
