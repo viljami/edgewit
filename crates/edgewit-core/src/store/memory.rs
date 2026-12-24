@@ -37,13 +37,14 @@ pub(super) fn add_values(
 /// An index without documents, and its fields.
 #[must_use]
 pub fn nothing() -> Option<(Searcher, SchemaFields)> {
-    let (schema, [id, source, _, seq_no, fields, text, norms]) = super::schema::fixed();
+    let (schema, [id, source, version, seq_no, fields, text, norms]) = super::schema::fixed();
     let fields = SchemaFields {
         id,
         source,
         fields,
         text,
         norms,
+        version,
         seq_no,
     };
     let empty = Memory::new(&schema, fields).ok()?.searcher().ok()?;

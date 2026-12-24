@@ -304,19 +304,15 @@ fn item(
     held: &mut Vec<Held>,
 ) -> Value {
     let mut read = || -> Result<Value, IndexError> {
-        let (meta, shard) =
-            engine.read_index_routed(&doc.index, &doc.id, doc.routing.as_deref())?;
+        let target = engine.read_index_routed(&doc.index, &doc.id, doc.routing.as_deref())?;
+        let (meta, shard) = &target;
         known.clone()?;
         let not_found = || json!({"_index": meta.name, "_id": doc.id, "found": false});
-        let Some((stored, ignored)) = how.read(&shard, &doc.id)? else {
+        let Some(found) = reader.document(&target, &doc.id, how)? else {
             return Ok(not_found());
         };
-        let source: Map<String, Value> =
-            serde_json::from_str(&stored.source).map_err(std::io::Error::other)?;
-        let Some(source) = reader.document(&meta, &shard, &doc.id, source)? else {
-            return Ok(not_found());
-        };
-        doc.version.check(&meta, &doc.id, stored.version)?;
+        let stored = found.stored;
+        doc.version.check(meta, &doc.id, stored.version)?;
         let mut out = json!({
             "_index": meta.name,
             "_id": doc.id,
@@ -327,14 +323,13 @@ fn item(
         if let Some(routing) = &stored.routing {
             out["_routing"] = routing.as_str().into();
         }
-        let ignored = reader.fields(&meta, ignored)?;
-        if !ignored.is_empty() {
-            out["_ignored"] = ignored.into();
+        if !found.ignored.is_empty() {
+            out["_ignored"] = found.ignored.into();
         }
         out["found"] = true.into();
         let filter = doc.shown.filter();
         if filter.enabled {
-            out["_source"] = Value::Object(filter.apply(source));
+            out["_source"] = Value::Object(filter.apply(found.source));
         }
         held.push(breaker::hold(breaker::size_sent(&out), "mget")?);
         Ok(out)

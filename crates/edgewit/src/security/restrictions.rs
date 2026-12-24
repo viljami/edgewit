@@ -3,10 +3,13 @@
 //! answered in full.
 //!
 //! Searches (`_search`, `_msearch`, `_count`, `_cat/count`, scrolls), `GET /{index}/_doc/{id}`, `_mget` and
-//! `_field_caps` and the change feed (ADR 0171) apply them. Updates are refused as OpenSearch refuses them. Every other request that reads documents
-//! of a restricted index is refused with a 403 `security_exception`: `_reindex`, `_delete_by_query`,
-//! `_update_by_query`, `_clone`, `_split`, `_shrink` and point in time searches. In a cluster every node applies them to its own shards, from the
-//! user's identity the coordinating node sends ([`super::identity`]).
+//! `_field_caps`, the change feed (ADR 0171), point in time searches, `_reindex` and `_delete_by_query` (ADR 0243)
+//! apply them. Updates, `_clone`, `_split` and `_shrink` are refused as OpenSearch refuses them. `_update_by_query`
+//! runs where only documents are hidden, and is refused where fields are. Every other request that reads documents of
+//! a restricted index is refused with a 403 `security_exception`. In a cluster every node applies them to its own
+//! shards, from the user's identity the coordinating node sends ([`super::identity`]).
+
+mod document;
 
 use std::sync::Arc;
 
@@ -19,10 +22,11 @@ use edgewit_core::{
 };
 use edgewit_security::{
     Subject,
-    action::{Body, RESIZE, Required},
+    action::{RESIZE, Required},
+    restriction::Restriction as Stated,
     user::User,
 };
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::Caller;
 use crate::error::OpenSearchError;
@@ -44,13 +48,12 @@ const APPLIED: &[&str] = &[
     "indices:data/read/mget",
     "indices:data/read/field_caps",
     "indices:data/read/changes",
+    // Each search of a point in time applies those of its own user.
+    "indices:data/read/point_in_time/create",
 ];
 
-/// The write actions that read the documents they change, refused on a restricted index.
-const READING_WRITES: &[&str] = &[
-    "indices:data/write/delete/byquery",
-    "indices:data/write/update/byquery",
-];
+/// Writes each document again as the user reads it, which would lose what the user's roles hide of it.
+const UPDATE_BY_QUERY: &str = "indices:data/write/update/byquery";
 
 /// What the signed-in user may read.
 #[derive(Clone, Default)]
@@ -132,70 +135,6 @@ impl Reader {
         }
         Ok(out)
     }
-
-    /// Those of `names`, fields of `meta`, that the user may read.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Reader::restriction`].
-    pub fn fields(
-        &self,
-        meta: &IndexMeta,
-        mut names: Vec<String>,
-    ) -> Result<Vec<String>, IndexError> {
-        if !names.is_empty()
-            && let Some(rule) = self
-                .restriction(meta)?
-                .and_then(|restriction| restriction.fields)
-        {
-            names.retain(|name| rule.shows(name));
-        }
-        Ok(names)
-    }
-
-    /// The `_source` of document `id` of `meta` (on `shard`) as the user may read it, or `None` when the restriction
-    /// hides the document. A document the restriction's query has to see is found once it is refreshed, as a search
-    /// finds it.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Reader::restriction`], and of the search that checks the query.
-    pub fn document(
-        &self,
-        meta: &IndexMeta,
-        shard: &Arc<edgewit_core::shard::Shard>,
-        id: &str,
-        source: Map<String, Value>,
-    ) -> Result<Option<Map<String, Value>>, IndexError> {
-        let Some(restriction) = self.restriction(meta)? else {
-            return Ok(Some(source));
-        };
-        if let Some(query) = restriction.query {
-            let this = Query::Bool(search::query::Bool {
-                filter: vec![
-                    Query::Ids {
-                        values: vec![id.to_owned()],
-                        boost: 1.0,
-                    },
-                    query,
-                ],
-                boost: 1.0,
-                ..search::query::Bool::default()
-            });
-            let target = (meta.clone(), Arc::clone(shard));
-            if search::count_filtered(&[target], &this, &Filters::new())? == 0 {
-                return Ok(None);
-            }
-        }
-        let shown = match restriction.fields {
-            Some(rule) => rule.source(source),
-            None => source,
-        };
-        Ok(Some(match restriction.masks {
-            Some(masks) => restrict::mask::source(&*masks.0, &meta.mappings, shown),
-            None => shown,
-        }))
-    }
 }
 
 /// The names by which roles restrict the index `meta`: its own, its aliases' and its data stream's.
@@ -234,6 +173,19 @@ pub fn targets(
     expression: &str,
 ) -> Result<(Vec<Target>, Filters), IndexError> {
     let (targets, filters) = engine.search_targets(expression)?;
+    apply(reader, targets, filters)
+}
+
+/// `targets` and their alias `filters` with the restrictions `reader` has on their indices applied.
+///
+/// # Errors
+///
+/// Those of [`Reader::restriction`], and `illegal_argument_exception` for a restricted rollup index.
+pub fn apply(
+    reader: &Reader,
+    targets: Vec<Target>,
+    filters: Filters,
+) -> Result<(Vec<Target>, Filters), IndexError> {
     let restrictions = reader.restrictions(targets.iter().map(|(meta, _)| meta))?;
     refuse_rollups(targets.iter().map(|(meta, _)| meta), &restrictions)?;
     Ok(restrict::apply(targets, filters, &restrictions))
@@ -355,21 +307,27 @@ pub fn refuse(
     if !subject.privileges.restricts() {
         return Ok(());
     }
-    if required.body == Some(Body::Reindex) {
-        return Err(unsupported("_reindex", None));
-    }
     for (action, expression) in &required.indices {
         let reads = action.starts_with("indices:data/read/") && !APPLIED.contains(action);
         let update = *action == "indices:data/write/update";
         let resize = *action == RESIZE;
-        if !(reads || update || resize || READING_WRITES.contains(action)) {
-            continue;
-        }
-        if let Some(index) = restricted(catalog, subject, expression) {
+        let hides_fields = |found: &Stated| !found.fields.is_empty() || found.masks().is_some();
+        let found = if *action == UPDATE_BY_QUERY {
+            first(catalog, subject, expression, hides_fields)
+        } else if reads || update || resize {
+            restricted(catalog, subject, expression)
+        } else {
+            None
+        };
+        if let Some(index) = found {
             return Err(if update {
                 OpenSearchError::security(UPDATE_REFUSED)
             } else if resize {
                 OpenSearchError::security(RESIZE_REFUSED)
+            } else if *action == UPDATE_BY_QUERY {
+                OpenSearchError::security(format!(
+                    "{action} would lose the fields that the user's roles hide or mask (fls, masked_fields) on [{index}]"
+                ))
             } else {
                 unsupported(action, Some(&index))
             });
@@ -381,11 +339,21 @@ pub fn refuse(
 /// The first index `expression` resolves to that `subject`'s roles restrict.
 #[must_use]
 pub fn restricted(catalog: &Catalog, subject: &Subject, expression: &str) -> Option<String> {
+    first(catalog, subject, expression, |_| true)
+}
+
+/// The first index `expression` resolves to that `subject`'s roles restrict as `how` asks.
+fn first(
+    catalog: &Catalog,
+    subject: &Subject,
+    expression: &str,
+    how: impl Fn(&Stated) -> bool,
+) -> Option<String> {
     let names = catalog.resolve(expression).unwrap_or_default();
     names.into_iter().find(|name| {
-        catalog
-            .get(name)
-            .is_some_and(|meta| subject.privileges.restriction(&names_of(&meta)).is_some())
+        let meta = catalog.get(name);
+        let found = meta.and_then(|meta| subject.privileges.restriction(&names_of(&meta)));
+        found.is_some_and(|found| how(&found))
     })
 }
 

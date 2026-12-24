@@ -29,7 +29,7 @@ use crate::{
     render,
     security::{
         Caller,
-        restrictions::{self, Reader, unsupported},
+        restrictions::{self, Reader},
         user_name,
     },
     state::AppState,
@@ -210,9 +210,6 @@ async fn run_search(
     if scroll.is_none() {
         request.body = timeout::or_default(&mut parsed, request.body);
     }
-    if request.reader.restricts() && pit.is_some() {
-        return Err(unsupported("A point in time search", None).into());
-    }
     if pit.is_some() || scroll.is_some() {
         let held = scroll::Holders {
             contexts,
@@ -221,7 +218,10 @@ async fn run_search(
         };
         let body = match pit {
             Some(_) if !request.indexless => return Err(pit::on_index_path().into()),
-            Some((_, id, keep)) => pit::search_in(held, (id, keep), parsed, &request.body).await?,
+            Some((_, id, keep)) => {
+                let sent = (&*request.body, &request.reader);
+                pit::search_in(held, (id, keep), parsed, sent).await?
+            }
             None => {
                 let keep = scroll.unwrap_or_default();
                 let owner = (request.user, request.reader);

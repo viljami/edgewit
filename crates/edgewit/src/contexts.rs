@@ -3,7 +3,7 @@
 //! single node keeps them in memory; a restart frees them all.
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     sync::{Mutex, MutexGuard, OnceLock, PoisonError},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -108,6 +108,14 @@ impl Context {
             part: false,
         }
     }
+
+    /// The names of the indices it reads, on this node or on those that hold its parts.
+    #[must_use]
+    pub fn indices(&self) -> BTreeSet<&str> {
+        let here = self.targets.iter().map(|(meta, _)| &meta.name);
+        let held = self.held.iter().flat_map(|held| held.metas.keys());
+        here.chain(held).map(String::as_str).collect()
+    }
 }
 
 /// The open contexts of this node, by id.
@@ -208,6 +216,12 @@ impl Contexts {
             .by_id
             .get(&id)
             .is_none_or(|context| context.owner.is_none() || context.owner.as_deref() == user)
+    }
+
+    /// The context `id`, if it is open, without renewing it.
+    #[must_use]
+    pub fn get(&self, id: u64) -> Option<Context> {
+        self.lock().by_id.get(&id).cloned()
     }
 
     /// Records where scroll `id` stopped.

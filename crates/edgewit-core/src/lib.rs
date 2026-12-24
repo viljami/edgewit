@@ -41,6 +41,7 @@ mod java_regex;
 pub mod java_time;
 pub mod json_tree;
 pub mod mapping;
+pub mod matches;
 pub mod moment;
 pub mod mustache;
 pub mod name;

@@ -24,7 +24,7 @@ use tantivy::{
     collector::{Count, DocSetCollector},
     directory::Directory,
     query::{BooleanQuery, Occur, Query},
-    schema::{Field, Value},
+    schema::Field,
     store::{Compressor, ZstdCompressor},
 };
 
@@ -54,6 +54,7 @@ pub struct SchemaFields {
     pub text: Field,
     /// `_norms`: `text` lengths in tokens, as fast columns.
     pub norms: Field,
+    pub version: Field,
     pub seq_no: Field,
 }
 
@@ -214,15 +215,11 @@ impl Store {
         let found = searcher
             .search(&tantivy::query::AllQuery, &DocSetCollector)
             .map_err(io::Error::other)?;
+        let fields = self.schema_fields();
         let mut docs = Vec::with_capacity(found.len());
         for address in found {
             let doc: TantivyDocument = searcher.doc(address).map_err(io::Error::other)?;
-            let id = doc
-                .get_first(self.id)
-                .and_then(|value| value.as_str())
-                .unwrap_or_default()
-                .to_owned();
-            docs.push((id, self.stored(&doc)?));
+            docs.push(fields.stored(&doc)?);
         }
         Ok(docs)
     }
@@ -242,28 +239,8 @@ impl Store {
             fields: self.fields,
             text: self.text,
             norms: self.norms,
+            version: self.version,
             seq_no: self.seq_no,
-        }
-    }
-
-    /// The stored fields of a tantivy document.
-    fn stored(&self, doc: &TantivyDocument) -> io::Result<StoredDoc> {
-        let mut sources = doc
-            .get_all(self.source)
-            .filter_map(|value| value.as_bytes())
-            .map(|bytes| String::from_utf8_lossy(bytes).into_owned());
-        let source = sources.next();
-        let routing = sources.next();
-        let version = doc.get_first(self.version).and_then(|value| value.as_u64());
-        let seq_no = doc.get_first(self.seq_no).and_then(|value| value.as_u64());
-        match (source, version, seq_no) {
-            (Some(source), Some(version), Some(seq_no)) => Ok(StoredDoc {
-                source,
-                version,
-                seq_no,
-                routing,
-            }),
-            _ => Err(io::Error::other("a document is incomplete in tantivy")),
         }
     }
 
@@ -473,6 +450,7 @@ mod queue;
 mod schema;
 pub(crate) mod sealed;
 mod segments;
+mod stored;
 #[cfg(test)]
 mod tests;
 mod text;

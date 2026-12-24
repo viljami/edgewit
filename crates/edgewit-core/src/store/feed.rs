@@ -72,12 +72,7 @@ impl Store {
         address: DocAddress,
     ) -> io::Result<(String, StoredDoc)> {
         let doc: TantivyDocument = searcher.doc(address).map_err(io::Error::other)?;
-        let id = doc
-            .get_first(self.id)
-            .and_then(|value| value.as_str())
-            .ok_or_else(|| io::Error::other("a document without an id in tantivy"))?
-            .to_owned();
-        Ok((id, self.stored(&doc)?))
+        self.schema_fields().stored(&doc)
     }
 }
 

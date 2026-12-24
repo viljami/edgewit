@@ -233,7 +233,13 @@ fn copy(
     let mut write = |operations| -> Result<Vec<Applied>, IndexError> {
         crate::reindex::write(engine, None, operations, false, None)
     };
-    let done = reindex::run(engine, &every, progress, &mut write)?;
+    let done = reindex::run(
+        engine,
+        engine.search_targets(source)?,
+        &every,
+        progress,
+        &mut write,
+    )?;
     if done.cancelled {
         return Err(cancelled());
     }

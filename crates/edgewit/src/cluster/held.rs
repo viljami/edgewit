@@ -38,7 +38,10 @@ use crate::{
     contexts::{self, Context, Contexts, Scroll},
     error::OpenSearchError,
     search::refusable,
-    security::{identity::Identity, restrictions::Reader},
+    security::{
+        identity::Identity,
+        restrictions::{self, Reader},
+    },
 };
 
 pub mod route;
@@ -72,6 +75,14 @@ pub enum Ask {
     },
     /// Frees contexts.
     Free(Vec<u64>),
+    /// [`Ask::Page`] of a point in time, for a user whose roles restrict what it may read of it (ADR 0243). A node too
+    /// old to know it answers 400, so the search fails rather than run without the restrictions.
+    PageAs {
+        number: u64,
+        search: ShardSearch,
+        identity: Identity,
+        keep_ms: Option<u64>,
+    },
 }
 
 /// A node's answer.
@@ -191,35 +202,37 @@ fn run(
             owner,
             keep_ms,
             scroll,
-        } => {
-            let reader = match (identity, layer) {
-                (None, _) => Ok(Reader::default()),
-                (Some(identity), Some(layer)) => Ok(Reader::of(identity.subject(layer))),
-                // Without the security layer the user's restrictions cannot be rebuilt: refused, never run in full.
-                (Some(_), None) => Err(IndexError::illegal_argument(
-                    "security is not ready on this node",
-                )),
-            };
-            reader.and_then(|reader| {
-                let held = (&search, places.as_slice(), keep_ms, scroll);
-                open(engine, contexts, (&reader, owner), held)
-            })
-        }
+        } => reader(identity, layer).and_then(|reader| {
+            let held = (&search, places.as_slice(), keep_ms, scroll);
+            open(engine, contexts, (&reader, owner), held)
+        }),
         Ask::Page {
             number,
             search,
             after,
             keep_ms,
-        } => page(
-            (engine, contexts),
+        } => {
+            let page = Page {
+                search: &search,
+                after: after.as_deref(),
+                reader: &Reader::default(),
+            };
+            page.run((engine, contexts), number, keep_ms)
+                .map(|partials| paged(partials, &mut stopped))
+        }
+        Ask::PageAs {
             number,
-            &search,
-            after.as_deref(),
+            search,
+            identity,
             keep_ms,
-        )
-        .map(|(partials, late)| {
-            stopped = late;
-            Answer::Page(partials)
+        } => reader(Some(identity), layer).and_then(|reader| {
+            let page = Page {
+                search: &search,
+                after: None,
+                reader: &reader,
+            };
+            page.run((engine, contexts), number, keep_ms)
+                .map(|partials| paged(partials, &mut stopped))
         }),
         Ask::Free(numbers) => Ok(Answer::Freed(
             numbers
@@ -237,6 +250,26 @@ fn run(
         }
     });
     (answer, stopped)
+}
+
+/// What `identity` may read, everything without one.
+fn reader(
+    identity: Option<Identity>,
+    layer: Option<&crate::security::Layer>,
+) -> Result<Reader, IndexError> {
+    match (identity, layer) {
+        (None, _) => Ok(Reader::default()),
+        (Some(identity), Some(layer)) => Ok(Reader::of(identity.subject(layer))),
+        // Without the security layer the user's restrictions cannot be rebuilt: refused, never run in full.
+        (Some(_), None) => Err(IndexError::illegal_argument(
+            "security is not ready on this node",
+        )),
+    }
+}
+
+fn paged((partials, late): (Vec<ShardPartial>, bool), stopped: &mut bool) -> Answer {
+    *stopped = late;
+    Answer::Page(partials)
 }
 
 fn open(
@@ -279,18 +312,31 @@ fn open(
     Ok(Answer::Opened { number, partials })
 }
 
-fn page(
-    (engine, contexts): (&Engine, &Contexts),
-    number: u64,
-    search: &ShardSearch,
-    after: Option<&str>,
-    keep_ms: Option<u64>,
-) -> Result<(Vec<ShardPartial>, bool), IndexError> {
-    let context = contexts
-        .touch(number, keep_ms.map(Duration::from_millis))
-        .ok_or_else(|| contexts::missing(number))?;
-    let after = after.and_then(|after| serde_json::from_str::<Vec<Value>>(after).ok());
-    phase((engine, &context), search, after)
+/// A search of a context: a scroll's page, whose context has its user's restrictions, or a search of a point in time,
+/// as its `reader` may see it.
+struct Page<'a> {
+    search: &'a ShardSearch,
+    after: Option<&'a str>,
+    reader: &'a Reader,
+}
+
+impl Page<'_> {
+    fn run(
+        &self,
+        (engine, contexts): (&Engine, &Contexts),
+        number: u64,
+        keep_ms: Option<u64>,
+    ) -> Result<(Vec<ShardPartial>, bool), IndexError> {
+        let mut context = contexts
+            .touch(number, keep_ms.map(Duration::from_millis))
+            .ok_or_else(|| contexts::missing(number))?;
+        (context.targets, context.filters) =
+            restrictions::apply(self.reader, context.targets, context.filters)?;
+        let after = self
+            .after
+            .and_then(|after| serde_json::from_str::<Vec<Value>>(after).ok());
+        phase((engine, &context), self.search, after)
+    }
 }
 
 /// The query phase of `search` in `context`: for a scroll page, with the tie-breaker, after `after` and

@@ -24,6 +24,15 @@ pub struct IfMatch {
 }
 
 impl IfMatch {
+    /// The condition that the document is still the one with `seq_no` and `primary_term`.
+    #[must_use]
+    pub fn of(seq_no: u64, primary_term: u64) -> Self {
+        Self {
+            seq_no: Some(seq_no),
+            primary_term,
+        }
+    }
+
     /// Takes `if_seq_no`.
     ///
     /// # Errors

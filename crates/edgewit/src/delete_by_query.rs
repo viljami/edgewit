@@ -5,6 +5,7 @@
 use std::time::Instant;
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::{HeaderMap, Method, StatusCode, Uri},
@@ -19,8 +20,17 @@ use edgewit_core::{
 use serde_json::{Value, json};
 
 use crate::{
-    error::OpenSearchError, indices::reject_path, params, preference::Preference, render,
-    state::AppState, tasks,
+    error::OpenSearchError,
+    indices::reject_path,
+    params,
+    preference::Preference,
+    render,
+    security::{
+        Caller,
+        restrictions::{self, Reader},
+    },
+    state::AppState,
+    tasks,
 };
 
 /// The parameters besides the global ones. `slices`, `scroll_size`, `scroll`, `requests_per_second`,
@@ -45,8 +55,8 @@ const PARAMS: &[&str] = &[
 ///
 /// # Errors
 ///
-/// 400 for a bad parameter or body (the search errors included), 404 for a missing index, 409 when a document was
-/// already gone and `conflicts` is not `proceed`, 503 during recovery.
+/// 400 for a bad parameter or body (the search errors included), 404 for a missing index, 409 when a document changed
+/// or was gone when its delete came and `conflicts` is not `proceed`, 503 during recovery.
 #[utoipa::path(
     post,
     path = "/{index}/_delete_by_query",
@@ -55,6 +65,7 @@ const PARAMS: &[&str] = &[
 )]
 pub async fn post(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     headers: HeaderMap,
@@ -62,7 +73,7 @@ pub async fn post(
     body: Bytes,
 ) -> Result<Response, Response> {
     by_query(
-        state,
+        (state, Reader::new(caller.as_deref())),
         index,
         (&uri, &headers),
         &query,
@@ -72,9 +83,10 @@ pub async fn post(
     .await
 }
 
-/// Runs a delete or update by query on this node's primaries, as a task (ADR 0041).
+/// Runs a delete or update by query on this node's primaries, as a task (ADR 0041), of the documents `reader` may see
+/// (ADR 0243).
 pub(crate) async fn by_query(
-    state: AppState,
+    (state, reader): (AppState, Reader),
     index: String,
     (uri, headers): (&Uri, &HeaderMap),
     query: &[(String, String)],
@@ -103,7 +115,7 @@ pub(crate) async fn by_query(
     };
     let engine = state.engine;
     let work: tasks::api::Work = Box::new(move |progress| {
-        let (targets, filters) = engine.search_targets(&index)?;
+        let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
         let targets = (&only.keep(&engine, &index, targets)[..], &filters);
         let done = delete_by_query::run(targets, &request, refresh, progress)?;
         Ok(respond(&done, rewrite, started))
@@ -121,12 +133,10 @@ fn respond(
         Rewrite::Delete => vec![("deleted", done.deleted)],
         Rewrite::Update => vec![("updated", done.updated), ("deleted", 0)],
     };
-    let failures = done.conflict.iter().map(|(index, id)| {
-        let reason = match rewrite {
-            Rewrite::Delete => format!("[{id}]: version conflict, document already deleted"),
-            Rewrite::Update => format!("[{id}]: version conflict, document missing"),
-        };
-        failure(index, id, "version_conflict_engine_exception", &reason, 409)
+    let failures = done.conflicts.iter().map(|(id, error)| {
+        let index = &error.index;
+        let cause = OpenSearchError::from(error.clone()).cause();
+        json!({"index": index, "id": id, "cause": cause, "status": 409})
     });
     let counters = [("total", done.total)].into_iter().chain(changed).chain([
         ("batches", done.batches),
@@ -206,7 +216,7 @@ fn parse(
     })
 }
 
-/// One entry of a by query response's `failures`.
+/// One entry of a reindex response's `failures`.
 pub(crate) fn failure(index: &str, id: &str, kind: &str, reason: &str, status: u16) -> Value {
     let mut cause = json!({"type": kind, "reason": reason});
     // A plain Java exception to OpenSearch, which names no index.
