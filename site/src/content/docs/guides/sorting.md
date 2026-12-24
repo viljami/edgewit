@@ -52,7 +52,7 @@ curl 'localhost:9200/cafes/_search?filter_path=hits.hits._source.name,hits.hits.
 }'
 ```
 
-Give a list of points to measure from the nearest of them. `_geo_distance` came in vNEXT.
+Give a list of points to measure from the nearest of them. `_geo_distance` came in 14.7.0.
 
 ## By the objects of a list
 
@@ -76,7 +76,7 @@ curl 'localhost:9200/cafes/_search?filter_path=hits.hits._source.name,hits.hits.
 ```
 
 `filter` picks the objects whose prices count. Without it, Park would come first with its bun for 1.5. A café without espresso is missing the value,
-so `missing` says where it goes. `nested` came in vNEXT, and the field must be mapped as [`nested`](../mappings/#lists-of-objects).
+so `missing` says where it goes. `nested` came in 14.7.0, and the field must be mapped as [`nested`](../mappings/#lists-of-objects).
 
 For lists inside lists, put a second `nested` in the first, with its own `path` and `filter`.
 
