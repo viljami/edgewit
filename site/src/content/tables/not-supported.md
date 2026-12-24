@@ -1,7 +1,7 @@
 | Area | Missing |
 |---|---|
 
-| Queries | `script_score`, `terms_set`, `more_like_this`, `intervals`, `span_*`, k-NN and neural queries; a scoring `rewrite` |
+| Queries | `script_score` with `painless`, `terms_set`, `more_like_this`, `intervals`, `span_*`, `neural` and `hybrid`; a scoring `rewrite` |
 
 | Search body | `ext`; `collate` in `suggest`; `explain` in `inner_hits`; `nested`, `_geo_distance` and `_script` in `sort` |
 
@@ -9,7 +9,7 @@
 
 | Metric aggregations | `scripted_metric`; `hdr` in `percentiles` and `percentile_ranks`; `script` in `weighted_avg`; the `holt` models of `moving_avg` |
 
-| Field types | `knn_vector` |
+| Field types | trained models (`model_id`) in `knn_vector` |
 
 | Mapping parameters | `locale` on dates; a `fielddata_frequency_filter` that leaves words out; `index_options: freqs` on `keyword`; the setting `index.mapping.coerce` |
 
@@ -32,4 +32,4 @@
 | Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
 
 | Alerting | `doc_level_monitor`, PPL and composite monitors, findings, comments, destinations, script `params`; the other [monitors](../../guides/alerting/) work |
-| Other plugins | anomaly detection, k-NN, ML Commons, transforms, asynchronous search |
+| Other plugins | anomaly detection, ML Commons, the models and statistics of k-NN, transforms, asynchronous search |
