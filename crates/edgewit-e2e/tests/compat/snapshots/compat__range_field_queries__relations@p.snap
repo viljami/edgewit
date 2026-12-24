@@ -1,0 +1,102 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_field_queries.rs
+expression: shown
+---
+[
+  [
+    "{\"range\":{\"p\":{\"gte\":\"10.0.0.5\",\"lte\":\"10.0.0.6\"}}}",
+    "one^1 open^1 point^1"
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"10.0.0.5\",\"lte\":\"10.0.0.6\",\"relation\":\"within\"}}}",
+    "point^1"
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"10.0.0.5\",\"lte\":\"10.0.0.6\",\"relation\":\"contains\"}}}",
+    "one^1 open^1"
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"10.0.0.5\",\"lte\":\"10.0.0.6\",\"relation\":\"intersects\"}}}",
+    "one^1 open^1 point^1"
+  ],
+  [
+    "{\"range\":{\"p\":{\"gt\":\"10.255.255.255\"}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"p\":{\"gt\":\"10.255.255.255\",\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"p\":{\"gt\":\"10.255.255.255\",\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"p\":{\"gt\":\"10.255.255.255\",\"relation\":\"intersects\"}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"p\":{\"lte\":\"::5\"}}}",
+    "two^1"
+  ],
+  [
+    "{\"range\":{\"p\":{\"lte\":\"::5\",\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"p\":{\"lte\":\"::5\",\"relation\":\"contains\"}}}",
+    "two^1"
+  ],
+  [
+    "{\"range\":{\"p\":{\"lte\":\"::5\",\"relation\":\"intersects\"}}}",
+    "two^1"
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"10.0.0.0/8\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: '10.0.0.0/8' is not an IP string literal.\""
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"10.0.0.0/8\",\"relation\":\"within\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: '10.0.0.0/8' is not an IP string literal.\""
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"10.0.0.0/8\",\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: '10.0.0.0/8' is not an IP string literal.\""
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"10.0.0.0/8\",\"relation\":\"intersects\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: '10.0.0.0/8' is not an IP string literal.\""
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"x\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: 'x' is not an IP string literal.\""
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"x\",\"relation\":\"within\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: 'x' is not an IP string literal.\""
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"x\",\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: 'x' is not an IP string literal.\""
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"x\",\"relation\":\"intersects\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: 'x' is not an IP string literal.\""
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"10.0.0.6\",\"lte\":\"10.0.0.5\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Range query `from` value (/10.0.0.6) is greater than `to` value (/10.0.0.5)\""
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"10.0.0.6\",\"lte\":\"10.0.0.5\",\"relation\":\"within\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Range query `from` value (/10.0.0.6) is greater than `to` value (/10.0.0.5)\""
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"10.0.0.6\",\"lte\":\"10.0.0.5\",\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Range query `from` value (/10.0.0.6) is greater than `to` value (/10.0.0.5)\""
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"10.0.0.6\",\"lte\":\"10.0.0.5\",\"relation\":\"intersects\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Range query `from` value (/10.0.0.6) is greater than `to` value (/10.0.0.5)\""
+  ]
+]

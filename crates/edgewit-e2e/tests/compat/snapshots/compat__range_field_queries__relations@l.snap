@@ -1,0 +1,70 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_field_queries.rs
+expression: shown
+---
+[
+  [
+    "{\"range\":{\"l\":{\"gte\":7,\"lte\":8}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"l\":{\"gte\":7,\"lte\":8,\"relation\":\"within\"}}}",
+    "point^1"
+  ],
+  [
+    "{\"range\":{\"l\":{\"gte\":7,\"lte\":8,\"relation\":\"contains\"}}}",
+    "one^1 open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"l\":{\"gte\":7,\"lte\":8,\"relation\":\"intersects\"}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"l\":{\"gt\":9}}}",
+    "open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"l\":{\"gt\":9,\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"l\":{\"gt\":9,\"relation\":\"contains\"}}}",
+    "open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"l\":{\"gt\":9,\"relation\":\"intersects\"}}}",
+    "open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"l\":{\"gt\":9223372036854775807}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"l\":{\"gt\":9223372036854775807,\"relation\":\"within\"}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"l\":{\"gt\":9223372036854775807,\"relation\":\"contains\"}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"l\":{\"gt\":9223372036854775807,\"relation\":\"intersects\"}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"l\":{\"gte\":1.5}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Value [1.5] has a decimal part\""
+  ],
+  [
+    "{\"range\":{\"l\":{\"gte\":1.5,\"relation\":\"within\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Value [1.5] has a decimal part\""
+  ],
+  [
+    "{\"range\":{\"l\":{\"gte\":1.5,\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Value [1.5] has a decimal part\""
+  ],
+  [
+    "{\"range\":{\"l\":{\"gte\":1.5,\"relation\":\"intersects\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Value [1.5] has a decimal part\""
+  ]
+]

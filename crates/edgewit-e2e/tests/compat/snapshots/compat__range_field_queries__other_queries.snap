@@ -1,0 +1,158 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_field_queries.rs
+expression: shown
+---
+[
+  [
+    "{\"term\":{\"i\":7}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"term\":{\"i\":\"7\"}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"term\":{\"i\":{\"boost\":4,\"value\":7}}}",
+    "one^4 point^4"
+  ],
+  [
+    "{\"term\":{\"i\":7.5}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Value [7.5] has a decimal part\""
+  ],
+  [
+    "{\"term\":{\"i\":\"x\"}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: For input string: \\\"x\\\"\""
+  ],
+  [
+    "{\"terms\":{\"i\":[7,25]}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"terms\":{\"i\":[]}}",
+    ""
+  ],
+  [
+    "{\"term\":{\"boosted\":7}}",
+    "one^3"
+  ],
+  [
+    "{\"match\":{\"boosted\":7}}",
+    "one^3"
+  ],
+  [
+    "{\"range\":{\"boosted\":{\"boost\":2,\"gte\":7}}}",
+    "one^2"
+  ],
+  [
+    "{\"match\":{\"i\":\"7\"}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"match\":{\"i\":{\"lenient\":true,\"query\":\"x\"}}}",
+    ""
+  ],
+  [
+    "{\"match\":{\"i\":{\"query\":\"7 8\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: For input string: \\\"7 8\\\"\""
+  ],
+  [
+    "{\"match_phrase\":{\"i\":\"7\"}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"match_phrase_prefix\":{\"i\":\"7\"}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Can only use phrase prefix queries on text fields - not on [i] which is of type [integer_range]\""
+  ],
+  [
+    "{\"match_bool_prefix\":{\"i\":\"7\"}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"prefix\":{\"i\":\"7\"}}",
+    "400 Bad Request \"query_shard_exception\": \"Can only use prefix queries on keyword and text fields - not on [i] which is of type [integer_range]\""
+  ],
+  [
+    "{\"wildcard\":{\"i\":\"7\"}}",
+    "400 Bad Request \"query_shard_exception\": \"Can only use wildcard queries on keyword and text fields - not on [i] which is of type [integer_range]\""
+  ],
+  [
+    "{\"regexp\":{\"i\":\"7\"}}",
+    "400 Bad Request \"query_shard_exception\": \"Can only use regexp queries on keyword and text fields - not on [i] which is of type [integer_range]\""
+  ],
+  [
+    "{\"fuzzy\":{\"i\":\"7\"}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Can only use fuzzy queries on keyword and text fields - not on [i] which is of type [integer_range]\""
+  ],
+  [
+    "{\"term\":{\"t\":\"2020-02-01\"}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"t\":\"2020-02\"}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"match\":{\"t\":\"2020-02-01\"}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"p\":\"10.0.0.5\"}}",
+    "one^1 open^1 point^1"
+  ],
+  [
+    "{\"term\":{\"p\":\"10.0.0.0/8\"}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: '10.0.0.0/8' is not an IP string literal.\""
+  ],
+  [
+    "{\"terms\":{\"p\":[\"10.0.0.5\",\"::2\"]}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"p.k\":\"10.0.0.0/8\"}}",
+    "one^1"
+  ],
+  [
+    "{\"query_string\":{\"query\":\"i:7\"}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"query_string\":{\"query\":\"i:[7 TO 8]\"}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"query_string\":{\"query\":\"t:[2020-02-01 TO 2020-02-02]\"}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"query_string\":{\"query\":\"p:10.0.0.5\"}}",
+    "one^1 open^1 point^1"
+  ],
+  [
+    "{\"query_string\":{\"query\":\"i:*\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"query_string\":{\"query\":\"i:7*\"}}",
+    ""
+  ],
+  [
+    "{\"simple_query_string\":{\"fields\":[\"i\"],\"query\":\"7\"}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"multi_match\":{\"fields\":[\"i\",\"l\"],\"query\":\"7\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"months\":\"maaliskuuta 2020\"}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"months\":{\"lte\":\"tammikuuta 2020\"}}}",
+    ""
+  ],
+  [
+    "{\"exists\":{\"field\":\"i\"}}",
+    "one^1 open^1 point^1 two^1"
+  ]
+]

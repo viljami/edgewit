@@ -1,0 +1,150 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse mapping [_doc]: field [r] of type [range] should not define a dateTimeFormatter unless it is a DATE type",
+        "root_cause": [
+          {
+            "reason": "Failed to parse mapping [_doc]: field [r] of type [range] should not define a dateTimeFormatter unless it is a DATE type",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"r\":{\"format\":\"yyyy\",\"type\":\"integer_range\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse mapping [_doc]: field [r] of type [range] should not define a dateTimeFormatter unless it is a DATE type",
+        "root_cause": [
+          {
+            "reason": "Failed to parse mapping [_doc]: field [r] of type [range] should not define a dateTimeFormatter unless it is a DATE type",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"r\":{\"format\":\"yyyy\",\"type\":\"ip_range\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse mapping [_doc]: Invalid format: [bb]: Unknown pattern letter: b",
+        "root_cause": [
+          {
+            "reason": "Failed to parse mapping [_doc]: Invalid format: [bb]: Unknown pattern letter: b",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"r\":{\"format\":\"bb\",\"type\":\"date_range\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse mapping [_doc]: No date pattern provided",
+        "root_cause": [
+          {
+            "reason": "Failed to parse mapping [_doc]: No date pattern provided",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"r\":{\"format\":\"\",\"type\":\"date_range\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse mapping [_doc]: unknown parameter [null_value] on mapper [r] of type [integer_range]",
+        "root_cause": [
+          {
+            "reason": "unknown parameter [null_value] on mapper [r] of type [integer_range]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"r\":{\"null_value\":1,\"type\":\"integer_range\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse mapping [_doc]: unknown parameter [ignore_above] on mapper [r] of type [integer_range]",
+        "root_cause": [
+          {
+            "reason": "unknown parameter [ignore_above] on mapper [r] of type [integer_range]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"r\":{\"ignore_above\":3,\"type\":\"integer_range\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse mapping [_doc]: No handler for type [short_range] declared on field [r]",
+        "root_cause": [
+          {
+            "reason": "No handler for type [short_range] declared on field [r]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"r\":{\"type\":\"short_range\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse mapping [_doc]: No handler for type [range] declared on field [r]",
+        "root_cause": [
+          {
+            "reason": "No handler for type [range] declared on field [r]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"r\":{\"type\":\"range\"}}}}",
+    "status": 400
+  }
+]

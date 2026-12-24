@@ -1,0 +1,70 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_field_queries.rs
+expression: shown
+---
+[
+  [
+    "{\"range\":{\"f\":{\"gte\":2.5}}}",
+    "one^1 open^1"
+  ],
+  [
+    "{\"range\":{\"f\":{\"gte\":2.5,\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"f\":{\"gte\":2.5,\"relation\":\"contains\"}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"f\":{\"gte\":2.5,\"relation\":\"intersects\"}}}",
+    "one^1 open^1"
+  ],
+  [
+    "{\"range\":{\"f\":{\"gt\":2.5}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"f\":{\"gt\":2.5,\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"f\":{\"gt\":2.5,\"relation\":\"contains\"}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"f\":{\"gt\":2.5,\"relation\":\"intersects\"}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"f\":{\"gte\":2.5000001}}}",
+    "one^1 open^1"
+  ],
+  [
+    "{\"range\":{\"f\":{\"gte\":2.5000001,\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"f\":{\"gte\":2.5000001,\"relation\":\"contains\"}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"f\":{\"gte\":2.5000001,\"relation\":\"intersects\"}}}",
+    "one^1 open^1"
+  ],
+  [
+    "{\"range\":{\"f\":{\"lt\":-1e+30}}}",
+    "open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"f\":{\"lt\":-1e+30,\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"f\":{\"lt\":-1e+30,\"relation\":\"contains\"}}}",
+    "open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"f\":{\"lt\":-1e+30,\"relation\":\"intersects\"}}}",
+    "open^1 two^1"
+  ]
+]

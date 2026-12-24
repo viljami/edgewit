@@ -1,0 +1,64 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?refresh=true {\"from\":\"10.0.0.0/8\",\"n\":[{\"k\":\"a\",\"r\":{\"gte\":1,\"lte\":3}},{\"k\":\"b\",\"r\":{\"gte\":5,\"lte\":7}}]}",
+    "status": 201
+  },
+  {
+    "body": {
+      "hits": {
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total {\"_source\":false,\"query\":{\"nested\":{\"path\":\"n\",\"query\":{\"bool\":{\"filter\":[{\"term\":{\"n.k\":\"a\"}},{\"term\":{\"n.r\":2}}]}}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total {\"_source\":false,\"query\":{\"nested\":{\"path\":\"n\",\"query\":{\"bool\":{\"filter\":[{\"term\":{\"n.k\":\"a\"}},{\"term\":{\"n.r\":6}}]}}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total {\"_source\":false,\"query\":{\"term\":{\"to\":\"10.1.2.3\"}}}",
+    "status": 200
+  }
+]

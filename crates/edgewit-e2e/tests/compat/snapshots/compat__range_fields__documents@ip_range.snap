@@ -1,0 +1,138 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "gte": "10.0.0.1",
+      "lte": "10.0.0.9"
+    },
+    [
+      {
+        "gte": "10.0.0.1",
+        "lte": "10.0.0.9"
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gt": "10.0.0.1",
+      "lt": "10.0.0.2"
+    },
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: 'null' <- illegal_argument_exception: min value cannot be greater than max value for InetAddressRange field"
+  ],
+  [
+    "10.0.0.0/8",
+    [
+      "10.0.0.0/8"
+    ],
+    null,
+    1
+  ],
+  [
+    "10.0.0.7/8",
+    [
+      "10.0.0.7/8"
+    ],
+    null,
+    1
+  ],
+  [
+    "::1/64",
+    [
+      "::1/64"
+    ],
+    null,
+    1
+  ],
+  [
+    "::ffff:10.0.0.0/104",
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: '::ffff:10.0.0.0/104' <- illegal_argument_exception: CIDR notation is not allowed with IPv6-mapped IPv4 address [::ffff:10.0.0.0 as it introduces ambiguity as to whether the prefix length should be interpreted as a v4 prefix length or a v6 prefix length"
+  ],
+  [
+    "10.0.0.0",
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: '10.0.0.0' <- illegal_argument_exception: Expected [ip/prefix] but was [10.0.0.0]"
+  ],
+  [
+    "10.0.0.0/33",
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: '10.0.0.0/33' <- illegal_argument_exception: Illegal prefix length [33] in [10.0.0.0/33]. Must be 0-32 for IPv4 ranges, 0-128 for IPv6 ranges"
+  ],
+  [
+    "10.0.0.0/x",
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: '10.0.0.0/x' <- number_format_exception: For input string: \"x\""
+  ],
+  [
+    "x/8",
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: 'x/8' <- illegal_argument_exception: 'x' is not an IP string literal."
+  ],
+  [
+    "/8",
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: '/8' <- illegal_argument_exception: '' is not an IP string literal."
+  ],
+  [
+    "",
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: '' <- illegal_argument_exception: Expected [ip/prefix] but was []"
+  ],
+  [
+    5,
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: '5' <- mapper_parsing_exception: error parsing field [r], expected an object but got r"
+  ],
+  [
+    {
+      "gte": "x"
+    },
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: 'x' <- illegal_argument_exception: 'x' is not an IP string literal."
+  ],
+  [
+    {
+      "gte": 5
+    },
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: '5' <- illegal_argument_exception: '5' is not an IP string literal."
+  ],
+  [
+    {
+      "gt": "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
+    },
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff' <- arithmetic_exception: Overflow: there is no greater InetAddress than ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
+  ],
+  [
+    {
+      "lt": "::"
+    },
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: '::' <- arithmetic_exception: Underflow: there is no smaller InetAddress than 0:0:0:0:0:0:0:0"
+  ],
+  [
+    {
+      "gte": "::ffff:1.2.3.4"
+    },
+    [
+      {
+        "gte": "1.2.3.4"
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": "10.0.0.9",
+      "lte": "10.0.0.1"
+    },
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: 'null' <- illegal_argument_exception: min value cannot be greater than max value for InetAddressRange field"
+  ],
+  [
+    "1.2.3.0/24/3",
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: '1.2.3.0/24/3' <- illegal_argument_exception: Expected [ip/prefix] but was [1.2.3.0/24/3]"
+  ],
+  [
+    "10.0.0.0/-1",
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: '10.0.0.0/-1' <- illegal_argument_exception: Illegal prefix length [-1] in [10.0.0.0/-1]. Must be 0-32 for IPv4 ranges, 0-128 for IPv6 ranges"
+  ],
+  [
+    " 10.0.0.0/8",
+    "failed to parse field [r] of type [ip_range] in document with id '1'. Preview of field's value: ' 10.0.0.0/8' <- illegal_argument_exception: ' 10.0.0.0' is not an IP string literal."
+  ]
+]

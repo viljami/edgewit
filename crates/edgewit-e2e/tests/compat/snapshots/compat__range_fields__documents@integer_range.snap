@@ -1,0 +1,238 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "gte": 1,
+      "lte": 5
+    },
+    [
+      {
+        "gte": 1,
+        "lte": 5
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gt": 1,
+      "lt": 5
+    },
+    [
+      {
+        "gt": 1,
+        "lt": 5
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gt": 4,
+      "lt": 5
+    },
+    "failed to parse field [r] of type [integer_range] in document with id '1'. Preview of field's value: 'null' <- illegal_argument_exception: min value (5) is greater than max value (4)"
+  ],
+  [
+    {
+      "gte": 5,
+      "lte": 1
+    },
+    "failed to parse field [r] of type [integer_range] in document with id '1'. Preview of field's value: 'null' <- illegal_argument_exception: min value (5) is greater than max value (1)"
+  ],
+  [
+    {
+      "gt": 2147483647
+    },
+    [
+      {
+        "gt": 2147483647
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "lt": -2147483648
+    },
+    [
+      {
+        "lt": -2147483648
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": 1
+    },
+    [
+      {
+        "gte": 1
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "lte": 1
+    },
+    [
+      {
+        "lte": 1
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {},
+    [
+      {}
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": 1.7
+    },
+    [
+      {
+        "gte": 1
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": "1.7"
+    },
+    [
+      {
+        "gte": 1
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": "3"
+    },
+    [
+      {
+        "gte": 3
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": "a"
+    },
+    "failed to parse field [r] of type [integer_range] in document with id '1'. Preview of field's value: 'a' <- number_format_exception: For input string: \"a\""
+  ],
+  [
+    {
+      "gte": ""
+    },
+    "failed to parse field [r] of type [integer_range] in document with id '1'. Preview of field's value: '' <- number_format_exception: empty String"
+  ],
+  [
+    {
+      "gte": 2147483648
+    },
+    "failed to parse field [r] of type [integer_range] in document with id '1'. Preview of field's value: '2147483648' <- input_coercion_exception: Numeric value (2147483648) out of range of `int` (-2147483648 - 2147483647)"
+  ],
+  [
+    {
+      "gte": {
+        "a": 1
+      }
+    },
+    "failed to parse field [r] of type [integer_range] in document with id '1'. Preview of field's value: '{a=1}' <- input_coercion_exception: Current token (START_OBJECT) not numeric, cannot use numeric value accessors"
+  ],
+  [
+    {
+      "gte": [
+        1
+      ]
+    },
+    "failed to parse field [r] of type [integer_range] in document with id '1'. Preview of field's value: '[1]' <- input_coercion_exception: Current token (START_ARRAY) not numeric, cannot use numeric value accessors"
+  ],
+  [
+    {
+      "gte": true
+    },
+    "failed to parse field [r] of type [integer_range] in document with id '1'. Preview of field's value: 'true' <- input_coercion_exception: Current token (VALUE_TRUE) not numeric, cannot use numeric value accessors"
+  ],
+  [
+    {
+      "from": 1,
+      "to": 2
+    },
+    "failed to parse field [r] of type [integer_range] in document with id '1'. Preview of field's value: '1' <- mapper_parsing_exception: error parsing field [r], with unknown parameter [from]"
+  ],
+  [
+    [
+      {
+        "gte": 1,
+        "lte": 2
+      },
+      {
+        "gte": 5,
+        "lte": 6
+      }
+    ],
+    [
+      {
+        "gte": 1,
+        "lte": 2
+      },
+      {
+        "gte": 5,
+        "lte": 6
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    [],
+    null,
+    null,
+    0
+  ],
+  [
+    null,
+    null,
+    null,
+    0
+  ],
+  [
+    [
+      null,
+      {
+        "gte": 1
+      }
+    ],
+    [
+      {
+        "gte": 1
+      }
+    ],
+    null,
+    1
+  ]
+]
