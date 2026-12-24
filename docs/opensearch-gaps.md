@@ -56,11 +56,7 @@ Still missing:
 
 | Plugin | Endpoints | Edge relevance |
 |---|---|---|
-<<<<<<< origin/main
-| SQL and PPL: expressions in conditions, groups and orders; relevance, JSON and collection functions; PPL's other commands | `_plugins/_sql` beyond `SELECT` with expression columns (functions, `CASE` and `CAST` in 14.10.0, ADR 0236), `GROUP BY` and the catalog (ADR 0046, ADR 0047), `_plugins/_ppl` beyond `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare` (ADR 0048, ADR 0050), `_plugins/_query` | Dashboards' Query Workbench, PPL in Discover |
-=======
-| SQL and PPL: expressions in groups and aggregates; relevance, JSON and collection functions; PPL's other commands | `_plugins/_sql` beyond `SELECT` with expression columns (functions, `CASE` and `CAST` in vNEXT, ADR 0236) and conditions and orders on them (vNEXT, ADR 0238), `GROUP BY` and the catalog (ADR 0046, ADR 0047), `_plugins/_ppl` beyond `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare` (ADR 0048, ADR 0050), `_plugins/_query` | Dashboards' Query Workbench, PPL in Discover |
->>>>>>> 875a8f5e858b93111be4d1c4bd99f3e7604b8b84
+| SQL and PPL: expressions in groups and aggregates; relevance, JSON and collection functions; PPL's other commands | `_plugins/_sql` beyond `SELECT` with expression columns (functions, `CASE` and `CAST` in 14.10.0, ADR 0236) and conditions and orders on them (vNEXT, ADR 0238), `GROUP BY` and the catalog (ADR 0046, ADR 0047), `_plugins/_ppl` beyond `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare` (ADR 0048, ADR 0050), `_plugins/_query` | Dashboards' Query Workbench, PPL in Discover |
 | Alerting: document-level, PPL and composite monitors, comments | `_plugins/_alerting/workflows`, `…/findings`, `…/comments` | Query, bucket and cluster metrics monitors are there since 10.0.0 (ADR 0195), with notification channels (ADR 0194) |
 | Anomaly detection, neural search, ML Commons, learning to rank | | Heavy for a Pi |
 | k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models`, `_plugins/_knn/stats`, `warmup`, `clear_cache` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187); nothing needs warming up |
