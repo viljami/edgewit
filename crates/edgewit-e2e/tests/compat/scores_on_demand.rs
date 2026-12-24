@@ -17,12 +17,13 @@ async fn index() -> String {
         "settings": {"number_of_shards": 1, "number_of_replicas": 0},
         "mappings": {"properties": {
             "k": {"type": "keyword"}, "n": {"type": "integer"}, "m": {"type": "integer"},
+            "o": {"type": "nested", "properties": {"n": {"type": "integer"}}},
         }},
     });
     ok("PUT", &format!("/{index}"), Some(&body.to_string())).await;
     for (id, doc) in [
         (1, json!({"k": "a", "n": 2, "m": 1})),
-        (2, json!({"k": "b", "m": 2})),
+        (2, json!({"k": "b", "m": 2, "o": {"p": 1}})),
         (3, json!({"k": "a", "n": 3, "m": 3})),
         (5, json!({"k": "a", "n": 9, "m": 5})),
         (6, json!({"k": "a", "m": 6})),
@@ -85,6 +86,12 @@ fn only_a(clause: &str, scored: &Value) -> Value {
         {"filter": {"term": {"k": "b"}}, "field_value_factor": {"field": "n"}}, {"filter": {"term": {"m": 3}}, "weight": 3},
     ]}})),
     json!([["3", 3.0], ["1", 1.0], ["5", 1.0]])
+)]
+#[case::objects_without_scores(
+    json!({"query": {"nested": {"path": "o", "score_mode": "none", "query": {
+        "function_score": {"field_value_factor": {"field": "o.n"}},
+    }}}}),
+    json!([["2", 0.0]])
 )]
 #[tokio::test]
 async fn a_document_left_out_needs_no_score(#[case] body: Value, #[case] hits: Value) {
