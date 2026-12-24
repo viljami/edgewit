@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 12.0.0
 ---
 
 Taking a node out of the votes, or a zone out of service, while another cluster manager node is down could leave the

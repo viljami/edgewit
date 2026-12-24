@@ -37,7 +37,7 @@ The examples below leave out `-u "admin:$EDGEWIT_PASSWORD"` to stay short; add i
   curl "http://<host>:9200/logs-*/_search"                        # skips logs-archive
   curl "http://<host>:9200/logs-*/_search?expand_wildcards=all"   # searches it too
   ```
-- **Say which indices a wildcard reaches** (vNEXT). `expand_wildcards` takes `open`, `closed`, `hidden`, `all` and `none`, and
+- **Say which indices a wildcard reaches** (12.0.0). `expand_wildcards` takes `open`, `closed`, `hidden`, `all` and `none`, and
   works on changes too:
 
   ```bash

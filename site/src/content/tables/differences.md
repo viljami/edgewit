@@ -7,7 +7,7 @@
 
 | `index: false`, `doc_values: false`, `ignore_above` | a field with `index: false` is searched through its doc values, and not at all without those; `doc_values: false` refuses sorts and aggregations; `ignore_above` skips long values | the same, errors included (3.52.1), in every index created from 3.52.1 on; an older index keeps every value searchable until you reindex it (see [Mappings](../../guides/mappings/#fields-you-do-not-search)). `store` is kept and shown and changes nothing |
 
-| `norms`, `similarity`, `boost`, `index_options`, `index_phrases`, `index_prefixes`, `fielddata` | how words are indexed and weighed | the same (vNEXT), scores and errors included (see [How words count](../../guides/mappings/#how-words-count)). `fielddata_frequency_filter` is refused when it leaves words out, `index_options: freqs` on a `keyword`; `term_vector` is kept and changes nothing |
+| `norms`, `similarity`, `boost`, `index_options`, `index_phrases`, `index_prefixes`, `fielddata` | how words are indexed and weighed | the same (12.0.0), scores and errors included (see [How words count](../../guides/mappings/#how-words-count)). `fielddata_frequency_filter` is refused when it leaves words out, `index_options: freqs` on a `keyword`; `term_vector` is kept and changes nothing |
 
 | Language analyzers | 35 languages, most of them tuned with `stopwords` and `stem_exclusion` | `english` and `finnish` (3.54.0), `danish`, `dutch`, `hungarian`, `irish`, `norwegian`, `romanian`, `russian` and `turkish` (3.57.0), `armenian`, `basque`, `catalan`, `estonian` and `lithuanian` (3.58.0), `french`, `german`, `italian`, `portuguese`, `spanish` and `swedish` (4.0.0), `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`, `persian` and `sorani` (4.1.0), `brazilian`, `cjk`, `galician` and `greek` (7.1.0), and `thai` (9.0.0), with OpenSearch's own stop words. CI compares over 6,000 words of each language with a stemmer, and Chinese, Japanese and Korean text, with OpenSearch 3.10.1: every token, offset and position is the same. `thai` finds words with ICU's dictionary, OpenSearch with Java's: in 1,505 texts 85.5% of OpenSearch's words are the same. Since 9.0.0 an Armenian hyphen (`֊`) splits a word as in OpenSearch. A vowel sign with no letter before it is a token in Edgewit only, as is a half width sound mark with no katakana before it. `stopwords` and `stem_exclusion` work since 7.7.0. |
 
@@ -71,7 +71,7 @@
 | Index blocks | `index.blocks.*`; a write block makes `_delete_by_query` and `_update_by_query` list each document under `failures` | the same blocks and errors (7.9.0), but these two requests answer with one error; the flood-stage block `read_only_allow_delete` also lets deletes of documents and changes of metadata through |
 | `_clone`, `_split`, `_shrink` | link the source's files into the new index; to shrink, one node needs a copy of every shard | copy the documents (7.9.0), so `_version` starts at 1 and there are no `index.resize.source.*` settings; the shards may be on any node; a source with a `read` block is refused, and a missing one is a 404 instead of a 500 |
 
-| Hidden indices | `index.hidden` makes wildcards skip an index; `expand_wildcards` picks open, closed and hidden indices | the same (3.56.0; `closed`, `hidden` and `none` without `open` since vNEXT) |
+| Hidden indices | `index.hidden` makes wildcards skip an index; `expand_wildcards` picks open, closed and hidden indices | the same (3.56.0; `closed`, `hidden` and `none` without `open` since 12.0.0) |
 
 | Closed indices | `_recovery` shows them; `_validate/query` checks nothing when it names one | `_recovery` leaves them out; `_validate/query` checks the open ones |
 
@@ -93,9 +93,9 @@
 
 | Many searches at once | `thread_pool.search.size` searches of a shard run, `thread_pool.search.queue_size` more wait, and further ones are refused: a 429 `search_phase_execution_exception` when every shard refuses, else a 200 with failed shards | the same settings, defaults, error and `_nodes/stats/thread_pool`, for `search` only. A search counts once, whatever its shards, and is refused whole. A new queue size takes effect at once, not after a restart. `cluster.thread_pool.search.size` is not recognized. In a cluster every node refuses, the next copy of the shard is asked, and shards that every copy refuses count as failed (4.1.0, between nodes 7.5.0); a refused page of a scroll or a point in time is a 429 for the whole page |
 
-| Memory of a search | circuit breakers: a search that would keep too much fails with a 429 `circuit_breaking_exception` (`indices.breaker.request.limit`, 60% of the JVM heap) | the `request` breaker only, with the same setting, error and `_nodes/stats/breaker`: 60% of the node's memory, or of its container's limit; sizes are estimates (3.48.0). `_msearch` and `_mget` count their answers too: an item without room is a 429 in its place (11.0.0). The memory of `fielddata` counts here too; there is no `indices.breaker.fielddata.limit` (vNEXT) |
+| Memory of a search | circuit breakers: a search that would keep too much fails with a 429 `circuit_breaking_exception` (`indices.breaker.request.limit`, 60% of the JVM heap) | the `request` breaker only, with the same setting, error and `_nodes/stats/breaker`: 60% of the node's memory, or of its container's limit; sizes are estimates (3.48.0). `_msearch` and `_mget` count their answers too: an item without room is a 429 in its place (11.0.0). The memory of `fielddata` counts here too; there is no `indices.breaker.fielddata.limit` (12.0.0) |
 
-| Size of a document's copies | no limit | what `copy_to`, `fields`, `index_phrases` and `index_prefixes` make of a document may take 32 MiB, and 4 times its own size besides; more is a 400 (vNEXT) |
+| Size of a document's copies | no limit | what `copy_to`, `fields`, `index_phrases` and `index_prefixes` make of a document may take 32 MiB, and 4 times its own size besides; more is a 400 (12.0.0) |
 
 | No cluster manager | requests wait for one up to `cluster_manager_timeout` (30 seconds), then fail with a 503 `cluster_manager_not_discovered_exception` | the same wait and error for changes (3.52.0); `_cluster/health`, `_cat` and other reads of the cluster state answer at once with what the node knows; changes through the security API do not wait; a write that adds a new field does not wait either and fails with a 503 `cluster_block_exception`, so clients send it again (4.1.0, a 400 before) |
 
@@ -133,7 +133,7 @@
 
 | `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax, `/regex/` and `term~` included; the same documents match, scores can differ where Lucene rewrites a query differently; `ts:>"2026-01-01"`, `ts:>10:30` and `ts:>now/d` are read as bounds, which OpenSearch refuses or takes for further clauses |
 
-| `exists` with `*` | a 400, for a field of OpenSearch's own (`_feature`) | every document (vNEXT) |
+| `exists` with `*` | a 400, for a field of OpenSearch's own (`_feature`) | every document (12.0.0) |
 
 | `simple_query_string` | `+` and `\|` that change 1,000 times end the process | a 400 past 1000 changes or nested groups (7.0.0) |
 
@@ -151,7 +151,7 @@
 
 | `fields` | shows unmapped fields with `include_unmapped`; `format` on numbers | mapped fields only; a `format` on a field that is not a date is a 400 |
 
-| `_mapping/field` | `include_defaults=true` adds the parameters that were not set | a 400 (vNEXT) |
+| `_mapping/field` | `include_defaults=true` adds the parameters that were not set | a 400 (12.0.0) |
 
 | `_field_caps` | `index_filter` in the body | no `index_filter` (a body is a 400) |
 

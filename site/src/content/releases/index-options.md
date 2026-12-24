@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 12.0.0
 ---
 
 [`expand_wildcards`, `ignore_unavailable` and `allow_no_indices`](../../guides/clients/) work on every endpoint that takes an index

@@ -250,7 +250,7 @@ A user with this role finds only the tickets whose `owner` is their own name, an
   included. Name the documents to show, not those to leave out: a document whose `level` was skipped is then hidden.
 - **Where it applies:** `_search`, `_msearch`, `_count`, `_cat/count`, scrolls, `GET /{index}/_doc/{id}`, `_mget` and
   `_field_caps`, on a single node and in a cluster, where each node applies the limits to its own shards. A get finds a document that has to match a query once it is refreshed, as a search does.
-- **Mappings:** `GET /{index}`, `GET /{index}/_mapping` and `_mapping/field` leave hidden fields out (vNEXT). Before, they
+- **Mappings:** `GET /{index}`, `GET /{index}/_mapping` and `_mapping/field` leave hidden fields out (12.0.0). Before, they
   showed the names and types of hidden fields, never their values.
 - **The filter stays private:** `_validate/query?explain=true` shows a user their query without the role's
   `dls`, as in OpenSearch.
