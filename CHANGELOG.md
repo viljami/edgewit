@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.8.0](https://github.com/viljami/edgewit/compare/v14.7.0...v14.8.0) - 2026-12-24
+
+### Added
+
+- SQL and PPL in a cluster ([#613](https://github.com/viljami/edgewit/pull/613))
+
 ## [14.7.0](https://github.com/viljami/edgewit/compare/v14.6.0...v14.7.0) - 2026-12-24
 
 ### Added

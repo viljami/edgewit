@@ -128,7 +128,7 @@ Management**, with your date field as its time field, and Discover lists, filter
 Visualizations (area, bar, line, pie, metric, gauge, table, tag cloud and the others built on aggregations), TSVB,
 Timeline and dashboards work, and every saved object lives in Edgewit.
 
-Edgewit answers `_plugins/_sql` and `_plugins/_ppl`, in a cluster too (vNEXT), but **Query Workbench** is not tested.
+Edgewit answers `_plugins/_sql` and `_plugins/_ppl`, in a cluster too (14.8.0), but **Query Workbench** is not tested.
 [Alerting](../alerting/) and [notifications](../notifications/) have the plugins' APIs (10.0.0); their pages in Dashboards
 are not tested. Anomaly detection and the other plugins need OpenSearch plugins that Edgewit does not have.
 
