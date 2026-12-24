@@ -114,6 +114,19 @@ async fn groups_by_expressions_count_all_shards() {
         let (_, freed) = cluster.call(at, Method::DELETE, all, None).await;
         assert_eq!(freed["num_freed"], 0, "{freed}");
     }
+    // The key of the documents without a value crosses the nodes too.
+    let path = "/logs/_doc?refresh=true";
+    let (status, _) = cluster
+        .call(0, Method::POST, path, Some("{\"n\": 1}"))
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+    for at in 0..cluster.nodes.len() {
+        let tags = "SELECT tag, count(*) FROM logs GROUP BY tag";
+        assert_eq!(
+            rows(&cluster, at, "_sql", tags).await,
+            json!([[null, 1], ["t", 2_490], ["t0", 4], ["t1", 3], ["t2", 3]])
+        );
+    }
 }
 
 /// A condition or an order that takes more than an index has goes through the hits of every shard, and leaves no scroll.
