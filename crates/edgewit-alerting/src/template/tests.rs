@@ -14,6 +14,7 @@ fn render(source: &str) -> String {
         "none": [],
         "list": ["x", "y"],
         "hits": [{"id": 1, "tags": ["t"]}, {"id": 2, "name": "own"}],
+        "! note": 1,
         "map": {"k": 1.5, "l": [1, 2]},
     }});
     Template::parse(source)
@@ -50,6 +51,9 @@ fn render(source: &str) -> String {
     "Hosts:\n- x\n- y\nend"
 )]
 #[case::own_line_with_spaces("a\n  {{! x }}  \nb", "a\nb")]
+#[case::text_before_it("a {{! x }}\nb", "a \nb")]
+#[case::own_line_at_the_end("a\n {{! x }} ", "a\n")]
+#[case::comment_with_the_name_of_a_value("{{#ctx}}a{{! note }}b{{/ctx}}", "ab")]
 #[case::value_alone_on_its_line("a\n{{ctx.n}}\nb", "a\n12\nb")]
 fn a_template_writes(#[case] source: &str, #[case] expected: &str) {
     assert_eq!(render(source), expected);
