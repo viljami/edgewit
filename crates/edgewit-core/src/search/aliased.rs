@@ -185,10 +185,9 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             }
             return;
         }
-        Query::MatchAll { .. }
-        | Query::MatchNone
-        | Query::Ids { .. }
-        | Query::ParentId(_) => return,
+        Query::MatchAll { .. } | Query::MatchNone | Query::Ids { .. } | Query::ParentId(_) => {
+            return;
+        }
     };
     rename_field(field, mappings);
 }
