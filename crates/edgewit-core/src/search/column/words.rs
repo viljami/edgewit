@@ -3,7 +3,7 @@
 
 use std::{
     collections::BTreeMap,
-    sync::{Mutex, PoisonError},
+    sync::{LazyLock, Mutex, PoisonError},
 };
 
 use tantivy::{
@@ -13,46 +13,75 @@ use tantivy::{
     schema::IndexRecordOption,
 };
 
-use crate::{stop::Pace, store::TEXT};
+use crate::{
+    breaker::{self, Held},
+    stop::Pace,
+    store::TEXT,
+};
 
-/// How many columns are kept, over all segments and fields.
-const KEPT: usize = 256;
+/// The part of the memory for searches (`indices.breaker.request.limit`) that kept columns may take: one in so many.
+const PART: u64 = 4;
+/// What a word of a document takes while a column is built: its place here, and in the writer of the column.
+const PLACE: usize = 2 * size_of::<(DocId, usize)>();
 
-/// The words of each document at `path` in the segment `reader`, or `None` when it has none there.
+/// The columns that are kept, and the bytes they take.
+#[derive(Default)]
+struct Cache {
+    columns: BTreeMap<(SegmentId, String), (StrColumn, Held)>,
+    bytes: u64,
+}
+
+impl Cache {
+    /// Keeps `column`, which takes `bytes`, unless that is over `limit`. When there is no place left for it, all others
+    /// go: they may be of segments that were merged away.
+    fn keep(&mut self, key: (SegmentId, String), column: StrColumn, bytes: usize, limit: u64) {
+        let size = u64::try_from(bytes).unwrap_or(u64::MAX);
+        if size > limit {
+            return;
+        }
+        if self.bytes.saturating_add(size) > limit {
+            *self = Self::default();
+        }
+        if let Ok(held) = breaker::hold(bytes, "fielddata")
+            && self.columns.insert(key, (column, held)).is_none()
+        {
+            self.bytes += size;
+        }
+    }
+}
+
+/// The words of each document at `path` in the segment `reader`, or `None` when it has none there. The memory counts
+/// towards that of the search, and that of a column that is kept towards that of the node.
 ///
 /// # Errors
 ///
 /// When the segment's postings cannot be read.
 pub fn column(reader: &SegmentReader, path: &str) -> tantivy::Result<Option<StrColumn>> {
-    static CACHE: Mutex<BTreeMap<(SegmentId, String), StrColumn>> = Mutex::new(BTreeMap::new());
+    static CACHE: LazyLock<Mutex<Cache>> = LazyLock::new(Mutex::default);
     let key = (reader.segment_id(), path.to_owned());
     let cached = || CACHE.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(found) = cached().get(&key) {
+    if let Some((found, _)) = cached().columns.get(&key) {
         return Ok(Some(found.clone()));
     }
     let Read { words, held, whole } = read(reader, path)?;
     if held.is_empty() {
         return Ok(None);
     }
-    let Some(column) = build(&words, &held, reader.max_doc())? else {
-        return Ok(None);
-    };
-    if whole {
-        let mut cache = cached();
-        // Merged-away segments leave entries behind: start over now and then rather than grow without end.
-        if cache.len() >= KEPT {
-            cache.clear();
-        }
-        cache.insert(key, column.clone());
+    let bytes = build(&words, &held, reader.max_doc())?;
+    let size = bytes.len();
+    breaker::grew(size);
+    let column = open(bytes)?;
+    if whole && let Some(column) = &column {
+        cached().keep(key, column.clone(), size, breaker::stats().0 / PART);
     }
-    Ok(Some(column))
+    Ok(column)
 }
 
 /// The words at a path, and which document holds which of them, in the order of the documents.
 struct Read {
     words: Vec<String>,
     held: Vec<(DocId, usize)>,
-    /// Whether all were read before the search ran out of time.
+    /// Whether all were read before the search ran out of time or memory.
     whole: bool,
 }
 
@@ -80,10 +109,15 @@ fn read(reader: &SegmentReader, path: &str) -> tantivy::Result<Read> {
         let mut doc = postings.doc();
         while doc != TERMINATED {
             found.held.push((doc, found.words.len()));
+            breaker::grew(PLACE);
+            if breaker::tripped() {
+                break;
+            }
             doc = postings.advance();
         }
+        breaker::grew(size_of::<String>() + word.len());
         found.words.push(String::from_utf8_lossy(word).into_owned());
-        if pace.late() {
+        if pace.late() || breaker::tripped() {
             found.whole = false;
             break;
         }
@@ -92,20 +126,21 @@ fn read(reader: &SegmentReader, path: &str) -> tantivy::Result<Read> {
     Ok(found)
 }
 
-fn build(
-    words: &[String],
-    held: &[(DocId, usize)],
-    documents: DocId,
-) -> tantivy::Result<Option<StrColumn>> {
-    const NAME: &str = "words";
+/// The name of the only column in the bytes of one.
+const NAME: &str = "words";
+
+fn build(words: &[String], held: &[(DocId, usize)], documents: DocId) -> tantivy::Result<Vec<u8>> {
     let mut writer = ColumnarWriter::default();
     for (doc, word) in held {
         writer.record_str(*doc, NAME, &words[*word]);
     }
     let mut bytes = Vec::new();
     writer.serialize(documents, None, &mut bytes)?;
-    let columns = ColumnarReader::open(bytes)?.read_columns(NAME)?;
-    for handle in columns {
+    Ok(bytes)
+}
+
+fn open(bytes: Vec<u8>) -> tantivy::Result<Option<StrColumn>> {
+    for handle in ColumnarReader::open(bytes)?.read_columns(NAME)? {
         if let DynamicColumn::Str(column) = handle.open()? {
             return Ok(Some(column));
         }

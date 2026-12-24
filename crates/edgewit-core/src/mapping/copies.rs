@@ -34,7 +34,7 @@ type Copies = Vec<(String, Value)>;
 
 impl Mappings {
     /// The fields that the values of the one at `path` are copied to.
-    fn copied_to(&self, path: &str) -> impl Iterator<Item = &str> {
+    pub(crate) fn copied_to(&self, path: &str) -> impl Iterator<Item = &str> {
         let given = self.options.get(path).and_then(|given| given.get(PARAM));
         given
             .and_then(Value::as_array)

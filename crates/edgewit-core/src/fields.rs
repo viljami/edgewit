@@ -107,7 +107,7 @@ pub(crate) fn multi_fields<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a
 }
 
 /// As [`lookup_in`], with the field's multi-fields.
-fn whole<'a>(mut properties: &'a Properties, path: &str) -> Option<&'a FieldType> {
+pub(crate) fn whole<'a>(mut properties: &'a Properties, path: &str) -> Option<&'a FieldType> {
     let mut parts = path.split('.').peekable();
     while let Some(part) = parts.next() {
         let field = properties.get(part)?;
