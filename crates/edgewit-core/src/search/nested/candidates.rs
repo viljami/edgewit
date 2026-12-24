@@ -5,7 +5,7 @@ use tantivy::{DocAddress, DocSet, TERMINATED, query::EnableScoring};
 use super::{Nested, Nesting, ScoreMode, levels};
 use crate::{
     error::IndexError,
-    fields,
+    fields::{self, ID},
     mapping::{FieldType, Mappings},
     search::{
         compile::{self, Context},
@@ -51,9 +51,6 @@ pub fn told(ctx: &Context<'_>, nested: &Nested) -> Option<Query> {
         ..Bool::default()
     }))
 }
-
-/// The name [`reads`] gives a document's id.
-pub const ID: &str = "_id";
 
 /// A query that matches every document `query` matches, and more: without what excludes documents, which one object
 /// may do and another not, and with the inner query of a `nested` query in its place.

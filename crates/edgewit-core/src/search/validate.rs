@@ -1,6 +1,7 @@
 //! `_validate/query` (ADR 0045): whether a query parses and builds on each index, and how Lucene would show it.
 //! <https://docs.opensearch.org/3.10/api-reference/search-apis/validate/>
 
+use super::metadata::Names;
 use super::{
     Filters, Target, aliased, compile,
     describe::{describe, expanded},
@@ -40,7 +41,7 @@ pub fn validate(
             continue;
         }
         let query = filtered(query, filters, &meta.name);
-        let query = &*aliased::query(&query, &meta.mappings);
+        let query = &*aliased::query(&query, &meta.mappings, Some(Names::of(meta)));
         let searcher = shard.searcher();
         let ctx = compile::Context {
             nesting: Nesting::default().within(&none),

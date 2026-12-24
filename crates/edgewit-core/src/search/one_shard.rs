@@ -61,7 +61,7 @@ pub(super) fn collect_target(
 ) -> Result<(Collected, Option<ShardAggs>), IndexError> {
     aggs::composite::check_size(aggs.unwrap_or_default())?;
     aggs::terms::check(aggs.unwrap_or_default(), &meta.settings.limits)?;
-    let named = aggs.map(|aggs| aliased::aggs(aggs, &meta.mappings));
+    let named = aggs.map(|aggs| aliased::aggs(aggs, meta));
     let aggs = named.as_deref();
     let searcher = shard.searcher();
     let ctx = Context {
@@ -78,7 +78,7 @@ pub(super) fn collect_target(
     let asked = if alone { &*hits_query } else { &request.query };
     let boosted = narrow.boosted(asked, &meta.name)?;
     let effective = filtered(&boosted, &request.filters, &meta.name);
-    let effective = aliased::query(&effective, &meta.mappings);
+    let effective = aliased::query(&effective, &meta.mappings, Some(ctx.names));
     let query = clauses::compile(&effective, &ctx)?;
     let gate = if alone {
         None

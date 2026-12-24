@@ -61,15 +61,22 @@ impl Memory {
         })
     }
 
-    /// Adds a document after the others, with its `_id` when a query asks for it.
+    /// Adds a document after the others, with its `_id` and `_seq_no` when a query asks for them.
     ///
     /// # Errors
     ///
     /// Any tantivy failure.
-    pub fn add(&mut self, id: Option<&str>, values: &[(String, Indexed)]) -> io::Result<()> {
+    pub fn add(
+        &mut self,
+        (id, seq_no): (Option<&str>, Option<u64>),
+        values: &[(String, Indexed)],
+    ) -> io::Result<()> {
         let mut document = TantivyDocument::new();
         if let Some(id) = id {
             document.add_text(self.schema.id, id);
+        }
+        if let Some(seq_no) = seq_no {
+            document.add_u64(self.schema.seq_no, seq_no);
         }
         add_values(&mut document, &self.schema, values);
         self.is_empty = false;

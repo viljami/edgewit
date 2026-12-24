@@ -5,6 +5,7 @@
 
 use tantivy::{Searcher, collector::Count};
 
+use super::metadata::Names;
 use super::{
     Filters, Target, aliased, bm25, clauses, compile::Context, filtered, now, query::Query,
 };
@@ -72,7 +73,7 @@ pub fn count_filtered(
     let mut total = 0;
     for (meta, shard) in targets {
         let query = filtered(query, filters, &meta.name);
-        let query = &*aliased::query(&query, &meta.mappings);
+        let query = &*aliased::query(&query, &meta.mappings, Some(Names::of(meta)));
         let searcher = shard.searcher();
         let ctx = Context::of((meta, shard), &searcher, now);
         let compiled = clauses::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;

@@ -210,7 +210,7 @@ fn of(
     query: &Query,
     parents: &[DocAddress],
 ) -> Result<Vec<Map<String, Value>>, IndexError> {
-    let query = &*aliased::query(query, ctx.mappings);
+    let query = &*aliased::query(query, ctx.mappings, Some(ctx.names));
     let mut all = vec![Map::new(); parents.len()];
     if parents.is_empty() {
         return Ok(all);
