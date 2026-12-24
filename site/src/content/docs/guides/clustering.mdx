@@ -136,7 +136,7 @@ made, as after any timeout, so give documents your own `_id`: sending the write 
 ## Searches on every copy
 
 A search reads one copy of each shard, the primary or an in-sync replica, so replicas carry search load too. It reads the
-one likely to answer first (vNEXT): each node remembers how fast the others answered and how many searches waited there,
+one likely to answer first (11.0.0): each node remembers how fast the others answered and how many searches waited there,
 and shows it under `_nodes/stats/adaptive_selection`. `preference` picks the copy as in OpenSearch: `_primary`, `_replica`, `_primary_first`,
 `_replica_first`, `_local`, `_only_local`, `_only_nodes:<nodes>` (ids, names, patterns such as `edgewit-*`, or attributes such as `zone:a`), `_prefer_nodes:<ids>`, or any string of your own,
 which reads the same copies every time (handy to page through results without them shifting):
@@ -345,7 +345,7 @@ moves, cancels or allocates copies by hand, with `dry_run` to check first.
 
 ## Share searches between zones
 
-Weights take the searches off a zone before you work on it (vNEXT). With the zones set as awareness attributes, as above:
+Weights take the searches off a zone before you work on it (11.0.0). With the zones set as awareness attributes, as above:
 
 ```sh
 curl -XPUT localhost:9200/_cluster/routing/awareness/zone/weights -H 'content-type: application/json' \
@@ -365,7 +365,7 @@ can take searches again at once.
 
 ## Take a zone out of service
 
-Before you shut a zone down, let its nodes leave in order (vNEXT). The zones are listed in
+Before you shut a zone down, let its nodes leave in order (11.0.0). The zones are listed in
 `cluster.routing.allocation.awareness.force.zone.values`, and `c` has the weight 0 as above:
 
 ```sh

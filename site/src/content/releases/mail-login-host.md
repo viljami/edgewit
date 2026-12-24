@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 11.0.0
 ---
 
 Security fix: a user who may change notification channels could have the password of the mail server sent to a server of their own.

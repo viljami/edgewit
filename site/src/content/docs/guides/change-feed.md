@@ -43,7 +43,7 @@ The feed is an Edgewit-only endpoint. OpenSearch has no REST API for it: its cro
 - **`delete`**: a document deleted since your position. Remove it by `_id`.
 
 Changes come in `(_seq_no, _shard)` order, at most `size` (default 1000, at most 10,000). A page of large documents ends
-early, after about 64 MiB of them (vNEXT): read on until `changes` is empty.
+early, after about 64 MiB of them (11.0.0): read on until `changes` is empty.
 
 **You get the latest state, not every write.** A document written three times since your position appears once, at
 its last write. Applying the changes in order leaves your copy with the index's documents.

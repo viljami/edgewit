@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 11.0.0
 ---
 
 Security fix: two searches read a field that [field-level security](../../guides/users-and-roles/#document--and-field-level-security) hides from the user. A sort with

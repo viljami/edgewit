@@ -11,7 +11,7 @@
 
 | `GET /_nodes[/{node_id}][/{metric}]` | Nodes info: `settings`, `http`, `plugins` |
 
-| `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`, `breaker`, `indexing_pressure`, `thread_pool` (`search`), `adaptive_selection` and `weighted_routing` (vNEXT); the JVM and transport metrics are left out |
+| `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`, `breaker`, `indexing_pressure`, `thread_pool` (`search`), `adaptive_selection` and `weighted_routing` (11.0.0); the JVM and transport metrics are left out |
 
 | `GET /_prometheus/metrics` | The Prometheus exporter plugin's metrics, under its names and labels: cluster and index health, node and index statistics, process, OS and file system |
 
@@ -33,9 +33,9 @@
 
 | `GET`, `POST /_cluster/allocation/explain` | Why a shard copy is unassigned or stays where it is, with the deciders that say no (`same_shard`, `filter`, `disk_threshold`, `awareness`, ...) |
 
-| `PUT`, `GET`, `DELETE /_cluster/routing/awareness/{attribute}/weights`, `DELETE /_cluster/routing/awareness/weights` | [The share of the searches each zone gets](../../guides/clustering/#share-searches-between-zones) (vNEXT) |
+| `PUT`, `GET`, `DELETE /_cluster/routing/awareness/{attribute}/weights`, `DELETE /_cluster/routing/awareness/weights` | [The share of the searches each zone gets](../../guides/clustering/#share-searches-between-zones) (11.0.0) |
 
-| `PUT /_cluster/decommission/awareness/{attribute}/{value}`, `GET /_cluster/decommission/awareness/{attribute}/_status`, `DELETE /_cluster/decommission/awareness` | [Take a zone out of service](../../guides/clustering/#take-a-zone-out-of-service) and bring it back, with `delay_timeout` and `no_delay` (vNEXT) |
+| `PUT /_cluster/decommission/awareness/{attribute}/{value}`, `GET /_cluster/decommission/awareness/{attribute}/_status`, `DELETE /_cluster/decommission/awareness` | [Take a zone out of service](../../guides/clustering/#take-a-zone-out-of-service) and bring it back, with `delay_timeout` and `no_delay` (11.0.0) |
 
 | `POST /_cluster/reroute` | `move`, `cancel`, `allocate_replica`, `allocate_stale_primary` and `allocate_empty_primary`, with `dry_run` and `explain` |
 

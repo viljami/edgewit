@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 11.0.0
 ---
 
 Security fix: one document, or a `_bulk` of 4 MB, with very many or very long paths in a [`flat_object`](../../guides/mappings/#an-object-with-unknown-keys)

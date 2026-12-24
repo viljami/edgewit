@@ -42,11 +42,11 @@
 
 | Replicas | assigned to other nodes, searched like primaries | on one node: stored and reported unassigned (`yellow`). In a cluster: assigned, written synchronously and searched like primaries |
 
-| Adaptive replica selection | a search without a `preference` reads the copies likely to answer first; a node asks another once for each shard | the same formula and `cluster.routing.use_adaptive_replica_selection` (vNEXT). A node asks another once for all its shards, so the times in `_nodes/stats/adaptive_selection` are for a shard; the list is empty on a node alone |
+| Adaptive replica selection | a search without a `preference` reads the copies likely to answer first; a node asks another once for each shard | the same formula and `cluster.routing.use_adaptive_replica_selection` (11.0.0). A node asks another once for all its shards, so the times in `_nodes/stats/adaptive_selection` are for a shard; the list is empty on a node alone |
 
-| Weighted routing | leads searches, `GET _doc` and `_mget` | leads searches (vNEXT); `GET _doc` and `_mget` read the primary. A weight of `NaN` or `Infinity` is a 400 |
+| Weighted routing | leads searches, `GET _doc` and `_mget` | leads searches (11.0.0); `GET _doc` and `_mget` read the primary. A weight of `NaN` or `Infinity` is a 400 |
 
-| A node of a decommissioned zone | has no cluster manager and answers most requests with a 503 | passes requests on to the other nodes (vNEXT). A request that would leave no node to vote is a 400, and there is no `FAILED` status |
+| A node of a decommissioned zone | has no cluster manager and answers most requests with a 503 | passes requests on to the other nodes (11.0.0). A request that would leave no node to vote is a 400, and there is no `FAILED` status |
 
 | A node that dies during searches | the next copy of its shards is asked; a shard without one is in `_shards.failed` | the same (7.2.0), after looking for a copy for up to 2 seconds |
 
@@ -89,7 +89,7 @@
 
 | Many searches at once | `thread_pool.search.size` searches of a shard run, `thread_pool.search.queue_size` more wait, and further ones are refused: a 429 `search_phase_execution_exception` when every shard refuses, else a 200 with failed shards | the same settings, defaults, error and `_nodes/stats/thread_pool`, for `search` only. A search counts once, whatever its shards, and is refused whole. A new queue size takes effect at once, not after a restart. `cluster.thread_pool.search.size` is not recognized. In a cluster every node refuses, the next copy of the shard is asked, and shards that every copy refuses count as failed (4.1.0, between nodes 7.5.0); a refused page of a scroll or a point in time is a 429 for the whole page |
 
-| Memory of a search | circuit breakers: a search that would keep too much fails with a 429 `circuit_breaking_exception` (`indices.breaker.request.limit`, 60% of the JVM heap) | the `request` breaker only, with the same setting, error and `_nodes/stats/breaker`: 60% of the node's memory, or of its container's limit; sizes are estimates (3.48.0). `_msearch` and `_mget` count their answers too: an item without room is a 429 in its place (vNEXT) |
+| Memory of a search | circuit breakers: a search that would keep too much fails with a 429 `circuit_breaking_exception` (`indices.breaker.request.limit`, 60% of the JVM heap) | the `request` breaker only, with the same setting, error and `_nodes/stats/breaker`: 60% of the node's memory, or of its container's limit; sizes are estimates (3.48.0). `_msearch` and `_mget` count their answers too: an item without room is a 429 in its place (11.0.0) |
 
 | No cluster manager | requests wait for one up to `cluster_manager_timeout` (30 seconds), then fail with a 503 `cluster_manager_not_discovered_exception` | the same wait and error for changes (3.52.0); `_cluster/health`, `_cat` and other reads of the cluster state answer at once with what the node knows; changes through the security API do not wait; a write that adds a new field does not wait either and fails with a 503 `cluster_block_exception`, so clients send it again (4.1.0, a 400 before) |
 
