@@ -55,7 +55,7 @@ quick, because only the documents that pass it are read.
 
 <Aside>
 A search that relied on conditions matching different objects of a document finds fewer documents now. If that is what you
-want, map the field as `object` instead of `nested`, or put each condition in a `nested` query of its own.
+want, map the field as `object` instead of `nested`, or put each condition in a `nested` query of its own. Since 15.0, `include_in_root` in the mapping has both.
 </Aside>
 
 We compared hits, scores and buckets with OpenSearch 3.10.1 on hundreds of generated queries and aggregations. The few
