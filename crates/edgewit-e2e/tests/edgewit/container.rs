@@ -14,6 +14,9 @@ use tokio::{
 /// Startup budget for a fresh container, generous for slow CI runners.
 const STARTUP: Duration = Duration::from_secs(30);
 
+/// How long Docker may take to show a line that the container wrote.
+const LOGGED: Duration = Duration::from_secs(10);
+
 /// A running container, removed on drop so a failing test leaves nothing behind.
 pub struct Container {
     id: String,
@@ -116,6 +119,23 @@ impl Container {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         )
+    }
+
+    /// The logs, once one of their lines is `wanted`: Docker shows a line a moment after the container wrote it, which
+    /// can be after the answer to a request that came later.
+    pub async fn logs_with(&self, wanted: impl Fn(&str) -> bool) -> String {
+        let started = Instant::now();
+        loop {
+            let logs = self.logs().await;
+            if logs.lines().any(&wanted) {
+                return logs;
+            }
+            assert!(
+                started.elapsed() < LOGGED,
+                "the line is not in the logs after {LOGGED:?}:\n{logs}"
+            );
+            sleep(Duration::from_millis(50)).await;
+        }
     }
 
     /// Polls `GET /` on the host port of `container_port` until it answers, and returns the status code.
