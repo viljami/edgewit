@@ -7,7 +7,7 @@ use super::{
     SqlError,
     expression::{Bound, Context, Dialect, Expr, bind},
     kind::Kind,
-    parser::{Columns, Expression, Function, Item, Order, Select},
+    parser::{Columns, Item, Select},
 };
 use crate::{
     date_format, date_render, fields, geo, java_hash,
@@ -136,7 +136,7 @@ impl Column {
 
 impl Column {
     /// The field's value in `source`.
-    fn read(&self, source: &Value) -> Value {
+    pub(super) fn read(&self, source: &Value) -> Value {
         value_at(source, &self.path).map_or(Value::Null, |value| cell(&self.kind, value))
     }
 
@@ -165,26 +165,23 @@ pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<Column>, SqlE
             .into_iter()
             .filter_map(|name| Column::of_field(name, mappings))
             .collect()),
-        Columns::Named(named) => {
-            let columns = named
-                .iter()
-                .map(|column| {
-                    let computed = computed(&column.item, mappings)?;
-                    Ok(Column {
-                        name: column.item.name().to_owned(),
-                        alias: column.alias.clone(),
-                        path: mappings.target(column.item.name()).into_owned(),
-                        kind: match &computed {
-                            Some(computed) => computed.bound.kind.clone(),
-                            None => kind_of(&column.item, mappings)?.into(),
-                        },
-                        computed,
-                    })
+        Columns::Named(named) => named
+            .iter()
+            .map(|column| {
+                let name = column.item.name();
+                let computed = computed(&column.item, mappings)?;
+                Ok(Column {
+                    name: name.to_owned(),
+                    alias: column.alias.clone(),
+                    path: mappings.target(name).into_owned(),
+                    kind: match &computed {
+                        Some(computed) => computed.bound.kind.clone(),
+                        None => field_kind(name, mappings)?.into(),
+                    },
+                    computed,
                 })
-                .collect::<Result<Vec<_>, SqlError>>()?;
-            refuse_computed(select, &columns)?;
-            Ok(columns)
-        }
+            })
+            .collect(),
     }
 }
 
@@ -196,49 +193,13 @@ fn computed(item: &Item, mappings: &Mappings) -> Result<Option<Computed>, SqlErr
     Computed::new(&expression.expr, mappings, Dialect::Sql).map(Some)
 }
 
-/// Refuses what Edgewit does not do with expressions yet: group or aggregate beside them, or order groups by them.
-fn refuse_computed(select: &Select, columns: &[Column]) -> Result<(), SqlError> {
-    if !select.is_grouped() {
-        return Ok(());
-    }
-    if columns.iter().any(|column| column.computed.is_some()) {
-        return Err(SqlError::unsupported(
-            "An expression column beside GROUP BY or an aggregate",
-        ));
-    }
-    let is_field = |order: &Order| matches!(order.expr, Expr::Field(_));
-    if !select.order.iter().all(is_field) {
-        return Err(SqlError::unsupported(
-            "An expression in the ORDER BY of groups",
-        ));
-    }
-    Ok(())
-}
-
 /// The type of the field `name`, of the ones the SQL plugin knows: the id and the index of a document, but no other
 /// metadata.
-fn field_kind(name: &str, mappings: &Mappings) -> Result<FieldType, SqlError> {
+pub(super) fn field_kind(name: &str, mappings: &Mappings) -> Result<FieldType, SqlError> {
     fields::lookup(mappings, name)
         .filter(|_| name != fields::SEQ_NO)
         .cloned()
         .ok_or_else(|| SqlError::unknown_field(name))
-}
-
-/// The type of a column's values: the field's, or the aggregate's (`count` a `long`, `avg` a `double`, the others
-/// the field's).
-fn kind_of(item: &Item, mappings: &Mappings) -> Result<FieldType, SqlError> {
-    match item {
-        Item::Field(name) | Item::Expression(Expression { name, .. }) => field_kind(name, mappings),
-        Item::Aggregate(aggregate) => {
-            let field = aggregate.field.as_deref();
-            let kind = field.map(|name| field_kind(name, mappings)).transpose()?;
-            Ok(match aggregate.function {
-                Function::Count => FieldType::Long,
-                Function::Avg => FieldType::Double,
-                Function::Sum | Function::Min | Function::Max => kind.unwrap_or(FieldType::Long),
-            })
-        }
-    }
 }
 
 /// `names`, inserted in name order, in the order a Java `HashMap` of them iterates.

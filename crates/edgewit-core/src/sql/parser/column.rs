@@ -1,14 +1,11 @@
-//! A column of a `SELECT`: an aggregate, a field or an expression (ADR 0050), and its alias.
+//! A column of a `SELECT`: a field or an expression (ADR 0050), and its alias.
 
 use super::{Column, Expression, Item, Parser, Token, is_reserved};
 use crate::sql::{SqlError, expression::Expr};
 
 impl Parser {
     pub(super) fn column(&mut self) -> Result<Column, SqlError> {
-        let item = match self.aggregate()? {
-            Some(aggregate) => Item::Aggregate(aggregate),
-            None => self.item()?,
-        };
+        let item = self.item()?;
         let alias = if self.is_alias() {
             Some(self.name()?)
         } else {

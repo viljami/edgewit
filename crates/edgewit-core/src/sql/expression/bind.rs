@@ -4,7 +4,7 @@
 use serde_json::Value;
 
 use super::{
-    Arith, Case, Dialect, Expr, Join, Unit,
+    Arith, Case, Dialect, Expr, Join, Step, Unit,
     conditions::Pattern,
     convert,
     eval::Bad,
@@ -46,10 +46,11 @@ pub(super) enum Node {
     Cast(Box<Bound>),
     Interval(Box<Bound>, Unit),
     Call(Run, Vec<Bound>),
+    Span(Box<Bound>, Step),
 }
 
 /// The type of a field, or the error of one there is not.
-type Fields<'a> = &'a dyn Fn(&str) -> Result<Kind, SqlError>;
+pub type Fields<'a> = &'a dyn Fn(&str) -> Result<Kind, SqlError>;
 
 /// `expr` in `dialect` on an index whose fields have the types `field` gives.
 ///
@@ -168,6 +169,11 @@ impl Binder<'_> {
                     .collect::<Result<_, _>>()?;
                 self.call(name, args)?
             }
+            Expr::Span(inner, step) => self.span(self.bind(inner)?, step)?,
+            Expr::Aggregate(aggregate) => {
+                let name = aggregate.function.name();
+                return Err(self.wrong(format!("can't evaluate on aggregator: {name}")));
+            }
         })
     }
 
@@ -214,6 +220,28 @@ impl Binder<'_> {
             .as_ref()
             .map_or_else(|| Ok(Bound::null()), |expr| self.bind(expr))?;
         Self::cases(whens, otherwise)
+    }
+
+    fn span(&self, inner: Bound, step: &Step) -> Result<Bound, SqlError> {
+        if step.is_empty() {
+            return Err(Bad {
+                kind: "ArithmeticException",
+                message: "/ by zero".to_owned(),
+            }
+            .error(self.dialect));
+        }
+        let is_number = inner.kind.rank().is_some();
+        if !is_number && !inner.kind.is_temporal() || is_number && step.unit.is_some() {
+            let kind = inner.kind.core();
+            return Err(self.wrong(format!("A span is of numbers or times, but got [{kind}]")));
+        }
+        let is_fraction = is_number && !step.size.is_i64();
+        let kind = if is_fraction && inner.kind.is_whole() {
+            FieldType::Double.into()
+        } else {
+            inner.kind.clone()
+        };
+        Ok(Bound::new(kind, Node::Span(Box::new(inner), step.clone())))
     }
 
     fn cast(&self, inner: Bound, name: &str) -> Result<Bound, SqlError> {

@@ -14,6 +14,7 @@ use edgewit_core::sql::{
     SqlError, catalog,
     expression::{Context, Dialect},
     format::{self, Format},
+    grouped::Grouping,
     parser::{self, Statement},
     rows::{self, Column},
 };
@@ -233,14 +234,16 @@ async fn execute(
         )),
         Statement::Select(select) => {
             let mappings = ql::merged(&indices);
-            let columns = rows::columns(select, &mappings)?;
             let context = Context::new(Dialect::Sql);
             if select.is_grouped() {
+                let grouping = Grouping::of_index(select, &mappings, Dialect::Sql)?;
+                let columns = grouping.columns.clone();
                 let rows = runner
-                    .grouped(select, &columns, (&mappings, &context))
+                    .grouped(select, grouping, (&mappings, context))
                     .await?;
                 return Ok((columns, rows));
             }
+            let columns = rows::columns(select, &mappings)?;
             let sources = if select.reads() {
                 runner.sources(select, &mappings, &context).await?
             } else {

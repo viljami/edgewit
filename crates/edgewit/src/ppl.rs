@@ -20,6 +20,7 @@ use edgewit_core::{
         SqlError,
         expression::{Context, Dialect},
         format::{self, Format},
+        grouped::Grouping,
         rows::Column,
     },
 };
@@ -123,13 +124,15 @@ async fn execute(
     runner: &Runner<'_>,
     query: &PplQuery,
 ) -> Result<(Vec<Column>, Vec<Vec<Value>>), SqlError> {
-    let planned = plan::plan(query);
+    let planned = plan::plan(query)?;
     let mappings = ql::merged(&runner.indices(&planned.select.index)?);
-    let columns = plan::columns(&planned.select, &mappings)?;
+    plan::check(&planned.select, &mappings)?;
     let context = Context::new(Dialect::Ppl);
     let table = if planned.select.is_grouped() {
+        let grouping = Grouping::of_index(&planned.select, &mappings, Dialect::Ppl)?;
+        let columns = grouping.columns.clone();
         let rows = runner
-            .grouped(&planned.select, &columns, (&mappings, &context))
+            .grouped(&planned.select, grouping, (&mappings, context))
             .await?;
         Table::of_groups(columns, rows)
     } else {

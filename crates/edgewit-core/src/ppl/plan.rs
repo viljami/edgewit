@@ -1,6 +1,8 @@
-//! What of a PPL query runs as the search (ADR 0048): the source's condition and the `where` commands right after
-//! it; then either a `stats`, as a grouped SQL statement (ADR 0047), or a `sort` and a `head`. The commands after
-//! that run on the rows ([`super::table`]).
+//! What of a PPL query runs as the search (ADR 0048, ADR 0239): up to a `stats` that the search can count, as a grouped
+//! SQL statement; else the source's condition and the `where` commands right after it, a `sort` and a `head`. The
+//! commands after that run on the rows ([`super::table`]).
+
+use scope::Scope;
 
 use super::{
     field_not_found,
@@ -8,14 +10,15 @@ use super::{
 };
 use crate::{
     fields,
-    mapping::{FieldType, Mappings},
+    mapping::Mappings,
     sql::{
         SqlError,
         expression::{Expr, Join},
-        parser::{Column, Columns, Function, Item, Select},
-        rows,
+        parser::{Columns, Select},
     },
 };
+
+mod scope;
 
 /// The search's statement, and the commands left for the rows.
 #[derive(Debug, Clone, PartialEq)]
@@ -25,8 +28,14 @@ pub struct Plan {
 }
 
 /// Splits `query` into its search and the rest.
-#[must_use]
-pub fn plan(query: &Query) -> Plan {
+///
+/// # Errors
+///
+/// A field that is gone before a `stats` that names it.
+pub fn plan(query: &Query) -> Result<Plan, SqlError> {
+    if let Some(counted) = counted(query)? {
+        return Ok(counted);
+    }
     let mut commands = query.commands.iter().peekable();
     let mut filter = query.filter.clone();
     while let Some(Command::Where(condition)) = commands.peek() {
@@ -37,83 +46,83 @@ pub fn plan(query: &Query) -> Plan {
         commands.next();
     }
     let mut select = Select {
-        columns: Columns::All,
         index: query.index.clone(),
         filter,
-        group: Vec::new(),
-        having: None,
-        order: Vec::new(),
-        limit: None,
-        offset: 0,
+        ..Select::default()
     };
-    if let Some(Command::Stats { aggregates, by }) = commands.peek() {
-        let mut columns: Vec<Column> = aggregates
-            .iter()
-            .map(|(aggregate, alias)| Column {
-                item: Item::Aggregate(aggregate.clone()),
-                alias: alias.clone(),
-            })
-            .collect();
-        columns.extend(by.iter().map(|field| Column {
-            item: Item::Field(field.clone()),
-            alias: None,
-        }));
-        select.columns = Columns::Named(columns);
-        select.group.clone_from(by);
+    if let Some(Command::Sort(order)) = commands.peek() {
+        select.order.clone_from(order);
         commands.next();
-    } else {
-        if let Some(Command::Sort(order)) = commands.peek() {
-            select.order.clone_from(order);
-            commands.next();
-        }
-        if let Some(Command::Head { count, from }) = commands.peek() {
-            select.limit = Some(*count);
-            select.offset = *from;
-            commands.next();
-        }
     }
-    Plan {
+    if let Some(Command::Head { count, from }) = commands.peek() {
+        select.limit = Some(*count);
+        select.offset = *from;
+        commands.next();
+    }
+    Ok(Plan {
         select,
         rest: commands.cloned().collect(),
-    }
+    })
 }
 
-/// The columns of the search's statement on an index with `mappings`, typed as PPL types them: a `sum` of `float`
-/// values is a `double`.
+/// The plan of a query whose first `stats` the search can count: only commands that a [`Scope`] follows are before it.
+fn counted(query: &Query) -> Result<Option<Plan>, SqlError> {
+    let mut scope = Scope::default();
+    scope.filter.clone_from(&query.filter);
+    let Some(at) = query
+        .commands
+        .iter()
+        .position(|command| matches!(command, Command::Stats(_)))
+    else {
+        return Ok(None);
+    };
+    for command in &query.commands[..at] {
+        if !scope.follow(command)? {
+            return Ok(None);
+        }
+    }
+    let Command::Stats(stats) = &query.commands[at] else {
+        return Ok(None);
+    };
+    Ok(Some(Plan {
+        select: Select {
+            index: query.index.clone(),
+            ..scope.select(stats)?
+        },
+        rest: query.commands[at + 1..].to_vec(),
+    }))
+}
+
+/// Checks that an index with `mappings` has the fields that the search's statement names.
 ///
 /// # Errors
 ///
 /// `Field [x] not found.` for a field the index does not have.
-pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<rows::Column>, SqlError> {
-    let mut named = select.group.clone();
-    if let Some(filter) = &select.filter {
-        filter.fields(&mut named);
-    }
-    named.extend(select.order.iter().map(|order| order.field.clone()));
-    let mut sums = Vec::new();
-    if let Columns::Named(items) = &select.columns {
-        for item in items {
-            if let Item::Aggregate(aggregate) = &item.item {
-                named.extend(aggregate.field.clone());
-                sums.push(aggregate.function == Function::Sum);
-            } else {
-                sums.push(false);
-            }
+pub fn check(select: &Select, mappings: &Mappings) -> Result<(), SqlError> {
+    let mut named = Vec::new();
+    if let Columns::Named(columns) = &select.columns {
+        for column in columns {
+            column.item.expr().fields(&mut named);
         }
     }
-    if let Some(missing) = named
+    let order = select.order.iter().map(|order| &order.expr);
+    let having = select.having.iter();
+    for expr in select
+        .filter
+        .iter()
+        .chain(&select.group)
+        .chain(having)
+        .chain(order)
+    {
+        expr.fields(&mut named);
+    }
+    match named
         .iter()
         .find(|name| fields::lookup(mappings, name).is_none())
     {
-        return Err(field_not_found(missing));
+        Some(missing) => Err(field_not_found(missing)),
+        None => Ok(()),
     }
-    let mut columns = rows::columns(select, mappings)?;
-    for (column, sum) in columns.iter_mut().zip(sums) {
-        if sum && column.kind.core() == "FLOAT" {
-            column.kind = FieldType::Double.into();
-        }
-    }
-    Ok(columns)
 }
 
 #[cfg(test)]

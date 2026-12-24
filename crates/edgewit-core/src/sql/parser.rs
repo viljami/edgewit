@@ -1,5 +1,5 @@
-//! The statements of OpenSearch's SQL (ADR 0046, ADR 0047): `SELECT` of fields, aggregates or `*` from one index
-//! expression, with `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET`; `SHOW TABLES LIKE` and
+//! The statements of OpenSearch's SQL (ADR 0046, ADR 0047): `SELECT` of fields, expressions or `*` from one
+//! index expression, with `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET`; `SHOW TABLES LIKE` and
 //! `DESCRIBE TABLES LIKE ... [COLUMNS LIKE ...]`.
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/sql/basic/>
 
@@ -7,7 +7,6 @@ use serde_json::{Number, Value};
 
 use super::{
     SqlError,
-    expression::Expr,
     lexer::{Token, tokens},
 };
 
@@ -17,9 +16,7 @@ mod condition;
 mod names;
 mod statement;
 
-pub use statement::{
-    Aggregate, Column, Columns, Condition, Expression, Function, Item, Op, Order, Select, Statement,
-};
+pub use statement::{Column, Columns, Expression, Item, Op, Order, Select, Statement};
 
 /// Parses one statement.
 ///
@@ -58,18 +55,6 @@ pub fn parse(sql: &str) -> Result<Statement, SqlError> {
     parser.end(statement)
 }
 
-/// The aggregate call `text` writes, such as `count(*)`, or `None` when it is no such call.
-#[must_use]
-pub fn aggregate_named(text: &str) -> Option<Aggregate> {
-    let mut parser = Parser {
-        text: text.to_owned(),
-        tokens: tokens(text).ok()?,
-        at: 0,
-    };
-    let aggregate = parser.aggregate().ok()??;
-    (parser.at == parser.tokens.len()).then_some(aggregate)
-}
-
 struct Parser {
     text: String,
     tokens: Vec<(Token, usize)>,
@@ -89,7 +74,7 @@ impl Parser {
     }
 
     fn select(&mut self) -> Result<Select, SqlError> {
-        let is_distinct = self.is_distinct();
+        let distinct = self.is_distinct();
         let columns = self.columns()?;
         if columns.are_values() && (self.at == self.tokens.len() || self.peek_symbol(";")) {
             return Ok(Select::of_values(columns));
@@ -110,11 +95,8 @@ impl Parser {
             self.keyword("BY")?;
             group = self.list(|parser| parser.group(&columns))?;
         }
-        if is_distinct && group.is_empty() {
-            group = names::distinct(&columns)?;
-        }
         let having = if self.take_keyword("HAVING") {
-            Some(self.or()?)
+            Some(names::unaliased(&self.condition()?, &columns))
         } else {
             None
         };
@@ -125,7 +107,8 @@ impl Parser {
             Vec::new()
         };
         let (limit, offset) = self.limits()?;
-        Ok(Select {
+        let select = Select {
+            distinct,
             columns,
             index,
             filter,
@@ -134,7 +117,8 @@ impl Parser {
             order,
             limit,
             offset,
-        })
+        };
+        Ok(select.filtered())
     }
 
     /// `LIMIT count`, `LIMIT offset, count` (the `MySQL` form) and `OFFSET offset`.
@@ -176,13 +160,8 @@ impl Parser {
     }
 
     fn order(&mut self) -> Result<Order, SqlError> {
-        let (field, expr) = match self.aggregate()? {
-            Some(aggregate) => (aggregate.name.clone(), Expr::Field(aggregate.name)),
-            None => match self.item()? {
-                Item::Expression(expression) => (expression.name, expression.expr),
-                item => (item.name().to_owned(), Expr::Field(item.name().to_owned())),
-            },
-        };
+        let item = self.item()?;
+        let (field, expr) = (item.name().to_owned(), item.expr());
         let ascending = if self.take_keyword("DESC") {
             false
         } else {
@@ -275,14 +254,6 @@ impl Parser {
         found
     }
 
-    fn symbol(&mut self, symbol: &str) -> Result<(), SqlError> {
-        if self.take_symbol(symbol) {
-            Ok(())
-        } else {
-            Err(self.unexpected())
-        }
-    }
-
     /// The error for the token at the current place, or for the end of the statement: OpenSearch names the token
     /// and the position just after it.
     fn unexpected(&self) -> SqlError {
@@ -350,7 +321,9 @@ pub(crate) fn select_of(sql: &str) -> Select {
 
 /// The field `name` compared with `value`, for tests.
 #[cfg(test)]
-pub(crate) fn compared(name: &str, op: Op, value: Value) -> Expr {
+pub(crate) fn compared(name: &str, op: Op, value: Value) -> super::expression::Expr {
+    use super::expression::Expr;
+
     Expr::Compare(
         op,
         Box::new(Expr::Field(name.to_owned())),

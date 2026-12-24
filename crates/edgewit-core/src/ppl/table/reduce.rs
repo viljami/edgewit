@@ -1,4 +1,4 @@
-//! The commands that compute or reduce rows (ADR 0050): `eval`, `dedup`, `top` and `rare`.
+//! The commands that compute or reduce rows (ADR 0050): `eval`, `stats`, `dedup`, `top` and `rare`.
 
 use std::{cmp::Ordering, collections::BTreeMap};
 
@@ -10,11 +10,26 @@ use crate::{
     sql::{
         SqlError,
         expression::{Context, Dialect, Expr},
-        grouped,
+        grouped::{self, Grouping, Groups},
+        parser::Select,
     },
 };
 
 impl Table {
+    /// The groups of the rows that `select` asks for.
+    pub(super) fn stats(self, select: &Select) -> Result<Self, SqlError> {
+        let context = Context::new(Dialect::Ppl);
+        let field = |name: &str| self.field(name).map(|found| found.kind);
+        let grouping = Grouping::new(select, &[], Dialect::Ppl, &field)?.of_rows();
+        let mut groups = Groups::default();
+        for row in &self.rows {
+            let read = |field: &str| row.get(field).cloned().unwrap_or(Value::Null);
+            grouping.add(&mut groups, &context, &read)?;
+        }
+        let rows = grouping.rows(groups, &context)?;
+        Ok(Self::of_groups(grouping.columns, rows))
+    }
+
     /// Each field set to its expression's value, row by row: a new field is shown last, a field shown before keeps
     /// its place.
     pub(super) fn eval(mut self, assignments: &[(String, Expr)]) -> Result<Self, SqlError> {

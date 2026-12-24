@@ -1,9 +1,11 @@
 //! The rows a PPL query's commands run on after its search (ADR 0048, ADR 0050): each row's values by column name,
 //! the columns shown, and the fields the next command may name.
 
+use std::cmp::Ordering;
+
 use serde_json::{Map, Value};
 
-use super::{field_not_found, parser::Command, unsupported};
+use super::{field_not_found, parser::Command};
 use crate::{
     mapping::{FieldType, Mappings},
     sql::{
@@ -11,6 +13,7 @@ use crate::{
         expression::{Bound, Context, Dialect, Expr, bind},
         grouped,
         kind::Kind,
+        parser::Order,
         rows::{self, Column},
     },
 };
@@ -77,10 +80,19 @@ impl Table {
     /// The rows of `stats`: each column under its alias or name.
     #[must_use]
     pub fn of_groups(columns: Vec<Column>, groups: Vec<Vec<Value>>) -> Self {
-        let columns: Vec<Column> = columns
-            .into_iter()
-            .map(|shown| column(shown.alias.unwrap_or(shown.name), shown.kind))
-            .collect();
+        let mut named: Vec<Column> = Vec::new();
+        for shown in columns {
+            let name = shown.alias.unwrap_or(shown.name);
+            // A name that is taken gets a number: `k`, `k0`, `k1`.
+            let is_free = |name: &String| named.iter().all(|other| other.name != *name);
+            let mut numbered = (0..).map(|number| format!("{name}{number}"));
+            let name = Some(name.clone())
+                .filter(is_free)
+                .or_else(|| numbered.find(is_free))
+                .unwrap_or(name);
+            named.push(column(name, shown.kind));
+        }
+        let columns = named;
         let rows = groups
             .into_iter()
             .map(|values| {
@@ -103,7 +115,7 @@ impl Table {
     ///
     /// # Errors
     ///
-    /// A field the rows do not have, and a `stats` after a command other than `where`.
+    /// A field the rows do not have, and a value that cannot be computed.
     pub fn apply(mut self, commands: &[Command]) -> Result<Self, SqlError> {
         for command in commands {
             self = self.run(command)?;
@@ -184,7 +196,7 @@ impl Table {
                     self.field(&by.field)?;
                 }
                 self.rows
-                    .sort_by(|left, right| grouped::compare_rows(order, left, right));
+                    .sort_by(|left, right| compare_rows(order, left, right));
                 self.ordered = true;
             }
             Command::Head { count, from } => {
@@ -207,9 +219,7 @@ impl Table {
                     }
                 }
             }
-            Command::Stats { .. } => {
-                return Err(unsupported("A [stats] after a command other than [where]"));
-            }
+            Command::Stats(select) => return self.stats(select),
             Command::Eval(assignments) => return self.eval(assignments),
             Command::Dedup {
                 count,
@@ -240,6 +250,24 @@ impl Table {
             })
             .collect()
     }
+}
+
+/// The order of two rows by `order`.
+fn compare_rows(
+    order: &[Order],
+    left: &Map<String, Value>,
+    right: &Map<String, Value>,
+) -> Ordering {
+    let value =
+        |row: &Map<String, Value>, by: &Order| row.get(&by.field).cloned().unwrap_or_default();
+    order
+        .iter()
+        .map(|by| {
+            let (left, right) = (value(left, by), value(right, by));
+            grouped::compare_values((&left, &right), by.ascending, by.nulls_first)
+        })
+        .find(|ordering| ordering.is_ne())
+        .unwrap_or(Ordering::Equal)
 }
 
 #[cfg(test)]

@@ -168,6 +168,20 @@ pub fn epoch_seconds(stamp: DateTime) -> f64 {
         .as_secs_f64()
 }
 
+/// The microseconds from 1970 to `stamp`.
+pub fn micros(stamp: DateTime) -> i64 {
+    let since = EPOCH.to_datetime(Time::midnight()).duration_until(stamp);
+    i64::try_from(since.as_micros()).unwrap_or(i64::MAX)
+}
+
+/// The date and time `micros` microseconds from 1970.
+pub fn of_micros(micros: i64) -> Option<DateTime> {
+    EPOCH
+        .to_datetime(Time::midnight())
+        .checked_add(jiff::SignedDuration::from_micros(micros))
+        .ok()
+}
+
 /// The zone `name` names: `UTC`, `Z`, `Europe/Helsinki` or an offset from `-13:59` to `+14:00`.
 pub fn zone(name: &str) -> Option<TimeZone> {
     if name == "Z" {
