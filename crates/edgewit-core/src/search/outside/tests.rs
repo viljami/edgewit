@@ -41,6 +41,7 @@ fn marked(query: &Query) -> usize {
 #[case::own_fuzzy(json!({"fuzzy": {"k": "a"}}), 0)]
 #[case::any_of_several(json!({"multi_match": {"query": "a", "fields": ["k", "o.k"]}}), 1)]
 #[case::own_several(json!({"multi_match": {"query": "a", "fields": ["k", "t"]}}), 0)]
+#[case::one(json!({"exists": {"field": "o.k"}}), 1)]
 #[case::object(json!({"exists": {"field": "b"}}), 1)]
 #[case::own_object(json!({"exists": {"field": "r"}}), 0)]
 #[case::pattern(json!({"exists": {"field": "b.*"}}), 1)]
@@ -88,4 +89,14 @@ fn what_is_left_of_a_clause(mappings: Mappings, #[case] query: Value, #[case] le
     };
     let found = held(&parsed(&query), &mappings).map(sorted);
     assert_eq!(found, left.map(|left| sorted(parsed(&left))));
+}
+
+#[rstest]
+fn a_fuzzy_clause_keeps_the_fields_of_documents(mappings: Mappings) {
+    let Query::Fuzzy(mut query) = parsed(&json!({"fuzzy": {"k": "a"}})) else {
+        panic!("a fuzzy clause");
+    };
+    let own = Query::Fuzzy(query.clone());
+    query.fields.push(("o.k".to_owned(), 1.0));
+    assert_eq!(held(&Query::Fuzzy(query), &mappings), Some(own));
 }

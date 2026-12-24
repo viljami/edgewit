@@ -191,3 +191,27 @@ fn a_query_is_unscored_until_its_scores_decide_what_matches() {
     assert!(nesting.unscored().is_unscored());
     assert!(!nesting.unscored().scored().is_unscored());
 }
+
+#[rstest]
+#[case::outside(json!({"a": {"terms": {"field": "c.k"}}}), json!([]))]
+#[case::own(json!({"a": {"terms": {"field": "n"}}}), json!([{"key": 1, "doc_count": 1}]))]
+fn an_aggregation_sees_the_fields_of_documents(#[case] aggs: Value, #[case] buckets: Value) {
+    let index = index(&[json!({"n": 1, "c": [{"k": "a"}]})]);
+    let found = index.search(&json!({"aggs": aggs}), Restriction::default());
+    assert_eq!(found.aggregations.unwrap()["a"]["buckets"], buckets);
+}
+
+#[rstest]
+#[case::text(json!({"query_string": {"query": "c.k:a"}}))]
+#[case::exists(json!({"exists": {"field": "c.k"}}))]
+fn an_object_has_its_fields(#[case] query: Value) {
+    let index = index(&[
+        json!({"c": [{"k": "b"}, {"k": "a"}]}),
+        json!({"c": [{"p": 1}]}),
+    ]);
+    let nested = json!({"query": {"nested": {"path": "c", "query": query, "inner_hits": {}}}});
+    let whole = json!({"query": query});
+    let found = |body| index.search(body, Restriction::default()).hits.len();
+    assert_eq!(found(&nested), 1);
+    assert_eq!(found(&whole), 0, "outside of nested");
+}
