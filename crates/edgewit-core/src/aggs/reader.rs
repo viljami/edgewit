@@ -77,11 +77,7 @@ impl Reader {
         aggs.iter()
             .zip(plans)
             .map(|(agg, plan)| {
-                let columns = if plan.path.is_empty() {
-                    Columns::default()
-                } else {
-                    Columns::in_millis(reader, &plan.path, plan.dates)?
-                };
+                let columns = plan.columns(reader)?;
                 let slotting = slotting(agg, &plan.typed, &columns);
                 let spans = match (slotting, columns.only_i64()) {
                     (Slotting::Numbers { rule, .. }, Some(column))
