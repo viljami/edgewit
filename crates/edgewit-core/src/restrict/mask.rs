@@ -6,7 +6,7 @@
 //! uses a masked field in them, or a script, which could read any field, is refused ([`in_use`]). So is `explain`, which
 //! names the words that a query found.
 
-use std::{fmt, sync::Arc};
+use std::{fmt, slice, sync::Arc};
 
 use serde_json::{Map, Value};
 
@@ -165,10 +165,15 @@ fn shown_in(mask: &dyn Mask, value: &Value) -> Option<String> {
     match value {
         Value::Object(map) => map.iter().find_map(|(key, inner)| {
             if ["top_hits", "top_metrics", "inner_hits"].contains(&key.as_str()) {
-                if let Some(found) = inner.get("sort").and_then(|sort| sorted_in(mask, sort)) {
+                // A `collapse` takes a list of them.
+                let hits = inner
+                    .as_array()
+                    .map_or(slice::from_ref(inner), Vec::as_slice);
+                let mut sorts = hits.iter().filter_map(|hits| hits.get("sort"));
+                if let Some(found) = sorts.find_map(|sort| sorted_in(mask, sort)) {
                     return Some(format!("a sort of [{key}] on {found}"));
                 }
-                if is_on(inner.get("explain")) {
+                if hits.iter().any(|hits| is_on(hits.get("explain"))) {
                     return Some(EXPLAIN.to_owned());
                 }
             }
