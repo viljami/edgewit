@@ -15,6 +15,11 @@ fn name(text: &str) -> Token {
     name("n"), Token::Symbol(">="), Token::Number("1.5".into()), Token::Symbol("<>"), Token::Symbol("!="),
     Token::Symbol("("),
 ])]
+#[case::exponents("1.5e3 2E-1 3e", vec![
+    Token::Number("1.5e3".into()), Token::Number("2E-1".into()), Token::Number("3".into()), name("e"),
+])]
+#[case::a_remainder("n%2", vec![name("n"), Token::Symbol("%"), Token::Number("2".into())])]
+#[case::a_pattern("SHOW TABLES LIKE a%", vec![name("SHOW"), name("TABLES"), name("LIKE"), name("a%")])]
 fn tokens_are_read(#[case] sql: &str, #[case] expected: Vec<Token>) {
     let read: Vec<Token> = tokens(sql)
         .unwrap_or_default()

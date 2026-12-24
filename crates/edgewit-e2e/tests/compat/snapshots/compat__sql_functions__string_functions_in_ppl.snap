@@ -1,0 +1,40 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_functions.rs
+expression: ppl
+---
+upper('aé') | string | "AÉ"
+lower('AÉ') | string | "aé"
+trim('  a ') | string | "a"
+ltrim('  a ') | string | "a "
+rtrim(' a  ') | string | " a"
+length('aé') | int | 2
+concat('a','b','c') | string | "abc"
+concat_ws(',','a','b') | string | "a,b"
+substring('hello',2) | string | "ello"
+substring('hello',2,3) | string | "ell"
+substring('hello',-3,2) | string | ""
+substr('hello',0) | string | "hello"
+left('hello',2) | string | "he"
+left('hello',9) | string | "hello"
+right('hello',3) | string | "llo"
+right('hello',9) | string | "hello"
+right('abc',0) | string | ""
+locate('z','abc') | int | 0
+locate('b','abcb') | int | 2
+locate('b','abcb',3) | int | 4
+locate('','abc') | int | 1
+position('b' IN 'abc') | int | 2
+replace('aaa','a','b') | string | "bbb"
+replace('abc','','-') | string | "-a-b-c-"
+reverse('abc') | string | "cba"
+ascii('a') | int | 97
+ascii('') | int | 0
+ascii('é') | int | 233
+strcmp('a','b') | int | -1
+strcmp('b','a') | int | 1
+strcmp('a','a') | int | 0
+substring('hello',0,3) | string | "he"
+substring('hello',-3) | string | "hello"
+strcmp('a','c') | int | -1
+upper(t) | string | "HELLO AB" "HELLO A" "HELLO A" "HELLO B" "HELLO C"
+length(t) | int | 8 7 7 7 7

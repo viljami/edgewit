@@ -1,0 +1,113 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_functions.rs
+expression: sql
+---
+rand(5) | float | 0.73051983
+if(n>2,'x','y') | keyword | "x" "y" "x" "y" "y"
+if(n>2,1,2.5) | double | 1 2.5 1 2.5 2.5
+ifnull(f,0) | double | 9.0 1.5 0 2.5 0.5
+ifnull(null,1) | integer | 1
+nullif(n,1) | integer | 5 null 3 2 -4
+typeof(ts) | keyword | "TIMESTAMP"
+typeof(date(ts)) | keyword | "DATE"
+typeof(n) | keyword | "INTEGER"
+typeof(f) | keyword | "DOUBLE"
+typeof(k) | keyword | "KEYWORD"
+typeof(b) | keyword | "BOOLEAN"
+typeof(1) | keyword | "INTEGER"
+typeof(1.5) | keyword | "DOUBLE"
+typeof(n+1) | keyword | "INTEGER"
+cast(n as string) | keyword | "5" "1" "3" "2" "-4"
+cast(f as int) | integer | 9 1 null 2 0
+cast(-1.7 as int) | integer | -1
+cast(n as double) | double | 5.0 1.0 3.0 2.0 -4.0
+cast(n as float) | float | 5.0 1.0 3.0 2.0 -4.0
+cast(n as long) | long | 5 1 3 2 -4
+cast('12' as int) | integer | 12
+cast('1.5' as double) | double | 1.5
+cast(ts as date) | date | "1999-07-04" "2024-01-31" "2023-12-31" "2024-02-29" null
+cast(ts as time) | time | "12:00:00" "10:15:30" "00:00:00" "23:59:59.123" null
+cast(ts as string) | keyword | "1999-07-04 12:00:00" "2024-01-31 10:15:30" "2023-12-31 00:00:00" "2024-02-29 23:59:59.123" null
+cast(b as int) | integer | 0 1 1 0 null
+cast(b as string) | keyword | "false" "true" "true" "false" null
+cast(1.0 as string) | keyword | "1.0"
+cast(1e3 as string) | keyword | "1000.0"
+cast(0.1 as float) | float | 0.1
+cast('2024-01-01' as timestamp) | timestamp | "2024-01-01 00:00:00"
+cast('true' as boolean) | boolean | true
+cast('yes' as boolean) | boolean | false
+cast(2 as boolean) | boolean | true
+case when n>2 then 'big' when n>0 then 'mid' else 'small' end | keyword | "big" "mid" "big" "mid" "small"
+case when n>9 then 1 end | integer | null
+case n when 1 then 'one' else 'other' end | keyword | "other" "one" "other" "other" "other"
+n -1 | integer | 4 0 2 1 -5
+n%2 | integer | 1 1 1 0 0
+n % 2 | integer | 1 1 1 0 0
+n+1 | integer | 6 2 4 3 -3
+n+f | double | 14.0 2.5 null 4.5 -3.5
+n/2 | integer | 2 0 1 1 -2
+n/2.0 | double | 2.5 0.5 1.5 1.0 -2.0
+n/0 | integer | null
+5 % 3 | integer | 2
+-5 % 3 | integer | -2
+5.5 % 2 | double | 1.5
+1 + 2 * 3 - 4 / 2 | integer | 5
+3000000000 + 1 | long | 3000000001
+f = 1.5 | boolean | false true null false false
+n > 1 and b | boolean | false false true false false
+n > 1 or b | boolean | true true true true null
+not b | boolean | true false false true null
+null and true | boolean | null
+b = true | boolean | false true true false null
+k = 'a' | boolean | false true true false false
+k <> 'a' | boolean | true false false true true
+k like 'A%' | boolean | true true true false false
+k not like 'a%' | boolean | false false false true true
+k regexp 'a.*' | integer | 0 1 1 0 0
+n in (1,2) | boolean | false true false true false
+n not in (1,2) | boolean | true false true false true
+n between 2 and 3 | boolean | false false true true false
+n not between 2 and 3 | boolean | true true false false true
+ts > '2024-01-01' | boolean | false true false true null
+ts = date('2024-01-01') | boolean | false false false false null
+date(ts) > '2024-01-01' | boolean | false true false true null
+time(ts) > '10:00:00' | boolean | true true false true null
+ts between '2024-01-01' and '2024-02-01' | boolean | false true false false null
+1 = 1.0 | boolean | true
+DATE '2024-01-01' | date | "2024-01-01"
+TIME '10:00:00' | time | "10:00:00"
+TIMESTAMP '2024-01-01 10:00:00' | timestamp | "2024-01-01 10:00:00"
+null | undefined | null
+true | boolean | true
+1.5e3 | double | 1500.0
+10000000000 | long | 10000000000
+k = null | boolean | null
+n+null | integer | null
+ifnull(n,1.5) | double | 5 1 3 2 -4
+nullif(k,'a') | keyword | "Ab" null null "b" "c"
+case when b then 1 else null end | integer | null 1 1 null null
+cast(k as boolean) | boolean | false
+cast(3000000000 as int) | integer | -1294967296
+cast(b as double) | double | 0.0 1.0 1.0 0.0 null
+cast(date(ts) as timestamp) | timestamp | "1999-07-04 00:00:00" "2024-01-31 00:00:00" "2023-12-31 00:00:00" "2024-02-29 00:00:00" null
+cast(n as boolean) | boolean | true
+cast(t as string) | keyword | "hello Ab" "hello a" "hello a" "hello b" "hello c"
+cast(n as integer) | integer | 5 1 3 2 -4
+ts in ('2024-01-31 10:15:30') | boolean | false true false false null
+k between 'a' and 'b' | boolean | false true true true false
+k regexp 'A' | integer | 0
+k regexp 'Ab|b' | integer | 1 0 0 1 0
+null is null | boolean | true
+n is null and true | boolean | false
+b and null | boolean | false null null false null
+typeof(null) | keyword | "UNDEFINED"
+typeof(t) | keyword | "TEXT"
+typeof(interval 1 day) | keyword | "INTERVAL"
+typeof(ts > ts) | keyword | "BOOLEAN"
+b = 'true' | boolean | false true true false null
+date(ts) = ts | boolean | false false true false null
+time(ts) = ts | boolean | false false false false null
+1 between 1 and null | boolean | null
+cast(1 as double) / 3 | double | 0.3333333333333333
+1.0 / 3 | double | 0.3333333333333333
+cast(1 as float) / 3 | float | 0.33333334

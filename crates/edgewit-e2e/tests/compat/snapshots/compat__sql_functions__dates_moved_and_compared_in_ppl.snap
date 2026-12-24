@@ -1,0 +1,98 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_functions.rs
+expression: ppl
+---
+to_days(ts) | bigint | 730304 739281 739250 739310 null
+to_seconds(ts) | bigint | 63098308800 63873915330 63871200000 63876470399 null
+to_seconds(240101) | bigint | 63871286400
+unix_timestamp(ts) | double | 931089600.0 1706696130.0 1703980800.0 1709251199.123 null
+unix_timestamp(DATE('2024-01-01')) | double | 1704067200.0
+unix_timestamp(20240101101112) | double | 1704103872.0
+from_unixtime(1700000000) | timestamp | "2023-11-14 22:13:20"
+from_unixtime(1700000000.5) | timestamp | "2023-11-14 22:13:20.5"
+from_unixtime(1700000000,'%H:%i') | string | "22:13"
+datediff(ts,'2024-01-01') | bigint | -8947 30 -1 59 null
+timediff('10:00:00','11:00:00') | time | "23:00:00"
+timediff('11:00:00','10:00:00') | time | "01:00:00"
+date_add(ts,INTERVAL 1 DAY) | timestamp | "1999-07-05 12:00:00" "2024-02-01 10:15:30" "2024-01-01 00:00:00" "2024-03-01 23:59:59.123" null
+date_add('2024-01-31',INTERVAL 1 MONTH) | timestamp | "2024-02-29 00:00:00"
+date_add(DATE('2024-01-31'),INTERVAL 1 HOUR) | timestamp | "2024-01-31 01:00:00"
+date_sub(ts,INTERVAL 2 WEEK) | timestamp | "1999-06-20 12:00:00" "2024-01-17 10:15:30" "2023-12-17 00:00:00" "2024-02-15 23:59:59.123" null
+adddate(ts,3) | timestamp | "1999-07-07 12:00:00" "2024-02-03 10:15:30" "2024-01-03 00:00:00" "2024-03-03 23:59:59.123" null
+adddate(ts,INTERVAL 1 HOUR) | timestamp | "1999-07-04 13:00:00" "2024-01-31 11:15:30" "2023-12-31 01:00:00" "2024-03-01 00:59:59.123" null
+subdate(ts,3) | timestamp | "1999-07-01 12:00:00" "2024-01-28 10:15:30" "2023-12-28 00:00:00" "2024-02-26 23:59:59.123" null
+timestampadd(MONTH,1,ts) | timestamp | "1999-08-04 12:00:00" "2024-02-29 10:15:30" "2024-01-31 00:00:00" "2024-03-29 23:59:59.123" null
+timestampadd(WEEK,1,ts) | timestamp | "1999-07-11 12:00:00" "2024-02-07 10:15:30" "2024-01-07 00:00:00" "2024-03-07 23:59:59.123" null
+timestampadd(MICROSECOND,1,ts) | timestamp | "1999-07-04 12:00:00.000001" "2024-01-31 10:15:30.000001" "2023-12-31 00:00:00.000001" "2024-02-29 23:59:59.123001" null
+extract(YEAR FROM ts) | bigint | 1999 2024 2023 2024 null
+extract(QUARTER FROM ts) | bigint | 3 1 4 1 null
+extract(WEEK FROM ts) | bigint | 26 5 52 9 null
+extract(MICROSECOND FROM ts) | bigint | 0 0 0 123000 null
+extract(SECOND_MICROSECOND FROM ts) | bigint | 0 30000000 0 59123000 null
+extract(MINUTE_MICROSECOND FROM ts) | bigint | 0 1530000000 0 5959123000 null
+extract(MINUTE_SECOND FROM ts) | bigint | 0 1530 0 5959 null
+extract(HOUR_MICROSECOND FROM ts) | bigint | 120000000000 101530000000 0 235959123000 null
+extract(HOUR_SECOND FROM ts) | bigint | 120000 101530 0 235959 null
+extract(HOUR_MINUTE FROM ts) | bigint | 1200 1015 0 2359 null
+extract(DAY_MICROSECOND FROM ts) | bigint | 4120000000000 31101530000000 31000000000000 29235959123000 null
+extract(DAY_SECOND FROM ts) | bigint | 4120000 31101530 31000000 29235959 null
+extract(DAY_MINUTE FROM ts) | bigint | 41200 311015 310000 292359 null
+extract(DAY_HOUR FROM ts) | bigint | 412 3110 3100 2923 null
+extract(YEAR_MONTH FROM ts) | bigint | 199907 202401 202312 202402 null
+makedate(2024,60) | date | "2024-02-29"
+makedate(24,5) | date | "0024-01-05"
+makedate(2024,0) | date | null
+makedate(70,1) | date | "0070-01-01"
+makedate(2023,366) | date | "2024-01-01"
+makedate(2024,1.6) | date | "2024-01-02"
+maketime(1,2,3) | time | "01:02:03"
+maketime(1,2,3.5) | time | "01:02:03.5"
+maketime(-1,2,3) | time | null
+period_add(202401,2) | int | 202403
+period_add(2401,2) | int | 202403
+period_add(202401,-2) | int | 202311
+period_diff(202401,199912) | int | 289
+sec_to_time(3661) | time | "01:01:01"
+sec_to_time(100000) | time | "03:46:40"
+sec_to_time(1.5) | time | "00:00:01.5"
+sec_to_time(-1) | time | "23:59:59"
+time_to_sec('10:00:00') | bigint | 36000
+time_to_sec(ts) | bigint | 43200 36930 0 86399 null
+from_days(738000) | date | "2020-07-29"
+convert_tz(ts,'+00:00','+05:30') | timestamp | "1999-07-04 17:30:00" "2024-01-31 15:45:30" "2023-12-31 05:30:00" "2024-03-01 05:29:59.123" null
+convert_tz('2024-01-01 00:00:00','UTC','Europe/Helsinki') | timestamp | "2024-01-01 02:00:00"
+convert_tz('2024-01-01 00:00:00','UTC','Nope') | timestamp | null
+to_seconds(70101) | bigint | 63334828800
+to_seconds(101) | bigint | 63113904000
+to_seconds(20240101) | bigint | 63871286400
+unix_timestamp(240101) | double | 1704067200.0
+unix_timestamp(700101) | double | 0.0
+unix_timestamp(240101101112) | double | 1704103872.0
+from_unixtime(32536771200) | timestamp | null
+from_unixtime(0) | timestamp | "1970-01-01 00:00:00"
+makedate(0,1) | date | "2000-01-01"
+makedate(2024.5,1) | date | "2025-01-01"
+maketime(1.4,1.5,1) | time | "01:02:01"
+maketime(23,59,59.999) | time | "23:59:59.999"
+period_add(7001,1) | int | 197002
+period_add(0,1) | int | null
+period_add(202413,1) | int | null
+period_diff(2401,7001) | int | 648
+convert_tz(ts,'+00:00','+14:00') | timestamp | "1999-07-05 02:00:00" "2024-02-01 00:15:30" "2023-12-31 14:00:00" "2024-03-01 13:59:59.123" null
+convert_tz(ts,'+00:00','+15:00') | timestamp | null
+convert_tz(ts,'nope','+01:00') | timestamp | null
+convert_tz(ts,'+00:00','Z') | timestamp | "1999-07-04 12:00:00" "2024-01-31 10:15:30" "2023-12-31 00:00:00" "2024-02-29 23:59:59.123" null
+convert_tz(ts,'+00:00','+1:00') | timestamp | null
+extract(HOUR FROM TIME('10:11:12')) | bigint | 10
+extract(DAY FROM '2024-01-05') | bigint | 5
+extract(DAY FROM DATE('2024-01-05')) | bigint | 5
+extract(HOUR FROM DATE('2024-01-05')) | bigint | 0
+timestampadd(DAY,1,'2024-01-31') | timestamp | "2024-02-01 00:00:00"
+time_to_sec('2024-01-01 10:00:00') | bigint | 36000
+timestampdiff(DAY,ts,'2025-01-01 00:00:00') | bigint | 9312 335 367 306 null
+timestampdiff(MONTH,ts,'2025-01-01 00:00:00') | bigint | 305 11 12 10 null
+timestampdiff(SECOND,'2025-01-01 00:00:00',ts) | bigint | -804600000 -28993470 -31708800 -26438400 null
+timestampdiff(DAY,'2024-01-01','2024-01-31') | bigint | 30
+timestampdiff(DAY,DATE('2024-01-01'),ts) | bigint | -8946 30 -1 59 null
+timestampdiff(HOUR,TIME('10:00:00'),TIME('12:00:00')) | bigint | 2
+sec_to_time('5') | time | "00:00:05"

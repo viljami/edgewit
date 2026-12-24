@@ -40,5 +40,5 @@ fn jdbc_names_ppl_types_and_has_no_status() {
             "datarows": [["a", 1, 2, null]], "total": 1, "size": 1,
         })
     );
-    assert_eq!(type_name(&FieldType::Date(None)), "timestamp");
+    assert_eq!(type_name(&FieldType::Date(None).into()), "timestamp");
 }

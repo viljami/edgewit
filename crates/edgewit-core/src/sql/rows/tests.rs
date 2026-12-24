@@ -2,7 +2,13 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{columns, hash_order, row, timestamp};
-use crate::{mapping::Mappings, sql::parser::select_of};
+use crate::{
+    mapping::Mappings,
+    sql::{
+        expression::{Context, Dialect},
+        parser::select_of,
+    },
+};
 
 #[test]
 fn every_field_comes_in_java_hash_map_order() {
@@ -31,8 +37,8 @@ fn rows_show_each_value_in_its_column_type() {
         json!({"ts": "2024-02-02", "d": 2, "k": 5, "n": ["7", 8], "o": {"x": "p"}, "g": "1,2"});
 
     assert_eq!(
-        row(&columns, &source),
-        vec![
+        row(&columns, &source, &Context::new(Dialect::Sql)),
+        Ok(vec![
             json!("2024-02-02 00:00:00"),
             json!(2.0),
             json!("5"),
@@ -40,9 +46,12 @@ fn rows_show_each_value_in_its_column_type() {
             json!("p"),
             json!({"lat": 1.0, "lon": 2.0}),
             json!({"x": "p"}),
-        ]
+        ])
     );
-    assert_eq!(row(&columns, &json!({})), vec![Value::Null; 7]);
+    assert_eq!(
+        row(&columns, &json!({}), &Context::new(Dialect::Sql)),
+        Ok(vec![Value::Null; 7])
+    );
 }
 
 fn mappings() -> Mappings {
@@ -72,8 +81,12 @@ fn expression_columns_are_named_as_written_and_computed() {
         ]
     );
     assert_eq!(
-        row(&found, &json!({"k": "ab", "n": "4"})),
-        [json!("AB"), json!(5), json!(2)]
+        row(
+            &found,
+            &json!({"k": "ab", "n": "4"}),
+            &Context::new(Dialect::Sql)
+        ),
+        Ok(vec![json!("AB"), json!(5), json!(2)])
     );
 }
 
@@ -106,7 +119,11 @@ fn a_field_alias_shows_the_values_of_its_field() {
         ("SELECT * FROM i", json!([7, 7])),
     ] {
         let columns = columns(&select_of(statement), &mappings).unwrap_or_default();
-        assert_eq!(json!(row(&columns, &source)), expected, "{statement}");
+        assert_eq!(
+            json!(row(&columns, &source, &Context::new(Dialect::Sql)).unwrap_or_default()),
+            expected,
+            "{statement}"
+        );
         assert_eq!(columns[0].schema()["type"], "long");
     }
 }
