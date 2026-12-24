@@ -34,6 +34,7 @@ impl On<'_> {
             missing: missing(spec, kind)?,
             kind,
             dates,
+            is_mapped: fields::lookup(self.mappings, &spec.field).is_some(),
         })
     }
 

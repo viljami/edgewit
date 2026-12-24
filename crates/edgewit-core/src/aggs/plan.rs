@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use serde_json::Value;
-use tantivy::DocId;
+use tantivy::{DocId, SegmentReader};
 
 use super::{
     decimal::Decimal,
@@ -27,6 +27,9 @@ use crate::{
 pub struct Plan {
     /// The `_fields` path read.
     pub path: String,
+    /// Whether the mappings have the field. Its column may be there when they do not: they lack the fields that
+    /// field-level security hides.
+    is_mapped: bool,
     pub typed: Typed,
     /// What the column counts, for a date: an aggregation reads milliseconds.
     pub dates: Option<Unit>,
@@ -47,6 +50,19 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// The columns of the values in `segment`: none of a field without a mapping.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn columns(&self, segment: &SegmentReader) -> tantivy::Result<Columns> {
+        if self.is_mapped {
+            Columns::in_millis(segment, &self.path, self.dates)
+        } else {
+            Ok(Columns::default())
+        }
+    }
+
     /// A number as text: in the aggregation's `format`, or as the field shows it ([`Typed::text`]).
     #[must_use]
     pub fn text(&self, value: f64) -> Option<String> {
@@ -176,6 +192,7 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         decimal,
         missing,
         path,
+        is_mapped: field.is_some(),
         dates: field.and_then(Unit::of),
         typed,
         ranges,

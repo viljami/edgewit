@@ -26,6 +26,7 @@ impl SegmentKeys {
             .iter()
             .map(|field| match field.kind {
                 SortKind::Score | SortKind::Doc | SortKind::ShardDoc | SortKind::Index => Ok(None),
+                _ if !field.is_mapped => Ok(Some(Columns::default())),
                 _ => {
                     let columns = Columns::open(reader, &field.spec.field)?;
                     Ok(Some(match &field.dates {

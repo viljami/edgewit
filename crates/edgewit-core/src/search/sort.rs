@@ -69,6 +69,9 @@ pub struct SortField {
     pub missing: Key,
     /// For a field of dates, how they are read.
     pub dates: Option<Dates>,
+    /// Whether the mappings have the field. One that they lack has no values, also when its column does: field-level
+    /// security may hide it.
+    pub is_mapped: bool,
 }
 
 /// How a sort reads a field of dates.
