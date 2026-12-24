@@ -218,6 +218,7 @@ mod sql_cursor;
 mod sql_function_lists;
 mod sql_functions;
 mod sql_grouped;
+mod sql_groups;
 mod stacked_words;
 mod stats;
 mod stored_scripts;

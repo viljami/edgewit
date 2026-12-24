@@ -1,0 +1,108 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_groups.rs
+expression: "lines.join(\"\\n\")"
+---
+stats count() by span(n, 2)
+  count(): bigint, span(n,2): int | [[1,-4],[1,0],[2,2],[1,4]]
+stats count() by span(n, 1.5)
+  count(): bigint, span(n,1.5): double | [[1,-4.5],[1,0.0],[1,1.5],[1,3.0],[1,4.5]]
+stats sum(n) by span(f, 0.5)
+  sum(n): bigint, span(f,0.5): double | [[3,null],[-4,0.5],[1,1.5],[2,2.5],[5,9.0]]
+stats count() as c by span(ts, 1y) as y
+  c: bigint, y: timestamp | [[1,"1999-01-01 00:00:00"],[1,"2023-01-01 00:00:00"],[2,"2024-01-01 00:00:00"]]
+stats count() by span(ts, 1month)
+  count(): bigint, span(ts,1month): timestamp | [[1,"1999-07-01 00:00:00"],[1,"2023-12-01 00:00:00"],[1,"2024-01-01 00:00:00"],[1,"2024-02-01 00:00:00"]]
+stats count() by span(ts, 1q)
+  count(): bigint, span(ts,1q): timestamp | [[1,"1999-07-01 00:00:00"],[1,"2023-10-01 00:00:00"],[2,"2024-01-01 00:00:00"]]
+stats count() by span(ts, 1w)
+  count(): bigint, span(ts,1w): timestamp | [[1,"1999-06-28 00:00:00"],[1,"2023-12-25 00:00:00"],[1,"2024-01-29 00:00:00"],[1,"2024-02-26 00:00:00"]]
+stats count() by span(ts, 3d)
+  count(): bigint, span(ts,3d): timestamp | [[1,"1999-07-04 00:00:00"],[1,"2023-12-31 00:00:00"],[1,"2024-01-30 00:00:00"],[1,"2024-02-29 00:00:00"]]
+stats count() by span(ts, 1d) as day, b
+  count(): bigint, day: timestamp, b: boolean | [[1,"1999-07-04 00:00:00",false],[1,"2024-02-29 00:00:00",false],[1,"2023-12-31 00:00:00",true],[1,"2024-01-31 00:00:00",true]]
+stats count() by span(ts, 5h)
+  count(): bigint, span(ts,5h): timestamp | [[1,"1999-07-04 11:00:00"],[1,"2023-12-30 21:00:00"],[1,"2024-01-31 08:00:00"],[1,"2024-02-29 22:00:00"]]
+stats count() by span(ts, 30m)
+  count(): bigint, span(ts,30m): timestamp | [[1,"1999-07-04 12:00:00"],[1,"2023-12-31 00:00:00"],[1,"2024-01-31 10:00:00"],[1,"2024-02-29 23:30:00"]]
+stats count() by span(ts, 10s) as x, k
+  count(): bigint, x: timestamp, k: string | [[1,"1999-07-04 12:00:00","Ab"],[1,"2023-12-31 00:00:00","a"],[1,"2024-01-31 10:15:30","a"],[1,"2024-02-29 23:59:50","b"]]
+stats count() by span(ts, 100ms)
+  count(): bigint, span(ts,100ms): timestamp | [[1,"1999-07-04 12:00:00"],[1,"2023-12-31 00:00:00"],[1,"2024-01-31 10:15:30"],[1,"2024-02-29 23:59:59.1"]]
+stats count() by span(ts, 5)
+  count(): bigint, span(ts,5): timestamp | [[1,null],[1,"1999-07-04 12:00:00"],[1,"2023-12-31 00:00:00"],[1,"2024-01-31 10:15:30"],[1,"2024-02-29 23:59:59.12"]]
+stats count() by k, span(n, 5)
+  count(): bigint, span(n,5): int, k: string | [[1,5,"Ab"],[2,0,"a"],[1,0,"b"],[1,-5,"c"]]
+stats count() by span(n, 0)
+  400 Bad Request "ArithmeticException": / by zero
+stats sum(n * 2), avg(f + n) by k
+  sum(n * 2): bigint, avg(f + n): double, k: string | [[10,14.0,"Ab"],[8,2.5,"a"],[4,4.5,"b"],[-8,-3.5,"c"]]
+stats count(eval(n > 1)) as c, count(eval(n > 100)) by k
+  c: bigint, count(eval(n > 100)): bigint, k: string | [[1,0,"Ab"],[1,0,"a"],[1,0,"b"],[0,0,"c"]]
+stats count, count( n ), avg( n+1 )
+  count: bigint, count( n ): bigint, avg( n+1 ): double | [[5,5,2.4]]
+stats distinct_count(k), dc(n), c(), count(f), values(k), list(k)
+  distinct_count(k): bigint, dc(n): bigint, c(): bigint, count(f): bigint, values(k): array, list(k): array | [[4,5,5,4,["Ab","a","b","c"],["a","b","a","c","Ab"]]]
+stats distinct_count_approx(k), max(n + 1), min(upper(k))
+  distinct_count_approx(k): bigint, max(n + 1): bigint, min(upper(k)): string | [[4,6,"A"]]
+stats var_pop(n), var_samp(n), stddev_pop(n), stddev_samp(n)
+  var_pop(n): double, var_samp(n): double, stddev_pop(n): double, stddev_samp(n): double | [[9.04,11.3,3.006659275674582,3.361547262794322]]
+stats percentile(n, 50), median(n), first(n), last(n)
+  percentile(n, 50): int, median(n): int, first(n): int, last(n): int | [[2,2,1,5]]
+stats percentile(f, 90) by b
+  percentile(f, 90): double, b: boolean | [[0.5,null],[9.0,false],[1.5,true]]
+stats list(n), values(n), list(f) by b
+  list(n): array, values(n): array, list(f): array, b: boolean | [[["-4"],["-4"],["0.5"],null],[["2","5"],["2","5"],["2.5","9.0"],false],[["1","3"],["1","3"],["1.5"],true]]
+stats list(k), values(b), values(ts), list(ts)
+  list(k): array, values(b): array, values(ts): array, list(ts): array | [[["a","b","a","c","Ab"],["false","true"],["1999-07-04 12:00:00","2023-12-31 00:00:00","2024-01-31 10:15:30","2024-02-29 23:59:59.123"],["2024-01-31 10:15:30","2024-02-29 23:59:59.123","2023-12-31 00:00:00","1999-07-04 12:00:00"]]]
+stats max(ts), min(ts), first(ts), last(k) by b
+  max(ts): timestamp, min(ts): timestamp, first(ts): timestamp, last(k): string, b: boolean | [[null,null,null,"c",null],["2024-02-29 23:59:59.123","1999-07-04 12:00:00","2024-02-29 23:59:59.123","Ab",false],["2024-01-31 10:15:30","2023-12-31 00:00:00","2024-01-31 10:15:30","a",true]]
+stats min(k), max(k), max(b), count(t), dc(t)
+  min(k): string, max(k): string, max(b): boolean, count(t): bigint, dc(t): bigint | [["Ab","c",true,5,4]]
+stats sum(k)
+  sum(k): double | [[0.0]]
+stats var_pop(k)
+  var_pop(k): double | [[null]]
+stats avg(ts)
+  400 Bad Request "ExpressionEvaluationException": Aggregation function AVG expects field type {[INTEGER]|[DOUBLE]}, but got [TIMESTAMP]
+stats sum(b)
+  400 Bad Request "ExpressionEvaluationException": Aggregation function SUM expects field type {[INTEGER]|[DOUBLE]}, but got [BOOLEAN]
+where n > 100 | stats var_pop(n), dc(n), list(n), values(k), percentile(n, 50)
+  var_pop(n): double, dc(n): bigint, list(n): array, values(k): array, percentile(n, 50): int | [[null,0,null,null,null]]
+eval u = upper(k) | stats count() by u
+  count(): bigint, u: string | [[2,"A"],[1,"AB"],[1,"B"],[1,"C"]]
+eval m = n % 2 | stats sum(n), count() by m, k | sort - `sum(n)`
+  sum(n): bigint, count(): bigint, m: int, k: string | [[5,1,1,"Ab"],[4,2,1,"a"],[2,1,0,"b"],[-4,1,0,"c"]]
+where n + 1 > 2 | stats count() by k
+  count(): bigint, k: string | [[1,"Ab"],[1,"a"],[1,"b"]]
+rename n as x | stats sum(x) by k
+  sum(x): bigint, k: string | [[5,"Ab"],[4,"a"],[2,"b"],[-4,"c"]]
+fields k | stats count() by k
+  count(): bigint, k: string | [[1,"Ab"],[2,"a"],[1,"b"],[1,"c"]]
+fields k | stats sum(n) by k
+  400 Bad Request "IllegalArgumentException": Field [n] not found.
+dedup k | stats sum(n)
+  sum(n): bigint | [[4]]
+sort n | head 2 | stats sum(n) by k
+  sum(n): bigint, k: string | [[1,"a"],[-4,"c"]]
+head 5 | stats avg(f), max(f), min(k), count(f), dc(k), sum(f) by b
+  avg(f): double, max(f): double, min(k): string, count(f): bigint, dc(k): bigint, sum(f): double, b: boolean | [[0.5,0.5,"c",1,1,0.5,null],[5.75,9.0,"Ab",2,2,11.5,false],[1.5,1.5,"a",1,1,1.5,true]]
+head 5 | where n > 100 | stats var_pop(n), dc(n), sum(n), sum(f), min(n)
+  var_pop(n): double, dc(n): bigint, sum(n): bigint, sum(f): double, min(n): int | [[null,0,null,null,null]]
+stats count() by k | stats count() as groups, sum(k)
+  groups: bigint, sum(k): double | [[4,null]]
+stats count() by k | stats sum(`count()`)
+  sum(`count()`): bigint | [[5]]
+stats count() as c by k | stats max(c), avg(c)
+  max(c): bigint, avg(c): double | [[2,1.25]]
+stats count() by span(ts, 1d) as d | stats count() by d
+  count(): bigint, d: timestamp | [[1,"1999-07-04 00:00:00"],[1,"2023-12-31 00:00:00"],[1,"2024-01-31 00:00:00"],[1,"2024-02-29 00:00:00"]]
+stats count() by k, k
+  count(): bigint, k: string, k0: string | [[1,"Ab","Ab"],[2,"a","a"],[1,"b","b"],[1,"c","c"]]
+stats count() as c, count() as c
+  c: bigint, c0: bigint | [[5,5]]
+stats partitions=2 bucket_nullable=false count() by f
+  count(): bigint, f: double | [[1,0.5],[1,1.5],[1,2.5],[1,9.0]]
+stats count() by nope
+  400 Bad Request "IllegalArgumentException": Field [nope] not found.
+stats sum(nope)
+  400 Bad Request "IllegalArgumentException": Field [nope] not found.

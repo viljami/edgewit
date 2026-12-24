@@ -1,9 +1,8 @@
 use rstest::rstest;
 
 use crate::sql::{
-    SqlError,
     expression::Expr,
-    parser::{Select, Statement, parse, select_of},
+    parser::{Select, select_of},
 };
 
 /// The columns' names, the groups and what the rows are ordered by.
@@ -21,9 +20,13 @@ fn names(sql: &str) -> (Vec<String>, Vec<String>, Vec<String>) {
             .collect(),
         crate::sql::parser::Columns::All => vec!["*".to_owned()],
     };
+    let name = |expr| match expr {
+        Expr::Field(name) => name,
+        other => format!("{other:?}"),
+    };
     (
         columns,
-        group,
+        group.into_iter().map(name).collect(),
         order.into_iter().map(|order| order.field).collect(),
     )
 }
@@ -89,34 +92,25 @@ fn an_order_by_the_alias_of_an_expression_is_by_the_expression() {
     );
 }
 
-#[test]
-fn distinct_rows_are_groups_of_their_columns() {
-    let (columns, group, _) = names("SELECT DISTINCT k, n FROM a");
+#[rstest]
+#[case::an_alias("SELECT upper(k) AS z FROM a GROUP BY z")]
+#[case::a_place("SELECT upper(k) FROM a GROUP BY 1")]
+#[case::itself("SELECT k FROM a GROUP BY upper(k)")]
+fn a_group_is_by_an_expression(#[case] sql: &str) {
+    let upper = Expr::Call("upper".to_owned(), vec![Expr::Field("k".to_owned())]);
 
-    assert_eq!(
-        (columns.as_slice(), group.as_slice()),
-        (
-            &["k".to_owned(), "n".to_owned()][..],
-            &["k".to_owned(), "n".to_owned()][..]
-        )
-    );
+    assert_eq!(select_of(sql).group, [upper]);
+}
+
+#[test]
+fn an_alias_in_a_having_is_its_column_but_not_in_an_aggregate() {
+    let found = select_of("SELECT k, max(n) AS n FROM a GROUP BY k HAVING n > 1 AND sum(n) > 2");
+
+    let written = select_of("SELECT k FROM a GROUP BY k HAVING max(n) > 1 AND sum(n) > 2");
+    assert_eq!(found.having, written.having);
 }
 
 #[test]
 fn a_column_may_be_called_distinct() {
     assert_eq!(names("SELECT distinct FROM a").0, ["distinct"]);
-}
-
-#[rstest]
-#[case::everything("SELECT DISTINCT * FROM a", "DISTINCT of more than fields")]
-#[case::an_expression("SELECT DISTINCT abs(n) FROM a", "DISTINCT of more than fields")]
-#[case::a_group(
-    "SELECT abs(n) AS s, count(*) FROM a GROUP BY s",
-    "An expression in GROUP BY"
-)]
-fn expressions_are_no_groups_yet(#[case] sql: &str, #[case] what: &str) {
-    assert_eq!(
-        parse(sql).map(|statement| matches!(statement, Statement::Select(_))),
-        Err(SqlError::unsupported(what))
-    );
 }

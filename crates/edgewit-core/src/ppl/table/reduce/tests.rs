@@ -120,3 +120,17 @@ fn eval_replaces_a_field_in_place() {
 fn an_unknown_field_is_not_found(#[case] query: &str) {
     assert_eq!(after(query), Err(field_not_found("nope")));
 }
+
+#[test]
+fn stats_after_other_commands_are_of_the_rows() {
+    assert_eq!(
+        values("head 5 | stats count() as n, sum(v), first(c) by g"),
+        [json!([3, 7, "red", "x"]), json!([2, 8, "red", "y"]),]
+    );
+    // As in OpenSearch, a sum of no rows is `NULL` here, and 0 where the search counts.
+    assert_eq!(
+        values("head 5 | where v > 9 | stats count(), sum(v)"),
+        [json!([0, null])]
+    );
+    assert_eq!(after("fields g | stats sum(v)"), Err(field_not_found("v")));
+}

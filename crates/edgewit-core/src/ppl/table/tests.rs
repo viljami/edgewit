@@ -110,3 +110,16 @@ fn groups_show_under_their_aliases() {
         Ok(vec![vec![json!(1), json!("b")], vec![json!(2), json!("a")]])
     );
 }
+
+#[test]
+fn a_name_that_is_taken_gets_a_number() {
+    let found = after("stats count() by k, k, k | head 1");
+
+    assert_eq!(
+        found,
+        Ok((
+            vec!["count()".into(), "k".into(), "k0".into(), "k1".into()],
+            vec![vec![json!(1), json!("a"), json!("a"), json!("a")]]
+        ))
+    );
+}
