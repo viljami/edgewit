@@ -107,6 +107,21 @@ reads a `buckets_path`, `parent` changes the buckets it stands in and `sibling` 
 `global` (ADR 0149); `include` decides which `terms` get a bucket, `empty_terms` adds those without documents, and
 `plan::order` checks the paths buckets are ordered by.
 
+`ip_range`, `geo_distance`, `grid` (`geohash_grid` and `geotile_grid`), `rare_terms` and `adjacency` parse those buckets
+(ADR 0215). `plan::place` turns a point into its distance or cell, `reader::known` reads a segment's addresses and points
+once, and `top_hits::condition` writes the query of a bucket's documents.
+
+`auto_dates` widens the buckets of an `auto_date_histogram` while it collects, `varied` clusters the numbers of a
+`variable_width_histogram`, and the `reduce` of each brings the shards' buckets together (ADR 0216).
+
+`tally` counts the values of a whole segment by their numbers, and `marks` keeps a bit for each document of a block that a
+range or a filter takes, so that buckets which overlap read a value once (ADR 0218). `search::column::texts` turns a range
+of texts into one of numbers.
+
+`finish` runs once a shard's search is over (ADR 0217): `significant::background` counts how many documents have each
+value of a `significant_terms` or `significant_text`, `significant::heuristic` scores them, and `sample` runs the
+aggregations inside a `sampler` or `diversified_sampler` on its best documents. `significant::text` reads the words.
+
 `digests` answers `percentiles`, `percentile_ranks` and `median_absolute_deviation` from a `tdigest`, `points` holds
 `geo_bounds` and `geo_centroid`, `weighted` holds `weighted_avg`, and `measure` gives the one number of a metric that
 orders buckets. `decimal` writes and reads numbers in a `format` (ADR 0156).
@@ -117,7 +132,8 @@ orders buckets. `decimal` writes and reads numbers in a `format` (ADR 0156).
 `crates/edgewit` `settings::get_named` serves `GET /{index}/_settings/{name}` and `flat_settings`;
 `search::nested` finds the documents that may match a `nested` query (`candidates`), reads their objects into an index in
 memory (`objects`, `store::memory`), runs the inner query there and joins its scores (`joined`); `inner_hits` does it
-again for the hits shown (ADR 0117). `aggs::nested` parses and checks the `nested` and `reverse_nested` aggregations, and
+again for the hits shown (ADR 0117). Where each object has one value of a field, `aligned` answers from the columns
+instead, `aligned::proven` remembers where that is, and `aligned::worth` adds up the scores (ADR 0219). `aggs::nested` parses and checks the `nested` and `reverse_nested` aggregations, and
 `aggs::objects` runs them over the objects of each block of documents.
 
 `vector` holds what a vector is (ADR 0187): `space` the distances and their scores, `packed` its form in a column, `sketch` a
