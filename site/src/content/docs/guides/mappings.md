@@ -214,6 +214,56 @@ GET /vans/_search
 - Every match scores 0, as in OpenSearch, unless the query has a `boost`.
 - The caller needs the right to read the document of an `indexed_shape`, and sees no more of it than elsewhere.
 
+## Opening hours, bookings and other ranges
+
+A field can hold a range instead of one value: `integer_range`, `long_range`, `float_range`, `double_range`, `date_range` or
+`ip_range`. A booking has the time it lasts:
+
+```json
+PUT /bookings
+{ "mappings": { "properties": { "room": { "type": "keyword" }, "time": { "type": "date_range" } } } }
+
+PUT /bookings/_doc/1
+{ "room": "Aalto", "time": { "gte": "2026-05-04T09:00", "lt": "2026-05-04T11:00" } }
+```
+
+To see whether the room is free from 10:30 to 12:00, look for bookings that share a moment with that time. This one does:
+
+```json
+GET /bookings/_search
+{ "query": { "bool": { "filter": [
+  { "term": { "room": "Aalto" } },
+  { "range": { "time": { "gte": "2026-05-04T10:30", "lt": "2026-05-04T12:00" } } }
+] } } }
+```
+
+`relation` asks for something else:
+
+| `relation` | The document's range |
+|---|---|
+| `intersects` (default) | has a value in common with the query's |
+| `within` | is all inside it |
+| `contains` | has all of it inside |
+
+A `term` finds the ranges around one value. With firewall rules in an `ip_range`, this finds those about one address:
+
+```json
+PUT /rules
+{ "mappings": { "properties": { "source": { "type": "ip_range" } } } }
+
+PUT /rules/_doc/office
+{ "source": "10.0.0.0/8" }
+
+GET /rules/_search
+{ "query": { "term": { "source": "10.20.30.40" } } }
+```
+
+- Without `gte` or `gt` a range has no start, without `lte` or `lt` no end.
+- A list gives a document several ranges. One that matches is enough.
+- A range that ends before it starts is a 400. `"ignore_malformed": true` skips it and indexes the rest of the document.
+- Ranges can be counted (`value_count`, `cardinality`, `missing`), not sorted or put in a histogram.
+- A query takes longer the more different ranges start before its end: 34 ms for a million in one shard.
+
 ## Log lines
 
 Two types come with templates made for logs, and work as they are:
