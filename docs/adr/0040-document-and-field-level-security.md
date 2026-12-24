@@ -35,9 +35,9 @@ roles for it. OpenSearch's security plugin applies them to every read of a restr
   as a search finds it.
 - **Refused rather than answered in full**, with a 403 `security_exception` naming the request, for a user whose roles
   restrict the index: `_update` and `_bulk` updates (OpenSearch's own refusal, "Update is not supported when FLS or DLS
-  or Fieldmasking is activated"), `_delete_by_query`, `_update_by_query`, creating or searching a point in time, and
-  every other `indices:data/read/*` action that does not apply restrictions; for a user with any restriction,
-  `_reindex`. A search of a restricted rollup index is a 400.
+  or Fieldmasking is activated"), `_delete_by_query`, `_update_by_query`, creating or searching a point in time (these
+  three until ADR 0243, which also changes how a get reads its document), and every other `indices:data/read/*` action that does not apply restrictions; for a user with any restriction,
+  `_reindex` (until ADR 0243). A search of a restricted rollup index is a 400.
 
 ## In a cluster (3.45.0)
 
@@ -100,8 +100,7 @@ field's values, hashed or rewritten, instead of hiding them.
 
 - Edgewit can now hold data for several teams in one index and show each only its part, with the roles written for
   OpenSearch working unchanged.
-- The refusals are the next milestones: restrictions in `_reindex` and the by-query APIs, and on point in time
-  searches. Field masking and restrictions in a cluster came in 3.45.0.
+- Restrictions in `_reindex`, `_delete_by_query` and point in time searches came with ADR 0243. Field masking and restrictions in a cluster came in 3.45.0.
 - Writes stay open, as in OpenSearch: a user with write permissions can index documents its query hides. OpenSearch's
   `plugins.security.dls.write_blocked` is not offered.
 - Rollup jobs and snapshots read whole indices as the system, as they did before; creating them needs permissions a

@@ -310,8 +310,9 @@ the user a rule keeps.
 
 ## Copying documents: by query, reindex, snapshots (ADR 0025)
 
-`edgewit-core::delete_by_query` rewrites (`Rewrite::Delete` or `Rewrite::Update`) what a query matches on this node's
-primaries; `reindex` reads matches and hands batches of `bulk::Operation`s to a writer, which is `bulk::execute` on a
+`edgewit-core::matches` holds the documents a query matches on one shard, read from the searcher it ran on (ADR 0243).
+`delete_by_query` rewrites (`Rewrite::Delete` or `Rewrite::Update`) those of this node's primaries that nobody wrote
+since; `reindex` hands their sources, as their user may read them, in batches of `bulk::Operation`s to a writer, which is `bulk::execute` on a
 single node and `Peers::bulk` (the cluster's `_bulk`) in a cluster. `snapshot::Repositories` keeps `repositories.json`
 (published with the cluster's metadata) and checks locations against `path.repo`; `snapshot::store` reads and
 writes a repository's files, on disk or through `edgewit-objectstore` (ADR 0068). `snapshot::layout` is a snapshot in
