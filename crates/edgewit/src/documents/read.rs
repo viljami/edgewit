@@ -206,15 +206,13 @@ async fn lookup(
 ) -> Result<Answer, OpenSearchError> {
     blocking(move || {
         let (meta, shard) = engine.read_index_routed(&index, &id, read.routing.as_deref())?;
-        let Some((doc, ignored)) = read.how.read(&shard, &id)? else {
+        let target = (meta, shard);
+        let found = reader.document(&target, &id, read.how)?;
+        let (meta, shard) = target;
+        let Some(found) = found else {
             return Ok((meta.name, id, None));
         };
-        let ignored = reader.fields(&meta, ignored)?;
-        let source: Map<String, Value> =
-            serde_json::from_str(&doc.source).map_err(std::io::Error::other)?;
-        let Some(source) = reader.document(&meta, &shard, &id, source)? else {
-            return Ok((meta.name, id, None));
-        };
+        let doc = found.stored;
         // Only now, so that a conflict tells nobody of a document they may not read.
         read.version.check(&meta, &id, doc.version)?;
         let doc = Doc {
@@ -222,8 +220,8 @@ async fn lookup(
             seq_no: doc.seq_no,
             primary_term: shard.primary_term(),
             routing: doc.routing,
-            ignored,
-            source,
+            ignored: found.ignored,
+            source: found.source,
         };
         Ok((meta.name, id, Some(doc)))
     })

@@ -79,7 +79,8 @@ impl Identity {
 
 /// Where a request for `path` forwarded to another node goes: `forward`, or [`FORWARD_AS`] when its caller's roles
 /// restrict documents or fields, when it writes a forwarding rule or a monitor, which keep their user (ADR 0129, 0195),
-/// or when it is a `_reindex`, whose pipelines move documents only where the user may write (ADR 0157). The second adds
+/// when it is a `_reindex`, whose pipelines move documents only where the user may write (ADR 0157), or when it is a
+/// search or a deletion of a point in time, whose node checks the user's permissions on its indices (ADR 0243). The second adds
 /// the caller's identity to `headers`.
 ///
 /// # Errors
@@ -95,7 +96,11 @@ pub fn outgoing<'a>(
     let keeps_user = [crate::forward::PATH, crate::alerting::PATH]
         .iter()
         .any(|start| path.starts_with(start));
-    let identity = if keeps_user || path == "/_reindex" {
+    let identity = if keeps_user
+        || path == "/_reindex"
+        || path == "/_search"
+        || path == crate::search::pit::PATH
+    {
         caller.map(|caller| Identity::of(&caller.0))
     } else {
         Identity::restricted(&Reader::new(caller))

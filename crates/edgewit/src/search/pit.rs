@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::Uri,
@@ -26,6 +27,11 @@ use crate::{
     params,
     preference::Preference,
     render,
+    security::{
+        Caller, DELETE_PIT, SEARCH,
+        bodies::allow_on,
+        restrictions::{self, Reader},
+    },
 };
 
 /// The parameters of `POST /{index}/_search/point_in_time`.
@@ -36,6 +42,9 @@ const CREATE_PARAMS: &[&str] = &[
     "expand_wildcards",
     "allow_partial_pit_creation",
 ];
+
+/// Where points in time are freed by their ids.
+pub(crate) const PATH: &str = "/_search/point_in_time";
 
 const SETTING: &str = "point_in_time.max_keep_alive";
 
@@ -90,7 +99,7 @@ pub async fn create(
 /// # Errors
 ///
 /// A 400 for a body that is not JSON or a `pit` without an `id`.
-pub(super) fn take(
+pub(crate) fn take(
     body: &Bytes,
 ) -> Result<Option<(Bytes, String, Option<String>)>, OpenSearchError> {
     if !body.windows(5).any(|window| window == b"\"pit\"") {
@@ -113,7 +122,8 @@ pub(super) fn take(
     Ok(Some((Bytes::from(rest), id.to_owned(), keep)))
 }
 
-/// Runs `parsed` on the point in time `id`, renewing its keep-alive, and answers the result with `pit_id`.
+/// Runs `parsed` on the point in time `id`, renewing its keep-alive, and answers the result with `pit_id`: what its
+/// `reader` may see of it, whoever opened it (ADR 0243).
 pub(super) async fn search_in(
     Holders {
         contexts,
@@ -122,7 +132,7 @@ pub(super) async fn search_in(
     }: Holders,
     (id, keep): (String, Option<String>),
     mut parsed: SearchRequest,
-    raw: &[u8],
+    (raw, reader): (&[u8], &Reader),
 ) -> Result<Value, Response> {
     let number = contexts::pit_id(&id).map_err(OpenSearchError::from)?;
     let keep_alive = keep
@@ -131,18 +141,26 @@ pub(super) async fn search_in(
     let Some(context) = contexts.touch(number, keep_alive) else {
         return Err(OpenSearchError::from(contexts::missing(number)).into());
     };
+    if let Some(subject) = reader.subject() {
+        allow_on(engine.catalog(), subject, SEARCH, context.indices())
+            .map_err(OpenSearchError::from)?;
+    }
     if let (Some(cluster), Some(_)) = (&cluster, &context.held) {
-        let searched = (parsed, raw);
+        let searched = (parsed, raw, reader);
         let pit = (cluster, &engine);
         let mut body =
             crate::cluster::pit::search(pit, number, context, searched, keep_alive).await?;
         body["pit_id"] = Value::String(id);
         return Ok(body);
     }
+    let shown = restrictions::apply(reader, context.targets, context.filters);
+    let (targets, filters) = shown.map_err(OpenSearchError::from)?;
+    restrictions::refuse_unsafe(targets.iter().map(|(meta, _)| meta), raw)
+        .map_err(OpenSearchError::from)?;
     super::searching(move || {
-        parsed.filters.clone_from(&context.filters);
+        parsed.filters = filters;
         parsed.narrow.resolve(engine.catalog())?;
-        let result = pinned::with(&context.pins, || search::search(&context.targets, &parsed))?;
+        let result = pinned::with(&context.pins, || search::search(&targets, &parsed))?;
         let mut body = super::render_result(result);
         body["pit_id"] = Value::String(id);
         Ok(body)
@@ -184,7 +202,8 @@ pub async fn list(
 ///
 /// # Errors
 ///
-/// 400 when none is named or an id does not parse.
+/// 400 when none is named or an id does not parse, 403 when the user may free points in time neither of the cluster
+/// nor of the indices of one of these.
 #[utoipa::path(
     delete,
     path = "/_search/point_in_time",
@@ -192,6 +211,7 @@ pub async fn list(
 )]
 pub async fn delete(
     State(held): State<Holders>,
+    caller: Option<Extension<Caller>>,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
@@ -214,6 +234,22 @@ pub async fn delete(
         .map(|id| contexts::pit_id(id))
         .collect::<Result<Vec<u64>, IndexError>>()
         .map_err(OpenSearchError::from)?;
+    if let Some(subject) = Reader::new(caller.as_deref()).subject()
+        && !subject.privileges.allows_cluster(DELETE_PIT)
+    {
+        for context in numbers
+            .iter()
+            .filter_map(|number| held.contexts.get(*number))
+        {
+            allow_on(
+                held.engine.catalog(),
+                subject,
+                DELETE_PIT,
+                context.indices(),
+            )
+            .map_err(OpenSearchError::from)?;
+        }
+    }
     for number in numbers {
         if let Some(context) = held.contexts.remove(number) {
             free(&held, &context).await;

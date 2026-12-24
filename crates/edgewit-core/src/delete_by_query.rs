@@ -4,14 +4,14 @@
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/delete-by-query/>
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/update-by-query/>
 
-use crate::settings::Level;
-use tantivy::{TantivyDocument, collector::DocSetCollector, schema::Value as _};
-
 use crate::{
-    error::IndexError,
+    error::{ErrorKind, IndexError},
+    if_match::IfMatch,
+    matches::Matches,
     progress::{Progress, Status},
-    search::{self, Filters, Target, clauses, compile, query::Query},
-    shard::{Change, Decide, Outcome},
+    search::{Filters, Target, query::Query},
+    settings::Level,
+    shard::{Change, Decide},
 };
 
 /// OpenSearch's default `scroll_size`: one batch deletes at most this many documents.
@@ -26,10 +26,10 @@ pub struct Deleted {
     /// Documents written again with their current source (`_update_by_query`).
     pub updated: u64,
     pub batches: u64,
-    /// Matched documents that were already gone when their delete came.
+    /// Matched documents that were changed or gone when their write came.
     pub version_conflicts: u64,
-    /// With `conflicts=abort`, the first conflicting document: its index and id.
-    pub conflict: Option<(String, String)>,
+    /// With `conflicts=abort`, the conflicts of the batch that stopped the request: each document's id and its error.
+    pub conflicts: Vec<(String, IndexError)>,
     /// Stopped by a cancel through the tasks API.
     pub cancelled: bool,
 }
@@ -72,7 +72,7 @@ pub struct Request {
     pub query: Query,
     /// Stop after this many matches.
     pub max_docs: Option<u64>,
-    /// `conflicts=proceed`: count conflicts and go on; otherwise stop at the first one.
+    /// `conflicts=proceed`: count conflicts and go on; otherwise stop after the batch with the first one.
     pub proceed: bool,
 }
 
@@ -92,62 +92,63 @@ pub fn run(
     let mut outcome = Deleted::default();
     let mut left = request.max_docs.unwrap_or(u64::MAX);
     let mut batches = 0;
-    for (meta, shard) in targets {
+    for target in targets {
+        let (meta, shard) = target;
         if left == 0 {
             break;
         }
         meta.settings.followed(&meta.name)?;
-        let ids = matching_ids(meta, shard, &request.query, filters, left)?;
-        let found = ids.len() as u64;
+        let matches = Matches::of(target, &request.query, filters, left)?;
+        let found = matches.total();
         if found > 0 {
             meta.settings.allow(&meta.name, request.rewrite.level())?;
         }
         left -= found;
         outcome.total += found;
         progress.set(outcome.status(batches));
-        for chunk in ids.chunks(BATCH_SIZE) {
+        for batch in matches.batches(BATCH_SIZE, |(id, doc)| (id, doc.seq_no)) {
             if progress.is_cancelled() {
                 outcome.cancelled = true;
                 break;
             }
             batches += 1;
-            let ops: Vec<(String, Decide<'_>)> = chunk
-                .iter()
-                .map(|id| {
-                    let rewrite = request.rewrite;
-                    let decide: Decide<'_> = Box::new(move |current| {
-                        Ok(match (current, rewrite) {
-                            (None, _) => Change::Noop,
-                            (Some(_), Rewrite::Delete) => Change::Delete,
-                            (Some(doc), Rewrite::Update) => Change::Index(doc.source.clone()),
-                        })
-                    });
-                    (id.clone(), decide)
-                })
-                .collect();
-            for (id, result) in chunk.iter().zip(shard.write_batch(ops)) {
-                let written = result?.outcome;
-                if written == Outcome::Deleted {
-                    outcome.deleted += 1;
-                } else if written == Outcome::Updated {
-                    outcome.updated += 1;
-                } else {
-                    outcome.version_conflicts += 1;
-                    if !request.proceed {
-                        outcome.conflict = Some((meta.name.clone(), id.clone()));
-                        break;
+            let batch = batch?;
+            let term = shard.primary_term();
+            let ops = batch.iter().map(|(id, seq_no)| {
+                let rewrite = request.rewrite;
+                let decide: Decide<'_> = Box::new(move |current| {
+                    Ok(match (current, rewrite) {
+                        (None, _) => Change::Noop,
+                        (Some(_), Rewrite::Delete) => Change::Delete,
+                        (Some(doc), Rewrite::Update) => Change::Index(doc.source.clone()),
+                    })
+                });
+                // Only the document the query saw: one written since may not match it.
+                let unchanged = IfMatch::of(*seq_no, term);
+                (id.clone(), unchanged.guard(meta, id, term, decide))
+            });
+            for ((id, _), result) in batch.iter().zip(shard.write_batch(ops.collect())) {
+                match result {
+                    Ok(_) if request.rewrite == Rewrite::Delete => outcome.deleted += 1,
+                    Ok(_) => outcome.updated += 1,
+                    Err(err) if err.kind == ErrorKind::VersionConflictEngineException => {
+                        outcome.version_conflicts += 1;
+                        if !request.proceed {
+                            outcome.conflicts.push((id.clone(), err));
+                        }
                     }
+                    Err(err) => return Err(err),
                 }
             }
             progress.set(outcome.status(batches));
-            if outcome.conflict.is_some() {
+            if !outcome.conflicts.is_empty() {
                 break;
             }
         }
         if refresh {
             shard.refresh_copies()?;
         }
-        if outcome.conflict.is_some() || outcome.cancelled {
+        if !outcome.conflicts.is_empty() || outcome.cancelled {
             break;
         }
     }
@@ -155,29 +156,5 @@ pub fn run(
     Ok(outcome)
 }
 
-/// The `_id`s of up to `limit` documents `query` matches on one index, through its alias filter.
-pub(crate) fn matching_ids(
-    meta: &crate::catalog::IndexMeta,
-    shard: &crate::shard::Shard,
-    query: &Query,
-    filters: &Filters,
-    limit: u64,
-) -> Result<Vec<String>, IndexError> {
-    let searcher = shard.searcher();
-    let schema = shard.schema_fields();
-    let ctx = compile::Context::of((meta, shard), &searcher, search::now());
-    let effective = search::filtered(query, filters, &meta.name);
-    let compiled = clauses::compile(&effective, &ctx).map_err(|err| err.on_shard(&meta.name))?;
-    let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
-    let addresses = searcher.search(&*compiled, &DocSetCollector).map_err(io)?;
-    crate::stop::check()?;
-    let limit = usize::try_from(limit).unwrap_or(usize::MAX);
-    let mut ids = Vec::with_capacity(addresses.len().min(limit));
-    for address in addresses.into_iter().take(limit) {
-        let doc: TantivyDocument = searcher.doc(address).map_err(io)?;
-        if let Some(id) = doc.get_first(schema.id).and_then(|value| value.as_str()) {
-            ids.push(id.to_owned());
-        }
-    }
-    Ok(ids)
-}
+#[cfg(test)]
+mod tests;

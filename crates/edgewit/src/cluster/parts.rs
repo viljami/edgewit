@@ -130,7 +130,7 @@ pub async fn keep(
 }
 
 /// Runs `search` (with no shards named) on every part of `held`, after the sort values `after` (JSON) for a scroll,
-/// renewing their keep-alive to `keep` when given. The parts are searched one after another in the time `left`.
+/// or as `identity` may read them for a search of a point in time, renewing their keep-alive to `keep` when given. The parts are searched one after another in the time `left`.
 /// Context `number` is the coordinating node's, for the error.
 ///
 /// # Errors
@@ -139,7 +139,7 @@ pub async fn keep(
 pub async fn page(
     (cluster, engine): (&Arc<Cluster>, &Arc<Engine>),
     (number, held): (u64, &Held),
-    (search, left): (&ShardSearch, &Left),
+    (search, left, identity): (&ShardSearch, &Left, Option<Identity>),
     after: Option<String>,
     keep: Option<Duration>,
 ) -> Result<Vec<ShardPartial>, Response> {
@@ -149,14 +149,23 @@ pub async fn page(
         let Some(member) = state.live_members().find(|member| member.id == *node) else {
             return Err(OpenSearchError::from(contexts::missing(number)).into());
         };
-        let ask = Ask::Page {
-            number: *part,
-            search: ShardSearch {
-                body: left.limit(search.body.clone()),
-                ..search.clone()
+        let search = ShardSearch {
+            body: left.limit(search.body.clone()),
+            ..search.clone()
+        };
+        let ask = match &identity {
+            Some(identity) => Ask::PageAs {
+                number: *part,
+                search,
+                identity: identity.clone(),
+                keep_ms: keep.map(millis),
             },
-            after: after.clone(),
-            keep_ms: keep.map(millis),
+            None => Ask::Page {
+                number: *part,
+                search,
+                after: after.clone(),
+                keep_ms: keep.map(millis),
+            },
         };
         let (answer, late) = held::send((cluster, engine), member, ask).await?;
         left.stopped(late);

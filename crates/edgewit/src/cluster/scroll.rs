@@ -109,7 +109,8 @@ pub async fn fetch(
         .map(|after| Value::Array(after.clone()).to_string());
     let left = Left::to_find(None);
     let part = (number, &held);
-    let partials = parts::page((cluster, engine), part, (&search, &left), after, keep).await?;
+    let partials =
+        parts::page((cluster, engine), part, (&search, &left, None), after, keep).await?;
     let gathered = Gathered {
         partials,
         metas: held.metas,

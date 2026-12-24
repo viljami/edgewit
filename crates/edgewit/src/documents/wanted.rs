@@ -66,11 +66,17 @@ impl Found {
         })
     }
 
-    /// Document `id` in `shard`, with its `_ignored`.
-    pub fn read(self, shard: &Shard, id: &str) -> io::Result<Option<(StoredDoc, Vec<String>)>> {
+    /// Refreshes `shard` when asked to.
+    pub fn refresh(self, shard: &Shard) -> io::Result<()> {
         if self.refresh {
             shard.refresh_asked()?;
         }
+        Ok(())
+    }
+
+    /// Document `id` in `shard`, with its `_ignored`.
+    pub fn read(self, shard: &Shard, id: &str) -> io::Result<Option<(StoredDoc, Vec<String>)>> {
+        self.refresh(shard)?;
         if self.realtime {
             shard.get_shown(id)
         } else {

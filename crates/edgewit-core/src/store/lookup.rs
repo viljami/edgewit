@@ -47,6 +47,6 @@ impl Store {
 
     fn read(&self, searcher: &Searcher, address: DocAddress) -> io::Result<StoredDoc> {
         let doc: TantivyDocument = searcher.doc(address).map_err(io::Error::other)?;
-        self.stored(&doc)
+        Ok(self.schema_fields().stored(&doc)?.1)
     }
 }

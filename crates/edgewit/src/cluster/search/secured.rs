@@ -3,7 +3,7 @@
 //! document- and field-level security and field masking to its shards, as one node does for all of them. A node too
 //! old to know [`PATH`] answers 404, so the search fails rather than run without the restrictions.
 
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use axum::{
     body::Bytes,
@@ -11,7 +11,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use edgewit_core::restrict;
+use edgewit_core::{catalog::IndexMeta, restrict};
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -74,17 +74,29 @@ pub(in crate::cluster) fn prepare(
     reader: &Reader,
     raw: &[u8],
 ) -> Result<(), OpenSearchError> {
+    restrict(&mut plan.metas, reader, raw)
+}
+
+/// [`prepare`] for the searched indices `metas`.
+///
+/// # Errors
+///
+/// Those of [`prepare`].
+pub(in crate::cluster) fn restrict(
+    metas: &mut BTreeMap<String, IndexMeta>,
+    reader: &Reader,
+    raw: &[u8],
+) -> Result<(), OpenSearchError> {
     if !reader.restricts() {
         return Ok(());
     }
-    let restrictions = reader.restrictions(plan.metas.values())?;
-    let metas = std::mem::take(&mut plan.metas);
-    plan.metas = metas
+    let restrictions = reader.restrictions(metas.values())?;
+    *metas = std::mem::take(metas)
         .into_iter()
         .map(|(name, meta)| (name, restrict::restrict_meta(meta, &restrictions)))
         .collect();
-    restrictions::refuse_rollups(plan.metas.values(), &restrictions)?;
-    restrictions::refuse_unsafe(plan.metas.values(), raw)?;
+    restrictions::refuse_rollups(metas.values(), &restrictions)?;
+    restrictions::refuse_unsafe(metas.values(), raw)?;
     Ok(())
 }
 

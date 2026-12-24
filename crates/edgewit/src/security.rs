@@ -50,6 +50,12 @@ use tokio::sync::Semaphore;
 use self::sign_in::SignedIn;
 use crate::{config, error::OpenSearchError};
 
+/// The action of a search.
+pub(crate) const SEARCH: &str = "indices:data/read/search";
+
+/// The action of freeing points in time.
+pub(crate) const DELETE_PIT: &str = "indices:data/read/point_in_time/delete";
+
 /// The environment variable with the password of the `admin` user created on the first start (spec §6).
 pub const INITIAL_ADMIN_ENV: &str = "EDGEWIT_INITIAL_ADMIN_PASSWORD";
 
@@ -351,10 +357,17 @@ async fn authorize(
                     return audit::compliance::documents_read(action, response).await;
                 }
             };
-            if let Err(err) = layer
+            let checked = layer
                 .check(&subject, &required)
-                .and_then(|()| restrictions::refuse(layer.engine.catalog(), &subject, &required))
-            {
+                .and_then(|()| restrictions::refuse(layer.engine.catalog(), &subject, &required));
+            let (request, checked) = match checked {
+                Ok(()) => (request, Ok(())),
+                Err(err) => {
+                    let (request, of_pit) = bodies::names_pit(request, action).await;
+                    (request, if of_pit { Ok(()) } else { Err(err) })
+                }
+            };
+            if let Err(err) = checked {
                 audit::keep_body(request).await;
                 audit::missing_privileges_in(action, &expressions);
                 return err.into_response();

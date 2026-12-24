@@ -1,16 +1,22 @@
 //! `POST /_reindex`: copies the documents a query matches from one index expression into another index, with their
-//! ids and current sources. Each node copies its own primaries; the writes go through `write`, which is `_bulk` on a
+//! ids and the sources the last refresh left, as far as the user may read them. Each node copies its own primaries; the writes go through `write`, which is `_bulk` on a
 //! single node and the cluster's `_bulk` in a cluster, so every copy is acknowledged like a document write.
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/reindex/>
 
+use std::borrow::Cow;
+
 use crate::{
     bulk::{Action, Operation, Payload},
-    delete_by_query::{BATCH_SIZE, matching_ids},
+    catalog::IndexMeta,
+    delete_by_query::BATCH_SIZE,
     engine::Engine,
     error::IndexError,
     if_match::IfMatch,
+    matches::Matches,
     progress::{Progress, Status},
-    search::query::Query,
+    restrict,
+    search::{Filters, Target, query::Query},
+    store::StoredDoc,
 };
 
 /// The parts of a reindex request.
@@ -119,7 +125,7 @@ impl Reindexed {
 
 const CONFLICT: &str = "version_conflict_engine_exception";
 
-/// Copies what `request.query` matches on this node's primaries of `request.source` into `request.dest`, one batch
+/// Copies what `request.query` matches on `targets`, this node's primaries of `request.source`, through `filters` into `request.dest`, one batch
 /// at a time through `write`, which answers one [`Applied`] per operation. Keeps its counters in `progress` after
 /// each batch, and stops before the next one once `progress` is cancelled.
 ///
@@ -128,53 +134,44 @@ const CONFLICT: &str = "version_conflict_engine_exception";
 /// Those of a search on the source, of reading a document, or of `write`.
 pub fn run(
     engine: &Engine,
+    (mut targets, filters): (Vec<Target>, Filters),
     request: &Request,
     progress: &Progress,
     write: &mut dyn FnMut(Vec<Operation>) -> Result<Vec<Applied>, IndexError>,
 ) -> Result<Reindexed, IndexError> {
-    let (mut targets, filters) = engine.search_targets(&request.source)?;
     let routes = engine.catalog().routes(&request.source, None);
     targets.retain(|(meta, shard)| routes.reach(meta, shard.number()));
     let mut done = Reindexed::default();
     let mut left = request.max_docs.unwrap_or(u64::MAX);
     let size = request.size.clamp(1, BATCH_SIZE * 10);
-    for (meta, shard) in &targets {
+    for target in &targets {
         if left == 0 || !done.failures.is_empty() {
             break;
         }
-        let ids = matching_ids(meta, shard, &request.query, &filters, left)?;
-        left -= ids.len() as u64;
-        done.total += ids.len() as u64;
+        let matches = Matches::of(target, &request.query, &filters, left)?;
+        left -= matches.total();
+        done.total += matches.total();
         progress.set(done.status());
-        for chunk in ids.chunks(size) {
+        let copy = |(id, doc): (String, StoredDoc)| Operation {
+            action: if request.create {
+                Action::Create
+            } else {
+                Action::Index
+            },
+            index: request.dest.clone(),
+            id: Some(id),
+            routing: request.routing.of(doc.routing),
+            payload: Payload::Source(shown(&target.0, doc.source)),
+            pipeline: request.pipeline.clone(),
+            if_match: IfMatch::default(),
+        };
+        for operations in matches.batches(size, copy) {
             if progress.is_cancelled() {
                 done.cancelled = true;
                 return Ok(done);
             }
-            let mut operations = Vec::with_capacity(chunk.len());
-            for id in chunk {
-                // A document deleted since the search is not copied.
-                if let Some(doc) = shard.get(id)? {
-                    operations.push(Operation {
-                        action: if request.create {
-                            Action::Create
-                        } else {
-                            Action::Index
-                        },
-                        index: request.dest.clone(),
-                        id: Some(id.clone()),
-                        routing: request.routing.of(doc.routing),
-                        payload: Payload::Source(doc.source),
-                        pipeline: request.pipeline.clone(),
-                        if_match: IfMatch::default(),
-                    });
-                }
-            }
             done.batches += 1;
-            if operations.is_empty() {
-                continue;
-            }
-            let going = done.add_batch(write(operations)?, request.proceed);
+            let going = done.add_batch(write(operations?)?, request.proceed);
             progress.set(done.status());
             if !going {
                 return Ok(done);
@@ -182,6 +179,14 @@ pub fn run(
         }
     }
     Ok(done)
+}
+
+/// `source`, a document's of `meta`, as the user may read it.
+fn shown(meta: &IndexMeta, source: String) -> String {
+    match restrict::source(meta, source.as_bytes()) {
+        Cow::Owned(shown) => String::from_utf8_lossy(&shown).into_owned(),
+        Cow::Borrowed(_) => source,
+    }
 }
 
 /// Counts one written document; `false` when its failure stops the request.

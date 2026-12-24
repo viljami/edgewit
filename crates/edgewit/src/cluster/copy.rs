@@ -11,6 +11,7 @@ use axum::{
 };
 
 use super::route::{Context, broadcast, forward, metadata, run_here};
+use crate::security::{Caller, restrictions::Reader};
 
 /// `_reindex`: the destination is created first when it is missing, as a metadata change on the manager, so every
 /// node writes into the same index; then the copy runs on every data node, each copying its own primaries. A
@@ -24,7 +25,8 @@ pub(super) async fn reindex(context: &Arc<Context>, request: Request) -> Respons
     if serde_json::from_slice(&body).is_ok_and(|body| crate::reindex::is_remote(&body)) {
         return run_here(context, Request::from_parts(parts, Body::from(body))).await;
     }
-    if let Some((dest, mappings)) = crate::reindex::missing_dest(&context.engine, &body)
+    let reader = Reader::new(parts.extensions.get::<Caller>());
+    if let Some((dest, mappings)) = crate::reindex::missing_dest(&context.engine, &reader, &body)
         && let Ok(uri) = super::bulk::creation_path(&context.engine, &dest).parse::<Uri>()
     {
         let mut create = Request::new(Body::from(mappings));

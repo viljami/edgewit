@@ -91,15 +91,60 @@ fn missing(
 ///
 /// OpenSearch's `security_exception`, a 403.
 pub fn allow_write(catalog: &Catalog, subject: &Subject, index: &str) -> Result<(), IndexError> {
-    let lacking = indices::missing(catalog, &subject.privileges, items::BULK_ITEM, index, true);
+    allow(catalog, subject, (items::BULK_ITEM, true), index)
+}
+
+/// Refuses `subject` the `action` on a point in time over `indices` when it may not run it on one of them: the request
+/// does not name them, so the layer lets it pass ([`names_pit`]).
+///
+/// # Errors
+///
+/// OpenSearch's `security_exception`, a 403.
+pub fn allow_on<'a>(
+    catalog: &Catalog,
+    subject: &Subject,
+    action: &'static str,
+    indices: impl IntoIterator<Item = &'a str>,
+) -> Result<(), IndexError> {
+    indices
+        .into_iter()
+        .try_for_each(|index| allow(catalog, subject, (action, false), index))
+}
+
+fn allow(
+    catalog: &Catalog,
+    subject: &Subject,
+    (action, creates): (&'static str, bool),
+    index: &str,
+) -> Result<(), IndexError> {
+    let lacking = indices::missing(catalog, &subject.privileges, action, index, creates);
     if lacking.is_empty() {
         return Ok(());
     }
-    super::audit::missing_privileges(items::BULK_ITEM, index);
+    super::audit::missing_privileges(action, index);
     Err(IndexError::of(
         ErrorKind::SecurityException,
         no_permissions(&lacking, &subject.user),
     ))
+}
+
+/// Whether `request`, which needs `action`, searches a point in time or frees some by their ids. What it needs then
+/// depends on their indices, which only its handler knows and checks ([`allow_on`]).
+pub async fn names_pit(request: Request, action: &str) -> (Request, bool) {
+    let path = request.uri().path();
+    if action == super::DELETE_PIT {
+        let by_id = path == crate::search::pit::PATH;
+        return (request, by_id);
+    }
+    if action != super::SEARCH || path != "/_search" {
+        return (request, false);
+    }
+    let (parts, body) = request.into_parts();
+    // A body that cannot be read is no point in time's; the search is then refused.
+    let body = to_bytes(body, usize::MAX).await.unwrap_or_default();
+    // As the search itself reads it.
+    let of_pit = matches!(crate::search::pit::take(&body), Ok(Some(_)));
+    (Request::from_parts(parts, HttpBody::from(body)), of_pit)
 }
 
 /// The 403 body of a denied item.

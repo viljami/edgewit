@@ -1,6 +1,6 @@
 //! Point in time over the nodes of a cluster (ADR 0095): the coordinating node opens a part on each node holding a
 //! searched shard, pinned as it is now ([`super::parts`]), and a search of the point in time runs on every part and is
-//! reduced as any search. The shards keep their places, so `_shard_doc` and `search_after` page over all nodes.
+//! reduced as any search, as its own user may read it (ADR 0243). The shards keep their places, so `_shard_doc` and `search_after` page over all nodes.
 
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
@@ -15,12 +15,13 @@ use serde_json::{Value, json};
 use super::{
     Cluster,
     parts::{self, Opening},
-    search::{Gathered, ShardSearch, all_shards_failed, late::Left, plan, reduce},
+    search::{Gathered, ShardSearch, all_shards_failed, late::Left, plan, reduce, secured},
 };
 use crate::{
     contexts::{self, Context},
     error::OpenSearchError,
     preference::Preference,
+    security::{identity::Identity, restrictions::Reader},
 };
 
 /// Opens a point in time over the shards and copies of `index` that `preference` asks for, answering `pit_id`, `_shards` and `creation_time`.
@@ -77,10 +78,10 @@ pub async fn search(
     (cluster, engine): (&Arc<Cluster>, &Arc<Engine>),
     number: u64,
     context: Context,
-    (parsed, raw): (SearchRequest, &[u8]),
+    (parsed, raw, reader): (SearchRequest, &[u8], &Reader),
     keep: Option<Duration>,
 ) -> Result<Value, Response> {
-    let Some(held) = context.held else {
+    let Some(mut held) = context.held else {
         return Err(OpenSearchError::from(contexts::missing(number)).into());
     };
     let expands = parsed
@@ -94,6 +95,7 @@ pub async fn search(
         ))
         .into());
     }
+    secured::restrict(&mut held.metas, reader, raw)?;
     let search = ShardSearch {
         index: held.index.clone(),
         body: raw.to_vec(),
@@ -105,7 +107,8 @@ pub async fn search(
     };
     let left = Left::to_find(parsed.timeout);
     let part = (number, &held);
-    let partials = parts::page((cluster, engine), part, (&search, &left), None, keep).await?;
+    let asked = (&search, &left, Identity::restricted(reader));
+    let partials = parts::page((cluster, engine), part, asked, None, keep).await?;
     let gathered = Gathered {
         partials,
         metas: held.metas,

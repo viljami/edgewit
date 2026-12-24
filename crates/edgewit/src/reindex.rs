@@ -10,6 +10,7 @@ mod request;
 use std::{sync::Arc, time::Instant};
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Query, State},
     http::{HeaderMap, StatusCode, Uri},
@@ -20,6 +21,7 @@ use edgewit_core::{
     engine::{Engine, peers::Peers},
     error::{ErrorKind, IndexError},
     reindex::{self, Applied, Failure, Reindexed},
+    restrict::restrict_meta,
 };
 use serde_json::{Value, json};
 
@@ -31,6 +33,10 @@ use crate::{
         batch::{Batch, Place, in_order},
     },
     params, render,
+    security::{
+        Caller,
+        restrictions::{self, Reader},
+    },
     state::AppState,
     tasks,
 };
@@ -67,6 +73,7 @@ const PARAMS: &[&str] = &[
 pub async fn post(
     State(state): State<AppState>,
     ingest: Ingest,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     headers: HeaderMap,
     Query(query): Query<Vec<(String, String)>>,
@@ -77,6 +84,7 @@ pub async fn post(
     let refresh = params::boolean(&query, "refresh")?.unwrap_or(false);
     let wait = tasks::api::waits(&query)?;
     let started = Instant::now();
+    let reader = Reader::new(caller.as_deref());
     let request = request::parse(&query, &body)?;
     let ingest = match &state.cluster {
         Some(cluster) => ingest.before_routing(cluster),
@@ -109,11 +117,12 @@ pub async fn post(
     let work: tasks::api::Work = Box::new(move |progress| {
         let peers = engine.peers();
         if peers.is_none()
-            && let Some((dest, create)) = missing_dest(&engine, &body)
+            && let Some((dest, create)) = missing_dest(&engine, &reader, &body)
         {
             engine.create_index(&engine.new_for_write(&dest, &create)?)?;
         }
-        let done = reindex::run(&engine, &request, progress, &mut |operations| {
+        let source = restrictions::targets(&engine, &reader, &request.source)?;
+        let done = reindex::run(&engine, source, &request, progress, &mut |operations| {
             write(
                 &engine,
                 peers.as_deref(),
@@ -185,9 +194,9 @@ pub fn is_remote(body: &Value) -> bool {
 }
 
 /// The `dest` index a reindex body names and the body to create it with, when it is missing: the mappings of the
-/// first source index. Edgewit maps no field dynamically, so a destination with no mappings could take no document.
+/// first source index, without the fields hidden from `reader`. Edgewit maps no field dynamically, so a destination with no mappings could take no document.
 #[must_use]
-pub fn missing_dest(engine: &Engine, body: &[u8]) -> Option<(String, Vec<u8>)> {
+pub fn missing_dest(engine: &Engine, reader: &Reader, body: &[u8]) -> Option<(String, Vec<u8>)> {
     let body: Value = serde_json::from_slice(body).ok()?;
     if is_remote(&body) {
         return None;
@@ -203,6 +212,8 @@ pub fn missing_dest(engine: &Engine, body: &[u8]) -> Option<(String, Vec<u8>)> {
     let mut names = engine.catalog().resolve(source).ok()?;
     names.sort();
     let meta = engine.catalog().get(names.first()?)?;
+    let restrictions = reader.restrictions([&meta]).ok()?;
+    let meta = restrict_meta(meta, &restrictions);
     let create = json!({"mappings": meta.mappings.render()});
     Some((dest.to_owned(), create.to_string().into_bytes()))
 }

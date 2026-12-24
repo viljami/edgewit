@@ -3,6 +3,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/update-by-query/>
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::Uri,
@@ -10,7 +11,10 @@ use axum::{
 };
 use edgewit_core::delete_by_query::Rewrite;
 
-use crate::state::AppState;
+use crate::{
+    security::{Caller, restrictions::Reader},
+    state::AppState,
+};
 
 /// Handles `POST /{index}/_update_by_query`, with the parameters of `_delete_by_query`.
 ///
@@ -26,6 +30,7 @@ use crate::state::AppState;
 )]
 pub async fn post(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
     headers: axum::http::HeaderMap,
@@ -33,5 +38,6 @@ pub async fn post(
     body: Bytes,
 ) -> Result<Response, Response> {
     let request = (&uri, &headers);
+    let state = (state, Reader::new(caller.as_deref()));
     crate::delete_by_query::by_query(state, index, request, &query, &body, Rewrite::Update).await
 }
