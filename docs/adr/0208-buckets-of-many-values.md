@@ -25,6 +25,9 @@ took 11.
   their bits once a block's documents were asked for more than once: a single `range` costs what it did.
 - **A range of texts is a range of numbers.** A segment looks up the two bounds in its dictionary (`search::column::texts`)
   and compares numbers from there on.
+- **The clock is read inside a block.** 100 filters in the 5,050 buckets of a matrix kept one block busy for 46 seconds, and
+  the background of `significant_terms` was counted without a look at the clock. Both now stop at the search's `timeout`
+  (ADR 0115): the block is left as it is, and values without a whole background get no score.
 - **`variable_width_histogram` keeps the distances between its clusters in order**, and no longer looks at every pair
   before it joins two.
 
