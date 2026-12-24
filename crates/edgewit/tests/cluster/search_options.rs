@@ -58,3 +58,55 @@ async fn a_msearch_header_lets_indices_be_missing() {
     assert_eq!(found[1]["hits"]["total"]["value"], 0, "{found}");
     assert_eq!(found[2]["error"]["type"], "index_not_found_exception");
 }
+
+/// Every node knows a document by its `_id`, and its index by each of its names.
+#[tokio::test(flavor = "multi_thread")]
+async fn metadata_fields_are_searched_on_every_node() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(LOGS).await;
+    let all = json!({"size": 10, "sort": ["_id"], "docvalue_fields": ["_index"]}).to_string();
+    let (_, answer) = cluster
+        .call(at, Method::POST, "/logs/_search", Some(&all))
+        .await;
+    let hits = answer["hits"]["hits"].as_array().unwrap();
+    let ids: Vec<&str> = hits
+        .iter()
+        .map(|hit| hit["_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids.len(), 10, "{answer}");
+    assert!(ids.is_sorted(), "{ids:?}");
+    assert!(
+        hits.iter()
+            .all(|hit| hit["fields"]["_index"] == json!(["logs"]))
+    );
+
+    let query = json!({"bool": {
+        "filter": [{"term": {"_index": "logs"}}],
+        "must_not": [{"terms": {"_id": &ids[..3]}}],
+    }});
+    let body = json!({"size": 0, "query": query, "aggs": {
+        "index": {"terms": {"field": "_index"}},
+        "id": {"terms": {"field": "_id", "order": {"_key": "asc"}, "size": 1}},
+    }})
+    .to_string();
+    let (_, answer) = cluster
+        .call(at, Method::POST, "/logs/_search", Some(&body))
+        .await;
+    let found = &answer["aggregations"];
+    assert_eq!(
+        found["index"]["buckets"],
+        json!([{"key": "logs", "doc_count": 7}])
+    );
+    assert_eq!(
+        found["id"]["buckets"],
+        json!([{"key": ids[3], "doc_count": 1}])
+    );
+
+    let but_three = json!({"query": query}).to_string();
+    let path = "/logs/_delete_by_query?refresh=true";
+    let (status, answer) = cluster.call(at, Method::POST, path, Some(&but_three)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["deleted"], 7, "{answer}");
+    let (_, answer) = cluster.call(at, Method::GET, "/logs/_count", None).await;
+    assert_eq!(answer["count"], 3, "{answer}");
+}

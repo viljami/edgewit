@@ -1,0 +1,332 @@
+---
+source: crates/edgewit-e2e/tests/compat/metadata_queries.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "POST /_aliases?filter_path=acknowledged {\"actions\":[{\"add\":{\"index\":\"{index}\",\"alias\":\"{index}-alias\"}}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_seq_no": 0,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":1}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2",
+    "request": "PUT /{index}/_doc/2?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":2}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 2,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/3",
+    "request": "PUT /{index}/_doc/3?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":3}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 3,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/Ab",
+    "request": "PUT /{index}/_doc/Ab?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":4}",
+    "status": 201
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "sort": [
+              "1"
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              "2"
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              "3"
+            ]
+          },
+          {
+            "_id": "Ab",
+            "sort": [
+              "Ab"
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.fields,error.root_cause.type,error.root_cause.reason {\"sort\":[\"_id\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "sort": [
+              "2"
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              "1"
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.fields,error.root_cause.type,error.root_cause.reason {\"search_after\":[\"3\"],\"sort\":[{\"_id\":\"desc\"}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "Ab",
+            "sort": [
+              3
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              2
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              1
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.fields,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_seq_no\":{\"order\":\"desc\"}}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "sort": [
+              "{index}",
+              1
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.fields,error.root_cause.type,error.root_cause.reason {\"size\":1,\"sort\":[{\"_index\":\"desc\"},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Fielddata is not supported on field [_version] of type [_version]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Fielddata is not supported on field [_version] of type [_version]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.fields,error.root_cause.type,error.root_cause.reason {\"sort\":[\"_version\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "fields": {
+              "_id": [
+                "1"
+              ],
+              "_index": [
+                "{index}"
+              ],
+              "_seq_no": [
+                0
+              ],
+              "n": [
+                1
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.fields,error.root_cause.type,error.root_cause.reason {\"docvalue_fields\":[\"_id\",\"_index\",\"_seq_no\",\"n\"],\"size\":1}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "fields": {
+              "_seq_no": [
+                0
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.fields,error.root_cause.type,error.root_cause.reason {\"docvalue_fields\":[\"_i[d\",\"_se*\"],\"size\":1}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Field [_seq_no] of type [_seq_no] does not support custom formats",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Field [_seq_no] of type [_seq_no] does not support custom formats",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.fields,error.root_cause.type,error.root_cause.reason {\"docvalue_fields\":[{\"field\":\"_seq_no\",\"format\":\"000\"}],\"size\":1}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Fielddata is not supported on field [_version] of type [_version]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Fielddata is not supported on field [_version] of type [_version]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.fields,error.root_cause.type,error.root_cause.reason {\"docvalue_fields\":[\"_version\"],\"size\":1}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "unknown type for collapse field `_id`, only keywords and numbers are accepted",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "unknown type for collapse field `_id`, only keywords and numbers are accepted",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.fields,error.root_cause.type,error.root_cause.reason {\"collapse\":{\"field\":\"_id\"}}",
+    "status": 400
+  }
+]

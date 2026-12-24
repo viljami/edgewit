@@ -1,0 +1,497 @@
+---
+source: crates/edgewit-e2e/tests/compat/metadata_queries.rs
+expression: "found(\"metadata-indices\", &queries).await"
+---
+[
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "POST /_aliases?filter_path=acknowledged {\"actions\":[{\"add\":{\"index\":\"{index}\",\"alias\":\"{index}-alias\"}}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_seq_no": 0,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":1}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2",
+    "request": "PUT /{index}/_doc/2?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":2}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 2,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/3",
+    "request": "PUT /{index}/_doc/3?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":3}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 3,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/Ab",
+    "request": "PUT /{index}/_doc/Ab?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":4}",
+    "status": 201
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_score": 1.0
+          },
+          {
+            "_id": "Ab",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 4
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"term\":{\"_index\":\"{index}\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 2.0
+          },
+          {
+            "_id": "2",
+            "_score": 2.0
+          },
+          {
+            "_id": "3",
+            "_score": 2.0
+          },
+          {
+            "_id": "Ab",
+            "_score": 2.0
+          }
+        ],
+        "total": {
+          "value": 4
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"term\":{\"_index\":{\"boost\":2,\"value\":\"{index}-alias\"}}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_score": 1.0
+          },
+          {
+            "_id": "Ab",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 4
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"term\":{\"_index\":\"metadata-*\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "total": {
+          "value": 0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"term\":{\"_index\":\"other\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_score": 1.0
+          },
+          {
+            "_id": "Ab",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 4
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms\":{\"_index\":[\"other\",\"{index}\"]}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_score": 1.0
+          },
+          {
+            "_id": "Ab",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 4
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"match\":{\"_index\":\"{index}\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_score": 1.0
+          },
+          {
+            "_id": "Ab",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 4
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"prefix\":{\"_index\":\"metadata\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "total": {
+          "value": 0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"prefix\":{\"_index\":\"etadata\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_score": 1.0
+          },
+          {
+            "_id": "Ab",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 4
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"wildcard\":{\"_index\":{\"case_insensitive\":true,\"value\":\"META*\"}}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_score": 2.0
+          }
+        ],
+        "total": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"query_string\":{\"query\":\"_index:metadata* AND n:2\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "total": {
+          "value": 0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"bool\":{\"must_not\":[{\"term\":{\"_index\":\"{index}\"}}]}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 0.0
+          }
+        ],
+        "total": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"bool\":{\"filter\":[{\"term\":{\"n\":1}}],\"must_not\":[{\"term\":{\"_index\":\"other\"}}]}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_score": 1.0
+          },
+          {
+            "_id": "Ab",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 4
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"nested\":{\"path\":\"c\",\"query\":{\"term\":{\"_index\":\"{index}\"}}}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 5.0
+          },
+          {
+            "_id": "2",
+            "_score": 5.0
+          },
+          {
+            "_id": "3",
+            "_score": 5.0
+          },
+          {
+            "_id": "Ab",
+            "_score": 5.0
+          }
+        ],
+        "total": {
+          "value": 4
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"function_score\":{\"functions\":[{\"filter\":{\"term\":{\"_index\":\"{index}\"}},\"weight\":5}]}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "Can only use regexp queries on keyword and text fields - not on [_index] which is of type [_index]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "Can only use regexp queries on keyword and text fields - not on [_index] which is of type [_index]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"regexp\":{\"_index\":\".*\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: Field [_index] of type [_index] does not support range queries",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: Field [_index] of type [_index] does not support range queries",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"range\":{\"_index\":{\"gte\":\"a\"}}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [_index] which is of type [_index]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [_index] which is of type [_index]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"fuzzy\":{\"_index\":\"a\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 400
+  }
+]
