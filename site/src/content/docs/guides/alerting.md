@@ -114,6 +114,9 @@ monitor, not when it should have warned you.
 Messages are mustache templates over the same names, with everything that
 [search templates](../search-templates/#what-a-template-can-hold) have.
 
+A search that fails leaves `ctx.results` empty, and a message that reads `ctx.results.0` is then not sent. Loop over the
+results to get it anyway: `{{#ctx.results}}{{hits.total.value}} errors{{/ctx.results}} {{ctx.error}}`.
+
 ## See and acknowledge alerts
 
 ```sh
