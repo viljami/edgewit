@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_query/unmatched.rs
+expression: "lines(\"nested-none\", queries).await"
+---
+[
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"items.k\":[\"x\",\"y\"]}},{\"term\":{\"items.p\":1}}]}}}} => 0",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"items.p\":[77,78]}},{\"term\":{\"items.p\":1}}]}}}} => 0",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"filter\":[{\"prefix\":{\"items.k\":\"x\"}},{\"term\":{\"items.p\":1}}]}}}} => 0",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"filter\":[{\"wildcard\":{\"items.k\":\"x*y\"}},{\"term\":{\"items.p\":1}}]}}}} => 0",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"filter\":[{\"ids\":{\"values\":[\"none\"]}},{\"term\":{\"items.p\":1}}]}}}} => 0",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"must\":[{\"term\":{\"items.k\":\"none\"}},{\"nested\":{\"path\":\"items.parts\",\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"items.parts.u\":[\"q\",\"w\"]}}]}}}}]}}}} => 0",
+  "{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"must\":[{\"term\":{\"items.k\":\"none\"}},{\"nested\":{\"path\":\"items.parts\",\"query\":{\"bool\":{\"filter\":[{\"prefix\":{\"items.parts.u\":\"q\"}}]}}}}]}}}} => 0",
+  "{\"bool\":{\"must_not\":[{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"items.k\":[\"x\",\"y\"]}},{\"term\":{\"items.p\":1}}]}}}}]}} => 9 0:0.00000 1:0.00000 2:0.00000 3:0.00000 4:0.00000 5:0.00000 6:0.00000 7:0.00000 8:0.00000"
+]
