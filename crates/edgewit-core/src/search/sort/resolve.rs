@@ -12,6 +12,7 @@ use crate::{
     fields, ip, java_number,
     mapping::{FieldType, Mappings},
     moment::Unit,
+    restrict::Masked,
     search::request::{Missing, NumericType, SortMode, SortSpec},
     unsigned::{self, Refusal},
 };
@@ -23,6 +24,7 @@ pub(super) struct On<'a> {
     pub uuid: &'a str,
     /// Whether it sorts documents, which have no values of the fields in their `nested` objects.
     pub documents: bool,
+    pub masks: Option<&'a Masked>,
 }
 
 impl On<'_> {
@@ -50,6 +52,7 @@ impl On<'_> {
             dates,
             is_mapped: is_mapped && self.has(spec, &spec.field),
             picked: None,
+            masks: self.masks.cloned(),
         })
     }
 

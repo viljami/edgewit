@@ -102,7 +102,7 @@ impl<'a> Context<'a> {
     #[must_use]
     pub fn of((meta, shard): (&'a IndexMeta, &Shard), searcher: &'a Searcher, now: i64) -> Self {
         Self {
-            mappings: &meta.mappings,
+            mappings: meta.mappings.searched(),
             searcher,
             schema: shard.schema_fields(),
             now,

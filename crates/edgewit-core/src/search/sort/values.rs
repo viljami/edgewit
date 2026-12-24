@@ -113,7 +113,8 @@ pub(super) fn open(field: &SortField, reader: &SegmentReader) -> tantivy::Result
     if !field.is_mapped {
         return Ok(Columns::default());
     }
-    let columns = Columns::open(reader, &field.spec.field)?;
+    let path = &field.spec.field;
+    let columns = Columns::open(reader, path)?.masked(field.masks.as_ref(), path);
     match &field.dates {
         Some(dates) => Ok(columns.dates(dates.stored, dates.wanted)?),
         None => Ok(columns),

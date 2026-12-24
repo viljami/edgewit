@@ -20,7 +20,7 @@ use super::{
     run_shards,
 };
 use crate::{
-    cluster::route::Context,
+    cluster::{Cluster, route::Context},
     error::OpenSearchError,
     security::{
         identity::Identity,
@@ -30,6 +30,10 @@ use crate::{
 
 /// The transport endpoint of a restricted user's shard searches.
 pub const PATH: &str = "/_cluster_internal/search_as";
+
+/// The first version whose nodes mask the values that aggregations and sorts read (ADR 0247). With an older node in the
+/// cluster, those on a masked field are refused.
+const MASKS_SINCE: (u64, u64) = (16, 0);
 
 /// A shard search and the user it runs as.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -70,11 +74,12 @@ pub(super) fn encode(
 /// A restricted rollup index, a dls query that does not
 /// parse, or what `raw` reads of a masked field.
 pub(in crate::cluster) fn prepare(
+    cluster: &Cluster,
     plan: &mut Plan,
     reader: &Reader,
     raw: &[u8],
 ) -> Result<(), OpenSearchError> {
-    restrict(&mut plan.metas, reader, raw)
+    restrict(cluster, &mut plan.metas, reader, raw)
 }
 
 /// [`prepare`] for the searched indices `metas`.
@@ -83,6 +88,7 @@ pub(in crate::cluster) fn prepare(
 ///
 /// Those of [`prepare`].
 pub(in crate::cluster) fn restrict(
+    cluster: &Cluster,
     metas: &mut BTreeMap<String, IndexMeta>,
     reader: &Reader,
     raw: &[u8],
@@ -96,7 +102,8 @@ pub(in crate::cluster) fn restrict(
         .map(|(name, meta)| (name, restrict::restrict_meta(meta, &restrictions)))
         .collect();
     restrictions::refuse_rollups(metas.values(), &restrictions)?;
-    restrictions::refuse_unsafe(metas.values(), raw)?;
+    let all_mask = cluster.state().all_have(MASKS_SINCE);
+    restrictions::refuse_unmasked(metas.values(), raw, all_mask)?;
     Ok(())
 }
 

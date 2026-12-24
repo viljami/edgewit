@@ -94,7 +94,7 @@ pub(super) fn collect_target(
     let uncounted = if gate.as_ref().is_some_and(|gate| !gate.counted) {
         0
     } else {
-        hit_count::uncounted(&effective, &meta.mappings, &searcher)
+        hit_count::uncounted(&effective, ctx.mappings, &searcher)
     };
     let bases = Arc::new(bases);
     let fields = Arc::new(pick(&ctx, plan.fields, Documents::Matching(&effective))?);
@@ -118,7 +118,7 @@ pub(super) fn collect_target(
     };
     let aggregation = aggs
         .map(|aggs| {
-            let plans = aggs::plan::resolve(aggs, &meta.mappings)?;
+            let plans = aggs::plan::resolve(aggs, &meta.mappings, meta.masked_fields.as_ref())?;
             aggs::filter::check_globals(aggs)?;
             aggs::composite::check_parents(aggs)?;
             let aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge)

@@ -12,7 +12,7 @@ fn resolved(kind: &str, body: &Value) -> Result<[Span; 2], IndexError> {
         "n": {"type": "long"}, "t": {"type": "date"}, "day": {"type": "date", "format": "dd.MM.yyyy"},
     }});
     let agg = agg(kind, body).unwrap();
-    let plans = plan::resolve(&[agg], &Mappings::parse(&mappings).unwrap())?;
+    let plans = plan::resolve(&[agg], &Mappings::parse(&mappings).unwrap(), None)?;
     Ok([plans[0].extended, plans[0].hard])
 }
 

@@ -127,10 +127,24 @@ pub fn restrict_meta(mut meta: IndexMeta, restrictions: &Restrictions) -> IndexM
             .drop_aliases(&|target| masks.0.masks(target) || mappings.flat(target).is_some());
     }
     // The query of the role may name what was taken out.
-    meta.mappings.restricted = Some(Restricted {
+    let restricted = Restricted {
         all,
         hides_fields: restriction.fields.is_some(),
-    });
+        searched: None,
+        shown: None,
+    };
+    meta.mappings.restricted = Some(restricted.clone());
+    if let Some(masks) = &restriction.masks {
+        let mut searched = mask::unmasked(&*masks.0, &meta.mappings);
+        searched.restricted = Some(Restricted {
+            shown: Some(Arc::new(meta.mappings.clone())),
+            ..restricted.clone()
+        });
+        meta.mappings.restricted = Some(Restricted {
+            searched: Some(Arc::new(searched)),
+            ..restricted
+        });
+    }
     meta.masked_fields.clone_from(&restriction.masks);
     meta.shown_documents = restriction.query.as_ref().map(|query| {
         let query = Query::AllFields(Box::new(query.clone()));

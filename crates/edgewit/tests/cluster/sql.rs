@@ -232,22 +232,25 @@ async fn a_restricted_user_selects_only_what_the_roles_leave() {
         let probe = json!({"query": "SELECT _id FROM people WHERE length(ssn) > 0"});
         let (status, answer) = ask(&cluster, at, "_sql", probe).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
-        for (query, expected) in [
-            (
-                "SELECT count(*) FROM people GROUP BY length(ssn)",
-                StatusCode::BAD_REQUEST,
-            ),
-            (
-                "SELECT max(length(ssn)) FROM people",
-                StatusCode::BAD_REQUEST,
-            ),
-            (
-                "SELECT count(*) FROM people GROUP BY upper(note)",
-                StatusCode::FORBIDDEN,
-            ),
+        for query in [
+            "SELECT count(*) FROM people GROUP BY length(ssn)",
+            "SELECT max(length(ssn)) FROM people",
         ] {
             let (status, answer) = ask(&cluster, at, "_sql", json!({"query": query})).await;
-            assert_eq!(status, expected, "{query}: {answer}");
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{query}: {answer}");
+        }
+        // The mask of a note has 64 letters and digits, and is in the group, never the note.
+        for query in [
+            "SELECT note, count(*) FROM people GROUP BY note",
+            "SELECT upper(note), count(*) FROM people GROUP BY upper(note)",
+        ] {
+            let groups = rows(&cluster, at, "_sql", query).await;
+            let groups = groups.as_array().expect("rows");
+            assert_eq!(groups.len(), 3, "{query}: {groups:?}");
+            for group in groups {
+                assert_eq!(group[0].as_str().map(str::len), Some(64), "{group}");
+                assert_eq!(group[1], 1, "{group}");
+            }
         }
         let grouped = "SELECT length(owner), count(*), sum(length(owner)) FROM people GROUP BY 1";
         assert_eq!(
@@ -268,13 +271,5 @@ async fn a_restricted_user_selects_only_what_the_roles_leave() {
         )
         .await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{hidden}");
-        let (status, masked) = ask(
-            &cluster,
-            at,
-            "_sql",
-            json!({"query": "SELECT count(*) FROM people GROUP BY note"}),
-        )
-        .await;
-        assert_eq!(status, StatusCode::FORBIDDEN, "{masked}");
     }
 }

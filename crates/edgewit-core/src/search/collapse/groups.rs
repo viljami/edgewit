@@ -51,7 +51,12 @@ impl Groups {
             subs: Vec::new(),
             meta: None,
         };
-        let plan = plan::resolve(std::slice::from_ref(&agg), &meta.mappings)?.remove(0);
+        let plan = plan::resolve(
+            std::slice::from_ref(&agg),
+            &meta.mappings,
+            meta.masked_fields.as_ref(),
+        )?
+        .remove(0);
         Ok(Self {
             kind: agg.kind,
             plan,

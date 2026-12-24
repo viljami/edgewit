@@ -347,7 +347,7 @@ impl<'a> Batch<'a> {
         offsets: Vec<usize>,
     ) -> Result<(), IndexError> {
         let path = self.path;
-        let mut values = fields::of_object(self.ctx.mappings, path, object, &self.deeper);
+        let mut values = fields::of_object(self.ctx.mappings.shown(), path, object, &self.deeper);
         values.retain(|(path, _)| !of.conflicts.cover(path));
         let (mut named, mut placed) = (Some(&*of.id), of.seq_no);
         if let Some(fields) = &self.fields {

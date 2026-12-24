@@ -16,6 +16,7 @@ fn sorted_on(spec: &SortSpec) -> Result<SortField, IndexError> {
         index: "i",
         uuid: "u",
         documents: true,
+        masks: None,
     };
     on.field(spec)
 }

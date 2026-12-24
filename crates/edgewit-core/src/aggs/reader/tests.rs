@@ -128,7 +128,7 @@ fn the_ends_of_ranges_are_known_once_enough_were_read() {
     let agg = crate::aggs::tests::agg("histogram", &body).unwrap();
     let mappings = serde_json::json!({"properties": {"k": {"type": "long_range"}}});
     let mappings = Mappings::parse(&mappings).unwrap();
-    let plans = plan::resolve(std::slice::from_ref(&agg), &mappings).unwrap();
+    let plans = plan::resolve(std::slice::from_ref(&agg), &mappings, None).unwrap();
     let column = columns.only_text();
     let mut known = Known::of(&agg, &plans[0], column);
     let mut values = Vec::new();

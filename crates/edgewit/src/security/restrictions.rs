@@ -155,6 +155,10 @@ impl Mask for Masking {
         self.0.masks(path)
     }
 
+    fn masks_in(&self, path: &str) -> bool {
+        self.0.masks_in(path)
+    }
+
     fn mask(&self, path: &str, value: &str) -> Option<String> {
         self.0.mask(path, value)
     }
@@ -233,8 +237,8 @@ pub fn refuse_rollups<'a>(
 }
 
 /// Refuses a search whose aggregations, sorts, collapsing, suggestions or scripts read a field masked on one of
-/// the restricted `metas`: they read the field's indexed values, which Edgewit does not mask (ADR 0040). Refuses
-/// suggestions too where documents are hidden: they are words of all the documents (ADR 0164).
+/// the restricted `metas`, unless they get the values masked (ADR 0247). Refuses suggestions too where documents are
+/// hidden: they are words of all the documents (ADR 0164).
 ///
 /// # Errors
 ///
@@ -242,6 +246,19 @@ pub fn refuse_rollups<'a>(
 pub fn refuse_unsafe<'a>(
     metas: impl IntoIterator<Item = &'a IndexMeta>,
     raw: &[u8],
+) -> Result<(), IndexError> {
+    refuse_unmasked(metas, raw, true)
+}
+
+/// [`refuse_unsafe`] for nodes that mask the values which aggregations and sorts read only if `all_mask`.
+///
+/// # Errors
+///
+/// Those of [`refuse_unsafe`].
+pub fn refuse_unmasked<'a>(
+    metas: impl IntoIterator<Item = &'a IndexMeta>,
+    raw: &[u8],
+    all_mask: bool,
 ) -> Result<(), IndexError> {
     let mut restricted = metas
         .into_iter()
@@ -265,7 +282,8 @@ pub fn refuse_unsafe<'a>(
             )));
         }
         if let Some(masks) = &meta.masked_fields
-            && let Some(what) = restrict::mask::in_use(&*masks.0, &body)
+            && let Some(what) =
+                restrict::mask::in_use(&*masks.0, all_mask.then_some(&meta.mappings), &body)
         {
             return Err(IndexError::security(format!(
                 "{what} is not supported by Edgewit yet for a user whose roles mask fields (masked_fields) on [{}]",

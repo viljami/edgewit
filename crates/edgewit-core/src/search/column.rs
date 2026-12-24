@@ -16,6 +16,7 @@ use tantivy::{
 use crate::{fields::SEQ_NO, store::FIELDS};
 
 pub mod among;
+mod cover;
 mod dates;
 pub mod each;
 mod num;
@@ -170,6 +171,8 @@ pub struct Columns {
     numbers: Vec<NumColumn>,
     bools: Vec<Column<bool>>,
     text: Option<StrColumn>,
+    /// Masks the texts (see [`cover`]).
+    cover: Option<Box<cover::Cover>>,
 }
 
 enum NumColumn {
@@ -226,6 +229,7 @@ impl Columns {
             numbers: Vec::new(),
             bools: Vec::new(),
             text: None,
+            cover: None,
         };
         let name = if path == SEQ_NO {
             SEQ_NO.to_owned()
@@ -272,11 +276,12 @@ impl Columns {
         }
     }
 
-    /// The path's keyword column when it holds keywords alone.
+    /// The path's keyword column when it holds keywords alone, as they are: none when they are masked.
     #[must_use]
     pub fn only_text(&self) -> Option<&StrColumn> {
         self.text
             .as_ref()
+            .filter(|_| self.cover.is_none())
             .filter(|_| self.numbers.is_empty() && self.bools.is_empty())
     }
 
@@ -287,7 +292,7 @@ impl Columns {
             .flat_map(move |column| column.values_for_doc(doc))
     }
 
-    /// The keywords of `doc`.
+    /// The keywords of `doc`, as the user may see them.
     #[must_use]
     pub fn texts(&self, doc: DocId) -> Vec<String> {
         let Some(column) = &self.text else {
@@ -295,9 +300,9 @@ impl Columns {
         };
         column
             .term_ords(doc)
-            .filter_map(|ord| {
-                let mut text = String::new();
-                column.ord_to_str(ord, &mut text).ok()?.then_some(text)
+            .filter_map(|ord| match &self.cover {
+                Some(cover) => cover.text(column, ord),
+                None => text_of(column, ord),
             })
             .collect()
     }
@@ -399,6 +404,12 @@ impl Columns {
             }
         }
     }
+}
+
+/// The text of the ordinal `ord`.
+fn text_of(column: &StrColumn, ord: u64) -> Option<String> {
+    let mut text = String::new();
+    column.ord_to_str(ord, &mut text).ok()?.then_some(text)
 }
 
 /// Whether the number `n` passes `test`.

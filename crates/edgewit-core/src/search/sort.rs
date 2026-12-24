@@ -14,10 +14,11 @@ use super::{
 };
 use crate::{
     aggs::zone::Zone,
+    catalog::IndexMeta,
     date_math,
     error::{ErrorKind, IndexError},
-    mapping::Mappings,
     moment::Unit,
+    restrict::Masked,
 };
 
 mod distance;
@@ -79,6 +80,8 @@ pub struct SortField {
     pub is_mapped: bool,
     /// The keys of a field that sorts by the values of some objects, made before the documents are collected.
     pub picked: Option<Arc<Picked>>,
+    /// What masks the user's view of the values: the sort is by what the user sees.
+    pub masks: Option<Masked>,
 }
 
 /// How a sort reads a field of dates.
@@ -152,23 +155,19 @@ fn best(descending: bool) -> SortMode {
 }
 
 impl SortField {
-    /// The sort entries of a request for one shard's mappings.
+    /// The sort entries of a request for one shard of the index `meta`.
     ///
     /// # Errors
     ///
     /// `query_shard_exception` "No mapping found for [f] in order to sort on" for a field the mappings lack, unless
     /// `unmapped_type` gives it a type; OpenSearch's for a parameter that does not fit the field.
-    pub fn resolve(
-        specs: &[SortSpec],
-        mappings: &Mappings,
-        index: &str,
-        uuid: &str,
-    ) -> Result<Vec<Self>, IndexError> {
+    pub fn resolve(specs: &[SortSpec], meta: &IndexMeta) -> Result<Vec<Self>, IndexError> {
         let on = resolve::On {
-            mappings,
-            index,
-            uuid,
+            mappings: &meta.mappings,
+            index: &meta.name,
+            uuid: &meta.uuid,
             documents: true,
+            masks: meta.masked_fields.as_ref(),
         };
         specs.iter().map(|spec| on.field(spec)).collect()
     }
@@ -184,6 +183,7 @@ impl SortField {
             index: ctx.index,
             uuid: ctx.uuid,
             documents: false,
+            masks: None,
         };
         specs.iter().map(|spec| on.field(spec)).collect()
     }

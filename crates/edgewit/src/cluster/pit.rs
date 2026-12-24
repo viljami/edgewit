@@ -95,7 +95,7 @@ pub async fn search(
         ))
         .into());
     }
-    secured::restrict(&mut held.metas, reader, raw)?;
+    secured::restrict(cluster, &mut held.metas, reader, raw)?;
     let search = ShardSearch {
         index: held.index.clone(),
         body: raw.to_vec(),

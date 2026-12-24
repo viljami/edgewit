@@ -228,6 +228,13 @@ impl Masks {
         self.expression(path).is_some()
     }
 
+    /// Whether the field at the dotted `path` or one inside it may be masked.
+    #[must_use]
+    pub fn masks_in(&self, path: &str) -> bool {
+        let mut entries = self.grants.iter().flatten();
+        entries.any(|entry| entry.field.may_match_in(path))
+    }
+
     /// The string `value` of the field at `path` as the user sees it: masked, or `None` when the field is not.
     #[must_use]
     pub fn mask(&self, path: &str, value: &str) -> Option<String> {

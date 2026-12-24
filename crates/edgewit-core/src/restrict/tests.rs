@@ -19,6 +19,7 @@ use crate::{
 
 mod aggregated;
 mod joined;
+mod masked;
 
 /// The rule of `fls` lists separated by `|`, their entries by `,`.
 fn rule(fls: &str) -> FieldRule {
@@ -346,6 +347,10 @@ struct MaskSsn;
 impl Mask for MaskSsn {
     fn masks(&self, path: &str) -> bool {
         path == "ssn"
+    }
+
+    fn masks_in(&self, _: &str) -> bool {
+        false
     }
 
     fn mask(&self, path: &str, _: &str) -> Option<String> {

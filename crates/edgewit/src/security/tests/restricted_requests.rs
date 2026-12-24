@@ -112,7 +112,7 @@ async fn a_point_in_time_shows_what_its_reader_may_see(
 
 #[rstest]
 #[case::suggestions(own(), json!({"suggest": {"s": {"text": "spook", "term": {"field": "owner"}}}}), "[suggest] is not supported by Edgewit yet for a user whose roles hide documents (dls) on [people]")]
-#[case::masked_sort(json!({"masked_fields": ["owner"]}), json!({"sort": ["owner"]}), "is not supported by Edgewit yet for a user whose roles mask fields (masked_fields) on [people]")]
+#[case::masked_words(json!({"masked_fields": ["owner"]}), json!({"aggs": {"s": {"significant_terms": {"field": "owner"}}}}), "is not supported by Edgewit yet for a user whose roles mask fields (masked_fields) on [people]")]
 #[tokio::test]
 async fn a_point_in_time_refuses_what_a_search_refuses(
     #[case] restriction: Value,
