@@ -96,6 +96,10 @@
 
 | `span_gap` | outside `span_near` a 500, and alone in one a `NullPointerException` | outside `span_near` a 400 that says so; alone in one, it finds nothing (16.1.0) |
 
+| `combined_fields` | an alias finds nothing | an alias finds what its field finds (vNEXT) |
+
+| `minimum_should_match` | a text that is no number is a 400 | the same in `combined_fields` (vNEXT); the other queries take it as 0 |
+
 | Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error (3.51.0; `terms` 7.13.0) |
 
 | `boost` below 0 | a 400 that writes the whole query | a 400 that names the query (10.0.0) |
