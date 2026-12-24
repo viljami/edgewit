@@ -60,6 +60,7 @@ pub fn plan(
         return Ok(None);
     }
     let analyzer = match fields::lookup(mappings, path) {
+        _ if mappings.flat(path).is_some() => return Err(no_analyzer(path)),
         None | Some(FieldType::Object(_)) => return Ok(Some((Typed::Unmapped, None))),
         Some(FieldType::Text(field)) => field.index_analyzer(),
         Some(FieldType::Keyword) => {
@@ -68,11 +69,7 @@ pub fn plan(
                 .normalizer(path)
                 .map_or_else(whole, |normalizer| normalizer.whole().clone())
         }
-        Some(_) => {
-            return Err(IndexError::illegal_argument(format!(
-                "Field [{path}] has no analyzer, but SignificantText requires an analyzed field"
-            )));
-        }
+        Some(_) => return Err(no_analyzer(path)),
     };
     if !mappings.is_indexed(path) {
         return Err(IndexError::illegal_argument(format!(
@@ -80,6 +77,12 @@ pub fn plan(
         )));
     }
     Ok(Some((Typed::Keyword, Some(analyzer))))
+}
+
+fn no_analyzer(path: &str) -> IndexError {
+    IndexError::illegal_argument(format!(
+        "Field [{path}] has no analyzer, but SignificantText requires an analyzed field"
+    ))
 }
 
 fn is_text(agg: &Agg) -> bool {

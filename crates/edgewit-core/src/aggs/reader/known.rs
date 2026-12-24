@@ -1,10 +1,7 @@
 //! What the texts of a segment's column are to an aggregation, known by their ordinals: the addresses of an `ip_range`
 //! and the points of a `geo_point` field. A document then needs no text to be read and parsed.
 
-use tantivy::{
-    DocId,
-    columnar::{StrColumn, TermOrdHit},
-};
+use tantivy::{DocId, columnar::StrColumn};
 
 use crate::{
     aggs::{
@@ -14,6 +11,7 @@ use crate::{
     },
     breaker,
     geo::Point,
+    search::column::texts::ord_from,
     stop::Pace,
 };
 
@@ -111,11 +109,7 @@ impl Known {
 /// The ordinals of `column` in each of `ranges`, or none when the column cannot be read.
 fn ordinals(ranges: &IpRanges, column: &StrColumn) -> Option<Vec<(u64, u64)>> {
     let count = u64::try_from(column.num_terms()).ok()?;
-    let first = |bound: &String| match column.dictionary().term_ord_or_next(bound) {
-        // Past the last text, the next is none of the column's.
-        Ok(TermOrdHit::Exact(ord) | TermOrdHit::Next(ord)) => Some(ord.min(count)),
-        Err(_) => None,
-    };
+    let first = |bound: &String| ord_from(column, bound);
     let bounds = ranges.ranges.iter().map(|range| {
         let from = range.from.as_ref().map_or(Some(0), first)?;
         Some((from, range.to.as_ref().map_or(Some(count), first)?))

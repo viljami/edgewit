@@ -184,13 +184,10 @@ fn terms(
     charge: &Charge,
 ) -> Result<Value, IndexError> {
     buckets.retain(|(_, bucket)| bucket.count >= min_doc_count);
-    let mut buckets = sorted(agg, order, buckets);
-    let other: u64 = buckets
-        .iter()
-        .skip(size)
-        .map(|(_, bucket)| bucket.count)
-        .sum();
-    buckets.truncate(size);
+    let count = |buckets: &[(Key, Bucket)]| buckets.iter().map(|(_, one)| one.count).sum::<u64>();
+    let all = count(&buckets);
+    let buckets = first(agg, order, buckets, size);
+    let other = all - count(&buckets);
     let entries = buckets.into_iter().map(|(key, bucket)| {
         let (shown, text) = shown_key(&agg.kind, plan, &key);
         (shown, text, bucket)
@@ -231,8 +228,14 @@ pub(super) fn shown_key(kind: &AggKind, plan: &Plan, key: &Key) -> (Value, Optio
     (shown.unwrap_or_else(|| key_value(key)), text)
 }
 
-/// `buckets` in OpenSearch's order, with the key ascending to break ties; a metric without a value sorts last.
-fn sorted(agg: &Agg, order: &[Order], mut buckets: Vec<(Key, Bucket)>) -> Vec<(Key, Bucket)> {
+/// The first `size` of `buckets` in OpenSearch's order, with the key ascending to break ties; a metric without a value
+/// sorts last.
+fn first(
+    agg: &Agg,
+    order: &[Order],
+    mut buckets: Vec<(Key, Bucket)>,
+    size: usize,
+) -> Vec<(Key, Bucket)> {
     let paths: Vec<&String> = order
         .iter()
         .filter_map(|entry| match entry {
@@ -248,6 +251,11 @@ fn sorted(agg: &Agg, order: &[Order], mut buckets: Vec<(Key, Bucket)>) -> Vec<(K
             measure::value(&agg.subs, states, path)
         });
         rows.push((values.collect(), bucket));
+    }
+    if size < rows.len() {
+        // Few of many are shown: the others need no order among themselves.
+        rows.select_nth_unstable_by(size, |a, b| compare(order, a, b));
+        rows.truncate(size);
     }
     rows.sort_by(|a, b| compare(order, a, b));
     rows.into_iter().map(|(_, bucket)| bucket).collect()

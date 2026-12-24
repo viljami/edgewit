@@ -8,7 +8,7 @@ use super::{
         auto_dates::{AutoDates, Found, reduce},
         varied::{self, Clusters, Varied},
     },
-    Agg, AggKind, Bucket, Key, Order, Plan, listed, number, render, shown_key, sorted,
+    Agg, AggKind, Bucket, Key, Order, Plan, first, listed, number, render, shown_key,
 };
 use crate::{
     breaker::{self, Charge},
@@ -27,7 +27,12 @@ pub(super) fn shown(
         // The rarest first.
         AggKind::RareTerms(rare) => {
             buckets.retain(|(_, bucket)| bucket.count <= rare.max_doc_count);
-            buckets = sorted(agg, &[Order::Count { ascending: true }], buckets);
+            buckets = first(
+                agg,
+                &[Order::Count { ascending: true }],
+                buckets,
+                usize::MAX,
+            );
         }
         // The cell with the most places first, and of two with as many the one with the larger number.
         AggKind::Grid(cells) => {
@@ -35,8 +40,7 @@ pub(super) fn shown(
                 Order::Count { ascending: false },
                 Order::Key { ascending: false },
             ];
-            buckets = sorted(agg, &order, buckets);
-            buckets.truncate(cells.size);
+            buckets = first(agg, &order, buckets, cells.size);
         }
         _ => {}
     }

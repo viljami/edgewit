@@ -1,5 +1,7 @@
 //! From the clusters that all shards found to the buckets that show, as OpenSearch reduces them.
 
+use std::{cmp::Ordering, collections::BTreeSet};
+
 use super::{Cluster, Clusters, Varied, count};
 use crate::{
     aggs::{request::Agg, state::Bucket},
@@ -19,6 +21,8 @@ struct Group {
     clusters: usize,
     centre: f64,
     size: f64,
+    before: Option<usize>,
+    after: Option<usize>,
 }
 
 /// What `found` shows, by the least number.
@@ -121,35 +125,88 @@ fn joined(clusters: Vec<Cluster>, agg: &Agg) -> Cluster {
 }
 
 /// How many of `clusters`, one after the other, go into each bucket so that there are `wanted` at most: the two nearest
-/// are joined again and again.
+/// are joined again and again, the first two of those as near.
 fn nearest(clusters: &[Cluster], wanted: usize) -> Vec<usize> {
+    // A group is where its first cluster was. One joined to the group before it has no clusters any more.
     let mut groups: Vec<Group> = clusters
         .iter()
-        .map(|one| Group {
+        .enumerate()
+        .map(|(place, one)| Group {
             clusters: 1,
             centre: one.centre,
             size: count(one.bucket.count),
+            before: place.checked_sub(1),
+            after: Some(place + 1).filter(|after| *after < clusters.len()),
         })
         .collect();
+    let mut gaps: BTreeSet<Gap> = (0..groups.len())
+        .filter_map(|place| gap(&groups, place))
+        .collect();
     let mut pace = Pace::default();
-    while groups.len() > wanted {
-        let mut closest = (f64::INFINITY, 0);
-        for (place, pair) in groups.windows(2).enumerate() {
-            let distance = pair[1].centre - pair[0].centre;
-            if distance < closest.0 {
-                closest = (distance, place);
-            }
-            if pace.late() {
-                // The search has no time left to show the buckets.
-                return groups.iter().map(|group| group.clusters).collect();
+    // Without time left to show the buckets, any do.
+    while gaps.len() >= wanted.max(1) && !pace.late() {
+        let Some(Gap(_, first)) = gaps.pop_first() else {
+            break;
+        };
+        let Some(next) = groups[first].after else {
+            continue;
+        };
+        let before = groups[first].before;
+        for stale in [Some(next), before].into_iter().flatten() {
+            if let Some(stale) = gap(&groups, stale) {
+                gaps.remove(&stale);
             }
         }
-        let other = groups.remove(closest.1 + 1);
-        let one = &mut groups[closest.1];
-        let size = one.size + other.size;
-        one.centre = (one.centre * one.size + other.centre * other.size) / size;
-        one.size = size;
-        one.clusters += other.clusters;
+        let (size, centre) = (groups[next].size, groups[next].centre);
+        let (joined, after) = (
+            std::mem::take(&mut groups[next].clusters),
+            groups[next].after,
+        );
+        let one = &mut groups[first];
+        one.centre = (one.centre * one.size + centre * size) / (one.size + size);
+        one.size += size;
+        one.clusters += joined;
+        one.after = after;
+        if let Some(after) = after {
+            groups[after].before = Some(first);
+        }
+        let changed = [Some(first), before].into_iter().flatten();
+        gaps.extend(changed.filter_map(|first| gap(&groups, first)));
     }
-    groups.iter().map(|group| group.clusters).collect()
+    let sizes = groups.iter().map(|group| group.clusters);
+    sizes.filter(|size| *size > 0).collect()
 }
+
+/// How far the group at a place is from the one after it, the nearest first.
+struct Gap(f64, usize);
+
+/// The gap after the group at `place`, unless it is the last.
+fn gap(groups: &[Group], place: usize) -> Option<Gap> {
+    let distance = groups[groups[place].after?].centre - groups[place].centre;
+    // Two infinite centres are no distance apart that could be compared.
+    let is_known = distance < f64::INFINITY;
+    Some(Gap(if is_known { distance } else { f64::INFINITY }, place))
+}
+
+impl Ord for Gap {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.0.total_cmp(&other.0).then(self.1.cmp(&other.1))
+    }
+}
+
+impl PartialOrd for Gap {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for Gap {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other).is_eq()
+    }
+}
+
+impl Eq for Gap {}
+
+#[cfg(test)]
+mod tests;

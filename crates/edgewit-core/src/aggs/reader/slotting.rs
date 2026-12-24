@@ -67,7 +67,10 @@ pub(super) enum Slotting {
 pub(super) fn slotting(agg: &Agg, typed: &Typed, columns: &Columns) -> Slotting {
     let rule = match (&agg.kind, typed) {
         (
-            AggKind::Terms { .. } | AggKind::RareTerms(_) | AggKind::Significant(_),
+            AggKind::Terms { .. }
+            | AggKind::RareTerms(_)
+            | AggKind::Significant(_)
+            | AggKind::Cardinality { .. },
             Typed::Keyword | Typed::Ip,
         ) => {
             return columns.only_text().map_or(Slotting::None, |column| {

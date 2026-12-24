@@ -47,12 +47,15 @@ pub fn collect(
                 keyed(agg, plan, reader, buckets, docs);
                 true
             }
+            State::Cardinality(_) => super::tally::count(plan, reader, docs),
             State::Stats { .. } => stats_block(plan, reader, state, docs, &mut shared),
             _ => {
                 own_buckets(agg, plan, reader, state, docs)
                     || super::objects::collect(agg, plan, reader, state, docs)
                     || super::filter::collect(agg, plan, reader, state, docs)
-                    || reader.gathers && gathered(agg, plan, reader, state, docs)
+                    || super::marks::ranges(agg, plan, reader, state, docs)
+                    || (reader.gathers || is_deep(agg, state))
+                        && gathered(agg, plan, reader, state, docs)
             }
         };
         if !done {
@@ -72,6 +75,9 @@ pub(super) fn keyed(
     buckets: &mut Keyed,
     docs: &[DocId],
 ) {
+    if super::tally::count(plan, reader, docs) {
+        return;
+    }
     let mut rest = 0;
     let mut start = 0;
     while let Some(&first) = docs.get(start) {
@@ -101,6 +107,12 @@ pub(super) fn keyed(
         start = end;
     }
     buckets_read(agg, plan, reader, buckets, &docs[rest..]);
+}
+
+/// Whether `state` is one of ranges with aggregations inside, which take a range's documents faster at once than one by
+/// one.
+fn is_deep(agg: &Agg, state: &State) -> bool {
+    matches!(state, State::Ranges(_)) && !agg.subs.is_empty()
 }
 
 /// Adds `docs` to a `state` whose buckets depend on the values found so far. False, having added nothing, for others.

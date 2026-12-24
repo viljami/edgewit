@@ -131,8 +131,8 @@ impl IpRanges {
         };
         values.iter().any(|value| match value {
             Val::Text(text) => {
-                range.from.as_ref().is_none_or(|from| text >= from)
-                    && range.to.as_ref().is_none_or(|to| text < to)
+                range.from.as_ref().is_none_or(|from| **text >= **from)
+                    && range.to.as_ref().is_none_or(|to| **text < **to)
             }
             _ => false,
         })
