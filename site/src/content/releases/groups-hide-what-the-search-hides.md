@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 15.0.1
 ---
 
 Security fix for `collapse`. On a single node its `inner_hits` showed documents that the alias's `filter`, or the role of the user
