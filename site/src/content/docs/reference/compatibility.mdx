@@ -74,6 +74,7 @@ or the OpenSearch Docker image's environment variables.
   Free text over every field is lenient, as in OpenSearch: a word a number or date field cannot hold matches nothing
   there instead of failing the search (3.46.0). Neighbouring words are one text for each field: `city:(new york)` finds
   the `keyword` value `new york` (5.2.0). `type` is `best_fields`, `most_fields`, `phrase` (7.0.0), `phrase_prefix`, `bool_prefix` or `cross_fields` (7.4.0). `time_zone` moves its dates (7.3.0).
+  `index.query.default_field` says which fields it, `simple_query_string` and `multi_match` search when they name none (vNEXT).
 - **Simple query string:** `simple_query_string` with `+`, `|`, `-`, `"phrases"~2`, `fox*`, `quikc~1`, `(groups)` and `flags`,
   joined as OpenSearch joins them: `a | b + c` is `(a | b) + c` (7.0.0).
 - **Paging and sorting:** `from`/`size`, [`sort`](../../guides/sorting/) by field, `_doc` or `_score`, by distance and by the objects of a list (vNEXT), `search_after`, `_source` filtering,
