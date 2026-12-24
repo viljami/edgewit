@@ -77,7 +77,9 @@ fn spawn(dir: &Path) -> (Child, SocketAddr) {
         let started = Instant::now();
         while child.try_wait().expect("child status").is_none() {
             let health = request(address, "GET", "/_cluster/health", "");
-            if health.is_some_and(|(_, body)| body["status"] != "red") {
+            // An answer of 503, before the node knows its state, has a number for its status.
+            let is_up = |body: &Value| body["status"] == "green" || body["status"] == "yellow";
+            if health.is_some_and(|(_, body)| is_up(&body)) {
                 return (child, address);
             }
             assert!(started.elapsed() < DEADLINE, "edgewit did not recover");
