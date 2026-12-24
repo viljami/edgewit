@@ -1,0 +1,51 @@
+# The check right before a merge (docs/workflow.md, "Merging"): does the PR still build and lint on the newest main?
+#
+# A PR's full CI ran on the main of that time. Most clashes with what merged since are code that no longer compiles
+# or a stale Cargo.lock, and clippy over the whole workspace finds both in about 2 minutes instead of CI's 25.
+# Clashes that only a test notices show up in main's own CI run.
+#
+# Start it on the PR's branch, so that its result is listed on the PR:
+#   gh api -X POST repos/{owner}/{repo}/actions/workflows/quick-check.yml/dispatches -f ref=<the PR's branch>
+name: Quick check
+
+on:
+  workflow_dispatch:
+  # Tries out a change to this file.
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/quick-check.yml'
+
+# It builds a PR's code, so it never holds a token that can write.
+permissions:
+  contents: read
+
+concurrency:
+  group: quick-check-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The same id as CI's `lint` job, because rust-cache finds that job's cache by it.
+  lint:
+    name: quick-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Put the PR on top of the newest main
+        run: |
+          git fetch --quiet origin main
+          git -c user.name=quick-check -c user.email=quick-check@localhost merge --no-edit FETCH_HEAD
+          echo "Checked on main at $(git rev-parse FETCH_HEAD)." | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+        with:
+          cache: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: false
+      - run: .github/scripts/lint.sh
