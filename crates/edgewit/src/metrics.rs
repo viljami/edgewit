@@ -13,6 +13,8 @@ mod remote_write;
 mod store;
 mod template;
 
+use std::sync::Arc;
+
 use axum::{
     Extension, Router,
     extract::{Path, Request, State},
@@ -21,6 +23,7 @@ use axum::{
 };
 use edgewit_core::error::IndexError;
 use edgewit_metrics::otlp;
+use tokio::sync::Semaphore;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 pub use edgewit_security::action::METRICS as TARGET;
@@ -32,11 +35,20 @@ use body::Coding;
 /// The node's API as its clients call it, for a handler that makes a request of its own. In a cluster it reaches every
 /// node.
 #[derive(Debug, Clone)]
-struct Api(Router);
+struct Api {
+    router: Router,
+    /// How many requests are read at the same time: as many as there are cores, for reading keeps one busy and takes a
+    /// multiple of what it reads in memory.
+    turns: Arc<Semaphore>,
+}
 
 /// `router`, whose metrics handlers write through `router` itself.
 pub(crate) fn layer(router: Router) -> Router {
-    let api = Api(router.clone());
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    let api = Api {
+        router: router.clone(),
+        turns: Arc::new(Semaphore::new(cores)),
+    };
     router.layer(Extension(api))
 }
 
@@ -136,7 +148,7 @@ async fn export(state: &AppState, api: Api, target: &str, request: Request) -> R
         Ok(coding) => coding,
         Err(refusal) => return format.refused(&refusal),
     };
-    let writer = store::Writer::new(state, api.0, target, &parts);
+    let writer = store::Writer::new(state, api, target, &parts);
     let stored = writer.store(coding, body, move |bytes, sink| {
         let now = store::now();
         match format {

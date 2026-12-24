@@ -2,6 +2,7 @@
 //! answers the requests and stores the documents.
 
 pub mod document;
+mod limits;
 pub mod otlp;
 pub mod remote_write;
 mod tally;

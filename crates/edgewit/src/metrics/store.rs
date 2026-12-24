@@ -7,7 +7,6 @@ use std::{
 };
 
 use axum::{
-    Router,
     body::{Body, to_bytes},
     extract::Request,
     http::{Method, StatusCode, Uri, header::CONTENT_TYPE, request::Parts},
@@ -20,7 +19,7 @@ use serde_json::Value;
 use tower::ServiceExt;
 
 use super::{
-    Refusal,
+    Api, Refusal,
     batch::Batch,
     body::{self, Coding},
     template,
@@ -41,7 +40,7 @@ pub type Sink<'a> = &'a mut dyn FnMut(&Document<'_>) -> Result<(), Refusal>;
 pub struct Writer {
     engine: Arc<Engine>,
     node: Arc<Node>,
-    api: Router,
+    api: Api,
     target: String,
     /// The request's parameters, which are those of `_bulk`.
     query: String,
@@ -50,7 +49,7 @@ pub struct Writer {
 }
 
 impl Writer {
-    pub fn new(state: &AppState, api: Router, target: &str, request: &Parts) -> Self {
+    pub fn new(state: &AppState, api: Api, target: &str, request: &Parts) -> Self {
         Self {
             engine: Arc::clone(&state.engine),
             node: Arc::clone(&state.node),
@@ -83,11 +82,13 @@ impl Writer {
         let max = usize::try_from(self.node.max_content_length).unwrap_or(usize::MAX);
         let held = self.node.pressure.hold();
         let target = self.target.clone();
+        let turn = Arc::clone(&self.api.turns).acquire_owned().await;
         let made = tokio::task::spawn_blocking(move || {
-            let plain = coding.decode(bytes, max)?;
-            if coding != Coding::Identity {
-                held.add(u64::try_from(plain.len()).unwrap_or(u64::MAX))?;
-            }
+            let _turn = turn;
+            let plain = coding.decode(bytes, max, |more| {
+                held.add(u64::try_from(more).unwrap_or(u64::MAX))?;
+                Ok(())
+            })?;
             let mut batch = Batch::new(target, max, held);
             let tally = documents(&plain, &mut |document| batch.add(document))?;
             Ok::<_, Refusal>((batch, tally))
@@ -157,7 +158,7 @@ impl Writer {
         if let Some(held) = held {
             request.extensions_mut().insert(Arc::clone(held));
         }
-        let response: Response = match self.api.clone().oneshot(request).await {
+        let response: Response = match self.api.router.clone().oneshot(request).await {
             Ok(response) => response,
             Err(never) => match never {},
         };

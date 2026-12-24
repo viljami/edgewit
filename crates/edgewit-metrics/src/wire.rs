@@ -2,6 +2,8 @@
 //! fields. A reader walks the fields where they are, so a message costs no memory beyond what its fields are turned into.
 //! <https://protobuf.dev/programming-guides/encoding/>
 
+use crate::limits;
+
 /// The bytes are no protobuf message, or a field is not of its type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Malformed;
@@ -131,6 +133,22 @@ impl<'a> Iterator for Fields<'a> {
         }
         Some(read)
     }
+}
+
+/// Refuses `message` when a list of its, the fields `lists`, is too long, or `what` it says besides is too large. Bytes that are no
+/// message are left to who reads them.
+pub(crate) fn check(message: &[u8], what: &str, lists: &[u64]) -> Result<(), String> {
+    let (mut entries, mut bytes) = (0, 0);
+    for (number, value) in Fields::new(message).map_while(Result::ok) {
+        if lists.contains(&number) {
+            entries += 1;
+        } else {
+            // A field takes at least two bytes.
+            bytes += 2 + value.bytes().map_or(0, <[u8]>::len);
+        }
+    }
+    limits::list(entries)?;
+    limits::message(what, bytes)
 }
 
 /// Takes a varint off the front of `bytes`.

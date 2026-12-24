@@ -10,6 +10,9 @@ use flate2::read::MultiGzDecoder;
 
 use super::Refusal;
 
+/// How many bytes of a body are decompressed before they are counted.
+const STEP: u64 = 1024 * 1024;
+
 /// How a body is compressed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Coding {
@@ -46,12 +49,18 @@ impl Coding {
         }
     }
 
-    /// `body` as it was before it was compressed, if it was at most `max` bytes.
-    pub fn decode(self, body: Bytes, max: usize) -> Result<Bytes, Refusal> {
+    /// `body` as it was before it was compressed, if it was at most `max` bytes. `count` takes how many more there are before they
+    /// are kept, and may refuse them.
+    pub fn decode(
+        self,
+        body: Bytes,
+        max: usize,
+        count: impl FnMut(usize) -> Result<(), Refusal>,
+    ) -> Result<Bytes, Refusal> {
         match self {
             Self::Identity => Ok(body),
-            Self::Gzip => gunzip(&body, max),
-            Self::Snappy => unsnap(&body, max),
+            Self::Gzip => gunzip(&body, max, count),
+            Self::Snappy => unsnap(&body, max, count),
         }
     }
 }
@@ -74,25 +83,41 @@ pub fn too_large() -> Refusal {
     )
 }
 
-fn gunzip(body: &[u8], max: usize) -> Result<Bytes, Refusal> {
-    let limit = u64::try_from(max).unwrap_or(u64::MAX).saturating_add(1);
+fn gunzip(
+    body: &[u8],
+    max: usize,
+    mut count: impl FnMut(usize) -> Result<(), Refusal>,
+) -> Result<Bytes, Refusal> {
+    let mut reader = MultiGzDecoder::new(body);
     let mut plain = Vec::new();
-    MultiGzDecoder::new(body)
-        .take(limit)
-        .read_to_end(&mut plain)
-        .map_err(|err| Refusal::from(format!("the body is not gzip: {err}")))?;
-    if plain.len() > max {
-        return Err(too_large());
+    loop {
+        let read = reader
+            .by_ref()
+            .take(STEP)
+            .read_to_end(&mut plain)
+            .map_err(|err| Refusal::from(format!("the body is not gzip: {err}")))?;
+        if plain.len() > max {
+            return Err(too_large());
+        }
+        if read == 0 {
+            return Ok(plain.into());
+        }
+        count(read)?;
     }
-    Ok(plain.into())
 }
 
-fn unsnap(body: &[u8], max: usize) -> Result<Bytes, Refusal> {
+fn unsnap(
+    body: &[u8],
+    max: usize,
+    mut count: impl FnMut(usize) -> Result<(), Refusal>,
+) -> Result<Bytes, Refusal> {
     let not_snappy = |err| Refusal::from(format!("the body is not snappy: {err}"));
     // The body says how large it was, so a small one cannot make a large one.
-    if snap::raw::decompress_len(body).map_err(not_snappy)? > max {
+    let length = snap::raw::decompress_len(body).map_err(not_snappy)?;
+    if length > max {
         return Err(too_large());
     }
+    count(length)?;
     let plain = snap::raw::Decoder::new().decompress_vec(body);
     Ok(plain.map_err(not_snappy)?.into())
 }

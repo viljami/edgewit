@@ -10,7 +10,7 @@ use serde_json::{Map, Value as Json};
 use crate::{
     Document, Tally,
     document::{CUMULATIVE, Measured, instant},
-    wire::{Fields, Malformed, Value},
+    wire::{Fields, Malformed, Value, check},
 };
 
 /// The label that holds a series' name.
@@ -37,6 +37,9 @@ pub fn read<E: From<String>>(
     let mut tally = Tally::default();
     for field in Fields::new(request) {
         if let (1, series) = field.map_err(malformed)? {
+            if let Value::Bytes(series) = series {
+                check(series, "a series besides its samples", &[2, 4])?;
+            }
             let series = Series::read(series).map_err(malformed)?;
             series.documents(&mut tally, sink)?;
         }

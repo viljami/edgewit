@@ -61,7 +61,7 @@ async fn write(state: &AppState, api: Api, target: &str, request: Request) -> Re
         return Err(Refusal::new(StatusCode::UNSUPPORTED_MEDIA_TYPE, reason));
     }
     let coding = Coding::of(&parts.headers, Coding::Snappy)?;
-    let writer = Writer::new(state, api.0, target, &parts);
+    let writer = Writer::new(state, api, target, &parts);
     let tally = writer
         .store(coding, body, |bytes, sink| remote_write::read(bytes, sink))
         .await?;
