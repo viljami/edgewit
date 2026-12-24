@@ -122,7 +122,7 @@ impl Parts<'_> {
         let (targets, request) = (self.targets, self.request);
         let (meta, shard) = &targets[self.target];
         let specs = sort_specs(&meta.name, request)?;
-        let fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)?;
+        let fields = SortField::resolve(&specs, meta)?;
         let by_field = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
         let size = |count: u64| usize::try_from(count).unwrap_or(usize::MAX);
         let keep = size(request.from.saturating_add(request.size));

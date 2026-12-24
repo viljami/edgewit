@@ -214,8 +214,7 @@ fn placed(
             partials.push(ShardPartial::unread(meta, shard));
             continue;
         }
-        let fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)
-            .map_err(|err| err.on_shard(&meta.name))?;
+        let fields = SortField::resolve(&specs, meta).map_err(|err| err.on_shard(&meta.name))?;
         let plan = Plan {
             fields: &fields,
             keep,
@@ -332,12 +331,15 @@ fn reduced(
         let meta = metas
             .get(&partial.index)
             .ok_or_else(|| IndexError::not_found(&partial.index))?;
-        fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)
-            .map_err(|err| err.on_shard(&meta.name))?;
+        fields = SortField::resolve(&specs, meta).map_err(|err| err.on_shard(&meta.name))?;
         if let (Some(reduction), Some(states), Some(aggs)) =
             (&mut aggregated, partial.aggs.take(), engine_aggs.as_deref())
         {
-            reduction.add(aggs::plan::resolve(aggs, &meta.mappings)?, states, &charge)?;
+            reduction.add(
+                aggs::plan::resolve(aggs, &meta.mappings, None)?,
+                states,
+                &charge,
+            )?;
         }
         total += partial.total.count;
         stopped |= partial.total.stopped;
@@ -394,11 +396,7 @@ fn reduced(
     }
     Ok(SearchResult {
         total: request.shown_total(total),
-        max_score: if show_max {
-            max_score.map(score_value)
-        } else {
-            None
-        },
+        max_score: max_score.filter(|_| show_max).map(score_value),
         hits: page,
         shards: partials.len(),
         aggregations,

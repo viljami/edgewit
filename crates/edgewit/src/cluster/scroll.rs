@@ -36,7 +36,7 @@ pub async fn open(
 ) -> Result<Value, Response> {
     let mut plan = plan(cluster, engine, index, &preference.only(), &preference.copy)
         .map_err(OpenSearchError::from)?;
-    secured::prepare(&mut plan, reader, raw)?;
+    secured::prepare(cluster, &mut plan, reader, raw)?;
     let opening = Opening {
         search: search(index, raw, parsed.size, parsed.dfs),
         identity: Identity::restricted(reader),

@@ -22,7 +22,7 @@ pub fn among(
     docs: impl IntoIterator<Item = DocAddress>,
 ) -> Result<HashSet<DocAddress>, IndexError> {
     let ctx = Context {
-        mappings: &meta.mappings,
+        mappings: meta.mappings.searched(),
         searcher,
         schema,
         now: now(),

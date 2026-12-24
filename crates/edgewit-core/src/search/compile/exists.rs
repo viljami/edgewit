@@ -21,6 +21,11 @@ use crate::{
 ///
 /// OpenSearch's `query_shard_exception` for a `rank_features` field, which only the names in it are asked for.
 pub fn query(ctx: &Context<'_>, path: &str, boost: f32) -> Result<Compiled, IndexError> {
+    // The documents show which have a masked value.
+    let ctx = &Context {
+        mappings: ctx.mappings.shown(),
+        ..*ctx
+    };
     if let Some(FieldType::RankFeatures) = fields::lookup(ctx.mappings, path) {
         let why = "failed to create query: [rank_features] fields do not support [exists] queries";
         return Err(shard_error(ctx, why.to_owned()));

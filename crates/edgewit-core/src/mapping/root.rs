@@ -47,6 +47,10 @@ pub struct Restricted {
     pub all: Arc<Mappings>,
     /// Whether that is more than other names of masked fields.
     pub hides_fields: bool,
+    /// The mappings that queries read, when roles mask fields: without these.
+    pub searched: Option<Arc<Mappings>>,
+    /// In [`Self::searched`]: the mappings with the masked fields.
+    pub shown: Option<Arc<Mappings>>,
 }
 
 impl Mappings {
@@ -57,6 +61,23 @@ impl Mappings {
             Some(restricted) => &restricted.all,
             None => self,
         }
+    }
+
+    /// These mappings without the fields that the user sees masked: what a query may read, as in OpenSearch. One that found
+    /// a real value would tell it, a guess at a time.
+    #[must_use]
+    pub fn searched(&self) -> &Self {
+        let restricted = self.restricted.as_ref();
+        let searched = restricted.and_then(|restricted| restricted.searched.as_deref());
+        searched.unwrap_or(self)
+    }
+
+    /// What [`Self::searched`] was made of.
+    #[must_use]
+    pub fn shown(&self) -> &Self {
+        let restricted = self.restricted.as_ref();
+        let shown = restricted.and_then(|restricted| restricted.shown.as_deref());
+        shown.unwrap_or(self)
     }
 
     /// Whether the user of a search may not see some of the fields.

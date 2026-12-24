@@ -39,6 +39,20 @@ impl Pattern {
         }
     }
 
+    /// Whether a name inside `object` may match, or the name `object` itself.
+    #[must_use]
+    pub fn may_match_in(&self, object: &str) -> bool {
+        let inside = format!("{object}.");
+        match self {
+            Self::Exact(exact) => exact == object || exact.starts_with(&inside),
+            Self::Wildcard(pattern) => {
+                let start = pattern.split(['*', '?']).next().unwrap_or_default();
+                start.starts_with(&inside) || inside.starts_with(start)
+            }
+            Self::Regex(_) => true,
+        }
+    }
+
     /// Whether every name this pattern matches is also matched by `wider`: used when a request names a pattern of
     /// its own, such as a search on `logs-*` that matches no index yet. Exact and wildcard patterns are compared as
     /// text, a `*` or `?` in `self` being matched by the same character in `wider`; a regular expression in `self` is

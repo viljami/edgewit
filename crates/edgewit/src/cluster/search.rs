@@ -168,7 +168,7 @@ pub async fn answer(
         preference.copy.clone()
     };
     let mut plan = plan(cluster, engine, index, &only, &pick).map_err(OpenSearchError::from)?;
-    secured::prepare(&mut plan, reader, raw)?;
+    secured::prepare(cluster, &mut plan, reader, raw)?;
     let request = ShardSearch {
         index: index.to_owned(),
         body: raw.to_vec(),
@@ -283,7 +283,7 @@ pub async fn count(
 ) -> Result<Value, Response> {
     let mut plan = plan(cluster, engine, index, &preference.only(), &preference.copy)
         .map_err(OpenSearchError::from)?;
-    secured::prepare(&mut plan, reader, b"{}")?;
+    secured::prepare(cluster, &mut plan, reader, b"{}")?;
     let request = ShardSearch {
         index: index.to_owned(),
         body: raw.to_vec(),

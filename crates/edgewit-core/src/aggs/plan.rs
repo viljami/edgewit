@@ -26,6 +26,7 @@ use crate::{
     fields,
     mapping::{FieldType, Mappings},
     moment::Unit,
+    restrict::Masked,
     search::column::Columns,
 };
 
@@ -64,6 +65,8 @@ pub struct Plan {
     pub accept: Option<Arc<Accept>>,
     /// What splits text into words, for a `significant_text`.
     pub analyzer: Option<Analyzer>,
+    /// What masks the user's view of the values.
+    masks: Option<Masked>,
     pub subs: Vec<Plan>,
 }
 
@@ -93,7 +96,8 @@ impl Plan {
     /// Any tantivy failure.
     pub fn columns(&self, segment: &SegmentReader) -> tantivy::Result<Columns> {
         if self.is_mapped && self.is_held {
-            Columns::in_millis(segment, &self.path, self.dates)
+            let columns = Columns::in_millis(segment, &self.path, self.dates)?;
+            Ok(columns.masked(self.masks.as_ref(), &self.path))
         } else {
             Ok(Columns::default())
         }
@@ -134,15 +138,30 @@ impl Plan {
     }
 }
 
-/// Resolves `aggs` for a shard with `mappings`.
+/// Resolves `aggs` for a shard with `mappings`, for a user who sees fields as `masks` shows them.
 ///
 /// # Errors
 ///
 /// OpenSearch's shard errors, to be wrapped as a search phase failure.
-pub fn resolve(aggs: &[Agg], mappings: &Mappings) -> Result<Vec<Plan>, IndexError> {
-    let plans = resolve_in(aggs, mappings, "")?;
+pub fn resolve(
+    aggs: &[Agg],
+    mappings: &Mappings,
+    masks: Option<&Masked>,
+) -> Result<Vec<Plan>, IndexError> {
+    let mut plans = resolve_in(aggs, mappings, "")?;
+    if masks.is_some() {
+        cover(&mut plans, masks);
+    }
     super::varied::check_place(aggs, false)?;
     Ok(plans)
+}
+
+/// Lets `plans` read the values as `masks` shows them.
+fn cover(plans: &mut [Plan], masks: Option<&Masked>) {
+    for plan in plans {
+        plan.masks = masks.cloned();
+        cover(&mut plan.subs, masks);
+    }
 }
 
 /// Resolves `aggs` on the objects at `scope`, empty for documents.
@@ -191,28 +210,25 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
             if specs.is_empty() {
                 return Err(no_ranges(agg));
             }
+            let format = match (&date_format, &typed) {
+                (Some(own), _) => {
+                    let given = agg.source.format.as_deref();
+                    Some(date_format::for_field(given, own))
+                }
+                (None, Typed::Date(format)) if dates.is_some() => Some(Cow::from(format)),
+                (None, _) => agg.source.format.as_deref().map(Cow::from),
+            };
+            let at = |value: &Value| match (dates, &format) {
+                (Some(zone), Some(format)) => date_bound(value, format, zone),
+                _ => match (number(value), value) {
+                    (None, Value::String(text)) => Err(match &date_format {
+                        Some(format) => crate::date_math::unparsable(text, format),
+                        None => IndexError::number_format(text),
+                    }),
+                    (number, _) => Ok(number),
+                },
+            };
             for spec in specs {
-                let given = agg.source.format.as_deref();
-                let format = match &date_format {
-                    Some(own) => Some(date_format::for_field(given, own)),
-                    None => match &typed {
-                        Typed::Date(format) if dates.is_some() => Some(Cow::from(format)),
-                        _ => given.map(Cow::from),
-                    },
-                };
-                let at = |value: &Value| match (dates, &format) {
-                    (Some(zone), Some(format)) => date_bound(value, format, zone),
-                    _ => match number(value) {
-                        None if matches!(value, Value::String(_)) => {
-                            let text = value.as_str().unwrap_or_default();
-                            Err(match &date_format {
-                                Some(format) => crate::date_math::unparsable(text, format),
-                                None => IndexError::number_format(text),
-                            })
-                        }
-                        number => Ok(number),
-                    },
-                };
                 ranges.push((
                     spec.from.as_ref().map(at).transpose()?.flatten(),
                     spec.to.as_ref().map(at).transpose()?.flatten(),
@@ -222,15 +238,13 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         AggKind::IpRange(IpRanges { ranges, .. }) if ranges.is_empty() => {
             return Err(no_ranges(agg));
         }
+        AggKind::GeoDistance(rings) if rings.rings.is_empty() => return Err(no_ranges(agg)),
         AggKind::Sampler(asked) => asked.check(&agg.subs)?,
         AggKind::AutoDates(asked) => asked.check()?,
         AggKind::Varied(asked) => asked.check(&agg.name)?,
         AggKind::GeoDistance(rings) => {
-            if rings.rings.is_empty() {
-                return Err(no_ranges(agg));
-            }
-            let bounds = rings.rings.iter();
-            ranges.extend(bounds.map(|ring| (Some(ring.from), Some(ring.to))));
+            let ends = rings.rings.iter().map(|ring| (ring.from, ring.to));
+            ranges.extend(ends.map(|(from, to)| (Some(from), Some(to))));
         }
         AggKind::Terms { order, .. } => order::check(&agg.subs, order)?,
         AggKind::Histogram { frame, .. } | AggKind::DateHistogram { frame, .. } => {
@@ -262,6 +276,7 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         way: way(agg, mappings),
         accept: accept.map(Arc::new),
         analyzer,
+        masks: None,
         subs: resolve_in(&agg.subs, mappings, inside)?,
     })
 }

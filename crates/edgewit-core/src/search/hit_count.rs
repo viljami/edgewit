@@ -83,7 +83,7 @@ pub fn count_filtered(
         stop::check()?;
         total += u64::try_from(found)
             .unwrap_or(u64::MAX)
-            .saturating_sub(uncounted(query, &meta.mappings, &searcher));
+            .saturating_sub(uncounted(query, ctx.mappings, &searcher));
     }
     Ok(total)
 }

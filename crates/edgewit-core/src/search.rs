@@ -225,8 +225,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         if target > 0 && stop::now() {
             break;
         }
-        let fields = SortField::resolve(&specs, &meta.mappings, &meta.name, &meta.uuid)
-            .map_err(|err| err.on_shard(&meta.name))?;
+        let fields = SortField::resolve(&specs, meta).map_err(|err| err.on_shard(&meta.name))?;
         let plan = Plan {
             fields: &fields,
             keep,
