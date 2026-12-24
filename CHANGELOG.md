@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [15.3.0](https://github.com/viljami/edgewit/compare/v15.2.0...v15.3.0) - 2026-12-24
+
+### Added
+
+- collapse in one pass, and composite pages past 65,535 buckets ([#639](https://github.com/viljami/edgewit/pull/639))
+
 ## [15.2.0](https://github.com/viljami/edgewit/compare/v15.1.0...v15.2.0) - 2026-12-24
 
 ### Added
