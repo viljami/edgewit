@@ -185,6 +185,7 @@ mod routing_partitions;
 mod routing_queries;
 mod routing_writes;
 mod sampler_aggs;
+mod scores_on_demand;
 mod script_score;
 mod scroll;
 mod search;
