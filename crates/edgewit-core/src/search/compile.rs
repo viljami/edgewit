@@ -135,7 +135,9 @@ fn column(path: &str, test: Test, boost: f32) -> Compiled {
     )
 }
 
-fn keyword_term(ctx: &Context<'_>, path: &str, text: &str) -> Term {
+/// The `_fields` term of a text at `path`.
+#[must_use]
+pub fn keyword_term(ctx: &Context<'_>, path: &str, text: &str) -> Term {
     let mut term = Term::from_field_json_path(ctx.schema.fields, path, true);
     term.append_type_and_str(text);
     term
@@ -144,7 +146,8 @@ fn keyword_term(ctx: &Context<'_>, path: &str, text: &str) -> Term {
 /// The `_fields` term of a whole number at `path`. tantivy indexes every number of a JSON field in its inverted
 /// index, an integral float as the same `i64` term, so a term's postings hold exactly the documents with a value
 /// equal to `n`, as the column test `AnyOf` finds them.
-fn number_term<T: FastValue>(ctx: &Context<'_>, path: &str, n: T) -> Term {
+#[must_use]
+pub fn number_term<T: FastValue>(ctx: &Context<'_>, path: &str, n: T) -> Term {
     let mut term = Term::from_field_json_path(ctx.schema.fields, path, true);
     term.append_type_and_fast_value(n);
     term
@@ -345,8 +348,7 @@ fn terms(
         FieldType::Keyword => {
             let terms = values
                 .iter()
-                .map(|value| ctx.mappings.normalize(path, text(value)))
-                .map(|text| keyword_term(ctx, path, &text));
+                .map(|value| keyword_term(ctx, path, &ctx.mappings.normalize(path, text(value))));
             constant(Box::new(TermSetQuery::new(terms)), boost)
         }
         FieldType::Text(_) => {
@@ -398,6 +400,7 @@ mod exists;
 mod flag;
 mod number;
 mod range;
+pub mod tested;
 
 use access::searched;
 pub use context::Context;

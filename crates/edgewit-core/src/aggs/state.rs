@@ -5,15 +5,18 @@
 use tantivy::DocId;
 
 use super::{
-    calendar,
+    auto_dates, calendar,
     distinct::Distinct,
     keyed::Keyed,
     plan::Plan,
     points::Points,
     reader::Reader,
     request::{Agg, AggKind},
+    sample::Sample,
+    significant,
     tdigest::Digest,
     values::{Key, Val},
+    varied::Clusters,
     weighted::Weighted,
 };
 use crate::{breaker, search::suggest};
@@ -76,6 +79,15 @@ pub enum State {
     Completed(Vec<Vec<suggest::Completed>>),
     /// And what the shard's part of the search took, as JSON, when the request has `profile`.
     Profiled(String),
+    /// `auto_date_histogram`.
+    Auto(Box<auto_dates::Found>),
+    /// `variable_width_histogram`.
+    Varied(Box<Clusters>),
+    /// `significant_terms`.
+    Significant(Box<significant::Found>),
+    /// A sampler while the search runs. What a shard sends is its bucket, as [`State::Ranges`].
+    #[serde(skip)]
+    Sample(Box<Sample>),
 }
 
 /// A bucket: its document count and the states of the aggregations nested in it.
@@ -129,10 +141,18 @@ impl State {
             AggKind::TopHits(_) => Self::Cardinality(Distinct::new(0)),
             // A composite collects through the chain beside it (`composite::expand`).
             AggKind::Pipeline(_) | AggKind::Composite(_) => Self::Empty,
-            AggKind::Terms { .. } | AggKind::Histogram { .. } | AggKind::DateHistogram { .. } => {
-                Self::Buckets(Keyed::default())
-            }
+            AggKind::Terms { .. }
+            | AggKind::Histogram { .. }
+            | AggKind::DateHistogram { .. }
+            | AggKind::Grid(_)
+            | AggKind::RareTerms(_)
+            | AggKind::Adjacency(_) => Self::Buckets(Keyed::default()),
+            AggKind::AutoDates(asked) => Self::Auto(Box::new(auto_dates::Found::new(asked))),
+            AggKind::Varied(_) => Self::Varied(Box::default()),
+            AggKind::Significant(_) => Self::Significant(Box::default()),
+            AggKind::Sampler(_) if shard => Self::Sample(Box::default()),
             AggKind::Filter(_)
+            | AggKind::Sampler(_)
             | AggKind::Missing
             | AggKind::Global
             | AggKind::Nested(_)
@@ -142,6 +162,8 @@ impl State {
                 Self::ranges(buckets, agg, shard)
             }
             AggKind::Range { ranges, .. } => Self::ranges(ranges.len(), agg, shard),
+            AggKind::IpRange(ranges) => Self::ranges(ranges.ranges.len(), agg, shard),
+            AggKind::GeoDistance(rings) => Self::ranges(rings.rings.len(), agg, shard),
         }
     }
 
@@ -159,16 +181,35 @@ impl State {
     #[must_use]
     pub fn fit(states: &[Self], aggs: &[Agg]) -> bool {
         states.len() == aggs.len()
-            && states.iter().zip(aggs).all(|(state, agg)| match state {
-                Self::Buckets(buckets) => {
-                    let mut buckets = buckets.iter().map(|(_, bucket)| bucket);
-                    buckets.all(|bucket| Self::fit(&bucket.subs, &agg.subs))
-                }
-                Self::Ranges(buckets) => buckets
-                    .iter()
-                    .all(|bucket| Self::fit(&bucket.subs, &agg.subs)),
-                _ => true,
+            && states.iter().zip(aggs).all(|(state, agg)| {
+                let mut buckets = state.buckets();
+                buckets.all(|bucket| Self::fit(&bucket.subs, &agg.subs))
             })
+    }
+
+    /// Its buckets, if it has any.
+    #[must_use]
+    pub fn buckets(&self) -> Box<dyn Iterator<Item = &Bucket> + '_> {
+        match self {
+            Self::Buckets(buckets) => Box::new(buckets.iter().map(|(_, bucket)| bucket)),
+            Self::Ranges(buckets) => Box::new(buckets.iter()),
+            Self::Auto(found) => Box::new(found.buckets.iter().map(|(_, bucket)| bucket)),
+            Self::Varied(found) => Box::new(found.all.iter().map(|one| &one.bucket)),
+            Self::Significant(found) => Box::new(found.buckets.iter().map(|(_, bucket)| bucket)),
+            _ => Box::new(std::iter::empty()),
+        }
+    }
+
+    /// The same to change.
+    pub fn buckets_mut(&mut self) -> Box<dyn Iterator<Item = &mut Bucket> + '_> {
+        match self {
+            Self::Buckets(buckets) => Box::new(buckets.iter_mut()),
+            Self::Ranges(buckets) => Box::new(buckets.iter_mut()),
+            Self::Auto(found) => Box::new(found.buckets.iter_mut()),
+            Self::Varied(found) => Box::new(found.all.iter_mut().map(|one| &mut one.bucket)),
+            Self::Significant(found) => Box::new(found.buckets.iter_mut()),
+            _ => Box::new(std::iter::empty()),
+        }
     }
 
     /// Adds `other`, a shard's state of the same aggregation, as OpenSearch's reduce does.
@@ -205,6 +246,10 @@ impl State {
             (Self::Cardinality(distinct), Self::Cardinality(more)) => distinct.merge(more),
             (Self::Weighted(weighted), Self::Weighted(more)) => weighted.merge(&more),
             (Self::Points(points), Self::Points(more)) => points.merge(&more),
+            (Self::Auto(found), Self::Auto(more)) => found.merge(*more, agg),
+            (Self::Varied(found), Self::Varied(more)) => found.merge(*more, agg),
+            (Self::Sample(sample), Self::Sample(more)) => sample.merge(*more, agg),
+            (Self::Significant(found), Self::Significant(more)) => found.merge(*more, agg),
             (Self::Buckets(buckets), Self::Buckets(more)) => {
                 for (key, bucket) in more.into_sorted() {
                     if breaker::tripped() {
@@ -226,7 +271,7 @@ impl State {
 }
 
 impl Bucket {
-    fn merge(&mut self, other: Self, agg: &Agg) {
+    pub(super) fn merge(&mut self, other: Self, agg: &Agg) {
         self.count += other.count;
         for ((state, other), sub) in self.subs.iter_mut().zip(other.subs).zip(&agg.subs) {
             state.merge(other, sub);
@@ -250,6 +295,7 @@ pub fn collect(
 /// Adds document `doc` to the state of one aggregation.
 pub fn collect_doc(agg: &Agg, plan: &Plan, reader: &mut Reader, state: &mut State, doc: DocId) {
     if breaker::tripped()
+        || super::block::own_buckets(agg, plan, reader, state, &[doc])
         || super::objects::collect(agg, plan, reader, state, &[doc])
         || super::filter::collect(agg, plan, reader, state, &[doc])
     {
@@ -344,7 +390,14 @@ fn collect_one(
                 );
             }
         }
-        State::Empty | State::Suggested(_) | State::Completed(_) | State::Profiled(_) => {}
+        State::Empty
+        | State::Suggested(_)
+        | State::Completed(_)
+        | State::Profiled(_)
+        | State::Auto(_)
+        | State::Varied(_)
+        | State::Significant(_)
+        | State::Sample(_) => {}
         State::Weighted(weighted) => {
             if let (Some(weights), Some(plan)) = (reader.subs.first_mut(), plan.subs.first()) {
                 weights.read_values(plan, doc);
@@ -359,8 +412,8 @@ fn collect_one(
             }
         }
         State::Ranges(buckets) => {
-            for (bucket, range) in buckets.iter_mut().zip(&plan.ranges) {
-                if is_inside(values, *range) {
+            for (place, bucket) in buckets.iter_mut().enumerate() {
+                if reader.takes(agg, plan, place, values) {
                     bucket.count += 1;
                     collect(
                         &agg.subs,
@@ -373,15 +426,6 @@ fn collect_one(
             }
         }
     }
-}
-
-/// Whether one of `values` is in the range.
-#[must_use]
-pub fn is_inside(values: &[Val], (from, to): (Option<f64>, Option<f64>)) -> bool {
-    values
-        .iter()
-        .filter_map(Val::number)
-        .any(|x| from.is_none_or(|from| x >= from) && to.is_none_or(|to| x < to))
 }
 
 /// The bucket a value falls in.
@@ -401,12 +445,7 @@ pub fn bucket_key(agg: &Agg, value: &Val) -> Option<Key> {
             zone,
             ..
         } => {
-            let millis = match value {
-                Val::Int(n) => *n,
-                Val::Big(_) => i64::MAX,
-                Val::Float(f) => super::values::to_i64(*f),
-                Val::Text(_) | Val::Point(_) => return None,
-            };
+            let millis = value.millis()?;
             Some(Key::Long(calendar::round_in(*interval, zone, millis)))
         }
         _ => Some(value.key()),

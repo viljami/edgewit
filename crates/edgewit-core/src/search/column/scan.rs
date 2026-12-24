@@ -5,7 +5,7 @@
 
 use tantivy::{DocId, DocSet, Score, TERMINATED, query::Scorer};
 
-use super::{Columns, Test, spans::Bounds};
+use super::{Columns, Test, spans::Bounds, texts};
 use crate::stop;
 
 /// How many documents one block covers when iterating.
@@ -38,6 +38,7 @@ impl ColumnScan {
         max_doc: DocId,
         boost: Score,
     ) -> Self {
+        let test = texts::in_segment(&columns, test);
         let mut scan = Self {
             columns,
             test,

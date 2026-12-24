@@ -20,7 +20,11 @@ use super::{
     statistics::Peers,
 };
 use crate::{
-    aggs::{self, state::State},
+    aggs::{
+        self,
+        finish::{Shard as Finishing, finish},
+        state::State,
+    },
     breaker::Charge,
     catalog::IndexMeta,
     error::IndexError,
@@ -90,6 +94,7 @@ pub(super) fn collect_target(
     } else {
         hit_count::uncounted(&effective, &meta.mappings, &searcher)
     };
+    let bases = Arc::new(bases);
     let fields = Arc::new(plan.fields.to_vec());
     let collector = TopHits {
         fields: Arc::clone(&fields),
@@ -99,7 +104,7 @@ pub(super) fn collect_target(
         index: Arc::from(meta.name.as_str()),
         target: plan.target,
         place: plan.place,
-        bases: Arc::new(bases),
+        bases: Arc::clone(&bases),
         constant: boolean::constant_score(&*query),
         // Past `track_total_hits` (plus the matches the count leaves out) the total shows only a lower bound.
         count: request
@@ -115,6 +120,7 @@ pub(super) fn collect_target(
             aggs::composite::check_parents(aggs)?;
             let aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge)
                 .timed(plan.clocks)
+                .numbered(&bases)
                 .on(meta, &ctx)?;
             Ok::<_, IndexError>((plans, aggregating))
         })
@@ -142,8 +148,14 @@ pub(super) fn collect_target(
     let states = aggregation
         .map(|(plans, aggregating)| {
             let mut states = aggregating.states()?;
-            let filter = request.filters.get(&meta.name);
-            aggs::empty_terms::fill(aggs.unwrap_or_default(), &plans, &mut states, &ctx, filter)?;
+            let of = Finishing {
+                meta,
+                ctx: &ctx,
+                bases: &bases,
+                charge: plan.charge,
+                visible: request.filters.get(&meta.name),
+            };
+            finish(aggs.unwrap_or_default(), &plans, &mut states, &of)?;
             plan.charge.check("aggregations")?;
             Ok::<_, IndexError>((plans, states))
         })

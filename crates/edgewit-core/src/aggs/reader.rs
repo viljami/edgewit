@@ -1,7 +1,7 @@
 //! One aggregation's view of one segment: the columns it reads, opened once, buffers reused from document to
 //! document, and for bucket aggregations the rule that maps a value to its slot (see [`super::keyed`]).
 
-use std::{cell::RefCell, collections::HashMap, sync::Arc};
+use std::{cell::RefCell, sync::Arc};
 
 use tantivy::{
     DocId, SegmentOrdinal, SegmentReader,
@@ -11,13 +11,18 @@ use tantivy::{
 use super::{
     filter::Matching,
     include::Accept,
-    objects::Step,
+    marks::Marks,
+    objects::{Source, Step},
     plan::Plan,
-    request::Agg,
+    request::{Agg, AggKind},
+    sample::Scored,
     state::bucket_key,
-    values::{Key, Val},
+    tally::Tally,
+    values::{Key, Typed, Val},
 };
+use known::Known;
 use slotting::{Rule, Slotting, slotting};
+use texts::Texts;
 
 use crate::search::column::{
     Columns,
@@ -31,10 +36,14 @@ pub struct Reader {
     slotting: Slotting,
     /// The document's values, for aggregations without slots.
     pub values: Vec<Val>,
+    /// What the column's texts are, by their ordinals.
+    pub known: Known,
     /// The document's slots and the value or ordinal each came from.
     pub slots: Vec<(usize, i64)>,
     /// Documents counted per slot while a block is added, zero between blocks.
     pub tally: Vec<u64>,
+    /// Counts for the whole segment, when it has any ([`super::tally`]).
+    pub whole: Option<Tally>,
     /// The slots a counted block reached, in the order it first reached them, each with a value in it.
     pub touched: Vec<(usize, i64)>,
     /// A block's first values, one per document.
@@ -43,20 +52,26 @@ pub struct Reader {
     raws: Vec<i64>,
     ords: Vec<Option<u64>>,
     /// The text of each ordinal a bucket was made for.
-    texts: RefCell<HashMap<i64, Arc<str>>>,
+    texts: RefCell<Texts>,
     /// The column's spans (see [`spans`]), when whole blocks of documents may share a bucket.
     spans: Option<Arc<Vec<Span>>>,
     /// Whether a `reverse_nested` is inside, which must see all of a document's objects in a bucket at once.
     pub gathers: bool,
     /// The queries of a `filter` or `filters` (`filter::open`).
     pub matching: Vec<Matching>,
+    /// Which documents of the last block meet its conditions.
+    pub marks: Marks,
     /// Whether only some values get a bucket (`include`, `exclude`).
     picks: bool,
     /// Whether each ordinal gets one, once known.
     picked: Vec<Option<bool>>,
     /// The way to the documents of `subs`, for `nested` and `reverse_nested`.
     pub steps: Vec<Step>,
-    /// Empty for `nested` and `reverse_nested` until their objects are read (`objects::prepare`).
+    /// The scores of the block, for a sampler.
+    pub scored: Option<Arc<Scored>>,
+    /// Where the texts of a `significant_text` are.
+    pub source: Option<Arc<Source>>,
+    /// Empty for a sampler, and for `nested` and `reverse_nested` until their objects are read (`objects::prepare`).
     pub subs: Vec<Reader>,
 }
 
@@ -92,11 +107,13 @@ impl Reader {
                 Ok(Self {
                     segment,
                     slotting,
+                    known: Known::of(agg, &plan.typed, columns.only_text()),
                     spans,
                     columns,
                     values: Vec::new(),
                     slots: Vec::new(),
                     tally: Vec::new(),
+                    whole: None,
                     touched: Vec::new(),
                     firsts: Vec::new(),
                     raws: Vec::new(),
@@ -104,10 +121,13 @@ impl Reader {
                     texts: RefCell::default(),
                     gathers: super::nested::has_reverse(&agg.subs),
                     matching: Vec::new(),
+                    marks: Marks::default(),
                     picks: plan.accept.is_some(),
                     picked: Vec::new(),
                     steps: Vec::new(),
-                    subs: if super::nested::is_nested(&agg.kind) {
+                    scored: None,
+                    source: None,
+                    subs: if super::nested::is_apart(&agg.kind) {
                         Vec::new()
                     } else {
                         Self::open(&agg.subs, &plan.subs, reader, segment, lasting)?
@@ -119,7 +139,28 @@ impl Reader {
 
     /// Fills `values` with the values of `doc`, or the `missing` value when it has none.
     pub fn read_values(&mut self, plan: &Plan, doc: DocId) {
-        plan.values(&self.columns, doc, &mut self.values);
+        let texts = self.columns.only_text();
+        if self.known.read(texts, doc, &mut self.values) {
+            plan.finish(&mut self.values);
+        } else if let (Typed::Keyword | Typed::Ip, Some(texts)) = (&plan.typed, texts)
+            && self.texts.get_mut().read(texts, doc, &mut self.values)
+        {
+            plan.finish(&mut self.values);
+        } else {
+            plan.values(&self.columns, doc, &mut self.values);
+        }
+    }
+
+    /// Whether one of `values` is in the range at `place` of `agg`.
+    #[must_use]
+    pub fn takes(&self, agg: &Agg, plan: &Plan, place: usize, values: &[Val]) -> bool {
+        if let AggKind::IpRange(ranges) = &agg.kind {
+            return self.known.takes(ranges, place, values);
+        }
+        plan.ranges.get(place).is_some_and(|&(from, to)| {
+            let mut numbers = values.iter().filter_map(Val::number);
+            numbers.any(|x| from.is_none_or(|from| x >= from) && to.is_none_or(|to| x < to))
+        })
     }
 
     /// Fills `slots` with the distinct slots of `doc`, in order. False when this reader has no slots, `doc` has no
@@ -355,6 +396,12 @@ impl Reader {
         Some(&self.firsts)
     }
 
+    /// Whether each text of a keyword column gets a bucket.
+    #[must_use]
+    pub fn has_ordinals(&self) -> bool {
+        matches!(self.slotting, Slotting::Ordinals { .. }) && !self.picks
+    }
+
     /// How many slots this segment has (0 without slots).
     #[must_use]
     pub fn slot_count(&self) -> usize {
@@ -366,20 +413,17 @@ impl Reader {
 
     /// The text of ordinal `ord`.
     fn text(&self, ord: i64) -> Arc<str> {
-        let mut text = String::new();
-        if let (Some(column), Ok(ord)) = (self.columns.only_text(), u64::try_from(ord)) {
-            let _ = column.ord_to_str(ord, &mut text);
+        match (self.columns.only_text(), u64::try_from(ord)) {
+            (Some(column), Ok(ord)) => self.texts.borrow_mut().get(column, ord),
+            _ => "".into(),
         }
-        text.into()
     }
 
     /// The bucket key of a slot's value or ordinal `raw`.
     #[must_use]
     pub fn key(&self, agg: &Agg, raw: i64) -> Key {
         if let Slotting::Ordinals { .. } = self.slotting {
-            let mut texts = self.texts.borrow_mut();
-            let text = texts.entry(raw).or_insert_with(|| self.text(raw));
-            return Key::Text(Arc::clone(text));
+            return Key::Text(self.text(raw));
         }
         bucket_key(agg, &Val::Int(raw)).unwrap_or(Key::Long(raw))
     }
@@ -392,7 +436,9 @@ fn single<T: PartialOrd + Copy + std::fmt::Debug + Send + Sync + 'static>(
     column.get_cardinality() != Cardinality::Multivalued
 }
 
+mod known;
 mod slotting;
+pub mod texts;
 
 #[cfg(test)]
 mod tests;

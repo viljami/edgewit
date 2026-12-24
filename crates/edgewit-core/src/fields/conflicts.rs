@@ -40,6 +40,12 @@ impl Conflicts {
                     .any(|(dot, _)| self.0.contains(&path[..dot])))
     }
 
+    /// Whether no field conflicts.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     /// Their paths, in order.
     pub fn into_paths(self) -> impl Iterator<Item = String> {
         self.0.into_iter()

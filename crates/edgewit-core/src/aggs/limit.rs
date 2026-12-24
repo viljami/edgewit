@@ -67,7 +67,10 @@ impl Counter {
         buckets: &[&Map<String, Value>],
     ) -> Result<(), IndexError> {
         match kind {
-            AggKind::Range { .. } | AggKind::Filters(_) => {
+            AggKind::Range { .. }
+            | AggKind::IpRange(_)
+            | AggKind::GeoDistance(_)
+            | AggKind::Filters(_) => {
                 self.add(buckets.len())?;
                 self.add_below(subs, buckets)
             }
@@ -80,6 +83,10 @@ impl Counter {
                 // The empty buckets all show the same empty sub-aggregations.
                 self.add_below(subs, empty.get(..1).unwrap_or_default())?;
                 empty.iter().try_for_each(|_| self.add(1))
+            }
+            AggKind::AutoDates(_) => {
+                self.add_below(subs, buckets)?;
+                self.add(buckets.len())
             }
             AggKind::Composite(composite) if composite.multi.is_none() => {
                 self.add_below(subs, buckets)?;

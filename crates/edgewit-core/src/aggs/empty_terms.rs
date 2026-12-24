@@ -10,7 +10,7 @@ use tantivy::{
 };
 
 use super::{
-    nested::is_nested,
+    nested::is_apart,
     plan::Plan,
     request::{Agg, AggKind, Order},
     state::{Bucket, State},
@@ -19,6 +19,7 @@ use super::{
 use crate::{
     error::IndexError,
     search::{clauses, column::Columns, compile::Context, query::Query},
+    stop::Pace,
 };
 
 /// Adds the empty buckets to `states`, those of the shard `ctx` is on, where only what `filter` matches may show.
@@ -36,24 +37,28 @@ pub fn fill(
     if !has(aggs) {
         return Ok(());
     }
-    let shown = match filter {
-        Some(filter) => Some(
-            clauses::compile(filter, &ctx.unscored())?
-                .weight(EnableScoring::disabled_from_searcher(ctx.searcher))
-                .map_err(std::io::Error::other)?,
-        ),
-        None => None,
-    };
+    let shown = filter.map(|filter| matching(filter, ctx)).transpose()?;
     level(aggs, plans, vec![states], (ctx, shown.as_deref()))
 }
 
+/// What finds the documents of the shard `ctx` is on that `query` matches.
+///
+/// # Errors
+///
+/// Those of the query.
+pub(super) fn matching(query: &Query, ctx: &Context<'_>) -> Result<Box<dyn Weight>, IndexError> {
+    Ok(clauses::compile(query, &ctx.unscored())?
+        .weight(EnableScoring::disabled_from_searcher(ctx.searcher))
+        .map_err(std::io::Error::other)?)
+}
+
 /// A shard, and what matches the documents of it that may show; `None` for all.
-type Shown<'a> = (&'a Context<'a>, Option<&'a dyn Weight>);
+pub(super) type Shown<'a> = (&'a Context<'a>, Option<&'a dyn Weight>);
 
 /// Whether any of `aggs`, at any depth, shows empty terms. Those on objects do not.
 fn has(aggs: &[Agg]) -> bool {
     aggs.iter()
-        .any(|agg| shows_empty(agg) || !is_nested(&agg.kind) && has(&agg.subs))
+        .any(|agg| shows_empty(agg) || !is_apart(&agg.kind) && has(&agg.subs))
 }
 
 fn shows_empty(agg: &Agg) -> bool {
@@ -66,6 +71,17 @@ fn shows_empty(agg: &Agg) -> bool {
     )
 }
 
+/// The states of each of `aggs`, `places` being those that each bucket above holds for all of them.
+pub(super) fn rows<'a>(aggs: &[Agg], places: Vec<&'a mut [State]>) -> Vec<Vec<&'a mut State>> {
+    let mut rows: Vec<Vec<&mut State>> = aggs.iter().map(|_| Vec::new()).collect();
+    for states in places {
+        for (row, state) in rows.iter_mut().zip(states) {
+            row.push(state);
+        }
+    }
+    rows
+}
+
 /// Fills one level of aggregations, `places` being the states each bucket above holds for it.
 fn level(
     aggs: &[Agg],
@@ -73,28 +89,14 @@ fn level(
     places: Vec<&mut [State]>,
     shown: Shown<'_>,
 ) -> Result<(), IndexError> {
-    let mut rows: Vec<Vec<&mut State>> = aggs.iter().map(|_| Vec::new()).collect();
-    for states in places {
-        for (row, state) in rows.iter_mut().zip(states) {
-            row.push(state);
-        }
-    }
-    for ((agg, plan), mut row) in aggs.iter().zip(plans).zip(rows) {
-        if is_nested(&agg.kind) {
+    for ((agg, plan), mut row) in aggs.iter().zip(plans).zip(rows(aggs, places)) {
+        if is_apart(&agg.kind) {
             continue;
         }
         if has(&agg.subs) {
             let mut below: Vec<&mut [State]> = Vec::new();
             for state in &mut row {
-                match &mut **state {
-                    State::Buckets(buckets) => {
-                        below.extend(buckets.iter_mut().map(|bucket| &mut *bucket.subs));
-                    }
-                    State::Ranges(buckets) => {
-                        below.extend(buckets.iter_mut().map(|bucket| &mut *bucket.subs));
-                    }
-                    _ => {}
-                }
+                below.extend(state.buckets_mut().map(|bucket| &mut *bucket.subs));
             }
             level(&agg.subs, &plan.subs, below, shown)?;
         }
@@ -131,7 +133,7 @@ fn is_full(agg: &Agg, count: usize) -> bool {
 }
 
 /// Every value of the field of `plan` on the shard that may get a bucket.
-fn values(plan: &Plan, (ctx, shown): Shown<'_>) -> Result<BTreeSet<Key>, IndexError> {
+pub(super) fn values(plan: &Plan, (ctx, shown): Shown<'_>) -> Result<BTreeSet<Key>, IndexError> {
     let mut keys = BTreeSet::new();
     if plan.path.is_empty() {
         return Ok(keys);
@@ -142,11 +144,12 @@ fn values(plan: &Plan, (ctx, shown): Shown<'_>) -> Result<BTreeSet<Key>, IndexEr
         keys.extend(found.iter().map(Val::key));
     };
     let mut texts = BTreeSet::new();
+    let mut pace = Pace::default();
     for reader in ctx.searcher.segment_readers() {
         let columns = plan.columns(reader).map_err(std::io::Error::other)?;
         if let Some(shown) = shown {
             let mut docs = shown.scorer(reader, 1.0).map_err(std::io::Error::other)?;
-            while docs.doc() != TERMINATED {
+            while docs.doc() != TERMINATED && !pace.shown() {
                 add(&columns, docs.doc());
                 docs.advance();
             }
@@ -156,12 +159,18 @@ fn values(plan: &Plan, (ctx, shown): Shown<'_>) -> Result<BTreeSet<Key>, IndexEr
             Some(column) if matches!(plan.typed, Typed::Keyword | Typed::Ip) => {
                 let mut text = String::new();
                 for ord in 0..column.num_terms() {
+                    if pace.shown() {
+                        break;
+                    }
                     text.clear();
                     column.ord_to_str(u64::try_from(ord).unwrap_or(u64::MAX), &mut text)?;
                     texts.insert(Key::Text(text.as_str().into()));
                 }
             }
-            _ => (0..reader.max_doc()).for_each(|doc| add(&columns, doc)),
+            _ => {
+                let docs = (0..reader.max_doc()).take_while(|_| !pace.shown());
+                docs.for_each(|doc| add(&columns, doc));
+            }
         }
     }
     keys.append(&mut texts);

@@ -15,7 +15,7 @@ use super::{
     keyed::{Keyed, MAX_SLOTS},
     plan::Plan,
     reader::Reader,
-    request::Agg,
+    request::{Agg, AggKind},
     state::{self, Bucket, State},
     values::{Key, Typed, to_f64},
 };
@@ -39,45 +39,23 @@ pub fn collect(
     let mut shared: Option<(&str, Option<Summary>)> = None;
     for (((agg, plan), reader), state) in aggs.iter().zip(plans).zip(readers).zip(states) {
         let done = match state {
-            State::Buckets(buckets) => {
-                // Each span's documents go to its bucket whole when its values share one; the documents of the
-                // spans between are read together.
-                let mut rest = 0;
-                let mut start = 0;
-                while let Some(&first) = docs.get(start) {
-                    let span = first / FINE;
-                    let end = start + docs[start..].partition_point(|doc| doc / FINE == span);
-                    let group = &docs[start..end];
-                    if let Some((slot, raw)) = reader.block_slot(group) {
-                        buckets_read(agg, plan, reader, buckets, &docs[rest..start]);
-                        rest = end;
-                        let (segment, count) = (reader.segment, reader.slot_count());
-                        let bucket = buckets.slot(
-                            segment,
-                            count,
-                            slot,
-                            || reader.key(agg, raw),
-                            || Bucket::new(&agg.subs, true),
-                        );
-                        bucket.count += u64::try_from(group.len()).unwrap_or(u64::MAX);
-                        collect(
-                            &agg.subs,
-                            &plan.subs,
-                            &mut reader.subs,
-                            &mut bucket.subs,
-                            group,
-                        );
-                    }
-                    start = end;
-                }
-                buckets_read(agg, plan, reader, buckets, &docs[rest..]);
-                continue;
+            // Its buckets are those of queries, not of values.
+            _ if matches!(agg.kind, AggKind::Adjacency(_)) => {
+                super::filter::collect(agg, plan, reader, state, docs)
             }
+            State::Buckets(buckets) => {
+                keyed(agg, plan, reader, buckets, docs);
+                true
+            }
+            State::Cardinality(_) => super::tally::count(plan, reader, docs),
             State::Stats { .. } => stats_block(plan, reader, state, docs, &mut shared),
             _ => {
-                super::objects::collect(agg, plan, reader, state, docs)
+                own_buckets(agg, plan, reader, state, docs)
+                    || super::objects::collect(agg, plan, reader, state, docs)
                     || super::filter::collect(agg, plan, reader, state, docs)
-                    || reader.gathers && gathered(agg, plan, reader, state, docs)
+                    || super::marks::ranges(agg, plan, reader, state, docs)
+                    || (reader.gathers || is_deep(agg, state))
+                        && gathered(agg, plan, reader, state, docs)
             }
         };
         if !done {
@@ -86,6 +64,77 @@ pub fn collect(
             }
         }
     }
+}
+
+/// Adds `docs` to `buckets`, those of their values. Each span's documents go to its bucket whole when its values share
+/// one; the documents of the spans between are read together.
+pub(super) fn keyed(
+    agg: &Agg,
+    plan: &Plan,
+    reader: &mut Reader,
+    buckets: &mut Keyed,
+    docs: &[DocId],
+) {
+    if super::tally::count(plan, reader, docs) {
+        return;
+    }
+    let mut rest = 0;
+    let mut start = 0;
+    while let Some(&first) = docs.get(start) {
+        let span = first / FINE;
+        let end = start + docs[start..].partition_point(|doc| doc / FINE == span);
+        let group = &docs[start..end];
+        if let Some((slot, raw)) = reader.block_slot(group) {
+            buckets_read(agg, plan, reader, buckets, &docs[rest..start]);
+            rest = end;
+            let (segment, count) = (reader.segment, reader.slot_count());
+            let bucket = buckets.slot(
+                segment,
+                count,
+                slot,
+                || reader.key(agg, raw),
+                || Bucket::new(&agg.subs, true),
+            );
+            bucket.count += u64::try_from(group.len()).unwrap_or(u64::MAX);
+            collect(
+                &agg.subs,
+                &plan.subs,
+                &mut reader.subs,
+                &mut bucket.subs,
+                group,
+            );
+        }
+        start = end;
+    }
+    buckets_read(agg, plan, reader, buckets, &docs[rest..]);
+}
+
+/// Whether `state` is one of ranges with aggregations inside, which take a range's documents faster at once than one by
+/// one.
+fn is_deep(agg: &Agg, state: &State) -> bool {
+    matches!(state, State::Ranges(_)) && !agg.subs.is_empty()
+}
+
+/// Adds `docs` to a `state` whose buckets depend on the values found so far. False, having added nothing, for others.
+pub(super) fn own_buckets(
+    agg: &Agg,
+    plan: &Plan,
+    reader: &mut Reader,
+    state: &mut State,
+    docs: &[DocId],
+) -> bool {
+    match state {
+        State::Auto(found) => super::auto_dates::collect(agg, plan, reader, found, docs),
+        State::Varied(found) => super::varied::collect(agg, plan, reader, found, docs),
+        State::Sample(sample) => {
+            if let AggKind::Sampler(asked) = &agg.kind {
+                super::sample::collect(asked, plan, reader, sample, docs);
+            }
+        }
+        State::Significant(found) => super::significant::collect(agg, plan, reader, found, docs),
+        _ => return false,
+    }
+    true
 }
 
 /// Adds `docs` to `buckets`, reading their values: a block at once when the reader can slot them, else one
@@ -138,7 +187,7 @@ fn gathered(
     state: &mut State,
     docs: &[DocId],
 ) -> bool {
-    let mut add = |bucket: &mut Bucket, group: &[DocId]| {
+    let add = |reader: &mut Reader, bucket: &mut Bucket, group: &[DocId]| {
         bucket.count += u64::try_from(group.len()).unwrap_or(u64::MAX);
         collect(
             &agg.subs,
@@ -152,7 +201,7 @@ fn gathered(
         State::Buckets(buckets) => {
             let mut groups: BTreeMap<Key, Vec<DocId>> = BTreeMap::new();
             for &doc in docs {
-                plan.values(&reader.columns, doc, &mut reader.values);
+                reader.read_values(plan, doc);
                 let keys = reader.values.iter();
                 for key in keys.filter_map(|value| state::bucket_key(agg, value)) {
                     let group = groups.entry(key).or_default();
@@ -162,21 +211,22 @@ fn gathered(
                 }
             }
             for (key, group) in groups {
-                add(buckets.bucket(key, || Bucket::new(&agg.subs, true)), &group);
+                let bucket = buckets.bucket(key, || Bucket::new(&agg.subs, true));
+                add(reader, bucket, &group);
             }
         }
         State::Ranges(buckets) => {
             let mut groups = vec![Vec::new(); buckets.len()];
             for &doc in docs {
-                plan.values(&reader.columns, doc, &mut reader.values);
-                for (group, range) in groups.iter_mut().zip(&plan.ranges) {
-                    if state::is_inside(&reader.values, *range) {
+                reader.read_values(plan, doc);
+                for (place, group) in groups.iter_mut().enumerate() {
+                    if reader.takes(agg, plan, place, &reader.values) {
                         group.push(doc);
                     }
                 }
             }
             for (bucket, group) in buckets.iter_mut().zip(groups) {
-                add(bucket, &group);
+                add(reader, bucket, &group);
             }
         }
         _ => return false,

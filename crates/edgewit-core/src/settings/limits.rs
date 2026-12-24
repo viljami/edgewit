@@ -12,6 +12,7 @@ use crate::{analysis::differences::Differences, error::IndexError};
 /// The most values one `terms` query may have.
 const MAX_TERMS_COUNT: &str = "index.max_terms_count";
 /// The longest regular expression a query may have, in characters.
+const MAX_ADJACENCY_FILTERS: &str = "index.max_adjacency_matrix_filters";
 const MAX_REGEX_LENGTH: &str = "index.max_regex_length";
 /// The most that `max_gram` and `min_gram` of an `ngram` tokenizer or filter may differ.
 const MAX_NGRAM_DIFF: &str = "index.max_ngram_diff";
@@ -59,6 +60,8 @@ pub struct Limits {
     pub max_rescore_window: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_docvalue_fields_search: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_adjacency_matrix_filters: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_slices_per_scroll: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -111,6 +114,12 @@ impl Limits {
     #[must_use]
     pub fn docvalue_fields(&self) -> usize {
         size(self.max_docvalue_fields_search.unwrap_or(100))
+    }
+
+    /// The most filters an `adjacency_matrix` may have.
+    #[must_use]
+    pub fn max_adjacency_filters(&self) -> usize {
+        size(self.max_adjacency_matrix_filters.unwrap_or(100))
     }
 
     /// The most slices of a scroll, or of a search in a point in time.
@@ -179,6 +188,7 @@ impl Limits {
             MAX_INNER_RESULT_WINDOW => (&mut self.max_inner_result_window, 1, None),
             MAX_RESCORE_WINDOW => (&mut self.max_rescore_window, 1, None),
             MAX_DOCVALUE_FIELDS => (&mut self.max_docvalue_fields_search, 0, None),
+            MAX_ADJACENCY_FILTERS => (&mut self.max_adjacency_matrix_filters, 2, None),
             MAX_SLICES_PER_SCROLL => (&mut self.max_slices_per_scroll, 1, None),
             MAX_SLICES_PER_PIT => (&mut self.max_slices_per_pit, 1, None),
             TOTAL_FIELDS => (&mut self.mapping_total_fields, 0, None),
@@ -224,6 +234,10 @@ impl Limits {
             (
                 "max_docvalue_fields_search",
                 self.max_docvalue_fields_search,
+            ),
+            (
+                "max_adjacency_matrix_filters",
+                self.max_adjacency_matrix_filters,
             ),
             ("max_slices_per_scroll", self.max_slices_per_scroll),
             ("max_slices_per_pit", self.max_slices_per_pit),

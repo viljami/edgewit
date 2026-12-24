@@ -12,15 +12,17 @@ use serde_json::Number;
 
 use tantivy::{
     DocId, Score, SegmentReader,
-    columnar::{Cardinality, Column, DynamicColumn, StrColumn},
+    columnar::{Column, DynamicColumn, StrColumn},
     query::{EnableScoring, Explanation, Query, Scorer, Weight},
 };
 
 use crate::store::FIELDS;
 
 mod dates;
+pub mod each;
 mod scan;
 pub mod spans;
+pub mod texts;
 mod words;
 
 use scan::ColumnScan;
@@ -85,6 +87,8 @@ pub enum Test {
     Exists,
     /// A keyword whose ordinal in this segment's column is in the set (built per segment, as by a pattern).
     Ords(Arc<Ords>),
+    /// A keyword whose ordinal in this segment's column is one of these: what a [`Text`](Self::Text) becomes.
+    OrdsFrom(Range<u64>),
     /// A `geo_point` within the shape.
     Geo(crate::geo::Shape),
 }
@@ -169,6 +173,7 @@ fn matching(
     test: &Test,
 ) -> tantivy::Result<Vec<DocId>> {
     let columns = Columns::open_in(reader, root, path)?;
+    let test = &texts::in_segment(&columns, test.clone());
     if let Some(docs) = columns.by_value(0..reader.max_doc(), test) {
         return Ok(docs);
     }
@@ -359,8 +364,10 @@ impl Columns {
     /// per-document scan.
     #[must_use]
     pub fn by_value(&self, within: Range<DocId>, test: &Test) -> Option<Vec<DocId>> {
-        if let Test::Ords(ords) = test {
-            return self.by_ord(within, ords);
+        match test {
+            Test::Ords(ords) => return self.by_ord(within, ords),
+            Test::OrdsFrom(ords) => return Some(self.by_ords_from(within, ords)),
+            _ => {}
         }
         let ranges: Vec<(Bound<Num>, Bound<Num>)> = match test {
             Test::Between(lower, upper) => vec![(*lower, *upper)],
@@ -418,32 +425,11 @@ impl Columns {
         Some(docs)
     }
 
-    /// The documents in `within` whose keyword ordinal is in `ords`, read a block at a time; `None` when a
-    /// document may hold several keywords.
-    fn by_ord(&self, within: Range<DocId>, ords: &Ords) -> Option<Vec<DocId>> {
-        let column = self.only_text()?.ords();
-        if column.get_cardinality() == Cardinality::Multivalued {
-            return None;
-        }
-        let docs: Vec<DocId> = within.collect();
-        let mut found = vec![None; docs.len()];
-        column.first_vals(&docs, &mut found);
-        Some(
-            docs.into_iter()
-                .zip(found)
-                .filter_map(|(doc, ord)| ord.filter(|ord| ords.contains(*ord)).map(|_| doc))
-                .collect(),
-        )
-    }
-
     /// Whether a value of `doc` passes `test`.
     #[must_use]
     pub fn any(&self, doc: DocId, test: &Test) -> bool {
         match test {
-            Test::Between(lower, upper) => self.numbers(doc).any(|n| within(n, lower, upper)),
-            Test::AnyOf(wanted) => self
-                .numbers(doc)
-                .any(|n| wanted.iter().any(|w| n.compare(*w) == Ordering::Equal)),
+            Test::Between(..) | Test::AnyOf(_) => self.numbers(doc).any(|n| passes(n, test)),
             Test::Bool(wanted) => self.bools(doc).any(|b| b == *wanted),
             Test::Text(lower, upper) => self.texts(doc).iter().any(|text| {
                 above(text.as_str(), lower.as_ref().map(String::as_str), Ord::cmp)
@@ -456,6 +442,10 @@ impl Columns {
                 .text
                 .as_ref()
                 .is_some_and(|column| column.term_ords(doc).any(|ord| ords.contains(ord))),
+            Test::OrdsFrom(ords) => self
+                .text
+                .as_ref()
+                .is_some_and(|column| column.term_ords(doc).any(|ord| ords.contains(&ord))),
             Test::Exists => {
                 self.numbers(doc).next().is_some()
                     || self.bools(doc).next().is_some()
@@ -465,6 +455,15 @@ impl Columns {
                         .is_some_and(|column| column.term_ords(doc).next().is_some())
             }
         }
+    }
+}
+
+/// Whether the number `n` passes `test`.
+fn passes(n: Num, test: &Test) -> bool {
+    match test {
+        Test::Between(lower, upper) => within(n, lower, upper),
+        Test::AnyOf(wanted) => wanted.iter().any(|w| n.compare(*w) == Ordering::Equal),
+        _ => false,
     }
 }
 

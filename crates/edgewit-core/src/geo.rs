@@ -4,18 +4,27 @@
 //! `POINT (lon lat)`.
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/geo-point/>
 
+pub mod bounds;
+pub mod cell;
+pub mod distance;
 pub mod hash;
 mod object;
 pub mod shape;
 
 use std::sync::Arc;
 
+use num_traits::AsPrimitive;
 use serde_json::{Value, json};
 
+use bounds::Bounds;
+use cell::Grid;
+use distance::Distance;
 use shape::area::Area;
 
 /// The Earth's mean radius in metres, as OpenSearch's `GeoUtils.EARTH_MEAN_RADIUS`.
 pub(crate) const EARTH_RADIUS: f64 = 6_371_008.771_4;
+/// How many steps Lucene's doc values have for a coordinate.
+const STEPS: f64 = 4_294_967_296.0;
 
 /// A point in degrees.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -67,15 +76,23 @@ impl Point {
     /// The point as Lucene's doc values hold it: each coordinate rounded down to one of 2^32 steps.
     #[must_use]
     pub fn stored(&self) -> Self {
-        const STEPS: f64 = 4_294_967_296.0;
-        let down = |degrees: f64, range: f64| {
-            let step = range / STEPS;
-            let most = range / 2.0 - step;
-            ((degrees / step).floor() * step).min(most)
-        };
+        Self::at(self.steps())
+    }
+
+    /// The step of the latitude and of the longitude that Lucene's doc values have for the point.
+    #[must_use]
+    pub fn steps(&self) -> (i32, i32) {
+        // A step too far, as of the pole, stays at the last one.
+        let down = |degrees: f64, range: f64| -> i32 { (degrees / (range / STEPS)).floor().as_() };
+        (down(self.lat, 180.0), down(self.lon, 360.0))
+    }
+
+    /// The point at these steps.
+    #[must_use]
+    pub fn at((lat, lon): (i32, i32)) -> Self {
         Self {
-            lat: down(self.lat, 180.0),
-            lon: down(self.lon, 360.0),
+            lat: f64::from(lat) * (180.0 / STEPS),
+            lon: f64::from(lon) * (360.0 / STEPS),
         }
     }
 
@@ -210,15 +227,25 @@ fn wkt(text: &str) -> Option<Point> {
 /// The area a geo query matches.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Shape {
-    /// A box, edges included; it crosses the antimeridian when `left` is east of `right`.
-    Box {
-        top: f64,
-        left: f64,
-        bottom: f64,
-        right: f64,
-    },
+    Box(Bounds),
     /// The points within `metres` of `centre`.
-    Circle { centre: Point, metres: f64 },
+    Circle {
+        centre: Point,
+        metres: f64,
+    },
+    /// The points as far away as `from`, and nearer than `to`, as doc values hold them.
+    Ring {
+        distance: Distance,
+        from: f64,
+        to: f64,
+    },
+    /// The points in a cell of a grid, and in `bounds`, as doc values hold them.
+    Cell {
+        bounds: Option<Bounds>,
+        grid: Grid,
+        precision: u8,
+        cell: i64,
+    },
     /// The points in one of these, a point being where the index has it.
     Areas(Arc<[Area]>),
 }
@@ -227,20 +254,22 @@ impl Shape {
     #[must_use]
     pub fn contains(&self, point: &Point) -> bool {
         match self {
-            Self::Box {
-                top,
-                left,
-                bottom,
-                right,
-            } => {
-                let lon = if left <= right {
-                    (*left..=*right).contains(&point.lon)
-                } else {
-                    point.lon >= *left || point.lon <= *right
-                };
-                (*bottom..=*top).contains(&point.lat) && lon
-            }
+            Self::Box(bounds) => bounds.contains(point),
             Self::Circle { centre, metres } => centre.distance(point) <= *metres,
+            Self::Ring { distance, from, to } => {
+                let away = distance.to(&point.stored());
+                *from <= away && away < *to
+            }
+            Self::Cell {
+                bounds,
+                grid,
+                precision,
+                cell,
+            } => {
+                let point = point.stored();
+                grid.cell(&point, *precision) == *cell
+                    && bounds.is_none_or(|bounds| bounds.contains(&point))
+            }
             Self::Areas(areas) => {
                 let Point { lat, lon } = point.stored();
                 areas.iter().any(|area| area.contains([lon, lat]))

@@ -198,6 +198,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "knn" => super::knn::parse(body),
         "script_score" => super::script_score::parse(body),
         "constant_score" => super::constant_score::parse(body),
+        "_geo_bucket" => super::geo_query::bucket(body),
         "geo_bounding_box" => super::geo_query::bounding_box(body),
         "geo_distance" => super::geo_query::distance(body),
         "geo_shape" => super::shape_query::parse(body),

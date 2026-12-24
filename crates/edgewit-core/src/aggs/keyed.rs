@@ -134,11 +134,26 @@ impl Keyed {
         usize::try_from(position).unwrap_or(usize::MAX)
     }
 
+    /// The bucket of `key`, if there is one.
+    #[must_use]
+    pub fn get(&self, key: &Key) -> Option<&Bucket> {
+        let place = usize::try_from(*self.index.get(key)?).ok()?;
+        self.buckets.get(place)
+    }
+
     /// The buckets in key order, with their keys.
     pub fn iter(&self) -> impl Iterator<Item = (&Key, &Bucket)> {
         self.index.iter().filter_map(|(key, place)| {
             Some((key, self.buckets.get(usize::try_from(*place).ok()?)?))
         })
+    }
+
+    /// The key of each bucket with its place in [`Keyed::iter_mut`].
+    pub fn places(&self) -> impl Iterator<Item = (&Key, usize)> {
+        let place = |place: &u32| usize::try_from(*place).ok();
+        self.index
+            .iter()
+            .filter_map(move |(key, at)| Some((key, place(at)?)))
     }
 
     /// Every bucket.

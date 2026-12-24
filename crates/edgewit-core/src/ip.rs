@@ -45,6 +45,13 @@ pub fn cidr(text: &str) -> Option<(String, String)> {
     Some((hex((bits & !host).into()), hex((bits | host).into())))
 }
 
+/// The indexed form of the address after the one `indexed` stands for; `None` after the last.
+#[must_use]
+pub fn next(indexed: &str) -> Option<String> {
+    let bits = u128::from_str_radix(indexed, 16).ok()?;
+    bits.checked_add(1).map(|bits| hex(bits.into()))
+}
+
 fn to_v6(address: IpAddr) -> Ipv6Addr {
     match address {
         IpAddr::V4(v4) => v4.to_ipv6_mapped(),

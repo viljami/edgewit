@@ -89,7 +89,7 @@ impl Typed {
                 let mut texts = columns.texts(doc);
                 texts.sort_unstable();
                 texts.dedup();
-                out.extend(texts.into_iter().map(Val::Text));
+                out.extend(texts.into_iter().map(|text| Val::Text(text.into())));
             }
             Self::GeoPoint => {
                 let texts = columns.texts(doc);
@@ -126,9 +126,9 @@ impl Typed {
         };
         match self {
             Self::Shape => None,
-            Self::Unmapped | Self::Keyword => Some(Val::Text(text)),
+            Self::Unmapped | Self::Keyword => Some(Val::Text(text.into())),
             Self::GeoPoint => geo::parse(&text.into(), "missing").ok().map(Val::Point),
-            Self::Ip => crate::ip::encode(&text).map(Val::Text),
+            Self::Ip => crate::ip::encode(&text).map(|text| Val::Text(text.into())),
             Self::Bool => match text.as_str() {
                 "true" => Some(Val::Int(1)),
                 "false" => Some(Val::Int(0)),
@@ -231,7 +231,7 @@ pub enum Val {
     /// A whole number past the end of an `i64`.
     Big(u64),
     Float(f64),
-    Text(String),
+    Text(Arc<str>),
     /// A `geo_point`.
     Point(Point),
 }
@@ -253,6 +253,17 @@ impl Val {
         }
     }
 
+    /// The value as a time in milliseconds.
+    #[must_use]
+    pub fn millis(&self) -> Option<i64> {
+        match self {
+            Self::Int(n) => Some(*n),
+            Self::Big(_) => Some(i64::MAX),
+            Self::Float(f) => Some(to_i64(*f)),
+            Self::Text(_) | Self::Point(_) => None,
+        }
+    }
+
     /// The value as a bucket key.
     #[must_use]
     pub fn key(&self) -> Key {
@@ -260,7 +271,7 @@ impl Val {
             Self::Int(n) => Key::Long(*n),
             Self::Big(n) => Key::Big(*n),
             Self::Float(f) => Key::Double(*f),
-            Self::Text(text) => Key::Text(text.as_str().into()),
+            Self::Text(text) => Key::Text(Arc::clone(text)),
             Self::Point(point) => Key::Text(point.indexed().into()),
         }
     }
@@ -328,6 +339,12 @@ impl Eq for Key {}
 #[must_use]
 pub fn to_f64(n: i64) -> f64 {
     n.as_()
+}
+
+/// How many as a double.
+#[must_use]
+pub fn count_f64(n: u64) -> f64 {
+    to_f64(i64::try_from(n).unwrap_or(i64::MAX))
 }
 
 /// An `f64` rounded toward negative infinity, as an `i64` (saturating).

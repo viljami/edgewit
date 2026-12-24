@@ -49,7 +49,7 @@ impl Gathering {
         }
     }
 
-    /// Adds a document. Those of a segment come in order.
+    /// Adds a document. Those of a segment come in order, or [`Self::sort`] puts them there.
     pub fn add(&mut self, at: DocAddress, score: Score) {
         if let Some((_, docs)) = self.segments.get_mut(at.segment_ord as usize)
             && !breaker::tripped()
@@ -57,6 +57,13 @@ impl Gathering {
             // Once more for the scorer that reads them.
             breaker::grew(2 * size_of::<(DocId, Score)>());
             docs.push((at.doc_id, score));
+        }
+    }
+
+    /// Puts the documents of each segment in order.
+    pub fn sort(&mut self) {
+        for (_, docs) in &mut self.segments {
+            docs.sort_unstable_by_key(|(doc, _)| *doc);
         }
     }
 

@@ -7,7 +7,10 @@ use std::sync::{
     atomic::{AtomicU32, Ordering},
 };
 
-use tantivy::{DocAddress, DocId, Searcher, SegmentOrdinal, SegmentReader};
+use serde_json::Value;
+use tantivy::{
+    DocAddress, DocId, Searcher, SegmentOrdinal, SegmentReader, TantivyDocument, schema::Value as _,
+};
 
 use super::{
     block, filter,
@@ -20,6 +23,7 @@ use super::{
 use crate::{
     catalog::IndexMeta,
     error::IndexError,
+    restrict,
     search::{
         compile::Context,
         knn::{Found, Near},
@@ -54,6 +58,21 @@ impl Source {
             last: AtomicU32::new(SegmentOrdinal::MAX),
             near: Found::default(),
         }
+    }
+
+    /// The `_source` of the document at `address`, as the user may see it.
+    ///
+    /// # Errors
+    ///
+    /// Any failure reading it.
+    pub(super) fn written(&self, address: DocAddress) -> tantivy::Result<Value> {
+        let doc: TantivyDocument = self.searcher.doc(address)?;
+        let source = doc.get_first(self.schema.source);
+        let source = source
+            .and_then(|value| value.as_bytes())
+            .unwrap_or_default();
+        let source = restrict::source(&self.meta, source);
+        serde_json::from_slice(&source).map_err(|err| std::io::Error::from(err).into())
     }
 
     /// For queries on the shard's documents.
@@ -217,6 +236,7 @@ pub fn prepare(
 ) -> Result<(), IndexError> {
     for ((agg, plan), reader) in aggs.iter().zip(plans).zip(readers) {
         if !is_nested(&agg.kind) {
+            // A sampler has no readers for those inside.
             prepare(&agg.subs, &plan.subs, &mut reader.subs, source, level, docs)?;
             continue;
         }
