@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/bucket_refusals.rs
+expression: shown
+---
+{
+  "a format": "400 illegal_argument_exception: Field [labels.os] of type [flat_object] does not support custom formats",
+  "a sum": "400 illegal_argument_exception: Field [path] of type [wildcard] is not supported for aggregation [sum]",
+  "a weight": "400 illegal_argument_exception: Expected numeric type on field [path], but got [wildcard]",
+  "addresses": "400 illegal_argument_exception: Field [path] of type [wildcard] is not supported for aggregation [ip_range]",
+  "clusters": "400 illegal_argument_exception: Field [labels.os] of type [flat_object] is not supported for aggregation [variable_width_histogram]",
+  "distances": "400 illegal_argument_exception: Field [area] of type [geo_shape] is not supported for aggregation [geo_distance]",
+  "words": "400 illegal_argument_exception: Field [labels.os] has no analyzer, but SignificantText requires an analyzed field",
+  "words of all": "400 illegal_argument_exception: Field [labels] has no analyzer, but SignificantText requires an analyzed field"
+}

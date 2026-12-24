@@ -1,8 +1,29 @@
 use std::{cmp::Ordering, ops::Bound};
 
 use rstest::rstest;
+use serde_json::Value;
+use tantivy::{
+    Index, IndexWriter, TantivyDocument,
+    schema::{JsonObjectOptions, Schema},
+};
 
 use super::*;
+
+/// One segment with a document for each of `values`, an object of fields.
+pub(super) fn segment(values: impl Iterator<Item = Value>) -> SegmentReader {
+    let mut schema = Schema::builder();
+    let field = schema.add_json_field(FIELDS, JsonObjectOptions::default().set_fast("raw"));
+    let index = Index::create_in_ram(schema.build());
+    let mut writer: IndexWriter = index.writer_with_num_threads(1, 15_000_000).unwrap();
+    for value in values {
+        let mut doc = TantivyDocument::new();
+        doc.add_object(field, serde_json::from_value(value).unwrap());
+        writer.add_document(doc).unwrap();
+    }
+    writer.commit().unwrap();
+    let searcher = index.reader().unwrap().searcher();
+    searcher.segment_reader(0).clone()
+}
 
 #[rstest]
 #[case::integers(Num::Int(2), Num::Int(10), Ordering::Less)]

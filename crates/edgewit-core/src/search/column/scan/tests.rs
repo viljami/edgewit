@@ -1,33 +1,21 @@
-use tantivy::{
-    Index, IndexWriter, TantivyDocument,
-    schema::{JsonObjectOptions, Schema},
-};
-
 use std::{ops::Bound, sync::Arc};
 
+use serde_json::json;
+
 use super::*;
-use crate::{search::column::Num, store::FIELDS};
+use crate::search::column::{Num, tests::segment};
 
 /// A segment of `docs` documents where document `d` has `n: d % 10`, and every seventh has no `n`.
 fn scan(docs: u32, test: Test) -> ColumnScan {
-    let mut schema = Schema::builder();
-    let field = schema.add_json_field(FIELDS, JsonObjectOptions::default().set_fast("raw"));
-    let index = Index::create_in_ram(schema.build());
-    let mut writer: IndexWriter = index.writer_with_num_threads(1, 15_000_000).unwrap();
-    for d in 0..docs {
-        let mut doc = TantivyDocument::new();
-        let value = if d % 7 == 0 {
-            serde_json::json!({})
+    let values = (0..docs).map(|d| {
+        if d % 7 == 0 {
+            json!({})
         } else {
-            serde_json::json!({"n": d % 10})
-        };
-        doc.add_object(field, serde_json::from_value(value).unwrap());
-        writer.add_document(doc).unwrap();
-    }
-    writer.commit().unwrap();
-    let reader = index.reader().unwrap().searcher();
-    let segment = reader.segment_reader(0);
-    let columns = Columns::open(segment, "n").unwrap();
+            json!({"n": d % 10})
+        }
+    });
+    let segment = segment(values);
+    let columns = Columns::open(&segment, "n").unwrap();
     ColumnScan::new(columns, test, None, segment.max_doc(), 1.0)
 }
 
@@ -117,24 +105,12 @@ fn galloping_counts_the_documents_before_the_target() {
 /// A segment of `docs` documents where document `d` has `n: d / 100` (so blocks hold narrow ranges), except
 /// documents 2000 to 2099, which have none; scanned with or without the column's span bounds.
 fn sorted_scan(docs: u32, test: &Test, bounded: bool) -> Vec<DocId> {
-    let mut schema = Schema::builder();
-    let field = schema.add_json_field(FIELDS, JsonObjectOptions::default().set_fast("raw"));
-    let index = Index::create_in_ram(schema.build());
-    let mut writer: IndexWriter = index.writer_with_num_threads(1, 15_000_000).unwrap();
-    for d in 0..docs {
-        let mut doc = TantivyDocument::new();
-        let value = if (2000..2100).contains(&d) {
-            serde_json::json!({})
-        } else {
-            serde_json::json!({"n": d / 100})
-        };
-        doc.add_object(field, serde_json::from_value(value).unwrap());
-        writer.add_document(doc).unwrap();
-    }
-    writer.commit().unwrap();
-    let reader = index.reader().unwrap().searcher();
-    let segment = reader.segment_reader(0);
-    let columns = Columns::open(segment, "n").unwrap();
+    let value = |d: u32| match d {
+        2000..2100 => json!({}),
+        _ => json!({"n": d / 100}),
+    };
+    let segment = segment((0..docs).map(value));
+    let columns = Columns::open(&segment, "n").unwrap();
     let bounds = bounded
         .then(|| {
             Bounds::of(&columns, test, |column| {
