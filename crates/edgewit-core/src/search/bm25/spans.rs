@@ -8,7 +8,7 @@ use tantivy::{
 
 use super::{
     Norms, Stats,
-    explain::{Scored, shown_part},
+    explain::{PER_FIELD, Scored, shown_part},
     f32_of, int_to_byte4, norms,
 };
 use crate::{
@@ -68,6 +68,7 @@ impl Weight for SpansQuery {
         let length = norms(reader, &self.path).map_or(0, |norms| norms.first(doc));
         Ok(self.stats.explain(&Scored {
             shown: &shown_part(&self.part),
+            similarity: PER_FIELD,
             doc,
             score,
             boost: self.boost,

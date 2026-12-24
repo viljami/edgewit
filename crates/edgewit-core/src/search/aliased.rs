@@ -155,6 +155,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             &mut query.field
         }
         Query::TermPattern(query) => &mut query.field,
+        Query::CombinedWord(query) => return rename_all(&mut query.fields, mappings),
         Query::Blended(query) => return rename_all(&mut query.fields, mappings),
         Query::Fuzzy(query) => return rename_all(&mut query.fields, mappings),
         Query::Bool(Bool {
@@ -194,6 +195,8 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             }
             return;
         }
+        // Its patterns find the fields behind the aliases.
+        Query::CombinedFields(_) => return,
         Query::QueryString(query) => {
             if query.fields.is_empty()
                 && let Some(fields) = defaults()

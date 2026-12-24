@@ -185,6 +185,8 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         Query::Outside(query) => is_weighed(mappings, query),
         Query::MatchPhrase(_)
         | Query::MultiMatch(_)
+        | Query::CombinedFields(_)
+        | Query::CombinedWord(_)
         | Query::Blended(_)
         | Query::Places(_)
         | Query::Spans(_)
@@ -267,12 +269,20 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
             fields
         }
         // They name fields by patterns, or none for all of them.
+        Query::CombinedWord(query) => query
+            .fields
+            .iter()
+            .map(|(field, _)| field.as_str())
+            .collect(),
         Query::Blended(query) => query
             .fields
             .iter()
             .map(|(field, _)| field.as_str())
             .collect(),
-        Query::MultiMatch(_) | Query::QueryString(_) | Query::Fuzzy(_) => return None,
+        Query::MultiMatch(_)
+        | Query::CombinedFields(_)
+        | Query::QueryString(_)
+        | Query::Fuzzy(_) => return None,
     })
 }
 

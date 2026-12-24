@@ -9,10 +9,11 @@ use crate::{
     routing,
     search::{
         aliased,
-        boolean::minimum_should_match,
         by_word::{self, by_word},
+        combined_fields,
         compile::text,
         full_text::{Match, Operator},
+        minimum::minimum_should_match,
         multi_match,
         query::{self, Bool, Query},
         query_string,
@@ -126,6 +127,8 @@ fn every(query: &Query, mappings: &Mappings) -> Vec<String> {
         Query::Boosting(query) => every(&query.positive, mappings),
         Query::FunctionScore(query) => every(&query.query, mappings),
         Query::Nested(query) => every(&query.query, mappings),
+        Query::CombinedFields(query) => combined_fields::rewrite(mappings, query)
+            .map_or_else(|_| Vec::new(), |query| every(&query, mappings)),
         Query::QueryString(query) => query_string::outline(mappings, query)
             .map_or_else(Vec::new, |query| every(&query, mappings)),
         Query::Match(query) => match by_word(mappings, query) {
@@ -145,7 +148,9 @@ fn every(query: &Query, mappings: &Mappings) -> Vec<String> {
                 &text(&query.query),
             ),
         },
-        Query::Term { .. } | Query::Terms { .. } => only(of_query(query, mappings)),
+        Query::Term { .. } | Query::Terms { .. } | Query::CombinedWord(_) => {
+            only(of_query(query, mappings))
+        }
         _ => Vec::new(),
     }
 }
@@ -199,6 +204,16 @@ fn of_query(query: &Query, mappings: &Mappings) -> Need {
             ))),
         },
         Query::MultiMatch(query) => any(&multi_match::queries(mappings, query)),
+        Query::CombinedFields(query) => combined_fields::rewrite(mappings, query)
+            .map_or(Need::Unknown, |query| of_query(&query, mappings)),
+        Query::CombinedWord(query) => {
+            let fields = query.fields.iter();
+            Need::of(
+                fields
+                    .map(|(field, _)| word_of(field, &query.word))
+                    .collect(),
+            )
+        }
         Query::QueryString(query) => query_string::outline(mappings, query)
             .map_or(Need::Unknown, |query| of_query(&query, mappings)),
         Query::Bool(bool) => of_bool(bool, mappings),

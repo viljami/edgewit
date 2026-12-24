@@ -72,6 +72,10 @@ fn is_held(leaf: &Query, mappings: &Mappings) -> bool {
         // The search for vectors knows whose they are, and the fields of a text are marked when it is read.
         Query::Knn(_) | Query::QueryString(_) => true,
         Query::MultiMatch(query) => all(&multi_match::expand(mappings, &query.fields)),
+        Query::CombinedFields(query) => {
+            query.fields.is_empty() || all(&multi_match::expand(mappings, &query.fields))
+        }
+        Query::CombinedWord(query) => all(&query.fields),
         Query::Blended(query) => all(&query.fields),
         Query::Fuzzy(query) => all(&query.fields),
         Query::Exists { field, .. } if is_group(mappings, field) => {
@@ -123,6 +127,11 @@ fn held(leaf: &Query, mappings: &Mappings) -> Option<Query> {
             query.fields = multi_match::expand(mappings, &query.fields);
             &mut query.fields
         }
+        Query::CombinedFields(query) => {
+            query.fields = multi_match::expand(mappings, &query.fields);
+            &mut query.fields
+        }
+        Query::CombinedWord(query) => &mut query.fields,
         Query::Blended(query) => &mut query.fields,
         Query::Fuzzy(query) => &mut query.fields,
         _ => return None,

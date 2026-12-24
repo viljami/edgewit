@@ -24,7 +24,6 @@ use crate::{
 };
 
 mod build;
-mod options;
 mod parse;
 mod places;
 mod query;

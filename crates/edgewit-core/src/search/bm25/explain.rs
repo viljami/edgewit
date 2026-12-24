@@ -16,10 +16,15 @@ use super::{
     u32_f32, u64_f64,
 };
 
+/// What Lucene calls the way that one field is scored.
+pub(super) const PER_FIELD: &str = " [PerFieldSimilarity]";
+
 /// A clause's score in a document, and what it comes from.
 pub(super) struct Scored<'a> {
     /// The clause as Lucene shows it.
     pub shown: &'a str,
+    /// What Lucene calls the way it is scored: ` [PerFieldSimilarity]`, or nothing for several fields as one.
+    pub similarity: &'a str,
     pub doc: DocId,
     pub score: f32,
     pub boost: f32,
@@ -39,8 +44,8 @@ impl Stats {
     pub(super) fn explain(self, clause: &Scored<'_>) -> Explanation {
         let mut weight = Explanation::new_with_string(
             format!(
-                "weight({} in {}) [PerFieldSimilarity], result of:",
-                clause.shown, clause.doc
+                "weight({} in {}){}, result of:",
+                clause.shown, clause.doc, clause.similarity
             ),
             clause.score,
         );
@@ -213,6 +218,7 @@ impl TextQuery {
         let phrase = clause.terms.len() > 1;
         self.stats.explain(&Scored {
             shown: &shown(&self.path, clause),
+            similarity: PER_FIELD,
             doc,
             score: value,
             boost: self.boost * clause.boost,

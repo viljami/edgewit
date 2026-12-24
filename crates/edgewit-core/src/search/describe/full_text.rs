@@ -1,6 +1,6 @@
 //! The queries of the `match` family as Lucene shows them.
 
-use super::{boosted, constant, describe, places, term, text, wordless};
+use super::{boosted, constant, describe, minimum_should_match, places, term, text, wordless};
 use crate::{
     analysis::Token,
     fields,
@@ -68,7 +68,7 @@ pub fn matched(mappings: &Mappings, query: &Match) -> String {
             match query
                 .minimum_should_match
                 .as_deref()
-                .and_then(|minimum| minimum.parse::<i64>().ok())
+                .map(|minimum| minimum_should_match(minimum, terms.len()))
                 .filter(|&minimum| minimum > 0)
             {
                 Some(minimum) => format!("({joined})~{minimum}"),

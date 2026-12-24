@@ -10,10 +10,13 @@ use serde_json::Value;
 use super::{
     boosting::Boosting,
     by_word::{self, by_word},
+    combined_fields,
     compile::Context,
     covering::{NUM_TERMS, Needed, TermsSet},
+    cross_fields::Blended,
     fuzzy::Fuzzy,
     match_none::REASON,
+    minimum::minimum_should_match,
     normalized,
     query::{Bool, Query},
     runs,
@@ -101,13 +104,9 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             ),
             query.boost,
         ),
-        Query::Blended(query) => {
-            let shown: Vec<String> = query
-                .each()
-                .map(|(field, word, boost)| boosted(format!("{field}:{word}"), boost))
-                .collect();
-            format!("({})", shown.join(" | "))
-        }
+        Query::CombinedFields(query) => combined_fields::shown(mappings, query),
+        Query::CombinedWord(query) => combined_fields::shown_word(query),
+        Query::Blended(query) => blended(query),
         Query::Places(query) => boosted(
             constant(mappings, &query.field, places::query(query)),
             query.boost,
@@ -150,6 +149,14 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
     }
 }
 
+fn blended(query: &Blended) -> String {
+    let each = query.each();
+    let shown: Vec<String> = each
+        .map(|(field, word, boost)| boosted(format!("{field}:{word}"), boost))
+        .collect();
+    format!("({})", shown.join(" | "))
+}
+
 fn boosting(mappings: &Mappings, query: &Boosting) -> String {
     format!(
         "FunctionScoreQuery({}, scored by boost(queryboost(score({}))^{}))",
@@ -172,7 +179,7 @@ fn constant_exists(mappings: &Mappings, field: &str) -> String {
 /// A `dis_max` query's.
 fn best(mappings: &Mappings, queries: &[Query], tie_breaker: f32) -> String {
     let queries = queries.iter();
-    let shown: Vec<String> = queries.map(|query| describe(query, mappings)).collect();
+    let shown: Vec<String> = queries.map(|query| within(query, mappings)).collect();
     let tie = if tie_breaker == 0.0 {
         String::new()
     } else {
@@ -262,20 +269,14 @@ fn boolean(mappings: &Mappings, query: &Bool) -> String {
     ];
     for (prefix, group) in groups {
         for clause in group {
-            let shown = describe(clause, mappings);
-            let shown = if is_boolean(clause, mappings) {
-                format!("({shown})")
-            } else {
-                shown
-            };
-            clauses.push(format!("{prefix}{shown}"));
+            clauses.push(format!("{prefix}{}", within(clause, mappings)));
         }
     }
     let mut shown = clauses.join(" ");
     if let Some(minimum) = query
         .minimum_should_match
         .as_deref()
-        .and_then(|minimum| minimum.parse::<i64>().ok())
+        .map(|minimum| minimum_should_match(minimum, query.should.len()))
         .filter(|&minimum| minimum > 0)
     {
         shown = format!("({shown})~{minimum}");
@@ -283,8 +284,17 @@ fn boolean(mappings: &Mappings, query: &Bool) -> String {
     boosted(shown, query.boost)
 }
 
-/// Whether Lucene builds `query` as a `BooleanQuery` without a boost, which a `BooleanQuery` around it shows in
-/// parentheses.
+/// `query` as another query around it shows it.
+fn within(query: &Query, mappings: &Mappings) -> String {
+    let shown = describe(query, mappings);
+    if is_boolean(query, mappings) {
+        format!("({shown})")
+    } else {
+        shown
+    }
+}
+
+/// Whether Lucene builds `query` as a `BooleanQuery` without a boost, which a query around it shows in parentheses.
 fn is_boolean(query: &Query, mappings: &Mappings) -> bool {
     let unboosted = |boost: f32| (boost - 1.0).abs() < f32::EPSILON;
     match query {
@@ -303,6 +313,8 @@ fn is_boolean(query: &Query, mappings: &Mappings) -> bool {
                 )
                 .is_some_and(|words| words.len() > 1)
         }
+        Query::CombinedFields(query) => combined_fields::rewrite(mappings, query)
+            .is_ok_and(|query| is_boolean(&query, mappings)),
         Query::MatchPhrase(query) => {
             by_word::phrase(mappings, query).is_some_and(|query| is_boolean(&query, mappings))
         }

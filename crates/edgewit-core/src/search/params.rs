@@ -1,4 +1,4 @@
-//! The parameters of a rule, read as OpenSearch's object parsers read them.
+//! The parameters of `combined_fields` and of the rules of `intervals`, read as OpenSearch's object parsers read them.
 
 use crate::{
     error::{ErrorKind, IndexError},

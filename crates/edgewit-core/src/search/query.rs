@@ -42,6 +42,9 @@ pub enum Query {
     Match(super::full_text::Match),
     MatchPhrase(super::full_text::MatchPhrase),
     MultiMatch(super::multi_match::MultiMatch),
+    CombinedFields(super::combined_fields::CombinedFields),
+    /// A word of a `combined_fields` query.
+    CombinedWord(super::combined_fields::Word),
     /// A word of a `cross_fields` query.
     Blended(super::cross_fields::Blended),
     /// Words of which some share a place, such as synonyms, or phrases of them.
@@ -164,6 +167,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "match_bool_prefix" => super::full_text::match_bool_prefix(body),
         "match_phrase" => super::full_text::match_phrase(body),
         "multi_match" => super::multi_match::parse(body),
+        "combined_fields" => super::combined_fields::parse(body),
         "prefix" => super::term_pattern::parse(super::term_pattern::Kind::Prefix, body),
         "wildcard" => super::term_pattern::parse(super::term_pattern::Kind::Wildcard, body),
         "fuzzy" => super::fuzzy::parse(body),

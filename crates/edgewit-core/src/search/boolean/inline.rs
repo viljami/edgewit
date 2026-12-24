@@ -80,6 +80,13 @@ pub(super) fn pure_disjunction(
                 None => Ok(None),
             }
         }
+        Query::CombinedFields(inner) => {
+            match super::super::combined_fields::rewrite(ctx.mappings, inner) {
+                Ok(words) => pure_disjunction(&words, ctx),
+                // Refused when it is compiled.
+                Err(_) => Ok(None),
+            }
+        }
         Query::MultiMatch(inner) if inner.kind == Type::CrossFields => pure_disjunction(
             &super::super::cross_fields::rewrite(ctx.mappings, inner),
             ctx,
