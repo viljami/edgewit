@@ -35,7 +35,7 @@ three mappings, and 15 header keys with 11 values each.
 - **Documented divergences:**
   - `phase_took`, `cancel_after_time_interval`, `verbose_pipeline` and `suggest_field` with its `suggest_text`, `suggest_mode` and
     `suggest_size` are refused in the URL. A header of `_msearch` takes the first two without effect.
-  - A search pipeline other than `_none` is "not defined": there are none.
+  - A search pipeline other than `_none` is "not defined": there are none (ADR 0228 adds them).
   - `terms` on a whole number in one index and an `unsigned_long` in another is `ulterms`; OpenSearch fails with a 500.
   - `null` for a header key is as if it were not there (OpenSearch: a 500).
   - `typed_keys` that is no boolean is a 400 in `_msearch` too, where OpenSearch notices only with aggregations.
