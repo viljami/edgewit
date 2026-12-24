@@ -66,11 +66,11 @@
 
 | `GET`, `POST [/{index}]/_search_shards` | The shard copies a search reads, for a `preference` and `routing` (14.1.0) |
 
-| `PUT`, `POST`, `GET /{index}/_mapping`, `GET /_mapping` | Add fields; get mappings. `_mappings` is the same (vNEXT) |
+| `PUT`, `POST`, `GET /{index}/_mapping`, `GET /_mapping` | Add fields; get mappings. `_mappings` is the same (14.11.0) |
 
 | `GET [/{index}]/_mapping/field/{fields}` | The mapping of single fields, by full name or `*` pattern (12.0.0) |
 
-| `PUT`, `GET [/{index}]/_settings`, `GET [/{index}]/_settings/{name}` | Get and change index settings, with `flat_settings`; without an index, those of every index (vNEXT) |
+| `PUT`, `GET [/{index}]/_settings`, `GET [/{index}]/_settings/{name}` | Get and change index settings, with `flat_settings`; without an index, those of every index (14.11.0) |
 
 | `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, [expressions](../../guides/sql/#functions) (arithmetic, `CASE`, `CAST`, and 137 functions) or aggregates (`count`, `sum`, `avg`, `min`, `max`) with `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
 
