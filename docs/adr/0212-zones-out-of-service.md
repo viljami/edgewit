@@ -28,7 +28,12 @@ the cluster does not find out by timeouts. OpenSearch calls it decommissioning a
 
 - A node that is out still answers requests, by passing them on to the others. In OpenSearch it has no cluster manager and
   answers most requests with a 503.
-- A request that would leave no node to vote is refused. So is a value that no node has, with a text of our own: OpenSearch's
+- A request that would leave no node to vote is refused. So is one that would leave voters most of which are away: Raft
+  changes the voters only with most of the old and most of the new ones, so the change would never end, and nothing else in
+  the cluster state could change, not even to bring the zone back. The manager checks it again before it takes the votes, and
+  the zone stays `INIT` until enough voters are here. The same holds for voting exclusions (ADR 0023). A node that stops
+  just before the check still counts as here; then the cluster goes on once that node is back.
+- So is a value that no node has, with a text of our own: OpenSearch's
   names the parameters of another API.
 - A shard with copies only in the zone is unassigned until the zone is back, as in OpenSearch.
 - There is no `FAILED` status: a step that fails is tried again.
