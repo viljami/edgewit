@@ -11,6 +11,7 @@ fn field(kind: SortKind, descending: bool) -> SortField {
         kind,
         missing: Key::Text(None),
         dates: None,
+        is_mapped: true,
     }
 }
 
