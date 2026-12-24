@@ -113,6 +113,10 @@ fn deep_dotted_name_expands_every_level() {
     json!({"properties": {"k": {"type": "keyword", "analyzer": "simple"}}}),
     "unknown parameter [analyzer] on mapper [k] of type [keyword]"
 )]
+#[case::percolator(
+    json!({"properties": {"q": {"type": "percolator", "index": false}}}),
+    "Mapping definition for [q] has unsupported parameters:  [index : false]"
+)]
 #[case::semantic(
     json!({"properties": {"addr": {"type": "semantic"}}}),
     "type [semantic] on field [addr] is not supported by Edgewit"
