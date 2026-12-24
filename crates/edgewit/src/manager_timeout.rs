@@ -77,7 +77,7 @@ fn reads_state(method: &Method, path: &str) -> bool {
             "decommission" | "health" | "routing" | "settings" | "state",
             ..,
         ]
-        | ["_ingest", "pipeline", ..]
+        | ["_ingest" | "_search", "pipeline", ..]
         | [
             "_mapping"
             | "_mappings"

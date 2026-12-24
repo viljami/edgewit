@@ -1,0 +1,106 @@
+//! The processors that change a search before it runs: `filter_query` and `oversample`.
+//! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/filter-query-processor/>
+//! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/oversample-processor/>
+
+use std::fmt::Debug;
+
+use serde_json::{Map, Value, json};
+
+use super::{State, original_size, unknown};
+use crate::{
+    error::IndexError,
+    ingest::{config::Config, java},
+    json_tree,
+    search::query,
+};
+
+/// How many hits a search shows that does not say.
+const DEFAULT_SIZE: u64 = 10;
+
+/// One change of a search.
+pub trait Step: Debug + Send + Sync {
+    /// Changes `body`, that of a `_search`.
+    ///
+    /// # Errors
+    ///
+    /// The change is not possible.
+    fn run(&self, body: &mut Map<String, Value>, state: &mut State) -> Result<(), IndexError>;
+}
+
+/// The step of the processor type `config.kind()`, from its own options.
+pub(super) fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
+    match config.kind() {
+        "filter_query" => {
+            let Some(filter) = config.opt_map("query")? else {
+                return Err(IndexError::illegal_argument(
+                    "Did not specify the query property in processor of type filter_query",
+                ));
+            };
+            let filter = Value::Object(filter);
+            let node = json_tree::parse(&filter.to_string()).map_err(IndexError::parse)?;
+            query::parse(&node)?;
+            Ok(Box::new(FilterQuery(filter)))
+        }
+        "oversample" => {
+            let factor = java::to_string(&config.value("sample_factor")?);
+            let Ok(factor) = factor.parse::<f64>() else {
+                return Err(config.error(
+                    Some("sample_factor"),
+                    format!("[sample_factor] property cannot be converted to a double [{factor}]"),
+                ));
+            };
+            if factor.is_nan() || factor < 1.0 {
+                return Err(config.error(
+                    Some("sample_factor"),
+                    "[sample_factor] Value must be >= 1.0",
+                ));
+            }
+            let prefix = config.opt_string("context_prefix")?;
+            Ok(Box::new(Oversample {
+                factor,
+                keeps: original_size(prefix.as_deref()),
+            }))
+        }
+        kind => Err(unknown(kind)),
+    }
+}
+
+/// Only finds what its query finds too, with the scores of the search's own.
+#[derive(Debug)]
+struct FilterQuery(Value);
+
+impl Step for FilterQuery {
+    fn run(&self, body: &mut Map<String, Value>, _: &mut State) -> Result<(), IndexError> {
+        let mut both = json!({"filter": [self.0]});
+        if let Some(own) = body.remove("query").filter(|query| !query.is_null()) {
+            both["must"] = json!([own]);
+        }
+        body.insert("query".to_owned(), json!({"bool": both}));
+        Ok(())
+    }
+}
+
+/// Asks for `factor` times as many hits, and keeps how many the search asked for.
+#[derive(Debug)]
+struct Oversample {
+    factor: f64,
+    keeps: String,
+}
+
+impl Step for Oversample {
+    fn run(&self, body: &mut Map<String, Value>, state: &mut State) -> Result<(), IndexError> {
+        let asked = body.get("size").and_then(Value::as_u64);
+        let size = asked.unwrap_or(DEFAULT_SIZE);
+        state.insert(self.keeps.clone(), size);
+        let few = u32::try_from(size).unwrap_or(u32::MAX);
+        let more = (f64::from(few) * self.factor)
+            .ceil()
+            .min(f64::from(i32::MAX));
+        let more: u64 = format!("{more:.0}").parse().unwrap_or(size);
+        body.insert("size".to_owned(), more.into());
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

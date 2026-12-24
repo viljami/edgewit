@@ -18,6 +18,7 @@ pub const FILES: &[&str] = &[
     edgewit_core::template::legacy::FILE,
     edgewit_core::scripts::FILE,
     edgewit_core::ingest::store::FILE,
+    edgewit_core::search_pipeline::store::FILE,
     edgewit_core::synonyms::FILE,
 ];
 

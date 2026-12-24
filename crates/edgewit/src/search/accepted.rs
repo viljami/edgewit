@@ -1,5 +1,5 @@
-//! URL parameters of `_search` and `_msearch` that OpenSearch's caches, batches and search pipelines read. Edgewit has
-//! none of these, so a value that is right changes nothing.
+//! URL parameters of `_search` and `_msearch` that OpenSearch's caches and batches read. Edgewit has none of
+//! these, so a value that is right changes nothing; `typed_keys` and `search_pipeline` ([`super::piped`]) do.
 
 use edgewit_core::error::IndexError;
 
@@ -17,7 +17,7 @@ pub(super) const PARAMS: &[&str] = &[
     "typed_keys",
 ];
 
-/// Checks the values of all but `typed_keys`.
+/// Checks the values of all but `typed_keys` and `search_pipeline`.
 ///
 /// # Errors
 ///
@@ -51,10 +51,5 @@ pub(crate) fn check(query: &[(String, String)]) -> Result<(), OpenSearchError> {
         let mistake = "[request_cache] cannot be used in a scroll context";
         return Err(IndexError::validation(mistake).into());
     }
-    match params::last(query, "search_pipeline") {
-        None | Some("_none") => Ok(()),
-        Some(name) => Err(OpenSearchError::illegal_argument(format!(
-            "Pipeline {name} is not defined"
-        ))),
-    }
+    Ok(())
 }

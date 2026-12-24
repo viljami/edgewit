@@ -459,6 +459,7 @@ mod blocks;
 mod limit;
 mod meta;
 mod resolve;
+mod search_pipeline;
 mod states;
 mod streams;
 mod synonyms;

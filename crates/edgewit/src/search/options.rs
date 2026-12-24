@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 use crate::{
     error::OpenSearchError,
     index_options::{self, Closed},
-    params, render,
+    params,
 };
 
 /// The parameters this module reads.
@@ -174,13 +174,4 @@ pub(crate) fn nothing() -> Value {
         max_score: Some(json!(0.0)),
         ..edgewit_core::search::SearchResult::default()
     })
-}
-
-/// [`nothing`], sent.
-pub fn no_indices(as_int: bool, pretty: bool) -> Response {
-    let mut body = nothing();
-    if as_int {
-        plain_total(&mut body);
-    }
-    render::json(&body, pretty)
 }

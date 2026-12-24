@@ -85,6 +85,7 @@ pub mod rollups;
 pub mod scale;
 pub mod scripts;
 pub mod search;
+pub mod search_pipelines;
 mod search_routes;
 pub mod search_shards;
 pub mod search_templates;

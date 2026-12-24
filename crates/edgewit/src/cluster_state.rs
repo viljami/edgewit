@@ -223,6 +223,13 @@ fn metadata(
             .collect::<Map<_, _>>()
             .into();
     }
+    let pipelines = engine.search_pipelines().get(None).unwrap_or_default();
+    if !pipelines.is_empty() {
+        let listed = pipelines
+            .into_iter()
+            .map(|(id, config)| json!({"id": id, "config": config}));
+        out["search_pipeline"] = json!({"pipeline": listed.collect::<Vec<_>>()});
+    }
     let components = engine.component_templates().get(None).unwrap_or_default();
     if !components.is_empty() {
         out["component_template"] = json!({ "component_template": components

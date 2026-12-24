@@ -53,6 +53,7 @@ impl Engine {
         self.components.reload();
         self.legacy_templates.reload();
         self.scripts.reload();
+        self.search_pipelines.reload();
         self.ism.reload();
         self.rollups.reload()?;
         self.sm.reload()?;

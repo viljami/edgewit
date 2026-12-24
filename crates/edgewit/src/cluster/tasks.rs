@@ -320,6 +320,12 @@ pub fn of_request(method: &str, path: &str) -> (Priority, String) {
         ("DELETE", ["_ingest", "pipeline", id]) => {
             (Priority::Normal, format!("delete-pipeline-{id}"))
         }
+        ("PUT", ["_search", "pipeline", id]) => {
+            (Priority::Normal, format!("put-search-pipeline-{id}"))
+        }
+        ("DELETE", ["_search", "pipeline", id]) => {
+            (Priority::Normal, format!("delete-search-pipeline-{id}"))
+        }
         _ => (Priority::Normal, format!("{method} {path}")),
     }
 }
