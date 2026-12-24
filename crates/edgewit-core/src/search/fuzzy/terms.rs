@@ -26,7 +26,7 @@ impl Expanded {
 }
 
 /// How a term must look like the query term.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Rule {
     pub max_edits: usize,
     pub prefix_length: usize,

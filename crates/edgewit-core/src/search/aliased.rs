@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use super::{
     compile::Context,
     covering::Needed,
-    function_score::Rule,
+    function_score::{FunctionScore, Rule},
     metadata::{self, Names},
     nested::candidates,
     outside,
@@ -144,6 +144,12 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         Query::PhrasePrefix(query) => &mut query.field,
         Query::Places(query) => &mut query.field,
         Query::Spans(query) => &mut query.field,
+        Query::Intervals(query) => {
+            query
+                .rule
+                .each_field(&mut |field| rename_field(field, mappings));
+            &mut query.field
+        }
         Query::TermPattern(query) => &mut query.field,
         Query::Blended(query) => return rename_all(&mut query.fields, mappings),
         Query::Fuzzy(query) => return rename_all(&mut query.fields, mappings),
@@ -177,25 +183,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             rename(&mut query.positive, mappings, names);
             return rename(&mut query.negative, mappings, names);
         }
-        Query::FunctionScore(query) => {
-            rename(&mut query.query, mappings, names);
-            for function in &mut query.functions {
-                if let Some(filter) = &mut function.filter {
-                    rename(filter, mappings, names);
-                }
-                match &mut function.rule {
-                    Rule::FieldValue(rule) => rename_field(&mut rule.field, mappings),
-                    Rule::Decay(rule) => rename_field(&mut rule.field, mappings),
-                    Rule::Random(rule) => {
-                        if let Some(field) = &mut rule.field {
-                            rename_field(field, mappings);
-                        }
-                    }
-                    Rule::One => {}
-                }
-            }
-            return;
-        }
+        Query::FunctionScore(query) => return rename_function_score(query, mappings, names),
         Query::MultiMatch(query) => {
             if query.fields.is_empty() {
                 query.fields = defaults().unwrap_or_default();
@@ -217,6 +205,25 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         }
     };
     rename_field(field, mappings);
+}
+
+fn rename_function_score(query: &mut FunctionScore, mappings: &Mappings, names: Option<Names<'_>>) {
+    rename(&mut query.query, mappings, names);
+    for function in &mut query.functions {
+        if let Some(filter) = &mut function.filter {
+            rename(filter, mappings, names);
+        }
+        match &mut function.rule {
+            Rule::FieldValue(rule) => rename_field(&mut rule.field, mappings),
+            Rule::Decay(rule) => rename_field(&mut rule.field, mappings),
+            Rule::Random(rule) => {
+                if let Some(field) = &mut rule.field {
+                    rename_field(field, mappings);
+                }
+            }
+            Rule::One => {}
+        }
+    }
 }
 
 fn rename_all(fields: &mut [(String, f32)], mappings: &Mappings) {

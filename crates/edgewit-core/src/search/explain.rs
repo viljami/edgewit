@@ -88,6 +88,7 @@ pub fn at(
                 "description": match query {
                     Query::MatchNone => REASON.to_owned(),
                     Query::Related(related) => unrelated(related, ctx, reader, doc)?,
+                    Query::Intervals(_) => "no matching intervals".to_owned(),
                     _ => format!("{} doesn't match id {doc}", describe(query, mappings)),
                 },
                 "details": [],

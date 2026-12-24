@@ -14,7 +14,7 @@ use super::{
 use crate::analysis::{Analyzer, Token};
 use graph::Graph;
 
-mod graph;
+pub(in crate::search) mod graph;
 
 /// The words of a text of which some share a place.
 pub struct Stacked {
