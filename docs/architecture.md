@@ -145,6 +145,9 @@ have a field, and `search::outside` leaves out of a query what they do not have 
 `tally` counts and scores the matches of each. `aggs::joined` keeps the documents of a bucket while a search runs, and leads to their
 relatives once it has.
 
+`search::intervals` finds words by where they are (ADR 0245): `parse` reads the rules, `build` turns them into `source`s with the analyzers and the
+words of a shard, `places` walks the places of a source in a document, and `query` scores them.
+
 `search::percolate` runs saved queries on the documents of a request (ADR 0240): `check` refuses a query that would not run when it is
 saved, `words` says which words it needs, `documents` puts the documents into an index in memory (`store::memory`), `saved` reads
 the queries worth a try, and `shown` adds slots and highlights to the hits. `shape_query::indexed` finds the documents that a request
