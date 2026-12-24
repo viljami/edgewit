@@ -143,6 +143,7 @@ fn name<'q>(
             name(&query.positive, limit, found)?;
             name(&query.negative, limit, found)?;
         }
+        Query::ScriptScore(query) => name(&query.query, limit, found)?,
         Query::FunctionScore(query) => name(&query.query, limit, found)?,
         Query::Nested(nested) => {
             let Some(inner) = &nested.inner_hits else {

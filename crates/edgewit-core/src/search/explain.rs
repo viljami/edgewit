@@ -96,10 +96,9 @@ fn io(err: tantivy::TantivyError) -> IndexError {
 /// A leaf's description as Lucene's query shows it, where Edgewit's own scorer has no details to give: a `bool` of
 /// one `filter` clause is that clause, scoring 0.
 fn shown(query: &Query, mappings: &Mappings, mut tree: Value) -> Value {
-    if tree["details"]
-        .as_array()
-        .is_some_and(|details| !details.is_empty())
-    {
+    let details = tree["details"].as_array();
+    // Lucene shows nothing for a `knn`, so what found it is said.
+    if matches!(query, Query::Knn(_)) || details.is_some_and(|details| !details.is_empty()) {
         return tree;
     }
     tree["description"] = match query {

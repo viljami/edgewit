@@ -17,6 +17,9 @@ use crate::{
 ///
 /// OpenSearch's `illegal_argument_exception` for a type the aggregation cannot use.
 pub fn check(agg: &Agg, path: &str, kind: &str, typed: Typed) -> Result<Typed, IndexError> {
+    if kind == "knn_vector" {
+        return Err(unsupported(agg, path, kind));
+    }
     let given = match (&agg.kind, &typed) {
         (AggKind::Missing | AggKind::Metric(Metric::ValueCount), _) => return Ok(typed),
         (AggKind::GeoBounds { .. } | AggKind::GeoCentroid, Typed::GeoPoint | Typed::Unmapped) => {
@@ -33,10 +36,7 @@ pub fn check(agg: &Agg, path: &str, kind: &str, typed: Typed) -> Result<Typed, I
         (AggKind::GeoBounds { .. } | AggKind::GeoCentroid, _)
         | (_, Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape)
         | (AggKind::MedianAbsoluteDeviation { .. }, Typed::Bool | Typed::Date(_)) => {
-            return Err(IndexError::illegal_argument(format!(
-                "Field [{path}] of type [{kind}] is not supported for aggregation [{}]",
-                agg.kind.name()
-            )));
+            return Err(unsupported(agg, path, kind));
         }
         (AggKind::DateHistogram { .. } | AggKind::Range { dates: Some(_), .. }, _) => {
             let format = agg.source.format.as_deref();
@@ -46,6 +46,13 @@ pub fn check(agg: &Agg, path: &str, kind: &str, typed: Typed) -> Result<Typed, I
     };
     let is_given = typed == Typed::Unmapped && agg.source.missing.is_some();
     Ok(if is_given { given } else { typed })
+}
+
+fn unsupported(agg: &Agg, path: &str, kind: &str) -> IndexError {
+    IndexError::illegal_argument(format!(
+        "Field [{path}] of type [{kind}] is not supported for aggregation [{}]",
+        agg.kind.name()
+    ))
 }
 
 /// Refuses a `weighted_avg` whose weights, read as `typed` from the field at `path`, mapped as a `kind`, are not numbers.

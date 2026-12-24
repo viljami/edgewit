@@ -64,12 +64,13 @@ impl Typed {
                     .unwrap_or_else(|| fields::date_format(date))
                     .to_owned(),
             ),
-            // `plan` refuses text and completion fields before this.
+            // `plan` refuses text, completion and vector fields before this.
             Some(
                 FieldType::Object(_)
                 | FieldType::Text(_)
                 | FieldType::Completion(_)
                 | FieldType::FlatObject
+                | FieldType::Knn(_)
                 | FieldType::Alias(_)
                 | FieldType::Multi(_),
             )

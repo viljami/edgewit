@@ -11,6 +11,7 @@ use super::{
     boolean::scores,
     compile::{Compiled, Context, shard_error},
     full_text::text,
+    knn::Near,
     named,
     query::{self, Query, boost, unsupported},
 };
@@ -59,16 +60,38 @@ pub struct Nesting<'a> {
     within: &'a [Query],
     /// Whether nobody reads its scores.
     unscored: bool,
+    /// The nearest documents of the `knn` queries in it.
+    near: Option<&'a Near<'a>>,
+    /// Whether it looks for the documents whose objects may match, not for matches.
+    candidates: bool,
 }
 
 impl<'a> Nesting<'a> {
-    /// For queries on `objects`.
+    /// For queries on `objects`, whose documents `near` finds.
     #[must_use]
-    pub fn on(objects: &'a Objects) -> Self {
+    pub fn on(objects: &'a Objects, near: &'a Near<'a>) -> Self {
         Self {
             scope: Some(objects),
+            near: Some(near),
             ..Self::default()
         }
+    }
+
+    /// The objects that its queries run on, when they do not run on documents.
+    #[must_use]
+    pub fn scope(&self) -> Option<&'a Objects> {
+        self.scope
+    }
+
+    #[must_use]
+    pub fn near(&self) -> Option<&'a Near<'a>> {
+        self.near
+    }
+
+    /// Whether its queries look for the documents whose objects may match.
+    #[must_use]
+    pub fn finds_candidates(&self) -> bool {
+        self.candidates
     }
 
     /// For queries whose documents all match `within`.
@@ -182,7 +205,7 @@ pub fn compile(ctx: &Context<'_>, query: &Nested) -> Result<Compiled, IndexError
             Ok(())
         })?;
     }
-    Ok(Box::new(joined))
+    Ok(Box::new(joined.documents.finish()?))
 }
 
 /// Whether the index has the `nested` field of `query`; not having it is an error unless it is `ignore_unmapped`.

@@ -14,14 +14,9 @@ use crate::{
     catalog::IndexMeta,
     completion,
     data_stream::{Backing, check_timestamp},
-    date_format,
     error::IndexError,
     fields::{self, Conflicts},
-    java_number,
-    mapping::{
-        DEFAULT_DATE_FORMAT, Dynamic, FieldType, Mappings, Properties, alias, binary, flat,
-        uncoerced,
-    },
+    mapping::{Dynamic, FieldType, Mappings, Properties, alias, flat, uncoerced},
 };
 
 /// The body of an index request as a JSON object.
@@ -98,6 +93,7 @@ pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Resu
         nested: Cell::new(0),
         shapes: RefCell::default(),
         paths: RefCell::default(),
+        vectors: RefCell::default(),
     };
     walk.object(&rules.mappings.properties, "", Level::default(), document)?;
     fields::check_contexts(rules.mappings, document)?;
@@ -119,6 +115,8 @@ struct Walk<'a> {
     shapes: RefCell<BTreeSet<String>>,
     /// The paths in `flat_object` fields.
     paths: RefCell<flat::Paths>,
+    /// The paths of the vectors seen outside of `nested` fields.
+    vectors: RefCell<Vec<String>>,
 }
 
 impl Walk<'_> {
@@ -240,6 +238,9 @@ impl Walk<'_> {
         }
         if let FieldType::Completion(field) = field {
             return completion::check(field, full, value);
+        }
+        if let FieldType::Knn(field) = field {
+            return self.vector(field, full, value);
         }
         match value {
             Value::Null => Ok(()),
@@ -393,80 +394,11 @@ fn one_point<'a>(field: &FieldType, value: &'a Value) -> Option<&'a Value> {
     }
 }
 
-/// Whether one value (not null, not an array) fits `field`, with OpenSearch's coercions: numbers and booleans in
-/// strings, fractions truncated for integer types.
-pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
-    match field {
-        FieldType::Keyword | FieldType::Text(_) | FieldType::Binary(false) => !value.is_object(),
-        FieldType::Long => integer(value, i64::MIN.into(), i64::MAX.into()),
-        FieldType::Integer => integer(value, i32::MIN.into(), i32::MAX.into()),
-        FieldType::Short => integer(value, i16::MIN.into(), i16::MAX.into()),
-        FieldType::Byte => integer(value, i8::MIN.into(), i8::MAX.into()),
-        FieldType::Double | FieldType::ScaledFloat(_) => float(value, f64::MAX),
-        FieldType::Float => float(value, f64::from(f32::MAX)),
-        FieldType::HalfFloat | FieldType::UnsignedLong | FieldType::DateNanos(_) => {
-            fields::coerce(field, value).is_some()
-        }
-        FieldType::Boolean => {
-            matches!(value, Value::Bool(_)) || matches!(value.as_str(), Some("true" | "false" | ""))
-        }
-        FieldType::Date(format) => {
-            date_format::parses(format.as_deref().unwrap_or(DEFAULT_DATE_FORMAT), value)
-        }
-        FieldType::Ip => value.as_str().and_then(crate::ip::encode).is_some(),
-        FieldType::GeoPoint => crate::geo::parse(value, "").is_ok(),
-        FieldType::Binary(true) => value.as_str().and_then(binary::decode).is_some(),
-        FieldType::FlatObject => value.is_object(),
-        FieldType::Multi(_) => fits(field.main(), value),
-        FieldType::Object(_)
-        | FieldType::Completion(_)
-        | FieldType::Alias(_)
-        | FieldType::GeoShape(_) => false,
-    }
-}
-
 /// Whether `value` is an array with nothing in it.
 fn is_empty(value: &Value) -> bool {
     value
         .as_array()
         .is_some_and(|items| items.iter().all(is_empty))
-}
-
-/// A whole number in `min..=max`, or a fraction whose whole part is, given as a JSON number or a string.
-fn integer(value: &Value, min: i128, max: i128) -> bool {
-    let whole = match value {
-        Value::Number(number) => number
-            .as_i64()
-            .map(i128::from)
-            .or_else(|| number.as_u64().map(i128::from))
-            .or_else(|| number.as_f64().and_then(truncate)),
-        Value::String(text) => text
-            .parse::<i128>()
-            .ok()
-            .or_else(|| java_number::parse_double(text).and_then(truncate)),
-        _ => None,
-    };
-    whole.is_some_and(|whole| (min..=max).contains(&whole))
-}
-
-/// The whole part of a finite `f64` that fits an `i128`.
-fn truncate(value: f64) -> Option<i128> {
-    let whole = value.trunc();
-    // Beyond 1.7e38 an i128 cannot hold it, and every integer type refuses it anyway.
-    if !whole.is_finite() || whole.abs() >= 1.7e38 {
-        return None;
-    }
-    format!("{whole:.0}").parse().ok()
-}
-
-/// A finite number within `±max`, given as a JSON number or a string.
-fn float(value: &Value, max: f64) -> bool {
-    let number = match value {
-        Value::Number(number) => number.as_f64(),
-        Value::String(text) => java_number::parse_double(text),
-        _ => None,
-    };
-    number.is_some_and(|number| number.is_finite() && number.abs() <= max)
 }
 
 /// The value as OpenSearch previews it: Java's `toString` of the parsed value (`{x=1}` for an object).
@@ -489,11 +421,14 @@ pub(crate) fn preview(value: &Value) -> String {
 }
 
 mod cause;
+mod fits;
 mod level;
 mod shapes;
 pub(crate) mod spread;
 mod too_long;
+mod vectors;
 
+pub(crate) use fits::fits;
 use level::Level;
 
 #[cfg(test)]

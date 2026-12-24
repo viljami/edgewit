@@ -196,7 +196,8 @@ fn index_caps(meta: &IndexMeta, patterns: &[&str]) -> Vec<(String, Caps)> {
 fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
     Caps {
         family: mappings.type_name(path, field),
-        searchable: mappings.is_indexed(path) && !matches!(field, FieldType::Binary(_))
+        searchable: mappings.is_indexed(path)
+            && !matches!(field, FieldType::Binary(_) | FieldType::Knn(_))
             || matches!(field, FieldType::GeoPoint | FieldType::GeoShape(_)),
         aggregatable: mappings.has_doc_values(path)
             && mappings.flat(path).is_none()

@@ -12,7 +12,11 @@ use crate::{
     error::IndexError,
     fields::{self, Conflicts},
     mapping::Mappings,
-    search::{compile::Context, request::SearchRequest},
+    search::{
+        compile::Context,
+        knn::{Found, Near},
+        request::SearchRequest,
+    },
     stop,
     store::memory::Memory,
 };
@@ -64,6 +68,7 @@ struct Object {
 
 /// A document that objects are read from.
 struct Whole {
+    at: DocAddress,
     id: String,
     /// The fields it ignored.
     conflicts: Conflicts,
@@ -83,6 +88,12 @@ impl Objects {
     #[must_use]
     pub fn parent(&self, object: DocId) -> DocAddress {
         self.found[object as usize].parent
+    }
+
+    /// The document that an object is in, however deep.
+    #[must_use]
+    pub fn document(&self, object: DocId) -> DocAddress {
+        self.found[object as usize].of.at
     }
 
     #[must_use]
@@ -117,6 +128,14 @@ pub fn each(
     parents: Option<&[DocAddress]>,
     visit: &mut dyn FnMut(&Context<'_>, &Objects) -> Result<(), IndexError>,
 ) -> Result<(), IndexError> {
+    let near = Near::new(ctx, Found::default());
+    let ctx = &Context {
+        nesting: Nesting {
+            near: ctx.nesting.near.or(Some(&near)),
+            ..ctx.nesting
+        },
+        ..*ctx
+    };
     let weighed = read.scored && candidates::is_weighed(ctx.mappings, &read.query.query);
     let batch = || {
         let kept = read.shown.is_some();
@@ -284,6 +303,7 @@ impl<'a> Batch<'a> {
             .and_then(|source| serde_json::from_slice(source).ok())
             .unwrap_or_default();
         let whole = Whole {
+            at: address,
             id: id.and_then(|id| id.as_str()).unwrap_or_default().to_owned(),
             conflicts: source
                 .as_object()
@@ -371,6 +391,8 @@ impl<'a> Batch<'a> {
                 scope: Some(&objects),
                 within: &[],
                 unscored,
+                near: ctx.nesting.near,
+                candidates: false,
             },
             ..*ctx
         };

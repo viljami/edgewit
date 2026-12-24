@@ -22,6 +22,7 @@ use crate::{
     moment::{Moment, Unit},
     search::column::Num,
     sql::rows::value_at,
+    vector::read::encode,
 };
 
 /// One requested field or pattern, and the format its dates show in.
@@ -140,7 +141,7 @@ pub fn render(
                 continue;
             }
             if matches!(field, FieldType::Completion(_))
-                || matches!(field, FieldType::Binary(_)) && !docvalues
+                || matches!(field, FieldType::Binary(_) | FieldType::Knn(_)) && !docvalues
             {
                 let shown = as_given(mappings, source, &path);
                 if !shown.is_empty() {
@@ -218,7 +219,8 @@ fn bytes(value: &Indexed) -> Option<Vec<u8>> {
     }
 }
 
-/// The values of the `completion` or `binary` field at `path` as the document has them, those of the field that it is a multi-field of
+/// The values of the `completion`, `binary` or `knn_vector` field at `path` as the document has them, those of the field
+/// that it is a multi-field of
 /// included.
 fn as_given(mappings: &Mappings, source: &str, path: &str) -> Vec<Value> {
     let whole = path.rsplit_once('.').and_then(|(outer, _)| {
@@ -334,7 +336,7 @@ fn key(value: &Indexed) -> (f64, String) {
         Indexed::Half(number) => (f64::from(*number), String::new()),
         Indexed::Bool(flag) => (if *flag { 1.0 } else { 0.0 }, String::new()),
         Indexed::Keyword(text) | Indexed::Text(text, _) => (0.0, text.clone()),
-        Indexed::Shape(_) => (0.0, String::new()),
+        Indexed::Shape(_) | Indexed::Vector { .. } => (0.0, String::new()),
     }
 }
 
@@ -366,6 +368,9 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
         // Shown as given, before this.
         Indexed::Shape(_) => Value::Null,
         Indexed::Keyword(text) | Indexed::Text(text, _) => Value::String(text.clone()),
+        Indexed::Vector {
+            data_type, vector, ..
+        } => encode(*data_type, vector).into(),
         Indexed::Long(number) => Value::from(*number),
         Indexed::Unsigned(number) => Value::from(*number),
         Indexed::Double(number) if matches!(field, FieldType::Float) => {

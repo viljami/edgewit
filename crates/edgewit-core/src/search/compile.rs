@@ -115,6 +115,8 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::Spans(query) => super::spans::compile(ctx, query)?,
         Query::TermPattern(query) => super::term_pattern::compile(ctx, query)?,
         Query::Fuzzy(query) => super::fuzzy::compile(ctx, query)?,
+        Query::Knn(query) => super::knn::compile(ctx, query)?,
+        Query::ScriptScore(query) => super::script_score::compile(ctx, query)?,
         Query::Nested(query) => super::nested::compile(ctx, query)?,
         Query::QueryString(query) => compile(&super::query_string::expand(ctx, query)?, ctx)?,
     })
@@ -252,8 +254,9 @@ pub(super) fn term(
             constant(Box::new(query), boost * ctx.mappings.boost(path))
         }
         FieldType::Ip => ip_term(ctx, path, value, boost)?,
-        FieldType::GeoPoint | FieldType::GeoShape(_) => return Err(exact_geo(ctx, path)),
-        FieldType::Binary(_) => return Err(not_searched(ctx)),
+        FieldType::GeoPoint | FieldType::GeoShape(_) | FieldType::Knn(_) | FieldType::Binary(_) => {
+            return Err(not_exact(ctx, path, field));
+        }
         FieldType::Completion(_) => completion::lines(ctx, path, &[text(value)], boost),
         FieldType::Boolean => {
             let flag = boolean_value(ctx, value)?;
@@ -302,19 +305,18 @@ fn ip_term(
     Ok(constant(Box::new(query), boost))
 }
 
-/// OpenSearch's error for a term on a `geo_point` field.
-fn exact_geo(ctx: &Context<'_>, path: &str) -> IndexError {
-    shard_error(
-        ctx,
-        format!(
+/// OpenSearch's error for a term on a field whose values no term finds.
+fn not_exact(ctx: &Context<'_>, path: &str, field: &FieldType) -> IndexError {
+    let why = match field {
+        FieldType::Binary(_) => "Binary fields do not support searching".to_owned(),
+        FieldType::Knn(_) => {
+            format!("KNN vector do not support exact searching, use KNN queries instead: [{path}]")
+        }
+        _ => format!(
             "Geometry fields do not support exact searching, use dedicated geometry queries instead: [{path}]"
         ),
-    )
-}
-
-/// OpenSearch's error for a term on a `binary` field.
-fn not_searched(ctx: &Context<'_>) -> IndexError {
-    shard_error(ctx, "Binary fields do not support searching".to_owned())
+    };
+    shard_error(ctx, why)
 }
 
 /// OpenSearch's error for a query value that is no address.
@@ -383,8 +385,9 @@ fn terms(
             });
             constant(Box::new(TermSetQuery::new(terms)), boost)
         }
-        FieldType::GeoPoint | FieldType::GeoShape(_) => return Err(exact_geo(ctx, path)),
-        FieldType::Binary(_) => return Err(not_searched(ctx)),
+        FieldType::GeoPoint | FieldType::GeoShape(_) | FieldType::Knn(_) | FieldType::Binary(_) => {
+            return Err(not_exact(ctx, path, field));
+        }
         FieldType::Completion(_) => {
             let lines: Vec<String> = values.iter().map(text).collect();
             completion::lines(ctx, path, &lines, boost)

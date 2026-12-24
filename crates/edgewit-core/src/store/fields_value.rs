@@ -20,7 +20,7 @@ pub(super) fn json_object(values: &[(String, Indexed)]) -> Option<OwnedValue> {
             Indexed::Double(number) => OwnedValue::F64(*number),
             Indexed::Half(number) => OwnedValue::F64(half(*number).unwrap_or_default()),
             Indexed::Bool(flag) => OwnedValue::Bool(*flag),
-            Indexed::Text(..) => continue,
+            Indexed::Text(..) | Indexed::Vector { .. } => continue,
             // That it is there: `_norms` has the shape.
             Indexed::Shape(_) => OwnedValue::Bool(true),
         };

@@ -46,9 +46,9 @@ pub struct IndexMeta {
     /// For a search by a user with field masking: the fields masked ([`crate::restrict::mask`]). Never stored.
     #[serde(skip)]
     pub masked_fields: Option<crate::restrict::Masked>,
-    /// For a search by a user with document-level security: whether documents may be hidden. Never stored.
+    /// For a search by a user with document-level security: the documents shown. Never stored.
     #[serde(skip)]
-    pub hidden_documents: bool,
+    pub shown_documents: Option<crate::restrict::Shown>,
 }
 
 impl Serialize for IndexMeta {
@@ -62,6 +62,7 @@ impl<'de> Deserialize<'de> for IndexMeta {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let mut meta = Self::deserialize(deserializer)?;
         meta.mappings.skips = meta.settings.lenient.skips();
+        meta.mappings.knn = meta.settings.knn();
         meta.rebuild_analyzers().map_err(|error| {
             de::Error::custom(format!("index [{}]: {}", meta.name, error.reason))
         })?;
@@ -79,6 +80,7 @@ impl IndexMeta {
         self.settings
             .update(update, &self.name, &self.uuid, &self.mappings, self.closed)?;
         self.mappings.skips = self.settings.lenient.skips();
+        self.mappings.knn = self.settings.knn();
         if self.closed {
             self.mappings.bind(&self.settings.analyzers()?)
         } else {
@@ -129,7 +131,7 @@ impl IndexMeta {
             data_stream: None,
             shown_fields: None,
             masked_fields: None,
-            hidden_documents: false,
+            shown_documents: None,
         })
     }
 }

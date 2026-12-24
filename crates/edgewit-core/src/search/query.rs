@@ -74,6 +74,9 @@ pub enum Query {
     Boosting(Box<super::boosting::Boosting>),
     FunctionScore(Box<super::function_score::FunctionScore>),
     Nested(super::nested::Nested),
+    /// The documents with the nearest vectors.
+    Knn(super::knn::Knn),
+    ScriptScore(Box<super::script_score::ScriptScore>),
     /// `constant_score`: `filter`, every match scored `boost`.
     ConstantScore {
         filter: Box<Query>,
@@ -174,7 +177,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "term" => term(body),
         "terms" => terms(body),
         "range" => range(body),
-        "exists" => exists(body),
+        "exists" => super::exists::parse(body),
         "ids" => ids(body),
         "bool" => bool_query::parse(body),
         "match" => super::full_text::match_query(body),
@@ -192,6 +195,8 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "simple_query_string" => super::simple_query_string::parse(body),
         "match_phrase_prefix" => super::phrase_prefix::parse(body),
         "nested" => super::nested::parse(body),
+        "knn" => super::knn::parse(body),
+        "script_score" => super::script_score::parse(body),
         "constant_score" => super::constant_score::parse(body),
         "geo_bounding_box" => super::geo_query::bounding_box(body),
         "geo_distance" => super::geo_query::distance(body),
@@ -427,25 +432,6 @@ fn range(body: &Node) -> Result<Query, IndexError> {
         }
     }
     Ok(Query::Range(range))
-}
-
-fn exists(body: &Node) -> Result<Query, IndexError> {
-    let mut boost_value = 1.0;
-    let mut field_name = None;
-    for param in object("exists", body)? {
-        match param.name.as_str() {
-            "field" => field_name = param.value.as_str().map(str::to_owned),
-            "boost" => boost_value = boost("exists", &param.value)?,
-            "_name" => {}
-            _ => return Err(unsupported("exists", param)),
-        }
-    }
-    let field = field_name
-        .ok_or_else(|| IndexError::parsing("[exists] must be provided with a [field]", body.pos))?;
-    Ok(Query::Exists {
-        field,
-        boost: boost_value,
-    })
 }
 
 fn ids(body: &Node) -> Result<Query, IndexError> {

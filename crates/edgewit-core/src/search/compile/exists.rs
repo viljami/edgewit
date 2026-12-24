@@ -83,9 +83,9 @@ fn collect_leaves(
     }
 }
 
-/// The JSON field whose columns show that a field has a value: `_norms` for `text`, `_fields` for the rest.
+/// The JSON field whose columns show that a field has a value: `_norms` for `text` and vectors, `_fields` for the rest.
 pub(super) fn column_root(field: &FieldType) -> &'static str {
-    if matches!(field, FieldType::Text(_)) {
+    if matches!(field, FieldType::Text(_) | FieldType::Knn(_)) {
         NORMS
     } else {
         FIELDS

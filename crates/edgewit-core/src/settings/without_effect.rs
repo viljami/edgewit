@@ -1,11 +1,11 @@
 //! The settings clients, log shippers and their templates send that change nothing in Edgewit (ADR 0104): each is
 //! checked and refused as OpenSearch does, stored, and shown again. None of them can change an answer: they tune how
 //! OpenSearch stores its files, or when. [`HIDDEN`] (ADR 0110) and [`ROUTING_SHARDS`] (ADR 0097) are kept with them,
-//! and do have an effect.
+//! and do have an effect; so are those of vectors ([`knn`]).
 
 use std::time::Duration;
 
-use super::{IndexSettings, at_least, boolean, time::time_at_least};
+use super::{IndexSettings, at_least, boolean, knn, time::time_at_least};
 use crate::error::IndexError;
 
 const CODEC: &str = "index.codec";
@@ -36,12 +36,14 @@ impl IndexSettings {
 
 /// Whether `key` is one of these settings.
 pub(super) fn is_known(key: &str) -> bool {
-    is_fixed(key) || [DURABILITY, SYNC_INTERVAL, PRIORITY, HIDDEN].contains(&key)
+    is_fixed(key)
+        || knn::is_known(key)
+        || [DURABILITY, SYNC_INTERVAL, PRIORITY, HIDDEN].contains(&key)
 }
 
 /// Whether `key` is one of these settings and fixed at creation.
 pub(super) fn is_fixed(key: &str) -> bool {
-    [CODEC, ROUTING_SHARDS, APPEND_ONLY].contains(&key)
+    [CODEC, ROUTING_SHARDS, APPEND_ONLY].contains(&key) || knn::is_fixed(key)
 }
 
 /// Checks `value` as OpenSearch does.
@@ -65,6 +67,7 @@ pub(super) fn check(key: &str, value: &str) -> Result<(), IndexError> {
         ROUTING_SHARDS => at_least(key, value, 1).map(drop),
         PRIORITY => at_least(key, value, 0).map(drop),
         HIDDEN => boolean(value).map(drop),
+        key if knn::is_known(key) => knn::check(key, value),
         APPEND_ONLY if boolean(value)? => Err(IndexError::illegal_argument(format!(
             "[{APPEND_ONLY}] is not supported by Edgewit"
         ))),

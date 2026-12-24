@@ -199,16 +199,27 @@ fn indexed(key: &str) -> String {
 pub fn nest(settings: &BTreeMap<String, Value>) -> Value {
     let mut root = Value::Object(Map::new());
     for (key, value) in settings {
-        let slot = key.split('.').fold(&mut root, |node, part| {
-            // `analysis.analyzer` may be a value and also hold others.
-            if !node.is_object() {
-                *node = Value::Object(Map::new());
-            }
-            &mut node[part]
-        });
-        *slot = value.clone();
+        *place(&mut root, key) = value.clone();
     }
     root
+}
+
+/// Where the setting `key` goes in the nested settings `root`. Beside a setting that has a value of its own, such as
+/// `index.knn`, those under it keep their dot: `{"knn": "true", "knn.advanced": {…}}`.
+pub fn place<'a>(root: &'a mut Value, key: &str) -> &'a mut Value {
+    let mut node = root;
+    let mut name = String::new();
+    for part in key.split('.') {
+        if name.is_empty() {
+            part.clone_into(&mut name);
+        } else if node[&name].is_null() || node[&name].is_object() {
+            node = &mut node[&name];
+            part.clone_into(&mut name);
+        } else {
+            name = format!("{name}.{part}");
+        }
+    }
+    &mut node[&name]
 }
 
 /// The create body for a new index: `template`'s settings, mappings and aliases under `body`'s own, which win.

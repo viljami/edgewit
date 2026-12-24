@@ -79,7 +79,9 @@ impl IndexError {
         let reason = format!("{prefix}{}", self.reason);
         let is_plain = matches!(
             self.kind,
-            ErrorKind::IllegalArgumentException | ErrorKind::NumberFormatException
+            ErrorKind::IllegalArgumentException
+                | ErrorKind::NumberFormatException
+                | ErrorKind::ValidationException
         );
         let mut error = Self::mapper_parsing(reason);
         if !is_plain {

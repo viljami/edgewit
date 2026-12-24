@@ -24,7 +24,6 @@ const DEFAULT_PIPELINE: &str = "index.default_pipeline";
 const FINAL_PIPELINE: &str = "index.final_pipeline";
 /// How long a cluster waits for a node that left before it copies the node's replicas elsewhere (ADR 0051).
 const DELAYED_TIMEOUT: &str = "index.unassigned.node_left.delayed_timeout";
-/// OpenSearch's default for [`DELAYED_TIMEOUT`].
 const DEFAULT_DELAYED_TIMEOUT: Duration = Duration::from_secs(60);
 /// The block the disk monitor sets on an index with a copy on a disk past the flood stage watermark (ADR 0056):
 /// documents may be deleted, not written.
@@ -477,6 +476,7 @@ fn is_default(blocks: &Blocks) -> bool {
 pub mod blocks;
 pub mod defaults;
 mod follower;
+mod knn;
 mod lenient;
 mod limits;
 pub mod placement;

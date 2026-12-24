@@ -31,6 +31,7 @@ pub fn among(
         limits: &meta.settings.limits,
         peers: &[],
         nesting: Nesting::default(),
+        role: meta.role(),
         shard,
         profile: None,
     };

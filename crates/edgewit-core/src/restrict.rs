@@ -17,7 +17,7 @@ use crate::{
     catalog::{IndexMeta, glob_matches},
     mapping::{FieldType, Mappings, Properties, Restricted},
     search::{
-        Filters, Target,
+        Filters, Target, aliased,
         query::{Bool, Query},
     },
 };
@@ -52,6 +52,26 @@ impl Restriction {
             fields: (!fields.is_empty()).then(|| Arc::new(FieldRule::new(fields))),
             masks: None,
         }
+    }
+}
+
+/// The query that every document shown matches, which reads the hidden fields too. Compared by identity.
+#[derive(Debug, Clone)]
+pub struct Shown(pub Arc<Query>);
+
+impl PartialEq for Shown {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for Shown {}
+
+impl IndexMeta {
+    /// The query of the user's role, when it hides documents.
+    #[must_use]
+    pub fn role(&self) -> Option<&Query> {
+        self.shown_documents.as_ref().map(|shown| &*shown.0)
     }
 }
 
@@ -112,7 +132,12 @@ pub fn restrict_meta(mut meta: IndexMeta, restrictions: &Restrictions) -> IndexM
         hides_fields: restriction.fields.is_some(),
     });
     meta.masked_fields.clone_from(&restriction.masks);
-    meta.hidden_documents = restriction.query.is_some();
+    meta.shown_documents = restriction.query.as_ref().map(|query| {
+        let query = Query::AllFields(Box::new(query.clone()));
+        Shown(Arc::new(
+            aliased::query(&query, &meta.mappings).into_owned(),
+        ))
+    });
     meta
 }
 

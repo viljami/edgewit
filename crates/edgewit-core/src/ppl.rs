@@ -72,6 +72,7 @@ pub fn type_name(kind: &FieldType) -> &'static str {
         FieldType::Byte => "tinyint",
         FieldType::Date(_) | FieldType::DateNanos(_) => "timestamp",
         FieldType::Object(_) => "struct",
+        FieldType::Knn(_) => "array",
         other => other.name(),
     }
 }

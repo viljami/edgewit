@@ -62,13 +62,13 @@ impl On<'_> {
         let kind = kind_of(field);
         self.check(spec, field.name(), kind)?;
         let kind = kind.ok_or_else(|| {
-            IndexError::illegal_argument(if let FieldType::Binary(_) = field {
-                "can't sort on binary field".to_owned()
-            } else {
-                format!(
+            IndexError::illegal_argument(match field {
+                FieldType::Binary(_) => "can't sort on binary field".to_owned(),
+                FieldType::Knn(_) => "knn vector field doesn't support this operation".to_owned(),
+                _ => format!(
                     "can't sort on {} field without using specific sorting feature, like geo_distance",
                     field.name()
-                )
+                ),
             })
         })?;
         let stored = Unit::of(field);
@@ -162,6 +162,7 @@ fn kind_of(field: &FieldType) -> Option<SortKind> {
         | FieldType::Completion(_)
         | FieldType::Binary(_)
         | FieldType::FlatObject
+        | FieldType::Knn(_)
         | FieldType::Alias(_)
         | FieldType::Multi(_) => {
             return None;
