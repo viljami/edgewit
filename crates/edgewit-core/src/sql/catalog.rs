@@ -3,7 +3,10 @@
 
 use serde_json::{Value, json};
 
-use super::rows::{Column, hash_order};
+use super::{
+    expression::conditions::{self, Wanted},
+    rows::{Column, hash_order},
+};
 use crate::mapping::{FieldType, Mappings, Properties};
 
 const TABLE_COLUMNS: &[&str] = &[
@@ -165,17 +168,13 @@ pub(crate) fn flatten(properties: &Properties, prefix: &str, out: &mut Vec<(Stri
 
 /// SQL's `LIKE`, as a `SHOW` or `DESCRIBE` pattern reads: `%` any run, `_` one character, `*` too.
 pub(super) fn like(text: &str, pattern: &str) -> bool {
-    fn matches(text: &[char], pattern: &[char]) -> bool {
-        match pattern.split_first() {
-            None => text.is_empty(),
-            Some(('%' | '*', rest)) => (0..=text.len()).any(|skip| matches(&text[skip..], rest)),
-            Some(('_', rest)) => !text.is_empty() && matches(&text[1..], rest),
-            Some((c, rest)) => text.first() == Some(c) && matches(&text[1..], rest),
-        }
-    }
     let text: Vec<char> = text.chars().collect();
-    let pattern: Vec<char> = pattern.chars().collect();
-    matches(&text, &pattern)
+    let wanted = pattern.chars().map(|c| match c {
+        '%' | '*' => Wanted::Run,
+        '_' => Wanted::One,
+        other => Wanted::This(other),
+    });
+    conditions::matches(&text, &wanted.collect::<Vec<_>>())
 }
 
 #[cfg(test)]

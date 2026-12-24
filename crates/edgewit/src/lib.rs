@@ -56,6 +56,7 @@ pub mod node;
 pub mod nodes;
 pub mod nodes_stats;
 pub mod notifications;
+pub mod opaque_id;
 pub mod open_close;
 pub mod openapi;
 pub mod params;
@@ -182,12 +183,13 @@ pub fn app_in_cluster(
             contexts: contexts.unwrap_or_default(),
         });
     // In a cluster, the coordinating node's public router does this ([`cluster::route::router`]).
-    if standalone {
+    let router = if standalone {
         let router = guards::layer(router, guarded.0, guarded.1);
         metrics::layer(filter_path::layer(manager_timeout::layer(router)))
     } else {
         pressure::primary_layer(router, pressure)
-    }
+    };
+    opaque_id::layer(router)
 }
 
 /// The routes listed in the `OpenAPI` document (ADR 0004). Each `allowed` list matches its handler's `#[utoipa::path]`.

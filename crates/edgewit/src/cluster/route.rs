@@ -198,9 +198,8 @@ pub fn router(context: Arc<Context>) -> Router {
         async move { coordinate(&context, request).await }
     });
     let router = crate::guards::layer(router, engine, node);
-    crate::metrics::layer(crate::filter_path::layer(crate::manager_timeout::layer(
-        router,
-    )))
+    let router = crate::filter_path::layer(crate::manager_timeout::layer(router));
+    crate::opaque_id::layer(crate::metrics::layer(router))
 }
 
 /// The headers with which a node says more of a request than a client may.

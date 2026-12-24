@@ -21,6 +21,8 @@ use edgewit_core::progress::{Progress, Status};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
+use crate::opaque_id;
+
 /// How many finished tasks keep their result.
 pub const KEPT: usize = 1000;
 
@@ -51,6 +53,8 @@ struct Entry {
     finished: Option<(Outcome, u64)>,
     /// The task on the coordinating node that this one is a part of (ADR 0098).
     parent: Option<String>,
+    /// What the client called its request.
+    opaque_id: Option<String>,
     done: watch::Sender<bool>,
 }
 
@@ -113,6 +117,7 @@ impl Tasks {
                 progress: progress.clone(),
                 finished: None,
                 parent,
+                opaque_id: opaque_id::current(),
                 done,
             },
         );
@@ -249,6 +254,9 @@ impl Tasks {
             out["parent_task_id"] = parent.as_str().into();
         }
         out["headers"] = json!({});
+        if let Some(id) = &entry.opaque_id {
+            out["headers"][opaque_id::HEADER] = id.as_str().into();
+        }
         out
     }
 }

@@ -266,9 +266,10 @@ fn no_permissions(actions: &[&str], user: &User) -> String {
 pub fn protect(router: Router, layer: Arc<Layer>) -> Router {
     // Outside the routes, so a request the layer sends to a Dashboards tenant's index (ADR 0091) is routed by its new
     // path.
-    Router::new()
+    let router = Router::new()
         .fallback_service(router)
-        .layer(middleware::from_fn_with_state(layer, require))
+        .layer(middleware::from_fn_with_state(layer, require));
+    crate::opaque_id::layer(router)
 }
 
 async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Next) -> Response {

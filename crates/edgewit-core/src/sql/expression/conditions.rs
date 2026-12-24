@@ -17,6 +17,11 @@ pub fn like(text: &str, pattern: &str) -> bool {
             other => Wanted::This(other),
         });
     }
+    matches(&text, &wanted)
+}
+
+/// Whether `wanted` is all of `text`, in as many steps as the one has letters times the other.
+pub fn matches(text: &[char], wanted: &[Wanted]) -> bool {
     let (mut at, mut next) = (0, 0);
     // The last run, and where the text after it starts: where to go on when what follows does not match.
     let mut run: Option<(usize, usize)> = None;
@@ -49,7 +54,8 @@ pub fn like(text: &str, pattern: &str) -> bool {
         .all(|rest| matches!(rest, Wanted::Run))
 }
 
-enum Wanted {
+/// A part of a pattern: any run of letters, any one letter, or this one.
+pub enum Wanted {
     Run,
     One,
     This(char),

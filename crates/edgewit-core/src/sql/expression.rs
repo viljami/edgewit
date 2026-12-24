@@ -10,7 +10,7 @@ use super::parser::Op;
 
 mod aggregate;
 mod bind;
-mod conditions;
+pub(super) mod conditions;
 mod convert;
 mod date_text;
 mod dates;
