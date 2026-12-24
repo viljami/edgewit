@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [15.0.1](https://github.com/viljami/edgewit/compare/v15.0.0...v15.0.1) - 2026-12-24
+
+### Fixed
+
+- a list of inner_hits cannot sort by a masked field or explain
+- the groups of a collapse hide what the alias or the role hides
+
 ## [15.0.0](https://github.com/viljami/edgewit/compare/v14.13.0...v15.0.0) - 2026-12-24
 
 ### Added
