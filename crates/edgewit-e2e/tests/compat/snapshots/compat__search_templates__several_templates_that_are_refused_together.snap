@@ -1,0 +1,38 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_templates.rs
+expression: shown
+---
+[
+  [
+    "{}\n{}\n",
+    "400 Bad Request illegal_argument_exception: Malformed search template"
+  ],
+  [
+    "{}\n{\"params\": {}}\n",
+    "400 Bad Request illegal_argument_exception: Malformed search template"
+  ],
+  [
+    "{}\n{\"foo\": 1}\n",
+    "400 Bad Request x_content_parse_exception: [1:2] [search_template] unknown field [foo]"
+  ],
+  [
+    "{}\n{\"id\": \"\"}\n",
+    "400 Bad Request action_request_validation_exception: Validation Failed: 1: template is missing;"
+  ],
+  [
+    "{}\n{\"id\": \"no-such-script\"}\n",
+    "400 Bad Request action_request_validation_exception: Validation Failed: 1: no requests added;"
+  ],
+  [
+    "{}\n{\"source\": \"[1]\"}",
+    "400 Bad Request illegal_argument_exception: The msearch request must be terminated by a newline [\\n]"
+  ],
+  [
+    "{\"foo\": 1}\n{\"source\": \"{}\"}\n",
+    "400 Bad Request illegal_argument_exception: key [foo] is not supported in the metadata section"
+  ],
+  [
+    null,
+    "400 Bad Request parse_exception: request body or source parameter is required"
+  ]
+]

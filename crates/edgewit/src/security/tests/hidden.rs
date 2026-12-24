@@ -37,6 +37,8 @@ async fn an_msearch_header_needs_permission_on_what_it_shows() {
     let body = concat!(
         "{\"index\":\"log*\"}\n{}\n",
         "{\"index\":\"log*\",\"expand_wildcards\":\"all\"}\n{}\n",
+        "{\"index\":[\"log*\",1]}\n{}\n",
+        "{\"index\":\"\"}\n{}\n",
     );
 
     let (name, value) = as_user("reader");
@@ -49,10 +51,11 @@ async fn an_msearch_header_needs_permission_on_what_it_shows() {
         .await
         .json::<serde_json::Value>();
 
-    let statuses: Vec<_> = (0..2)
+    let statuses: Vec<_> = (0..4)
         .map(|at| &answer["responses"][at]["status"])
         .collect();
-    assert_eq!(statuses, [&json!(200), &json!(403)], "{answer}");
+    let (found, denied) = (&json!(200), &json!(403));
+    assert_eq!(statuses, [found, denied, denied, denied], "{answer}");
 }
 
 /// Listing aliases shows those of hidden indices without being asked.

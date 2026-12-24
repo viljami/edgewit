@@ -1,0 +1,200 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_templates.rs
+expression: shown
+---
+[
+  [
+    "POST /P-animals/_search/template",
+    null,
+    "400 Bad Request parse_exception: request body or source parameter is required"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {},
+    "400 Bad Request action_request_validation_exception: Validation Failed: 1: template is missing;2: template's script type is missing;"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "params": {
+        "a": 1
+      }
+    },
+    "400 Bad Request action_request_validation_exception: Validation Failed: 1: template is missing;2: template's script type is missing;"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "id": ""
+    },
+    "400 Bad Request action_request_validation_exception: Validation Failed: 1: template is missing;"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    [
+      1
+    ],
+    "400 Bad Request x_content_parse_exception: [1:1] [search_template] Expected START_OBJECT but was: START_ARRAY"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "foo": 1
+    },
+    "400 Bad Request x_content_parse_exception: [1:2] [search_template] unknown field [foo]"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "source": [
+        1
+      ]
+    },
+    "400 Bad Request x_content_parse_exception: [1:11] [search_template] source doesn't support values of type: START_ARRAY"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "template": 3
+    },
+    "400 Bad Request x_content_parse_exception: [1:13] [search_template] template doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "id": 3
+    },
+    "400 Bad Request x_content_parse_exception: [1:7] [search_template] id doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "params": [
+        1
+      ],
+      "source": "x"
+    },
+    "400 Bad Request x_content_parse_exception: [1:11] [search_template] params doesn't support values of type: START_ARRAY"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "explain": "x",
+      "source": "x"
+    },
+    "400 Bad Request x_content_parse_exception: [1:12] [search_template] failed to parse field [explain] <- illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed."
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "profile": null,
+      "source": "x"
+    },
+    "400 Bad Request x_content_parse_exception: [1:12] [search_template] profile doesn't support values of type: VALUE_NULL"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "search_pipeline": 5
+    },
+    "400 Bad Request x_content_parse_exception: [1:20] [search_template] search_pipeline doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "search_pipeline": "P-none",
+      "source": {}
+    },
+    "400 Bad Request illegal_argument_exception: Pipeline P-none is not defined"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "id": "P-none"
+    },
+    "404 Not Found resource_not_found_exception: unable to find script [P-none] in cluster state"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "id": "P-open"
+    },
+    "400 Bad Request script_exception: Failed to close 'a' tag @[query-template:1] <- mustache_exception: Failed to close 'a' tag @[query-template:1]"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "source": "{{! nothing }}"
+    },
+    "400 Bad Request parsing_exception: Expected [START_OBJECT] but found [null]"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "source": "[1]"
+    },
+    "400 Bad Request parsing_exception: Expected [START_OBJECT] but found [START_ARRAY]"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "source": "{\"size\": -3}"
+    },
+    "400 Bad Request illegal_argument_exception: [size] parameter cannot be negative, found [-3]"
+  ],
+  [
+    "POST /P-animals/_search/template",
+    {
+      "source": "{\"foo\": 1}"
+    },
+    "400 Bad Request parsing_exception: Unknown key for a VALUE_NUMBER in [foo]."
+  ],
+  [
+    "POST /P-animals/_search/template?foo=1",
+    {
+      "source": "[1]"
+    },
+    "400 Bad Request illegal_argument_exception: request [/P-animals/_search/template] contains unrecognized parameter: [foo]"
+  ],
+  [
+    "POST /_render/template",
+    {},
+    "400 Bad Request action_request_validation_exception: Validation Failed: 1: template is missing;2: template's script type is missing;"
+  ],
+  [
+    "POST /_render/template",
+    {
+      "source": "{{>p}}"
+    },
+    "400 Bad Request script_exception: Partial templates are not supported in OpenSearch Mustache scripts: [p] <- mustache_exception: Partial templates are not supported in OpenSearch Mustache scripts: [p]"
+  ],
+  [
+    "POST /_render/template/P-kind",
+    null,
+    "400 Bad Request parse_exception: request body or source parameter is required"
+  ],
+  [
+    "POST /_render/template/P-none",
+    {},
+    "404 Not Found resource_not_found_exception: unable to find script [P-none] in cluster state"
+  ],
+  [
+    "POST /_render/template?foo=1",
+    {
+      "source": "[1]"
+    },
+    "400 Bad Request illegal_argument_exception: request [/_render/template] contains unrecognized parameter: [foo]"
+  ],
+  [
+    "POST /_render/template",
+    {
+      "params": {
+        "l": [
+          1
+        ]
+      },
+      "source": "{{l.7}}"
+    },
+    "500 Internal Server Error mustache_exception: Failed to get value for l.7 @[query-template:1] <- mustache_exception: 7 @[query-template:1] <- index_out_of_bounds_exception: 7"
+  ]
+]

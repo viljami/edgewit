@@ -463,6 +463,7 @@ mod scrolls;
 mod shapes;
 mod sign_in;
 mod sweep;
+mod templates;
 mod tenants;
 
 use fixture::{Fixture, fixture};

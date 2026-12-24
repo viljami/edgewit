@@ -38,6 +38,24 @@ fn resize() -> Access {
     "/logs-*/_search",
     index("indices:data/read/search", "logs-*", false)
 )]
+#[case::search_template(
+    "GET",
+    "/logs/_search/template",
+    index("indices:data/read/search/template", "logs", false)
+)]
+#[case::search_template_on_all(
+    "POST",
+    "/_search/template",
+    index("indices:data/read/search/template", "*", false)
+)]
+#[case::msearch_template("POST", "/_msearch/template", cluster(&["indices:data/read/msearch/template"]))]
+#[case::index_msearch_template("POST", "/logs/_msearch/template", cluster(&["indices:data/read/msearch/template"]))]
+#[case::render_template("POST", "/_render/template", cluster(&["indices:data/read/search/template/render"]))]
+#[case::render_script("GET", "/_render/template/s", cluster(&["indices:data/read/search/template/render"]))]
+#[case::get_script("GET", "/_scripts/s", cluster(&["cluster:admin/script/get"]))]
+#[case::put_script("PUT", "/_scripts/s", cluster(&["cluster:admin/script/put"]))]
+#[case::post_script("POST", "/_scripts/s/template", cluster(&["cluster:admin/script/put"]))]
+#[case::delete_script("DELETE", "/_scripts/s", cluster(&["cluster:admin/script/delete"]))]
 #[case::count(
     "GET",
     "/logs/_count",

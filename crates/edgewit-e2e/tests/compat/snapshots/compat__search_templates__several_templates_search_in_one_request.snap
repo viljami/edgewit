@@ -1,0 +1,38 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_templates.rs
+expression: "serde_json::from_str::<Value>(&shown).unwrap()"
+---
+[
+  [
+    200,
+    {
+      "relation": "eq",
+      "value": 3
+    },
+    "0"
+  ],
+  [
+    404,
+    "resource_not_found_exception: unable to find script [P-none] in cluster state"
+  ],
+  [
+    200,
+    {
+      "relation": "eq",
+      "value": 3
+    },
+    "1"
+  ],
+  [
+    400,
+    "script_exception: Failed to close 'a' tag @[query-template:1] <- mustache_exception: Failed to close 'a' tag @[query-template:1]"
+  ],
+  [
+    404,
+    "index_not_found_exception: no such index [P-none]"
+  ],
+  [
+    400,
+    "parsing_exception: Unknown key for a VALUE_NUMBER in [foo]."
+  ]
+]

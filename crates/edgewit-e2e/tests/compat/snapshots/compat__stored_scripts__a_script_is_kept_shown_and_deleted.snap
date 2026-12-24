@@ -1,0 +1,221 @@
+---
+source: crates/edgewit-e2e/tests/compat/stored_scripts.rs
+expression: shown
+---
+[
+  [
+    "GET /_scripts/P-a",
+    null,
+    [
+      404,
+      {
+        "_id": "P-a",
+        "found": false
+      }
+    ]
+  ],
+  [
+    "PUT /_scripts/P-a",
+    {
+      "script": {
+        "lang": "mustache",
+        "source": {
+          "min_score": 1.5,
+          "query": {
+            "term": {
+              "k": "{{k}}"
+            }
+          },
+          "size": "{{n}}",
+          "sort": [
+            "n"
+          ]
+        }
+      }
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_scripts/P-a",
+    null,
+    [
+      200,
+      {
+        "_id": "P-a",
+        "found": true,
+        "script": {
+          "lang": "mustache",
+          "options": {
+            "content_type": "application/json; charset=UTF-8"
+          },
+          "source": "{\"min_score\":1.5,\"query\":{\"term\":{\"k\":\"{{k}}\"}},\"size\":\"{{n}}\",\"sort\":[\"n\"]}"
+        }
+      }
+    ]
+  ],
+  [
+    "POST /_scripts/P-a",
+    {
+      "script": {
+        "lang": "mustache",
+        "source": "{{a}}"
+      }
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_scripts/P-a?cluster_manager_timeout=30s",
+    null,
+    [
+      200,
+      {
+        "_id": "P-a",
+        "found": true,
+        "script": {
+          "lang": "mustache",
+          "source": "{{a}}"
+        }
+      }
+    ]
+  ],
+  [
+    "PUT /_scripts/P-b/template?timeout=30s",
+    {
+      "script": {
+        "code": "a {{b}}",
+        "lang": "mustache",
+        "options": {
+          "content_type": "text/plain"
+        },
+        "other": 1
+      }
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "POST /_scripts/P-c/template",
+    {},
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_cluster/state/metadata?filter_path=metadata.stored_scripts.P-*",
+    null,
+    [
+      200,
+      {
+        "metadata": {
+          "stored_scripts": {
+            "P-a": {
+              "lang": "mustache",
+              "source": "{{a}}"
+            },
+            "P-b": {
+              "lang": "mustache",
+              "options": {
+                "content_type": "text/plain"
+              },
+              "source": "a {{b}}"
+            },
+            "P-c": {
+              "lang": "mustache",
+              "source": ""
+            }
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "GET /_scripts/P-a,P-b",
+    null,
+    [
+      404,
+      {
+        "_id": "P-a,P-b",
+        "found": false
+      }
+    ]
+  ],
+  [
+    "GET /_scripts/P-*",
+    null,
+    [
+      404,
+      {
+        "_id": "P-*",
+        "found": false
+      }
+    ]
+  ],
+  [
+    "DELETE /_scripts/P-*",
+    null,
+    "404 Not Found resource_not_found_exception: stored script [P-*] does not exist and cannot be deleted"
+  ],
+  [
+    "DELETE /_scripts/P-a",
+    null,
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "DELETE /_scripts/P-b",
+    null,
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "DELETE /_scripts/P-c",
+    null,
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "DELETE /_scripts/P-a",
+    null,
+    "404 Not Found resource_not_found_exception: stored script [P-a] does not exist and cannot be deleted"
+  ],
+  [
+    "GET /_scripts/P-a",
+    null,
+    [
+      404,
+      {
+        "_id": "P-a",
+        "found": false
+      }
+    ]
+  ]
+]

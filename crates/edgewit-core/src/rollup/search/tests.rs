@@ -76,7 +76,7 @@ fn rollup_search(
     body: &Value,
 ) -> Result<Value, crate::error::IndexError> {
     let targets = engine.targets("dst").unwrap();
-    search(&targets, job, body.to_string().as_bytes(), None)
+    search(&targets, job, body.to_string().as_bytes())
         .map(|result| Value::Object(result.aggregations.unwrap_or_default()))
 }
 

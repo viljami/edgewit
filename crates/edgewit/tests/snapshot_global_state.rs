@@ -54,6 +54,10 @@ async fn global_state(server: &TestServer) {
             json!({"synonyms_set": [{"id": "tv", "synonyms": "tv, television"}]}),
         ),
         (
+            "/_scripts/all",
+            json!({"script": {"lang": "mustache", "source": {}}}),
+        ),
+        (
             "/_cluster/settings",
             json!({"persistent": {"search.max_buckets": "1234"}}),
         ),
@@ -69,6 +73,7 @@ async fn change_global_state(server: &TestServer) {
         "/_component_template/base",
         "/_ingest/pipeline/tag",
         "/_synonyms/shop",
+        "/_scripts/all",
     ] {
         server.delete(path).await.assert_status_ok();
     }
@@ -119,6 +124,7 @@ async fn a_restore_with_the_global_state_puts_it_back() {
         "/_component_template/base",
         "/_ingest/pipeline/tag",
         "/_synonyms/shop",
+        "/_scripts/all",
     ] {
         server.get(path).await.assert_status_ok();
     }
