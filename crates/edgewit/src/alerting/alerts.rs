@@ -1,6 +1,6 @@
 //! The API of the alerts, and what the job says about itself.
 
-use std::sync::PoisonError;
+use std::{collections::HashMap, sync::PoisonError};
 
 use axum::{
     body::Bytes,
@@ -119,11 +119,16 @@ pub async fn acknowledge(
 /// `alerts` after somebody acknowledged those `named`, and the answer that says which were.
 fn acknowledged(alerts: &[Alert], named: &[&str], now: i64) -> (Vec<Alert>, Value) {
     let mut after = alerts.to_vec();
+    let at: HashMap<&str, usize> = alerts
+        .iter()
+        .map(|alert| alert.id.as_str())
+        .zip(0..)
+        .collect();
     let mut success = Vec::new();
     let mut failed = Vec::new();
     for id in named {
-        let done = match after.iter_mut().find(|alert| alert.id == *id) {
-            Some(alert) => alert.acknowledge(now).map_err(str::to_owned),
+        let done = match at.get(id) {
+            Some(at) => after[*at].acknowledge(now).map_err(str::to_owned),
             None => Err(format!(
                 "Alert: {id} does not exist (it may have already completed)."
             )),
