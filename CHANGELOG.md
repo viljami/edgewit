@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [12.1.0](https://github.com/viljami/edgewit/compare/v12.0.0...v12.1.0) - 2026-12-24
+
+### Added
+
+- dfs_query_then_fetch sums the statistics of every node
+- vector search
+
 ## [12.0.0](https://github.com/viljami/edgewit/compare/v11.0.0...v12.0.0) - 2026-12-24
 
 ### Added
