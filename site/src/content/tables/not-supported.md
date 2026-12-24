@@ -1,7 +1,7 @@
 | Area | Missing |
 |---|---|
 
-| Queries | `script_score` with `painless`, `more_like_this`, `neural` and `hybrid`; a scoring `rewrite` |
+| Queries | `script_score` with `painless`, `neural` and `hybrid`; a scoring `rewrite` |
 
 | Search body | `ext`; a stored template in `collate`; `explain` in `inner_hits`; `_script` in `sort` |
 

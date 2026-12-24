@@ -98,6 +98,14 @@
 
 | `combined_fields` | an alias finds nothing | an alias finds what its field finds (16.2.0) |
 
+| `more_like_this` | the `plain` highlighter marks the chosen words when `min_doc_freq` is 1 | no highlighter marks them, as with OpenSearch's `unified` one (vNEXT) |
+
+| `more_like_this` with a document that has no `_index`, on several indices | also before a refresh | once the document is refreshed (vNEXT) |
+
+| `more_like_this` without `fields`, for a document with a `routing` | the `routing` is one of its words | it is not (vNEXT) |
+
+| `more_like_this` with `nested` fields | how rare a word is goes by documents and objects | by documents outside `nested`, and inside it in a shard of more than 10,000 documents; otherwise by objects (vNEXT) |
+
 | `minimum_should_match` | a text that is no number is a 400 | the same in `combined_fields` (16.2.0); the other queries take it as 0 |
 
 | Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error (3.51.0; `terms` 7.13.0) |
