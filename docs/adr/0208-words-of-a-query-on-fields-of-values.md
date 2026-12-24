@@ -28,7 +28,7 @@ Status: accepted. Spec §5 (`match`, `query_string`, `exists`). Continues ADRs 0
 
 ## Checked
 
-75 compat tests on OpenSearch 3.10.1, and the 5,000 random query strings again: every answer is the same, scores to three decimals.
+83 compat tests on OpenSearch 3.10.1, and the 5,000 random query strings again: every answer is the same, scores to three decimals.
 
 ## Consequences
 
