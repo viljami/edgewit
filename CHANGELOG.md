@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [15.0.0](https://github.com/viljami/edgewit/compare/v14.13.0...v15.0.0) - 2026-12-24
+
+### Added
+
+- expressions in the groups and aggregates of SQL and PPL ([#627](https://github.com/viljami/edgewit/pull/627))
+- [**breaking**] only nested sees the fields of nested objects
+
 ## [14.13.0](https://github.com/viljami/edgewit/compare/v14.12.0...v14.13.0) - 2026-12-24
 
 ### Added
