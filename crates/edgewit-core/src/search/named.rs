@@ -53,6 +53,7 @@ const BY_FIELD: &[&str] = &[
     "wildcard",
     "regexp",
     "fuzzy",
+    "terms_set",
 ];
 
 thread_local! {

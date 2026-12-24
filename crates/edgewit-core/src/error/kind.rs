@@ -148,6 +148,21 @@ pub enum ErrorKind {
 }
 
 impl ErrorKind {
+    /// Whether it is a plain Java exception to OpenSearch's parsers, which is no root cause of what wraps it.
+    #[must_use]
+    pub const fn is_plain(self) -> bool {
+        matches!(
+            self,
+            Self::IllegalArgumentException
+                | Self::NumberFormatException
+                | Self::DateTimeException
+                | Self::ZoneRulesException
+                | Self::NullPointerException
+                | Self::IllegalStateException
+                | Self::InputCoercionException
+        )
+    }
+
     /// The error type as OpenSearch spells it in `error.type`.
     #[must_use]
     pub fn as_str(self) -> &'static str {

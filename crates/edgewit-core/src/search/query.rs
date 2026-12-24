@@ -27,6 +27,7 @@ pub enum Query {
         values: Vec<Value>,
         boost: f32,
     },
+    TermsSet(super::covering::TermsSet),
     Range(Range),
     Exists {
         field: String,
@@ -143,6 +144,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "function_score" => super::function_score::parse(body),
         "term" => term(body),
         "terms" => terms(body),
+        "terms_set" => super::covering::parse(body),
         "range" => range(body),
         "exists" => super::exists::parse(body),
         "ids" => ids(body),

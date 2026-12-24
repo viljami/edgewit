@@ -218,10 +218,14 @@ fn sorted_in(mask: &dyn Mask, sort: &Value) -> Option<String> {
         Value::String(field) => named(field),
         Value::Array(items) => items.iter().find_map(|item| sorted_in(mask, item)),
         Value::Object(map) => map.keys().find_map(|field| {
-            if field == "_script" {
-                Some("a script".to_owned())
-            } else {
-                named(field)
+            match field.as_str() {
+                "_script" => Some("a script".to_owned()),
+                // The distances tell where a masked place is.
+                "_geo_distance" | "_geoDistance" => {
+                    let places = map[field].as_object()?;
+                    places.keys().find_map(|field| named(field))
+                }
+                _ => named(field),
             }
         }),
         _ => None,

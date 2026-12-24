@@ -12,6 +12,7 @@ fn field(kind: SortKind, descending: bool) -> SortField {
         missing: Key::Text(None),
         dates: None,
         is_mapped: true,
+        picked: None,
     }
 }
 

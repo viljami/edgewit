@@ -87,7 +87,7 @@ pub struct Entry {
 pub struct Choice {
     pub text: String,
     pub score: f32,
-    /// In how many documents the word is.
+    /// In how many documents the word is. For a phrase, with `prune`: 1 when `collate` finds a document with it, else 0.
     pub freq: Option<u64>,
     /// The text with its changed words in tags.
     pub highlighted: Option<String>,
@@ -248,7 +248,7 @@ impl Suggestion {
                 term::entries(ctx, &shape.field, &reading, (text()?, shard_size), spelling)
             }
             Suggester::Phrase(phrase) => {
-                let ready = phrase.on(ctx, &shape.field, &reading)?;
+                let mut ready = phrase.on(ctx, &shape.field, &reading)?;
                 ready.entry(text()?, shard_size).map(|entry| vec![entry])
             }
             Suggester::Completion(_) => Ok(Vec::new()),

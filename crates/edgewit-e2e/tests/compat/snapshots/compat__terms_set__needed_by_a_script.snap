@@ -1,0 +1,268 @@
+---
+source: crates/edgewit-e2e/tests/compat/terms_set.rs
+expression: "found(\"terms-set-script\", &queries).await"
+---
+[
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 3.0
+          },
+          {
+            "_id": "2",
+            "_score": 2.0
+          },
+          {
+            "_id": "6",
+            "_score": 2.0
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_script\":{\"params\":{\"most\":2},\"source\":\"2\"},\"terms\":[\"c++\",\"java\",\"php\"]}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 3.0
+          }
+        ],
+        "total": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_script\":{\"params\":{\"most\":2},\"source\":\"params.num_terms\"},\"terms\":[\"c++\",\"java\",\"php\"]}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 3.0
+          },
+          {
+            "_id": "2",
+            "_score": 2.0
+          },
+          {
+            "_id": "6",
+            "_score": 2.0
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_script\":{\"params\":{\"most\":2},\"source\":\"params.num_terms - 1\"},\"terms\":[\"c++\",\"java\",\"php\"]}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 3.0
+          },
+          {
+            "_id": "2",
+            "_score": 2.0
+          },
+          {
+            "_id": "6",
+            "_score": 2.0
+          },
+          {
+            "_id": "3",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 6
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_script\":{\"params\":{\"most\":2},\"source\":\"1.7\"},\"terms\":[\"c++\",\"java\",\"php\"]}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 3.0
+          },
+          {
+            "_id": "2",
+            "_score": 2.0
+          },
+          {
+            "_id": "6",
+            "_score": 2.0
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_script\":{\"params\":{\"most\":2},\"source\":\"Math.min(params.num_terms, params.most)\"},\"terms\":[\"c++\",\"java\",\"php\"]}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 3.0
+          },
+          {
+            "_id": "2",
+            "_score": 2.0
+          },
+          {
+            "_id": "6",
+            "_score": 2.0
+          },
+          {
+            "_id": "3",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 5
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_script\":{\"params\":{\"most\":2},\"source\":\"doc['need'].size() == 0 ? 1 : doc['need'].value\"},\"terms\":[\"c++\",\"java\",\"php\"]}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 3.0
+          },
+          {
+            "_id": "2",
+            "_score": 2.0
+          },
+          {
+            "_id": "3",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 4
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_script\":{\"params\":{\"most\":2},\"source\":\"if (doc['need'].size() == 0) { return 3 } return doc['need'].value\"},\"terms\":[\"c++\",\"java\",\"php\"]}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 3.0
+          },
+          {
+            "_id": "2",
+            "_score": 2.0
+          },
+          {
+            "_id": "6",
+            "_score": 2.0
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_script\":{\"params\":{\"most\":2},\"source\":\"doc.containsKey('x') ? 1 : 2\"},\"terms\":[\"c++\",\"java\",\"php\"]}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 3.0
+          },
+          {
+            "_id": "2",
+            "_score": 2.0
+          },
+          {
+            "_id": "6",
+            "_score": 2.0
+          },
+          {
+            "_id": "3",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 6
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_script\":{\"params\":{\"most\":2},\"source\":\"-1\"},\"terms\":[\"c++\",\"java\",\"php\"]}}}}",
+    "status": 200
+  }
+]

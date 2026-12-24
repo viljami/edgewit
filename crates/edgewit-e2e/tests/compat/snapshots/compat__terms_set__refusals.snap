@@ -1,0 +1,283 @@
+---
+source: crates/edgewit-e2e/tests/compat/terms_set.rs
+expression: "found(\"terms-set-refused\", &queries).await"
+---
+[
+  {
+    "body": {
+      "error": {
+        "col": 24,
+        "line": 1,
+        "reason": "[terms_set] unknown token [END_OBJECT]",
+        "root_cause": [
+          {
+            "col": 24,
+            "line": 1,
+            "reason": "[terms_set] unknown token [END_OBJECT]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: No minimum should match has been specified",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: No minimum should match has been specified",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"terms\":[\"java\"]}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to find minimum_should_match field [x]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to find minimum_should_match field [x]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_field\":\"x\",\"terms\":[\"java\"]}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 52,
+        "line": 1,
+        "reason": "[terms_set] query does not support [minimum_should_match]",
+        "root_cause": [
+          {
+            "col": 52,
+            "line": 1,
+            "reason": "[terms_set] query does not support [minimum_should_match]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match\":1,\"terms\":[\"java\"]}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 73,
+        "line": 1,
+        "reason": "[terms_set] query does not support [terms]",
+        "root_cause": [
+          {
+            "col": 73,
+            "line": 1,
+            "reason": "[terms_set] query does not support [terms]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_field\":\"need\",\"terms\":\"java\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 74,
+        "line": 1,
+        "reason": "No value specified for terms query",
+        "root_cause": [
+          {
+            "col": 74,
+            "line": 1,
+            "reason": "No value specified for terms query",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_field\":\"need\",\"terms\":[null]}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 73,
+        "line": 1,
+        "reason": "[terms_set] unknown token [VALUE_NULL] after [terms]",
+        "root_cause": [
+          {
+            "col": 73,
+            "line": 1,
+            "reason": "[terms_set] unknown token [VALUE_NULL] after [terms]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_field\":\"need\",\"terms\":null}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 83,
+        "line": 1,
+        "reason": "[terms_set] unknown token [FIELD_NAME]",
+        "root_cause": [
+          {
+            "col": 83,
+            "line": 1,
+            "reason": "[terms_set] unknown token [FIELD_NAME]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_field\":\"need\",\"terms\":[\"java\"]},\"t\":{\"terms\":[\"c\"]}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "A field has already been specified. Cannot specify both a field and script",
+        "root_cause": [
+          {
+            "reason": "A field has already been specified. Cannot specify both a field and script",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_field\":\"need\",\"minimum_should_match_script\":{\"source\":\"1\"},\"terms\":[\"java\"]}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: For input string: \"x\"",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: For input string: \"x\"",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":{\"need\":{\"minimum_should_match_field\":\"need\",\"terms\":[\"x\"]}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 23,
+        "line": 1,
+        "reason": "[terms_set] query malformed, no start_object after query name",
+        "root_cause": [
+          {
+            "col": 23,
+            "line": 1,
+            "reason": "[terms_set] query malformed, no start_object after query name",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms_set\":\"k\"}}",
+    "status": 400
+  }
+]

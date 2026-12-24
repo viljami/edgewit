@@ -9,6 +9,7 @@ use crate::{
     mapping::{FieldType, Mappings},
     search::{
         compile::{self, Context},
+        covering::TermsSet,
         query::{Bool, Query, Range},
         query_string,
         term_pattern::TermPattern,
@@ -92,6 +93,12 @@ pub fn relaxed(ctx: &Context<'_>, query: &Query) -> Result<Query, IndexError> {
             field: query.field.clone(),
             boost: query.boost,
         },
+        // The objects may have more of the terms between them, and other numbers.
+        Query::TermsSet(query) => Query::Terms {
+            field: query.field.clone(),
+            values: query.values.clone(),
+            boost: query.boost,
+        },
         leaf => leaf.clone(),
     })
 }
@@ -150,7 +157,9 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::ConstantScore { .. }
         | Query::AllFields(_)
         | Query::MatchNone => false,
-        Query::Term { field, .. } => is_weighed_field(mappings, field),
+        Query::Term { field, .. } | Query::TermsSet(TermsSet { field, .. }) => {
+            is_weighed_field(mappings, field)
+        }
         Query::RankFeature(query) => query.has_mean(),
         // One value of a flag is a `term`.
         Query::Terms { field, .. } => {
@@ -192,6 +201,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         | Query::Terms { field, .. }
         | Query::Exists { field, .. }
         | Query::Geo { field, .. } => vec![field],
+        Query::TermsSet(query) => query.fields(),
         Query::Range(range) => vec![&range.field],
         Query::Shape(query) => vec![&query.field],
         Query::RankFeature(query) => vec![&query.field],

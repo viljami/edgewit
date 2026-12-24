@@ -50,6 +50,12 @@ fn object(numbers: &mut Numbers, is_odd: bool) -> Value {
             _ => value,
         };
     }
+    let places = [json!("1,2"), json!([3, 4]), json!({"lat": -5, "lon": 60})];
+    object["g"] = match numbers.below(6) {
+        0 if is_odd => json!([places[0], places[1]]),
+        1 if is_odd => Value::Null,
+        _ => numbers.one(&places).clone(),
+    };
     object
 }
 
@@ -67,6 +73,7 @@ fn orders() -> Items {
             "at": {"type": "date"},
             "b": {"type": "boolean"},
             "ip": {"type": "ip"},
+            "g": {"type": "geo_point"},
             "none": {"type": "keyword"},
             "p": {"type": "nested", "properties": {"k": {"type": "keyword"}}},
         }}}}),
@@ -195,4 +202,95 @@ fn an_object_matches_alone(#[case] inner: Value, #[case] expected: &[&str]) {
         let expected: Vec<_> = expected.iter().map(|id| format!("\"{id}\"")).collect();
         assert_eq!(ids, expected);
     }
+}
+
+/// The ids and sort values of every document, sorted by `field` of the objects that `filter` finds.
+fn sorted(items: &Items, field: &str, entry: &Value, filter: &Value) -> Vec<(String, String)> {
+    let mut entry = entry.clone();
+    entry["nested"]["path"] = "o".into();
+    entry["nested"]["filter"] = filter.clone();
+    if field == "g" {
+        entry["o.g"] = json!(["0,0", "-4,50"]);
+    }
+    let name = if field == "g" {
+        "_geo_distance".to_owned()
+    } else {
+        format!("o.{field}")
+    };
+    let sort = json!([{name: entry}, "_doc"]);
+    let hits = items.search(&json!({"size": DOCUMENTS, "sort": sort}));
+    let shown = hits.unwrap().hits.into_iter();
+    shown
+        .map(|hit| (hit["_id"].to_string(), hit["sort"][0].to_string()))
+        .collect()
+}
+
+#[rstest]
+fn columns_sort_as_the_objects_do(
+    orders: Items,
+    #[values("k", "n", "d", "u", "at", "b", "ip", "g")] field: &str,
+    #[values("asc", "desc")] order: &str,
+) {
+    let mut numbers = Numbers(11);
+    let mut some = 0;
+    for _ in 0..40 {
+        let filter = query(&mut numbers, 2);
+        let mode = match field {
+            "k" | "ip" => *numbers.one(&["min", "max"]),
+            "g" => *numbers.one(&["min", "max", "avg"]),
+            _ => *numbers.one(&["min", "max", "sum", "avg"]),
+        };
+        let mut entry = json!({"order": order, "mode": mode});
+        if numbers.below(3) == 0 {
+            entry["nested"] = json!({"max_children": 2});
+        }
+        let read = json!({"dis_max": {"queries": [filter]}});
+        let read = sorted(&orders, field, &entry, &read);
+        let kinds: std::collections::BTreeSet<_> = read.iter().map(|(_, value)| value).collect();
+        some += usize::from(kinds.len() > 1);
+        assert_eq!(sorted(&orders, field, &entry, &filter), read, "{filter}");
+    }
+    assert!(some > 5, "{some} filters leave more than one value");
+}
+
+/// A document sorts by the values of the objects that count alone, however many it has.
+#[rstest]
+#[case::every(json!({"path": "o"}), "min", &[1, 2, 4])]
+#[case::filtered(json!({"path": "o", "filter": {"term": {"o.k": "a"}}}), "min", &[1, 4, 4])]
+#[case::sum(json!({"path": "o", "filter": {"term": {"o.k": "a"}}}), "sum", &[5, 9, 12])]
+#[case::sum_of_every(json!({"path": "o"}), "sum", &[6, 9, 14])]
+#[case::first(json!({"path": "o", "max_children": 1}), "max", &[1, 5, 8])]
+#[case::first_two(json!({"path": "o", "max_children": 2}), "max", &[4, 5, 8])]
+#[case::none(json!({"path": "o", "max_children": 0}), "max", &[i64::MAX, i64::MAX, i64::MAX])]
+#[case::first_two_filtered(json!({"path": "o", "max_children": 2, "filter": {"term": {"o.k": "a"}}}), "sum", &[5, 9, 12])]
+#[case::of_no_level(json!({"path": "o", "nested": {}}), "sum", &[6, 9, 14])]
+fn objects_that_count(#[case] nested: Value, #[case] mode: &str, #[case] expected: &[i64]) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = open(dir.path());
+    let mut meta = IndexMeta::new("items").unwrap();
+    meta.mappings = Mappings::parse(
+        &json!({"properties": {"o": {"type": "nested", "properties": {
+            "k": {"type": "keyword"}, "n": {"type": "long"},
+        }}}}),
+    )
+    .unwrap();
+    engine.catalog().create(meta).unwrap();
+    let items = Items { dir, engine };
+    items.put(
+        "5",
+        &json!({"o": [{"k": "b", "n": 1}, {"k": "a"}, {"k": "a", "n": 4}, {"k": "a", "n": 1}]}),
+    );
+    items.put("9", &json!({"o": [{"k": "a", "n": 5}, {"k": "a", "n": 4}]}));
+    items.put(
+        "14",
+        &json!({"o": [{"k": "a", "n": 8}, {"k": "b", "n": 2}, {"k": "a", "n": 4}]}),
+    );
+    items.engine.refresh("items").unwrap();
+    let sort = json!([{"o.n": {"mode": mode, "nested": nested}}]);
+    let hits = items.search(&json!({ "sort": sort })).unwrap().hits;
+    let values: Vec<i64> = hits
+        .iter()
+        .map(|hit| hit["sort"][0].as_i64().unwrap())
+        .collect();
+    assert_eq!(values, expected);
 }

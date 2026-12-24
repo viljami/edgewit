@@ -45,6 +45,8 @@ fn an_entry_takes_every_parameter() {
             mode: Some(SortMode::Avg),
             unmapped_type: Some("long".to_owned()),
             numeric_type: Some(NumericType::Double),
+            away: None,
+            among: None,
         }]
     );
 }
@@ -140,18 +142,6 @@ fn a_malformed_entry_is_refused(#[case] sort: &str, #[case] reason: &str) {
 #[case::order(
     r#"{"n": "up"}"#,
     "No enum constant org.opensearch.search.sort.SortOrder.UP"
-)]
-#[case::nested(
-    r#"{"n": {"nested": {"path": "o"}}}"#,
-    "[nested] in [sort] is not supported by Edgewit yet"
-)]
-#[case::nested_path(
-    r#"{"n": {"nested_path": "o"}}"#,
-    "[nested_path] in [sort] is not supported by Edgewit yet"
-)]
-#[case::geo_distance(
-    r#"{"_geo_distance": {"g": "1,2"}}"#,
-    "[_geo_distance] in [sort] is not supported by Edgewit yet"
 )]
 #[case::script(
     r#"{"_script": {}}"#,

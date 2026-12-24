@@ -1,17 +1,21 @@
 //! The sort keys of a segment's documents, read from its columns.
 
-use num_traits::AsPrimitive;
-use tantivy::{DocId, SegmentReader};
+use std::cell::RefCell;
 
-use super::{Key, SortField, SortKind, best, mode, resolve::single};
-use crate::search::{
-    column::{Columns, Num},
-    request::SortMode,
+use tantivy::{DocAddress, DocId, SegmentOrdinal, SegmentReader};
+
+use super::{
+    Key, SortField, SortKind,
+    values::{self, One},
 };
+use crate::search::column::{Columns, points::Points};
 
 /// The columns one segment needs for the field entries of a sort.
 pub struct SegmentKeys {
     columns: Vec<Option<Columns>>,
+    /// The places read so far, for each field sorted by distance.
+    points: Vec<RefCell<Points>>,
+    ordinal: SegmentOrdinal,
     /// What `_shard_doc` adds to a document's doc id in its shard: the shard's place among the targets, in the high
     /// 32 bits.
     shard_base: u64,
@@ -21,23 +25,23 @@ impl SegmentKeys {
     /// # Errors
     ///
     /// Any tantivy failure.
-    pub fn open(fields: &[SortField], reader: &SegmentReader) -> tantivy::Result<Self> {
+    pub fn open(
+        fields: &[SortField],
+        reader: &SegmentReader,
+        ordinal: SegmentOrdinal,
+    ) -> tantivy::Result<Self> {
         let columns = fields
             .iter()
             .map(|field| match field.kind {
                 SortKind::Score | SortKind::Doc | SortKind::ShardDoc | SortKind::Index => Ok(None),
-                _ if !field.is_mapped => Ok(Some(Columns::default())),
-                _ => {
-                    let columns = Columns::open(reader, &field.spec.field)?;
-                    Ok(Some(match &field.dates {
-                        Some(dates) => columns.dates(dates.stored, dates.wanted)?,
-                        None => columns,
-                    }))
-                }
+                _ if field.picked.is_some() => Ok(None),
+                _ => values::open(field, reader).map(Some),
             })
             .collect::<tantivy::Result<_>>()?;
         Ok(Self {
+            points: fields.iter().map(|_| RefCell::default()).collect(),
             columns,
+            ordinal,
             shard_base: 0,
         })
     }
@@ -62,11 +66,12 @@ impl SegmentKeys {
         fields
             .iter()
             .zip(&self.columns)
-            .map(|(field, columns)| {
+            .zip(&self.points)
+            .map(|((field, columns), points)| {
                 key(
                     field,
-                    columns.as_ref(),
-                    doc,
+                    (columns.as_ref(), points),
+                    (self.ordinal, doc),
                     self.shard_base | global,
                     score,
                     index,
@@ -95,8 +100,8 @@ impl SegmentKeys {
         let columns = self.columns.first().and_then(Option::as_ref);
         Some(key(
             field,
-            columns,
-            doc,
+            (columns, self.points.first()?),
+            (self.ordinal, doc),
             self.shard_base | global,
             score,
             index,
@@ -108,71 +113,29 @@ impl SegmentKeys {
 /// place among the targets in the high bits; `_doc` keeps only the low 32.
 fn key(
     field: &SortField,
-    columns: Option<&Columns>,
-    doc: DocId,
+    (columns, points): (Option<&Columns>, &RefCell<Points>),
+    (ordinal, doc): (SegmentOrdinal, DocId),
     global: u64,
     score: f32,
     index: &str,
 ) -> Key {
-    let mode = field.spec.mode.unwrap_or(best(field.spec.descending));
     let key = match (field.kind, columns) {
         (SortKind::Score, _) => Some(Key::Score(score)),
         (SortKind::Doc, _) => Some(Key::Doc(global & u64::from(u32::MAX))),
         (SortKind::ShardDoc, _) => Some(Key::Doc(global)),
         (SortKind::Index, _) => Some(Key::Index(index.to_owned())),
-        (SortKind::Keyword | SortKind::Ip, Some(columns)) => {
-            let texts = columns.texts(doc).into_iter();
-            let pick = if mode == SortMode::Max {
-                texts.max()
-            } else {
-                texts.min()
-            };
-            pick.map(|text| Key::Text(Some(text)))
+        (_, Some(columns)) => values::key(
+            field,
+            &One {
+                columns,
+                points,
+                doc,
+            },
+        ),
+        (_, None) => {
+            let picked = field.picked.as_ref();
+            picked.and_then(|picked| picked.of(DocAddress::new(ordinal, doc)))
         }
-        (SortKind::Long, Some(columns)) => {
-            mode::whole(numbers(columns, doc).map(long), mode).map(Key::Long)
-        }
-        (SortKind::Unsigned, Some(columns)) => {
-            mode::unsigned(numbers(columns, doc).map(unsigned), mode).map(Key::Unsigned)
-        }
-        (SortKind::Int, Some(columns)) => {
-            mode::whole(numbers(columns, doc).map(long), mode).map(|n| {
-                let narrow: i32 = n.as_();
-                Key::Long(narrow.into())
-            })
-        }
-        (SortKind::Double, Some(columns)) => {
-            mode::decimal(numbers(columns, doc).map(Num::as_f64), mode).map(Key::Double)
-        }
-        (SortKind::Float, Some(columns)) => {
-            mode::decimal(numbers(columns, doc).map(Num::as_f64), mode)
-                .map(|n| Key::Double(single(n)))
-        }
-        (_, None) => None,
     };
     key.unwrap_or_else(|| field.missing.clone())
-}
-
-fn numbers(columns: &Columns, doc: DocId) -> impl Iterator<Item = Num> + '_ {
-    columns
-        .numbers(doc)
-        .chain(columns.bools(doc).map(|flag| Num::Int(i64::from(flag))))
-}
-
-/// A number read as a long, as Java casts it.
-/// The value of an `unsigned_long`, which is never below 0.
-fn unsigned(number: Num) -> u64 {
-    match number {
-        Num::Int(n) => n.as_(),
-        Num::Big(n) => n,
-        Num::Float(n) => n.as_(),
-    }
-}
-
-fn long(number: Num) -> i64 {
-    match number {
-        Num::Int(n) => n,
-        Num::Big(_) => i64::MAX,
-        Num::Float(n) => n.as_(),
-    }
 }

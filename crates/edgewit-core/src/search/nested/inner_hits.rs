@@ -23,7 +23,7 @@ use crate::{
         named::Named,
         query::Query,
         request::{self, SearchRequest},
-        sort::{SegmentKeys, SortField, SortKind, score_value},
+        sort::{Documents, SegmentKeys, SortField, SortKind, pick, score_value},
     },
 };
 
@@ -291,7 +291,9 @@ impl Page<'_> {
         let [segment, ..] = ctx.searcher.segment_readers() else {
             return Ok(Vec::new());
         };
-        let keys = SegmentKeys::open(&fields, segment).map_err(io)?;
+        let objects: Vec<DocAddress> = found.iter().map(|&(object, _)| address(object)).collect();
+        let fields = pick(ctx, &fields, Documents::These(&objects))?;
+        let keys = SegmentKeys::open(&fields, segment, 0).map_err(io)?;
         let mut hits: Vec<Hit> = found
             .iter()
             .map(|&(object, score)| Hit {

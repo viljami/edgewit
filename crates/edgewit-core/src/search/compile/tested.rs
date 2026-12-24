@@ -33,7 +33,6 @@ pub fn tests<'a>(ctx: &Context<'_>, query: &'a Query) -> Option<(&'a str, Vec<Te
     let is_kept = !matches!(
         field,
         FieldType::Text(_)
-            | FieldType::GeoPoint
             | FieldType::GeoShape(_)
             | FieldType::Range(_)
             | FieldType::Completion(_)
@@ -42,7 +41,8 @@ pub fn tests<'a>(ctx: &Context<'_>, query: &'a Query) -> Option<(&'a str, Vec<Te
             | FieldType::RankFeatures
             | FieldType::Object(_)
     );
-    if !is_kept {
+    let is_place = matches!(field, FieldType::GeoPoint) && !matches!(query, Query::Exists { .. });
+    if !is_kept || is_place {
         return None;
     }
     let tests = match query {

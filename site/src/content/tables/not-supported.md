@@ -1,9 +1,9 @@
 | Area | Missing |
 |---|---|
 
-| Queries | `script_score` with `painless`, `terms_set`, `more_like_this`, `intervals`, `span_*`, `neural` and `hybrid`; a scoring `rewrite` |
+| Queries | `script_score` with `painless`, `more_like_this`, `intervals`, `span_*`, `neural` and `hybrid`; a scoring `rewrite` |
 
-| Search body | `ext`; `collate` in `suggest`; `explain` in `inner_hits`; `nested`, `_geo_distance` and `_script` in `sort` |
+| Search body | `ext`; a stored template in `collate`; `explain` in `inner_hits`; `_script` in `sort` |
 
 | Search URL | `suggest_field`, `phase_took`, `cancel_after_time_interval`, `verbose_pipeline` |
 
