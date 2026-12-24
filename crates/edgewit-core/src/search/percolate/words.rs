@@ -128,17 +128,15 @@ fn every(query: &Query, mappings: &Mappings) -> Vec<String> {
         Query::Nested(query) => every(&query.query, mappings),
         Query::QueryString(query) => query_string::outline(mappings, query)
             .map_or_else(Vec::new, |query| every(&query, mappings)),
-        Query::Match(query) if query.fuzzy.is_none() && !query.last_is_prefix => {
-            match by_word(mappings, query) {
-                Some(words) => every(&words, mappings),
-                None if query.operator == Operator::And => all_tokens(
-                    mappings,
-                    (&query.field, query.analyzer.as_deref(), Seeks::Words),
-                    &text(&query.query),
-                ),
-                None => only(of_query(&Query::Match(query.clone()), mappings)),
-            }
-        }
+        Query::Match(query) => match by_word(mappings, query) {
+            Some(words) => every(&words, mappings),
+            None if query.operator == Operator::And => all_tokens(
+                mappings,
+                (&query.field, query.analyzer.as_deref(), Seeks::Words),
+                &text(&query.query),
+            ),
+            None => only(of_query(&Query::Match(query.clone()), mappings)),
+        },
         Query::MatchPhrase(query) => match by_word::phrase(mappings, query) {
             Some(words) => every(&words, mappings),
             None => all_tokens(
@@ -192,21 +190,11 @@ fn of_query(query: &Query, mappings: &Mappings) -> Need {
         Query::Term { field, value, .. } => exact(mappings, field, std::slice::from_ref(value)),
         Query::Terms { field, values, .. } => exact(mappings, field, values),
         Query::TermsSet(query) => exact(mappings, &query.field, &query.values),
-        Query::Match(query) if query.fuzzy.is_none() && !query.last_is_prefix => {
-            match by_word(mappings, query) {
-                Some(words) => of_query(&words, mappings),
-                None => Need::of(words(tokens(
-                    mappings,
-                    (&query.field, query.analyzer.as_deref(), Seeks::Words),
-                    &text(&query.query),
-                ))),
-            }
-        }
-        Query::MatchPhrase(query) => match by_word::phrase(mappings, query) {
+        Query::Match(query) => match by_word(mappings, query) {
             Some(words) => of_query(&words, mappings),
             None => Need::of(words(tokens(
                 mappings,
-                (&query.field, query.analyzer.as_deref(), Seeks::Phrase),
+                (&query.field, query.analyzer.as_deref(), Seeks::Words),
                 &text(&query.query),
             ))),
         },

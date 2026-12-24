@@ -135,3 +135,6 @@ fn refused(param: &Field) -> IndexError {
     );
     IndexError::x_content(param.value.pos, NAME, &what, None)
 }
+
+#[cfg(test)]
+mod tests;

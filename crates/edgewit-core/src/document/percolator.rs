@@ -28,3 +28,6 @@ impl Walk<'_> {
         percolate::check(&self.rules.on, self.mappings, value).map_err(failed)
     }
 }
+
+#[cfg(test)]
+mod tests;
