@@ -7,10 +7,16 @@ use std::{
 };
 
 use rstest::rstest;
-use tantivy::{TantivyDocument, schema::document::Document};
+use tantivy::{
+    TantivyDocument,
+    schema::{Field, document::Document},
+};
 
 use super::{Queue, Queued, size};
-use crate::fields::Indexed;
+use crate::{
+    fields::Indexed,
+    geo::shape::{Geometry, Place, pieces::Indexable},
+};
 
 const SOON: Duration = Duration::from_millis(100);
 const LATE: Duration = Duration::from_secs(20);
@@ -48,9 +54,11 @@ fn a_document_waits_for_room(#[case] before: &[usize], #[case] size: usize, #[ca
 #[test]
 fn the_writer_makes_room_when_it_takes_a_document() {
     let queue = Arc::new(Queue::default());
-    let first = queue.enter(TantivyDocument::new(), 10, 10);
+    let mut document = TantivyDocument::new();
+    document.add_u64(Field::from_field_id(0), 7);
+    let first = queue.enter(document.clone(), 10, 10);
     let entered = enter(&queue, 1);
-    let _taken = first.into_tantivy_document();
+    assert_eq!(first.into_tantivy_document(), document);
     assert!(entered.recv_timeout(LATE).is_ok());
 }
 
@@ -63,9 +71,18 @@ fn a_document_does_not_wait_forever() {
 
 #[test]
 fn a_value_counts_with_its_path() {
+    let shape = Geometry::Point(Place {
+        x: 1.0,
+        y: 2.0,
+        z: None,
+    });
+    let shape = Indexable::of(&shape, true).unwrap();
+    let length = shape.code.len();
+    assert!(length > 0);
     let values = [
+        ("shape".to_owned(), Indexed::Shape(Box::new(shape))),
         ("path".to_owned(), Indexed::Keyword("value".to_owned())),
         ("n".to_owned(), Indexed::Long(1)),
     ];
-    assert_eq!(size(&values), 9 + 9);
+    assert_eq!(size(&values), 5 + length + 9 + 9);
 }
