@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 15.1.0
 ---
 
 Users whose roles hide documents or fields can use [point in time, `_reindex` and `_delete_by_query`](../../guides/users-and-roles/#document--and-field-level-security), each limited to
