@@ -763,8 +763,28 @@ Each color shows how many items have it, their average price, and in how many or
 Objects that change on their own, such as the offers of a product, are better off as
 [documents with a parent](../parents-and-children/).
 
+### Fields of objects outside of `nested`
+
+`items.color` belongs to the items, not to the order. Outside of `nested`, a query, a sort or an aggregation finds no value there (vNEXT). When
+some searches care which values belong together and others do not, give the order a copy with `include_in_root`:
+
+```json
+PUT /orders
+{ "mappings": { "properties": { "items": { "type": "nested", "include_in_root": true, "properties": {
+  "color": { "type": "keyword" }, "price": { "type": "long" } } } } } }
+
+GET /orders/_search
+{ "query": { "term": { "items.color": "red" } },
+  "aggs": { "colors": { "terms": { "field": "items.color" } } } }
+```
+
+The query finds the orders with a red item, the aggregation counts orders by color, and `nested` still tells the items apart.
+`include_in_parent` does the same for lists in lists: it gives the values to the object around, or to the document when there is none.
+The copy takes no room on disk. Neither parameter can be changed later.
+
 **Upgrading:** before 5.0.0 the conditions could hold on different objects of a document, so a search may now find fewer
-documents. Nothing has to be reindexed.
+documents. Before 15.0 a search without `nested` saw the fields of the objects: [Upgrading to 15.0](../../project/upgrading-to-15/). Neither
+needs a reindex.
 
 ## Look up one field
 
