@@ -1,7 +1,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{End, Relation, Skips, joined, read, shown};
+use super::{End, Relation, Skips, joined, read, shown, split};
 use crate::{fields::Indexed, mapping::FieldType};
 
 const DATE: FieldType = FieldType::Date(None);
@@ -186,4 +186,31 @@ fn many_ranges_fill_several_texts(#[case] count: i64, #[case] expected: &[usize]
     let lengths: Vec<usize> = texts.iter().map(String::len).collect();
     assert_eq!(lengths, expected);
     assert_eq!(texts.concat(), ranges.concat());
+}
+
+#[rstest]
+#[case::whole(FieldType::Long, End::Whole(i64::MIN), End::Whole(-1))]
+#[case::dates(FieldType::Date(None), End::Whole(0), End::Whole(i64::MAX))]
+#[case::fractions(FieldType::Double, End::Fraction(-1.5), End::Fraction(0.25))]
+#[case::no_ends(
+    FieldType::Float,
+    End::Fraction(f64::NEG_INFINITY),
+    End::Fraction(f64::INFINITY)
+)]
+#[case::addresses(FieldType::Ip, End::Address(7), End::Address(u128::MAX))]
+fn ranges_are_read_as_they_were_written(
+    #[case] of: FieldType,
+    #[case] low: End,
+    #[case] high: End,
+) {
+    let texts = joined(vec![&range(low, high), &range(high, high)]);
+    let read: Vec<[End; 2]> = split(&texts[0], &of).collect();
+    assert_eq!(read, [[low, high], [high, high]]);
+}
+
+#[test]
+fn a_broken_text_has_the_ranges_before_the_break() {
+    let text = range(End::Whole(1), End::Whole(2)) + "80";
+    let read: Vec<[End; 2]> = split(&text, &FieldType::Long).collect();
+    assert_eq!(read, [[End::Whole(1), End::Whole(2)]]);
 }

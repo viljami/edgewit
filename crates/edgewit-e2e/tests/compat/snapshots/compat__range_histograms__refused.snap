@@ -1,0 +1,21 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_histograms.rs
+expression: "table(ranged().await, asked).await"
+---
+{
+  "{\"auto_date_histogram\":{\"buckets\":3,\"field\":\"r\"}}": "400 illegal_argument_exception: Field [r] of type [date_range] is not supported for aggregation [auto_date_histogram]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"r\"}}}]}}": "400 illegal_argument_exception: Field [r] of type [date_range] is not supported for aggregation [date_histogram]",
+  "{\"composite\":{\"sources\":[{\"by\":{\"histogram\":{\"field\":\"i\",\"interval\":5}}}]}}": "400 illegal_argument_exception: Field [i] of type [integer_range] is not supported for aggregation [histogram]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"i\",\"format\":\"yyyy\"}}": "400 illegal_argument_exception: Field [i] of type [integer_range] does not support custom formats",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"i\"}}": "400 illegal_argument_exception: Expected date range type but found range type [integer_range]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"p\"}}": "400 illegal_argument_exception: Expected date range type but found range type [ip_range]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"r\",\"missing\":\"2020-01-01\"}}": "400 illegal_argument_exception: Can't apply missing values on a class org.opensearch.search.aggregations.support.ValuesSource$Range",
+  "{\"date_histogram\":{\"field\":\"i\"}}": "400 illegal_argument_exception: Invalid interval specified, must be non-null and non-empty",
+  "{\"histogram\":{\"field\":\"i\",\"format\":\"0.0\",\"interval\":5}}": "400 illegal_argument_exception: Field [i] of type [integer_range] does not support custom formats",
+  "{\"histogram\":{\"field\":\"i\",\"interval\":5,\"missing\":4}}": "400 illegal_argument_exception: Can't apply missing values on a class org.opensearch.search.aggregations.support.ValuesSource$Range",
+  "{\"histogram\":{\"field\":\"i\"}}": "400 illegal_argument_exception: interval must be positive, got: 0.0",
+  "{\"histogram\":{\"field\":\"p\",\"format\":\"0\",\"interval\":5}}": "400 illegal_argument_exception: Field [p] of type [ip_range] does not support custom formats",
+  "{\"histogram\":{\"field\":\"p\",\"interval\":5,\"missing\":\"1.1.1.1\"}}": "400 illegal_argument_exception: Can't apply missing values on a class org.opensearch.search.aggregations.support.ValuesSource$Range",
+  "{\"histogram\":{\"field\":\"p\",\"interval\":5}}": "400 illegal_argument_exception: Expected numeric range type but found non-numeric range [ip_range]",
+  "{\"variable_width_histogram\":{\"buckets\":3,\"field\":\"i\"}}": "400 illegal_argument_exception: Field [i] of type [integer_range] is not supported for aggregation [variable_width_histogram]"
+}

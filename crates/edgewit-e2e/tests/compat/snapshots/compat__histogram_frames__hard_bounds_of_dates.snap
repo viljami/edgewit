@@ -1,0 +1,343 @@
+---
+source: crates/edgewit-e2e/tests/compat/histogram_frames.rs
+expression: "table(readings().await, asked).await"
+---
+{
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"max\":\"05/2020\",\"min\":\"12/2019\"},\"field\":\"t\",\"format\":\"MM/yyyy\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": 1575158400000,
+          "key_as_string": "12/2019"
+        },
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "01/2020"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "02/2020"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "03/2020"
+        },
+        {
+          "doc_count": 0,
+          "key": 1585699200000,
+          "key_as_string": "04/2020"
+        },
+        {
+          "doc_count": 0,
+          "key": 1588291200000,
+          "key_as_string": "05/2020"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"max\":\"2020\",\"min\":\"2020\"},\"field\":\"none\",\"format\":\"yyyy\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": 1577836800000,
+          "key_as_string": "2020"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"max\":\"2020-01-01\",\"min\":\"2020-02-01\"},\"field\":\"t\"}}": "400 illegal_argument_exception: [extended_bounds.min][1580515200000] cannot be greater than [extended_bounds.max][1577836800000] for histogram aggregation [x]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"max\":\"2020-02-01\",\"min\":\"2020-01-01\"},\"field\":\"none\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"max\":\"2020-04-02\",\"min\":\"2020-01-01||-1M\"},\"field\":\"t\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": 1575158400000,
+          "key_as_string": "2019-12-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1585699200000,
+          "key_as_string": "2020-04-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"max\":\"2020-04-30T23:00:00Z\",\"min\":\"2019-12-31T23:00:00Z\"},\"field\":\"t\",\"time_zone\":\"Europe/Helsinki\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577829600000,
+          "key_as_string": "2020-01-01T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580508000000,
+          "key_as_string": "2020-02-01T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583013600000,
+          "key_as_string": "2020-03-01T00:00:00.000+02:00"
+        },
+        {
+          "doc_count": 0,
+          "key": 1585688400000,
+          "key_as_string": "2020-04-01T00:00:00.000+03:00"
+        },
+        {
+          "doc_count": 0,
+          "key": 1588280400000,
+          "key_as_string": "2020-05-01T00:00:00.000+03:00"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"max\":\"2020-05-01\"},\"field\":\"t\",\"hard_bounds\":{\"max\":\"2020-03-01\"}}}": "400 illegal_argument_exception: Extended bounds have to be inside hard bounds, hard bounds: [--2020-03-01], extended bounds: [--2020-05-01]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"min\":\"2019-01-01\"},\"field\":\"t\",\"hard_bounds\":{\"max\":null,\"min\":1577836800000}}}": "400 illegal_argument_exception: Extended bounds have to be inside hard bounds, hard bounds: [1577836800000--], extended bounds: [2019-01-01--]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"min\":\"2019-12-01\"},\"field\":\"t\",\"format\":\"MM/yyyy\"}}": "400 parse_exception: failed to parse date field [2019-12-01] with format [MM/yyyy]: [failed to parse date field [2019-12-01] with format [MM/yyyy]]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"min\":\"2020-02-01\"},\"field\":\"t\",\"hard_bounds\":{\"max\":\"2020-05-01\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"day\",\"hard_bounds\":{\"min\":\"01.01.2020\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577836800000,
+          "key_as_string": "01.01.2020"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"day\",\"hard_bounds\":{\"min\":\"2020-01-01\"}}}": "400 parse_exception: failed to parse date field [2020-01-01] with format [dd.MM.yyyy]: [failed to parse date field [2020-01-01] with format [dd.MM.yyyy]]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"none\",\"hard_bounds\":{\"min\":\"x\"}}}": "400 parse_exception: failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"format\":\"MM/yyyy\",\"hard_bounds\":{\"max\":\"04/2020\",\"min\":\"02/2020\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "03/2020"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"max\":\"2020-01-01\",\"min\":\"2020-01-01\"}}}": {
+    "x": {
+      "buckets": []
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"max\":\"2020-01-01\",\"min\":\"2020-02-01\"}}}": "400 illegal_argument_exception: [hard_bounds.min][1580515200000] cannot be greater than [hard_bounds.max][1577836800000] for histogram aggregation [x]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"max\":\"2020-02\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"max\":\"2020-03-15\",\"min\":\"2020-01-15\"},\"offset\":\"3d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1578096000000,
+          "key_as_string": "2020-01-04T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"max\":\"2020-03-15\",\"min\":\"2020-01-15\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"max\":\"now\",\"min\":\"2020-01-15||/M\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"max\":1588291200000,\"min\":1580515200000}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"min\":\"2020-02-01\"},\"missing\":\"2020-05-05\",\"offset\":\"2d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1583193600000,
+          "key_as_string": "2020-03-03T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1585872000000,
+          "key_as_string": "2020-04-03T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1588464000000,
+          "key_as_string": "2020-05-03T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"min\":\"2020-02-01\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"min\":\"x\"}}}": "400 parse_exception: failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"week\",\"field\":\"t\",\"hard_bounds\":{\"max\":\"2020-02-15\",\"min\":\"2020-01-15\"},\"min_doc_count\":1,\"time_zone\":\"America/New_York\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1578891600000,
+          "key_as_string": "2020-01-13T00:00:00.000-05:00"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"n\",\"fixed_interval\":\"5ms\",\"hard_bounds\":{\"max\":\"20\",\"min\":0}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 0
+        },
+        {
+          "doc_count": 2,
+          "key": 5
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"n\",\"fixed_interval\":\"5ms\",\"hard_bounds\":{\"min\":\"x\"}}}": "400 number_format_exception: For input string: \"x\"",
+  "{\"date_range\":{\"field\":\"none\",\"ranges\":[{\"from\":\"2020-01-01\"}]}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "from": 1577836800000.0,
+          "from_as_string": "2020-01-01T00:00:00.000Z",
+          "key": "2020-01-01T00:00:00.000Z-*"
+        }
+      ]
+    }
+  }
+}

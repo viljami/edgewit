@@ -74,9 +74,18 @@ pub async fn answers(requests: impl IntoIterator<Item = (&str, Value)>) -> Value
 
 /// The same of `index`, which goes afterwards.
 pub async fn answers_of(index: String, requests: impl IntoIterator<Item = (&str, Value)>) -> Value {
+    answers_to(&json!({"match_all": {}}), index, requests).await
+}
+
+/// The same over what `query` finds.
+pub async fn answers_to(
+    query: &Value,
+    index: String,
+    requests: impl IntoIterator<Item = (&str, Value)>,
+) -> Value {
     let mut shown = Map::new();
     for (name, aggs) in requests {
-        let mut answer = aggregated(&index, &json!({"match_all": {}}), &aggs).await;
+        let mut answer = aggregated(&index, query, &aggs).await;
         without_index(&mut answer);
         shown.insert(name.to_owned(), answer);
     }
