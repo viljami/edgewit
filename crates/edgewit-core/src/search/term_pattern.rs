@@ -31,7 +31,7 @@ use crate::stop::Pace;
 use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
 
 /// Which query; a regular expression has its syntax flags ([`lucene_regex`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
     /// A `term` with `case_insensitive`.
     Term,

@@ -1,0 +1,11 @@
+---
+source: crates/edgewit-e2e/tests/compat/intervals/refused.rs
+expression: compared(queries).await
+---
+{
+  "1": "400 Bad Request parsing_exception parsing_exception [intervals] query malformed, no start_object after query name",
+  "[]": "400 Bad Request parsing_exception parsing_exception [intervals] query malformed, no start_object after query name",
+  "{_name:x}": "400 Bad Request parsing_exception parsing_exception Expected [START_OBJECT] but got [VALUE_STRING]",
+  "{k:{match:{query:a}},t:{match:{query:a}}}": "400 Bad Request parsing_exception parsing_exception Expected [END_OBJECT] but got [FIELD_NAME]",
+  "{}": "400 Bad Request parsing_exception parsing_exception Expected [FIELD_NAME] but got [END_OBJECT]"
+}

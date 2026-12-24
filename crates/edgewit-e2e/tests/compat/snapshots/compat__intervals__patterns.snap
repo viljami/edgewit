@@ -1,0 +1,35 @@
+---
+source: crates/edgewit-e2e/tests/compat/intervals.rs
+expression: compared(on_t(rules)).await
+---
+{
+  "{t:{all_of:{intervals:[{prefix:{prefix:fo}},{match:{query:my}}],max_gaps:1}}}": "0: 0.3333333, 1: 0.3333333, 8: 0.5, 11: 0.7777778",
+  "{t:{all_of:{intervals:[{wildcard:{pattern:*o*}},{prefix:{prefix:b}}],max_gaps:0,mode:ordered}}}": "4: 0.5",
+  "{t:{fuzzy:{fuzziness:0,term:fox,use_field:stopped}}}": "2: 0.5, 3: 0.5, 4: 0.6666666",
+  "{t:{fuzzy:{fuzziness:1,prefix_length:4,term:quikc}}}": "",
+  "{t:{fuzzy:{fuzziness:1,term:porrige}}}": "0: 0.5, 1: 0.5, 7: 0.5, 10: 0.5",
+  "{t:{fuzzy:{fuzziness:1,term:quikc,transpositions:false}}}": "",
+  "{t:{fuzzy:{fuzziness:1,term:quikc}}}": "2: 0.5, 3: 0.5, 4: 0.6666666, 9: 0.5",
+  "{t:{fuzzy:{fuzziness:AUTO:1,2,term:fox}}}": "0: 0.5, 1: 0.5, 2: 0.6666666, 3: 0.6666666, 4: 0.6666666, 8: 0.6666666, 11: 0.6666666",
+  "{t:{fuzzy:{prefix_length:-1,term:fox}}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: prefixLength cannot be negative.",
+  "{t:{fuzzy:{term:FIX}}}": "2: 0.5, 3: 0.5, 4: 0.6666666",
+  "{t:{fuzzy:{term:fix}}}": "2: 0.5, 3: 0.5, 4: 0.6666666",
+  "{t:{prefix:{analyzer:missing,prefix:}}}": "0: 0.85714287, 1: 0.8888889, 2: 0.9, 3: 0.8333333, 4: 0.85714287, 5: 0.9, 6: 0.6666666, 7: 0.8333333, 8: 0.8, 9: 0.6666666, 10: 0.5, 11: 0.85714287",
+  "{t:{prefix:{prefix:FO}}}": "0: 0.5, 1: 0.5, 2: 0.5, 3: 0.5, 4: 0.6666666, 8: 0.5, 11: 0.6666666",
+  "{t:{prefix:{prefix:fo}}}": "0: 0.5, 1: 0.5, 2: 0.5, 3: 0.5, 4: 0.6666666, 8: 0.5, 11: 0.6666666",
+  "{t:{prefix:{prefix:p,use_field:prefixed}}}": "0: 0.5, 1: 0.5, 7: 0.5, 10: 0.5",
+  "{t:{prefix:{prefix:po,use_field:prefixed}}}": "0: 0.5, 1: 0.5, 7: 0.5, 10: 0.5",
+  "{t:{prefix:{prefix:porridge,use_field:prefixed}}}": "0: 0.5, 1: 0.5, 7: 0.5, 10: 0.5",
+  "{t:{regexp:{case_insensitive:true,pattern:F.*}}}": "0: 0.6666666, 1: 0.6666666, 2: 0.5, 3: 0.5, 4: 0.6666666, 8: 0.6666666, 11: 0.75",
+  "{t:{regexp:{flags:NONE,pattern:f<1-3>}}}": "",
+  "{t:{regexp:{flags_value:0,pattern:fo(x|od),use_field:stopped}}}": "0: 0.5, 1: 0.5, 2: 0.5, 3: 0.5, 4: 0.6666666, 8: 0.5, 11: 0.6666666",
+  "{t:{regexp:{max_expansions:2,pattern:f(}}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: unexpected end-of-string",
+  "{t:{regexp:{pattern:F.*}}}": "",
+  "{t:{regexp:{pattern:f.*}}}": "0: 0.6666666, 1: 0.6666666, 2: 0.5, 3: 0.5, 4: 0.6666666, 8: 0.6666666, 11: 0.75",
+  "{t:{wildcard:{analyzer:stopped,pattern:f*,use_field:stopped}}}": "0: 0.6666666, 1: 0.6666666, 2: 0.5, 3: 0.5, 4: 0.6666666, 8: 0.6666666, 11: 0.75",
+  "{t:{wildcard:{max_expansions:0,pattern:*}}}": "0: 0.85714287, 1: 0.8888889, 2: 0.9, 3: 0.8333333, 4: 0.85714287, 5: 0.9, 6: 0.6666666, 7: 0.8333333, 8: 0.8, 9: 0.6666666, 10: 0.5, 11: 0.85714287",
+  "{t:{wildcard:{max_expansions:3,pattern:*}}}": "500 Internal Server Error search_phase_execution_exception illegal_state_exception Automaton [*] expanded to too many terms (limit 3)",
+  "{t:{wildcard:{max_expansions:3000,pattern:*}}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: maxExpansions [3000] cannot be greater than BooleanQuery.getMaxClauseCount [1024]",
+  "{t:{wildcard:{pattern:F*}}}": "0: 0.6666666, 1: 0.6666666, 2: 0.5, 3: 0.5, 4: 0.6666666, 8: 0.6666666, 11: 0.75",
+  "{t:{wildcard:{pattern:f?x}}}": "2: 0.5, 3: 0.5, 4: 0.6666666"
+}

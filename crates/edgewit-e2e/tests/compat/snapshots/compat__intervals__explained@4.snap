@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/intervals.rs
+expression: "answer[\"explanation\"]"
+---
+{
+  "description": "no matching intervals",
+  "details": [],
+  "value": 0.0
+}

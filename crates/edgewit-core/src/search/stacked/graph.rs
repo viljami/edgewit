@@ -13,7 +13,7 @@ struct Edge {
 }
 
 #[derive(Debug)]
-pub(super) struct Graph {
+pub struct Graph {
     /// The words that lead from each place, in the order of the text: those on a way from the start to the end.
     from: BTreeMap<usize, Vec<Edge>>,
     /// How far each word is after the one before it on its way.
