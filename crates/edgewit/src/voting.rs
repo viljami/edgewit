@@ -9,11 +9,15 @@ use axum::{
     http::{StatusCode, Uri},
     response::{IntoResponse, Response},
 };
-use edgewit_cluster::openraft::{ChangeMembers, async_runtime::WatchReceiver};
+use edgewit_cluster::openraft::ChangeMembers;
 use edgewit_cluster::{ClusterState, Command};
 use edgewit_core::error::{ErrorKind, IndexError};
 
-use crate::{cluster::Cluster, error::OpenSearchError, params};
+use crate::{
+    cluster::{Cluster, quorum},
+    error::OpenSearchError,
+    params,
+};
 
 /// OpenSearch's default `cluster.max_voting_config_exclusions`.
 const MAX_EXCLUSIONS: usize = 10;
@@ -81,8 +85,8 @@ fn named(state: &ClusterState, query: &[(String, String)]) -> Result<BTreeSet<St
 ///
 /// # Errors
 ///
-/// 400 when no node or an unknown node is named, when the exclusions would exceed 10 or leave no voter, or on a
-/// single node.
+/// 400 when no node or an unknown node is named, when the exclusions would exceed 10 or leave voters most of which
+/// are away, or on a single node.
 #[utoipa::path(
     post,
     path = "/_cluster/voting_config_exclusions",
@@ -121,25 +125,18 @@ pub async fn add(
             "add voting config exclusions request would leave no cluster-manager-eligible node to vote",
         ));
     }
+    let voting = quorum::voting(&cluster);
+    let going = adding.iter().filter_map(|id| state.members.get(id));
+    let going: BTreeSet<u64> = going.map(|member| member.raft_id).collect();
+    if !quorum::stays(&state, &voting, &going) {
+        return Err(bad(quorum::TOO_FEW));
+    }
     // The state first: a node that joins again meanwhile is not made a voter.
     cluster
         .propose(Command::Exclude(exclusions))
         .await
         .map_err(failed)?;
-    let raft_ids: BTreeSet<u64> = adding
-        .iter()
-        .filter_map(|id| state.members.get(id))
-        .map(|member| member.raft_id)
-        .filter(|raft_id| {
-            cluster
-                .raft
-                .metrics()
-                .borrow_watched()
-                .membership_config
-                .voter_ids()
-                .any(|voter| voter == *raft_id)
-        })
-        .collect();
+    let raft_ids: BTreeSet<u64> = going.intersection(&voting).copied().collect();
     if !raft_ids.is_empty() {
         cluster
             .raft

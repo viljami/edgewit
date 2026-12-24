@@ -4,12 +4,9 @@
 
 use std::{collections::BTreeSet, sync::Arc, time::Duration};
 
-use edgewit_cluster::{
-    ClusterState, Member,
-    openraft::{ChangeMembers, async_runtime::WatchReceiver},
-};
+use edgewit_cluster::{ClusterState, Member, openraft::ChangeMembers};
 
-use super::{discovery::now_ms, route::Context, sync};
+use super::{discovery::now_ms, quorum, route::Context, sync};
 use crate::decommission::Decommission;
 
 /// How often the manager looks for the next step.
@@ -69,27 +66,25 @@ pub async fn run(context: Arc<Context>) {
 async fn step(context: &Context) -> Result<(), String> {
     let cluster = &context.cluster;
     let going = context.node.decommission.get();
-    let voting: BTreeSet<u64> = cluster
-        .raft
-        .metrics()
-        .borrow_watched()
-        .membership_config
-        .voter_ids()
-        .collect();
+    let voting = quorum::voting(cluster);
     let state = cluster.state();
+    let voters = Voters::of(&state, &voting, going.as_ref());
+    if !voters.add.is_empty() {
+        // Whether the others can stop voting is seen at the next look, with these among the voters.
+        let change = ChangeMembers::AddVoterIds(voters.add);
+        let changed = cluster.raft.change_membership(change, true).await;
+        return changed.map(|_| ()).map_err(|err| err.to_string());
+    }
+    if !voters.remove.is_empty() && !quorum::stays(&state, &voting, &voters.remove) {
+        return Err(quorum::TOO_FEW.to_owned());
+    }
     if let Some(next) = next_manager(&state, &cluster.local, &voting, going.as_ref()) {
         tracing::info!("handing the cluster over: this node goes out of service");
         let handed = cluster.raft.trigger().transfer_leader(next).await;
         return handed.map_err(|err| err.to_string());
     }
-    let voters = Voters::of(&state, &voting, going.as_ref());
-    for change in [
-        (!voters.add.is_empty()).then_some(ChangeMembers::AddVoterIds(voters.add)),
-        (!voters.remove.is_empty()).then_some(ChangeMembers::RemoveVoters(voters.remove)),
-    ]
-    .into_iter()
-    .flatten()
-    {
+    if !voters.remove.is_empty() {
+        let change = ChangeMembers::RemoveVoters(voters.remove);
         let changed = cluster.raft.change_membership(change, true).await;
         changed.map_err(|err| err.to_string())?;
     }

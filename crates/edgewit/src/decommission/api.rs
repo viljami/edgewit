@@ -17,7 +17,7 @@ use serde_json::json;
 
 use super::{Decommission, Status};
 use crate::{
-    cluster::Cluster,
+    cluster::{Cluster, quorum},
     error::OpenSearchError,
     node::Node,
     params, render,
@@ -158,6 +158,12 @@ fn check_members(cluster: Option<&Cluster>, asked: &Decommission) -> Result<(), 
     if left.next().is_none() {
         let reason = "no cluster-manager-eligible node would be left to vote";
         return Err(failed(asked, reason));
+    }
+    let going = state.members.values();
+    let going = going.filter(|member| covered(&member.attributes));
+    let going = going.map(|member| member.raft_id).collect();
+    if !quorum::stays(&state, &quorum::voting(cluster), &going) {
+        return Err(failed(asked, quorum::TOO_FEW));
     }
     Ok(())
 }
