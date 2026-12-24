@@ -11,7 +11,7 @@
 
 | Field types | trained models (`model_id`) in `knn_vector` |
 
-| Mapping parameters | `locale` on dates; a `fielddata_frequency_filter` that leaves words out; `index_options: freqs` on `keyword`; the setting `index.mapping.coerce` |
+| Mapping parameters | a `fielddata_frequency_filter` that leaves words out; `index_options: freqs` on `keyword` |
 
 | Analysis | the filters `condition`, `predicate_token_filter`, `min_hash`, `delimited_payload`, `delimited_term_freq`, `type_as_payload`, `concatenate_graph`, `hyphenation_decompounder`, `hunspell`; word lists from files (`*_path`) |
 

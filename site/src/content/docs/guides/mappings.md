@@ -262,6 +262,28 @@ Patterns read and write dates exactly as OpenSearch does. `MM` is exactly two di
 `MMM` is `Jan`, `YYYY-'W'ww` is a week such as `2026-W06`, `[ HH:mm]` is an optional part, and `Z` is an offset such as `+0200` (`XXX` reads `+02:00` or `Z`).
 A pattern Java would refuse gets OpenSearch's error, such as `Invalid format: [yyyy-bb]: Unknown pattern letter: b`.
 
+### Months in another language
+
+`locale` names the language of months and weekdays (vNEXT):
+
+```json
+PUT /laskut
+{
+  "mappings": { "properties": {
+    "paid": { "type": "date", "format": "d. MMMM yyyy", "locale": "fi" } } }
+}
+
+PUT /laskut/_doc/1
+{ "paid": "3. helmikuuta 2026" }
+```
+
+Searches, `fields` and bucket keys read and write the same names. `locale` also decides on which day a week of `YYYY-ww` starts: Monday
+in `fi`, Sunday in `en-US`. The names are those of Java 25, which OpenSearch 3.10.1 comes with, for 188 languages.
+
+Without a `locale`, months are `Jan` to `Dec` and weekdays `Mon` to `Sun`, also for `MMMM` and `EEEE`. For `February`, set `"locale": "en"`.
+
+### Your own formats in new fields
+
 To detect your own date formats in new string fields, replace the defaults with `dynamic_date_formats`:
 
 ```json
@@ -480,7 +502,7 @@ These parameters decide what a field can be used for. They work as in OpenSearch
 | `"normalizer": "lowercase"` on a `keyword` | `Foo` and `foo` are one value to queries, sorting and aggregations (7.12.0, see [Normalizers](../custom-analyzers/#normalizers)) |
 | `"index": false` | the field is searched through its doc values, which is slower on large indices; a `text` field cannot be searched at all |
 | `"doc_values": false` | no sorting or aggregating on the field |
-| `"coerce": false` on a number | `"5"` is refused, and so is `1.5` in an integer field; without it they are read as 5 and 1 (12.0.0) |
+| `"coerce": false` on a number | `"5"` is refused, and so is `1.5` in an integer field; without it they are read as 5 and 1 (12.0.0). `"index.mapping.coerce": false` in the settings does so for every number field (vNEXT) |
 | `"meta": {"unit": "ms"}` | nothing in Edgewit; `_field_caps` shows it to your tools (12.0.0) |
 
 For large strings that you only read back, such as an original log line, set both to `false`: the value then costs no

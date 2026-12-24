@@ -288,6 +288,13 @@ Edgewit runs 34 processors:
 | Ids and routing | `fingerprint`, `community_id`, `date_index_name` |
 | Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail` |
 
+`date` reads every [format of a date field](../mappings/#date-formats). The names of months are `Jan` to `Dec`, for `MMMM` too, unless `locale` names
+a language. A date without a year, as syslog sends them, is of this year (vNEXT):
+
+```json
+{ "date": { "field": "when", "formats": ["d MMMM yyyy", "MMM d HH:mm:ss"], "locale": "en", "timezone": "Europe/Helsinki" } }
+```
+
 Each takes `ignore_failure` and `on_failure`, most take `ignore_missing`, and values may be Mustache templates. These are
 refused when the pipeline is stored:
 
