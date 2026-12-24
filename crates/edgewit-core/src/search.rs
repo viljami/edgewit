@@ -109,7 +109,7 @@ use crate::{
     aggs::{self, Reduction},
     breaker::{self, Charge},
     catalog::IndexMeta,
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     shard::Shard,
     stop,
 };
@@ -309,6 +309,10 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
 /// The sort of the request, `_score` descending when it has none, after checking `search_after`
 /// as OpenSearch does.
 fn sort_specs(first: &str, request: &SearchRequest) -> Result<Vec<SortSpec>, IndexError> {
+    if request.search_after.is_some() && request.from > 0 {
+        let why = "`from` parameter must be set to 0 when `search_after` is used.";
+        return Err(IndexError::of(ErrorKind::SearchException, why).on_shard(first));
+    }
     let specs = if request.sort.is_empty() {
         if request.search_after.is_some() {
             return Err(

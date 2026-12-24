@@ -15,6 +15,9 @@ use crate::{
     unsigned::{self, Unsigned},
 };
 
+/// The least number that is too much for a `long`.
+const TWO_TO_63: f64 = 9_223_372_036_854_775_808.0;
+
 /// A query value as the number that `field` indexes for it; `None` for a fraction in an `unsigned_long`, which holds none.
 pub(super) fn indexed_number(
     ctx: &Context<'_>,
@@ -87,6 +90,44 @@ pub(super) fn number(
             }
         }
         _ if !number.is_finite() => Err(bad()),
-        _ => Ok(java_number::parse_long(&written).map_or(Num::Float(number), Num::Int)),
+        _ => whole(field, value, number).map_err(|why| refused(&why)),
     }
+}
+
+/// Whether a query may compare `number` with a `field` of whole numbers; true for any other field.
+#[must_use]
+pub fn is_in_range(field: &FieldType, number: f64) -> bool {
+    match field {
+        // As a `double`, the most that a `long` holds is one more.
+        FieldType::Long => (-TWO_TO_63..TWO_TO_63).contains(&number),
+        FieldType::Integer | FieldType::Short | FieldType::Byte => {
+            (f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(&number)
+        }
+        _ => true,
+    }
+}
+
+/// `number`, which `value` says, for a `field` of whole numbers; the reason when no such field could hold it.
+fn whole(field: &FieldType, value: &Value, number: f64) -> Result<Num, String> {
+    let written = text(value);
+    let is_long = matches!(field, FieldType::Long);
+    // OpenSearch reads a `long` as a `BigDecimal`, and the others as a `double`.
+    if is_long && value.is_string() && !java_number::is_decimal(&written) {
+        return Err(java_number::not_a_number(&written));
+    }
+    let whole = java_number::parse_long(&written);
+    if is_in_range(field, number) || is_long && whole.is_some() {
+        return Ok(whole.map_or(Num::Float(number), Num::Int));
+    }
+    let name = if is_long { "a long" } else { "an integer" };
+    let shown = match value {
+        // The bytes of the text.
+        Value::String(text) if !is_long => {
+            let bytes: Vec<String> = text.bytes().map(|byte| format!("{byte:x}")).collect();
+            format!("[{}]", bytes.join(" "))
+        }
+        _ if written.parse::<i128>().is_ok() => written,
+        _ => java_double(number),
+    };
+    Err(format!("Value [{shown}] is out of range for {name}"))
 }

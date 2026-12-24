@@ -178,7 +178,7 @@ fn run(engine: &Engine, ask: &Ask) -> Answer {
     let wanted: HashSet<(String, u32)> = ask.shards.iter().cloned().collect();
     let checked = || -> Result<Vec<Checked>, IndexError> {
         let (targets, filters) = engine.copy_targets(&ask.index, &wanted)?;
-        let body = search::request::body(&ask.body)?;
+        let body = search::request::body_from_node(&ask.body)?;
         let query = search::request::count(body.as_ref())?;
         Ok(search::validate::validate(&targets, &query, &filters, true))
     };

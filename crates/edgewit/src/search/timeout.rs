@@ -53,10 +53,11 @@ pub(crate) fn or_default(parsed: &mut SearchRequest, body: Bytes) -> Bytes {
     with(&body, "timeout", &text.as_str().into()).into()
 }
 
-/// `body` with `name` as its last key, which wins over one before it. The rest stays as it was sent, so an error
-/// still names the line and column the client knows; so does a body that is not an object.
+/// `body` with `name` as its last key, and blanks for one of that name before it. The rest stays as it was sent, so an
+/// error still names the line and column the client knows; so does a body that is not an object.
 pub(crate) fn with(body: &[u8], name: &str, value: &Value) -> Vec<u8> {
-    let sent = body.trim_ascii_end();
+    let blanked = without(body, name);
+    let sent = blanked.trim_ascii_end();
     if sent.is_empty() {
         return format!("{{\"{name}\":{value}}}").into_bytes();
     }
@@ -69,6 +70,57 @@ pub(crate) fn with(body: &[u8], name: &str, value: &Value) -> Vec<u8> {
         ","
     };
     [open, format!("{comma}\"{name}\":{value}}}").as_bytes()].concat()
+}
+
+/// `body`, a JSON object, with blanks for its first field called `name` and the comma beside it.
+fn without(body: &[u8], name: &str) -> Vec<u8> {
+    let mut left = body.to_vec();
+    let quoted = format!("\"{name}\"");
+    let (mut depth, mut is_text, mut is_escaped) = (0_usize, false, false);
+    // Where the field that is being read starts, and the field that is looked for.
+    let (mut start, mut found) = (0, None);
+    for (at, &byte) in body.iter().enumerate() {
+        if is_text {
+            is_text = is_escaped || byte != b'"';
+            is_escaped = !is_escaped && byte == b'\\';
+            continue;
+        }
+        match byte {
+            b'"' => is_text = true,
+            b'{' | b'[' => {
+                depth += 1;
+                if depth == 1 {
+                    start = at + 1;
+                }
+            }
+            b'}' | b']' | b',' if depth == 1 => {
+                let field = body[start..at].trim_ascii_start();
+                let is_named = field
+                    .strip_prefix(quoted.as_bytes())
+                    .is_some_and(|rest| rest.trim_ascii_start().starts_with(b":"));
+                if is_named {
+                    // The last field has its comma before it, and any other one after it.
+                    found = Some(match byte {
+                        b',' => start..at + 1,
+                        _ => start.saturating_sub(usize::from(body[start - 1] == b','))..at,
+                    });
+                    break;
+                }
+                start = at + 1;
+                if byte != b',' {
+                    break;
+                }
+            }
+            b'}' | b']' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    for byte in &mut left[found.unwrap_or_default()] {
+        if !matches!(byte, b'\n' | b'\r') {
+            *byte = b' ';
+        }
+    }
+    left
 }
 
 #[cfg(test)]

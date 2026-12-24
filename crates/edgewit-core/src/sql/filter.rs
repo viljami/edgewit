@@ -13,6 +13,7 @@ use super::{
 use crate::{
     fields,
     mapping::{FieldType, Mappings},
+    search::compile::is_in_range,
 };
 
 /// A condition, ready to search with.
@@ -122,7 +123,7 @@ impl Pusher<'_> {
                 };
                 let values = list
                     .iter()
-                    .map(|value| self.constant(value))
+                    .map(|value| self.bound(name, value))
                     .collect::<Result<Option<Vec<_>>, _>>()?;
                 Ok(values
                     .and_then(|values| values.into_iter().map(Constant::plain).collect())
@@ -296,7 +297,7 @@ impl Pusher<'_> {
     }
 
     /// The value to compare the field `name` with. A date field compares with the instant that a text writes: a day is
-    /// its midnight. Any other text is for the format of the field to read.
+    /// its midnight. `None` for a number out of the range of the field. Any other text is for the format of the field to read.
     fn bound(&self, name: &str, expr: &Expr) -> Result<Option<Constant>, SqlError> {
         let value = self.constant(expr)?;
         if self.is_date(name)
@@ -304,6 +305,14 @@ impl Pusher<'_> {
             && let Ok(instant) = stamp(text)
         {
             return Ok(Some(Constant::Instant(instant.to_string())));
+        }
+        if let Some(Constant::Plain(value)) = &value
+            && let (Some(number), Some(field)) =
+                (value.as_f64(), fields::lookup(self.mappings, name))
+            && !is_in_range(field, number)
+        {
+            // A query refuses the number, which each row can still be compared with.
+            return Ok(None);
         }
         Ok(value)
     }

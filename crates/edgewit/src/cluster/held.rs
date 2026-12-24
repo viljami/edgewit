@@ -346,7 +346,7 @@ fn phase(
     search: &ShardSearch,
     after: Option<Vec<Value>>,
 ) -> Result<(Vec<ShardPartial>, bool), IndexError> {
-    let body = request::body(&search.body)?;
+    let body = request::body_from_node(&search.body)?;
     let mut parsed = request::search(body.as_ref(), search.from, search.size)?;
     parsed.filters.clone_from(&context.filters);
     parsed.narrow.resolve(engine.catalog())?;

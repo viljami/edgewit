@@ -120,7 +120,7 @@ fn whole(field: &FieldType) -> Option<Whole> {
 }
 
 fn not_a_number(text: &str) -> IndexError {
-    IndexError::illegal_argument(format!("For input string: \"{text}\""))
+    IndexError::illegal_argument(java_number::not_a_number(text))
 }
 
 fn integer(range: &Whole, text: &str) -> Result<Value, IndexError> {

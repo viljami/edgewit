@@ -160,11 +160,28 @@ impl SearchRequest {
 ///
 /// `json_parse_exception` for a body that is not JSON (Edgewit's wording, ADR 0008).
 pub fn body(body: &[u8]) -> Result<Option<Node>, IndexError> {
+    read(body, json_tree::parse)
+}
+
+/// [`body`] from another node of the cluster, which has read it. Before 17.0 a node could give an object a name twice, for
+/// the last to count.
+///
+/// # Errors
+///
+/// Those of [`body`].
+pub fn body_from_node(body: &[u8]) -> Result<Option<Node>, IndexError> {
+    read(body, json_tree::parse_repeated)
+}
+
+fn read(
+    body: &[u8],
+    parse: impl Fn(&str) -> Result<Node, String>,
+) -> Result<Option<Node>, IndexError> {
     let text = String::from_utf8_lossy(body);
     if text.trim().is_empty() {
         return Ok(None);
     }
-    let node = json_tree::parse(&text).map_err(|err| not_json(&err))?;
+    let node = parse(&text).map_err(|err| not_json(&err))?;
     if node.fields().is_none() {
         return Err(IndexError::parsing(
             format!("Unknown key for a {} in [null].", node.token()),
@@ -184,9 +201,15 @@ pub fn first_value(text: &str) -> Result<Option<Node>, IndexError> {
 }
 
 fn not_json(error: &str) -> IndexError {
+    let is_ours = !error.starts_with(crate::document::object::TWICE);
+    let what = if is_ours {
+        "failed to parse the request body: "
+    } else {
+        ""
+    };
     IndexError::of(
         crate::error::ErrorKind::JsonParseException,
-        format!("failed to parse the request body: {error}"),
+        format!("{what}{error}"),
     )
 }
 

@@ -197,7 +197,7 @@ impl UpdateRequest {
             document::check(rules, id, &inserted)?;
             return Ok(Change::Index(Value::Object(inserted).to_string()));
         };
-        let original = document::parse(current.source.as_bytes())?;
+        let original = document::stored(&current.source)?;
         let mut merged = original.clone();
         merge(&mut merged, doc);
         let rules = match (rules.routed, &current.routing) {

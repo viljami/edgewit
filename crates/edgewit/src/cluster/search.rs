@@ -447,7 +447,7 @@ fn run_shards(
         let (targets, filters) = engine.copy_targets(&request.index, &wanted)?;
         let restrictions = reader.restrictions(targets.iter().map(|(meta, _)| meta))?;
         let (targets, filters) = restrict::apply(targets, filters, &restrictions);
-        let body = search::request::body(&request.body)?;
+        let body = search::request::body_from_node(&request.body)?;
         if request.count {
             let query = search::request::count(body.as_ref())?;
             let count = search::count_filtered(&targets, &query, &filters)?;

@@ -493,6 +493,7 @@ use access::searched;
 pub use context::{Context, Place};
 use exists::exists;
 use number::indexed_number;
+pub use number::is_in_range;
 use range::range;
 
 #[cfg(test)]

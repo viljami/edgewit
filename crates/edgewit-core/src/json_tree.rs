@@ -1,10 +1,12 @@
 //! JSON parsed with the position of every value and key, for OpenSearch's `[line:col]` parse errors (search request
-//! bodies, ADR 0008). Object fields keep their document order and duplicates.
+//! bodies, ADR 0008). Object fields keep their document order.
 
 use serde_json::{Map, Number, Value};
 
+use crate::document::object::twice;
+
 /// A 1-based line and column (in characters), as OpenSearch reports them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Pos {
     pub line: usize,
     pub col: usize,
@@ -129,9 +131,24 @@ impl Node {
 ///
 /// # Errors
 ///
-/// A message naming the first syntax error and where it is.
+/// A message naming the first syntax error, or name that an object has twice, and where it is.
 pub fn parse(text: &str) -> Result<Node, String> {
-    let mut parser = Parser::new(text);
+    whole(Parser::new(text))
+}
+
+/// [`parse`] for a text in which an object may have a name twice.
+///
+/// # Errors
+///
+/// A message naming the first syntax error and where it is.
+pub fn parse_repeated(text: &str) -> Result<Node, String> {
+    whole(Parser {
+        may_repeat: true,
+        ..Parser::new(text)
+    })
+}
+
+fn whole(mut parser: Parser<'_>) -> Result<Node, String> {
     parser.skip_space();
     let node = parser.value(0)?;
     parser.skip_space();
@@ -158,12 +175,23 @@ pub fn parse_first(text: &str) -> Result<Option<Node>, String> {
 /// Deeper nesting is refused, so a hostile body cannot exhaust the stack.
 const MAX_DEPTH: usize = 128;
 
+/// The first of `fields` whose name one before it has.
+fn repeated(fields: &[Field]) -> Option<&Field> {
+    let mut sorted: Vec<&Field> = fields.iter().collect();
+    sorted.sort_by_key(|field| (&field.name, field.pos));
+    let pairs = sorted.windows(2);
+    let again = pairs.filter(|pair| pair[0].name == pair[1].name);
+    again.map(|pair| pair[1]).min_by_key(|field| field.pos)
+}
+
 struct Parser<'a> {
     chars: Vec<(usize, char)>,
     text: &'a str,
     at: usize,
     line: usize,
     col: usize,
+    /// Whether an object may have a name twice.
+    may_repeat: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -174,6 +202,7 @@ impl<'a> Parser<'a> {
             at: 0,
             line: 1,
             col: 1,
+            may_repeat: false,
         }
     }
 
@@ -265,7 +294,14 @@ impl<'a> Parser<'a> {
             self.skip_space();
             match self.bump() {
                 Some(',') => {}
-                Some('}') => return Ok(Kind::Object(fields)),
+                Some('}') => {
+                    return match repeated(&fields) {
+                        Some(Field { name, pos, .. }) if !self.may_repeat => {
+                            Err(format!("{} at [{}:{}]", twice(name), pos.line, pos.col))
+                        }
+                        _ => Ok(Kind::Object(fields)),
+                    };
+                }
                 _ => return Err(self.error("expected [,] or [}]")),
             }
         }

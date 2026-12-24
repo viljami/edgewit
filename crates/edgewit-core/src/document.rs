@@ -13,25 +13,42 @@ use crate::{
     analysis::params,
     completion,
     data_stream::check_timestamp,
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     fields::{self, Conflicts},
-    mapping::{Dynamic, FieldType, Mappings, Properties, alias, flat, misfit, typing, uncoerced},
+    mapping::{
+        Dynamic, FieldType, Mappings, Properties, TextField, alias, flat, misfit, typing, uncoerced,
+    },
 };
+use object::Strict;
 
 /// The body of an index request as a JSON object.
 ///
 /// # Errors
 ///
 /// OpenSearch's 400s: `parse_exception` for an empty body, `mapper_parsing_exception` ("failed to parse") for
-/// anything that is not one JSON object.
+/// anything that is not one JSON object, or in which an object has a name twice.
 pub fn parse(body: &[u8]) -> Result<Map<String, Value>, IndexError> {
     if body.is_empty() {
         return Err(IndexError::parse("request body is required"));
     }
+    let failed = IndexError::mapper_parsing("failed to parse");
     match serde_json::from_slice(body) {
-        Ok(Value::Object(object)) => Ok(object),
-        _ => Err(IndexError::mapper_parsing("failed to parse")),
+        Ok(Strict(Value::Object(object))) => Ok(object),
+        Err(why) if why.is_data() => Err(failed.with_caused_by(IndexError::of(
+            ErrorKind::JsonParseException,
+            why.to_string(),
+        ))),
+        _ => Err(failed),
     }
+}
+
+/// The document whose `_source` is `source`, which was checked when it came, by the rules of its time.
+///
+/// # Errors
+///
+/// `mapper_parsing_exception` for anything that is not one JSON object.
+pub fn stored(source: &str) -> Result<Map<String, Value>, IndexError> {
+    serde_json::from_str(source).map_err(|_| IndexError::mapper_parsing("failed to parse"))
 }
 
 /// Checks every field of document `id` against `rules`.
@@ -181,6 +198,27 @@ impl Walk<'_> {
         }
     }
 
+    fn text(
+        &self,
+        field: &FieldType,
+        text: &TextField,
+        (full, at): (&str, Level),
+        value: &Value,
+    ) -> Result<(), IndexError> {
+        if typing::keeps_nothing(self.mappings, full, text) {
+            let parts = self.mappings.typed_parts(full);
+            let shown = parts.as_ref().map_or(full, typing::Parts::whole);
+            let why = "it doesn't make sense to have a field that is neither indexed nor stored";
+            return Err(self
+                .refusal(shown, field.name(), value)
+                .with_caused_by(IndexError::illegal_argument(why)));
+        }
+        if let Some(value) = value.as_str() {
+            too_long::check(self.mappings, full, text, value)?;
+        }
+        self.sub_fields(&text.fields, full, at, value)
+    }
+
     fn leaf(
         &self,
         field: &FieldType,
@@ -249,21 +287,11 @@ impl Walk<'_> {
             }
             Value::String(text) if text.is_empty() && fields::is_number(field) => Ok(()),
             _ if fits(field, value) => match field {
-                FieldType::Text(text) if typing::keeps_nothing(self.mappings, full, text) => {
-                    let parts = self.mappings.typed_parts(full);
-                    let shown = parts.as_ref().map_or(full, typing::Parts::whole);
-                    let why =
-                        "it doesn't make sense to have a field that is neither indexed nor stored";
-                    Err(self
-                        .refusal(shown, field.name(), value)
-                        .with_caused_by(IndexError::illegal_argument(why)))
-                }
-                FieldType::Text(text) => {
-                    if let Some(value) = value.as_str() {
-                        too_long::check(self.mappings, full, text, value)?;
-                    }
-                    self.sub_fields(&text.fields, full, at, value)
-                }
+                FieldType::Text(text) => self.text(field, text, (full, at), value),
+                FieldType::Keyword => match value.as_str() {
+                    Some(value) => too_long::check_keyword(self.mappings, full, value),
+                    None => Ok(()),
+                },
                 FieldType::FlatObject => self.paths.borrow_mut().add(full, value),
                 _ => Ok(()),
             },
@@ -447,6 +475,7 @@ mod features;
 mod fits;
 mod joined;
 mod level;
+pub(crate) mod object;
 mod percolator;
 mod ranges;
 mod rules;
