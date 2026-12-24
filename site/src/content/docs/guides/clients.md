@@ -57,7 +57,7 @@ The examples below leave out `-u "admin:$EDGEWIT_PASSWORD"` to stay short; add i
 
 ## Typed keys
 
-Java and .NET clients ask for `typed_keys` to learn what each aggregation is. Since vNEXT its type stands in front of its
+Java and .NET clients ask for `typed_keys` to learn what each aggregation is. Since 13.2.0 its type stands in front of its
 name:
 
 ```bash
