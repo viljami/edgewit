@@ -31,7 +31,7 @@ its response or error, and `POST /_tasks/{task_id}/_cancel` stops it.
 - **Permissions:** `cluster:monitor/tasks/lists`, `cluster:monitor/task/get` and `cluster:admin/tasks/cancel`, as in
   OpenSearch.
 
-- **`X-Opaque-Id`** (vNEXT): what a client calls its request comes back in the headers of the answer, a refusal by the
+- **`X-Opaque-Id`** (16.1.1): what a client calls its request comes back in the headers of the answer, a refusal by the
   security layer too, and is in the task's `headers`, on every node that runs a part.
 
 ## Consequences

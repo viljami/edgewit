@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 16.1.1
 ---
 
 Four fixes. `SHOW TABLES LIKE '%a%a%a%…'` and `DESCRIBE` took time that doubled with every few `%`, so that one statement could keep a
