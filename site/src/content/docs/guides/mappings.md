@@ -588,10 +588,15 @@ GET /orders/_search
 This finds orders with one red item under 20, not those with a red item for 50 and a blue one for 10. `inner_hits` shows
 which items they were, and `score_mode` how their scores make the order's (`avg`, `sum`, `min`, `max` or `none`).
 
-Edgewit first finds the documents that may match, then reads their objects from `_source`. So its time grows with
-the documents that may match: on a million documents of five objects each, a query for a rare item takes 9 ms, one that
-matches 226,084 documents 6 s, and one that a `filter` beside it narrows to 1,000 documents 18 ms. `must_not` alone inside
-`nested` reads every document.
+On 200,000 orders of five items each, a query for red items under 20 finds 23,483 orders in 44 ms; the first one after a
+restart takes a second. To be that fast, a query
+
+- is made of `term`, `terms`, `range`, `exists`, `match_all`, `bool` and `constant_score`, on `keyword`, `ip`, `date`,
+  `boolean` and number fields, with at most one `should` clause needed;
+- meets orders whose items each have exactly one value of the field, or all none, and which have 64 items or fewer.
+
+For other queries and orders, Edgewit reads the items from `_source`: text in the query above makes it 3.2 seconds. A
+`filter` beside the `nested` query leaves fewer orders to read.
 
 To count objects instead of documents, aggregate inside a `nested` aggregation, and go back to the orders with
 `reverse_nested` (5.0.0):

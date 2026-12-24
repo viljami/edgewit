@@ -92,7 +92,9 @@ or the OpenSearch Docker image's environment variables.
 Bucket: `terms`, `histogram`, `date_histogram` (with `fixed_interval`, `calendar_interval` or the older
 `interval`), `range`, `date_range`, `filters`, `filter`, `global` and `missing` (7.13.0), `composite` (`terms`, `histogram` and
 `date_histogram` sources, paged with `after`; also under `filter` and `nested`, 7.13.0), `multi_terms` (at any level,
-7.13.0), `nested` and `reverse_nested` (5.0.0; without `top_hits` inside). `terms` takes `include` and `exclude` as a
+7.13.0), `nested` and `reverse_nested` (5.0.0; without `top_hits` inside), and since vNEXT `ip_range`, `geo_distance`,
+`geohash_grid`, `geotile_grid`, `rare_terms`, `adjacency_matrix`, `auto_date_histogram`, `variable_width_histogram`, `significant_terms`, `significant_text`,
+`sampler` and `diversified_sampler` (see [Aggregations](../../guides/aggregations/)). `terms` takes `include` and `exclude` as a
 regular expression, a list or a partition (7.13.0). Metric: `avg`, `min`, `max`, `sum`, `stats`, `extended_stats`, `value_count`,
 `percentiles`, `cardinality` (with `precision_threshold`), `top_hits`; since 7.13.0 also `percentile_ranks`,
 `median_absolute_deviation`, `weighted_avg`, `geo_bounds` and `geo_centroid`. A `format` such as `#,##0.00` shows a
