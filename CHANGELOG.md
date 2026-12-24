@@ -8,6 +8,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [10.0.0](https://github.com/viljami/edgewit/compare/v9.0.1...v10.0.0) - 2026-12-24
+
+### Added
+
+- alerting, and notification channels for Slack, Microsoft Teams, Amazon Chime, webhooks and email ([#548](https://github.com/viljami/edgewit/pull/548))
+- single sign-on with OpenID Connect, SAML, LDAP and Active Directory ([#533](https://github.com/viljami/edgewit/pull/533))
+- legacy index templates
+- geo_shape fields, and the geo_shape and geo_polygon queries
+- the audit log records what a node started with
+- [**breaking**] nodes that only search
+- Prometheus remote write
+- OpenTelemetry metrics straight from devices
+- every stemmer of OpenSearch, and compound words
+- wildcard, flat_object, match_only_text and binary fields
+
+### Changed
+
+- the schedulers have a file of their own
+- *(cluster)* one place decides what a refused change puts back
+
+### Fixed
+
+- a SAML answer cannot stop the node, and a provider that hangs holds up sign-in once
+- a pipeline that splits metrics cannot take more memory than writes may
+- a small request that a pipeline splits cannot take more memory than writes may
+- encryption reaches files behind links, and its settings work with dots
+- a snapshot cut short ends, and a restore is whole or fails ([#514](https://github.com/viljami/edgewit/pull/514))
+- hits sorted on a masked field, and explain, no longer show its values
+- [**breaking**] query strings drop a clause without words, and a boost below 0 is refused
+- a public key that cannot be used is never taken for a secret
+
 ## [9.0.1](https://github.com/viljami/edgewit/compare/v9.0.0...v9.0.1) - 2026-12-23
 
 ### Fixed
