@@ -1,6 +1,8 @@
 //! What a query looks for, by field, to mark in a hit's `highlight` ([`super`]): tokens of a `text` field, and the
 //! values of a `keyword` one, as the query searches the index for them.
 
+use std::convert::Infallible;
+
 use serde_json::Value;
 
 use super::{
@@ -13,12 +15,13 @@ use super::{
         phrase_prefix::PhrasePrefix,
         places::Places,
         query::Query,
-        query_string, runs,
-        spans::Span,
+        query_string, runs, span_query,
+        spans::Part,
         term_pattern::{self, Kind, TermPattern},
     },
     marker::Token,
-    phrase::{self, Phrase},
+    phrase::Phrase,
+    spans,
 };
 use crate::{
     fields,
@@ -69,7 +72,7 @@ pub struct Matcher {
 enum Find {
     Word(Word),
     Phrase(Phrase),
-    Span(Span),
+    Span(Part<Word>),
 }
 
 impl Matcher {
@@ -82,7 +85,7 @@ impl Matcher {
                 }
             }
             Find::Phrase(phrase) => phrase.mark(tokens, marked),
-            Find::Span(span) => phrase::mark_spans(span, tokens, marked),
+            Find::Span(span) => spans::mark(span, tokens, marked),
         }
     }
 }
@@ -137,7 +140,11 @@ impl Collector<'_> {
                 None => self.phrase_prefix(query),
             },
             Query::Places(query) => self.places(query),
-            Query::Spans(query) => self.add(&query.field, Find::Span(query.span.clone())),
+            Query::Spans(query) => {
+                let span = spans::of_span(&query.field, &query.span);
+                self.add(&query.field, Find::Span(span));
+            }
+            Query::Span(query) => self.span(&query.rule),
             Query::MultiMatch(query) => {
                 for query in &multi_match::queries(self.mappings, query) {
                     self.collect(query);
@@ -205,6 +212,17 @@ impl Collector<'_> {
                 find,
             });
         }
+    }
+
+    fn span(&mut self, rule: &span_query::Rule) {
+        let span = spans::of_rule(self.mappings, rule);
+        if span.is_masked() {
+            let words = span.words().into_iter();
+            return words.for_each(|(field, word)| self.word(field, word.clone()));
+        }
+        let span = span.map(&mut |(_, word)| Ok::<_, Infallible>(word.clone()));
+        let Ok(span) = span;
+        self.add(rule.field(), Find::Span(span));
     }
 
     fn exact(&mut self, field: &str, value: &Value) {
@@ -314,12 +332,7 @@ impl Collector<'_> {
     }
 
     fn fuzzy(&mut self, query: &Fuzzy) {
-        let options = &query.options;
-        let rule = Rule {
-            max_edits: options.fuzziness.distance(&query.value),
-            prefix_length: usize::try_from(options.prefix_length).unwrap_or(0),
-            transpositions: options.transpositions,
-        };
+        let rule = Rule::of(query);
         for (field, _) in &query.fields {
             let value = query.value_on(self.mappings, field);
             self.word(field, Word::Fuzzy(value, rule));
@@ -328,7 +341,7 @@ impl Collector<'_> {
 }
 
 /// The words that start with `start`.
-fn starting_with(field: &str, start: &str) -> Option<Word> {
+pub fn starting_with(field: &str, start: &str) -> Option<Word> {
     let matcher = term_pattern::Matcher::new(&TermPattern {
         kind: Kind::Prefix,
         field: field.to_owned(),

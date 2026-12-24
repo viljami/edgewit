@@ -157,7 +157,7 @@ fn kind(query: &Query, description: &str) -> &'static str {
         Query::MatchNone => "MatchNoDocsQuery",
         Query::Boosting(_) | Query::FunctionScore(_) => "FunctionScoreQuery",
         Query::Places(_) | Query::Intervals(_) => "IntervalQuery",
-        Query::Spans(_) => "SpanQuery",
+        Query::Spans(_) | Query::Span(_) => "SpanQuery",
         Query::TermPattern(query) => match query.kind {
             Kind::Term => "AutomatonQuery",
             Kind::Prefix => "PrefixQuery",

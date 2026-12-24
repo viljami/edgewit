@@ -189,6 +189,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::Places(_)
         | Query::Spans(_)
         | Query::Intervals(_)
+        | Query::Span(_)
         | Query::Fuzzy(_)
         | Query::QueryString(_)
         | Query::PhrasePrefix(_)
@@ -241,6 +242,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::Places(query) => vec![&query.field],
         Query::Spans(query) => vec![&query.field],
         Query::Intervals(query) => query.fields(),
+        Query::Span(query) => query.rule.fields(),
         Query::TermPattern(query) => vec![&query.field],
         Query::ConstantScore { filter, .. } | Query::AllFields(filter) | Query::Outside(filter) => {
             reads(filter)?

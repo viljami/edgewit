@@ -113,6 +113,10 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             query.boost,
         ),
         Query::Spans(query) => boosted(places::span(&query.field, &query.span), query.boost),
+        Query::Span(query) => boosted(
+            super::span_query::shown::rule(mappings, &query.rule),
+            query.boost,
+        ),
         Query::Intervals(query) => super::intervals::describe(mappings, query).map_or_else(
             || format!("MatchNoDocsQuery(\"{REASON}\")"),
             |shown| boosted(shown, query.boost),

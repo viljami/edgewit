@@ -135,6 +135,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         }
         Query::Percolate(query) => super::percolate::compile(ctx, query)?,
         Query::Intervals(query) => super::intervals::compile(ctx, query)?,
+        Query::Span(query) => super::span_query::compile::compile(ctx, query)?,
         Query::Related(query) => super::related::compile(ctx, query)?,
         Query::ParentId(query) => super::related::children_of(ctx, query)?,
     })

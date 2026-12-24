@@ -40,6 +40,14 @@ pub enum Kind {
     Regexp(u32),
 }
 
+impl TermPattern {
+    /// Whether it is a `term`, and no pattern.
+    #[must_use]
+    pub fn is_term(&self) -> bool {
+        self.kind == Kind::Term
+    }
+}
+
 impl Kind {
     pub(super) fn name(self) -> &'static str {
         match self {
