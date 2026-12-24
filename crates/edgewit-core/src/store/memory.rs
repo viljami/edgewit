@@ -28,9 +28,10 @@ pub(super) fn add_values(
     }
 }
 
-/// An index in memory, of one segment.
+/// An index in memory, of one segment, or none without documents: tantivy cannot look for terms in an empty segment.
 pub struct Memory {
     writer: SingleSegmentIndexWriter,
+    is_empty: bool,
     schema: SchemaFields,
 }
 
@@ -52,6 +53,7 @@ impl Memory {
             .map_err(io::Error::other)?;
         Ok(Self {
             writer,
+            is_empty: true,
             schema: fields,
         })
     }
@@ -67,6 +69,7 @@ impl Memory {
             document.add_text(self.schema.id, id);
         }
         add_values(&mut document, &self.schema, values);
+        self.is_empty = false;
         self.writer.add_document(document).map_err(io::Error::other)
     }
 
@@ -76,7 +79,12 @@ impl Memory {
     ///
     /// Any tantivy failure.
     pub fn searcher(self) -> io::Result<Searcher> {
-        let index = self.writer.finalize().map_err(io::Error::other)?;
+        let mut index = self.writer.finalize().map_err(io::Error::other)?;
+        if self.is_empty {
+            let settings = IndexSettings::default();
+            index = Index::create(RamDirectory::create(), index.schema(), settings)
+                .map_err(io::Error::other)?;
+        }
         let reader: IndexReader = index
             .reader_builder()
             .reload_policy(ReloadPolicy::Manual)
