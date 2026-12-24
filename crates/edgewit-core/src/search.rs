@@ -31,6 +31,7 @@ pub mod geo_query;
 pub mod heap;
 pub mod highlight;
 pub mod hit_count;
+pub mod intervals;
 pub mod knn;
 pub mod limits;
 pub mod lucene_regex;

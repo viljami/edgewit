@@ -86,6 +86,7 @@ pub enum Query {
     ScriptScore(Box<super::script_score::ScriptScore>),
     /// Documents whose saved query matches a document.
     Percolate(super::percolate::Percolate),
+    Intervals(super::intervals::Intervals),
     /// `constant_score`: `filter`, every match scored `boost`.
     ConstantScore {
         filter: Box<Query>,
@@ -179,6 +180,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "parent_id" => super::related::parent_id(body),
         "script_score" => super::script_score::parse(body),
         "percolate" => super::percolate::parse(body),
+        "intervals" => super::intervals::parse(body),
         "constant_score" => super::constant_score::parse(body),
         "_geo_bucket" => super::geo_query::bucket(body),
         "geo_bounding_box" => super::geo_query::bounding_box(body),

@@ -171,6 +171,12 @@ impl Matcher {
         }
     }
 
+    /// What every matching term starts with.
+    #[must_use]
+    pub fn prefix(&self) -> &str {
+        &self.prefix
+    }
+
     /// Whether `text` matches.
     #[must_use]
     pub fn matches(&self, text: &str) -> bool {

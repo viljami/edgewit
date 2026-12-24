@@ -9,7 +9,7 @@ use super::{
         compile::text,
         full_text::MatchPhrase,
         fuzzy::{Fuzzy, Rule, edits},
-        multi_match, normalized,
+        intervals, multi_match, normalized,
         phrase_prefix::PhrasePrefix,
         places::Places,
         query::Query,
@@ -149,6 +149,11 @@ impl Collector<'_> {
                 }
             }
             Query::Fuzzy(query) => self.fuzzy(query),
+            Query::Intervals(query) => {
+                for (field, word) in intervals::words(self.mappings, query) {
+                    self.word(&field, word);
+                }
+            }
             Query::TermPattern(query) => {
                 if let Some(start) = runs::starting(self.mappings, query) {
                     return self.collect(&start);

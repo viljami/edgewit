@@ -13,7 +13,7 @@ use crate::{
 pub mod length;
 mod marker;
 mod phrase;
-mod terms;
+pub(super) mod terms;
 mod values;
 
 pub use marker::{Marker, Markers};

@@ -8,25 +8,23 @@ use std::{borrow::Cow, collections::BTreeSet};
 use serde_json::Value;
 
 use super::{
+    boosting::Boosting,
     by_word::{self, by_word},
     compile::Context,
     covering::{NUM_TERMS, Needed, TermsSet},
-    full_text::{Match, MatchPhrase, Operator},
     fuzzy::Fuzzy,
     match_none::REASON,
-    normalized, pairs,
-    phrase_prefix::PhrasePrefix,
-    places::{Place, Places},
+    normalized,
     query::{Bool, Query},
     runs,
     term_pattern::{Kind, TermPattern},
 };
 use crate::{
-    analysis::Token,
     fields,
     mapping::{FieldType, Mappings, Seeks},
 };
 
+mod full_text;
 pub mod places;
 mod range;
 mod ranges;
@@ -75,10 +73,10 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         Query::Exists { field, boost } => boosted(constant_exists(mappings, field), *boost),
         Query::Ids { values, boost } => boosted(format!("_id:({})", values.join(" ")), *boost),
         Query::Bool(query) => boolean(mappings, query),
-        Query::Match(query) => matched(mappings, query),
+        Query::Match(query) => full_text::matched(mappings, query),
         Query::MatchPhrase(query) => match by_word::phrase(mappings, query) {
             Some(query) => describe(&query, mappings),
-            None => phrase(mappings, query),
+            None => full_text::phrase(mappings, query),
         },
         Query::TermPattern(query) => pattern(mappings, query),
         Query::Fuzzy(query) => boosted(near(mappings, query), query.boost),
@@ -94,15 +92,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         // Without the fields that the user may not see.
         Query::AllFields(query) | Query::Outside(query) => describe(query, mappings),
         Query::MatchNone => format!("MatchNoDocsQuery(\"{REASON}\")"),
-        Query::Boosting(query) => boosted(
-            format!(
-                "FunctionScoreQuery({}, scored by boost(queryboost(score({}))^{}))",
-                describe(&query.positive, mappings),
-                describe(&query.negative, mappings),
-                java_float(query.negative_boost)
-            ),
-            query.boost,
-        ),
+        Query::Boosting(query) => boosted(boosting(mappings, query), query.boost),
         Query::FunctionScore(query) => boosted(
             format!(
                 "function score ({}, functions: [{}])",
@@ -123,9 +113,13 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             query.boost,
         ),
         Query::Spans(query) => boosted(places::span(&query.field, &query.span), query.boost),
+        Query::Intervals(query) => super::intervals::describe(mappings, query).map_or_else(
+            || format!("MatchNoDocsQuery(\"{REASON}\")"),
+            |shown| boosted(shown, query.boost),
+        ),
         Query::MultiMatch(_) => "multi_match".to_owned(),
         Query::QueryString(query) => format!("query_string({})", query.query),
-        Query::PhrasePrefix(query) => phrase_prefix(mappings, query),
+        Query::PhrasePrefix(query) => full_text::phrase_prefix(mappings, query),
         Query::Nested(query) => boosted(
             format!(
                 "ToParentBlockJoinQuery ({})",
@@ -150,6 +144,15 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         Query::Geo { field, .. } => format!("geo({field})"),
         Query::Shape(query) => boosted(format!("geo_shape({})", query.field), query.boost),
     }
+}
+
+fn boosting(mappings: &Mappings, query: &Boosting) -> String {
+    format!(
+        "FunctionScoreQuery({}, scored by boost(queryboost(score({}))^{}))",
+        describe(&query.positive, mappings),
+        describe(&query.negative, mappings),
+        java_float(query.negative_boost)
+    )
 }
 
 /// An `exists` query, which looks for the field's name in a document where the field keeps no doc values.
@@ -287,7 +290,7 @@ fn is_boolean(query: &Query, mappings: &Mappings) -> bool {
                 return is_boolean(&words, mappings);
             }
             unboosted(query.boost)
-                && tokens(
+                && full_text::tokens(
                     mappings,
                     &query.field,
                     query.analyzer.as_deref(),
@@ -303,136 +306,6 @@ fn is_boolean(query: &Query, mappings: &Mappings) -> bool {
             .is_some_and(|query| is_boolean(&query, mappings)),
         _ => false,
     }
-}
-
-/// The tokens `text` makes with `field`'s search analyzer, or `analyzer`.
-fn tokens(
-    mappings: &Mappings,
-    field: &str,
-    analyzer: Option<&str>,
-    text: &str,
-    seeks: Seeks,
-) -> Option<Vec<Token>> {
-    let Some(FieldType::Text(mapped)) = fields::lookup(mappings, field) else {
-        return None;
-    };
-    let analyzer = mappings
-        .query_analyzer(mapped, analyzer, seeks)
-        .unwrap_or_else(|| mapped.analyzer_of(seeks));
-    Some(analyzer.analyze(text))
-}
-
-fn matched(mappings: &Mappings, query: &Match) -> String {
-    match by_word(mappings, query) {
-        Some(Query::Ids { .. }) => return wordless(false, query.boost),
-        Some(Query::MatchAll { .. }) => return wordless(true, query.boost),
-        Some(words) => return describe(&words, mappings),
-        None => {}
-    }
-    let field = &query.field;
-    let Some(words) = tokens(
-        mappings,
-        field,
-        query.analyzer.as_deref(),
-        &text(&query.query),
-        Seeks::Words,
-    ) else {
-        return boosted(term(mappings, field, &query.query), query.boost);
-    };
-    if words.is_empty() {
-        return wordless(query.zero_terms_all, query.boost);
-    }
-    let terms: Vec<String> = words
-        .iter()
-        .map(|word| boosted(format!("{field}:{}", word.text), mappings.boost(field)))
-        .collect();
-    let shown = match (terms.as_slice(), query.operator) {
-        ([one], _) => one.clone(),
-        (_, Operator::And) => terms
-            .iter()
-            .map(|t| format!("+{t}"))
-            .collect::<Vec<_>>()
-            .join(" "),
-        (_, Operator::Or) => {
-            let joined = terms.join(" ");
-            match query
-                .minimum_should_match
-                .as_deref()
-                .and_then(|minimum| minimum.parse::<i64>().ok())
-                .filter(|&minimum| minimum > 0)
-            {
-                Some(minimum) => format!("({joined})~{minimum}"),
-                None => joined,
-            }
-        }
-    };
-    boosted(shown, query.boost)
-}
-
-fn phrase(mappings: &Mappings, query: &MatchPhrase) -> String {
-    let field = &query.field;
-    let Some(words) = tokens(
-        mappings,
-        field,
-        query.analyzer.as_deref(),
-        &text(&query.query),
-        Seeks::Phrase,
-    ) else {
-        return boosted(term(mappings, field, &query.query), query.boost);
-    };
-    let shown = match words.as_slice() {
-        [] => return wordless(query.zero_terms_all, query.boost),
-        [one] => constant(
-            mappings,
-            field,
-            boosted(format!("{field}:{}", one.text), mappings.boost(field)),
-        ),
-        _ => {
-            let pairs = pairs::of_words(mappings, (field, query.slop), &words, 0);
-            let (field, words) = match &pairs {
-                Some((path, pairs)) => (path, pairs),
-                None => (field, &words),
-            };
-            let words = words.iter();
-            let places: Vec<(Vec<&str>, u32)> = words
-                .map(|word| (vec![word.text.as_str()], word.position))
-                .collect();
-            constant(mappings, field, places::phrase(field, &places, query.slop))
-        }
-    };
-    boosted(shown, query.boost)
-}
-
-fn phrase_prefix(mappings: &Mappings, query: &PhrasePrefix) -> String {
-    if let Some(query) = by_word::phrase_prefix(mappings, query) {
-        return describe(&query, mappings);
-    }
-    let words = tokens(
-        mappings,
-        &query.field,
-        query.analyzer.as_deref(),
-        &query.query,
-        Seeks::Phrase,
-    );
-    let words = words.unwrap_or_default();
-    if words.is_empty() {
-        return wordless(query.zero_terms_all, query.boost);
-    }
-    let words = words.into_iter();
-    let query = Places {
-        field: query.field.clone(),
-        places: words
-            .map(|word| Place {
-                words: vec![word.text],
-                position: word.position,
-            })
-            .collect(),
-        slop: query.slop,
-        max_expansions: Some(query.max_expansions),
-        boost: query.boost,
-    };
-    let shown = constant(mappings, &query.field, places::query(&query));
-    boosted(shown, query.boost)
 }
 
 /// `shown`, whose score does not depend on what it finds in a `match_only_text` field.
