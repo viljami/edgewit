@@ -4,7 +4,7 @@ description: Change every search of an index on the server. Add a filter, rename
 ---
 
 A search pipeline sits between an application and its indices. It changes a search before it runs, and the answer before it is
-sent. Since vNEXT, Edgewit has OpenSearch's pipelines with seven of its processors.
+sent. Since 14.3.0, Edgewit has OpenSearch's pipelines with seven of its processors.
 
 ## Hide what is discontinued
 
