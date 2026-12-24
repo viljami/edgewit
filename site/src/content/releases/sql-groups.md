@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 15.0.0
 ---
 
 SQL's `GROUP BY`, `HAVING` and aggregates and PPL's `stats` take [expressions](../../guides/sql/#groups), such as `sum(bytes) / count(*)` by `year(ts)`.

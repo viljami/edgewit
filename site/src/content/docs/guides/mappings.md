@@ -765,7 +765,7 @@ Objects that change on their own, such as the offers of a product, are better of
 
 ### Fields of objects outside of `nested`
 
-`items.color` belongs to the items, not to the order. Outside of `nested`, a query, a sort or an aggregation finds no value there (vNEXT). When
+`items.color` belongs to the items, not to the order. Outside of `nested`, a query, a sort or an aggregation finds no value there (15.0.0). When
 some searches care which values belong together and others do not, give the order a copy with `include_in_root`:
 
 ```json

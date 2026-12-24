@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 15.0.0
 ---
 
 Only `nested` queries, sorts and aggregations see the fields of `nested` objects, and
