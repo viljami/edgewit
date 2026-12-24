@@ -119,3 +119,6 @@ fn jaro_winkler(a: &[u16], b: &[u16]) -> f32 {
     }
     jaro + f32::min(0.1, 1.0 / longest) * start * (1.0 - jaro)
 }
+
+#[cfg(test)]
+mod tests;

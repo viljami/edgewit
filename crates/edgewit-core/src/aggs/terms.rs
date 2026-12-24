@@ -122,3 +122,6 @@ pub fn parse(fields: &[&Field]) -> Result<AggKind, IndexError> {
         options: Box::new(options),
     })
 }
+
+#[cfg(test)]
+mod tests;
