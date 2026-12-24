@@ -69,6 +69,7 @@ pub fn moment(
 /// OpenSearch's error for a date that does not parse in `format`.
 #[must_use]
 pub fn unparsable(text: &str, format: &str) -> IndexError {
+    let (_, format) = date_format::split_locale(format);
     let reason = format!("failed to parse date field [{text}] with format [{format}]");
     IndexError::parse(format!("{reason}: [{reason}]"))
 }

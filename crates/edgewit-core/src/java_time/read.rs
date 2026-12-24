@@ -1,8 +1,6 @@
 //! Reading text with a pattern.
 
-use super::{
-    DAYS, Item, MONTHS, Names, Number, Parsed, Pattern, Sign, ZoneForm, name, resolve::Fields,
-};
+use super::{Item, Locale, Number, Parsed, Pattern, Sign, ZoneForm, resolve::Fields};
 use crate::{aggs::zone::Zone, date_format::Fill};
 
 /// A date read from text, and the nanoseconds past its millisecond.
@@ -22,7 +20,7 @@ impl Pattern {
     /// `text` read with the pattern, its missing parts filled as `fill` asks.
     pub(crate) fn read(&self, text: &str, fill: Fill) -> Option<Read> {
         let mut reader = Reader {
-            names: self.names,
+            locale: self.locale,
             any_case: false,
             fields: Fields::default(),
         };
@@ -30,14 +28,14 @@ impl Pattern {
         if !rest.is_empty() {
             return None;
         }
-        reader.fields.resolve(self.style, fill)
+        reader.fields.resolve(self.style, fill, self.locale.week)
     }
 }
 
 /// What a text gave so far.
 #[derive(Debug, Clone)]
 struct Reader {
-    names: Names,
+    locale: Locale,
     any_case: bool,
     fields: Fields,
 }
@@ -88,26 +86,20 @@ impl Reader {
                 Some(rest)
             }
             Item::Name('M', width) => {
-                let (at, rest) = named(text, &MONTHS, *width, self.names)?;
+                let (at, rest) = named(text, self.locale.months(*width))?;
                 self.fields.month = Some(i64::try_from(at).ok()? + 1);
                 Some(rest)
             }
-            Item::Name(_, width) => named(text, &DAYS, *width, self.names).map(|(_, rest)| rest),
+            Item::Name(_, width) => named(text, self.locale.days(*width)).map(|(_, rest)| rest),
             Item::Half => {
-                let half = text.get(..2)?;
-                let pm = match (half, self.names) {
-                    ("AM", _) => false,
-                    ("PM", _) => true,
-                    (half, Names::English) if half.eq_ignore_ascii_case("am") => false,
-                    (half, Names::English) if half.eq_ignore_ascii_case("pm") => true,
-                    _ => return None,
-                };
-                self.fields.pm = Some(pm);
-                Some(&text[2..])
+                let (half, rest) = named(text, self.locale.halves())?;
+                self.fields.pm = Some(half == 1);
+                Some(rest)
             }
             Item::Offset(letter, width) => {
                 let (offset, rest) = offset(*letter, *width, text)?;
                 self.fields.zone = Some(Zone::Fixed(offset));
+                self.fields.is_offset = true;
                 Some(rest)
             }
             Item::Zone(form) => {
@@ -172,22 +164,13 @@ fn digits(text: &str, least: usize, most: usize) -> Option<(&str, &str)> {
     (len >= least && len > 0).then(|| text.split_at(len))
 }
 
-/// The position of the name in `names` that `text` starts with, and the text after it.
-fn named<'t>(
-    text: &'t str,
-    full_names: &[&str],
-    width: usize,
-    names: Names,
-) -> Option<(usize, &'t str)> {
-    full_names.iter().enumerate().find_map(|(at, full)| {
-        let wanted = name(full, width, names);
-        let start = text.get(..wanted.len())?;
-        let matches = match names {
-            Names::Root => start == wanted,
-            Names::English => start.eq_ignore_ascii_case(wanted),
-        };
-        matches.then(|| (at, &text[wanted.len()..]))
-    })
+/// The position of the longest name in `names` that `text` starts with, and the text after it.
+fn named<'t>(text: &'t str, names: &[&str]) -> Option<(usize, &'t str)> {
+    let found = names
+        .iter()
+        .enumerate()
+        .filter_map(|(at, name)| Some((at, text.strip_prefix(name)?)));
+    found.min_by_key(|(_, rest)| rest.len())
 }
 
 /// An offset at the start of `text` in milliseconds, and the text after it. `Z`: `+HHMM` (`ZZZZZ`: `+HH:MM` or `Z`);

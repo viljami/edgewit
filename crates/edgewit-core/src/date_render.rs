@@ -3,8 +3,8 @@
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/date/>
 
 use crate::{
-    date_format::{named, snake},
-    java_time::{Names, Pattern},
+    date_format::{named, snake, split_locale},
+    java_time::{Locale, Pattern},
     moment::Moment,
 };
 
@@ -25,6 +25,8 @@ pub fn render_at(format: &str, millis: i64, offset: i64) -> String {
 #[must_use]
 pub fn render_moment(format: &str, moment: Moment, offset: i64) -> String {
     let Moment { millis, nanos } = moment;
+    let (tag, format) = split_locale(format);
+    let format = format.strip_prefix('8').unwrap_or(format);
     let first = format.split("||").next().unwrap_or_default();
     match first {
         "epoch_micros" => with_fraction(
@@ -38,7 +40,7 @@ pub fn render_moment(format: &str, moment: Moment, offset: i64) -> String {
         ),
         name => match named(&snake(name)) {
             Some(named) => named.write.write(moment, offset),
-            None => pattern(name, moment, offset),
+            None => pattern(name, Locale::of(tag), moment, offset),
         },
     }
 }
@@ -53,10 +55,10 @@ fn with_fraction(whole: i128, fraction: &str) -> String {
 
 /// `moment` as local time `offset` milliseconds from UTC in a Java pattern ([`crate::java_time`]); in the ISO
 /// format when the pattern is not one Edgewit reads.
-fn pattern(pattern: &str, moment: Moment, offset: i64) -> String {
+fn pattern(pattern: &str, locale: Locale, moment: Moment, offset: i64) -> String {
     let iso = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
-    Pattern::compile(pattern, Names::Root)
-        .or_else(|_| Pattern::compile(iso, Names::Root))
+    Pattern::compile(pattern, locale)
+        .or_else(|_| Pattern::compile(iso, Locale::ROOT))
         .map(|pattern| pattern.write(moment, offset))
         .unwrap_or_default()
 }

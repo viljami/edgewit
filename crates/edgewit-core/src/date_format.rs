@@ -1,12 +1,17 @@
 //! Dates in a field's `format` (spec §4: built-in formats joined with `||`), read as epoch milliseconds, as
 //! OpenSearch stores them. A format may also be a Java pattern such as `dd/MM/yyyy` (ADR 0008, ADR 0075), read as
 //! [`crate::java_time`] reads it, and may start with OpenSearch's legacy `8` prefix.
+//!
+//! A field's `locale` goes with its `format` everywhere: `{fr}d MMMM yyyy` reads `2 mai 2024`. No Java pattern has a
+//! `{`, so no `format` of a user starts so.
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/date/>
+
+use std::borrow::Cow;
 
 use serde_json::Value;
 
 use crate::{
-    java_time::{Names, Parsed, Pattern, PatternError, Read},
+    java_time::{Locale, Parsed, Pattern, PatternError, Read},
     moment::Moment,
 };
 
@@ -40,7 +45,7 @@ pub fn check(format: &str) -> Result<(), FormatError> {
         if epoch_unit(part).is_some() || named(&snake(part)).is_some() {
             continue;
         }
-        Pattern::compile(part, Names::Root).map_err(|error| match error {
+        Pattern::compile(part, Locale::ROOT).map_err(|error| match error {
             PatternError::Invalid(reason) => {
                 FormatError::Invalid(format!("Invalid format: [{part}]: {reason}"))
             }
@@ -50,6 +55,31 @@ pub fn check(format: &str) -> Result<(), FormatError> {
     Ok(())
 }
 
+/// `format` with the names of the locale `tag`, as [`crate::java_time::tag`] shows it.
+#[must_use]
+pub fn with_locale(format: &str, tag: &str) -> String {
+    format!("{{{tag}}}{format}")
+}
+
+/// The locale's tag that [`with_locale`] gave `format`, empty for the root, and the format without it.
+#[must_use]
+pub fn split_locale(format: &str) -> (&str, &str) {
+    format
+        .strip_prefix('{')
+        .and_then(|rest| rest.split_once('}'))
+        .unwrap_or(("", format))
+}
+
+/// The `given` format of a request for a field of the format `own`, in the field's locale; `own` when none is given.
+#[must_use]
+pub fn for_field<'a>(given: Option<&'a str>, own: &'a str) -> Cow<'a, str> {
+    match (given, split_locale(own).0) {
+        (None, _) => own.into(),
+        (Some(given), "") => given.into(),
+        (Some(given), tag) => with_locale(given, tag).into(),
+    }
+}
+
 /// Which end of a partial date fills its missing parts: the start (`2026-01-02` is 00:00) or, for the upper bound of
 /// `lte` and `gt`, the last millisecond (23:59:59.999). A missing month or day is the first at both ends, as in
 /// OpenSearch: `2026` ends with January 1st.
@@ -57,6 +87,13 @@ pub fn check(format: &str) -> Result<(), FormatError> {
 pub enum Fill {
     Start,
     End,
+    /// As `Start`, for the ingest processors: a date without a year is one of `year`, the days past the end of its month
+    /// are the last, and its offset counts for nothing. In a processor with a time zone, no offset that a Java pattern
+    /// reads counts.
+    Ingest {
+        year: i64,
+        has_zone: bool,
+    },
 }
 
 /// Whether `value` parses with any of the `||`-separated formats in `format`. A JSON number is read as its text, as
@@ -106,13 +143,14 @@ pub fn read(format: &str, text: &str, fill: Fill) -> Option<Parsed> {
 
 /// As [`read`], to the nanosecond.
 pub(crate) fn read_exactly(format: &str, text: &str, fill: Fill) -> Option<Read> {
+    let (tag, format) = split_locale(format);
     let format = format.strip_prefix('8').unwrap_or(format);
     format
         .split("||")
-        .find_map(|name| read_as(name, text, fill))
+        .find_map(|name| read_as(name, text, fill, tag))
 }
 
-fn read_as(format: &str, text: &str, fill: Fill) -> Option<Read> {
+fn read_as(format: &str, text: &str, fill: Fill, tag: &str) -> Option<Read> {
     if let Some(named) = named(format) {
         return named.read.read(text, fill);
     }
@@ -121,7 +159,9 @@ fn read_as(format: &str, text: &str, fill: Fill) -> Option<Read> {
     }
     match named(&snake(format)) {
         Some(named) => named.read.read(text, fill),
-        None => Pattern::compile(format, Names::Root).ok()?.read(text, fill),
+        None => Pattern::compile(format, Locale::of(tag))
+            .ok()?
+            .read(text, fill),
     }
 }
 
@@ -149,7 +189,7 @@ fn epoch(text: &str, unit: i64, fill: Fill) -> Option<Read> {
     }
     let whole = i128::from(whole.parse::<i64>().ok()?) * i128::from(unit);
     let part: i128 = match (fraction, fill) {
-        ("", Fill::Start) => 0,
+        ("", Fill::Start | Fill::Ingest { .. }) => 0,
         ("", Fill::End) => i128::from(unit) - 1,
         (fraction, _) => format!("{fraction:0<places$}").parse().ok()?,
     };
@@ -158,8 +198,12 @@ fn epoch(text: &str, unit: i64, fill: Fill) -> Option<Read> {
         (true, 9) => part - whole,
         (true, _) => -whole - part,
     };
+    let millis = i64::try_from(nanos.div_euclid(1_000_000)).ok()?;
     Some(Read {
-        parsed: Parsed::Local(i64::try_from(nanos.div_euclid(1_000_000)).ok()?),
+        parsed: match fill {
+            Fill::Ingest { .. } => Parsed::Instant(millis),
+            Fill::Start | Fill::End => Parsed::Local(millis),
+        },
         nanos: u32::try_from(nanos.rem_euclid(1_000_000)).ok()?,
     })
 }

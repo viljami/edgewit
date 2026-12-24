@@ -125,6 +125,7 @@ fn date(field: &FieldType, value: &Value) -> Option<IndexError> {
     if let Some(moment) = date_format::moment(format, value) {
         return moment.in_nanos().err();
     }
+    let (_, format) = date_format::split_locale(format);
     let why = format!(
         "failed to parse date field [{}] with format [{format}]",
         preview(value)

@@ -4,18 +4,20 @@
 //! Letters: `y` and `u` (year; `yy` is 2000–2099), `M` (`MM`, or `MMM` for `Jan`), `d`, `D` (day of year), `H`, `h`
 //! with `a` (`AM`/`PM`), `m`, `s`, `S` to `SSSSSSSSS`, `E` (`Mon`), `Z` (`+0200`; `ZZZZZ` is `Z` or `+02:00`), `X` to
 //! `XXX` (`Z`, `+02`, `+0200` or `+02:00`) and `x` to `xxx` (the same without `Z`); quoted text and `[optional]`
-//! sections. For `Locale.ROOT` also `YYYY`, `w` and `e` (the ISO week's year, the week and the weekday). A single letter reads a number of any width and a doubled one exactly two digits, as Java does; a run of
-//! digits shared by adjacent numbers leaves the fixed-width ones theirs (`yyyyMMdd`).
+//! sections; `YYYY`, `w` and `e` (a week's year, the week and the weekday). A single letter reads a number of any width
+//! and a doubled one exactly two digits, as Java does; a run of digits shared by adjacent numbers leaves the
+//! fixed-width ones theirs (`yyyyMMdd`).
 //!
-//! Mappings and queries use OpenSearch's `Locale.ROOT`: month and day names are their three-letter forms, also for
-//! `MMMM` and `EEEE`, and names and `AM`/`PM` must match their case. The ingest processors use `Locale.ENGLISH`:
-//! `MMMM` is `January`, and names match in any case.
+//! The names of months, weekdays and day halves, which must match their case, and the first day of a week are those of
+//! a [`Locale`]. OpenSearch uses the root unless a date field or an ingest processor names another.
 //! <https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/format/DateTimeFormatter.html>
 
+mod locale;
 mod read;
 mod resolve;
 mod write;
 
+pub use locale::{Locale, language_tag, tag};
 pub(crate) use read::Read;
 pub(crate) use write::iso;
 
@@ -24,39 +26,6 @@ const MOST_DIGITS: usize = 19;
 
 /// The letters Java knows and Edgewit does not read: a pattern with one is valid, but not supported.
 const UNSUPPORTED_LETTERS: &str = "GQqLWckKFBgnNAVvzOp";
-
-pub(crate) const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-pub(crate) const DAYS: [&str; 7] = [
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-    "Sunday",
-];
-
-/// How month and day names, and `AM`/`PM`, are written and read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Names {
-    /// `Locale.ROOT`: three-letter names in their case.
-    Root,
-    /// `Locale.ENGLISH`: whole names from four letters on, in any case.
-    English,
-}
 
 /// One piece of a pattern.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,7 +54,7 @@ pub(crate) enum Item {
 }
 
 /// A number from `least` to `most` digits wide. `field` is the pattern letter of what it counts; `x`, `w` and `e` are
-/// the ISO week's year, the week and the weekday.
+/// the week's year, the week and the weekday.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Number {
     pub field: char,
@@ -126,7 +95,7 @@ impl Number {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pattern {
     items: Vec<Item>,
-    names: Names,
+    locale: Locale,
     style: Style,
 }
 
@@ -172,19 +141,19 @@ impl Parsed {
 }
 
 impl Pattern {
-    pub(crate) fn of(items: Vec<Item>, names: Names, style: Style) -> Self {
+    pub(crate) fn of(items: Vec<Item>, locale: Locale, style: Style) -> Self {
         Self {
             items,
-            names,
+            locale,
             style,
         }
     }
 
-    /// Parses `pattern` with English names, as the ingest processors use it; `None` when Java refuses it or it has
-    /// a letter Edgewit does not read.
+    /// Parses `pattern` with the names of the root; `None` when Java refuses it or it has a letter Edgewit does not
+    /// read.
     #[must_use]
     pub fn new(pattern: &str) -> Option<Self> {
-        Self::compile(pattern, Names::English).ok()
+        Self::compile(pattern, Locale::ROOT).ok()
     }
 
     /// Parses `pattern`.
@@ -192,7 +161,7 @@ impl Pattern {
     /// # Errors
     ///
     /// [`PatternError::Invalid`] with Java's message, or [`PatternError::Unsupported`].
-    pub fn compile(pattern: &str, names: Names) -> Result<Self, PatternError> {
+    pub fn compile(pattern: &str, locale: Locale) -> Result<Self, PatternError> {
         let mut stack: Vec<Vec<Item>> = vec![Vec::new()];
         let mut chars = pattern.chars().peekable();
         while let Some(ch) = chars.next() {
@@ -221,7 +190,7 @@ impl Pattern {
                         chars.next();
                         width += 1;
                     }
-                    field(ch, width, names)?
+                    field(ch, width)?
                 }
                 ch => Item::Text(ch.to_string()),
             };
@@ -237,7 +206,7 @@ impl Pattern {
         }
         Ok(Self::of(
             stack.pop().unwrap_or_default(),
-            names,
+            locale,
             Style::Strict,
         ))
     }
@@ -281,7 +250,7 @@ fn quoted(
 }
 
 /// The field for `width` times `letter`, or Java's refusal.
-fn field(letter: char, width: usize, names: Names) -> Result<Item, PatternError> {
+fn field(letter: char, width: usize) -> Result<Item, PatternError> {
     let most = match letter {
         'y' | 'u' | 'Y' => usize::MAX,
         'd' | 'H' | 'h' | 'm' | 's' | 'w' => 2,
@@ -308,14 +277,13 @@ fn field(letter: char, width: usize, names: Names) -> Result<Item, PatternError>
             "Too many pattern letters: {letter}"
         )));
     }
-    // Narrow names, offsets with seconds or a `GMT` prefix, and weeks that do not start on Monday.
+    // Narrow names, offsets with seconds or a `GMT` prefix, and the short forms of a week's year and weekday.
     let unsupported = match letter {
         'M' | 'E' => width == 5,
         'Z' => width == 4,
         'X' | 'x' => width >= 4,
-        'Y' => names == Names::English || width < 4,
-        'w' => names == Names::English,
-        'e' => names == Names::English || width > 1,
+        'Y' => width < 4,
+        'e' => width > 1,
         _ => false,
     };
     if unsupported {
@@ -345,15 +313,6 @@ fn field(letter: char, width: usize, names: Names) -> Result<Item, PatternError>
         ('y' | 'u', _) | (_, 1) => number(width, MOST_DIGITS, Sign::Minus),
         _ => number(width, width, Sign::Never),
     })
-}
-
-/// A month or day name as `width` letters ask it in `names`.
-pub(crate) fn name(full: &str, width: usize, names: Names) -> &str {
-    if width >= 4 && names == Names::English {
-        full
-    } else {
-        &full[..3]
-    }
 }
 
 #[cfg(test)]

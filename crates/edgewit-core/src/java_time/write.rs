@@ -2,7 +2,10 @@
 
 use std::fmt::Write;
 
-use super::{DAYS, Item, MONTHS, Names, Number, Pattern, Sign, name, resolve::first_week};
+use super::{
+    Item, Locale, Number, Pattern, Sign,
+    resolve::{first_week, week_year},
+};
 use crate::{
     date_format::{civil_from_days, days_from_civil},
     moment::Moment,
@@ -19,6 +22,8 @@ struct Local {
     day_of_year: i64,
     /// From Monday, 0.
     weekday: i64,
+    /// From the day that the locale's weeks start with, 1.
+    day_of_week: i64,
     week_year: i64,
     week: i64,
     of_day: i64,
@@ -39,23 +44,25 @@ impl Pattern {
         let local = moment.millis + offset;
         let days = local.div_euclid(MILLIS_PER_DAY);
         let (year, month, day) = civil_from_days(days);
-        // 1970-01-01 was a Thursday. A week belongs to the year of its Thursday.
+        // 1970-01-01 was a Thursday.
         let weekday = (days + 3).rem_euclid(7);
-        let (week_year, _, _) = civil_from_days(days - weekday + 3);
+        let weeks = self.locale.week;
+        let week_year = week_year(days, year, weeks);
         let parts = Local {
             year,
             month,
             day,
             day_of_year: days - days_from_civil(year, 1, 1) + 1,
             weekday,
+            day_of_week: (weekday - weeks.starts).rem_euclid(7) + 1,
             week_year,
-            week: (days - first_week(week_year)) / 7 + 1,
+            week: (days - first_week(week_year, weeks)) / 7 + 1,
             of_day: local.rem_euclid(MILLIS_PER_DAY),
             nanos: moment.nanos,
             offset,
         };
         let mut out = String::new();
-        write_items(&mut out, &self.items, &parts, self.names);
+        write_items(&mut out, &self.items, &parts, self.locale);
         out
     }
 }
@@ -68,16 +75,16 @@ pub(crate) fn iso(moment: Moment) -> String {
         (_, nanos) if nanos % 1000 == 0 => ".SSSSSS",
         _ => ".SSSSSSSSS",
     };
-    Pattern::compile(&format!("yyyy-MM-dd'T'HH:mm:ss{fraction}'Z'"), Names::Root)
+    Pattern::compile(&format!("yyyy-MM-dd'T'HH:mm:ss{fraction}'Z'"), Locale::ROOT)
         .map(|pattern| pattern.write(moment, 0))
         .unwrap_or_default()
 }
 
-fn write_items(out: &mut String, items: &[Item], parts: &Local, names: Names) {
+fn write_items(out: &mut String, items: &[Item], parts: &Local, locale: Locale) {
     for item in items {
         match item {
             Item::Text(text) => out.push_str(text),
-            Item::Optional(section) => write_items(out, section, parts, names),
+            Item::Optional(section) => write_items(out, section, parts, locale),
             Item::AnyCase => {}
             Item::Number(number) => write_number(out, *number, parts),
             Item::ShortYear => {
@@ -89,13 +96,13 @@ fn write_items(out: &mut String, items: &[Item], parts: &Local, names: Names) {
                 out.push_str(&fraction[..digits.clamp(*least, *most)]);
             }
             Item::Name('M', width) => {
-                out.push_str(name(MONTHS[parts.month as usize - 1], *width, names));
+                out.push_str(locale.months(*width)[parts.month as usize - 1]);
             }
             Item::Name(_, width) => {
                 let day = usize::try_from(parts.weekday).unwrap_or(0);
-                out.push_str(name(DAYS[day], *width, names));
+                out.push_str(locale.days(*width)[day]);
             }
-            Item::Half => out.push_str(if parts.of_day < NOON { "AM" } else { "PM" }),
+            Item::Half => out.push_str(locale.halves()[usize::from(parts.of_day >= NOON)]),
             Item::Offset(letter, width) => write_offset(out, *letter, *width, parts.offset),
             Item::Zone(_) => write_offset(out, 'X', 3, parts.offset),
         }
@@ -110,7 +117,7 @@ fn write_number(out: &mut String, number: Number, parts: &Local) {
         'D' => parts.day_of_year,
         'x' => parts.week_year,
         'w' => parts.week,
-        'e' => parts.weekday + 1,
+        'e' => parts.day_of_week,
         'H' => hour,
         'h' => (hour + 11) % 12 + 1,
         'm' => parts.of_day / 60_000 % 60,

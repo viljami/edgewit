@@ -2,7 +2,7 @@
 //! and OpenSearch's shard-time errors (a field type an aggregation cannot use, a bad order path, a missing
 //! interval or range list).
 
-use std::sync::Arc;
+use std::{borrow::Cow, sync::Arc};
 
 use serde_json::Value;
 use tantivy::{DocId, SegmentReader};
@@ -158,8 +158,12 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
                 return Err(no_ranges(agg));
             }
             for spec in specs {
-                let format = agg.source.format.as_deref().or(date_format.as_deref());
-                let at = |value: &Value| match (dates, format) {
+                let given = agg.source.format.as_deref();
+                let format = match &date_format {
+                    Some(own) => Some(date_format::for_field(given, own)),
+                    None => given.map(Cow::from),
+                };
+                let at = |value: &Value| match (dates, &format) {
                     (Some(zone), Some(format)) => date_bound(value, format, zone),
                     _ => match number(value) {
                         None if matches!(value, Value::String(_)) => {

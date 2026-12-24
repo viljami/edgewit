@@ -4,7 +4,7 @@
 use std::{collections::HashMap, iter::Peekable, str::Chars, sync::LazyLock};
 
 use super::table::TABLE;
-use crate::java_time::{Item, Names, Number, Pattern, Sign, Style, ZoneForm, push};
+use crate::java_time::{Item, Locale, Number, Pattern, Sign, Style, ZoneForm, push};
 
 /// A built-in format.
 pub(crate) struct Named {
@@ -14,7 +14,7 @@ pub(crate) struct Named {
 
 static NAMED: LazyLock<HashMap<&str, Named>> = LazyLock::new(|| {
     let pattern = |text: &str, style: Style| {
-        Pattern::of(items(&mut text.chars().peekable()), Names::Root, style)
+        Pattern::of(items(&mut text.chars().peekable()), Locale::ROOT, style)
     };
     TABLE
         .into_iter()

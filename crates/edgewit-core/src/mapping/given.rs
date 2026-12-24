@@ -74,6 +74,7 @@ fn has(kind: &str, field: &FieldType, param: &str) -> bool {
         }
         values::COERCE => fields::is_number(field),
         SKIP_LIST => has_skip_list(field),
+        "locale" => is_date(field),
         "boost" | "index_options" | EAGER => is_word,
         _ => false,
     }
