@@ -42,7 +42,7 @@ Measured on OpenSearch 3.10.1:
   field without an index and doc values. Writing such large keywords as terms made the next commit slow: 2,000 values of
   10 KB took 2.7 s, and take 0.02 s without. Numbers, dates and booleans keep their columns: Edgewit reads them itself,
   for data retention for example.
-- A `keyword` with `index: false` alone still writes its terms next to its column (issue #428).
+- A `keyword` with `index: false` alone wrote its terms next to its column until ADR 0231.
 - **Documented divergences:** `store` and `norms` still change nothing. `ignore_above` on a type other than `keyword` is
   accepted, where OpenSearch refuses the parameter, so that snapshots of such indices can still be restored. When a
   query over several fields meets more than one that cannot be searched, OpenSearch names one in hash order, Edgewit
