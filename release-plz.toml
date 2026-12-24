@@ -50,9 +50,12 @@ git_release_name = "v{{ version }}"
 changelog_update = true
 changelog_path = "CHANGELOG.md"
 changelog_include = [
+  "edgewit-alerting",
   "edgewit-cluster",
   "edgewit-core",
   "edgewit-crypto",
+  "edgewit-metrics",
+  "edgewit-notifications",
   "edgewit-objectstore",
   "edgewit-security",
   "edgewit-bench",
@@ -68,6 +71,12 @@ changelog_include = [
 # After the first release that has it, a crate that ships changes to `version_group = "edgewit"` here and to
 # `version.workspace = true` in its Cargo.toml, in a PR that merges before the next release does. Without that its
 # changes do not count towards a release. A test helper stays as it is.
+# In the first release after that, a `feat` or a breaking change in that crate alone counts as a patch, because the last
+# tag has the crate at 0.0.0. One that also touches another crate counts as it should.
+[[package]]
+name = "edgewit-alerting"
+version_group = "edgewit"
+
 [[package]]
 name = "edgewit-cluster"
 version_group = "edgewit"
@@ -81,14 +90,12 @@ name = "edgewit-crypto"
 version_group = "edgewit"
 
 [[package]]
-name = "edgewit-alerting"
-release = false
-git_only = false
+name = "edgewit-metrics"
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-notifications"
-release = false
-git_only = false
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-objectstore"
@@ -112,11 +119,6 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-testkit-mmdb"
-release = false
-git_only = false
-
-[[package]]
-name = "edgewit-metrics"
 release = false
 git_only = false
 

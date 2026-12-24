@@ -1,7 +1,7 @@
 [package]
 name = "edgewit-metrics"
 description = "Reads the metrics that OpenTelemetry clients and Prometheus send, and makes a document of each data point (library)."
-version = "0.0.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
