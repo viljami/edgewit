@@ -1,0 +1,130 @@
+---
+source: crates/edgewit-e2e/tests/compat/default_fields.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "{index}": {
+        "defaults": {
+          "index.highlight.max_analyzed_offset": "1000000",
+          "index.max_refresh_listeners": "1000",
+          "index.max_script_fields": "32",
+          "index.query.default_field": [
+            "*"
+          ]
+        },
+        "settings": {}
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_settings/index.query.default_field,index.highlight.*,index.max_refresh*,index.max_script*?include_defaults=true&flat_settings=true",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"max_script_fields\":5,\"query.default_field\":[\"title\",\"body\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "defaults": {
+          "index.highlight.max_analyzed_offset": "1000000",
+          "index.max_refresh_listeners": "1000"
+        },
+        "settings": {
+          "index.max_script_fields": "5",
+          "index.query.default_field": [
+            "title",
+            "body"
+          ]
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_settings/index.query.default_field,index.highlight.*,index.max_refresh*,index.max_script*?include_defaults=true&flat_settings=true",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"highlight\":{\"max_analyzed_offset\":\"10\"},\"query\":{\"default_field\":\"title,body\"}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "defaults": {
+          "index.max_refresh_listeners": "1000"
+        },
+        "settings": {
+          "index.highlight.max_analyzed_offset": "10",
+          "index.max_script_fields": "5",
+          "index.query.default_field": "title,body"
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_settings/index.query.default_field,index.highlight.*,index.max_refresh*,index.max_script*?include_defaults=true&flat_settings=true",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"max_refresh_listeners\":0,\"query.default_field\":[5]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "defaults": {},
+        "settings": {
+          "index.highlight.max_analyzed_offset": "10",
+          "index.max_refresh_listeners": "0",
+          "index.max_script_fields": "5",
+          "index.query.default_field": [
+            "5"
+          ]
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_settings/index.query.default_field,index.highlight.*,index.max_refresh*,index.max_script*?include_defaults=true&flat_settings=true",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"max_script_fields\":null,\"query.default_field\":null}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "defaults": {
+          "index.max_script_fields": "32",
+          "index.query.default_field": [
+            "*"
+          ]
+        },
+        "settings": {
+          "index.highlight.max_analyzed_offset": "10",
+          "index.max_refresh_listeners": "0"
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_settings/index.query.default_field,index.highlight.*,index.max_refresh*,index.max_script*?include_defaults=true&flat_settings=true",
+    "status": 200
+  }
+]

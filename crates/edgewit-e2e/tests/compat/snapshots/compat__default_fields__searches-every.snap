@@ -1,0 +1,361 @@
+---
+source: crates/edgewit-e2e/tests/compat/default_fields.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 0.5733204,
+            "highlight": {
+              "body": [
+                "short <em>nine</em>"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_score": 0.46145296,
+            "highlight": {
+              "title": [
+                "two four five <em>nine</em>"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_score": 0.13076457,
+            "highlight": {
+              "by.name": [
+                "<em>nine</em> two"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"body\":{},\"by.name\":{},\"title\":{}}},\"query\":{\"query_string\":{\"query\":\"nine\"}},\"sort\":[\"_score\",{\"_id\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 0.5733204,
+            "highlight": {
+              "body": [
+                "short <em>nine</em>"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_score": 0.46145296,
+            "highlight": {
+              "title": [
+                "two four five <em>nine</em>"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_score": 0.13076457,
+            "highlight": {
+              "by.name": [
+                "<em>nine</em> two"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"body\":{},\"by.name\":{},\"title\":{}}},\"query\":{\"simple_query_string\":{\"query\":\"nine\"}},\"sort\":[\"_score\",{\"_id\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 0.5733204,
+            "highlight": {
+              "body": [
+                "short <em>nine</em>"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_score": 0.46145296,
+            "highlight": {
+              "title": [
+                "two four five <em>nine</em>"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_score": 0.13076457,
+            "highlight": {
+              "by.name": [
+                "<em>nine</em> two"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"body\":{},\"by.name\":{},\"title\":{}}},\"query\":{\"multi_match\":{\"query\":\"nine\"}},\"sort\":[\"_score\",{\"_id\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"body\":{},\"by.name\":{},\"title\":{}}},\"query\":{\"query_string\":{\"query\":\"7\"}},\"sort\":[\"_score\",{\"_id\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"body\":{},\"by.name\":{},\"title\":{}}},\"query\":{\"simple_query_string\":{\"query\":\"7\"}},\"sort\":[\"_score\",{\"_id\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"body\":{},\"by.name\":{},\"title\":{}}},\"query\":{\"multi_match\":{\"query\":\"7\"}},\"sort\":[\"_score\",{\"_id\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 0.75580525,
+            "highlight": {
+              "body": [
+                "short <em>nine</em>"
+              ],
+              "title": [
+                "one <em>two</em>"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_score": 0.2772589,
+            "highlight": {
+              "body": [
+                "one <em>two</em> three"
+              ],
+              "title": [
+                "<em>two</em> four five nine"
+              ]
+            }
+          },
+          {
+            "_id": "4",
+            "_score": 0.2772589,
+            "highlight": {
+              "body": [
+                "it is <em>two</em>"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_score": 0.19765362,
+            "highlight": {
+              "by.name": [
+                "nine <em>two</em>"
+              ],
+              "title": [
+                "aa <em>two</em>",
+                "bb <em>two</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"body\":{},\"by.name\":{},\"title\":{}}},\"query\":{\"query_string\":{\"query\":\"body:nine two\"}},\"sort\":[\"_score\",{\"_id\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_score": 0.4139636,
+            "highlight": {
+              "body": [
+                "one <em>two</em> three"
+              ],
+              "title": [
+                "<em>two</em> four five nine"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_score": 0.3284182,
+            "highlight": {
+              "by.name": [
+                "nine <em>two</em>"
+              ],
+              "title": [
+                "aa <em>two</em>",
+                "bb <em>two</em>"
+              ]
+            }
+          },
+          {
+            "_id": "4",
+            "_score": 0.2772589,
+            "highlight": {
+              "body": [
+                "it is <em>two</em>"
+              ]
+            }
+          },
+          {
+            "_id": "1",
+            "_score": 0.18248484,
+            "highlight": {
+              "title": [
+                "one <em>two</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"body\":{},\"by.name\":{},\"title\":{}}},\"query\":{\"simple_query_string\":{\"query\":\"body:nine two\"}},\"sort\":[\"_score\",{\"_id\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_score": 0.2772589,
+            "highlight": {
+              "body": [
+                "one <em>two</em> three"
+              ],
+              "title": [
+                "<em>two</em> four five nine"
+              ]
+            }
+          },
+          {
+            "_id": "4",
+            "_score": 0.2772589,
+            "highlight": {
+              "body": [
+                "it is <em>two</em>"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_score": 0.19765362,
+            "highlight": {
+              "by.name": [
+                "nine <em>two</em>"
+              ],
+              "title": [
+                "aa <em>two</em>",
+                "bb <em>two</em>"
+              ]
+            }
+          },
+          {
+            "_id": "1",
+            "_score": 0.18248484,
+            "highlight": {
+              "title": [
+                "one <em>two</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"body\":{},\"by.name\":{},\"title\":{}}},\"query\":{\"multi_match\":{\"query\":\"body:nine two\"}},\"sort\":[\"_score\",{\"_id\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 0.5733204
+          },
+          {
+            "_id": "2",
+            "_score": 0.46145296
+          },
+          {
+            "_id": "3",
+            "_score": 0.13076457
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.highlight,error.root_cause&q=nine",
+    "status": 200
+  },
+  {
+    "body": {
+      "count": 4
+    },
+    "location": null,
+    "request": "GET /{index}/_count?q=two&filter_path=count,error.root_cause",
+    "status": 200
+  }
+]

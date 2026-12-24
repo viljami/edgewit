@@ -1,0 +1,132 @@
+---
+source: crates/edgewit-e2e/tests/compat/default_fields.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [-1] for setting [index.max_script_fields] must be >= 0",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [-1] for setting [index.max_script_fields] must be >= 0",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"max_script_fields\":-1}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [x] for setting [index.max_script_fields]",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [x] for setting [index.max_script_fields]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"max_script_fields\":\"x\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [2147483648] for setting [index.max_script_fields]",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [2147483648] for setting [index.max_script_fields]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"max_script_fields\":2147483648}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [-1] for setting [index.max_refresh_listeners] must be >= 0",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [-1] for setting [index.max_refresh_listeners] must be >= 0",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"max_refresh_listeners\":-1}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [1.5] for setting [index.max_refresh_listeners]",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [1.5] for setting [index.max_refresh_listeners]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"max_refresh_listeners\":1.5}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [0] for setting [index.highlight.max_analyzed_offset] must be >= 1",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [0] for setting [index.highlight.max_analyzed_offset] must be >= 1",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"highlight.max_analyzed_offset\":0}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "unknown setting [index.query.default_field.x] please check that any required plugins are installed, or check the breaking changes documentation for removed settings",
+        "root_cause": [
+          {
+            "reason": "unknown setting [index.query.default_field.x] please check that any required plugins are installed, or check the breaking changes documentation for removed settings",
+            "type": "settings_exception"
+          }
+        ],
+        "type": "settings_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"query.default_field\":{\"x\":1}}",
+    "status": 400
+  }
+]

@@ -30,7 +30,9 @@ fn hit_in(mappings: &Mappings, highlight: &str, query: &str, source: &Value) -> 
     let highlight = self::highlight(highlight).unwrap();
     let query = query::parse(&json_tree::parse(query).unwrap()).unwrap();
     let mut hit = Map::new();
-    Marker::new(&highlight, &query, mappings).mark(source, &mut hit);
+    Marker::new(&highlight, &query, mappings)
+        .mark((source, 0), &mut hit)
+        .unwrap();
     hit
 }
 
@@ -55,7 +57,8 @@ fn keyword_values_are_shown_normalized(
     let query = query::parse(&json_tree::parse(&query).unwrap()).unwrap();
 
     let mut hit = Map::new();
-    Marker::new(&highlight, &query, &mappings).mark(&json!({field: value}), &mut hit);
+    let marker = Marker::new(&highlight, &query, &mappings);
+    marker.mark((&json!({field: value}), 0), &mut hit).unwrap();
 
     assert_eq!(hit.remove("highlight").unwrap_or_default(), expected);
 }
@@ -73,6 +76,7 @@ fn defaults_are_em_tags_and_five_fragments_of_100() {
             fragment_size: 100,
             number_of_fragments: 5,
             offsets: false,
+            last_start: None,
         }]
     );
 }

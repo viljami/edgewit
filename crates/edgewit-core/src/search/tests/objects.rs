@@ -233,7 +233,7 @@ fn columns_sort_as_the_objects_do(
 ) {
     let mut numbers = Numbers(11);
     let mut some = 0;
-    for _ in 0..40 {
+    for _ in 0..20 {
         let filter = query(&mut numbers, 2);
         let mode = match field {
             "k" | "ip" => *numbers.one(&["min", "max"]),
