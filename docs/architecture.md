@@ -132,7 +132,8 @@ orders buckets. `decimal` writes and reads numbers in a `format` (ADR 0156).
 `crates/edgewit` `settings::get_named` serves `GET /{index}/_settings/{name}` and `flat_settings`;
 `search::nested` finds the documents that may match a `nested` query (`candidates`), reads their objects into an index in
 memory (`objects`, `store::memory`), runs the inner query there and joins its scores (`joined`); `inner_hits` does it
-again for the hits shown (ADR 0117). `aggs::nested` parses and checks the `nested` and `reverse_nested` aggregations, and
+again for the hits shown (ADR 0117). Where each object has one value of a field, `aligned` answers from the columns
+instead, `aligned::proven` remembers where that is, and `aligned::worth` adds up the scores (ADR 0209). `aggs::nested` parses and checks the `nested` and `reverse_nested` aggregations, and
 `aggs::objects` runs them over the objects of each block of documents.
 
 `search::{match_none, dis_max, boosting, function_score}` are the compound queries besides `bool` (ADR 0146).
