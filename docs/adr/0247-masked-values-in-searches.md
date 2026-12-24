@@ -1,4 +1,4 @@
-# 0245. Aggregations, sorts and queries on masked fields
+# 0247. Aggregations, sorts and queries on masked fields
 
 Status: accepted. Spec §6. Changes ADR 0040.
 
