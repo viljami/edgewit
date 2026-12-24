@@ -12,7 +12,7 @@ use crate::{
     json_tree,
     mapping::Mappings,
     restrict::{Restriction, Restrictions, apply},
-    search::{self, request},
+    search::{self, nested::Nesting, request},
     shard::Change,
 };
 
@@ -182,4 +182,12 @@ fn no_objects_are_searched(#[case] clause: Value) {
         search(&body).aggregations.unwrap()["c"],
         json!({"doc_count": 0, "f": none, "back": back})
     );
+}
+
+#[test]
+fn a_query_is_unscored_until_its_scores_decide_what_matches() {
+    let nesting = Nesting::default();
+    assert!(!nesting.is_unscored());
+    assert!(nesting.unscored().is_unscored());
+    assert!(!nesting.unscored().scored().is_unscored());
 }
