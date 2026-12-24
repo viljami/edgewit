@@ -240,7 +240,9 @@ async fn not_active(response: Response) -> (Response, bool) {
 
 /// Whether a request on one document writes it, and may create its index (ADR 0124); a delete may not.
 fn writes(method: &Method, uri: &Uri) -> bool {
-    matches!(*method, Method::PUT | Method::POST) && !uri.path().contains("/_explain/")
+    let reads = ["/_explain/", "/_termvectors/"];
+    matches!(*method, Method::PUT | Method::POST)
+        && !reads.iter().any(|read| uri.path().contains(read))
 }
 
 /// `POST /{index}/_doc`: the coordinating node picks the id, so it knows the shard, and sends it as a `PUT`.

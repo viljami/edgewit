@@ -46,6 +46,7 @@ const TYPES: &[(&str, &str)] = &[
     ("indices:data/read/mget", "MultiGetRequest"),
     ("indices:data/read/mget[shard]", "MultiGetShardRequest"),
     ("indices:data/read/msearch", "MultiSearchRequest"),
+    ("indices:data/read/mtv", "MultiTermVectorsRequest"),
     (
         "indices:data/read/msearch/template",
         "MultiSearchTemplateRequest",
@@ -58,6 +59,7 @@ const TYPES: &[(&str, &str)] = &[
         "indices:data/read/search/template/render",
         "SearchTemplateRequest",
     ),
+    ("indices:data/read/tv", "TermVectorsRequest"),
     ("indices:data/write/bulk", "BulkRequest"),
     ("indices:data/write/bulk[s]", "BulkShardRequest"),
     ("indices:data/write/delete", "DeleteRequest"),

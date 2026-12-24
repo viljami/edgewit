@@ -54,6 +54,14 @@ pub(super) fn is_marked(options: &Options, path: &str) -> bool {
     marker(options, path) == Some(WILDCARD)
 }
 
+impl Mappings {
+    /// Whether the field at `path` is a `wildcard`.
+    #[must_use]
+    pub fn is_wildcard(&self, path: &str) -> bool {
+        is_marked(&self.options, path)
+    }
+}
+
 /// Reads `param` into `options`; `false` for one that the type does not have.
 pub(super) fn set(
     options: &mut Options,
