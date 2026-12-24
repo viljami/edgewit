@@ -20,7 +20,6 @@ fn from(body: &str) -> Vec<(f64, f64)> {
 #[case::many_numbers(r#"{"g": [2, 1, 4, 3]}"#, &[(1.0, 2.0), (3.0, 4.0)])]
 #[case::pairs(r#"{"g": [[2, 1], [4, 3]]}"#, &[(1.0, 2.0), (3.0, 4.0)])]
 #[case::mixed(r#"{"g": ["1,2", {"lat": 3, "lon": 4}, 6, 5]}"#, &[(1.0, 2.0), (3.0, 4.0), (5.0, 6.0)])]
-#[case::one_name_twice(r#"{"g": "1,2", "g": "3,4"}"#, &[(1.0, 2.0), (3.0, 4.0)])]
 fn places_to_measure_from(#[case] body: &str, #[case] expected: &[(f64, f64)]) {
     assert_eq!(from(body), expected);
 }
@@ -60,12 +59,24 @@ fn what_an_entry_leaves_out() {
     assert_eq!((spec.descending, spec.mode), (false, None));
 }
 
-#[test]
-fn a_later_value_of_a_parameter_counts() {
-    let body = r#"{"g": "1,2", "distance_type": "plane", "ignore_unmapped": true,
-        "distance_type": "arc", "ignore_unmapped": false, "validation_method": "ignore_malformed"}"#;
+#[rstest]
+#[case::set(
+    r#"{"g": "1,2", "distance_type": "plane", "ignore_unmapped": true}"#,
+    true
+)]
+#[case::by_default(
+    r#"{"g": "1,2", "distance_type": "arc", "ignore_unmapped": false}"#,
+    false
+)]
+fn parameters_are_read(#[case] body: &str, #[case] is_set: bool) {
     let away = parsed(body).unwrap().away.unwrap();
-    assert!(!away.is_plane && !away.ignore_unmapped);
+    assert_eq!((away.is_plane, away.ignore_unmapped), (is_set, is_set));
+}
+
+#[test]
+fn a_validation_method_is_read() {
+    let body = r#"{"g": "1,2", "validation_method": "ignore_malformed"}"#;
+    let away = parsed(body).unwrap().away.unwrap();
     assert_eq!(away.validation, Validation::IgnoreMalformed);
 }
 

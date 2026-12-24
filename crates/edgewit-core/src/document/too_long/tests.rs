@@ -32,3 +32,24 @@ fn terms_have_a_longest_length(
         assert!(error.reason.contains(named), "{}", error.reason);
     }
 }
+
+/// How many bytes a keyword may have.
+#[rstest]
+#[case::fits(json!({"type": "keyword"}), MAX_TERM_BYTES, None)]
+#[case::indexed(json!({"type": "keyword"}), MAX_TERM_BYTES + 1, Some("Document contains at least one immense term in field=\"f\""))]
+#[case::only_in_a_column(json!({"type": "keyword", "index": false}), MAX_TERM_BYTES + 1, Some("DocValuesField \"f\" is too large, must be <= 32766"))]
+#[case::wildcard(json!({"type": "wildcard", "doc_values": true}), MAX_TERM_BYTES + 1, Some("DocValuesField \"f\" is too large, must be <= 32766"))]
+#[case::nowhere(json!({"type": "keyword", "index": false, "doc_values": false}), MAX_TERM_BYTES + 1, None)]
+#[case::left_out(json!({"type": "keyword", "ignore_above": 100}), MAX_TERM_BYTES + 1, None)]
+fn keywords_have_a_longest_length(
+    #[case] field: Value,
+    #[case] length: usize,
+    #[case] why: Option<&str>,
+) {
+    let mappings = Mappings::parse(&json!({"properties": {"f": field}})).unwrap();
+    let refused = check_keyword(&mappings, "f", &"x".repeat(length)).err();
+    assert_eq!(refused.is_some(), why.is_some());
+    if let (Some(error), Some(why)) = (refused, why) {
+        assert!(error.reason.starts_with(why), "{}", error.reason);
+    }
+}

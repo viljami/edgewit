@@ -14,13 +14,13 @@ use super::{Cluster, transport::post};
 pub(super) const DOCUMENTS: &str = r#"{"settings":{"number_of_shards":1,"number_of_replicas":2,
     "unassigned":{"node_left":{"delayed_timeout":"0"}}},
     "mappings":{"properties":{"n":{"type":"long"},"tag":{"type":"keyword"},
-        "filler":{"type":"keyword","index":false}}}}"#;
+        "filler":{"type":"keyword","index":false,"doc_values":false}}}}"#;
 
 /// The same, its replicas copying the primary's segments (ADR 0100).
 const SEGMENTS: &str = r#"{"settings":{"number_of_shards":1,"number_of_replicas":2,
     "replication":{"type":"SEGMENT"},"unassigned":{"node_left":{"delayed_timeout":"0"}}},
     "mappings":{"properties":{"n":{"type":"long"},"tag":{"type":"keyword"},
-        "filler":{"type":"keyword","index":false}}}}"#;
+        "filler":{"type":"keyword","index":false,"doc_values":false}}}}"#;
 
 /// The node names of the copies of `logs` of a `kind` (`p` or `r`), as node `at` sees them.
 pub(super) async fn holders(cluster: &Cluster, at: usize, kind: &str) -> Vec<String> {
@@ -259,7 +259,7 @@ async fn after_a_failover_the_other_copies_get_only_the_writes_they_lack(#[case]
     let index = json!({
         "settings": {"number_of_shards": 1, "number_of_replicas": 2, "replication": {"type": kind}},
         "mappings": {"properties": {"n": {"type": "long"}, "tag": {"type": "keyword"},
-            "filler": {"type": "keyword", "index": false}}}
+            "filler": {"type": "keyword", "index": false, "doc_values": false}}}
     });
     let coordinator = cluster.logs(&index.to_string()).await;
     let filler = "x".repeat(100 << 10);

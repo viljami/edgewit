@@ -1,0 +1,45 @@
+---
+source: crates/edgewit-e2e/tests/compat/strict_requests.rs
+description: "Compat: a minimum_should_match that is no number"
+expression: "json!({\"found\": found, \"counted\": counted})"
+---
+{
+  "counted": {
+    "{'query': {'bool': {'filter': {'bool': {'should': [{'term': {'k': 'a'}}, {'term': {'k': 'c'}}], 'minimum_should_match': ": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'bool': {'must': [{'term': {'k': 'a'}}], 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'bool': {'should': [{'term': {'k': 'a'}}, {'term': {'k': 'c'}}], 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'bool': {'should': [{'term': {'k': 'a'}}], 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'match': {'k': {'query': 'a', 'minimum_should_match': 'x'}}}}": "200 1",
+    "{'query': {'match': {'t': {'query': 'a b', 'minimum_should_match': ''}}}}": "400 'query_shard_exception': failed to create query: For input string: ''",
+    "{'query': {'match': {'t': {'query': 'a b', 'minimum_should_match': '1.5'}}}}": "400 'query_shard_exception': failed to create query: For input string: '1.5'",
+    "{'query': {'match': {'t': {'query': 'a b', 'minimum_should_match': '1<'}}}}": "400 'query_shard_exception': failed to create query: Index 1 out of bounds for length 1",
+    "{'query': {'match': {'t': {'query': 'a b', 'minimum_should_match': '2<x'}}}}": "200 1",
+    "{'query': {'match': {'t': {'query': 'a b', 'minimum_should_match': 'x'}}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'match': {'t': {'query': 'a b', 'operator': 'and', 'minimum_should_match': 'x'}}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'match': {'t': {'query': 'a', 'minimum_should_match': 'x'}}}}": "200 2",
+    "{'query': {'match_bool_prefix': {'t': {'query': 'a b', 'minimum_should_match': 'x'}}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'multi_match': {'query': 'a b', 'fields': ['t', 'u'], 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'multi_match': {'query': 'a b', 'fields': ['t', 'u'], 'type': 'cross_fields', 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'query_string': {'query': 'a b', 'fields': ['t'], 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'simple_query_string': {'query': 'a b', 'fields': ['t'], 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'"
+  },
+  "found": {
+    "{'query': {'bool': {'filter': {'bool': {'should': [{'term': {'k': 'a'}}, {'term': {'k': 'c'}}], 'minimum_should_match': ": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'bool': {'must': [{'term': {'k': 'a'}}], 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'bool': {'should': [{'term': {'k': 'a'}}, {'term': {'k': 'c'}}], 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'bool': {'should': [{'term': {'k': 'a'}}], 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'match': {'k': {'query': 'a', 'minimum_should_match': 'x'}}}}": "200 1",
+    "{'query': {'match': {'t': {'query': 'a b', 'minimum_should_match': ''}}}}": "400 'query_shard_exception': failed to create query: For input string: ''",
+    "{'query': {'match': {'t': {'query': 'a b', 'minimum_should_match': '1.5'}}}}": "400 'query_shard_exception': failed to create query: For input string: '1.5'",
+    "{'query': {'match': {'t': {'query': 'a b', 'minimum_should_match': '1<'}}}}": "400 'query_shard_exception': failed to create query: Index 1 out of bounds for length 1",
+    "{'query': {'match': {'t': {'query': 'a b', 'minimum_should_match': '2<x'}}}}": "200 0",
+    "{'query': {'match': {'t': {'query': 'a b', 'minimum_should_match': 'x'}}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'match': {'t': {'query': 'a b', 'operator': 'and', 'minimum_should_match': 'x'}}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'match': {'t': {'query': 'a', 'minimum_should_match': 'x'}}}}": "200 1 0",
+    "{'query': {'match_bool_prefix': {'t': {'query': 'a b', 'minimum_should_match': 'x'}}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'multi_match': {'query': 'a b', 'fields': ['t', 'u'], 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'multi_match': {'query': 'a b', 'fields': ['t', 'u'], 'type': 'cross_fields', 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'query_string': {'query': 'a b', 'fields': ['t'], 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'",
+    "{'query': {'simple_query_string': {'query': 'a b', 'fields': ['t'], 'minimum_should_match': 'x'}}}": "400 'query_shard_exception': failed to create query: For input string: 'x'"
+  }
+}

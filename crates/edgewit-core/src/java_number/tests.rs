@@ -2,7 +2,7 @@
 
 use rstest::rstest;
 
-use super::{parse_double, parse_long, refusal};
+use super::{is_decimal, parse_double, parse_long, refusal};
 
 #[rstest]
 #[case::digits("5", Some(5))]
@@ -58,4 +58,18 @@ fn nan_is_a_double() {
 #[case::blank(" ", "empty String")]
 fn what_java_says_of_no_number(#[case] text: &str, #[case] reason: &str) {
     assert_eq!(refusal(text).reason, reason);
+}
+
+#[rstest]
+#[case::whole("-3", true)]
+#[case::exponent("1e3", true)]
+#[case::trailing_point("3.", true)]
+#[case::blank_before(" 3", false)]
+#[case::blank_after("3 ", false)]
+#[case::letter("3d", false)]
+#[case::word("x3", false)]
+#[case::infinite("Infinity", false)]
+#[case::empty("", false)]
+fn decimals(#[case] text: &str, #[case] is_one: bool) {
+    assert_eq!(is_decimal(text), is_one);
 }

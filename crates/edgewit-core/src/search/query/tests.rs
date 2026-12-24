@@ -49,6 +49,7 @@ fn bool_clauses_take_one_query_or_a_list() {
 #[case::unknown_query(r#"{"nope": {}}"#, ErrorKind::ParsingException, "unknown query [nope]", (1, 10))]
 #[case::two_queries(r#"{"match_all": {}, "term": {"k": 1}}"#, ErrorKind::ParsingException, "[match_all] malformed query, expected [END_OBJECT] but found [FIELD_NAME]", (1, 19))]
 #[case::term_option(r#"{"term": {"k": {"value": 1, "x": 2}}}"#, ErrorKind::ParsingException, "[term] query does not support [x]", (1, 34))]
+#[case::exists_without_a_name(r#"{"exists": {"field": ""}}"#, ErrorKind::IllegalArgumentException, "field name is null or empty", (0, 0))]
 #[case::no_field(r#"{"term": {}}"#, ErrorKind::IllegalArgumentException, "field name is null or empty", (0, 0))]
 fn parse_errors_name_the_place(
     #[case] text: &str,

@@ -152,6 +152,8 @@ fn not_of_a_missing_field_is_null_in_ppl(#[case] condition: &str, #[case] expect
 #[case::a_text_like_a_pattern(sql("t LIKE 'a b%'"), json!({"match_all": {}}))]
 #[case::a_text_in_ppl(ppl("t = 'a b'"), json!({"match_all": {}}))]
 #[case::a_text_in_a_list_in_ppl(ppl("t in ('a b')"), json!({"match_all": {}}))]
+#[case::more_than_a_long(sql("n < 10000000000000000000"), json!({"match_all": {}}))]
+#[case::more_than_a_long_in_a_list(sql("n IN (1, 10000000000000000000)"), json!({"match_all": {}}))]
 #[case::a_constant(sql("1 = 1"), json!({"match_all": {}}))]
 fn what_the_index_does_not_have_is_computed(
     #[case] found: Result<Filter, SqlError>,

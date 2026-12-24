@@ -1,0 +1,35 @@
+---
+source: crates/edgewit-e2e/tests/compat/strict_requests.rs
+description: "Compat: searches that contradict themselves"
+expression: "json!({\"found\": found, \"from_the_first\": first})"
+---
+{
+  "found": {
+    "{'collapse': {'field': 'k', 'inner_hits': {'size': 1}}}": "400 'illegal_argument_exception': Field name cannot be null",
+    "{'from': 0, 'search_after': [1], 'sort': ['l']}": "200 2 3",
+    "{'from': 1, 'search_after': [1], 'sort': ['l']}": "500 'search_exception': `from` parameter must be set to 0 when `search_after` is used.",
+    "{'query': {'bool': {'must': [], 'must': []}}}": "400 'json_parse_exception': Duplicate Object property 'must'",
+    "{'query': {'exists': {'field': ''}}}": "400 'illegal_argument_exception': field name is null or empty",
+    "{'query': {'match_all': {}}, 'query': {'term': {'k': 'c'}}}": "400 'json_parse_exception': Duplicate Object property 'query'",
+    "{'query': {'term': {'k': 'a', 'k': 'c'}}}": "400 'json_parse_exception': Duplicate Object property 'k'",
+    "{'query': {'term': {'k': {'value': 'a', 'boost': 'Infinity'}}}}": "400 'query_shard_exception': failed to create query: boost must be a positive float, got Infinity",
+    "{'query': {'term': {'k': {'value': 'a', 'boost': 'NaN'}}}}": "400 'query_shard_exception': failed to create query: boost must be a positive float, got NaN",
+    "{'query': {'term': {'k': {'value': 'a', 'boost': 1e40}}}}": "400 'query_shard_exception': failed to create query: boost must be a positive float, got Infinity",
+    "{'size': 0, 'aggs': {'a': {'max': {'field': 'l'}}, 'a': {'min': {'field': 'l'}}}}": "400 'json_parse_exception': Duplicate Object property 'a'",
+    "{'size': 1, 'size': 2}": "400 'json_parse_exception': Duplicate Object property 'size'"
+  },
+  "from_the_first": {
+    "{'collapse': {'field': 'k', 'inner_hits': {'size': 1}}}": "400 'illegal_argument_exception': Field name cannot be null",
+    "{'from': 0, 'search_after': [1], 'sort': ['l']}": "200 2",
+    "{'from': 1, 'search_after': [1], 'sort': ['l']}": "200 2",
+    "{'query': {'bool': {'must': [], 'must': []}}}": "400 'json_parse_exception': Duplicate Object property 'must'",
+    "{'query': {'exists': {'field': ''}}}": "400 'illegal_argument_exception': field name is null or empty",
+    "{'query': {'match_all': {}}, 'query': {'term': {'k': 'c'}}}": "400 'json_parse_exception': Duplicate Object property 'query'",
+    "{'query': {'term': {'k': 'a', 'k': 'c'}}}": "400 'json_parse_exception': Duplicate Object property 'k'",
+    "{'query': {'term': {'k': {'value': 'a', 'boost': 'Infinity'}}}}": "400 'query_shard_exception': failed to create query: boost must be a positive float, got Infinity",
+    "{'query': {'term': {'k': {'value': 'a', 'boost': 'NaN'}}}}": "400 'query_shard_exception': failed to create query: boost must be a positive float, got NaN",
+    "{'query': {'term': {'k': {'value': 'a', 'boost': 1e40}}}}": "400 'query_shard_exception': failed to create query: boost must be a positive float, got Infinity",
+    "{'size': 0, 'aggs': {'a': {'max': {'field': 'l'}}, 'a': {'min': {'field': 'l'}}}}": "400 'json_parse_exception': Duplicate Object property 'a'",
+    "{'size': 1, 'size': 2}": "400 'json_parse_exception': Duplicate Object property 'size'"
+  }
+}

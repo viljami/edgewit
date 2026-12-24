@@ -84,7 +84,7 @@ async fn replicas_take_over_a_lost_node_and_catch_it_up_when_it_returns() {
 async fn a_replica_larger_than_one_recovery_part_gets_every_document() {
     let cluster = Cluster::start().await;
     let coordinator = cluster.logs(r#"{"settings":{"number_of_shards":1,"number_of_replicas":0},
-        "mappings":{"properties":{"n":{"type":"long"},"tag":{"type":"keyword"},"text":{"type":"keyword","index":false}}}}"#).await;
+        "mappings":{"properties":{"n":{"type":"long"},"tag":{"type":"keyword"},"text":{"type":"keyword","index":false,"doc_values":false}}}}"#).await;
     // 120 documents of 100 KB: 12 MB, more than one 8 MB part of a copy.
     let filler = "x".repeat(100 * 1024);
     let mut lines = Vec::new();

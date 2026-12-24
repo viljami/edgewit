@@ -1,0 +1,27 @@
+---
+source: crates/edgewit-e2e/tests/compat/strict_requests.rs
+description: "Compat: numbers out of range"
+expression: found
+---
+{
+  "{'query': {'match': {'i': 3000000000}}}": "400 'query_shard_exception': failed to create query: Value [[33 30 30 30 30 30 30 30 30 30]] is out of range for an integer",
+  "{'query': {'range': {'d': {'lte': 1e300}}}}": "200 0 1 2 3",
+  "{'query': {'range': {'i': {'gte': -3000000000}}}}": "400 'query_shard_exception': failed to create query: Value [-3000000000] is out of range for an integer",
+  "{'query': {'range': {'i': {'lte': 3000000000}}}}": "400 'query_shard_exception': failed to create query: Value [3000000000] is out of range for an integer",
+  "{'query': {'range': {'l': {'lte': 1e19}}}}": "400 'query_shard_exception': failed to create query: Value [1.0E19] is out of range for a long",
+  "{'query': {'term': {'b': 3000000000}}}": "400 'query_shard_exception': failed to create query: Value [3000000000] is out of range for an integer",
+  "{'query': {'term': {'b': 300}}}": "200 ",
+  "{'query': {'term': {'i': ' 1'}}}": "200 1",
+  "{'query': {'term': {'i': '1d'}}}": "200 1",
+  "{'query': {'term': {'i': '3000000000'}}}": "400 'query_shard_exception': failed to create query: Value [[33 30 30 30 30 30 30 30 30 30]] is out of range for an integer",
+  "{'query': {'term': {'i': 1e10}}}": "400 'query_shard_exception': failed to create query: Value [1.0E10] is out of range for an integer",
+  "{'query': {'term': {'i': 2147483647}}}": "200 ",
+  "{'query': {'term': {'i': 2147483648}}}": "400 'query_shard_exception': failed to create query: Value [2147483648] is out of range for an integer",
+  "{'query': {'term': {'l': ' 1'}}}": "400 'query_shard_exception': failed to create query: For input string: ' 1'",
+  "{'query': {'term': {'l': '1d'}}}": "400 'query_shard_exception': failed to create query: For input string: '1d'",
+  "{'query': {'term': {'l': '1e0'}}}": "200 1",
+  "{'query': {'term': {'l': '9223372036854775808'}}}": "400 'query_shard_exception': failed to create query: Value [9223372036854775808] is out of range for a long",
+  "{'query': {'term': {'l': 9223372036854775807}}}": "200 ",
+  "{'query': {'term': {'l': 9223372036854775808}}}": "400 'query_shard_exception': failed to create query: Value [9223372036854775808] is out of range for a long",
+  "{'query': {'terms': {'i': [1, 3000000000]}}}": "400 'query_shard_exception': failed to create query: Value [3000000000] is out of range for an integer"
+}

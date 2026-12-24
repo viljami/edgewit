@@ -233,6 +233,7 @@ mod sql_groups;
 mod stacked_words;
 mod stats;
 mod stored_scripts;
+mod strict_requests;
 mod suggest;
 mod suggest_collate;
 mod tasks;
