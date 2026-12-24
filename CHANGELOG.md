@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [16.0.0](https://github.com/viljami/edgewit/compare/v15.4.0...v16.0.0) - 2026-12-24
+
+### Added
+
+- [**breaking**] queries, aggregations and sorts see masked fields as their masks ([#642](https://github.com/viljami/edgewit/pull/642))
+
 ## [15.4.0](https://github.com/viljami/edgewit/compare/v15.3.0...v15.4.0) - 2026-12-24
 
 ### Added
