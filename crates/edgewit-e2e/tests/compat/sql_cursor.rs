@@ -74,6 +74,23 @@ async fn a_limit_counts_all_its_rows_and_later_pages_answer_only_rows() {
 }
 
 #[tokio::test]
+async fn every_page_shows_the_ids_of_its_documents() {
+    let index = people("sql-cursor-ids").await;
+    let query = format!("SELECT _id, k FROM {index} ORDER BY k");
+    let whole = sql("", &query).await;
+    let body = json!({"query": query, "fetch_size": 3}).to_string();
+    let (_, first) = call("POST", "/_plugins/_sql", Some(&body)).await;
+    let (_, second) = page(&first["cursor"]).await;
+    delete_index_quietly(&index).await;
+
+    let rows = |answer: &Value| answer["datarows"].as_array().cloned().unwrap_or_default();
+    let paged = [rows(&first), rows(&second)].concat();
+    assert_eq!(paged.len(), 4);
+    assert_eq!(json!(paged), whole.1["datarows"]);
+    assert!(paged.iter().all(|row| row[0].is_string()), "{paged:?}");
+}
+
+#[tokio::test]
 async fn close_frees_a_cursor_and_bad_cursors_are_refused() {
     let index = people("sql-cursor-close").await;
     let body = json!({"query": format!("SELECT k FROM {index}"), "fetch_size": 2}).to_string();

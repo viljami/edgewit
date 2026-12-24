@@ -85,6 +85,8 @@ pub enum Kind {
     Verify,
     /// A scroll or point in time: on the node holding it, on every node for `_all` (ADR 0094, ADR 0095).
     Held,
+    /// A SQL statement here, or the cursor of one on the node that opened it (ADR 0049).
+    Sql,
     /// The tasks API: lists and cancels on every node, reads and cancels one task on the node that runs it (ADR 0098).
     Tasks,
 }
@@ -141,6 +143,8 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             Kind::Metadata
         }
         ["_search", "scroll" | "point_in_time", ..] => Kind::Held,
+        ["_plugins", "_sql"] | ["_plugins", "_sql", "close"] => Kind::Sql,
+        ["_plugins", "_ppl"] => Kind::Search,
         ["_tasks", ..] | ["_cat", "tasks"] => Kind::Tasks,
         ["_bulk"] | [_, "_bulk"] => Kind::Bulk,
         ["_search" | "_count" | "_msearch"] | [_, "_search" | "_count" | "_msearch"] => {
@@ -249,6 +253,7 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
         Kind::NodesStats => super::stats::nodes(context, request).await,
         Kind::Verify => super::verify::run(context, request).await,
         Kind::Held => super::held::route::run(context, request).await,
+        Kind::Sql => super::held::route::sql(context, request).await,
         Kind::Tasks => super::running::run(context, request).await,
     }
 }

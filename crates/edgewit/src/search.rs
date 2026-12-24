@@ -268,15 +268,19 @@ fn pipeline(
 }
 
 /// A search as it was sent: its index expression, its body with what the URL says in it, for whom, and on which copies.
-struct Sent {
-    index: String,
-    raw: Bytes,
-    reader: Reader,
-    preference: Preference,
+pub(crate) struct Sent {
+    pub index: String,
+    pub raw: Bytes,
+    pub reader: Reader,
+    pub preference: Preference,
 }
 
 /// Runs `parsed`, the search `sent`, across clusters, over the nodes of `cluster`, or here: its answer without `took`.
-async fn run(
+///
+/// # Errors
+///
+/// Those of the search, wherever it runs.
+pub(crate) async fn run(
     engine: &Arc<Engine>,
     cluster: Option<&Arc<Cluster>>,
     mut parsed: search::request::SearchRequest,

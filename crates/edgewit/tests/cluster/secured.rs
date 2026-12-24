@@ -15,7 +15,7 @@ const HASH: &str = "$2b$04$kvQPRrRp1LwUqzrRiFrPM.sKVcgLzfN4eU9FDAxiVI6CkPnOvOefS
 const USERS: &str = "admin:\n  hash: \"HASH\"\n  backend_roles: [admin]\nkirk:\n  hash: \"HASH\"\nuhura:\n  hash: \"HASH\"\n";
 
 const ROLES: &str = r#"own_documents:
-  cluster_permissions: [cluster_composite_ops_ro]
+  cluster_permissions: [cluster_composite_ops_ro, "cluster:admin/opensearch/ql/*", "cluster:admin/opensearch/ppl"]
   index_permissions:
     - index_patterns: [people]
       dls: '{"term": {"owner": "${user.name}"}}'

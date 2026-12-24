@@ -33,6 +33,10 @@ use crate::{
     },
 };
 
+mod continued;
+
+pub(crate) use continued::{freed_parts, page_of};
+
 /// What continuing or freeing a scroll reads: this node's contexts, and in a cluster the nodes' (ADR 0094).
 #[derive(Clone)]
 pub struct Holders {
@@ -92,8 +96,13 @@ fn mistakes(parsed: &SearchRequest) -> Vec<String> {
 }
 
 /// Opens a scroll for `parsed` over `index`, owned by `owner` when security is on and restricted as `reader` may
-/// read, and answers its first page with `_scroll_id`. Later pages search the same restricted shards.
-pub(super) async fn start(
+/// read, and answers its first page with `_scroll_id`. Later pages search the same restricted shards. SQL's cursors (ADR
+/// 0049) read from one too.
+///
+/// # Errors
+///
+/// What a scroll does not allow, the search's errors, and OpenSearch's 429 when too many scrolls are open.
+pub(crate) async fn start(
     Holders {
         contexts,
         engine,
@@ -160,12 +169,8 @@ pub(super) async fn start(
 }
 
 /// Opens a scroll for `parsed` over the shards of `index` that `only` keeps, as `reader` may read them, owned by
-/// `owner`, and answers its first page with `_scroll_id`: what `?scroll=` and SQL's cursors (ADR 0049) share.
-///
-/// # Errors
-///
-/// The search's errors, and OpenSearch's 429 when too many scrolls are open.
-pub(crate) fn open(
+/// `owner`, and answers its first page with `_scroll_id`.
+fn open(
     engine: &Engine,
     contexts: &Contexts,
     (owner, reader): (Option<String>, &Reader),
@@ -189,32 +194,6 @@ pub(crate) fn open(
         sorted,
     });
     body["_scroll_id"] = Value::String(contexts.insert(context)?);
-    Ok(body)
-}
-
-/// The next page of the scroll `number`.
-///
-/// # Errors
-///
-/// `SearchContextMissingException` for a scroll that expired or was freed, and the search's errors.
-pub(crate) fn fetch(
-    contexts: &Contexts,
-    number: u64,
-    keep_alive: Option<std::time::Duration>,
-) -> Result<Value, IndexError> {
-    let Some(context) = contexts.touch(number, keep_alive) else {
-        return Err(contexts::missing(number));
-    };
-    let Some(scroll) = &context.scroll else {
-        return Err(contexts::missing(number));
-    };
-    let mut request = scroll.request.clone();
-    request.search_after.clone_from(&scroll.after);
-    let result = pinned::with(&context.pins, || search::search(&context.targets, &request))?;
-    let (body, after) = page(result, scroll.sorted);
-    if after.is_some() {
-        contexts.advance(number, after);
-    }
     Ok(body)
 }
 
@@ -330,11 +309,7 @@ pub async fn next_by_id(
 }
 
 async fn continue_scroll(
-    Holders {
-        contexts,
-        engine,
-        cluster,
-    }: Holders,
+    held: Holders,
     user: Option<String>,
     path: Option<String>,
     uri: Uri,
@@ -350,7 +325,7 @@ async fn continue_scroll(
         return Err(OpenSearchError::from(IndexError::validation("scrollId is missing")).into());
     };
     let number = contexts::scroll_id(&id).map_err(OpenSearchError::from)?;
-    if !contexts.belongs_to(number, user.as_deref()) {
+    if !held.contexts.belongs_to(number, user.as_deref()) {
         return Err(contexts::wrong_user().into());
     }
     // OpenSearch echoes the scroll id only when the request renews the keep-alive.
@@ -365,16 +340,7 @@ async fn continue_scroll(
             )
         })
         .transpose()?;
-    let held = cluster
-        .as_ref()
-        .and_then(|_| contexts.touch(number, keep_alive))
-        .filter(|context| context.held.is_some());
-    let mut body = match (cluster, held) {
-        (Some(cluster), Some(context)) => {
-            crate::cluster::scroll::fetch((&cluster, &engine), number, context, keep_alive).await?
-        }
-        _ => super::searching(move || fetch(&contexts, number, keep_alive)).await?,
-    };
+    let mut body = page_of(&held, number, keep_alive).await?;
     if let Some(id) = echo {
         body["_scroll_id"] = Value::String(id);
     }
@@ -480,10 +446,7 @@ async fn free(
     };
     let mut freed = 0;
     for context in removed {
-        freed += context.targets.len();
-        if let (Some(cluster), Some(held)) = (cluster, &context.held) {
-            freed += crate::cluster::parts::free(cluster, engine, held).await;
-        }
+        freed += freed_parts((engine, cluster.as_ref()), &context).await;
     }
     Ok(render::json(
         &json!({"succeeded": true, "num_freed": freed}),

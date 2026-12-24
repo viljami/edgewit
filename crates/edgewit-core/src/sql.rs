@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use crate::{error::IndexError, search::validate::java_name};
+use crate::search::validate::java_name;
 
 pub mod catalog;
 pub mod cursor;
@@ -23,6 +23,35 @@ pub struct SqlError {
     pub kind: String,
     pub reason: String,
     pub details: String,
+}
+
+/// Why a statement's search failed: the cause of an error answer of `_search`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure {
+    pub status: u16,
+    /// As the answer's `type`: `index_not_found_exception`.
+    pub kind: String,
+    pub reason: String,
+    pub index: Option<String>,
+}
+
+impl Failure {
+    /// The failure that `body`, answered with `status`, tells of: what its shards failed for when all of them did.
+    #[must_use]
+    pub fn of(status: u16, body: &Value) -> Self {
+        let error = &body["error"];
+        let cause = match &error["root_cause"][0] {
+            root if root.is_object() && error["type"] == "search_phase_execution_exception" => root,
+            _ => error,
+        };
+        let text = |name: &str| cause[name].as_str().map(str::to_owned);
+        Self {
+            status,
+            kind: text("type").unwrap_or_default(),
+            reason: text("reason").unwrap_or_default(),
+            index: text("index"),
+        }
+    }
 }
 
 impl SqlError {
@@ -88,17 +117,17 @@ impl SqlError {
         )
     }
 
-    /// An error of the search the statement ran as, answered with `status`, as the SQL plugin wraps it.
+    /// An error of the search the statement ran as, as the SQL plugin wraps it.
     #[must_use]
-    pub fn engine(error: &IndexError, status: u16) -> Self {
-        let kind = java_name(error.kind.as_str());
+    pub fn engine(error: &Failure) -> Self {
+        let kind = java_name(&error.kind);
         let index = error
             .index
             .as_deref()
             .map(|index| format!("[{index}] "))
             .unwrap_or_default();
         Self {
-            status,
+            status: error.status,
             reason: format!("Error occurred in OpenSearch engine: {}", error.reason),
             details: format!(
                 "{index}{kind}[{}]\nFor more details, please send request for Json format to see the raw response from OpenSearch engine.",

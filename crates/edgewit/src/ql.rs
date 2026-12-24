@@ -1,47 +1,77 @@
 //! What SQL and PPL (ADR 0046, ADR 0048) share on the server: the indices a statement reads with their mappings,
 //! and its searches, as the caller may run them.
 
+use std::sync::Arc;
+
+use axum::response::Response;
 use edgewit_core::{
+    catalog::IndexMeta,
     engine::Engine,
     error::IndexError,
     fields::{ID, INDEX},
     mapping::Mappings,
+    restrict::restrict_meta,
     search::{self, request::SearchRequest},
-    sql::{SqlError, dsl, grouped, parser::Select, rows::Column},
+    settings::Level,
+    sql::{Failure, SqlError, dsl, grouped, parser::Select, rows::Column},
 };
 use serde_json::Value;
 
 use crate::{
+    cluster::{Cluster, search::error_body},
     error::OpenSearchError,
-    search::{Searched, answer},
+    preference::Preference,
+    search::{Sent, listening, run},
     security::restrictions::{self, Reader},
 };
 
-/// Runs a statement's searches as `reader`, its engine errors answered as `wrap` answers them.
+/// Runs a statement's searches as `reader`, here or over the nodes of `cluster`, its search errors answered as `wrap`
+/// answers them.
 pub(crate) struct Runner<'a> {
-    pub engine: &'a Engine,
+    pub engine: &'a Arc<Engine>,
+    pub cluster: Option<&'a Arc<Cluster>>,
     pub reader: &'a Reader,
-    pub wrap: fn(&IndexError, u16) -> SqlError,
+    pub wrap: fn(&Failure) -> SqlError,
 }
 
 impl Runner<'_> {
     /// `error` as the language answers it.
     pub fn error(&self, error: &IndexError) -> SqlError {
-        let status = OpenSearchError::from(error.clone()).status().as_u16();
-        (self.wrap)(error, status)
+        let error = OpenSearchError::from(error.clone());
+        (self.wrap)(&Failure::of(error.status().as_u16(), &error.body()))
+    }
+
+    /// The error answer `response` as the language answers it.
+    pub async fn answered(&self, response: Response) -> SqlError {
+        let status = response.status().as_u16();
+        (self.wrap)(&Failure::of(status, &error_body(response).await))
     }
 
     /// The indices `expression` names, as the reader may read them, each once with its mappings.
     pub fn indices(&self, expression: &str) -> Result<Vec<(String, Mappings)>, SqlError> {
-        let (targets, _) = restrictions::targets(self.engine, self.reader, expression)
-            .map_err(|error| self.error(&error))?;
-        let mut indices: Vec<(String, Mappings)> = Vec::new();
-        for (meta, _) in targets {
-            if !indices.iter().any(|(name, _)| *name == meta.name) {
-                indices.push((meta.name.clone(), meta.mappings.clone()));
-            }
-        }
-        Ok(indices)
+        self.metas(expression)
+            .map_err(|error| self.error(&error))
+            .map(|metas| {
+                metas
+                    .into_iter()
+                    .map(|meta| (meta.name, meta.mappings))
+                    .collect()
+            })
+    }
+
+    fn metas(&self, expression: &str) -> Result<Vec<IndexMeta>, IndexError> {
+        let catalog = self.engine.catalog();
+        let metas: Vec<IndexMeta> = catalog
+            .resolve_for(expression, Level::Read)?
+            .iter()
+            .filter_map(|name| catalog.get(name))
+            .collect();
+        let restrictions = self.reader.restrictions(&metas)?;
+        restrictions::refuse_rollups(&metas, &restrictions)?;
+        Ok(metas
+            .into_iter()
+            .map(|meta| restrict_meta(meta, &restrictions))
+            .collect())
     }
 
     /// The search request `body` reads as.
@@ -52,21 +82,28 @@ impl Runner<'_> {
     }
 
     /// The `_search` answer of `body` on `index`.
-    pub fn search(&self, index: &str, body: &Value) -> Result<Value, SqlError> {
-        let raw = body.to_string();
-        let mut parsed = self.request(body)?;
-        let searched = Searched {
-            index,
-            reader: self.reader,
-            only: &crate::preference::Only::default(),
+    pub async fn search(&self, index: &str, body: &Value) -> Result<Value, SqlError> {
+        let parsed = self.request(body)?;
+        let sent = Sent {
+            index: index.to_owned(),
+            raw: body.to_string().into(),
+            reader: self.reader.clone(),
+            preference: Preference::default(),
         };
-        answer(self.engine, &searched, &mut parsed, raw.as_bytes())
-            .map_err(|error| self.error(&error))
+        match run(self.engine, self.cluster, parsed, sent).await {
+            Ok(answer) => Ok(answer),
+            Err(response) => Err(self.answered(response).await),
+        }
     }
 
     /// The sources of the hits of an ungrouped `select`.
-    pub fn sources(&self, select: &Select, mappings: &Mappings) -> Result<Vec<Value>, SqlError> {
-        let answered = self.search(&select.index, &dsl::body(select, mappings)?)?;
+    pub async fn sources(
+        &self,
+        select: &Select,
+        mappings: &Mappings,
+    ) -> Result<Vec<Value>, SqlError> {
+        let body = dsl::body(select, mappings)?;
+        let answered = self.search(&select.index, &body).await?;
         Ok(answered["hits"]["hits"]
             .as_array()
             .map(|hits| hits.iter().map(source).collect())
@@ -74,7 +111,7 @@ impl Runner<'_> {
     }
 
     /// The rows of a grouped `select`: its groups, pass by pass and page by page.
-    pub fn grouped(
+    pub async fn grouped(
         &self,
         select: &Select,
         columns: &[Column],
@@ -86,7 +123,7 @@ impl Runner<'_> {
             let mut after = None;
             loop {
                 let body = grouped::body(select, &aggregates, mappings, &missing, after.as_ref())?;
-                let answered = self.search(&select.index, &body)?;
+                let answered = self.search(&select.index, &body).await?;
                 let (page, next) = grouped::page(select, &aggregates, &missing, &answered);
                 groups.extend(page);
                 match next {
@@ -95,13 +132,14 @@ impl Runner<'_> {
                 }
             }
         }
-        Ok(grouped::rows(
-            select,
-            columns,
-            &aggregates,
-            mappings,
-            &groups,
-        ))
+        let (select, columns, mappings) = (select.clone(), columns.to_vec(), mappings.clone());
+        // Sorting all groups takes its turn among the node's searches.
+        let rows =
+            listening(move || grouped::rows(&select, &columns, &aggregates, &mappings, &groups));
+        match rows.await {
+            Ok(rows) => Ok(rows),
+            Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+        }
     }
 }
 
@@ -120,7 +158,7 @@ pub(crate) fn merged(indices: &[(String, Mappings)]) -> Mappings {
 }
 
 /// The source of `hit`, with the metadata fields that a statement may name.
-fn source(hit: &Value) -> Value {
+pub(crate) fn source(hit: &Value) -> Value {
     let mut source = hit["_source"].clone();
     if let Some(source) = source.as_object_mut() {
         for name in [ID, INDEX] {
