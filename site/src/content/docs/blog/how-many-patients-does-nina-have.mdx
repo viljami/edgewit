@@ -1,0 +1,81 @@
+---
+title: 'How many patients does Nina have?'
+description: 'A nurse can count, group, sort and copy visits without reading a patient number. Users with restricted roles can now do in Edgewit nearly all that OpenSearch lets them do.'
+date: 2026-12-24T23:55:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: '134, and three of them came for 35 in 100 of the visits. Nina found that out without seeing one patient number.'
+---
+
+Three clinics keep their visits in one index: clinic, patient number, phone, reason, a private note. We made up 3,000 of them. Nina
+works at the north clinic. Her role says what she can see:
+
+```json
+{
+  "index_patterns": ["visits"],
+  "dls": "{\"term\": {\"clinic\": \"${attr.internal.clinic}\"}}",
+  "fls": ["~note"],
+  "masked_fields": ["patient", "phone::/[0-9]{4}$/::XXXX"],
+  "allowed_actions": ["read"]
+}
+```
+
+She has 1,133 visits, not 3,000. This is one:
+
+```json
+{
+  "clinic": "north",
+  "day": "2024-11-22",
+  "patient": "4d8a05197c15ce170b695e489178dd2e0580a6f5d9c09ddcf92864438e41093e",
+  "phone": "557-XXXX",
+  "reason": "cough"
+}
+```
+
+## Count what you cannot read
+
+A mask is the same for the same patient, so it can be counted. This was a 403 until 16.0:
+
+```sql
+SELECT phone, count(*) AS visits, count(DISTINCT patient) AS patients
+FROM visits GROUP BY phone ORDER BY visits DESC
+```
+
+| phone | visits | patients |
+|---|---|---|
+| `556-XXXX` | 480 | 44 |
+| `557-XXXX` | 366 | 47 |
+| `555-XXXX` | 287 | 43 |
+
+A `terms` aggregation on `patient` has `184d9340…` first, with 189 visits. Nina learns that
+one patient came for one visit in six, and not who.
+
+## Thirty questions
+
+Say Nina knows a patient number and wants to know why they came:
+
+```json
+{ "query": { "term": { "patient": "163282031" } } }
+```
+
+Until 16.0 this found the visits. She did not even need the number: *is it above 500000000?* is a `range` query, and each answer halves
+what is left. 30 of them find one number of nine digits. We had written in our own notes that OpenSearch does the same. Then we asked it.
+OpenSearch 3.10.1 finds nothing, for the right number and for a wrong one, and so does Edgewit now.
+
+That can change what your users find: [Upgrading to 16.0](../../project/upgrading-to-16/).
+
+## The order tells, too
+
+Sort by a masked field, and OpenSearch shows masks in the order of the real values, as long as the documents are in one segment. The first
+patient of the list has the lowest number. Edgewit sorts by the mask, so the order says nothing. This is a difference that we keep.
+
+## What a restricted user can do now
+
+- **15.1.0:** search a point in time, copy with `_reindex`, and delete with `_delete_by_query`, each within the role. The copy has the
+  masks, not the values.
+- **16.0.0:** aggregations, sorts and SQL on masked fields.
+- **Still refused, with a 403:** `_update_by_query` for a role with hidden or masked fields. OpenSearch runs it, and writes the masks over the real
+  values.
+
+We ran every request here on OpenSearch too. The counts were the same; the hashes differ, as each cluster has a salt of its own. Set
+[yours](../../guides/users-and-roles/#field-masking).
