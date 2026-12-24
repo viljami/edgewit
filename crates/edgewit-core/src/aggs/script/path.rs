@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use super::eval::Val;
+use super::eval::{Failure, Val};
 
 /// One step of the way into `ctx`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -11,6 +11,8 @@ pub enum Step {
     Key(String),
     /// `[0]` or `.get(0)`; from the end when it is negative, as in Painless.
     At(i64),
+    /// `.value` of a field: the first of its values, which must be there.
+    First,
     /// `.size()`, `.length()` or `.length`.
     Size,
     /// `.isEmpty()`.
@@ -22,7 +24,11 @@ pub enum Step {
 }
 
 /// What is in `ctx` at the end of `steps`. A place that is not there is null, and so is everything below it.
-pub(super) fn read(ctx: &Value, steps: &[Step]) -> Val {
+///
+/// # Errors
+///
+/// [`Failure::Empty`] for the first value of a field without any.
+pub(super) fn read(ctx: &Value, steps: &[Step]) -> Result<Val, Failure> {
     let mut at = ctx;
     for step in steps {
         let next = match (step, at) {
@@ -36,18 +42,21 @@ pub(super) fn read(ctx: &Value, steps: &[Step]) -> Val {
                 usize::try_from(index).ok().and_then(|at| values.get(at))
             }
             (Step::At(_), _) => None,
-            (Step::Size, _) => return size(at).map_or(Val::Null, Val::Int),
-            (Step::IsEmpty, _) => return size(at).map_or(Val::Null, |size| Val::Bool(size == 0)),
-            (Step::Contains(wanted), _) => return contains(at, wanted),
-            (Step::Equals(_), Value::Null) => return Val::Null,
-            (Step::Equals(wanted), _) => return Val::Bool(at.as_str() == Some(wanted)),
+            (Step::First, _) => Some(at.get(0).ok_or(Failure::Empty)?),
+            (Step::Size, _) => return Ok(size(at).map_or(Val::Null, Val::Int)),
+            (Step::IsEmpty, _) => {
+                return Ok(size(at).map_or(Val::Null, |size| Val::Bool(size == 0)));
+            }
+            (Step::Contains(wanted), _) => return Ok(contains(at, wanted)),
+            (Step::Equals(_), Value::Null) => return Ok(Val::Null),
+            (Step::Equals(wanted), _) => return Ok(Val::Bool(at.as_str() == Some(wanted))),
         };
         let Some(next) = next else {
-            return Val::Null;
+            return Ok(Val::Null);
         };
         at = next;
     }
-    match at {
+    Ok(match at {
         Value::Null => Val::Null,
         Value::Bool(value) => Val::Bool(*value),
         Value::Number(number) => match (number.as_i64(), number.as_f64()) {
@@ -57,7 +66,7 @@ pub(super) fn read(ctx: &Value, steps: &[Step]) -> Val {
         },
         Value::String(text) => Val::Text(text.as_str().into()),
         Value::Array(_) | Value::Object(_) => Val::Whole,
-    }
+    })
 }
 
 /// How many entries or UTF-16 units `value` has.

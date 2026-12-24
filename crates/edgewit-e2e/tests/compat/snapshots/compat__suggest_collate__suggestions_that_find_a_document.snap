@@ -1,0 +1,266 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest_collate.rs
+expression: "suggested(\"collate\", &collates).await"
+---
+[
+  {
+    "body": {
+      "suggest": {
+        "s": [
+          {
+            "length": 10,
+            "offset": 0,
+            "options": [
+              {
+                "highlighted": "<nobel prize>",
+                "score": 0.16281596,
+                "text": "nobel prize"
+              },
+              {
+                "highlighted": "<noble prize>",
+                "score": 0.14369339,
+                "text": "noble prize"
+              },
+              {
+                "highlighted": "<nobel price>",
+                "score": 0.13042153,
+                "text": "nobel price"
+              },
+              {
+                "highlighted": "<noble price>",
+                "score": 0.11510365,
+                "text": "noble price"
+              },
+              {
+                "highlighted": "nobl <prize>",
+                "score": 0.09881237,
+                "text": "nobl prize"
+              }
+            ],
+            "text": "nobl prise"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "suggest": {
+        "s": [
+          {
+            "length": 10,
+            "offset": 0,
+            "options": [
+              {
+                "highlighted": "<nobel prize>",
+                "score": 0.16281596,
+                "text": "nobel prize"
+              },
+              {
+                "highlighted": "<noble prize>",
+                "score": 0.14369339,
+                "text": "noble prize"
+              },
+              {
+                "highlighted": "<nobel price>",
+                "score": 0.13042153,
+                "text": "nobel price"
+              }
+            ],
+            "text": "nobl prise"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"source\":{\"match_phrase\":{\"t\":\"{{suggestion}}\"}}}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "suggest": {
+        "s": [
+          {
+            "length": 10,
+            "offset": 0,
+            "options": [
+              {
+                "collate_match": true,
+                "highlighted": "<nobel prize>",
+                "score": 0.16281596,
+                "text": "nobel prize"
+              },
+              {
+                "collate_match": true,
+                "highlighted": "<noble prize>",
+                "score": 0.14369339,
+                "text": "noble prize"
+              },
+              {
+                "collate_match": true,
+                "highlighted": "<nobel price>",
+                "score": 0.13042153,
+                "text": "nobel price"
+              },
+              {
+                "collate_match": false,
+                "highlighted": "<noble price>",
+                "score": 0.11510365,
+                "text": "noble price"
+              },
+              {
+                "collate_match": false,
+                "highlighted": "nobl <prize>",
+                "score": 0.09881237,
+                "text": "nobl prize"
+              }
+            ],
+            "text": "nobl prise"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"prune\":true,\"query\":{\"source\":{\"match_phrase\":{\"t\":\"{{suggestion}}\"}}}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "suggest": {
+        "s": [
+          {
+            "length": 10,
+            "offset": 0,
+            "options": [
+              {
+                "collate_match": true,
+                "highlighted": "<nobel prize>",
+                "score": 0.16281596,
+                "text": "nobel prize"
+              },
+              {
+                "collate_match": true,
+                "highlighted": "<noble prize>",
+                "score": 0.14369339,
+                "text": "noble prize"
+              },
+              {
+                "collate_match": true,
+                "highlighted": "<nobel price>",
+                "score": 0.13042153,
+                "text": "nobel price"
+              },
+              {
+                "collate_match": false,
+                "highlighted": "<noble price>",
+                "score": 0.11510365,
+                "text": "noble price"
+              },
+              {
+                "collate_match": false,
+                "highlighted": "nobl <prize>",
+                "score": 0.09881237,
+                "text": "nobl prize"
+              }
+            ],
+            "text": "nobl prise"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"params\":{\"field\":\"t\"},\"prune\":\"true\",\"query\":{\"source\":{\"match\":{\"{{field}}\":{\"operator\":\"and\",\"query\":\"{{suggestion}}\"}}}}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "suggest": {
+        "s": [
+          {
+            "length": 10,
+            "offset": 0,
+            "options": [
+              {
+                "highlighted": "<nobel prize>",
+                "score": 0.16281596,
+                "text": "nobel prize"
+              }
+            ],
+            "text": "nobl prise"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"source\":{\"bool\":{\"filter\":{\"range\":{\"n\":{\"lt\":1}}},\"must\":{\"match_phrase\":{\"t\":\"{{suggestion}}\"}}}}}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "suggest": {
+        "s": [
+          {
+            "length": 10,
+            "offset": 0,
+            "options": [],
+            "text": "nobl prise"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":\"{\\\"match_none\\\": {}}\"},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "suggest": {
+        "s": [
+          {
+            "length": 10,
+            "offset": 0,
+            "options": [
+              {
+                "collate_match": false,
+                "highlighted": "<nobel prize>",
+                "score": 0.16281596,
+                "text": "nobel prize"
+              },
+              {
+                "collate_match": false,
+                "highlighted": "<noble prize>",
+                "score": 0.14369339,
+                "text": "noble prize"
+              },
+              {
+                "collate_match": false,
+                "highlighted": "<nobel price>",
+                "score": 0.13042153,
+                "text": "nobel price"
+              },
+              {
+                "collate_match": false,
+                "highlighted": "<noble price>",
+                "score": 0.11510365,
+                "text": "noble price"
+              },
+              {
+                "collate_match": false,
+                "highlighted": "nobl <prize>",
+                "score": 0.09881237,
+                "text": "nobl prize"
+              }
+            ],
+            "text": "nobl prise"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"prune\":true,\"query\":{\"source\":{\"match\":{\"unmapped\":\"{{suggestion}}\"}}}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 200
+  }
+]

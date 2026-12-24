@@ -1,6 +1,6 @@
 //! The options of a `phrase` suggester.
 
-use super::{Generator, Phrase, Smoothing};
+use super::{Collate, Generator, Phrase, Smoothing};
 use crate::{
     error::IndexError,
     json_tree::{Field, Kind, Node},
@@ -25,6 +25,7 @@ pub fn parse(params: &[Field]) -> Result<(Shape, Phrase), IndexError> {
         tags: None,
         smoothing: Smoothing::default(),
         generators: Vec::new(),
+        collate: Collate::default(),
     };
     for field in params {
         match (&field.value.kind, field.name.as_str()) {
@@ -38,7 +39,9 @@ pub fn parse(params: &[Field]) -> Result<(Shape, Phrase), IndexError> {
             }
             (Kind::Object(params), "smoothing") => phrase.smoothing = smoothing(params)?,
             (Kind::Object(params), "highlight") => phrase.tags = tags(params)?,
-            (Kind::Object(params), "collate") => collate(params)?,
+            (Kind::Object(params), "collate") => {
+                phrase.collate = Collate::parse(params)?;
+            }
             // OpenSearch's words, for objects too.
             (Kind::Array(_) | Kind::Object(_), name) => {
                 let reason = format!("suggester[phrase]  doesn't support array field [{name}]");
@@ -184,24 +187,4 @@ fn tags(params: &[Field]) -> Result<Option<(String, String)>, IndexError> {
             "Pre and post tag must both be null or both not be null.",
         )),
     }
-}
-
-/// Refuses `collate`, which needs templates, when it has a query.
-fn collate(params: &[Field]) -> Result<(), IndexError> {
-    for field in params {
-        let (name, pos) = (field.name.as_str(), field.value.pos);
-        let reason = match name {
-            "query" => "[collate] is not supported by Edgewit yet: it needs search templates",
-            "prune" if !matches!(field.value.kind, Kind::Bool(_)) => {
-                "suggester[phrase][collate] prune must be either 'true' or 'false'"
-            }
-            "params" | "prune" => continue,
-            _ => {
-                let reason = format!("suggester[phrase][collate] doesn't support field [{name}]");
-                return Err(IndexError::parsing(reason, pos));
-            }
-        };
-        return Err(IndexError::parsing(reason, pos));
-    }
-    Ok(())
 }

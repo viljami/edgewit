@@ -60,7 +60,7 @@ or the OpenSearch Docker image's environment variables.
 - **Structured:** `match_all`, `term` (with `case_insensitive`, 7.0.0), `terms`, `range` (both on the words of a `text` field too, 7.0.0; `gt`, `gte`, `lt`, `lte`, date math such as `now-7d`,
   `format`, `time_zone` since 7.3.0, and `relation` on fields of ranges since 13.1.0), `exists`, `ids` and `bool` (`must`, `should`, `must_not`, `filter`). `_id`, `_index` and `_seq_no` in any of them, in `sort`, aggregations and `docvalue_fields` (14.2.0). CIDR blocks in `term` on `ip` fields.
 - **Compound:** `constant_score`; `match_none`, `dis_max`, `boosting` and [`function_score`](../../blog/the-nearest-good-coffee/) (`weight`,
-  `field_value_factor`, `random_score`, `gauss`, `exp`, `linear`; 7.9.0); [`rank_feature`](../../guides/mappings/#numbers-to-rank-by) with `saturation`, `log`, `sigmoid` and `linear` (14.6.0); and [`nested`](../../guides/mappings/#lists-of-objects) with `score_mode` and `inner_hits`.
+  `field_value_factor`, `random_score`, `gauss`, `exp`, `linear`; 7.9.0); [`rank_feature`](../../guides/mappings/#numbers-to-rank-by) with `saturation`, `log`, `sigmoid` and `linear` (14.6.0); [`nested`](../../guides/mappings/#lists-of-objects) with `score_mode` and `inner_hits`; and `terms_set`, whose documents say themselves how many of the terms they need (vNEXT).
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` and, since 10.0.0, `geo_shape` fields; [`geo_shape`](../../guides/mappings/#shapes-on-the-map)
   in every relation, with `indexed_shape`, and `geo_polygon` (10.0.0).
 - **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (3.55.0), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), BM25-scored as OpenSearch scores
@@ -76,7 +76,7 @@ or the OpenSearch Docker image's environment variables.
   the `keyword` value `new york` (5.2.0). `type` is `best_fields`, `most_fields`, `phrase` (7.0.0), `phrase_prefix`, `bool_prefix` or `cross_fields` (7.4.0). `time_zone` moves its dates (7.3.0).
 - **Simple query string:** `simple_query_string` with `+`, `|`, `-`, `"phrases"~2`, `fox*`, `quikc~1`, `(groups)` and `flags`,
   joined as OpenSearch joins them: `a | b + c` is `(a | b) + c` (7.0.0).
-- **Paging and sorting:** `from`/`size`, `sort` by field, `_doc` or `_score`, `search_after`, `_source` filtering,
+- **Paging and sorting:** `from`/`size`, [`sort`](../../guides/sorting/) by field, `_doc` or `_score`, by distance and by the objects of a list (vNEXT), `search_after`, `_source` filtering,
   `fields` and `docvalue_fields` (with a date `format`), `track_total_hits`, `collapse` with `inner_hits` (in a cluster too, across nodes, 3.45.0), and `post_filter`, `min_score`,
   `terminate_after` and `indices_boost` (7.6.0).
 - **Ranking and reasons:** `rescore` scores the best hits of each shard again with a second query, `_name` lists a query

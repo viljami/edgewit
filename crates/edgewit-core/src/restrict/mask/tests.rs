@@ -107,6 +107,14 @@ fn masked_fields_in_aggregations_sorts_and_collapse_are_found() {
         ),
         (json!({"sort": "ssn"}), "a sort on masked field [ssn]"),
         (
+            json!({"sort": [{"_geo_distance": {"unit": "km", "ssn": "1,2"}}]}),
+            "a sort on masked field [ssn]",
+        ),
+        (
+            json!({"sort": {"_geoDistance": {"ssn": [1, 2]}}}),
+            "a sort on masked field [ssn]",
+        ),
+        (
             json!({"sort": {"_script": {"type": "string"}}}),
             "a sort on a script",
         ),

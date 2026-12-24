@@ -1,0 +1,368 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_distance_sort.rs
+expression: "sorted(\"distance-refused\", &searches).await"
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "sort_mode [sum] isn't supported for sorting by geo distance",
+        "root_cause": [
+          {
+            "reason": "sort_mode [sum] isn't supported for sorting by geo distance",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"mode\":\"sum\",\"p\":{\"lat\":60.17,\"lon\":24.94}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Unknown SortMode [x]",
+        "root_cause": [
+          {
+            "reason": "Unknown SortMode [x]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"mode\":\"x\",\"p\":{\"lat\":60.17,\"lon\":24.94}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "No enum constant org.opensearch.search.sort.SortOrder.X",
+        "root_cause": [
+          {
+            "reason": "No enum constant org.opensearch.search.sort.SortOrder.X",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"order\":\"x\",\"p\":{\"lat\":60.17,\"lon\":24.94}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "No distance unit match [parsec]",
+        "root_cause": [
+          {
+            "reason": "No distance unit match [parsec]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"p\":{\"lat\":60.17,\"lon\":24.94},\"unit\":\"parsec\"}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "No geo distance for [x]",
+        "root_cause": [
+          {
+            "reason": "No geo distance for [x]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"distance_type\":\"x\",\"p\":{\"lat\":60.17,\"lon\":24.94}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not [x]",
+        "root_cause": [
+          {
+            "reason": "operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not [x]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"p\":{\"lat\":60.17,\"lon\":24.94},\"validation_method\":\"x\"}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"ignore_unmapped\":\"x\",\"p\":{\"lat\":60.17,\"lon\":24.94}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Geo distance sorting needs at least one point.",
+        "root_cause": [
+          {
+            "reason": "Geo distance sorting needs at least one point.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{}}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Geo distance sorting needs at least one point.",
+        "root_cause": [
+          {
+            "reason": "Geo distance sorting needs at least one point.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"unit\":\"km\"}}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Geo distance sorting needs at least one point.",
+        "root_cause": [
+          {
+            "reason": "Geo distance sorting needs at least one point.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"p\":[]}}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "geo point parsing: expected second number but got [END_ARRAY] instead",
+        "root_cause": [
+          {
+            "reason": "geo point parsing: expected second number but got [END_ARRAY] instead",
+            "type": "parse_exception"
+          }
+        ],
+        "type": "parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"p\":[1]}}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Exception parsing coordinates: found Z value [3.0] but [ignore_z_value] parameter is [false]",
+        "root_cause": [
+          {
+            "reason": "Exception parsing coordinates: found Z value [3.0] but [ignore_z_value] parameter is [false]",
+            "type": "parse_exception"
+          }
+        ],
+        "type": "parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"p\":[[1,2,3]]}}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "illegal latitude value [91.0] for [GeoDistanceSort] for field [p].",
+              "type": "parse_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "illegal latitude value [91.0] for [GeoDistanceSort] for field [p].",
+            "type": "parse_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"p\":{\"lat\":91,\"lon\":0}}}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "illegal longitude value [181.0] for [GeoDistanceSort] for field [p].",
+              "type": "parse_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "illegal longitude value [181.0] for [GeoDistanceSort] for field [p].",
+            "type": "parse_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"p\":{\"lat\":0,\"lon\":181}}}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 42,
+        "line": 1,
+        "reason": "Trying to reset fieldName to [q], already set to [p].",
+        "root_cause": [
+          {
+            "col": 42,
+            "line": 1,
+            "reason": "Trying to reset fieldName to [q], already set to [p].",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"p\":\"1,2\",\"q\":\"3,4\"}}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "failed to find mapper for [x] for geo distance based sort",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "failed to find mapper for [x] for geo distance based sort",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"x\":\"1,2\"}}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "failed to find mapper for [o] for geo distance based sort",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "failed to find mapper for [o] for geo distance based sort",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"sort\":[{\"_geo_distance\":{\"o\":\"1,2\"}}]}",
+    "status": 400
+  }
+]

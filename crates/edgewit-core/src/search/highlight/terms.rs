@@ -107,7 +107,8 @@ impl Collector<'_> {
     fn collect(&mut self, query: &Query) {
         match query {
             Query::Term { field, value, .. } => self.exact(field, value),
-            Query::Terms { field, values, .. } => {
+            Query::Terms { field, values, .. }
+            | Query::TermsSet(crate::search::covering::TermsSet { field, values, .. }) => {
                 for value in values {
                     self.exact(field, value);
                 }

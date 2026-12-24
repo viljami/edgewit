@@ -1,0 +1,1119 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_sort.rs
+expression: "answers(\"nested-sort-modes\", &searches).await"
+---
+[
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "sort": [
+              1.0,
+              3
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              2.0,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4.0,
+              2
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              5.0,
+              6
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              7.0,
+              5
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"mode\":\"min\",\"nested\":{\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "sort": [
+              3.0,
+              3
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4.0,
+              2
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              5.0,
+              6
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              10.0,
+              1
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              "Infinity",
+              5
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"mode\":\"min\",\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"x\"}},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "sort": [
+              1,
+              1
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              2,
+              3
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              3,
+              5
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4,
+              2
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              5,
+              6
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              2147483647,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.rank\":{\"mode\":\"min\",\"nested\":{\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "sort": [
+              1,
+              1
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              2,
+              3
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4,
+              2
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              5,
+              6
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              2147483647,
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              2147483647,
+              5
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.rank\":{\"mode\":\"min\",\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"x\"}},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "sort": [
+              3.0,
+              3
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              5.0,
+              6
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              6.0,
+              2
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              7.0,
+              5
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              10.0,
+              1
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"mode\":\"max\",\"nested\":{\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "sort": [
+              3.0,
+              3
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              5.0,
+              6
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              6.0,
+              2
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              10.0,
+              1
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              "Infinity",
+              5
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"mode\":\"max\",\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"x\"}},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "5",
+            "sort": [
+              3,
+              5
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4,
+              2
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              5,
+              6
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              9,
+              1
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              20,
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              2147483647,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.rank\":{\"mode\":\"max\",\"nested\":{\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "sort": [
+              1,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4,
+              2
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              5,
+              6
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              20,
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              2147483647,
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              2147483647,
+              5
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.rank\":{\"mode\":\"max\",\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"x\"}},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "sort": [
+              4.0,
+              3
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              7.0,
+              5
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              10.0,
+              2
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              10.0,
+              6
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              12.0,
+              1
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"mode\":\"sum\",\"nested\":{\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "sort": [
+              3.0,
+              3
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              10.0,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              10.0,
+              2
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              10.0,
+              6
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              "Infinity",
+              5
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"mode\":\"sum\",\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"x\"}},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "5",
+            "sort": [
+              3,
+              5
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4,
+              2
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              10,
+              1
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              10,
+              6
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              22,
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              2147483647,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.rank\":{\"mode\":\"sum\",\"nested\":{\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "sort": [
+              1,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4,
+              2
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              10,
+              6
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              22,
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              2147483647,
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              2147483647,
+              5
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.rank\":{\"mode\":\"sum\",\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"x\"}},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "sort": [
+              2.0,
+              3
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              5.0,
+              2
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              5.0,
+              6
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              6.0,
+              1
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              7.0,
+              5
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"mode\":\"avg\",\"nested\":{\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "sort": [
+              3.0,
+              3
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              5.0,
+              2
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              5.0,
+              6
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              10.0,
+              1
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              "Infinity",
+              5
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"mode\":\"avg\",\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"x\"}},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "5",
+            "sort": [
+              3,
+              5
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4,
+              2
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              5,
+              1
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              5,
+              6
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              11,
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              2147483647,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.rank\":{\"mode\":\"avg\",\"nested\":{\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "sort": [
+              1,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4,
+              2
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              5,
+              6
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              11,
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              2147483647,
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              2147483647,
+              5
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.rank\":{\"mode\":\"avg\",\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"x\"}},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "sort": [
+              -2147483648,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              -2147483648,
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              -2147483648,
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              -2147483648,
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              -2147483648,
+              5
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              -2147483648,
+              6
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.rank\":{\"nested\":{\"max_children\":0,\"path\":\"offers\"},\"order\":\"desc\"}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "6",
+            "sort": [
+              5,
+              6
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4,
+              2
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              3,
+              5
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              2,
+              3
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              1,
+              1
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              -2147483648,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.rank\":{\"nested\":{\"max_children\":1,\"path\":\"offers\"},\"order\":\"desc\"}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "sort": [
+              20,
+              3
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              9,
+              1
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              5,
+              6
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4,
+              2
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              3,
+              5
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              -2147483648,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.rank\":{\"nested\":{\"max_children\":2,\"path\":\"offers\"},\"order\":\"desc\"}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "sort": [
+              -2147483648,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              -2147483648,
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              -2147483648,
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              -2147483648,
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              -2147483648,
+              5
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              -2147483648,
+              6
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.rank\":{\"nested\":{\"max_children\":-1,\"path\":\"offers\"},\"order\":\"desc\"}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "6",
+            "sort": [
+              5,
+              6
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4,
+              2
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              3,
+              5
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              2,
+              3
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              1,
+              1
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              -2147483648,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.rank\":{\"nested\":{\"max_children\":\"1\",\"path\":\"offers\"},\"order\":\"desc\"}},\"n\"]}",
+    "status": 200
+  }
+]

@@ -10,6 +10,7 @@ use serde_json::Value;
 use super::{
     by_word::{self, by_word},
     compile::Context,
+    covering::{NUM_TERMS, Needed, TermsSet},
     full_text::{Match, MatchPhrase, Operator},
     fuzzy::Fuzzy,
     normalized, pairs,
@@ -65,6 +66,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
                 *boost,
             )
         }
+        Query::TermsSet(query) => covering(mappings, query),
         Query::Range(asked) => {
             let asked = normalized::range(mappings, asked);
             boosted(range::range(mappings, &asked), asked.boost)
@@ -439,6 +441,36 @@ fn constant(mappings: &Mappings, field: &str, shown: String) -> String {
     } else {
         shown
     }
+}
+
+/// As Lucene shows a `CoveringQuery`, whose terms it sorts.
+fn covering(mappings: &Mappings, query: &TermsSet) -> String {
+    if query.values.is_empty() {
+        return "MatchNoDocsQuery(\"No terms supplied for \"terms_set\" query.\")".to_owned();
+    }
+    let plain = TermsSet {
+        boost: 1.0,
+        ..query.clone()
+    };
+    let mut terms: Vec<String> = plain
+        .terms()
+        .map(|term| describe(&term, mappings))
+        .collect();
+    terms.sort_unstable();
+    let needed = match &query.needed {
+        Needed::Field(field) => format!("long({field})"),
+        Needed::Script(script) => {
+            let mut script = script.script.clone();
+            script.params.remove(NUM_TERMS);
+            format!("script({script})")
+        }
+        Needed::Unsaid => String::new(),
+    };
+    let terms = terms.join(", ");
+    boosted(
+        format!("CoveringQuery(queries=[{terms}], minimumNumberMatch={needed})"),
+        query.boost,
+    )
 }
 
 /// A text query without words, which finds nothing or, with `zero_terms_query: all`, everything.

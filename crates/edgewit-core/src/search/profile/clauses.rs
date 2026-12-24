@@ -144,6 +144,7 @@ fn kind(query: &Query, description: &str) -> &'static str {
         Query::Match(_) if !description.contains(' ') => "TermQuery",
         Query::Range(_) => "TermRangeQuery",
         Query::Terms { .. } | Query::Ids { .. } => "TermInSetQuery",
+        Query::TermsSet(_) => "CoveringQuery",
         Query::Exists { .. } | Query::ConstantScore { .. } => "ConstantScoreQuery",
         Query::Bool(_) | Query::Match(_) => "BooleanQuery",
         Query::MatchPhrase(_) => "PhraseQuery",

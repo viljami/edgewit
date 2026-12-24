@@ -1,0 +1,164 @@
+---
+source: crates/edgewit-e2e/tests/compat/geo_distance_sort.rs
+expression: "sorted(\"distance-search\", &searches).await"
+---
+[
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": null,
+            "sort": [
+              0.0,
+              1
+            ]
+          },
+          {
+            "_id": "6",
+            "_score": null,
+            "sort": [
+              0.0,
+              6
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"size\":2,\"sort\":[{\"_geo_distance\":{\"p\":{\"lat\":60.17,\"lon\":24.94},\"unit\":\"km\"}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_score": null,
+            "sort": [
+              3316.9492242506444,
+              7
+            ]
+          },
+          {
+            "_id": "5",
+            "_score": null,
+            "sort": [
+              15199.240887358024,
+              5
+            ]
+          },
+          {
+            "_id": "4",
+            "_score": null,
+            "sort": [
+              "Infinity",
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"search_after\":[2000.0,3],\"sort\":[{\"_geo_distance\":{\"p\":{\"lat\":60.17,\"lon\":24.94},\"unit\":\"km\"}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "4",
+            "_score": null,
+            "sort": [
+              "Infinity",
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"search_after\":[\"Infinity\",0],\"sort\":[{\"_geo_distance\":{\"p\":{\"lat\":60.17,\"lon\":24.94},\"unit\":\"km\"}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0,
+            "sort": [
+              0.0,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "sort": [
+              395.81079875904146,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"query\":{\"range\":{\"n\":{\"lt\":3}}},\"sort\":[{\"_geo_distance\":{\"p\":{\"lat\":60.17,\"lon\":24.94},\"unit\":\"km\"}},\"n\"],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": null,
+            "sort": [
+              "Infinity"
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": null,
+            "sort": [
+              "Infinity"
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"size\":2,\"sort\":{\"_geo_distance\":{\"ignore_unmapped\":true,\"x\":\"1,2\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_score": null,
+            "sort": [
+              111195.075074951
+            ]
+          },
+          {
+            "_id": "1",
+            "_score": null,
+            "sort": [
+              3215607.6712927986
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits._score,hits.hits.sort,error.root_cause.type,error.root_cause.reason {\"size\":2,\"sort\":[{\"_geo_distance\":{\"p\":{\"lat\":91,\"lon\":181},\"validation_method\":\"coerce\"}}]}",
+    "status": 200
+  }
+]
