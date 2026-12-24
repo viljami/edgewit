@@ -111,7 +111,8 @@ monitor, not when it should have warned you.
 | `ctx.error` | Why the search failed |
 | `ctx.newAlerts`, `ctx.dedupedAlerts`, `ctx.completedAlerts` | The buckets, in messages of a bucket-level trigger |
 
-Messages are mustache templates over the same names, with sections, `{{#toJson}}` and `{{#join}}`.
+Messages are mustache templates over the same names, with everything that
+[search templates](../search-templates/#what-a-template-can-hold) have.
 
 ## See and acknowledge alerts
 
@@ -161,7 +162,6 @@ node it is and when each monitor last ran.
 - There can be 1000 monitors with 10 triggers each. Four run at once, and a search has 30 seconds.
 - A monitor has at most 10,000 alerts. A run that would make more fails.
 - A message has at most 1 MiB, and all messages of a run 16 MiB. One that is longer is not sent, and `_execute` shows why.
-  At most 50 sections can be open in a template.
 - All monitors together have at most 10 MiB.
 - Runs that were missed while Edgewit was off are not made up for.
 - An alert cannot tell you that Edgewit itself is down. Watch it from another machine too.

@@ -55,6 +55,25 @@ The examples below leave out `-u "admin:$EDGEWIT_PASSWORD"` to stay short; add i
     -H 'Content-Type: application/json' -d '{"left": 4}'
   ```
 
+## Typed keys
+
+Java and .NET clients ask for `typed_keys` to learn what each aggregation is. Since vNEXT its type stands in front of its
+name:
+
+```bash
+curl "http://<host>:9200/logs/_search?size=0&typed_keys&filter_path=aggregations" -H 'Content-Type: application/json' -d '{
+  "aggs": {"services": {"terms": {"field": "service"}}, "slowest": {"max": {"field": "ms"}}}
+}'
+```
+
+```json
+{"aggregations": {"max#slowest": {"value": 812.0}, "sterms#services": {"buckets": [{"key": "checkout", "doc_count": 3}], "...": "..."}}}
+```
+
+`terms` on text is `sterms`, on whole numbers and dates `lterms`, on fractions `dterms`. Suggestions have a type too:
+`term#`, `phrase#` or `completion#`. The same clients send `request_cache`, `batched_reduce_size` and
+`max_concurrent_shard_requests`. Edgewit accepts them, and they change nothing.
+
 ## Legacy templates
 
 Older shippers write `PUT /_template/{name}`, the kind of template that came before `_index_template`. Since 10.0.0 these

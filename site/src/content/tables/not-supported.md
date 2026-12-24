@@ -5,6 +5,8 @@
 
 | Search body | `ext`; `collate` in `suggest`; `explain` in `inner_hits`; `nested`, `_geo_distance` and `_script` in `sort` |
 
+| Search URL | `suggest_field`, `phase_took`, `cancel_after_time_interval`, `verbose_pipeline`; search pipelines |
+
 | Bucket aggregations | `children`, `parent`; `script` in `diversified_sampler`; `significant_terms`, `significant_text` and samplers under `nested`; `top_hits` in a sampler; `geohash_grid` and `geotile_grid` on a `geo_shape` |
 
 | Metric aggregations | `scripted_metric`; `hdr` in `percentiles` and `percentile_ranks`; `script` in `weighted_avg`; the `holt` models of `moving_avg` |
@@ -19,7 +21,7 @@
 
 | Cluster APIs | `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 
-| Scripts | Painless everywhere, `_scripts`, search templates; pipeline aggregations take a subset |
+| Scripts | Painless everywhere, also in `_scripts`, which keeps [search templates](../../guides/search-templates/); pipeline aggregations take a subset |
 
 | Copying data | Repositories other than `fs`, `s3`, `azure` and `gcs` |
 
