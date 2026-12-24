@@ -7,7 +7,7 @@ Two field types answer a search box while somebody types:
 
 | Field type | Finds | For |
 |---|---|---|
-| `search_as_you_type` (vNEXT) | documents, by any of their words; those with the words side by side come first | results that change with each letter |
+| `search_as_you_type` (14.6.0) | documents, by any of their words; those with the words side by side come first | results that change with each letter |
 | `completion` (8.3.0) | texts that start with what was typed, the highest weight first | a list of texts to pick from |
 
 ## Find documents while somebody types
