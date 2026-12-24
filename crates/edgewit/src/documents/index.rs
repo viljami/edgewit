@@ -245,14 +245,15 @@ pub(super) async fn run(
             _ => Ok(Change::Index(source)),
         };
         let index = condition.guard(&meta, &id, shard.primary_term(), Box::new(index));
-        let written = shard.write_routed(&id, routing, index)?;
+        let written = shard.write_routed(&id, routing.clone(), index)?;
         refresh.apply(&shard)?;
-        Ok(Indexed::Written(Box::new(meta), id, written))
+        Ok(Indexed::Written(Box::new(meta), (id, routing), written))
     })
     .await?;
     Ok(match indexed {
-        Indexed::Written(meta, id, written) => {
-            written_response(&meta, &id, written, refresh, pretty, None)
+        Indexed::Written(meta, (id, routing), written) => {
+            let document = (id.as_str(), routing.as_deref());
+            written_response(&meta, document, written, refresh, pretty, None)
         }
         Indexed::Split(item) => split_response(item, pretty),
         Indexed::Dropped(index, id) => render::json(&dropped(&index, &id), pretty),
@@ -261,7 +262,8 @@ pub(super) async fn run(
 
 /// What became of an indexed document.
 enum Indexed {
-    Written(Box<IndexMeta>, String, Written),
+    /// With its id and custom `routing`.
+    Written(Box<IndexMeta>, (String, Option<String>), Written),
     /// An ingest pipeline split it: its item, as that of a `_bulk`.
     Split(Value),
     /// An ingest pipeline dropped it: the index and id it had.

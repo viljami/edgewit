@@ -119,6 +119,7 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
             "DELETE" => index("indices:data/write/delete", target),
             _ => write("indices:data/write/index", target),
         },
+        ("_source", [_]) => index("indices:data/read/get", target),
         ("_create", [_]) => write("indices:data/write/index", target),
         ("_update", [_]) => write("indices:data/write/update", target),
         ("_bulk", []) => body(&["indices:data/write/bulk"], Body::Bulk { default_index }),
@@ -147,6 +148,9 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_forcemerge", []) => index("indices:admin/forcemerge", target),
         ("_cache", ["clear"]) => index("indices:admin/cache/clear", target),
         ("_stats", [] | [_]) => index("indices:monitor/stats", target),
+        ("_segments", []) => index("indices:monitor/segments", target),
+        ("_shard_stores", []) => index("indices:monitor/shard_stores", target),
+        ("_search_shards", []) => index("indices:admin/shards/search_shards", target),
         ("_recovery", []) => index("indices:monitor/recovery", target),
         ("_mapping", []) if method == "GET" => index("indices:admin/mappings/get", target),
         ("_mapping", []) => index("indices:admin/mapping/put", target),
@@ -242,6 +246,9 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_forcemerge"] => index("indices:admin/forcemerge", "*"),
         ["_cache", "clear"] => index("indices:admin/cache/clear", "*"),
         ["_stats", ..] => index("indices:monitor/stats", "*"),
+        ["_segments"] => index("indices:monitor/segments", "*"),
+        ["_shard_stores"] => index("indices:monitor/shard_stores", "*"),
+        ["_search_shards"] => index("indices:admin/shards/search_shards", "*"),
         ["_recovery"] => index("indices:monitor/recovery", "*"),
         ["_bulk"] => body(
             &["indices:data/write/bulk"],
@@ -281,6 +288,9 @@ fn system(method: &str, segments: &[&str]) -> Access {
 
 fn cat(rest: &[&str]) -> Access {
     match rest {
+        // The list of the paths, which shows nothing of the cluster.
+        [] => cluster(&[]),
+        ["tasks"] => cluster(&["cluster:monitor/tasks/lists"]),
         ["health"] => cluster(&["cluster:monitor/health"]),
         ["nodes"] => cluster(&[
             "cluster:monitor/state",

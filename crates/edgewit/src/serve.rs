@@ -7,6 +7,8 @@
 //! `limits.max_concurrent_streams` and keep-alive pings, so a peer that stops answering is dropped; and at most
 //! `limits.max_connections` connections are open at once, further clients waiting in the listen backlog.
 
+mod path;
+
 use std::{future::Future, net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::{Router, extract::ConnectInfo, http::Request};
@@ -185,6 +187,9 @@ async fn connection(
 ) {
     let app = app.map_request(move |mut request: Request<_>| {
         request.extensions_mut().insert(ConnectInfo(peer));
+        if let Some(uri) = path::trimmed(request.uri()) {
+            *request.uri_mut() = uri;
+        }
         request
     });
     let service = TowerToHyperService::new(app);

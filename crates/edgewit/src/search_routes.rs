@@ -5,8 +5,8 @@ use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    analyze, changes, documented, ppl, search, search_templates::endpoints as templates, sql,
-    state::AppState,
+    analyze, changes, documented, ppl, search, search_shards,
+    search_templates::endpoints as templates, sql, state::AppState,
 };
 
 /// `/_search` and `/_count` without an index, scroll and point in time (ADR 0034), `_analyze` (ADR 0044) and
@@ -29,6 +29,14 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(
             &[Method::GET, Method::POST, Method::DELETE],
             routes!(search::scroll::next_by_id, search::scroll::clear_by_id),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search_shards::get_all, search_shards::post_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(search_shards::get, search_shards::post),
         ))
         .routes(documented(&[Method::POST], routes!(search::pit::create)))
         .routes(documented(

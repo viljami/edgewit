@@ -157,7 +157,12 @@ fn holders(state: &ClusterState) -> usize {
 
 /// `pick` with the ids of the live nodes that the names, ids, patterns and attributes of `_only_nodes` select.
 /// `manager` is the id of the cluster manager.
-fn resolved(pick: &Pick, state: &ClusterState, local: &str, manager: Option<&str>) -> Pick {
+pub(crate) fn resolved(
+    pick: &Pick,
+    state: &ClusterState,
+    local: &str,
+    manager: Option<&str>,
+) -> Pick {
     let Pick::OnlyNodes(asked) = pick else {
         return pick.clone();
     };

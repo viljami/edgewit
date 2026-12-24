@@ -29,6 +29,7 @@ pub mod geo;
 mod html;
 pub mod id;
 pub mod if_match;
+pub mod if_version;
 pub mod index_stats;
 pub mod ingest;
 pub mod ip;

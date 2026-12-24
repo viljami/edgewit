@@ -6,7 +6,7 @@ use std::{sync::Arc, time::Duration};
 
 use axum::{
     body::{Body, Bytes, to_bytes},
-    extract::Request,
+    extract::{Query, Request},
     http::{Method, StatusCode, Uri, header, request::Parts},
     response::{IntoResponse, Response},
 };
@@ -17,7 +17,7 @@ use super::{
     background::{last, replaced},
     route::{Context, forward_for, run_here},
 };
-use crate::tasks::api::grouped;
+use crate::{cat::tasks, tasks::api::grouped};
 
 /// How long a node may take to answer: `GET /_tasks/{id}` may wait for the task up to its own `timeout`.
 const TIMEOUT: Duration = Duration::from_secs(24 * 60 * 60);
@@ -28,6 +28,7 @@ pub(super) async fn run(context: &Arc<Context>, request: Request) -> Response {
     let segments: Vec<&str> = path.split('/').collect();
     match (request.method().clone(), segments.as_slice()) {
         (Method::GET, ["_tasks"]) => everywhere(context, request, true).await,
+        (Method::GET, ["_cat", "tasks"]) => table(context, request).await,
         (Method::POST, ["_tasks", "_cancel"]) => everywhere(context, request, false).await,
         (_, ["_tasks", id] | ["_tasks", id, "_cancel"]) => {
             let node = id.split_once(':').map_or(*id, |(node, _)| node).to_owned();
@@ -49,6 +50,28 @@ async fn on_node(context: &Arc<Context>, request: Request, node: &str) -> Respon
         Some(member) => forward_for(context, &member, request, TIMEOUT).await,
         None => run_here(context, request).await,
     }
+}
+
+/// The tasks of every live node, as the table `GET /_cat/tasks` answers.
+async fn table(context: &Arc<Context>, request: Request) -> Response {
+    let Ok(Query(query)) = Query::<Vec<(String, String)>>::try_from_uri(request.uri()) else {
+        return run_here(context, request).await;
+    };
+    match tasks::checked(request.uri(), &query) {
+        Ok(None) => {}
+        Ok(Some(answer)) | Err(answer) => return answer,
+    }
+    let Ok(uri) = tasks::as_tasks(request.uri()).parse() else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let (mut parts, body) = request.into_parts();
+    parts.uri = uri;
+    let listed = everywhere(context, Request::from_parts(parts, body), true).await;
+    if !listed.status().is_success() {
+        return listed;
+    }
+    let by_node = by_node(listed).await.unwrap_or_default();
+    tasks::answer(&query, &by_node).unwrap_or_else(|refused| refused)
 }
 
 /// The request on every live node, this one first, with their `nodes` merged; a list is then grouped as it asks.

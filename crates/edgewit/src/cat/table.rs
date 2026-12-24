@@ -78,6 +78,7 @@ pub(super) enum Cell {
     Signed(i64),
     Bytes(u64),
     Millis(u64),
+    Nanos(u64),
 }
 
 impl<T: Into<String>> From<T> for Cell {
@@ -93,7 +94,8 @@ impl Cell {
             (Self::Signed(one), Self::Signed(other)) => one.cmp(other),
             (Self::Number(one), Self::Number(other))
             | (Self::Bytes(one), Self::Bytes(other))
-            | (Self::Millis(one), Self::Millis(other)) => one.cmp(other),
+            | (Self::Millis(one), Self::Millis(other))
+            | (Self::Nanos(one), Self::Nanos(other)) => one.cmp(other),
             _ => self.text(None, None).cmp(&other.text(None, None)),
         }
     }
@@ -105,7 +107,8 @@ impl Cell {
             Self::Number(number) => number.to_string(),
             Self::Signed(number) => number.to_string(),
             Self::Bytes(size) => size_text(*size, bytes),
-            Self::Millis(ms) => time_text(*ms, time),
+            Self::Millis(ms) => time_text(ms.saturating_mul(1_000_000), time),
+            Self::Nanos(nanos) => time_text(*nanos, time),
         }
     }
 }
@@ -124,34 +127,38 @@ fn size_text(bytes: u64, unit: Option<&str>) -> String {
     (bytes >> shift).to_string()
 }
 
-/// Milliseconds in whole units of the one `unit` names, or as `1.5s` without a known one.
-fn time_text(ms: u64, unit: Option<&str>) -> String {
-    let whole = match unit {
-        Some("d") => ms / 86_400_000,
-        Some("h") => ms / 3_600_000,
-        Some("m") => ms / 60_000,
-        Some("s") => ms / 1000,
-        Some("ms") => ms,
-        Some("micros") => ms.saturating_mul(1000),
-        Some("nanos") => ms.saturating_mul(1_000_000),
-        _ => return duration_text(ms),
-    };
-    whole.to_string()
+/// Nanoseconds in whole units of the one `unit` names, or as `1.5s` without a known one.
+fn time_text(nanos: u64, unit: Option<&str>) -> String {
+    let named = UNITS.iter().find(|(_, name)| Some(*name) == unit);
+    match (named, unit) {
+        (Some((size, _)), _) => (nanos / size).to_string(),
+        (None, Some("nanos")) => nanos.to_string(),
+        _ => nanos_text(nanos),
+    }
 }
+
+/// The units of time above a nanosecond, in nanoseconds.
+const UNITS: [(u64, &str); 6] = [
+    (86_400_000_000_000, "d"),
+    (3_600_000_000_000, "h"),
+    (60_000_000_000, "m"),
+    (1_000_000_000, "s"),
+    (1_000_000, "ms"),
+    (1000, "micros"),
+];
 
 /// A duration as OpenSearch's `TimeValue` writes it: the largest unit it reaches, with one decimal when needed
 /// (`150ms`, `1.5s`, `2m`).
 #[must_use]
 pub(crate) fn duration_text(millis: u64) -> String {
-    const UNITS: [(u64, &str); 4] = [
-        (86_400_000, "d"),
-        (3_600_000, "h"),
-        (60_000, "m"),
-        (1000, "s"),
-    ];
+    nanos_text(millis.saturating_mul(1_000_000))
+}
+
+/// As [`duration_text`], of nanoseconds (`247.9micros`).
+fn nanos_text(nanos: u64) -> String {
     for (size, unit) in UNITS {
-        if millis >= size {
-            let tenths = millis * 10 / size;
+        if nanos >= size {
+            let tenths = nanos / (size / 10);
             return if tenths.is_multiple_of(10) {
                 format!("{}{unit}", tenths / 10)
             } else {
@@ -159,10 +166,10 @@ pub(crate) fn duration_text(millis: u64) -> String {
             };
         }
     }
-    if millis == 0 {
+    if nanos == 0 {
         "0s".to_owned()
     } else {
-        format!("{millis}ms")
+        format!("{nanos}nanos")
     }
 }
 
@@ -411,7 +418,7 @@ fn text(columns: &[Shown<'_>], rows: Vec<Vec<Option<String>>>, header: bool) -> 
     body
 }
 
-fn plain(body: String) -> Response {
+pub(super) fn plain(body: String) -> Response {
     ([(CONTENT_TYPE, "text/plain; charset=UTF-8")], body).into_response()
 }
 
