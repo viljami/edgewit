@@ -94,7 +94,8 @@ A `schedule` is a `period` or a `cron` expression with a `timezone`:
 }
 ```
 
-With `per_execution`, one message names all new hosts. Leave `action_execution_policy` out to get a message for each host.
+With `per_execution`, one message names all new hosts. Leave `action_execution_policy` out to get a message for each host. When more
+than 50 hosts have alerts, you get one message about all of them anyway, as in OpenSearch.
 
 ## Conditions and messages
 
@@ -158,5 +159,9 @@ node it is and when each monitor last ran.
 
 - Document-level, PPL and composite monitors, comments and destinations are not supported; they are refused.
 - There can be 1000 monitors with 10 triggers each. Four run at once, and a search has 30 seconds.
+- A monitor has at most 10,000 alerts. A run that would make more fails.
+- A message has at most 1 MiB, and all messages of a run 16 MiB. One that is longer is not sent, and `_execute` shows why.
+  At most 50 sections can be open in a template.
+- All monitors together have at most 10 MiB.
 - Runs that were missed while Edgewit was off are not made up for.
 - An alert cannot tell you that Edgewit itself is down. Watch it from another machine too.

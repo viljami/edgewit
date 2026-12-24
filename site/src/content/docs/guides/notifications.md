@@ -61,12 +61,16 @@ The password does not go through the API. Give it to every node, under the `name
 
 ```toml
 [notifications.email.mail]
+host = "smtp.example.com"
 username = "edgewit"
 password_file = "/run/secrets/smtp"
 ```
 
-As variables, the name is in capitals: `EDGEWIT_NOTIFICATIONS__EMAIL__MAIL__USERNAME` and
-`EDGEWIT_NOTIFICATIONS__EMAIL__MAIL__PASSWORD_FILE`, or `…__PASSWORD`. With `method: none`, the password and the mails
+As variables, the name is in capitals: `EDGEWIT_NOTIFICATIONS__EMAIL__MAIL__HOST`, `…__USERNAME` and `…__PASSWORD_FILE`,
+or `…__PASSWORD`.
+
+Only the `host` you name here gets the password. If somebody changes the mail server through the API to another host,
+mails fail with a message that says so, and the password stays with you. With `method: none`, the password and the mails
 travel unencrypted.
 
 ## Decide where messages may go
@@ -98,3 +102,4 @@ is trusted besides the system's authorities.
 - A channel's address is stored in the clear, unless [encryption on disk](../encryption/) is on. Only the user Edgewit runs
   as can read the file.
 - A message has 60 seconds to arrive, and is not sent again.
+- All channels together have at most 10 MiB.
