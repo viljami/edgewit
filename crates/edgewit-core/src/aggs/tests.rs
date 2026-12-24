@@ -15,6 +15,7 @@ use crate::{
 };
 
 mod buckets;
+mod framed;
 mod frames;
 mod late;
 mod many_values;
