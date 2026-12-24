@@ -4,7 +4,7 @@ description: Keep products and their offers as documents of their own with a joi
 ---
 
 A shop search compares prices. The kettle's description changes once a year, its offers every few minutes. With a `join` field
-(vNEXT) each offer is a document of its own that knows its product.
+(14.9.0) each offer is a document of its own that knows its product.
 
 ```bash
 curl -X PUT 'localhost:9200/market' -H 'content-type: application/json' -d '{
