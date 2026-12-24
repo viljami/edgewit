@@ -274,6 +274,32 @@ Two types come with templates made for logs, and work as they are:
 - **`wildcard`** is a `keyword` for patterns: `{"wildcard": {"path": "*/checkout/*.js"}}`. A pattern reads the distinct values of
   the field, so it is fast on a thousand paths, and slower on a million different log lines. For words in long lines, use `text`.
 
+## How many words
+
+A `token_count` field indexes how many words its analyzer finds, so a search can ask for short titles or long reviews. It is
+mostly a sub-field:
+
+```json
+{"mappings": {"properties": {"title": {"type": "text", "fields": {
+  "words": {"type": "token_count", "analyzer": "standard"}}}}}}
+```
+
+`{"range": {"title.words": {"lte": 3}}}` finds the titles of up to three words. Queries, sorting and aggregations treat it as an
+`integer`. A word that a stop filter leaves out counts, unless `"enable_position_increments": false`.
+
+## One value for the whole index
+
+A `constant_keyword` has its value in the mapping, and every document of the index has it:
+
+```json
+{"mappings": {"properties": {"env": {"type": "constant_keyword", "value": "prod"}}}}
+```
+
+With one such field in each index, `{"term": {"env": "prod"}}` over `logs-*` picks indices by what they are instead of by their
+names. Documents need not send the field; one that sends another value is refused. The value never changes.
+
+A field added to an index that has documents counts from the next write: run `POST /logs/_update_by_query` to give it to the older ones.
+
 ## Bytes
 
 A `binary` field keeps Base64, such as a thumbnail, in `_source`, and nothing searches it. Set `"doc_values": true` to have Edgewit
