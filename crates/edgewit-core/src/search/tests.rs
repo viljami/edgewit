@@ -9,6 +9,7 @@ mod annotated;
 mod bools;
 mod constants;
 mod decimals;
+mod keyword_columns;
 mod nanos;
 mod narrowing;
 mod new_types;

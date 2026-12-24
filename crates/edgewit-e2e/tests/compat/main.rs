@@ -112,6 +112,7 @@ mod ingest_user_agent;
 mod ip;
 mod ism;
 mod ism_actions;
+mod keyword_columns;
 mod knn_nested;
 mod knn_query;
 mod knn_vector;
