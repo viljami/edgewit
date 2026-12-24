@@ -98,6 +98,10 @@ async fn refused_samples() {
         "flood",
         [
             ("nothing inside", x("sampler", json!({}))),
+            (
+                "nothing inside, on a field that is not there",
+                x("diversified_sampler", json!({"field": "none"})),
+            ),
             ("no document", sampler(json!({"shard_size": 0}))),
             ("a size in quotes", sampler(json!({"shard_size": "5"}))),
             ("an unknown option", sampler(json!({"size": 5}))),

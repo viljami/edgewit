@@ -13,5 +13,10 @@ expression: shown.await
   "no document": "400 illegal_argument_exception: numHits must be > 0; please use TotalHitCountCollectorManager if you just need the total hit count",
   "no field": "400 illegal_argument_exception: Required one of fields [field, script], but none were specified. ",
   "nothing inside": "500 aggregation_execution_exception: Sampler aggregation must be used with child aggregations.",
+  "nothing inside, on a field that is not there": {
+    "x": {
+      "doc_count": 0
+    }
+  },
   "several values": "400 illegal_argument_exception: Sample diversifying key must be a single valued-field"
 }
