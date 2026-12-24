@@ -14,6 +14,7 @@ use super::{
     histogram::limits::{self, Span},
     include::Accept,
     ip_range::IpRanges,
+    joined::Way,
     request::{Agg, AggKind},
     significant::text,
     values::{Typed, Val},
@@ -55,6 +56,8 @@ pub struct Plan {
     /// The path of the objects a `nested` or `reverse_nested` leads to, empty for the documents; none when the shard has
     /// no such field.
     pub target: Option<String>,
+    /// The way that a `children` or `parent` takes; none when the shard has no such relation.
+    pub way: Option<Arc<Way>>,
     /// Which values get a bucket, when only some do (`include`, `exclude`).
     pub accept: Option<Arc<Accept>>,
     /// What splits text into words, for a `significant_text`.
@@ -247,10 +250,19 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         hard,
         ends,
         target,
+        way: way(agg, mappings),
         accept: accept.map(Arc::new),
         analyzer,
         subs: resolve_in(&agg.subs, mappings, scope)?,
     })
+}
+
+/// How `children` and `parent` get to the other side.
+fn way(agg: &Agg, mappings: &Mappings) -> Option<Arc<super::joined::Way>> {
+    let AggKind::Joined(joined) = &agg.kind else {
+        return None;
+    };
+    joined.way(mappings).map(Arc::new)
 }
 
 /// The type of the ranges that `agg` makes buckets of, for a histogram of a `field` of ranges.

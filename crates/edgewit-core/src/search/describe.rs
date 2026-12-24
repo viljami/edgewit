@@ -142,9 +142,9 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             ),
             query.boost,
         ),
-        Query::RankFeature(query) => {
-            boosted(super::rank_feature::describe(mappings, query), query.boost)
-        }
+        Query::RankFeature(query) => super::rank_feature::describe(mappings, query),
+        Query::Related(query) => super::related::describe::related(mappings, query),
+        Query::ParentId(query) => super::related::describe::children(mappings, query),
         Query::Geo { field, .. } => format!("geo({field})"),
         Query::Shape(query) => boosted(format!("geo_shape({})", query.field), query.boost),
     }
@@ -192,7 +192,7 @@ fn near(mappings: &Mappings, query: &Fuzzy) -> String {
 }
 
 /// `query` with its boost, as Lucene's `BoostQuery` shows it: `(query)^2.0`.
-fn boosted(query: String, boost: f32) -> String {
+pub(super) fn boosted(query: String, boost: f32) -> String {
     if (boost - 1.0).abs() < f32::EPSILON {
         query
     } else {
@@ -232,6 +232,7 @@ fn term(mappings: &Mappings, field: &str, value: &Value) -> String {
             };
         }
         Some(kind) if range::integer_bounds(kind).is_some() => range::points(field, &value, &value),
+        _ if mappings.is_joined(field) => format!("{field}:{value}"),
         _ => format!(
             "ConstantScore({field}:{})",
             mappings.normalize(field, value)

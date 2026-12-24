@@ -10,6 +10,7 @@ use super::{
     FieldType, Mappings,
     constant::CONSTANT,
     flat::FLAT,
+    join::{JOIN, PARENT},
     normalizer,
     options::{self, Options},
     token_count::{self, TOKEN_COUNT},
@@ -21,7 +22,7 @@ pub(super) const WILDCARD: &str = "wildcard";
 /// The field that a type kept in the options, `kind`, is one of, marked at `path`; `None` for the other types.
 pub(super) fn mark(options: &mut Options, path: &str, kind: &str) -> Option<FieldType> {
     let field = match kind {
-        WILDCARD | CONSTANT => FieldType::Keyword,
+        WILDCARD | CONSTANT | JOIN => FieldType::Keyword,
         TOKEN_COUNT => FieldType::Integer,
         _ => return None,
     };
@@ -40,6 +41,8 @@ pub(super) fn name_of(options: &Options, path: &str, field: &FieldType) -> &'sta
         Some(WILDCARD) => WILDCARD,
         Some(TOKEN_COUNT) => TOKEN_COUNT,
         Some(CONSTANT) => CONSTANT,
+        Some(JOIN) => JOIN,
+        Some(PARENT) => PARENT,
         _ => field.name(),
     }
 }

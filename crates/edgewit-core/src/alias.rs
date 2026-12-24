@@ -332,26 +332,8 @@ pub fn check(indices: &BTreeMap<String, IndexMeta>) -> Result<(), IndexError> {
 /// without a filter is not filtered.
 #[must_use]
 pub fn filters(indices: &BTreeMap<String, IndexMeta>, expr: &str) -> BTreeMap<String, Query> {
-    let mut filters: BTreeMap<String, Vec<Query>> = BTreeMap::new();
-    let mut unfiltered = BTreeSet::new();
-    for part in expr.split(',') {
-        for meta in indices.values() {
-            if names_index(meta, part) {
-                unfiltered.insert(meta.name.clone());
-            }
-            for (_, alias) in reached(meta, part) {
-                match alias.query() {
-                    Some(query) => filters.entry(meta.name.clone()).or_default().push(query),
-                    None => {
-                        unfiltered.insert(meta.name.clone());
-                    }
-                }
-            }
-        }
-    }
-    filters
+    let made = given_filters(indices, expr, Alias::query)
         .into_iter()
-        .filter(|(name, _)| !unfiltered.contains(name))
         .map(|(name, mut queries)| {
             let query = if queries.len() == 1 {
                 queries.remove(0)
@@ -364,8 +346,35 @@ pub fn filters(indices: &BTreeMap<String, IndexMeta>, expr: &str) -> BTreeMap<St
                 })
             };
             (name, query)
-        })
-        .collect()
+        });
+    made.collect()
+}
+
+/// What `read` makes of each filter of [`filters`], by index.
+pub fn given_filters<T>(
+    indices: &BTreeMap<String, IndexMeta>,
+    expr: &str,
+    read: impl Fn(&Alias) -> Option<T>,
+) -> BTreeMap<String, Vec<T>> {
+    let mut filters: BTreeMap<String, Vec<T>> = BTreeMap::new();
+    let mut unfiltered = BTreeSet::new();
+    for part in expr.split(',') {
+        for meta in indices.values() {
+            if names_index(meta, part) {
+                unfiltered.insert(meta.name.clone());
+            }
+            for (_, alias) in reached(meta, part) {
+                match read(alias) {
+                    Some(filter) => filters.entry(meta.name.clone()).or_default().push(filter),
+                    None => {
+                        unfiltered.insert(meta.name.clone());
+                    }
+                }
+            }
+        }
+    }
+    filters.retain(|name, _| !unfiltered.contains(name));
+    filters
 }
 
 /// Whether `part` of an expression reaches `meta` by its own name or its data stream's, not through an alias.

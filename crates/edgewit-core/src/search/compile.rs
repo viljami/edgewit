@@ -122,6 +122,8 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::RankFeature(query) => super::rank_feature::compile(ctx, query)?,
         Query::ScriptScore(query) => super::script_score::compile(ctx, query)?,
         Query::Nested(query) => super::nested::compile(ctx, query)?,
+        Query::Related(query) => super::related::compile(ctx, query)?,
+        Query::ParentId(query) => super::related::children_of(ctx, query)?,
         Query::QueryString(query) => compile(&super::query_string::expand(ctx, query)?, ctx)?,
     })
 }
@@ -255,6 +257,9 @@ pub(super) fn term(
     };
     Ok(match field {
         FieldType::Text(_) => super::text::term(ctx, path, &text(value), boost),
+        FieldType::Keyword if ctx.mappings.is_joined(path) => {
+            joined_term(ctx, path, &text(value), boost)
+        }
         FieldType::Keyword => {
             let query = keywords(ctx, path, std::slice::from_ref(value));
             constant(query, boost * ctx.mappings.boost(path))
@@ -301,6 +306,14 @@ pub(super) fn term(
             numbers_equal(ctx, path, wanted.into_iter().collect(), boost)
         }
     })
+}
+
+/// Documents with `text` in the `join` field at `path`, or in a hidden one of it, scored as Lucene scores a word.
+pub(super) fn joined_term(ctx: &Context<'_>, path: &str, text: &str, boost: f32) -> Compiled {
+    let term = keyword_term(ctx, path, text);
+    let score = flag::of_term(ctx, path, &term, boost);
+    let query = TermQuery::new(term, IndexRecordOption::Basic);
+    constant(Box::new(query), score)
 }
 
 /// Documents with one of `values` in the `keyword` field at `path`.

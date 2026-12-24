@@ -495,6 +495,6 @@ impl SumBoolWeight {
 }
 
 mod inline;
-mod rewrite;
+pub(super) mod rewrite;
 #[cfg(test)]
 mod tests;

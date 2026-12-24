@@ -3,7 +3,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::typing;
+use super::{join, typing};
 use crate::catalog::glob_matches;
 
 /// The metadata fields every index with a mapping has.
@@ -21,6 +21,9 @@ const METADATA: &[&str] = &[
     "_source",
     "_version",
 ];
+
+/// The metadata field that an index with a `join` field has.
+const PARENT_JOIN: &str = "_parent_join";
 
 /// The fields of `mappings`, as `GET /{index}/_mapping` shows them, whose full name matches one of `patterns`, each
 /// with its full name and its definition under the last part of that name. Objects are no fields, and `_all` names
@@ -61,6 +64,13 @@ fn walk(
             walk(inner, &inside, add);
         } else if !matches!(definition["type"].as_str(), Some("object" | "nested")) {
             add(&path, name, Some(definition));
+        }
+        if definition["type"] == join::JOIN {
+            let shown = json!({ "type": "parent_join", "index": false, "doc_values": false });
+            add(PARENT_JOIN, PARENT_JOIN, Some(&shown));
+        }
+        for path in join::shown_parents(&path, definition) {
+            add(&path, &path, Some(&json!({ "type": join::PARENT })));
         }
         for (part, definition) in typing::shown_parts(definition) {
             let path = format!("{inside}{part}");

@@ -51,6 +51,7 @@ pub mod query;
 pub mod query_string;
 pub mod ranges;
 pub mod rank_feature;
+pub mod related;
 
 mod render_hit;
 pub mod request;

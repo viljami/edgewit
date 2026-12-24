@@ -78,6 +78,10 @@ pub enum Query {
     Knn(super::knn::Knn),
     /// Documents with a number to score by.
     RankFeature(super::rank_feature::RankFeature),
+    /// Documents whose children or whose parent match a query.
+    Related(super::related::Related),
+    /// The children of one document.
+    ParentId(super::related::ParentId),
     ScriptScore(Box<super::script_score::ScriptScore>),
     /// `constant_score`: `filter`, every match scored `boost`.
     ConstantScore {
@@ -164,6 +168,9 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "nested" => super::nested::parse(body),
         "knn" => super::knn::parse(body),
         "rank_feature" => super::rank_feature::parse(body),
+        "has_child" => super::related::has_child(body),
+        "has_parent" => super::related::has_parent(body),
+        "parent_id" => super::related::parent_id(body),
         "script_score" => super::script_score::parse(body),
         "constant_score" => super::constant_score::parse(body),
         "_geo_bucket" => super::geo_query::bucket(body),

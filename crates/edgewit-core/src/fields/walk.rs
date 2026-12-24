@@ -10,7 +10,7 @@ use super::{
 use crate::{
     completion::contexts::Contexts,
     features,
-    mapping::{FieldType, Mappings, Properties, flat, uncoerced},
+    mapping::{FieldType, Join, Mappings, Properties, Relation, flat, uncoerced},
     ranges::{self, Skips},
 };
 
@@ -36,6 +36,8 @@ pub(super) struct Found<'a> {
     pub(super) waiting: Vec<(String, Value)>,
     /// The fields that conflict with the mapping.
     conflicts: Conflicts,
+    /// The id of the document, which the hidden fields of a `join` field have.
+    id: &'a str,
 }
 
 impl<'a> Found<'a> {
@@ -48,35 +50,52 @@ impl<'a> Found<'a> {
             blank: Vec::new(),
             waiting: Vec::new(),
             conflicts: Conflicts::default(),
+            id: "",
         }
     }
 
     pub(super) fn read(mappings: &'a Mappings, source: &str, reads: Reads) -> Self {
-        let mut found = Self::nothing(mappings, reads);
-        if let Ok(Value::Object(document)) = serde_json::from_str::<Value>(source) {
-            found = Self::of(mappings, &document, reads);
-            found.complete(mappings);
-        }
+        Self::nothing(mappings, reads).reading(source)
+    }
+
+    /// What the index has of the document `id`.
+    pub(super) fn indexed(mappings: &'a Mappings, id: &'a str, source: &str) -> Self {
+        let mut found = Self::nothing(mappings, Reads::Index);
+        found.id = id;
+        found.reading(source)
+    }
+
+    fn reading(self, source: &str) -> Self {
+        let Ok(Value::Object(document)) = serde_json::from_str::<Value>(source) else {
+            return self;
+        };
+        let mappings = self.mappings;
+        let mut found = self.with(&document);
+        found.complete(mappings);
         found
     }
 
     /// What `document` has, but for the texts to complete in a context.
     pub(super) fn of(mappings: &'a Mappings, document: &Map<String, Value>, reads: Reads) -> Self {
-        let mut found = Self::nothing(mappings, reads);
-        let document = match reads {
+        Self::nothing(mappings, reads).with(document)
+    }
+
+    fn with(mut self, document: &Map<String, Value>) -> Self {
+        let mappings = self.mappings;
+        let document = match self.reads {
             Reads::Index => mappings.with_copies(document),
             Reads::Source => Cow::Borrowed(document),
         };
-        object(&mappings.properties, "", &document, &mut found);
-        if reads == Reads::Index {
+        object(&mappings.properties, "", &document, &mut self);
+        if self.reads == Reads::Index {
             let constants = mappings.constants();
             let constants = constants
                 .map(|(path, value)| (path.to_owned(), Indexed::Keyword(value.to_owned())));
-            found.values.extend(constants);
+            self.values.extend(constants);
         }
-        found.conflicts = Conflicts::of(mappings, &document);
-        found.leave_out_conflicts();
-        found
+        self.conflicts = Conflicts::of(mappings, &document);
+        self.leave_out_conflicts();
+        self
     }
 
     fn leave_out_conflicts(&mut self) {
@@ -220,8 +239,21 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
                 values(field, path, item, out);
             }
         }
+        _ if let Some(join) = out.mappings.join_at(path) => relation(&join, value, out),
         _ => scalar(field, path, value, out),
     }
+}
+
+/// Adds the relation that `value` is, and the ids in the hidden fields of `join`.
+fn relation(join: &Join<'_>, value: &Value, out: &mut Found<'_>) {
+    let Some(relation) = Relation::of(value) else {
+        return;
+    };
+    let ids = relation.ids(join, out.id).into_iter();
+    out.values
+        .extend(ids.map(|(field, id)| (field, Indexed::Keyword(id))));
+    let field = join.field.to_owned();
+    out.values.push((field, Indexed::Keyword(relation.name)));
 }
 
 /// Adds what `field` indexes of `value`, which is no array, and the multi-fields of `text`.

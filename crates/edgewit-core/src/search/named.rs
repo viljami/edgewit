@@ -68,6 +68,15 @@ pub fn collecting<T>(parse: impl FnOnce() -> T) -> (T, Vec<Named>) {
     (parsed, found)
 }
 
+/// Gives `found`, queries that `collecting` found, to the one around it too.
+pub fn share(found: &[Named]) {
+    FOUND.with_borrow_mut(|around| {
+        if let Some(around) = around {
+            around.extend_from_slice(found);
+        }
+    });
+}
+
 /// Keeps `query`, parsed from `clause`, when it has a name.
 pub fn note(clause: &Field, query: &Query) {
     FOUND.with_borrow_mut(|found| {

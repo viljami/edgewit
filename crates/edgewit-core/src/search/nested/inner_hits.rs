@@ -22,10 +22,13 @@ use crate::{
         highlight::Marker,
         named::Named,
         query::Query,
+        related::Related,
         request::{self, SearchRequest},
         sort::{SegmentKeys, SortField, SortKind, score_value},
     },
 };
+
+mod related;
 
 /// OpenSearch's default `size` for inner hits.
 const DEFAULT_SIZE: i64 = 3;
@@ -106,26 +109,29 @@ pub fn parse(node: &Node) -> Result<InnerHits, IndexError> {
     })
 }
 
-/// The `nested` queries in `query` whose inner hits show with its documents, by name. Those of a `must_not` never do.
+/// A query with inner hits.
+#[derive(Clone, Copy)]
+pub enum Holder<'q> {
+    Nested(&'q Nested),
+    Related(&'q Related),
+}
+
+/// The queries with inner hits, by the name of these.
+type Holders<'q> = BTreeMap<&'q str, (Holder<'q>, &'q InnerHits)>;
+
+/// The queries in `query` whose inner hits show with its documents, by name. Those of a `must_not` never do.
 /// `limit` is how many hits each may ask for.
 ///
 /// # Errors
 ///
 /// OpenSearch's `illegal_argument_exception` for a name used twice, or too many hits.
-pub fn named(
-    query: &Query,
-    limit: u64,
-) -> Result<BTreeMap<&str, (&Nested, &InnerHits)>, IndexError> {
+pub fn named(query: &Query, limit: u64) -> Result<Holders<'_>, IndexError> {
     let mut found = BTreeMap::new();
     name(query, limit, &mut found)?;
     Ok(found)
 }
 
-fn name<'q>(
-    query: &'q Query,
-    limit: u64,
-    found: &mut BTreeMap<&'q str, (&'q Nested, &'q InnerHits)>,
-) -> Result<(), IndexError> {
+fn name<'q>(query: &'q Query, limit: u64, found: &mut Holders<'q>) -> Result<(), IndexError> {
     match query {
         Query::Bool(bool) => {
             let clauses = [&bool.filter, &bool.must, &bool.should];
@@ -146,28 +152,46 @@ fn name<'q>(
         Query::ScriptScore(query) => name(&query.query, limit, found)?,
         Query::FunctionScore(query) => name(&query.query, limit, found)?,
         Query::Nested(nested) => {
-            let Some(inner) = &nested.inner_hits else {
-                return Ok(());
-            };
-            let window = inner.request.from.saturating_add(inner.request.size);
-            if window > limit {
-                let name = inner.name.as_deref().unwrap_or("null");
-                return Err(IndexError::illegal_argument(format!(
-                    "Inner result window is too large, the inner hit definition's [{name}]'s from + size must be less \
-                     than or equal to: [{limit}] but was [{window}]. This limit can be set by changing the \
-                     [index.max_inner_result_window] index level setting."
-                )));
+            let of = (&*nested.path, &*nested.query);
+            if let Some(inner) = &nested.inner_hits {
+                hold(Holder::Nested(nested), inner, of, limit, found)?;
             }
-            let name = inner.name.as_ref().unwrap_or(&nested.path);
-            if found.insert(name, (nested, inner)).is_some() {
-                return Err(IndexError::illegal_argument(format!(
-                    "[inner_hits] already contains an entry for key [{name}]"
-                )));
+        }
+        Query::Related(related) => {
+            let of = (&*related.relation, &*related.query);
+            if let Some(inner) = &related.inner_hits {
+                hold(Holder::Related(related), inner, of, limit, found)?;
             }
-            named(&nested.query, limit)?;
         }
         _ => {}
     }
+    Ok(())
+}
+
+/// Adds `holder`, whose `inner` hits have the name of `field` when they have none, and checks those in its `query`.
+fn hold<'q>(
+    holder: Holder<'q>,
+    inner: &'q InnerHits,
+    (field, query): (&'q str, &'q Query),
+    limit: u64,
+    found: &mut Holders<'q>,
+) -> Result<(), IndexError> {
+    let window = inner.request.from.saturating_add(inner.request.size);
+    if window > limit {
+        let name = inner.name.as_deref().unwrap_or("null");
+        return Err(IndexError::illegal_argument(format!(
+            "Inner result window is too large, the inner hit definition's [{name}]'s from + size must be less \
+                     than or equal to: [{limit}] but was [{window}]. This limit can be set by changing the \
+                     [index.max_inner_result_window] index level setting."
+        )));
+    }
+    let name = inner.name.as_deref().unwrap_or(field);
+    if found.insert(name, (holder, inner)).is_some() {
+        return Err(IndexError::illegal_argument(format!(
+            "[inner_hits] already contains an entry for key [{name}]"
+        )));
+    }
+    named(query, limit)?;
     Ok(())
 }
 
@@ -199,6 +223,12 @@ pub fn add(
         for ((_, place), inner) in places.iter().zip(inner) {
             shown[*place]["inner_hits"] = inner.into();
         }
+        for (address, place) in places {
+            let more = related::of(&ctx, &targets[target], query, address)?;
+            if let Some(inner) = shown[place]["inner_hits"].as_object_mut() {
+                inner.extend(more);
+            }
+        }
     }
     Ok(())
 }
@@ -215,7 +245,10 @@ fn of(
     if parents.is_empty() {
         return Ok(all);
     }
-    for (name, (nested, inner)) in named(query, CHECKED)? {
+    for (name, (holder, inner)) in named(query, CHECKED)? {
+        let Holder::Nested(nested) = holder else {
+            continue;
+        };
         for shown in &mut all {
             shown.insert(name.to_owned(), response(&inner.request, &[], &[]));
         }
@@ -370,7 +403,7 @@ impl Page<'_> {
         if !(request.fields.is_empty() && request.docvalue_fields.is_empty()) {
             let shown = fetch_fields::render(
                 &meta.mappings,
-                &String::from_utf8_lossy(&source),
+                ("", &String::from_utf8_lossy(&source)),
                 &request.fields,
                 &request.docvalue_fields,
             )?;

@@ -13,7 +13,7 @@ use crate::{
     alias::routing::of_document,
     catalog::IndexMeta,
     data_stream::{self, Op},
-    document::{self, Rules},
+    document::{self, Routed, Rules},
     engine::Engine,
     error::{ErrorKind, IndexError},
     id,
@@ -142,7 +142,7 @@ pub fn execute(
             continue;
         }
         if let Ok(meta) = target
-            && let Err(error) = map_dynamic(engine, meta, &id, &operation.payload)
+            && let Err(error) = map_dynamic(engine, meta, &id, &operation)
         {
             items.push(item(&operation, id, 0, Err(error)));
             continue;
@@ -157,7 +157,12 @@ pub fn execute(
             Ok((meta, shard)) => {
                 let copies = meta.settings.copies();
                 let payload = std::mem::replace(&mut operation.payload, Payload::None);
-                let decide = decider(Arc::clone(&meta), id.clone(), operation.action, payload);
+                let decide = decider(
+                    Arc::clone(&meta),
+                    (id.clone(), operation.routing.clone()),
+                    operation.action,
+                    payload,
+                );
                 let decide = operation
                     .if_match
                     .guard(&meta, &id, shard.primary_term(), decide);
@@ -176,7 +181,7 @@ pub fn execute(
                             decide,
                             generated: operation.id.is_none(),
                             routing: operation.routing.clone(),
-                            keeps_routing: false,
+                            keeps_routing: operation.action == Action::Update,
                         },
                     ));
                 // Filled in once the batch has run.
@@ -199,14 +204,19 @@ pub fn execute(
             items[position].result =
                 result.map_err(|error| moved_away(engine, &meta, &shard, error));
         }
-        if refresh
-            && let Err(error) = shard.refresh_copies()
-            && engine.is_local(&meta.uuid, shard.number())
-        {
-            return Err(error.into());
+        if refresh {
+            show(engine, &meta, &shard)?;
         }
     }
     Ok(items)
+}
+
+/// Refreshes `shard`; that it fails matters only while the shard is still on this node.
+fn show(engine: &Engine, meta: &IndexMeta, shard: &Shard) -> Result<(), IndexError> {
+    match shard.refresh_copies() {
+        Err(error) if engine.is_local(&meta.uuid, shard.number()) => Err(error.into()),
+        _ => Ok(()),
+    }
 }
 
 /// `error`, or, when the cluster gave `shard` to another node while the write ran here (its files may be gone), the
@@ -225,26 +235,30 @@ fn moved_away(engine: &Engine, meta: &IndexMeta, shard: &Shard, error: IndexErro
     }
 }
 
-/// Maps the fields `payload` of document `id` adds to `meta` under `dynamic: true`, and keeps `meta` as it is then.
+/// Maps the fields that `operation` on document `id` adds to `meta` under `dynamic: true`, and keeps `meta` as it is then.
 fn map_dynamic(
     engine: &Engine,
     meta: &mut Arc<IndexMeta>,
     id: &str,
-    payload: &Payload,
+    operation: &Operation,
 ) -> Result<(), IndexError> {
     if !meta.mappings.may_add_fields() {
         return Ok(());
     }
-    let documents: Vec<Map<String, Value>> = match payload {
+    let mut routed = Routed::By(operation.routing.as_deref());
+    let documents: Vec<Map<String, Value>> = match &operation.payload {
         Payload::Source(source) => document::parse(source.as_bytes())
             .ok()
             .into_iter()
             .collect(),
-        Payload::Update(request) => request.doc.iter().chain(&request.upsert).cloned().collect(),
+        Payload::Update(request) => {
+            routed = Routed::Part;
+            request.doc.iter().chain(&request.upsert).cloned().collect()
+        }
         Payload::None => Vec::new(),
     };
     for document in &documents {
-        if let Some(mapped) = engine.map_dynamic(meta, id, document)? {
+        if let Some(mapped) = engine.map_dynamic(meta, id, routed, document)? {
             *meta = Arc::new(mapped);
         }
     }
@@ -327,33 +341,41 @@ fn item(
 }
 
 /// The change one operation makes, decided from the document's current state.
-fn decider(meta: Arc<IndexMeta>, id: String, action: Action, payload: Payload) -> Decide<'static> {
-    Box::new(move |current| match (action, payload) {
-        (Action::Delete, _) => Ok(Change::Delete),
-        (Action::Update, Payload::Update(request)) => {
-            request.change(&Rules::of(&meta), &id, current, &meta.name, &meta.uuid)
-        }
-        (Action::Index | Action::Create, Payload::Source(source)) => {
-            if source.trim().is_empty() {
-                return Err(IndexError::mapper_parsing(
-                    "failed to parse, document is empty",
-                ));
+fn decider(
+    meta: Arc<IndexMeta>,
+    (id, routing): (String, Option<String>),
+    action: Action,
+    payload: Payload,
+) -> Decide<'static> {
+    Box::new(move |current| {
+        let rules = Rules::of(&meta).routed_by(routing.as_deref());
+        match (action, payload) {
+            (Action::Delete, _) => Ok(Change::Delete),
+            (Action::Update, Payload::Update(request)) => {
+                request.change(&rules, &id, current, &meta.name, &meta.uuid)
             }
-            let fields = document::parse(source.as_bytes())?;
-            document::check(&Rules::of(&meta), &id, &fields)?;
-            match (action, current) {
-                (Action::Create, Some(current)) => Err(IndexError::document_exists(
-                    &id,
-                    current.version,
-                    &meta.name,
-                    &meta.uuid,
-                )),
-                _ => Ok(Change::Index(source)),
+            (Action::Index | Action::Create, Payload::Source(source)) => {
+                if source.trim().is_empty() {
+                    return Err(IndexError::mapper_parsing(
+                        "failed to parse, document is empty",
+                    ));
+                }
+                let fields = document::parse(source.as_bytes())?;
+                document::check(&rules, &id, &fields)?;
+                match (action, current) {
+                    (Action::Create, Some(current)) => Err(IndexError::document_exists(
+                        &id,
+                        current.version,
+                        &meta.name,
+                        &meta.uuid,
+                    )),
+                    _ => Ok(Change::Index(source)),
+                }
             }
+            _ => Err(IndexError::illegal_argument(
+                "bulk operation without its payload",
+            )),
         }
-        _ => Err(IndexError::illegal_argument(
-            "bulk operation without its payload",
-        )),
     })
 }
 

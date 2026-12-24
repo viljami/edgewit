@@ -30,7 +30,7 @@ pub struct Write<'a> {
     pub generated: bool,
     /// The custom `routing` an indexed document keeps (ADR 0097).
     pub routing: Option<String>,
-    /// Whether the document keeps the routing it has, whatever `routing` says.
+    /// Whether the document keeps the routing it has when `routing` is `None`.
     pub keeps_routing: bool,
 }
 
@@ -54,7 +54,7 @@ impl<'a> Write<'a> {
         self
     }
 
-    /// The write, of a document that keeps the routing it has.
+    /// The write, of a document that keeps the routing it has unless another was given.
     #[must_use]
     pub fn keeping_routing(mut self) -> Self {
         self.keeps_routing = true;
@@ -94,10 +94,9 @@ impl super::Inner {
             None if generated => None,
             None => self.current(&id)?,
         };
-        let routing = if keeps_routing {
-            current.as_ref().and_then(|doc| doc.routing.clone())
-        } else {
-            routing
+        let routing = match (routing, &current) {
+            (None, Some(current)) if keeps_routing => current.routing.clone(),
+            (given, _) => given,
         };
         let change = decide(current.as_ref())?;
         let (op, source) = match change {

@@ -13,7 +13,7 @@ use edgewit_core::{
     bulk::{Action, Operation, Payload},
     catalog::IndexMeta,
     data_stream::check_write,
-    document::{self, Rules},
+    document::{self, Routed, Rules},
     engine::Engine,
     error::IndexError,
     id,
@@ -229,11 +229,17 @@ pub(super) async fn run(
         meta.settings.allow(&meta.name, Level::Write)?;
         meta.settings.followed(&meta.name)?;
         let fields = document::parse(source.as_bytes())?;
-        if engine.map_dynamic(&meta, &id, &fields)?.is_some() {
+        let by = of_document(&meta, &index, routing.as_deref())?;
+        let routed = Routed::By(by.as_deref());
+        if engine.map_dynamic(&meta, &id, routed, &fields)?.is_some() {
             (meta, shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         }
-        document::check(&Rules::of(&meta), &id, &fields)?;
-        let routing = of_document(&meta, &index, routing.as_deref())?;
+        let routing = by;
+        document::check(
+            &Rules::of(&meta).routed_by(routing.as_deref()),
+            &id,
+            &fields,
+        )?;
         asked.active.wait(&meta, &shard)?;
         let index = |current: Option<&StoredDoc>| match (mode, current) {
             (Mode::Create, Some(current)) => Err(IndexError::document_exists(
