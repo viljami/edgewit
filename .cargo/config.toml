@@ -1,0 +1,4 @@
+# insta finds the snapshots here. Without it, the first assertion of a test process starts `cargo metadata`, and until
+# that runs, it holds the files the tests have open: a lock that a test let go of stays taken (issue 468).
+[env]
+INSTA_WORKSPACE_ROOT = { value = "", relative = true }
