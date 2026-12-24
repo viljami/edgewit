@@ -10,11 +10,14 @@ use super::{FieldRule, Mask, Masked, Restriction, Restrictions, apply, restrict_
 use crate::{
     catalog::{Catalog, IndexMeta},
     engine::Engine,
+    error::IndexError,
     json_tree,
     mapping::{MappingUpdate, Mappings},
     search::{self, query, request},
     shard::Change,
 };
+
+mod aggregated;
 
 /// The rule of `fls` lists separated by `|`, their entries by `,`.
 fn rule(fls: &str) -> FieldRule {
@@ -115,13 +118,31 @@ struct People {
 
 impl People {
     fn search(&self, body: &Value, restriction: Restriction) -> search::SearchResult {
-        let (targets, filters) = self.engine.search_targets("people").unwrap();
-        let restrictions = Restrictions::from([("people".to_owned(), restriction)]);
+        self.search_in("people", body, restriction)
+    }
+
+    fn search_in(
+        &self,
+        index: &str,
+        body: &Value,
+        restriction: Restriction,
+    ) -> search::SearchResult {
+        self.try_search_in(index, body, restriction).unwrap()
+    }
+
+    fn try_search_in(
+        &self,
+        index: &str,
+        body: &Value,
+        restriction: Restriction,
+    ) -> Result<search::SearchResult, IndexError> {
+        let (targets, filters) = self.engine.search_targets(index).unwrap();
+        let restrictions = Restrictions::from([(index.to_owned(), restriction)]);
         let (targets, filters) = apply(targets, filters, &restrictions);
         let node = json_tree::parse(&body.to_string()).unwrap();
         let mut parsed = request::search(Some(&node), None, None).unwrap();
         parsed.filters = filters;
-        search::search(&targets, &parsed).unwrap()
+        search::search(&targets, &parsed)
     }
 }
 
