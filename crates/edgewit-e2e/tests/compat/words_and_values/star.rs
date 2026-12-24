@@ -37,6 +37,11 @@ use super::{refusal, search};
 #[case::phrase_on_most_fields(json!({"query_string": {"query": "\"the quick\"", "fields": ["e", "t"], "type": "most_fields"}}), "0:0.837 1:0.365")]
 #[case::phrase_with_bool_prefix(json!({"query_string": {"query": "\"the quick\"", "fields": ["e", "t"], "type": "bool_prefix"}}), "0:0.837 1:0.365")]
 #[case::phrase_on_the_best_field(json!({"query_string": {"query": "\"the quick\"", "fields": ["e", "t"]}}), "0:0.560 1:0.365")]
+#[case::star_without_fields(json!({"query_string": {"query": "*^2"}}), "0:2.000 1:2.000 2:2.000 3:2.000 4:2.000")]
+#[case::boosted_word(json!({"query_string": {"query": "(dog)^2", "fields": ["e"]}}), "4:0.730 2:0.555")]
+#[case::boosted_word_not_counted(json!({"query_string": {"query": "(dog)^2", "fields": ["e"], "minimum_should_match": "2"}}), "4:0.730 2:0.555")]
+#[case::boosted_twice(json!({"query_string": {"query": "((dog fox)^2)^3", "fields": ["e"], "minimum_should_match": "2"}}), "2:3.327")]
+#[case::words_across_fields(json!({"query_string": {"query": "the a", "fields": ["s", "t"], "type": "cross_fields", "minimum_should_match": "100%"}}), "2:0.575")]
 #[case::simple_star_in_a_group(json!({"simple_query_string": {"query": "(*)", "fields": ["k"]}}), "")]
 #[tokio::test]
 async fn stars_and_counted_clauses(#[case] query: Value, #[case] expected: &str) {

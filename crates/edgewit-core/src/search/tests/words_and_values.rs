@@ -28,6 +28,9 @@ fn items() -> Items {
         "o": {"properties": {"p": {"type": "keyword"}, "q": {"type": "text"}}},
         "ne": {"type": "nested", "properties": {"z": {"type": "keyword"}}},
         "a": {"type": "alias", "path": "n"},
+        "u": {"type": "keyword", "normalizer": "lowercase"},
+        "h": {"type": "float"},
+        "c": {"type": "scaled_float", "scaling_factor": 10},
     }}))
     .unwrap();
     let analyzers = meta.mappings.analyzers.clone();
@@ -35,7 +38,7 @@ fn items() -> Items {
     engine.catalog().create(meta).unwrap();
     let items = Items { dir, engine };
     let documents = [
-        json!({"e": "the quick fox", "s": "the quick fox", "t": "the quick fox", "k": "fox", "n": 0, "l": 7, "x": 0.5, "o": {"p": "one"}}),
+        json!({"e": "the quick fox", "s": "the quick fox", "t": "the quick fox", "k": "fox", "n": 0, "l": 7, "x": 0.5, "h": 1.5, "c": 1.5, "u": "Fox", "o": {"p": "one"}}),
         json!({"e": "quick", "s": "quick", "t": "quick", "k": "quick", "n": 1, "d": "2024-01-01", "o": {"q": "two"}}),
         json!({"e": "a fox and the dog", "s": "a fox and the dog", "t": "a fox and the dog", "n": 2, "i": "10.0.0.1", "ne": [{"z": "in"}]}),
         json!({"e": "the", "s": "the", "t": "the", "n": 3, "b": true}),
@@ -91,6 +94,11 @@ fn hits(items: &Items, query: &Value) -> String {
 #[case::phrase_on_most_fields(json!({"query_string": {"query": "\"the quick\"", "fields": ["e", "t"], "type": "most_fields"}}), "0:0.837 1:0.365")]
 #[case::phrase_with_bool_prefix(json!({"query_string": {"query": "\"the quick\"", "fields": ["e", "t"], "type": "bool_prefix"}}), "0:0.837 1:0.365")]
 #[case::phrase_on_the_best_field(json!({"query_string": {"query": "\"the quick\"", "fields": ["e", "t"]}}), "0:0.560 1:0.365")]
+#[case::star_without_fields(json!({"query_string": {"query": "*^2"}}), "0:2.000 1:2.000 2:2.000 3:2.000 4:2.000")]
+#[case::boosted_word(json!({"query_string": {"query": "(dog)^2", "fields": ["e"]}}), "4:0.730 2:0.555")]
+#[case::boosted_word_not_counted(json!({"query_string": {"query": "(dog)^2", "fields": ["e"], "minimum_should_match": "2"}}), "4:0.730 2:0.555")]
+#[case::boosted_twice(json!({"query_string": {"query": "((dog fox)^2)^3", "fields": ["e"], "minimum_should_match": "2"}}), "2:3.327")]
+#[case::words_across_fields(json!({"query_string": {"query": "the a", "fields": ["s", "t"], "type": "cross_fields", "minimum_should_match": "100%"}}), "2:0.575")]
 #[case::simple_star_in_a_group(json!({"simple_query_string": {"query": "(*)", "fields": ["k"]}}), "")]
 fn stars_and_counted_clauses(items: &Items, #[case] query: Value, #[case] expected: &str) {
     assert_eq!(hits(items, &query), expected);
@@ -128,6 +136,7 @@ fn patterns_of_exists(items: &Items, #[case] query: Value, #[case] expected: &st
 #[case::address(json!({"match": {"i": {"query": "10.0.0.1 10.0.0.2", "analyzer": "whitespace"}}}), "2:1.000")]
 #[case::boolean(json!({"match": {"b": {"query": "true false", "lenient": true, "analyzer": "standard"}}}), "3:0.131")]
 #[case::phrase_without_words(json!({"match_phrase": {"n": {"query": "1", "analyzer": "stop"}}}), "")]
+#[case::normalized(json!({"match": {"u": {"query": "FOX dog", "analyzer": "whitespace", "lenient": true}}}), "0:1.000")]
 #[case::several_fields(json!({"multi_match": {"query": "fox 1", "fields": ["n", "k"], "lenient": true, "analyzer": "standard"}}), "0:1.000 1:1.000")]
 #[case::every_field(json!({"query_string": {"query": ">2", "fields": ["*"], "lenient": true, "analyzer": "standard"}}), "2:1.000")]
 fn words_of_an_analyzer_on_values(items: &Items, #[case] query: Value, #[case] expected: &str) {
@@ -142,6 +151,8 @@ fn words_of_an_analyzer_on_values(items: &Items, #[case] query: Value, #[case] e
 #[case::leading_point(json!({"term": {"x": ".5"}}), "0:1.000")]
 #[case::exponent(json!({"term": {"x": "1.6e1"}}), "4:1.000")]
 #[case::suffix(json!({"term": {"x": "0.5d"}}), "0:1.000")]
+#[case::float(json!({"term": {"h": "1.5f"}}), "0:1.000")]
+#[case::scaled(json!({"term": {"c": "01.5"}}), "0:1.000")]
 #[case::in_a_list(json!({"terms": {"n": ["01", "02"]}}), "1:1.000 2:1.000")]
 #[case::range(json!({"range": {"n": {"gte": "03"}}}), "3:1.000 4:1.000")]
 #[case::range_to_infinity(json!({"range": {"x": {"gte": "1", "lte": "Infinity"}}}), "4:1.000")]
@@ -160,6 +171,8 @@ fn texts_of_numbers(items: &Items, #[case] query: Value, #[case] expected: &str)
 #[case::nan(json!({"term": {"x": "NaN"}}), "failed to create query: [double] supports only finite values, but got [NaN]")]
 #[case::infinite(json!({"term": {"x": "Infinity"}}), "failed to create query: [double] supports only finite values, but got [Infinity]")]
 #[case::half(json!({"range": {"n": {"gte": "x"}}}), "failed to create query: For input string: \"x\"")]
+#[case::nan_on_whole_numbers(json!({"term": {"n": "NaN"}}), "failed to create query: For input string: \"NaN\"")]
+#[case::nan_scaled(json!({"term": {"c": "NaN"}}), "failed to create query: For input string: \"NaN\"")]
 fn refused_texts(items: &Items, #[case] query: Value, #[case] reason: &str) {
     let error = items.search(&json!({"query": query})).unwrap_err();
     let cause = error.detail.unwrap().cause.unwrap();
