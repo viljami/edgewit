@@ -1,0 +1,358 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_templates.rs
+expression: shown
+---
+[
+  [
+    "POST /P-animals/_search/template?filter_path=hits,status,error,aggregations",
+    {
+      "id": "P-kind",
+      "params": {
+        "kind": "fox",
+        "size": 2
+      }
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "0",
+              "_index": "P-animals",
+              "_score": null,
+              "sort": [
+                0
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-animals",
+              "_score": null,
+              "sort": [
+                2
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        },
+        "status": 200
+      }
+    ]
+  ],
+  [
+    "GET /P-animals/_search/template?filter_path=hits,status,error,aggregations",
+    {
+      "params": {
+        "kind": "fox",
+        "size": 2
+      },
+      "source": "{\"query\": {\"term\": {\"kind\": \"{{kind}}\"}}, \"size\": {{size}}, \"sort\": [\"n\"], \"_source\": false}"
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "0",
+              "_index": "P-animals",
+              "_score": null,
+              "sort": [
+                0
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-animals",
+              "_score": null,
+              "sort": [
+                2
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        },
+        "status": 200
+      }
+    ]
+  ],
+  [
+    "POST /P-animals/_search/template?filter_path=hits,status,error,aggregations&rest_total_hits_as_int=true",
+    {
+      "id": "P-kind",
+      "params": {
+        "kind": "fox",
+        "size": 2
+      }
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "0",
+              "_index": "P-animals",
+              "_score": null,
+              "sort": [
+                0
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-animals",
+              "_score": null,
+              "sort": [
+                2
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": 3
+        },
+        "status": 200
+      }
+    ]
+  ],
+  [
+    "POST /P-animals/_search/template?filter_path=hits,status,error,aggregations&size=1&from=1&q=kind:owl&sort=n:desc&_source=true",
+    {
+      "id": "P-kind",
+      "params": {
+        "kind": "fox",
+        "size": 2
+      }
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "0",
+              "_index": "P-animals",
+              "_score": null,
+              "sort": [
+                0
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-animals",
+              "_score": null,
+              "sort": [
+                2
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        },
+        "status": 200
+      }
+    ]
+  ],
+  [
+    "POST /P-*/_search/template?filter_path=hits,status,error,aggregations",
+    {
+      "id": "P-kind",
+      "params": {
+        "kind": "fox",
+        "size": 2
+      }
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "0",
+              "_index": "P-animals",
+              "_score": null,
+              "sort": [
+                0
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-animals",
+              "_score": null,
+              "sort": [
+                2
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        },
+        "status": 200
+      }
+    ]
+  ],
+  [
+    "POST /P-none/_search/template?ignore_unavailable=true&filter_path=hits,status,error,aggregations",
+    {
+      "id": "P-kind",
+      "params": {
+        "kind": "fox",
+        "size": 2
+      }
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [],
+          "max_score": 0.0,
+          "total": {
+            "relation": "eq",
+            "value": 0
+          }
+        },
+        "status": 200
+      }
+    ]
+  ],
+  [
+    "POST /P-none/_search/template?filter_path=hits,status,error,aggregations",
+    {
+      "id": "P-kind",
+      "params": {
+        "kind": "fox",
+        "size": 2
+      }
+    },
+    "404 Not Found index_not_found_exception: no such index [P-none]"
+  ],
+  [
+    "POST /P-animals/_search/template?filter_path=hits.total",
+    {
+      "id": "P-kind",
+      "params": {
+        "kind": "fox",
+        "size": 2
+      }
+    },
+    [
+      200,
+      {
+        "hits": {
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-animals/_search/template?filter_path=hits,status,error,aggregations",
+    {
+      "params": {
+        "kind": "fox",
+        "size": 2
+      },
+      "source": {
+        "aggs": {
+          "{{kind}}": {
+            "aggs": {
+              "most": {
+                "max": {
+                  "field": "n"
+                }
+              }
+            },
+            "filter": {
+              "term": {
+                "kind": "{{kind}}"
+              }
+            }
+          }
+        },
+        "size": 0
+      }
+    },
+    [
+      200,
+      {
+        "aggregations": {
+          "fox": {
+            "doc_count": 3,
+            "most": {
+              "value": 4.0
+            }
+          }
+        },
+        "hits": {
+          "hits": [],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 6
+          }
+        },
+        "status": 200
+      }
+    ]
+  ],
+  [
+    "POST /P-animals/_search/template?filter_path=hits,status,error,aggregations",
+    {
+      "explain": "false",
+      "search_pipeline": null,
+      "template": {
+        "size": 0
+      }
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 6
+          }
+        },
+        "status": 200
+      }
+    ]
+  ],
+  [
+    "POST /P-animals/_search/template?filter_path=hits,status,error,aggregations",
+    {
+      "inline": "{\"size\": 0} and more"
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 6
+          }
+        },
+        "status": 200
+      }
+    ]
+  ]
+]

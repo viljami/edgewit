@@ -136,3 +136,122 @@ async fn a_sort_on_an_unmapped_field_is_refused() {
     );
     delete_index_quietly(&index).await;
 }
+
+#[rstest]
+#[case::size("size=2", r#"{"size":1}"#, &["1", "2"])]
+#[case::from("from=1", r#"{"from":2,"size":1}"#, &["2"])]
+#[case::both("from=2&size=5", "{}", &["3"])]
+#[tokio::test]
+async fn from_and_size_replace_the_body(
+    #[case] query: &str,
+    #[case] body: &str,
+    #[case] expected: &[&str],
+) {
+    let index = three().await;
+    let answer = ok("POST", &format!("/{index}/_search?{query}"), Some(body)).await;
+    let hits = answer["hits"]["hits"].as_array().unwrap();
+    let ids: Vec<&Value> = hits.iter().map(|hit| &hit["_id"]).collect();
+    assert_eq!(ids, expected);
+    delete_index_quietly(&index).await;
+}
+
+/// `request_cache`, batches, `stats` and `search_pipeline=_none` say how OpenSearch works, not what it answers.
+#[tokio::test]
+async fn parameters_of_caches_and_batches_change_no_hits() {
+    let index = three().await;
+    let plain = ok("GET", &format!("/{index}/_search"), None).await;
+    for query in [
+        "request_cache=true",
+        "request_cache",
+        "batched_reduce_size=2",
+        "ccs_minimize_roundtrips=false",
+        "max_concurrent_shard_requests=1",
+        "pre_filter_shard_size=1",
+        "search_pipeline=_none",
+        "stats=a,b",
+    ] {
+        let answer = ok("GET", &format!("/{index}/_search?{query}"), None).await;
+        assert_eq!(answer["hits"], plain["hits"], "{query}");
+    }
+    delete_index_quietly(&index).await;
+}
+
+#[rstest]
+#[case::cache(
+    "request_cache=x",
+    "Failed to parse value [x] as only [true] or [false] are allowed."
+)]
+#[case::roundtrips(
+    "ccs_minimize_roundtrips=x",
+    "Failed to parse value [x] as only [true] or [false] are allowed."
+)]
+#[case::batch("batched_reduce_size=1", "batchedReduceSize must be >= 2")]
+#[case::shards(
+    "max_concurrent_shard_requests=0",
+    "maxConcurrentShardRequests must be >= 1"
+)]
+#[case::filter("pre_filter_shard_size=0", "preFilterShardSize must be >= 1")]
+#[case::pipeline("search_pipeline=x", "Pipeline x is not defined")]
+#[case::size("size=x", "Failed to parse int parameter [size] with value [x]")]
+#[case::batch_number(
+    "batched_reduce_size=",
+    "Failed to parse int parameter [batched_reduce_size] with value []"
+)]
+#[case::a_scroll(
+    "request_cache=true&scroll=1m",
+    "Validation Failed: 1: [request_cache] cannot be used in a scroll context;"
+)]
+#[case::a_bounded_total(
+    "rest_total_hits_as_int=true&track_total_hits=2",
+    "[rest_total_hits_as_int] cannot be used if the tracking of total hits is not accurate, got 2"
+)]
+#[tokio::test]
+async fn a_wrong_value_is_refused(#[case] query: &str, #[case] reason: &str) {
+    let index = three().await;
+    let (status, answer) = call("GET", &format!("/{index}/_search?{query}"), None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(answer["error"]["reason"], reason);
+    if let Some(value) = reason.strip_prefix("Failed to parse int parameter ") {
+        let (_, value) = value.split_once("with value ").unwrap();
+        let text = value.trim_start_matches('[').trim_end_matches(']');
+        assert_eq!(
+            answer["error"]["caused_by"],
+            json!({"type": "number_format_exception", "reason": format!("For input string: \"{text}\"")})
+        );
+    }
+    delete_index_quietly(&index).await;
+}
+
+#[rstest]
+#[case::counted("track_total_hits=true", json!(3))]
+#[case::counted_by_default("", json!(3))]
+#[case::not_counted("track_total_hits=false", json!(-1))]
+#[case::below_zero("track_total_hits=-1", json!(-1))]
+#[tokio::test]
+async fn a_plain_total_is_whole_or_minus_one(#[case] query: &str, #[case] total: Value) {
+    let index = three().await;
+    let path = format!("/{index}/_search?rest_total_hits_as_int=true&{query}");
+    assert_eq!(ok("GET", &path, None).await["hits"]["total"], total);
+    delete_index_quietly(&index).await;
+}
+
+#[rstest]
+#[case::docvalues("docvalue_fields=n", r#"{"docvalue_fields":["odd"]}"#, json!({"_source": {"n": 1, "odd": 1}, "fields": {"n": [1], "odd": [1]}}))]
+#[case::stored("stored_fields=n", "{}", json!({}))]
+#[case::the_source("stored_fields=_source", "{}", json!({"_source": {"n": 1, "odd": 1}}))]
+#[tokio::test]
+async fn fields_of_the_url_are_shown(
+    #[case] query: &str,
+    #[case] body: &str,
+    #[case] expected: Value,
+) {
+    let index = three().await;
+    let path = format!("/{index}/_search?size=1&{query}");
+    let mut answer = ok("POST", &path, Some(body)).await;
+    let hit = answer["hits"]["hits"][0].as_object_mut().unwrap();
+    for common in ["_index", "_id", "_score"] {
+        assert!(hit.remove(common).is_some(), "{common}");
+    }
+    assert_eq!(json!(hit), expected);
+    delete_index_quietly(&index).await;
+}

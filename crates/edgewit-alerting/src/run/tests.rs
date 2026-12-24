@@ -407,7 +407,7 @@ fn a_message_that_is_too_long_is_not_sent(#[case] more: Value, #[case] text: &st
         outcome.messages[0].fate,
         Fate::Failed(
             NOW,
-            "The text of a template is longer than 1048576 bytes".to_owned()
+            "the template writes more than 1000000 parts or 1048576 bytes".to_owned()
         )
     );
     assert_eq!(outcome.alerts.len(), 1);

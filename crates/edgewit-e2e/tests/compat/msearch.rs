@@ -136,3 +136,91 @@ async fn msearch_refuses_a_request_it_cannot_read() {
     );
     delete_index_quietly(&name).await;
 }
+
+/// What Grafana and Dashboards put in a header.
+#[tokio::test]
+async fn a_header_says_which_indices_may_be_missing() {
+    let name = readings().await;
+    let ids = "{\"_source\":false,\"sort\":\"at\"}";
+    let headers = [
+        json!({"index": format!("{name},{name}-x"), "ignore_unavailable": true}),
+        json!({"index": format!("{name}-x"), "ignore_unavailable": "true"}),
+        json!({"index": format!("{name}-x"), "ignore_unavailable": false}),
+        json!({"index": format!("{name}-x*"), "allow_no_indices": false}),
+        json!({"index": format!("{name}-x*")}),
+    ];
+    let lines = headers.iter().fold(String::new(), |lines, header| {
+        format!("{lines}{header}\n{ids}\n")
+    });
+    let answer = ok("POST", "/_msearch", Some(&lines)).await;
+    let nothing = json!({"status": 200, "total": {"value": 0, "relation": "eq"}, "ids": []});
+    let missing = json!({"status": 404, "error": "index_not_found_exception"});
+    assert_eq!(
+        summary(&answer),
+        [
+            json!({"status": 200, "total": {"value": 3, "relation": "eq"}, "ids": ["1", "2", "3"]}),
+            nothing.clone(),
+            missing.clone(),
+            missing,
+            nothing,
+        ]
+    );
+    delete_index_quietly(&name).await;
+}
+
+#[tokio::test]
+async fn parameters_of_the_url_are_those_of_every_search() {
+    let name = readings().await;
+    let path = format!("/{name}/_msearch");
+    let lines = "{}\n{\"size\":0}\n{}\n{\"size\":0,\"track_total_hits\":false}\n";
+    let query =
+        "rest_total_hits_as_int=true&search_type=dfs_query_then_fetch&max_concurrent_searches=1";
+    let answer = ok("POST", &format!("{path}?{query}"), Some(lines)).await;
+    assert_eq!(answer["responses"][0]["hits"]["total"], 3);
+    assert_eq!(answer["responses"][1]["hits"]["total"], -1);
+
+    for (query, header, body, reason) in [
+        (
+            "max_concurrent_searches=0",
+            "{}",
+            "{}",
+            "maxConcurrentSearchRequests must be positive",
+        ),
+        ("search_type=x", "{}", "{}", "No search type for [x]"),
+        (
+            "",
+            "{\"search_type\":\"x\"}",
+            "{}",
+            "No search type for [x]",
+        ),
+        (
+            "",
+            "{\"ignore_unavailable\":\"x\"}",
+            "{}",
+            "Could not convert [ignore_unavailable] to boolean",
+        ),
+        (
+            "",
+            "{\"request_cache\":1}",
+            "{}",
+            "Could not convert [request_cache] to boolean",
+        ),
+        (
+            "rest_total_hits_as_int=true",
+            "{}",
+            "{\"track_total_hits\":5}",
+            "[rest_total_hits_as_int] cannot be used if the tracking of total hits is not accurate, got 5",
+        ),
+    ] {
+        let lines = format!("{header}\n{body}\n");
+        assert_eq!(
+            refused("POST", &format!("{path}?{query}"), Some(&lines)).await,
+            (
+                400,
+                "illegal_argument_exception".to_owned(),
+                reason.to_owned()
+            )
+        );
+    }
+    delete_index_quietly(&name).await;
+}

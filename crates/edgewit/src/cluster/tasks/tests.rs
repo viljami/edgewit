@@ -45,6 +45,8 @@ use super::{NOT_THE_MANAGER, Priority, Tasks, of_command, of_request, why};
     Priority::Urgent,
     "remove-index-template [t]"
 )]
+#[case::put_script("PUT", "/_scripts/s/template", Priority::Normal, "put-script-s")]
+#[case::delete_script("DELETE", "/_scripts/s", Priority::Normal, "delete-script-s")]
 #[case::put_pipeline("PUT", "/_ingest/pipeline/p", Priority::Normal, "put-pipeline-p")]
 #[case::other("POST", "/logs/_close", Priority::Normal, "POST /logs/_close")]
 fn a_request_is_named_as_opensearch_names_its_task(

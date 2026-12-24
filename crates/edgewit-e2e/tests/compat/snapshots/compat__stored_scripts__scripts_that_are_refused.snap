@@ -1,0 +1,218 @@
+---
+source: crates/edgewit-e2e/tests/compat/stored_scripts.rs
+expression: shown
+---
+[
+  [
+    "PUT /_scripts/P-a",
+    null,
+    "400 Bad Request parse_exception: request body is required"
+  ],
+  [
+    "PUT /_scripts/P-a",
+    [
+      1
+    ],
+    "400 Bad Request parsing_exception: unexpected token [START_ARRAY], expected [{]"
+  ],
+  [
+    "PUT /_scripts/P-a",
+    {
+      "source": "x"
+    },
+    "400 Bad Request parsing_exception: unexpected field [source], expected [script]"
+  ],
+  [
+    "PUT /_scripts/P-a",
+    {
+      "script": "x"
+    },
+    "400 Bad Request parsing_exception: unexpected token [VALUE_STRING], expected [{, <source>]"
+  ],
+  [
+    "PUT /_scripts/P-a",
+    {
+      "script": {
+        "source": "x"
+      }
+    },
+    "400 Bad Request illegal_argument_exception: must specify lang for stored script"
+  ],
+  [
+    "PUT /_scripts/P-a",
+    {
+      "script": {
+        "lang": "",
+        "source": "x"
+      }
+    },
+    "400 Bad Request illegal_argument_exception: lang cannot be empty"
+  ],
+  [
+    "PUT /_scripts/P-a",
+    {
+      "script": {
+        "lang": "zz",
+        "source": "x"
+      }
+    },
+    "400 Bad Request illegal_argument_exception: unable to put stored script with unsupported lang [zz]"
+  ],
+  [
+    "PUT /_scripts/P-a",
+    {
+      "script": {
+        "lang": 3,
+        "source": "x"
+      }
+    },
+    "400 Bad Request x_content_parse_exception: [1:19] [stored script source] lang doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "PUT /_scripts/P-a",
+    {
+      "script": {
+        "lang": "mustache",
+        "source": 5
+      }
+    },
+    "400 Bad Request x_content_parse_exception: [1:39] [stored script source] source doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "PUT /_scripts/P-a",
+    {
+      "script": {
+        "code": [
+          1
+        ],
+        "lang": "mustache"
+      }
+    },
+    "400 Bad Request x_content_parse_exception: [1:19] [stored script source] code doesn't support values of type: START_ARRAY"
+  ],
+  [
+    "PUT /_scripts/P-a",
+    {
+      "script": {
+        "lang": "painless"
+      }
+    },
+    "400 Bad Request illegal_argument_exception: must specify source for stored script"
+  ],
+  [
+    "PUT /_scripts/P-a",
+    {
+      "script": {
+        "lang": "mustache",
+        "options": {
+          "a": "b"
+        },
+        "source": "x"
+      }
+    },
+    "400 Bad Request illegal_argument_exception: illegal compiler options [{a=b}] specified"
+  ],
+  [
+    "PUT /_scripts/P-a",
+    {
+      "script": {
+        "lang": "mustache",
+        "options": 3,
+        "source": "x"
+      }
+    },
+    "400 Bad Request x_content_parse_exception: [1:40] [stored script source] options doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "PUT /_scripts/P-%23",
+    {
+      "script": {
+        "lang": "mustache",
+        "options": {},
+        "source": "x"
+      }
+    },
+    "400 Bad Request action_request_validation_exception: Validation Failed: 1: id cannot contain '#' for stored script;"
+  ],
+  [
+    "PUT /_scripts/P-a/nope",
+    {
+      "script": {
+        "lang": "mustache",
+        "options": {},
+        "source": "x"
+      }
+    },
+    "400 Bad Request illegal_argument_exception: failed to parse/compile stored script [P-a] <- illegal_argument_exception: Unknown context [nope]"
+  ],
+  [
+    "PUT /_scripts/P-a/score",
+    {
+      "script": {
+        "lang": "mustache",
+        "options": {},
+        "source": "x"
+      }
+    },
+    "400 Bad Request illegal_argument_exception: failed to parse/compile stored script [P-a] <- illegal_argument_exception: mustache engine does not know how to handle context [score]"
+  ],
+  [
+    "PUT /_scripts/P-a?context=nope",
+    {
+      "script": {
+        "lang": "mustache",
+        "options": {},
+        "source": "x"
+      }
+    },
+    "400 Bad Request illegal_argument_exception: failed to parse/compile stored script [P-a] <- illegal_argument_exception: Unknown context [nope]"
+  ],
+  [
+    "PUT /_scripts/P-a/template?context=score",
+    {
+      "script": {
+        "lang": "mustache",
+        "source": "{{#a}}"
+      }
+    },
+    "400 Bad Request script_exception: Failed to close 'a' tag @[query-template:1] <- mustache_exception: Failed to close 'a' tag @[query-template:1]"
+  ],
+  [
+    "PUT /_scripts/P-a?timeout=1x",
+    {
+      "script": {
+        "lang": "mustache",
+        "options": {},
+        "source": "x"
+      }
+    },
+    "400 Bad Request illegal_argument_exception: failed to parse setting [timeout] with value [1x] as a time value: unit is missing or unrecognized"
+  ],
+  [
+    "PUT /_scripts/P-a?foo=1",
+    {
+      "script": {
+        "lang": "mustache",
+        "options": {},
+        "source": "x"
+      }
+    },
+    "400 Bad Request illegal_argument_exception: request [/_scripts/P-a] contains unrecognized parameter: [foo]"
+  ],
+  [
+    "GET /_scripts/P-a?local=true",
+    null,
+    "400 Bad Request illegal_argument_exception: request [/_scripts/P-a] contains unrecognized parameter: [local]"
+  ],
+  [
+    "GET /_scripts/P-a",
+    null,
+    [
+      404,
+      {
+        "_id": "P-a",
+        "found": false
+      }
+    ]
+  ]
+]

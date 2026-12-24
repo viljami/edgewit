@@ -1,12 +1,13 @@
 use rstest::rstest;
 
-use super::{SEARCH, remote};
+use super::{SEARCHES, remote};
 
 #[rstest]
-#[case::remote_index(SEARCH, "edge-1:logs", true)]
-#[case::remote_pattern(SEARCH, "edge-*:logs-*", true)]
-#[case::local_index(SEARCH, "logs", false)]
-#[case::date_math_with_a_time_zone(SEARCH, "<logs-{now/d{yyyy.MM.dd|+12:00}}>", false)]
+#[case::remote_index(SEARCHES[0], "edge-1:logs", true)]
+#[case::remote_template(SEARCHES[1], "edge-1:logs", true)]
+#[case::remote_pattern(SEARCHES[0], "edge-*:logs-*", true)]
+#[case::local_index(SEARCHES[0], "logs", false)]
+#[case::date_math_with_a_time_zone(SEARCHES[0], "<logs-{now/d{yyyy.MM.dd|+12:00}}>", false)]
 #[case::not_a_search("indices:data/write/index", "edge-1:logs", false)]
 fn only_a_searchs_cluster_parts_are_left_to_the_remote(
     #[case] action: &str,

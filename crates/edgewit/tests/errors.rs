@@ -53,9 +53,10 @@ fn index_error(kind: ErrorKind) -> IndexError {
         }
         ErrorKind::ClusterBlockException => IndexError::recovering(),
         ErrorKind::UnavailableShardsException => IndexError::shard_unavailable("logs", 1),
-        ErrorKind::StatusException | ErrorKind::RefusedStatusException => {
-            IndexError::of(kind, "Rollup not found")
-        }
+        ErrorKind::StatusException
+        | ErrorKind::RefusedStatusException
+        | ErrorKind::MustacheException
+        | ErrorKind::IndexOutOfBoundsException => IndexError::of(kind, "Rollup not found"),
         ErrorKind::ParsingException => IndexError::parsing("unknown query [nope]", AT),
         ErrorKind::NumberFormatException => IndexError::number_format("abc"),
         ErrorKind::AggregationExecutionException
@@ -145,6 +146,11 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::mapper_parsing(ErrorKind::MapperParsingException, StatusCode::BAD_REQUEST)]
 #[case::mapper(ErrorKind::MapperException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::settings(ErrorKind::SettingsException, StatusCode::BAD_REQUEST)]
+#[case::mustache(ErrorKind::MustacheException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::position(
+    ErrorKind::IndexOutOfBoundsException,
+    StatusCode::INTERNAL_SERVER_ERROR
+)]
 #[case::io(ErrorKind::IoException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::strict(ErrorKind::StrictDynamicMappingException, StatusCode::BAD_REQUEST)]
 #[case::conflict(ErrorKind::VersionConflictEngineException, StatusCode::CONFLICT)]
@@ -262,6 +268,8 @@ async fn t086_ac2_error_type() {
         ErrorKind::AggregationExecutionException,
         ErrorKind::AggregationInitializationException,
         ErrorKind::NumberFormatException,
+        ErrorKind::MustacheException,
+        ErrorKind::IndexOutOfBoundsException,
     ];
     let mut types = Vec::new();
     for kind in kinds {
@@ -294,6 +302,8 @@ async fn t086_ac2_error_type() {
         "aggregation_execution_exception",
         "aggregation_initialization_exception",
         "number_format_exception",
+        "mustache_exception",
+        "index_out_of_bounds_exception",
     ]
     .into_iter()
     .map(|name| (Value::from(name), Value::from(name)))

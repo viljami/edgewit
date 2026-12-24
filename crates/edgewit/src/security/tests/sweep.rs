@@ -81,6 +81,7 @@ fn bodies() -> Vec<String> {
         json!({"query": everything}),
         json!({"docs": [{"_index": "people", "_id": "1"}, {"_index": "people", "_id": "2"}]}),
         json!({"ids": ["1", "2"]}),
+        json!({"source": {"query": everything, "fields": ["{{f}}"], "aggs": {"ssns": {"terms": {"field": "ssn"}}}}, "params": {"f": "*"}}),
         json!({"query": "SELECT * FROM people"}),
         json!({"query": "source=people"}),
     ]
@@ -88,11 +89,12 @@ fn bodies() -> Vec<String> {
     .map(Value::to_string)
     .collect();
     bodies.push(String::new());
+    let index = json!({"index": "people"});
     bodies.push(format!(
-        "{}\n{}\n",
-        json!({"index": "people"}),
-        json!({"query": everything})
+        "{index}\n{}\n",
+        json!({"source": {"query": everything}})
     ));
+    bodies.push(format!("{index}\n{}\n", json!({"query": everything})));
     bodies
 }
 
@@ -168,13 +170,17 @@ async fn no_read_endpoint_shows_a_hidden_document_or_field() {
             "/_edgewit/people/_changes",
             "/_mget",
             "/_msearch",
+            "/_msearch/template",
             "/_plugins/_ppl",
             "/_plugins/_sql",
             "/_search",
+            "/_search/template",
             "/people/_doc/1",
             "/people/_mget",
             "/people/_msearch",
+            "/people/_msearch/template",
             "/people/_search",
+            "/people/_search/template",
         ]
     );
 }
