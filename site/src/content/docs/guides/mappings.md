@@ -166,6 +166,7 @@ PUT /pods/_doc/1
 
 Every value is a keyword: `Payments` is not `payments`, and `3` sorts after `12`. You can sort and aggregate by a path
 such as `labels.app`, not by `labels` itself. After 10,000 different keys the mapping still has one field.
+One document can have up to 100,000 different paths; one with more is refused.
 
 A role whose field-level security hides `labels.secret` cannot search `labels` at all, because a search of `labels` would find the
 secret. It still sees the other labels in `_source`.
@@ -208,6 +209,7 @@ GET /vans/_search
 
 - Longitude comes first: `[24.955, 60.155]`, and `24.955 60.155` in a text.
 - The last place of an area's edge repeats the first. `"coerce": true` on the field closes an open edge.
+- An area can have up to 100,000 corners.
 - An area whose sides cross each other is a 400. `"ignore_malformed": true` skips it and indexes the rest of the document.
 - Every match scores 0, as in OpenSearch, unless the query has a `boost`.
 - The caller needs the right to read the document of an `indexed_shape`, and sees no more of it than elsewhere.
