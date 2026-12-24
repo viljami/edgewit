@@ -1,4 +1,4 @@
-//! `search_as_you_type` as OpenSearch 3.10.1 answers it (ADR 0228).
+//! `search_as_you_type` as OpenSearch 3.10.1 answers it (ADR 0230).
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/search-as-you-type/>
 
 use insta::assert_json_snapshot;

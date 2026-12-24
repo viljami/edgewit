@@ -1,4 +1,4 @@
-//! `search_as_you_type` (ADR 0228) without a node around it. The compat tests compare its answers (`search_as_you_type.rs`).
+//! `search_as_you_type` (ADR 0230) without a node around it. The compat tests compare its answers (`search_as_you_type.rs`).
 
 use rstest::{fixture, rstest};
 use serde_json::{Value, json};
