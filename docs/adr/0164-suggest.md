@@ -29,7 +29,7 @@ own type. Edgewit refused all of them.
 
 - In a rolling upgrade, a node of an earlier release answers `suggest` with a 400.
 - Divergences:
-  - `collate` is refused: its query is a search template, which Edgewit does not have yet.
+  - `collate` is refused: its query is a search template, which Edgewit does not have yet. (It has since, and `collate` too: ADR 0230.)
   - `max_inspections: 0` finds nothing; OpenSearch answers 500.
   - Two texts whose scores are the same but for the last bits may change places (21 of 9,800 random requests).
   - A boolean where a number belongs, or a number out of range, is a 400 with another type and reason.
