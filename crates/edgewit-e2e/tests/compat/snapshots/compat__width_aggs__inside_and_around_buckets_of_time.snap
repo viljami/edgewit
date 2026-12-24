@@ -1,0 +1,525 @@
+---
+source: crates/edgewit-e2e/tests/compat/width_aggs.rs
+expression: shown.await
+---
+{
+  "in terms": {
+    "x": {
+      "buckets": [
+        {
+          "days": {
+            "buckets": [
+              {
+                "doc_count": 30,
+                "key": 1699920000000,
+                "key_as_string": "2023-11-14T00:00:00.000Z"
+              }
+            ],
+            "interval": "7d"
+          },
+          "doc_count": 34,
+          "key": "k0"
+        },
+        {
+          "days": {
+            "buckets": [
+              {
+                "doc_count": 30,
+                "key": 1699920000000,
+                "key_as_string": "2023-11-14T00:00:00.000Z"
+              }
+            ],
+            "interval": "7d"
+          },
+          "doc_count": 33,
+          "key": "k1"
+        },
+        {
+          "days": {
+            "buckets": [
+              {
+                "doc_count": 30,
+                "key": 1699920000000,
+                "key_as_string": "2023-11-14T00:00:00.000Z"
+              }
+            ],
+            "interval": "7d"
+          },
+          "doc_count": 33,
+          "key": "k2"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "metrics and buckets": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 3,
+          "key": 1699920000000,
+          "key_as_string": "2023-11-14T00:00:00.000Z",
+          "kinds": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "k0"
+              },
+              {
+                "doc_count": 1,
+                "key": "k1"
+              },
+              {
+                "doc_count": 1,
+                "key": "k2"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "middle": {
+            "values": {
+              "50.0": 0.125
+            }
+          },
+          "sum": {
+            "value": 0.625
+          }
+        },
+        {
+          "doc_count": 20,
+          "key": 1700006400000,
+          "key_as_string": "2023-11-15T00:00:00.000Z",
+          "kinds": {
+            "buckets": [
+              {
+                "doc_count": 7,
+                "key": "k0"
+              },
+              {
+                "doc_count": 7,
+                "key": "k2"
+              },
+              {
+                "doc_count": 6,
+                "key": "k1"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "middle": {
+            "values": {
+              "50.0": 24.5
+            }
+          },
+          "sum": {
+            "value": 556.625
+          }
+        },
+        {
+          "doc_count": 20,
+          "key": 1700092800000,
+          "key_as_string": "2023-11-16T00:00:00.000Z",
+          "kinds": {
+            "buckets": [
+              {
+                "doc_count": 8,
+                "key": "k1"
+              },
+              {
+                "doc_count": 6,
+                "key": "k0"
+              },
+              {
+                "doc_count": 6,
+                "key": "k2"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "middle": {
+            "values": {
+              "50.0": 162.0
+            }
+          },
+          "sum": {
+            "value": 3281.125
+          }
+        },
+        {
+          "doc_count": 22,
+          "key": 1700179200000,
+          "key_as_string": "2023-11-17T00:00:00.000Z",
+          "kinds": {
+            "buckets": [
+              {
+                "doc_count": 8,
+                "key": "k2"
+              },
+              {
+                "doc_count": 7,
+                "key": "k0"
+              },
+              {
+                "doc_count": 7,
+                "key": "k1"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "middle": {
+            "values": {
+              "50.0": 450.0
+            }
+          },
+          "sum": {
+            "value": 9710.25
+          }
+        },
+        {
+          "doc_count": 21,
+          "key": 1700265600000,
+          "key_as_string": "2023-11-18T00:00:00.000Z",
+          "kinds": {
+            "buckets": [
+              {
+                "doc_count": 8,
+                "key": "k0"
+              },
+              {
+                "doc_count": 7,
+                "key": "k1"
+              },
+              {
+                "doc_count": 6,
+                "key": "k2"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "middle": {
+            "values": {
+              "50.0": 861.125
+            }
+          },
+          "sum": {
+            "value": 18162.125
+          }
+        },
+        {
+          "doc_count": 4,
+          "key": 1700352000000,
+          "key_as_string": "2023-11-19T00:00:00.000Z",
+          "kinds": {
+            "buckets": [
+              {
+                "doc_count": 2,
+                "key": "k2"
+              },
+              {
+                "doc_count": 1,
+                "key": "k0"
+              },
+              {
+                "doc_count": 1,
+                "key": "k1"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "middle": {
+            "values": {
+              "50.0": 1176.125
+            }
+          },
+          "sum": {
+            "value": 4656.75
+          }
+        }
+      ],
+      "interval": "1d"
+    }
+  },
+  "of objects": {
+    "x": {
+      "days": {
+        "buckets": [
+          {
+            "doc_count": 200,
+            "key": 1699920000000,
+            "key_as_string": "2023-11-14T00:00:00.000Z"
+          }
+        ],
+        "interval": "7d"
+      },
+      "doc_count": 200
+    }
+  },
+  "one after the other": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 3,
+          "key": 1699920000000,
+          "key_as_string": "2023-11-14T00:00:00.000Z",
+          "so_far": {
+            "value": 0.625
+          },
+          "sum": {
+            "value": 0.625
+          }
+        },
+        {
+          "change": {
+            "normalized_value": 23.166666666666668,
+            "value": 556.0
+          },
+          "doc_count": 20,
+          "key": 1700006400000,
+          "key_as_string": "2023-11-15T00:00:00.000Z",
+          "so_far": {
+            "value": 557.25
+          },
+          "sum": {
+            "value": 556.625
+          }
+        },
+        {
+          "change": {
+            "normalized_value": 113.52083333333331,
+            "value": 2724.5
+          },
+          "doc_count": 20,
+          "key": 1700092800000,
+          "key_as_string": "2023-11-16T00:00:00.000Z",
+          "so_far": {
+            "value": 3838.375
+          },
+          "sum": {
+            "value": 3281.125
+          }
+        },
+        {
+          "change": {
+            "normalized_value": 267.8802083333333,
+            "value": 6429.125
+          },
+          "doc_count": 22,
+          "key": 1700179200000,
+          "key_as_string": "2023-11-17T00:00:00.000Z",
+          "so_far": {
+            "value": 13548.625
+          },
+          "sum": {
+            "value": 9710.25
+          }
+        },
+        {
+          "change": {
+            "normalized_value": 352.1614583333333,
+            "value": 8451.875
+          },
+          "doc_count": 21,
+          "key": 1700265600000,
+          "key_as_string": "2023-11-18T00:00:00.000Z",
+          "so_far": {
+            "value": 31710.75
+          },
+          "sum": {
+            "value": 18162.125
+          }
+        },
+        {
+          "change": {
+            "normalized_value": -562.7239583333334,
+            "value": -13505.375
+          },
+          "doc_count": 4,
+          "key": 1700352000000,
+          "key_as_string": "2023-11-19T00:00:00.000Z",
+          "so_far": {
+            "value": 36367.5
+          },
+          "sum": {
+            "value": 4656.75
+          }
+        }
+      ],
+      "interval": "1d"
+    }
+  },
+  "the largest": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 21,
+          "key": 1700265600000,
+          "key_as_string": "2023-11-18T00:00:00.000Z",
+          "sum": {
+            "value": 18162.125
+          }
+        },
+        {
+          "doc_count": 22,
+          "key": 1700179200000,
+          "key_as_string": "2023-11-17T00:00:00.000Z",
+          "sum": {
+            "value": 9710.25
+          }
+        }
+      ],
+      "interval": "1d"
+    }
+  },
+  "their documents": {
+    "x": {
+      "buckets": [
+        {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_score": null,
+                  "sort": [
+                    0
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 3
+              }
+            }
+          },
+          "doc_count": 3,
+          "key": 1699920000000,
+          "key_as_string": "2023-11-14T00:00:00.000Z"
+        },
+        {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "11",
+                  "_score": null,
+                  "sort": [
+                    3
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 20
+              }
+            }
+          },
+          "doc_count": 20,
+          "key": 1700006400000,
+          "key_as_string": "2023-11-15T00:00:00.000Z"
+        },
+        {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "41",
+                  "_score": null,
+                  "sort": [
+                    2
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 20
+              }
+            }
+          },
+          "doc_count": 20,
+          "key": 1700092800000,
+          "key_as_string": "2023-11-16T00:00:00.000Z"
+        },
+        {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "71",
+                  "_score": null,
+                  "sort": [
+                    1
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 22
+              }
+            }
+          },
+          "doc_count": 22,
+          "key": 1700179200000,
+          "key_as_string": "2023-11-17T00:00:00.000Z"
+        },
+        {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "82",
+                  "_score": null,
+                  "sort": [
+                    4
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 21
+              }
+            }
+          },
+          "doc_count": 21,
+          "key": 1700265600000,
+          "key_as_string": "2023-11-18T00:00:00.000Z"
+        },
+        {
+          "best": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "96",
+                  "_score": null,
+                  "sort": [
+                    17
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 4
+              }
+            }
+          },
+          "doc_count": 4,
+          "key": 1700352000000,
+          "key_as_string": "2023-11-19T00:00:00.000Z"
+        }
+      ],
+      "interval": "1d"
+    }
+  }
+}

@@ -1,0 +1,716 @@
+---
+source: crates/edgewit-e2e/tests/compat/significant_aggs.rs
+expression: shown.await
+---
+{
+  "in each bucket": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 10,
+          "key": 0,
+          "words": {
+            "bg_count": 120,
+            "buckets": [
+              {
+                "bg_count": 30,
+                "doc_count": 9,
+                "key": "heavy",
+                "score": 2.3400000000000003
+              },
+              {
+                "bg_count": 30,
+                "doc_count": 9,
+                "key": "rivers",
+                "score": 2.3400000000000003
+              },
+              {
+                "bg_count": 37,
+                "doc_count": 9,
+                "key": "rain",
+                "score": 1.727027027027027
+              },
+              {
+                "bg_count": 54,
+                "doc_count": 5,
+                "key": "ash",
+                "score": 0.055555555555555546
+              }
+            ],
+            "doc_count": 10
+          }
+        },
+        {
+          "doc_count": 10,
+          "key": 1,
+          "words": {
+            "bg_count": 120,
+            "buckets": [
+              {
+                "bg_count": 30,
+                "doc_count": 9,
+                "key": "heavy",
+                "score": 2.3400000000000003
+              },
+              {
+                "bg_count": 30,
+                "doc_count": 9,
+                "key": "rivers",
+                "score": 2.3400000000000003
+              },
+              {
+                "bg_count": 37,
+                "doc_count": 9,
+                "key": "rain",
+                "score": 1.727027027027027
+              },
+              {
+                "bg_count": 65,
+                "doc_count": 6,
+                "key": "maple",
+                "score": 0.06461538461538463
+              },
+              {
+                "bg_count": 54,
+                "doc_count": 5,
+                "key": "oak",
+                "score": 0.055555555555555546
+              },
+              {
+                "bg_count": 55,
+                "doc_count": 5,
+                "key": "larch",
+                "score": 0.04545454545454549
+              }
+            ],
+            "doc_count": 10
+          }
+        },
+        {
+          "doc_count": 10,
+          "key": 2,
+          "words": {
+            "bg_count": 120,
+            "buckets": [
+              {
+                "bg_count": 30,
+                "doc_count": 9,
+                "key": "heavy",
+                "score": 2.3400000000000003
+              },
+              {
+                "bg_count": 30,
+                "doc_count": 9,
+                "key": "rivers",
+                "score": 2.3400000000000003
+              },
+              {
+                "bg_count": 37,
+                "doc_count": 10,
+                "key": "rain",
+                "score": 2.243243243243243
+              },
+              {
+                "bg_count": 87,
+                "doc_count": 8,
+                "key": "birch",
+                "score": 0.08275862068965524
+              },
+              {
+                "bg_count": 65,
+                "doc_count": 6,
+                "key": "maple",
+                "score": 0.06461538461538463
+              },
+              {
+                "bg_count": 54,
+                "doc_count": 5,
+                "key": "ash",
+                "score": 0.055555555555555546
+              },
+              {
+                "bg_count": 54,
+                "doc_count": 5,
+                "key": "oak",
+                "score": 0.055555555555555546
+              },
+              {
+                "bg_count": 55,
+                "doc_count": 5,
+                "key": "larch",
+                "score": 0.04545454545454549
+              }
+            ],
+            "doc_count": 10
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "of several values": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 30,
+          "doc_count": 10,
+          "key": "heavy",
+          "score": 0.3333333333333333
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 10,
+          "key": "rain",
+          "score": 0.3333333333333333
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 10,
+          "key": "rivers",
+          "score": 0.3333333333333333
+        },
+        {
+          "bg_count": 120,
+          "doc_count": 12,
+          "key": "again",
+          "score": 0.1
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 5,
+          "key": "ash",
+          "score": 0.0925925925925926
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 5,
+          "key": "oak",
+          "score": 0.0925925925925926
+        },
+        {
+          "bg_count": 65,
+          "doc_count": 6,
+          "key": "maple",
+          "score": 0.09230769230769233
+        },
+        {
+          "bg_count": 87,
+          "doc_count": 8,
+          "key": "birch",
+          "score": 0.09195402298850576
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 5,
+          "key": "fir",
+          "score": 0.09090909090909093
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 5,
+          "key": "larch",
+          "score": 0.09090909090909093
+        },
+        {
+          "bg_count": 66,
+          "doc_count": 5,
+          "key": "pine",
+          "score": 0.07575757575757576
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 4,
+          "key": "hazel",
+          "score": 0.07407407407407407
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 4,
+          "key": "cedar",
+          "score": 0.07272727272727272
+        },
+        {
+          "bg_count": 43,
+          "doc_count": 3,
+          "key": "rowan",
+          "score": 0.06976744186046512
+        },
+        {
+          "bg_count": 66,
+          "doc_count": 4,
+          "key": "elm",
+          "score": 0.06060606060606061
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "every",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "house",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "in",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "notice",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "same",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "sent",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "street",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "the",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "to",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "was",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 120,
+          "doc_count": 2,
+          "key": "a",
+          "score": 0.016666666666666666
+        },
+        {
+          "bg_count": 120,
+          "doc_count": 2,
+          "key": "note",
+          "score": 0.016666666666666666
+        },
+        {
+          "bg_count": 120,
+          "doc_count": 2,
+          "key": "second",
+          "score": 0.016666666666666666
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "with copies": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "heavy",
+          "score": 1.0
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "rivers",
+          "score": 1.0
+        },
+        {
+          "bg_count": 37,
+          "doc_count": 30,
+          "key": "rain",
+          "score": 0.8108108108108109
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "again",
+          "score": 0.3
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "and",
+          "score": 0.3
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "another",
+          "score": 0.3
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "away",
+          "score": 0.3
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "come",
+          "score": 0.3
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "day",
+          "score": 0.3
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "go",
+          "score": 0.3
+        },
+        {
+          "bg_count": 43,
+          "doc_count": 12,
+          "key": "rowan",
+          "score": 0.27906976744186046
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 15,
+          "key": "cedar",
+          "score": 0.2727272727272727
+        },
+        {
+          "bg_count": 65,
+          "doc_count": 17,
+          "key": "maple",
+          "score": 0.26153846153846155
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "ash",
+          "score": 0.25925925925925924
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "oak",
+          "score": 0.25925925925925924
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 14,
+          "key": "larch",
+          "score": 0.2545454545454545
+        },
+        {
+          "bg_count": 87,
+          "doc_count": 22,
+          "key": "birch",
+          "score": 0.25287356321839083
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 6,
+          "key": "every",
+          "score": 0.25
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 6,
+          "key": "house",
+          "score": 0.25
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 6,
+          "key": "in",
+          "score": 0.25
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 6,
+          "key": "notice",
+          "score": 0.25
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 6,
+          "key": "same",
+          "score": 0.25
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 6,
+          "key": "sent",
+          "score": 0.25
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 6,
+          "key": "street",
+          "score": 0.25
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 6,
+          "key": "the",
+          "score": 0.25
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 6,
+          "key": "to",
+          "score": 0.25
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 6,
+          "key": "was",
+          "score": 0.25
+        },
+        {
+          "bg_count": 66,
+          "doc_count": 16,
+          "key": "pine",
+          "score": 0.24242424242424243
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 13,
+          "key": "hazel",
+          "score": 0.24074074074074073
+        },
+        {
+          "bg_count": 66,
+          "doc_count": 15,
+          "key": "elm",
+          "score": 0.2272727272727273
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 12,
+          "key": "fir",
+          "score": 0.21818181818181817
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "without copies": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 30,
+          "doc_count": 10,
+          "key": "heavy",
+          "score": 0.3333333333333333
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 10,
+          "key": "rivers",
+          "score": 0.3333333333333333
+        },
+        {
+          "bg_count": 37,
+          "doc_count": 10,
+          "key": "rain",
+          "score": 0.2702702702702703
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 1,
+          "key": "again",
+          "score": 0.1
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 1,
+          "key": "and",
+          "score": 0.1
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 1,
+          "key": "another",
+          "score": 0.1
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 1,
+          "key": "away",
+          "score": 0.1
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 1,
+          "key": "come",
+          "score": 0.1
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 1,
+          "key": "day",
+          "score": 0.1
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 1,
+          "key": "go",
+          "score": 0.1
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 5,
+          "key": "ash",
+          "score": 0.0925925925925926
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 5,
+          "key": "oak",
+          "score": 0.0925925925925926
+        },
+        {
+          "bg_count": 65,
+          "doc_count": 6,
+          "key": "maple",
+          "score": 0.09230769230769233
+        },
+        {
+          "bg_count": 87,
+          "doc_count": 8,
+          "key": "birch",
+          "score": 0.09195402298850576
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 5,
+          "key": "fir",
+          "score": 0.09090909090909093
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 5,
+          "key": "larch",
+          "score": 0.09090909090909093
+        },
+        {
+          "bg_count": 66,
+          "doc_count": 5,
+          "key": "pine",
+          "score": 0.07575757575757576
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 4,
+          "key": "hazel",
+          "score": 0.07407407407407407
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 4,
+          "key": "cedar",
+          "score": 0.07272727272727272
+        },
+        {
+          "bg_count": 43,
+          "doc_count": 3,
+          "key": "rowan",
+          "score": 0.06976744186046512
+        },
+        {
+          "bg_count": 66,
+          "doc_count": 4,
+          "key": "elm",
+          "score": 0.06060606060606061
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "every",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "house",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "in",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "notice",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "same",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "sent",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "street",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "the",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "to",
+          "score": 0.041666666666666664
+        },
+        {
+          "bg_count": 24,
+          "doc_count": 1,
+          "key": "was",
+          "score": 0.041666666666666664
+        }
+      ],
+      "doc_count": 30
+    }
+  }
+}

@@ -1,0 +1,200 @@
+---
+source: crates/edgewit-e2e/tests/compat/sampler_aggs.rs
+expression: shown.await
+---
+{
+  "a hint": {
+    "x": {
+      "doc_count": 2,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 1,
+            "key": "fire"
+          },
+          {
+            "doc_count": 1,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 6.0
+      }
+    }
+  },
+  "few": {
+    "x": {
+      "doc_count": 5,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 3,
+            "key": "fire"
+          },
+          {
+            "doc_count": 2,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 16.0
+      }
+    }
+  },
+  "no such field": {
+    "x": {
+      "doc_count": 0
+    }
+  },
+  "none": {
+    "x": {
+      "doc_count": 0,
+      "kinds": {
+        "buckets": [],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 0.0
+      }
+    }
+  },
+  "one of each": {
+    "x": {
+      "doc_count": 2,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 1,
+            "key": "fire"
+          },
+          {
+            "doc_count": 1,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 6.0
+      }
+    }
+  },
+  "two of each boolean": {
+    "x": {
+      "doc_count": 4,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 3,
+            "key": "fire"
+          },
+          {
+            "doc_count": 1,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 8.0
+      }
+    }
+  },
+  "two of each date": {
+    "x": {
+      "doc_count": 18,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 16,
+            "key": "fire"
+          },
+          {
+            "doc_count": 2,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 62.0
+      }
+    }
+  },
+  "two of each fraction": {
+    "x": {
+      "doc_count": 2,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 1,
+            "key": "fire"
+          },
+          {
+            "doc_count": 1,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 6.0
+      }
+    }
+  },
+  "two of each number": {
+    "x": {
+      "doc_count": 12,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 8,
+            "key": "fire"
+          },
+          {
+            "doc_count": 4,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 42.0
+      }
+    }
+  },
+  "two of each word": {
+    "x": {
+      "doc_count": 4,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 2,
+            "key": "fire"
+          },
+          {
+            "doc_count": 2,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 14.0
+      }
+    }
+  }
+}

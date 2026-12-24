@@ -7,14 +7,50 @@ use tempfile::TempDir;
 use crate::{
     catalog::{Catalog, IndexMeta},
     engine::Engine,
-    error::ErrorKind,
+    error::{ErrorKind, IndexError},
     json_tree,
     mapping::Mappings,
     search::{self, request},
     shard::{Change, Decide},
 };
 
+mod buckets;
+mod late;
+mod many_values;
+mod samples;
+mod widths;
+
 const MEMORY: usize = 15 << 20;
+
+/// The aggregation `x` of type `name` with `body`.
+pub(super) fn agg(name: &str, body: &Value) -> Result<super::Agg, IndexError> {
+    let text = json!({"aggs": {"x": {name: body}}}).to_string();
+    let node = json_tree::parse(&text).unwrap();
+    let mut aggs = super::parse(node.fields().unwrap().first().unwrap())?;
+    Ok(aggs.remove(0))
+}
+
+/// What [`agg`] reads `body` as.
+pub(super) fn kind_of(name: &str, body: &Value) -> Result<super::request::AggKind, IndexError> {
+    agg(name, body).map(|agg| agg.kind)
+}
+
+/// The reason of the innermost cause of `refused`.
+pub(super) fn cause(refused: Result<super::request::AggKind, IndexError>) -> String {
+    root(&refused.unwrap_err()).reason.clone()
+}
+
+/// The innermost cause of `error`.
+fn root(mut error: &IndexError) -> &IndexError {
+    while let Some(cause) = error
+        .detail
+        .as_ref()
+        .and_then(|detail| detail.caused_by.as_ref().or(detail.cause.as_ref()))
+    {
+        error = cause;
+    }
+    error
+}
 
 /// An engine with indices `a` and `b`, each holding numbered documents with a keyword and a number.
 struct Indices {
@@ -23,8 +59,13 @@ struct Indices {
 }
 
 impl Indices {
-    fn aggregate(&self, expr: &str, aggs: &Value) -> Result<Value, crate::error::IndexError> {
-        let body = json!({"size": 0, "aggs": aggs}).to_string();
+    fn aggregate(&self, expr: &str, aggs: &Value) -> Result<Value, IndexError> {
+        self.aggregate_of(expr, &json!({"match_all": {}}), aggs)
+    }
+
+    /// The same over what `query` matches.
+    fn aggregate_of(&self, expr: &str, query: &Value, aggs: &Value) -> Result<Value, IndexError> {
+        let body = json!({"size": 0, "query": query, "aggs": aggs}).to_string();
         let node = json_tree::parse(&body).unwrap();
         let request = request::search(Some(&node), None, None)?;
         let result = search::search(&self.engine.targets(expr).unwrap(), &request)?;
@@ -227,9 +268,9 @@ fn match_all_aggregations_count_each_live_document_once() {
 
 /// Documents in index `many`, each with a keyword `k`, its number `n` and `m`, `n` modulo 5. Written in one
 /// batch, so they span several blocks of one segment, and every seventh deleted after.
-const COUNT: i64 = 5000;
+pub(super) const COUNT: i64 = 5000;
 
-fn many(count: i64) -> (TempDir, Engine) {
+pub(super) fn many(count: i64) -> (TempDir, Engine) {
     let dir = tempfile::tempdir().unwrap();
     let engine = Engine::new(
         Arc::new(Catalog::open(dir.path()).unwrap()),
@@ -266,7 +307,7 @@ fn many(count: i64) -> (TempDir, Engine) {
 }
 
 /// The total and the aggregations of searching index `many` with `body`.
-fn search_many(engine: &Engine, body: &Value) -> (Option<(u64, bool)>, Value) {
+pub(super) fn search_many(engine: &Engine, body: &Value) -> (Option<(u64, bool)>, Value) {
     let node = json_tree::parse(&body.to_string()).unwrap();
     let request = request::search(Some(&node), None, None).unwrap();
     let result = search::search(&engine.targets("many").unwrap(), &request).unwrap();
