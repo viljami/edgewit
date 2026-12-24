@@ -39,4 +39,7 @@ dynamic templates, `nested` objects and `_field_caps`. 882 answers were compared
   - Numbers are the text of their value, as in `keyword`: `1.50` is `1.5`.
   - `match_bool_prefix` takes its last word as a prefix.
   - An alias may name a path inside a `flat_object`. OpenSearch accepts the mapping and finds nothing.
+  - One document can have 100,000 different paths in its `flat_object` fields, and the paths of all its values 16 MiB; more is a 400.
+    OpenSearch has no limit. Every path is a column and every value is kept with its path, so a document of 67 MB with 5 million keys
+    stopped a node with 3 GB.
   - It cannot be a multi-field. SQL calls the field a `keyword`.
