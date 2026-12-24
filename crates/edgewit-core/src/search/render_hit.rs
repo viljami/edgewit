@@ -5,6 +5,7 @@ use tantivy::{TantivyDocument, schema::Value as _};
 
 use super::{
     Target,
+    collapse::groups::Groups,
     collect::Hit,
     fetch_fields,
     highlight::Markers,
@@ -12,10 +13,34 @@ use super::{
     sort::{SortField, SortKind, score_value},
 };
 use crate::{
+    catalog::IndexMeta,
     error::IndexError,
     fields::{ID, INDEX, SEQ_NO},
     store::ignored,
 };
+
+/// Adds the value of the group of `hit` to its `fields`, when the request has a `collapse` and the document a value.
+fn show_group(
+    meta: &IndexMeta,
+    request: &SearchRequest,
+    hit: &Hit,
+    out: &mut Map<String, Value>,
+) -> Result<(), IndexError> {
+    let (Some(collapse), Some(group)) = (&request.collapse, &hit.group) else {
+        return Ok(());
+    };
+    let value = Groups::of(meta, collapse)?.shown(group);
+    if value.is_null() {
+        return Ok(());
+    }
+    let shown = out
+        .entry("fields")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(shown) = shown {
+        shown.insert(collapse.field.clone(), Value::Array(vec![value]));
+    }
+    Ok(())
+}
 
 pub(super) fn render_hit<'a>(
     targets: &'a [Target],
@@ -110,6 +135,7 @@ pub(super) fn render_hit<'a>(
             out.insert("fields".into(), Value::Object(shown));
         }
     }
+    show_group(meta, request, hit, &mut out)?;
     if let Some(marker) = markers.on(hit.target, meta) {
         let source = serde_json::from_slice(bytes).unwrap_or(Value::Null);
         let marked = marker.mark((&source, hit.address.doc_id), &mut out);

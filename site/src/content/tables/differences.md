@@ -21,7 +21,7 @@
 
 | Metadata names | `_id`, `_source` and eight more are refused in a document and a mapping | the same (8.0.0, see [Upgrading to 8.0](../../project/upgrading-to-8/)); `_doc_count` is a field like any other |
 
-| Normalizers | `normalizer` and `split_queries_on_whitespace` on `keyword` fields | the same (7.12.0), errors included (see [Normalizers](../../guides/custom-analyzers/#normalizers)). `collapse` leaves groups out when a normalizer changes its own output again, such as `a => aa` |
+| Normalizers | `normalizer` and `split_queries_on_whitespace` on `keyword` fields | the same (7.12.0), errors included (see [Normalizers](../../guides/custom-analyzers/#normalizers)). When a normalizer changes its own output again, such as `a => aa`, the `inner_hits` of a `collapse` may be those of another value |
 
 | `_id`, `_index`, `_seq_no` | fields to query, sort and aggregate on; an empty `_index` is a 503 | the same (14.2.0), errors included; an empty `_index` is a 400; `_seq_no` has values in every index made from 9.0.0 on, in an older one after you reindex it |
 
@@ -31,7 +31,9 @@
 
 | Highlighting long values | a value past 1,000,000 characters is a 400; `index.highlight.max_analyzed_offset` changes the limit | no limit until an index sets that one (14.11.0) |
 
-| `terminate_after` with `top_hits` or `collapse` | all of them see the documents before the stop | the counts do; the best hit is that of the whole bucket or group |
+| `terminate_after` with `top_hits` | both see the documents before the stop | the counts do; the best hit is that of the whole bucket |
+| `collapse` with `search_after` | `hits.total` and the aggregations miss documents before the value, and the group without a value may be missing | every match counts, and the group is shown (vNEXT) |
+| `collapse` on `scaled_float`, `boolean`, `date`, `ip` and `wildcard` fields, or on several values | 400, or a 500 for several values | works; a document with several values is in the group of the least one |
 
 | `explain` in a search | `_shard`, `_node` and `_explanation` in each hit | the same scores and steps (7.13.0); `_node` is `edgewit`, and the filter of an alias and the step for `indices_boost` are left out. Accepted without effect before |
 

@@ -1,7 +1,8 @@
 # 0092. `collapse` across nodes
 
 Status: accepted. Spec §5 (field collapsing). Milestone C14 of the clustering plan ("reads without refusals"), part
-2a. Lifts the cluster refusal of `collapse` (ADR 0022) for shards on more than one node.
+2a. Lifts the cluster refusal of `collapse` (ADR 0022) for shards on more than one node. How a shard finds the best document of
+each value: [ADR 0242](0242-collapse-in-one-pass.md).
 
 ## Context
 

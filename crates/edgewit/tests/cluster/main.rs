@@ -14,6 +14,7 @@ mod busy;
 mod by_query;
 mod ccr;
 mod central;
+mod collapsed;
 mod conditions;
 mod data_streams;
 mod decommission;

@@ -21,4 +21,4 @@ missing fields.
 
 - `missing_order` without `missing_bucket`, and `null` in `after` of a source without it, are a 400, as in OpenSearch. So is an `after` with more or fewer
   values than there are sources. The shards refuse them, which the error says.
-- A `composite` still orders the addresses of an `ip` field as text: `10.0.0.1` comes before `9.0.0.1`. OpenSearch orders them as numbers.
+- A `composite` still orders the addresses of an `ip` field as text: `10.0.0.1` comes before `9.0.0.1`. OpenSearch orders them as numbers, and so does Edgewit since ADR 0242.

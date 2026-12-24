@@ -2,7 +2,10 @@ use serde_json::{Map, Value, json};
 
 use super::{MultiTerms, parse, render};
 use crate::{
-    aggs::request::{AggKind, Order},
+    aggs::{
+        composite::Row,
+        request::{AggKind, Order},
+    },
     error::ErrorKind,
     json_tree,
 };
@@ -14,14 +17,18 @@ fn object(value: Value) -> Map<String, Value> {
     map
 }
 
-/// A chain row: the values by position, and the bucket's count.
-fn row(key: &[Value], count: u64) -> (Map<String, Value>, Map<String, Value>) {
+/// A chain row: the place of each value, the values by position, and the bucket's count.
+fn row(places: [usize; 2], key: &[Value], count: u64) -> Row {
     let key = key
         .iter()
         .enumerate()
         .map(|(number, value)| (number.to_string(), value.clone()))
         .collect();
-    (key, object(json!({"doc_count": count})))
+    Row {
+        places: places.into(),
+        key,
+        rest: object(json!({"doc_count": count})),
+    }
 }
 
 fn multi(size: usize, min_doc_count: u64, order: Vec<Order>) -> MultiTerms {
@@ -35,10 +42,10 @@ fn multi(size: usize, min_doc_count: u64, order: Vec<Order>) -> MultiTerms {
 #[test]
 fn buckets_go_largest_first_then_by_key_with_the_rest_counted() {
     let rows = vec![
-        row(&[json!("b"), json!(404)], 1),
-        row(&[json!("a"), json!(200)], 2),
-        row(&[json!("b"), json!(200)], 1),
-        row(&[json!("c"), json!(500)], 1),
+        row([1, 1], &[json!("b"), json!(404)], 1),
+        row([0, 0], &[json!("a"), json!(200)], 2),
+        row([1, 0], &[json!("b"), json!(200)], 1),
+        row([2, 0], &[json!("c"), json!(500)], 1),
     ];
     let out = render(
         &multi(3, 1, vec![Order::Count { ascending: false }]),
@@ -63,9 +70,9 @@ fn buckets_go_largest_first_then_by_key_with_the_rest_counted() {
 #[test]
 fn key_order_and_min_doc_count_apply() {
     let rows = vec![
-        row(&[json!("a"), json!(1)], 3),
-        row(&[json!("b"), json!(1)], 2),
-        row(&[json!("c"), json!(1)], 1),
+        row([0, 0], &[json!("a"), json!(1)], 3),
+        row([1, 0], &[json!("b"), json!(1)], 2),
+        row([2, 0], &[json!("c"), json!(1)], 1),
     ];
     let out = render(
         &multi(10, 2, vec![Order::Key { ascending: false }]),
@@ -81,6 +88,22 @@ fn key_order_and_min_doc_count_apply() {
         .collect();
     assert_eq!(keys, [&json!("b|1"), &json!("a|1")]);
     assert_eq!(out["sum_other_doc_count"], json!(0));
+}
+
+/// `05/01/2026` is before `04/02/2026`.
+#[test]
+fn equal_counts_go_by_the_values_not_by_their_texts() {
+    let rows = vec![
+        row([1, 0], &[json!("04/02/2026"), json!(1)], 1),
+        row([0, 0], &[json!("05/01/2026"), json!(1)], 1),
+    ];
+    let out = render(
+        &multi(1, 1, vec![Order::Count { ascending: false }]),
+        2,
+        rows,
+        0,
+    );
+    assert_eq!(out["buckets"][0]["key"], json!(["05/01/2026", 1]));
 }
 
 #[test]

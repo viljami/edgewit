@@ -22,8 +22,6 @@ use crate::{
 
 /// OpenSearch's default `size`.
 const DEFAULT_SIZE: usize = 10;
-/// The most buckets one source of the chain keeps: OpenSearch's default `search.max_buckets`.
-pub const SOURCE_BUCKETS: usize = 65_535;
 /// The name of each aggregation of the chain below the first.
 const CHAIN: &str = "\u{1}composite";
 
@@ -278,7 +276,13 @@ pub fn collapse(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), I
             .remove(&format!("{}{CHAIN}", agg.name))
             .unwrap_or(Value::Null);
         let mut rows = Vec::new();
-        flatten(composite, &chain, 0, &mut Map::new(), &mut rows);
+        flatten(
+            composite,
+            &chain,
+            &mut Vec::new(),
+            &mut Map::new(),
+            &mut rows,
+        );
         if let Some(multi) = &composite.multi {
             let mut out = super::multi_terms::render(multi, composite.sources.len(), rows, other);
             if let Some(meta) = &agg.meta {
@@ -287,20 +291,18 @@ pub fn collapse(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), I
             rendered.insert(agg.name.clone(), Value::Object(out));
             continue;
         }
-        rows.sort_by(|a, b| compare(composite, &a.0, &b.0));
-        if let Some(after) = &composite.after {
-            rows.retain(|(key, _)| compare(composite, key, after) == Ordering::Greater);
-        }
+        // The chain has the page asked for ([`page::cut`]), each source in the order of its values.
+        rows.sort_by(|a, b| compare(composite, a, b));
         rows.truncate(composite.size);
         let mut out = Map::new();
-        if let Some((key, _)) = rows.last() {
-            out.insert("after_key".into(), Value::Object(key.clone()));
+        if let Some(row) = rows.last() {
+            out.insert("after_key".into(), Value::Object(row.key.clone()));
         }
         let buckets = rows
             .into_iter()
-            .map(|(key, mut bucket)| {
-                bucket.insert("key".into(), Value::Object(key));
-                Value::Object(bucket)
+            .map(|mut row| {
+                row.rest.insert("key".into(), Value::Object(row.key));
+                Value::Object(row.rest)
             })
             .collect();
         out.insert("buckets".into(), Value::Array(buckets));
@@ -312,24 +314,31 @@ pub fn collapse(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), I
     Ok(())
 }
 
-/// A composite bucket: its key, and the rest of the bucket (`doc_count` and the sub-aggregations).
-type Row = (Map<String, Value>, Map<String, Value>);
+/// A bucket of a `composite` or `multi_terms`.
+pub struct Row {
+    /// The place of the bucket of each source among those of the source, from the least value.
+    pub places: Vec<usize>,
+    pub key: Map<String, Value>,
+    /// `doc_count` and the sub-aggregations.
+    pub rest: Map<String, Value>,
+}
 
-/// The rows below `node`, the result of source `depth` of the chain: each bottom bucket with its composite key.
+/// The rows below `node`, the result of the source after those of `places` in the chain: each bottom bucket with its composite key.
 fn flatten(
     composite: &Composite,
     node: &Value,
-    depth: usize,
+    places: &mut Vec<usize>,
     key: &mut Map<String, Value>,
     rows: &mut Vec<Row>,
 ) {
+    let depth = places.len();
     let Some(spec) = composite.sources.get(depth) else {
         return;
     };
     let Some(buckets) = node.get("buckets").and_then(Value::as_array) else {
         return;
     };
-    for bucket in buckets {
+    for (place, bucket) in buckets.iter().enumerate() {
         let Value::Object(bucket) = bucket else {
             continue;
         };
@@ -352,11 +361,12 @@ fn flatten(
             _ => bucket.get("key"),
         };
         key.insert(spec.name.clone(), shown.cloned().unwrap_or(Value::Null));
-        if depth + 1 < composite.sources.len() {
+        places.push(place);
+        if places.len() < composite.sources.len() {
             flatten(
                 composite,
                 bucket.get(CHAIN).unwrap_or(&Value::Null),
-                depth + 1,
+                places,
                 key,
                 rows,
             );
@@ -365,8 +375,13 @@ fn flatten(
             out.remove("key");
             out.remove("key_as_string");
             breaker::grew(breaker::bucket(key) + breaker::size_of_map(&out));
-            rows.push((key.clone(), out));
+            rows.push(Row {
+                places: places.clone(),
+                key: key.clone(),
+                rest: out,
+            });
         }
+        places.truncate(depth);
     }
     key.remove(&spec.name);
 }
@@ -376,15 +391,15 @@ fn is_boolean(text: Option<&Value>) -> bool {
     matches!(text.and_then(Value::as_str), Some("true" | "false"))
 }
 
-/// Orders two composite keys by each source's values in turn, each in its own direction.
-fn compare(composite: &Composite, a: &Map<String, Value>, b: &Map<String, Value>) -> Ordering {
-    for spec in &composite.sources {
-        let order = spec.compare(a.get(&spec.name), b.get(&spec.name));
-        if order != Ordering::Equal {
-            return order;
-        }
-    }
-    Ordering::Equal
+/// Orders two rows by each source's buckets in turn, each in its own direction.
+fn compare(composite: &Composite, a: &Row, b: &Row) -> Ordering {
+    let places = a.places.iter().zip(&b.places);
+    let mut sources = composite.sources.iter().zip(places);
+    let found = sources.find(|(_, (a, b))| a != b);
+    found.map_or(Ordering::Equal, |(spec, (x, y))| {
+        let is_null = |row: &Row| row.key[&spec.name].is_null();
+        spec.directed(x.cmp(y), is_null(a) || is_null(b))
+    })
 }
 
 /// Numbers numerically, text by its bytes, a missing value first.

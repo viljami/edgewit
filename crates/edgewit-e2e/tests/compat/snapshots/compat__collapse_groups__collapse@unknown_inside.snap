@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/collapse_groups.rs
+expression: shown
+---
+[
+  400,
+  "x_content_parse_exception",
+  "[1:56] [inner_hits] unknown field [bogus]"
+]

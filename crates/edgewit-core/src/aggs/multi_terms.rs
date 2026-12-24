@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use super::{
     body,
-    composite::{Composite, SourceSpec, value_order},
+    composite::{Composite, Row, SourceSpec},
     request::{AggKind, Order},
 };
 use crate::{
@@ -61,7 +61,7 @@ pub fn parse(name: &str, node: &Node) -> Result<AggKind, IndexError> {
                         ..
                     } = &mut kind
                     {
-                        *size = super::composite::SOURCE_BUCKETS;
+                        *size = usize::MAX;
                         *min_doc_count = 1;
                         *order = vec![Order::Key { ascending: true }];
                     }
@@ -109,36 +109,30 @@ pub fn parse(name: &str, node: &Node) -> Result<AggKind, IndexError> {
     })))
 }
 
-/// The aggregation's result from the chain's `rows`, each a bucket's key (one value per field, by position) and the
-/// rest of the bucket, and the documents in the `other` buckets, those left out of `rows`.
+/// The aggregation's result from the chain's `rows`, whose keys have one value per field, by position, and the documents
+/// in the `other` buckets, those left out of `rows`.
 #[must_use]
 pub fn render(
     multi: &MultiTerms,
     sources: usize,
-    rows: Vec<(Map<String, Value>, Map<String, Value>)>,
+    mut rows: Vec<Row>,
     other: u64,
 ) -> Map<String, Value> {
-    let mut rows: Vec<(Vec<Value>, Map<String, Value>)> = rows
-        .into_iter()
-        .map(|(key, bucket)| {
-            let values = (0..sources)
-                .map(|number| key.get(&number.to_string()).cloned().unwrap_or(Value::Null))
-                .collect();
-            (values, bucket)
-        })
-        .filter(|(_, bucket)| count(bucket) >= multi.min_doc_count)
-        .collect();
+    rows.retain(|row| count(&row.rest) >= multi.min_doc_count);
     rows.sort_by(|a, b| order(&multi.order, a, b));
     let cut = rows.iter().skip(multi.size);
-    let other = other + cut.map(|(_, bucket)| count(bucket)).sum::<u64>();
+    let other = other + cut.map(|row| count(&row.rest)).sum::<u64>();
     rows.truncate(multi.size);
     let buckets = rows
         .into_iter()
-        .map(|(key, bucket)| {
+        .map(|mut row| {
+            let key: Vec<Value> = (0..sources)
+                .map(|number| row.key.remove(&number.to_string()).unwrap_or(Value::Null))
+                .collect();
             let mut out = Map::new();
             out.insert("key_as_string".into(), Value::String(joined(&key)));
             out.insert("key".into(), Value::Array(key));
-            out.extend(bucket);
+            out.extend(row.rest);
             Value::Object(out)
         })
         .collect();
@@ -165,24 +159,15 @@ fn joined(key: &[Value]) -> String {
 }
 
 /// Orders two buckets by `orders` in turn, then by their keys ascending, as OpenSearch breaks ties.
-fn order(
-    orders: &[Order],
-    a: &(Vec<Value>, Map<String, Value>),
-    b: &(Vec<Value>, Map<String, Value>),
-) -> Ordering {
-    let by_key = || {
-        a.0.iter()
-            .zip(&b.0)
-            .map(|(a, b)| value_order(Some(a), Some(b)))
-            .find(|order| order.is_ne())
-            .unwrap_or(Ordering::Equal)
-    };
+fn order(orders: &[Order], a: &Row, b: &Row) -> Ordering {
+    // A date does not sort as its text does, nor an address.
+    let by_key = || a.places.cmp(&b.places);
     for order in orders {
         let (found, ascending) = match order {
             Order::Key { ascending } => (by_key(), *ascending),
-            Order::Count { ascending } => (count(&a.1).cmp(&count(&b.1)), *ascending),
+            Order::Count { ascending } => (count(&a.rest).cmp(&count(&b.rest)), *ascending),
             Order::Metric { path, ascending } => (
-                metric(&a.1, path).total_cmp(&metric(&b.1, path)),
+                metric(&a.rest, path).total_cmp(&metric(&b.rest, path)),
                 *ascending,
             ),
         };

@@ -74,6 +74,15 @@ impl Narrow {
         }
     }
 
+    /// What of it the hits inside a group of a `collapse` need: the boosts of the indices.
+    #[must_use]
+    pub fn of_group(&self) -> Self {
+        Self {
+            boosts: self.boosts.clone(),
+            ..Self::default()
+        }
+    }
+
     /// Whether some matches are no hits, so that each has to be looked at.
     fn filters(&self) -> bool {
         self.post_filter.is_some() || self.min_score.is_some()

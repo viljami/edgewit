@@ -336,6 +336,7 @@ impl Page<'_> {
                 global: object.into(),
                 target: 0,
                 rescored: 0,
+                group: None,
             })
             .collect();
         let size = |n: u64| usize::try_from(n).unwrap_or(usize::MAX);

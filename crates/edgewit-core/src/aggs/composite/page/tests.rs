@@ -227,3 +227,18 @@ fn multi_terms_shows_the_first_buckets_and_counts_the_rest(
 fn f64_of(sum: i64) -> f64 {
     crate::aggs::values::to_f64(sum)
 }
+
+/// A number in `after` may be given as text, and is put in its place among the numbers, not among the texts.
+#[rstest]
+fn after_takes_a_number_as_text(indices: Indices) {
+    let page = indices.aggregate(&json!({"composite": {
+        "size": 2, "sources": [{"n": {"terms": {"field": "n"}}}], "after": {"n": "2"},
+    }}));
+    let keys: Vec<&Value> = page["buckets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| &b["key"]["n"])
+        .collect();
+    assert_eq!(keys, [&json!(3), &json!(4)]);
+}

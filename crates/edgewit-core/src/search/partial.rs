@@ -80,7 +80,6 @@ pub struct PartialHit {
 
 /// Whether `request` has a `top_hits` aggregation, which searches again per bucket. A search in one
 /// cluster runs it across its nodes; a point in time search in a cluster and a search across clusters refuse it.
-/// `collapse` runs per shard ([`super::collapse::shard_phase`]).
 #[must_use]
 pub fn needs_one_node(request: &SearchRequest) -> bool {
     request
@@ -99,10 +98,7 @@ pub fn shard_phase(
     request: &SearchRequest,
 ) -> Result<(Vec<ShardPartial>, bool), IndexError> {
     let places: Vec<usize> = (0..targets.len()).collect();
-    timed(targets, request, || match &request.collapse {
-        Some(collapse) => super::collapse::shard_phase(targets, request, collapse),
-        None => placed(targets, &places, request),
-    })
+    timed(targets, request, || placed(targets, &places, request))
 }
 
 /// The query phase of `request` on `targets`, each at its place in `places` among every shard the search reads,
@@ -205,6 +201,7 @@ fn placed(
     let window = request.from.saturating_add(request.size);
     let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
     let specs = sort_specs(first, request)?;
+    super::collapse::check(first, request)?;
     let keep = usize::try_from(window).unwrap_or(usize::MAX);
     let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
     let scoring = !field_sorted || request.track_scores;
@@ -298,6 +295,18 @@ pub fn reduce(
     })
 }
 
+/// Leaves the first of the sorted `hits`, as each was `rendered`, for each value of `field`.
+fn keep_best(hits: &mut Vec<Hit>, rendered: &HashMap<(usize, u64), String>, field: &str) {
+    let mut seen = std::collections::HashSet::new();
+    hits.retain(|hit| {
+        let text = rendered
+            .get(&(hit.target, hit.global))
+            .map_or("", String::as_str);
+        let value: Value = serde_json::from_str(text).unwrap_or(Value::Null);
+        seen.insert(value["fields"][field].to_string())
+    });
+}
+
 fn reduced(
     mut partials: Vec<ShardPartial>,
     metas: &BTreeMap<String, IndexMeta>,
@@ -345,21 +354,14 @@ fn reduced(
                 global: hit.global,
                 target,
                 rescored: 0,
+                group: None,
             });
         }
     }
     match &request.collapse {
         Some(collapse) => {
             best(&fields, &mut hits, usize::MAX);
-            // The best hit of each value over every shard.
-            let mut seen = std::collections::HashSet::new();
-            hits.retain(|hit| {
-                let text = rendered
-                    .get(&(hit.target, hit.global))
-                    .map_or("", String::as_str);
-                let value: Value = serde_json::from_str(text).unwrap_or(Value::Null);
-                seen.insert(value["fields"][&collapse.field].to_string())
-            });
+            keep_best(&mut hits, &rendered, &collapse.field);
             hits.truncate(keep);
         }
         None => best(&fields, &mut hits, keep),

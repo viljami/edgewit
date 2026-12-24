@@ -76,44 +76,6 @@ async fn validate_and_explain_reach_the_shards() {
     }
 }
 
-/// A collapsed search over shards on three nodes keeps the best hit of each value over all of them, and fills each
-/// group's `inner_hits` with a search of the group (ADR 0092).
-#[tokio::test(flavor = "multi_thread")]
-async fn collapse_keeps_the_best_hit_of_each_value_over_every_node() {
-    let cluster = Cluster::start().await;
-    let at = cluster.logs(LOGS).await;
-    let body = r#"{"sort":[{"n":"desc"}],"collapse":{"field":"tag",
-        "inner_hits":{"name":"top","size":2,"sort":[{"n":"desc"}]}}}"#;
-    let (status, found) = cluster
-        .call(at, Method::POST, "/logs/_search", Some(body))
-        .await;
-    assert_eq!(status, StatusCode::OK, "{found}");
-    assert_eq!(found["hits"]["total"]["value"], 10, "{found}");
-    let heads: Vec<(&Value, &Value)> = found["hits"]["hits"]
-        .as_array()
-        .expect("hits")
-        .iter()
-        .map(|hit| (&hit["_id"], &hit["fields"]["tag"][0]))
-        .collect();
-    assert_eq!(
-        heads,
-        [
-            (&json!("9"), &json!("t0")),
-            (&json!("8"), &json!("t2")),
-            (&json!("7"), &json!("t1"))
-        ]
-    );
-    let top = &found["hits"]["hits"][0]["inner_hits"]["top"]["hits"];
-    assert_eq!(top["total"]["value"], 4, "{found}");
-    let inner: Vec<&Value> = top["hits"]
-        .as_array()
-        .expect("inner hits")
-        .iter()
-        .map(|hit| &hit["_id"])
-        .collect();
-    assert_eq!(inner, [&json!("9"), &json!("6")]);
-}
-
 /// `top_hits` and `filters` over shards on three nodes run as searches of each bucket over the cluster (ADR 0093).
 #[tokio::test(flavor = "multi_thread")]
 async fn top_hits_and_filters_search_every_node() {

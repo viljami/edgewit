@@ -1,6 +1,6 @@
 //! `collapse` over the nodes of a cluster (ADR 0092): each shard collapses its own documents and the coordinating
-//! node keeps the best hit of each value ([`edgewit_core::search::collapse::shard_phase`]). Then, as OpenSearch's
-//! expand phase does, it runs each `inner_hits` as a search of the group over the cluster.
+//! node keeps the best hit of each value. Then, as OpenSearch's expand phase does, it runs each `inner_hits` as a
+//! search of the group over the cluster.
 
 use std::sync::Arc;
 
@@ -81,7 +81,7 @@ pub async fn expand(
 }
 
 /// Each `inner_hits` of a `collapse` by name (the field's by default), with its options: `from`, `size` (3 by
-/// default), `sort` and `_source`.
+/// default), `sort` and the rest.
 fn inner_hits(given: &Value, field: &str) -> Vec<(String, Map<String, Value>)> {
     let items = match given {
         Value::Array(items) => items.clone(),
@@ -104,12 +104,17 @@ fn inner_hits(given: &Value, field: &str) -> Vec<(String, Map<String, Value>)> {
         .collect()
 }
 
-/// The search body of the group of `value`: the request's query, filtered to the group, with `options`.
+/// The search body of the group of `value`, or of the documents without one for `null`: the request's query, filtered to the group, with `options`.
 fn group(options: &Map<String, Value>, query: &Value, field: &str, value: &Value) -> Vec<u8> {
     let mut body = options.clone();
+    let group = if value.is_null() {
+        json!({"bool": {"must_not": [{"exists": {"field": field}}]}})
+    } else {
+        json!({"term": {field: value}})
+    };
     body.insert(
         "query".to_owned(),
-        json!({"bool": {"must": [query], "filter": [{"term": {field: value}}]}}),
+        json!({"bool": {"must": [query], "filter": [group]}}),
     );
     Value::Object(body).to_string().into_bytes()
 }
