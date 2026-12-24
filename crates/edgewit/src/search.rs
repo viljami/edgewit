@@ -38,8 +38,6 @@ pub(crate) use waiting::{listening, refusable, searching};
 
 /// The URL parameters `_search` takes besides the global ones.
 const SEARCH_PARAMS: &[&str] = &[
-    "from",
-    "size",
     "preference",
     "routing",
     "search_type",
@@ -52,9 +50,18 @@ const SEARCH_PARAMS: &[&str] = &[
     "scroll",
 ];
 
+/// Checks that `_search` takes every parameter of `query`.
+///
+/// # Errors
+///
+/// OpenSearch's 400 that names the others.
+pub(crate) fn check_params(uri: &Uri, query: &[(String, String)]) -> Result<(), Response> {
+    options::check(uri, query, SEARCH_PARAMS)
+}
+
 /// `search_type`: `query_then_fetch`, or `dfs_query_then_fetch` (ADR 0019), with OpenSearch's error otherwise.
-fn search_type(query: &[(String, String)]) -> Result<bool, OpenSearchError> {
-    match params::last(query, "search_type") {
+pub(crate) fn search_type(name: Option<&str>) -> Result<bool, OpenSearchError> {
+    match name {
         None | Some("query_then_fetch") => Ok(false),
         Some("dfs_query_then_fetch") => Ok(true),
         Some(other) => Err(OpenSearchError::illegal_argument(format!(
@@ -152,19 +159,6 @@ pub async fn get(
     .await
 }
 
-/// A URL parameter as a whole number, with OpenSearch's error otherwise.
-fn number(query: &[(String, String)], name: &str) -> Result<Option<i64>, OpenSearchError> {
-    params::last(query, name)
-        .map(|value| {
-            value.parse().map_err(|_| {
-                OpenSearchError::illegal_argument(format!(
-                    "Failed to parse int parameter [{name}] with value [{value}]"
-                ))
-            })
-        })
-        .transpose()
-}
-
 fn shards(count: usize) -> Value {
     json!({"total": count, "successful": count, "skipped": 0, "failed": 0})
 }
@@ -176,23 +170,23 @@ async fn run_search(
     mut request: Request,
 ) -> Result<Response, Response> {
     reject_path(&request.method, request.uri.path(), &request.index)?;
-    options::check(&request.uri, &request.query, SEARCH_PARAMS)?;
+    check_params(&request.uri, &request.query)?;
     let pit = pit::take(&request.body)?;
     if let Some((rest, _, _)) = &pit {
         request.body = rest.clone();
     }
+    accepted::check(&request.query)?;
     let as_int = options::total_as_int(&request.query)?;
     request.body = options::with_url(&request.query, as_int, request.body)?;
     let pretty = render::is_pretty(&request.query)?;
-    let from = number(&request.query, "from")?;
-    let size = number(&request.query, "size")?;
     let preference = Preference::parse(&request.query)?;
-    let dfs = search_type(&request.query)?;
+    let dfs = search_type(params::last(&request.query, "search_type"))?;
     let started = Instant::now();
     let body = search::request::body(&request.body).map_err(OpenSearchError::from)?;
     let mut parsed =
-        search::request::search(body.as_ref(), from, size).map_err(OpenSearchError::from)?;
+        search::request::search(body.as_ref(), None, None).map_err(OpenSearchError::from)?;
     parsed.dfs = dfs;
+    parsed.names = params::boolean(&request.query, "typed_keys")?.into();
     parsed.whole = whole::asked(&request.query)?;
     let whole = parsed.whole;
     let done = |mut body: Value| {
@@ -249,21 +243,16 @@ async fn run_search(
     let sent = Sent {
         index,
         raw: request.body,
-        from,
-        size,
         reader: request.reader,
         preference,
     };
     done(run(&engine, cluster.as_ref(), parsed, sent).await?)
 }
 
-/// A search as it was sent: its index expression, its body with what the URL says in it, and the URL's `from` and
-/// `size`, for whom, and on which copies.
+/// A search as it was sent: its index expression, its body with what the URL says in it, for whom, and on which copies.
 struct Sent {
     index: String,
     raw: Bytes,
-    from: Option<i64>,
-    size: Option<i64>,
     reader: Reader,
     preference: Preference,
 }
@@ -278,18 +267,16 @@ async fn run(
     let Sent {
         index,
         raw,
-        from,
-        size,
         reader,
         preference,
     } = sent;
     if let Some(cluster) = cluster {
         if ccs::names_remote(cluster, &index) {
-            let ask = ccs::ask(&index, &raw, from, size, parsed.dfs);
+            let ask = ccs::ask(&index, &raw, parsed.dfs);
             return ccs::search(cluster, engine, ask, parsed, reader.user()).await;
         }
         let at = (cluster, engine, &reader);
-        return crate::cluster::search::answer(at, &index, parsed, &raw, size, preference).await;
+        return crate::cluster::search::answer(at, &index, parsed, &raw, preference).await;
     }
     let engine = Arc::clone(engine);
     let only = preference.only();
@@ -299,7 +286,7 @@ async fn run(
             reader: &reader,
             only: &only,
         };
-        answer(&engine, &searched, &mut parsed, &raw, size)
+        answer(&engine, &searched, &mut parsed, &raw)
     });
     Ok(answered.await?)
 }
@@ -323,7 +310,6 @@ pub(crate) fn answer(
     searched: &Searched<'_>,
     parsed: &mut search::request::SearchRequest,
     raw: &[u8],
-    size: Option<i64>,
 ) -> Result<Value, edgewit_core::error::IndexError> {
     pit::no_slice(parsed, searched.index)?;
     let (targets, filters) = restrictions::targets(engine, searched.reader, searched.index)?;
@@ -342,7 +328,12 @@ pub(crate) fn answer(
         Vec::new()
     };
     let result = match rollup::search::job_of(&targets, &jobs)? {
-        Some(job) => rollup::search::search(&targets, &job, raw, size)?,
+        Some(job) => {
+            let mut result = rollup::search::search(&targets, &job, raw)?;
+            let mappings = targets.iter().map(|(meta, _)| &meta.mappings);
+            search::typed_keys::name(&mut result, parsed, &mappings);
+            result
+        }
         None => search::search(&targets, parsed)?,
     };
     // A search that reaches no shard, such as a pattern matching only closed indices, scores nothing at 0.0.
@@ -389,11 +380,12 @@ pub(crate) fn render_result(result: search::SearchResult) -> Value {
     body
 }
 
+pub(crate) mod accepted;
 pub mod all;
 pub mod count;
 pub mod explain;
 mod in_body;
-mod options;
+pub(crate) mod options;
 pub mod pit;
 pub mod pool;
 pub mod scroll;

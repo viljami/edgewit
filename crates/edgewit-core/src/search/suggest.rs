@@ -58,6 +58,18 @@ enum Suggester {
     Completion(Box<Completion>),
 }
 
+impl Suggestion {
+    /// The type name as the request spells it.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self.suggester {
+            Suggester::Term(_) => "term",
+            Suggester::Phrase(_) => "phrase",
+            Suggester::Completion(_) => "completion",
+        }
+    }
+}
+
 /// The suggestions for a part of a text.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {

@@ -41,13 +41,6 @@ pub async fn count(
     let node = search::request::body(&raw).map_err(OpenSearchError::from)?;
     let parsed =
         search::request::search(node.as_ref(), None, None).map_err(OpenSearchError::from)?;
-    let found = super::search(
-        cluster,
-        engine,
-        ask(index, &raw, None, None, false),
-        parsed,
-        user,
-    )
-    .await?;
+    let found = super::search(cluster, engine, ask(index, &raw, false), parsed, user).await?;
     Ok(json!({"count": found["hits"]["total"]["value"], "_shards": found["_shards"]}))
 }

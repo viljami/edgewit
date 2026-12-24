@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use super::{Layer, denied, missing, run, run_and_merge};
 use crate::{
     error::OpenSearchError,
+    msearch::header::{self, Header},
     render,
     security::restrictions::{UPDATE_REFUSED, restricted},
 };
@@ -181,7 +182,8 @@ pub async fn msearch(
     let mut kept = String::with_capacity(text.len());
     let mut answers = Vec::new();
     for (at, pair) in lines.chunks_exact(2).enumerate() {
-        let Some(index) = header_index(pair[0], default_index.unwrap_or("_all")) else {
+        let default = default_index.unwrap_or("_all");
+        let Ok(Header { index, .. }) = header::read(pair[0], default) else {
             return run(parts, bytes, next).await;
         };
         let lacking = missing(layer, subject, SEARCH, &index, false);
@@ -205,25 +207,6 @@ pub async fn msearch(
         );
     }
     run_and_merge(parts, kept.into_bytes(), next, "responses", answers, |_| {}).await
-}
-
-/// The indices a `_msearch` header names, as the handler reads them; `None` for a header it refuses.
-fn header_index(line: &str, default: &str) -> Option<String> {
-    if line.trim().is_empty() {
-        return Some(default.to_owned());
-    }
-    let header: Value = serde_json::from_str(line).ok()?;
-    let header = header.as_object()?;
-    let index = match header.get("index").or_else(|| header.get("indices")) {
-        Some(Value::String(name)) => name.clone(),
-        Some(Value::Array(list)) => list
-            .iter()
-            .filter_map(Value::as_str)
-            .collect::<Vec<_>>()
-            .join(","),
-        _ => default.to_owned(),
-    };
-    crate::wildcards::in_header(header, index).ok()
 }
 
 /// A whole-request 403, for callers that refuse instead of filtering.

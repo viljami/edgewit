@@ -3,6 +3,7 @@
 use super::Engine;
 use crate::{
     error::IndexError,
+    scripts::Scripts,
     template::{self, IndexTemplate, legacy::LegacyTemplates},
 };
 
@@ -11,6 +12,12 @@ impl Engine {
     #[must_use]
     pub const fn legacy_templates(&self) -> &LegacyTemplates {
         &self.legacy_templates
+    }
+
+    /// The stored scripts (ADR 0220).
+    #[must_use]
+    pub const fn scripts(&self) -> &Scripts {
+        &self.scripts
     }
 
     /// The create body of a new index `name`: `body` over the composable template that matches, or else over the legacy ones.

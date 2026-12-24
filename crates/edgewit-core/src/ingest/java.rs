@@ -1,9 +1,13 @@
 //! How OpenSearch, a Java program, names and prints JSON values in ingest messages and templates: a number that fits
-//! 32 bits is a `java.lang.Integer`, a double prints as `1.5` or `1.0E20`, a map as `{k=v}`.
+//! 32 bits is a `java.lang.Integer`, a double prints as `1.5` or `1.0E20`, a map as `{k=v}` in
+//! the order of a `HashMap`.
 
 use serde_json::{Number, Value};
 
-use crate::error::{ErrorKind, IndexError};
+use crate::{
+    error::{ErrorKind, IndexError},
+    java_hash,
+};
 
 /// The Java class of `value` as OpenSearch's ingest messages name it.
 #[must_use]
@@ -46,8 +50,8 @@ pub fn to_string(value: &Value) -> String {
             format!("[{}]", items.join(", "))
         }
         Value::Object(map) => {
-            let entries: Vec<String> = map
-                .iter()
+            let entries: Vec<String> = java_hash::entries(map)
+                .into_iter()
                 .map(|(key, value)| format!("{key}={}", to_string(value)))
                 .collect();
             format!("{{{}}}", entries.join(", "))

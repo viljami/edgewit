@@ -76,6 +76,8 @@ pub struct SearchRequest {
     /// Refuse the search when a shard is missing or it runs out of time (`allow_partial_search_results=false`); not
     /// part of the body.
     pub whole: bool,
+    /// `typed_keys`; not part of the body.
+    pub names: super::typed_keys::Names,
 }
 
 /// What the hits of a search are a page of.
@@ -127,6 +129,7 @@ impl Default for SearchRequest {
             timeout: None,
             paging: Paging::Search,
             whole: false,
+            names: super::typed_keys::Names::Plain,
         }
     }
 }
@@ -161,12 +164,7 @@ pub fn body(body: &[u8]) -> Result<Option<Node>, IndexError> {
     if text.trim().is_empty() {
         return Ok(None);
     }
-    let node = json_tree::parse(&text).map_err(|err| {
-        IndexError::of(
-            crate::error::ErrorKind::JsonParseException,
-            format!("failed to parse the request body: {err}"),
-        )
-    })?;
+    let node = json_tree::parse(&text).map_err(|err| not_json(&err))?;
     if node.fields().is_none() {
         return Err(IndexError::parsing(
             format!("Unknown key for a {} in [null].", node.token()),
@@ -174,6 +172,22 @@ pub fn body(body: &[u8]) -> Result<Option<Node>, IndexError> {
         ));
     }
     Ok(Some(node))
+}
+
+/// The first JSON value of `text`, as a parser that OpenSearch reads one object with takes it; `None` when there is none.
+///
+/// # Errors
+///
+/// `json_parse_exception`.
+pub fn first_value(text: &str) -> Result<Option<Node>, IndexError> {
+    json_tree::parse_first(text).map_err(|err| not_json(&err))
+}
+
+fn not_json(error: &str) -> IndexError {
+    IndexError::of(
+        crate::error::ErrorKind::JsonParseException,
+        format!("failed to parse the request body: {error}"),
+    )
 }
 
 /// Parses a `_search` body (`None`: no body) with the URL's `from` and `size`, which the body overrides.
@@ -189,6 +203,7 @@ pub fn search(
     let mut request = SearchRequest::default();
     let (mut from, mut size) = (from, size);
     let (mut source_given, mut stored_fields, mut queried) = (false, false, false);
+    let mut source_stored = false;
     for field in body.and_then(Node::fields).unwrap_or_default() {
         match field.name.as_str() {
             "query" => {
@@ -210,7 +225,9 @@ pub fn search(
             }
             "stored_fields" => {
                 stored_fields = true;
-                request.hit_meta.no_stored_fields = no_stored_fields(field)?;
+                let names = names(field);
+                request.hit_meta.no_stored_fields = no_stored_fields(&names)?;
+                source_stored = names.iter().any(|name| name == "_source");
             }
             "script_fields" => match field.value.fields() {
                 Some([]) => {}
@@ -229,7 +246,8 @@ pub fn search(
                 request.track_total_hits = match &field.value.kind {
                     Kind::Bool(true) => Some(u64::MAX),
                     Kind::Bool(false) => None,
-                    _ => Some(u64::try_from(integer(field)?).unwrap_or(0)),
+                    // Below zero, OpenSearch counts nothing.
+                    _ => u64::try_from(integer(field)?).ok(),
                 };
             }
             "track_scores" => request.track_scores = matches!(field.value.kind, Kind::Bool(true)),
@@ -262,7 +280,9 @@ pub fn search(
         }
     }
     request.only_suggests(queried);
-    if stored_fields && !source_given || request.hit_meta.no_stored_fields {
+    if source_stored {
+        request.source.enabled = true;
+    } else if stored_fields && !source_given || request.hit_meta.no_stored_fields {
         request.source.enabled = false;
     }
     if let Some(from) = from {
@@ -303,12 +323,16 @@ pub fn count(body: Option<&Node>) -> Result<Query, IndexError> {
     Ok(query)
 }
 
-/// Whether `stored_fields` is `_none_`, alone.
-fn no_stored_fields(field: &Field) -> Result<bool, IndexError> {
-    let names: Vec<Value> = match field.value.to_value() {
+/// The names in `field`, one or a list.
+fn names(field: &Field) -> Vec<Value> {
+    match field.value.to_value() {
         Value::Array(items) => items,
         one => vec![one],
-    };
+    }
+}
+
+/// Whether `stored_fields` is `_none_`, alone.
+fn no_stored_fields(names: &[Value]) -> Result<bool, IndexError> {
     let none = names.iter().any(|name| name == "_none_");
     if none && names.len() > 1 {
         return Err(IndexError::illegal_argument(

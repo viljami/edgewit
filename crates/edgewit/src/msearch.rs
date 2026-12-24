@@ -24,13 +24,15 @@ use serde_json::{Value, json};
 use crate::{
     error::OpenSearchError,
     params, render,
-    search::{Searched, answer, searching, timeout},
+    search::{Searched, accepted, answer, options, search_type, searching, timeout},
     security::{Caller, restrictions::Reader},
     state::AppState,
 };
 
-/// The URL parameters `_msearch` takes; they change nothing on one node.
-const PARAMS: &[&str] = &[
+pub(crate) mod header;
+
+/// The URL parameters `_msearch` takes.
+pub(crate) const PARAMS: &[&str] = &[
     "max_concurrent_searches",
     "max_concurrent_shard_requests",
     "pre_filter_shard_size",
@@ -40,25 +42,6 @@ const PARAMS: &[&str] = &[
     "ccs_minimize_roundtrips",
 ];
 
-/// The header keys OpenSearch accepts; only `index`, `routing` (ADR 0097) and `expand_wildcards` (ADR 0110)
-/// change anything here.
-const HEADER_KEYS: &[&str] = &[
-    "index",
-    "indices",
-    "search_type",
-    "preference",
-    "routing",
-    "request_cache",
-    "allow_no_indices",
-    "expand_wildcards",
-    "ignore_unavailable",
-    "ignore_throttled",
-    "allow_partial_search_results",
-    "ccs_minimize_roundtrips",
-    "cancel_after_time_interval",
-    "phase_took",
-];
-
 /// One search: the indices it names, its parsed request, and its body as sent.
 struct Item {
     index: String,
@@ -66,48 +49,16 @@ struct Item {
     raw: Bytes,
     /// The header's custom `routing`: only its shards are searched.
     routing: Option<String>,
+    /// The header's index options.
+    options: Vec<(String, String)>,
 }
 
-/// The header's indices (a name, an expression, or an array of them; `default` when it names none) and its custom
-/// `routing`.
-fn header_index(line: &str, default: &str) -> Result<(String, Option<String>), IndexError> {
-    let header: Value = if line.trim().is_empty() {
-        json!({})
-    } else {
-        serde_json::from_str(line)
-            .map_err(|err| IndexError::parse(format!("Failed to parse header: {err}")))?
-    };
-    let Some(header) = header.as_object() else {
-        return Err(IndexError::illegal_argument("the header must be an object"));
-    };
-    if let Some(key) = header
-        .keys()
-        .find(|key| !HEADER_KEYS.contains(&key.as_str()))
-    {
-        return Err(IndexError::illegal_argument(format!(
-            "key [{key}] is not supported in the metadata section"
-        )));
-    }
-    let routing = header
-        .get("routing")
-        .and_then(Value::as_str)
-        .map(str::to_owned);
-    let given = header.get("index").or_else(|| header.get("indices"));
-    let index = match given {
-        Some(Value::String(name)) => name.clone(),
-        Some(Value::Array(list)) => list
-            .iter()
-            .filter_map(Value::as_str)
-            .collect::<Vec<_>>()
-            .join(","),
-        _ => default.to_owned(),
-    };
-    Ok((crate::wildcards::in_header(header, index)?, routing))
-}
-
-/// Splits the body into header and body pairs; a header without a body is dropped, as OpenSearch does.
-fn items(body: &[u8], default: &str) -> Result<Vec<Item>, IndexError> {
-    let text = String::from_utf8_lossy(body);
+/// The header and body pairs of a request; a header without a body is dropped, as OpenSearch does.
+///
+/// # Errors
+///
+/// 400 for a body that is empty or does not end with a newline.
+pub(crate) fn pairs(text: &str) -> Result<Vec<(&str, &str)>, IndexError> {
     if text.trim().is_empty() {
         return Err(IndexError::parse(
             "request body or source parameter is required",
@@ -118,20 +69,41 @@ fn items(body: &[u8], default: &str) -> Result<Vec<Item>, IndexError> {
             "The msearch request must be terminated by a newline [\n]",
         ));
     }
-    let lines: Vec<&str> = text.lines().collect();
-    lines
-        .chunks_exact(2)
-        .map(|pair| {
-            let (index, routing) = header_index(pair[0], default)?;
-            let node = search::request::body(pair[1].as_bytes())?;
+    let mut lines = text.lines();
+    Ok(std::iter::from_fn(|| lines.next().zip(lines.next())).collect())
+}
+
+/// The searches in `body`, those without an index on `default`, and as the URL's `query` says for all of them.
+fn items(
+    body: &[u8],
+    default: &str,
+    query: &[(String, String)],
+) -> Result<Vec<Item>, OpenSearchError> {
+    let as_int = options::total_as_int(query)?;
+    let names = params::boolean(query, "typed_keys")?.into();
+    let every = params::last(query, "search_type");
+    search_type(every)?;
+    pairs(&String::from_utf8_lossy(body))?
+        .into_iter()
+        .map(|(line, body)| {
+            let header = header::read(line, default)?;
+            let raw = Bytes::copy_from_slice(body.as_bytes());
+            let raw = if as_int {
+                options::whole_total(raw)?
+            } else {
+                raw
+            };
+            let node = search::request::body(&raw)?;
             let mut parsed = search::request::search(node.as_ref(), None, None)?;
-            let raw = Bytes::copy_from_slice(pair[1].as_bytes());
+            parsed.names = names;
+            parsed.dfs = search_type(header.search_type.as_deref().or(every))?;
             let raw = timeout::or_default(&mut parsed, raw);
             Ok(Item {
-                index,
+                index: header.index,
                 parsed,
                 raw,
-                routing,
+                routing: header.routing,
+                options: header.options,
             })
         })
         .collect()
@@ -147,25 +119,50 @@ async fn run(
     body: &[u8],
 ) -> Result<Response, Response> {
     params::check(uri, query, PARAMS)?;
+    accepted::check(query)?;
     let pretty = render::is_pretty(query)?;
     let started = Instant::now();
-    let items = items(body, index).map_err(OpenSearchError::from)?;
+    let items = items(body, index, query)?;
+    let as_int = options::total_as_int(query)?;
+    let done = |mut responses: Vec<Value>| {
+        if as_int {
+            responses.iter_mut().for_each(options::plain_total);
+        }
+        let body = json!({"took": millis(started), "responses": responses});
+        Ok(render::json(&body, pretty))
+    };
     if let Some(cluster) = cluster {
         let mut held = Vec::new();
         let mut responses = Vec::with_capacity(items.len());
         for item in items {
             let one = Instant::now();
-            let answer = if crate::cluster::ccs::names_remote(&cluster, &item.index) {
-                let ask = crate::cluster::ccs::ask(&item.index, &item.raw, None, None, false);
+            let is_remote = crate::cluster::ccs::names_remote(&cluster, &item.index);
+            let index = if is_remote {
+                Ok(Some(item.index))
+            } else {
+                options::available(&engine, &item.options, &item.index)
+            };
+            let index = match index {
+                Ok(Some(index)) => index,
+                Ok(None) => {
+                    responses.push(kept(options::nothing(), one, &mut held));
+                    continue;
+                }
+                Err(refused) => {
+                    responses.push(refused.body());
+                    continue;
+                }
+            };
+            let answer = if is_remote {
+                let ask = crate::cluster::ccs::ask(&index, &item.raw, item.parsed.dfs);
                 crate::cluster::ccs::search(&cluster, &engine, ask, item.parsed, reader.user())
                     .await
             } else {
                 crate::cluster::search::answer(
                     (&cluster, &engine, &reader),
-                    &item.index,
+                    &index,
                     item.parsed,
                     &item.raw,
-                    None,
                     crate::preference::Preference {
                         routing: item.routing,
                         ..crate::preference::Preference::default()
@@ -178,8 +175,7 @@ async fn run(
                 Err(response) => crate::cluster::search::error_body(response).await,
             });
         }
-        let body = json!({"took": millis(started), "responses": responses});
-        return Ok(render::json(&body, pretty));
+        return done(responses);
     }
     let count = items.len();
     let (responses, _held) = searching(move || {
@@ -188,15 +184,20 @@ async fn run(
             .into_iter()
             .map(|mut item| {
                 let one = Instant::now();
+                let index = match options::available(&engine, &item.options, &item.index) {
+                    Ok(Some(index)) => index,
+                    Ok(None) => return kept(options::nothing(), one, &mut held),
+                    Err(refused) => return refused.body(),
+                };
                 let searched = Searched {
-                    index: &item.index,
+                    index: &index,
                     reader: &reader,
                     only: &crate::preference::Only {
                         routing: item.routing.clone(),
                         ..crate::preference::Only::default()
                     },
                 };
-                match answer(&engine, &searched, &mut item.parsed, &item.raw, None) {
+                match answer(&engine, &searched, &mut item.parsed, &item.raw) {
                     Ok(answer) => kept(answer, one, &mut held),
                     Err(err) => OpenSearchError::from(err).body(),
                 }
@@ -207,8 +208,7 @@ async fn run(
     .await
     // The searches run one after another in one place of the pool, so they are refused together.
     .unwrap_or_else(|refused| (vec![refused.body(); count], Vec::new()));
-    let body = json!({"took": millis(started), "responses": responses});
-    Ok(render::json(&body, pretty))
+    done(responses)
 }
 
 /// The `answer` of a search that started at `started`, which counts in `held` until all are sent; the refusal when there

@@ -12,18 +12,18 @@ use serde::{Serialize, de::DeserializeOwned};
 use crate::{atomic_file, error::IndexError};
 
 /// The templates of a kind, once they are read.
-pub(super) type Guard<'a, T> = MutexGuard<'a, Option<BTreeMap<String, T>>>;
+pub(crate) type Guard<'a, T> = MutexGuard<'a, Option<BTreeMap<String, T>>>;
 
 /// Templates, loaded from their file on first use.
 #[derive(Debug)]
-pub(super) struct Store<T> {
+pub(crate) struct Store<T> {
     dir: PathBuf,
     file: &'static str,
     map: Mutex<Option<BTreeMap<String, T>>>,
 }
 
 impl<T: Clone + Serialize + DeserializeOwned> Store<T> {
-    pub(super) fn new(dir: &Path, file: &'static str) -> Self {
+    pub(crate) fn new(dir: &Path, file: &'static str) -> Self {
         Self {
             dir: dir.to_owned(),
             file,
@@ -32,7 +32,7 @@ impl<T: Clone + Serialize + DeserializeOwned> Store<T> {
     }
 
     /// Changes the templates and writes them, unless `apply` fails.
-    pub(super) fn change(
+    pub(crate) fn change(
         &self,
         apply: impl FnOnce(&mut BTreeMap<String, T>) -> Result<(), IndexError>,
     ) -> Result<(), IndexError> {
@@ -48,7 +48,7 @@ impl<T: Clone + Serialize + DeserializeOwned> Store<T> {
         Ok(())
     }
 
-    pub(super) fn loaded<'a>(
+    pub(crate) fn loaded<'a>(
         &self,
         guard: &'a mut Guard<'_, T>,
     ) -> Result<&'a BTreeMap<String, T>, IndexError> {
@@ -66,11 +66,11 @@ impl<T: Clone + Serialize + DeserializeOwned> Store<T> {
     }
 
     /// Forgets the templates in memory, so the next use reads the file again (ADR 0022).
-    pub(super) fn reload(&self) {
+    pub(crate) fn reload(&self) {
         *self.lock() = None;
     }
 
-    pub(super) fn lock(&self) -> Guard<'_, T> {
+    pub(crate) fn lock(&self) -> Guard<'_, T> {
         self.map
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

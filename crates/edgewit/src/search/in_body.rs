@@ -1,5 +1,6 @@
-//! URL parameters of `_search` that go into its body, where every node of a cluster reads them: `sort`, `version`,
-//! `seq_no_primary_term`, `track_scores`, `explain`, `include_named_queries_score` and `terminate_after`.
+//! URL parameters of `_search` that go into its body, where every node of a cluster reads them: `from`, `size`, `sort`, `version`,
+//! `seq_no_primary_term`, `track_scores`, `explain`, `include_named_queries_score`, `terminate_after`, `stored_fields` and
+//! `docvalue_fields`.
 
 use axum::body::Bytes;
 use serde_json::{Map, Value, json};
@@ -9,8 +10,12 @@ use crate::{error::OpenSearchError, params};
 
 /// The parameters this module reads.
 pub(super) const PARAMS: &[&str] = &[
+    "from",
+    "size",
     "sort",
     "terminate_after",
+    "stored_fields",
+    "docvalue_fields",
     FLAGS[0],
     FLAGS[1],
     FLAGS[2],
@@ -34,6 +39,11 @@ const FLAGS: [&str; 5] = [
 /// A 400 for a value that is not a boolean where one is expected.
 pub(super) fn apply(query: &[(String, String)], body: Bytes) -> Result<Bytes, OpenSearchError> {
     let mut body = body;
+    for name in ["from", "size"] {
+        if let Some(number) = params::int(query, name)? {
+            body = with(&body, name, &json!(number)).into();
+        }
+    }
     for name in FLAGS {
         // An empty value unsets the flag, as in OpenSearch, but not this one.
         let empty = params::last(query, name) == Some("") && name != "include_named_queries_score";
@@ -44,17 +54,33 @@ pub(super) fn apply(query: &[(String, String)], body: Bytes) -> Result<Bytes, Op
     if let Some(limit) = terminate_after(query)? {
         body = with(&body, "terminate_after", &json!(limit)).into();
     }
-    let sorts = sorts(params::last(query, "sort").unwrap_or_default());
-    if sorts.is_empty() {
-        return Ok(body);
+    let listed = |name| params::last(query, name).unwrap_or_default().split(',');
+    let names = |name| {
+        listed(name)
+            .filter(|field| !field.is_empty())
+            .map(Value::from)
+    };
+    let stored: Vec<Value> = names("stored_fields").collect();
+    if !stored.is_empty() {
+        body = with(&body, "stored_fields", &Value::Array(stored)).into();
     }
-    let mut all = match given(&body) {
+    let body = with_more(body, "docvalue_fields", names("docvalue_fields").collect());
+    let sorts = sorts(params::last(query, "sort").unwrap_or_default());
+    Ok(with_more(body, "sort", sorts))
+}
+
+/// `body` with `more` after what its list `name` holds.
+fn with_more(body: Bytes, name: &str, more: Vec<Value>) -> Bytes {
+    if more.is_empty() {
+        return body;
+    }
+    let mut all = match given(&body, name) {
         Value::Null => Vec::new(),
         Value::Array(given) => given,
         one => vec![one],
     };
-    all.extend(sorts);
-    Ok(with(&body, "sort", &Value::Array(all)).into())
+    all.extend(more);
+    with(&body, name, &Value::Array(all)).into()
 }
 
 /// The URL's `terminate_after`, unless it is 0, which leaves the body's.
@@ -62,8 +88,8 @@ pub(super) fn apply(query: &[(String, String)], body: Bytes) -> Result<Bytes, Op
 /// # Errors
 ///
 /// A 400 for a value that is no whole number, or below zero.
-pub(super) fn terminate_after(query: &[(String, String)]) -> Result<Option<i64>, OpenSearchError> {
-    match super::number(query, "terminate_after")? {
+pub(super) fn terminate_after(query: &[(String, String)]) -> Result<Option<i32>, OpenSearchError> {
+    match params::int(query, "terminate_after")? {
         Some(limit) if limit < 0 => Err(OpenSearchError::illegal_argument(
             "terminateAfter must be > 0",
         )),
@@ -84,10 +110,10 @@ fn sorts(list: &str) -> Vec<Value> {
         .collect()
 }
 
-/// The `sort` of `body`; `null` without one.
-fn given(body: &[u8]) -> Value {
+/// What `body` has as `name`; `null` without it.
+fn given(body: &[u8], name: &str) -> Value {
     serde_json::from_slice::<Map<String, Value>>(body)
         .ok()
-        .and_then(|mut body| body.remove("sort"))
+        .and_then(|mut body| body.remove(name))
         .unwrap_or_default()
 }

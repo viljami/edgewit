@@ -8,7 +8,7 @@ pub mod component;
 mod data_stream;
 pub mod hidden;
 pub mod legacy;
-mod store;
+pub(crate) mod store;
 
 use std::{
     collections::{BTreeMap, BTreeSet},

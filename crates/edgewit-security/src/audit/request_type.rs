@@ -5,6 +5,9 @@
 /// Action and request class, for the actions a REST request starts.
 const TYPES: &[(&str, &str)] = &[
     ("cluster:admin/repository/put", "PutRepositoryRequest"),
+    ("cluster:admin/script/delete", "DeleteStoredScriptRequest"),
+    ("cluster:admin/script/get", "GetStoredScriptRequest"),
+    ("cluster:admin/script/put", "PutStoredScriptRequest"),
     (
         "cluster:admin/settings/update",
         "ClusterUpdateSettingsRequest",
@@ -43,9 +46,18 @@ const TYPES: &[(&str, &str)] = &[
     ("indices:data/read/mget", "MultiGetRequest"),
     ("indices:data/read/mget[shard]", "MultiGetShardRequest"),
     ("indices:data/read/msearch", "MultiSearchRequest"),
+    (
+        "indices:data/read/msearch/template",
+        "MultiSearchTemplateRequest",
+    ),
     ("indices:data/read/scroll", "SearchScrollRequest"),
     ("indices:data/read/scroll/clear", "ClearScrollRequest"),
     ("indices:data/read/search", "SearchRequest"),
+    ("indices:data/read/search/template", "SearchTemplateRequest"),
+    (
+        "indices:data/read/search/template/render",
+        "SearchTemplateRequest",
+    ),
     ("indices:data/write/bulk", "BulkRequest"),
     ("indices:data/write/bulk[s]", "BulkShardRequest"),
     ("indices:data/write/delete", "DeleteRequest"),

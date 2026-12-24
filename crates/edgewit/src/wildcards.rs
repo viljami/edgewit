@@ -11,7 +11,6 @@ use edgewit_core::{
     catalog::{States, with_hidden},
     error::IndexError,
 };
-use serde_json::{Map, Value};
 
 use crate::params::{self, EXPAND_WILDCARDS};
 
@@ -93,23 +92,13 @@ pub fn open_by_default(query: &[(String, String)], expr: &str) -> String {
     }
 }
 
-/// `index`, the indices a `_msearch` header names, with wildcards that reach the states its `expand_wildcards` (a
-/// string or a list) asks for.
+/// `index`, with wildcards that reach the states that `states`, an `expand_wildcards`, asks for.
 ///
 /// # Errors
 ///
 /// A 400 for an unknown state.
-pub fn in_header(header: &Map<String, Value>, index: String) -> Result<String, IndexError> {
-    let states = match header.get(EXPAND_WILDCARDS) {
-        Some(Value::String(states)) => states.clone(),
-        Some(Value::Array(states)) => states
-            .iter()
-            .filter_map(Value::as_str)
-            .collect::<Vec<_>>()
-            .join(","),
-        _ => return Ok(index),
-    };
-    Ok(States::parse(&states)?.mark(&index))
+pub fn expanding(states: &str, index: &str) -> Result<String, IndexError> {
+    Ok(States::parse(states)?.mark(index))
 }
 
 #[cfg(test)]

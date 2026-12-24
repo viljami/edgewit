@@ -1,14 +1,15 @@
 //! The routes of what indices are made with: mappings of single fields, component and legacy templates, ingest
-//! pipelines and synonyms sets.
+//! pipelines and synonyms sets; and stored scripts.
 
 use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    component_templates, documented, ingest, legacy_templates, mappings, state::AppState, synonyms,
+    component_templates, documented, ingest, legacy_templates, mappings, scripts, state::AppState,
+    synonyms,
 };
 
-/// `_mapping/field`, `_component_template`, `_template`, `_ingest` and `_synonyms`.
+/// `_mapping/field`, `_component_template`, `_template`, `_ingest`, `_scripts` and `_synonyms`.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
         .routes(documented(&[Method::GET], routes!(mappings::field::get)))
@@ -60,6 +61,14 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             routes!(ingest::put, ingest::get, ingest::delete),
         ))
         .routes(documented(&[Method::GET], routes!(ingest::get_all)))
+        .routes(documented(
+            &[Method::PUT, Method::POST, Method::GET, Method::DELETE],
+            routes!(scripts::put, scripts::post, scripts::get, scripts::delete),
+        ))
+        .routes(documented(
+            &[Method::PUT, Method::POST],
+            routes!(scripts::put_for, scripts::post_for),
+        ))
         .routes(documented(
             &[Method::PUT, Method::GET, Method::DELETE],
             routes!(synonyms::put, synonyms::get, synonyms::delete),

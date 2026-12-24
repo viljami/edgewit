@@ -350,6 +350,14 @@ fn metadata(
             .map(|(name, template)| (name.clone(), template.render()))
             .collect::<Map<_, _>>() });
     }
+    let scripts = engine.scripts().all().unwrap_or_default();
+    if !scripts.is_empty() {
+        out["stored_scripts"] = scripts
+            .into_iter()
+            .map(|(id, script)| (id, json!(script)))
+            .collect::<Map<_, _>>()
+            .into();
+    }
     let components = engine.component_templates().get(None).unwrap_or_default();
     if !components.is_empty() {
         out["component_template"] = json!({ "component_template": components

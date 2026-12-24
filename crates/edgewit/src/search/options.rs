@@ -33,7 +33,14 @@ pub(super) const PARAMS: &[&str] = &[
 ///
 /// OpenSearch's 400 that names the others.
 pub(super) fn check(uri: &Uri, query: &[(String, String)], own: &[&str]) -> Result<(), Response> {
-    let accepted = [own, PARAMS, super::in_body::PARAMS, &[super::whole::PARAM]].concat();
+    let accepted = [
+        own,
+        PARAMS,
+        super::in_body::PARAMS,
+        super::accepted::PARAMS,
+        &[super::whole::PARAM],
+    ]
+    .concat();
     Ok(params::check(uri, query, &accepted)?)
 }
 
@@ -42,7 +49,7 @@ pub(super) fn check(uri: &Uri, query: &[(String, String)], own: &[&str]) -> Resu
 /// # Errors
 ///
 /// A 400 for a value that is not a boolean.
-pub(super) fn total_as_int(query: &[(String, String)]) -> Result<bool, OpenSearchError> {
+pub(crate) fn total_as_int(query: &[(String, String)]) -> Result<bool, OpenSearchError> {
     Ok(params::boolean(query, "rest_total_hits_as_int")?.unwrap_or(false))
 }
 
@@ -63,46 +70,49 @@ pub(super) fn with_url(
     super::timeout::from_url(query, body)
 }
 
-/// The body with `track_total_hits` from the URL, and `true` when `as_int` asks for an exact number, as OpenSearch
-/// sets it, or when `scroll` opens one and the body does not say.
+/// The body with `track_total_hits` from the URL. A total `as_int` is exact, and so is that of a scroll, unless the
+/// request says how to count.
 ///
 /// # Errors
 ///
-/// A 400 for a `track_total_hits` that is neither a boolean nor a number.
+/// A 400 for a `track_total_hits` that is neither a boolean nor a number, and for one that counts up to a number when the
+/// total is `as_int`.
 fn track_total_hits(
     query: &[(String, String)],
     as_int: bool,
     body: Bytes,
 ) -> Result<Bytes, OpenSearchError> {
-    let from_url = params::last(query, "track_total_hits")
-        .map(|value| match value {
-            "" | "true" => Ok(Value::Bool(true)),
-            "false" => Ok(Value::Bool(false)),
-            number => number.parse::<u64>().map(Value::from).map_err(|_| {
-                OpenSearchError::illegal_argument(format!(
-                    "Failed to parse value [{number}] for parameter [track_total_hits]"
-                ))
-            }),
-        })
-        .transpose()?;
-    let value = match (from_url, as_int) {
-        (Some(value), _) => value,
-        (None, true) => Value::Bool(true),
-        (None, false) if params::last(query, "scroll").is_some() => return Ok(exact(body)),
-        (None, false) => return Ok(body),
+    let from_url = match params::last(query, "track_total_hits") {
+        Some("true") => Some(Value::Bool(true)),
+        Some("false") => Some(Value::Bool(false)),
+        _ => params::int(query, "track_total_hits")?.map(Value::from),
     };
-    let mut source = if body.iter().all(u8::is_ascii_whitespace) {
-        Map::new()
-    } else {
-        match serde_json::from_slice(&body) {
-            Ok(Value::Object(map)) => map,
-            _ => return Ok(body),
+    let body = match from_url {
+        Some(value) => super::timeout::with(&body, "track_total_hits", &value).into(),
+        None => body,
+    };
+    if as_int {
+        return whole_total(body);
+    }
+    let is_scroll = params::last(query, "scroll").is_some();
+    Ok(if is_scroll { exact(body) } else { body })
+}
+
+/// The `body` of a search whose `hits.total` is a plain number, which is an exact one.
+///
+/// # Errors
+///
+/// A 400 when it counts up to a number.
+pub(crate) fn whole_total(body: Bytes) -> Result<Bytes, OpenSearchError> {
+    let source = serde_json::from_slice::<Map<String, Value>>(&body).unwrap_or_default();
+    match source.get("track_total_hits").and_then(Value::as_i64) {
+        Some(limit) if (0..i64::from(i32::MAX)).contains(&limit) => {
+            Err(OpenSearchError::illegal_argument(format!(
+                "[rest_total_hits_as_int] cannot be used if the tracking of total hits is not accurate, got {limit}"
+            )))
         }
-    };
-    source.insert("track_total_hits".into(), value);
-    serde_json::to_vec(&source)
-        .map(Bytes::from)
-        .map_err(|error| OpenSearchError::illegal_argument(error.to_string()))
+        _ => Ok(exact(body)),
+    }
 }
 
 /// A scroll's `body` with an exact total, unless it says how to count.
@@ -134,12 +144,12 @@ pub(super) fn source(
     Ok(Some(crate::mget::url_source(query)?))
 }
 
-/// `hits.total` as a plain number.
-pub(super) fn plain_total(body: &mut Value) {
-    if let Some(total) = body.pointer_mut("/hits/total")
-        && let Some(value) = total.get("value").cloned()
-    {
-        *total = value;
+/// `hits.total` as a plain number: -1 when nobody counted.
+pub(crate) fn plain_total(body: &mut Value) {
+    if let Some(Value::Object(hits)) = body.get_mut("hits") {
+        let total = hits.get("total").and_then(|total| total.get("value"));
+        let total = total.cloned().unwrap_or_else(|| json!(-1));
+        hits.insert("total".into(), total);
     }
 }
 
@@ -148,7 +158,7 @@ pub(super) fn plain_total(body: &mut Value) {
 /// # Errors
 ///
 /// Those of [`index_options::available`], and a 400 for an `ignore_throttled` that is not a boolean.
-pub(super) fn available(
+pub(crate) fn available(
     engine: &Engine,
     query: &[(String, String)],
     expr: &str,
@@ -157,20 +167,18 @@ pub(super) fn available(
     index_options::available(engine.catalog(), query, expr, Closed::LeftOut)
 }
 
-/// The answer of a search whose expression names no available index.
-pub fn no_indices(as_int: bool, pretty: bool) -> Response {
-    let nothing = edgewit_core::search::SearchResult {
+/// The answer of a search whose expression names no available index, without `took`.
+pub(crate) fn nothing() -> Value {
+    super::render_result(edgewit_core::search::SearchResult {
         total: Some((0, true)),
         max_score: Some(json!(0.0)),
-        hits: Vec::new(),
-        shards: 0,
-        aggregations: None,
-        suggest: None,
-        profile: None,
-        timed_out: false,
-        terminated_early: None,
-    };
-    let mut body = super::render_result(nothing);
+        ..edgewit_core::search::SearchResult::default()
+    })
+}
+
+/// [`nothing`], sent.
+pub fn no_indices(as_int: bool, pretty: bool) -> Response {
+    let mut body = nothing();
     if as_int {
         plain_total(&mut body);
     }

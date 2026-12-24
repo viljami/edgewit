@@ -36,7 +36,11 @@ async fn filter(mut request: Request, next: Next) -> Response {
     if let Some(uri) = params::without(request.uri(), &["filter_path"]) {
         *request.uri_mut() = uri;
     }
-    let response = next.run(request).await;
+    filtered(next.run(request).await, &paths, pretty).await
+}
+
+/// `response` with only what `paths` keeps, when it is JSON.
+pub(crate) async fn filtered(response: Response, paths: &str, pretty: bool) -> Response {
     let json = response
         .headers()
         .get(header::CONTENT_TYPE)
@@ -52,7 +56,7 @@ async fn filter(mut request: Request, next: Next) -> Response {
     let Ok(value) = serde_json::from_slice::<Value>(&bytes) else {
         return Response::from_parts(parts, Body::from(bytes));
     };
-    let filtered = apply(&value, &paths);
+    let filtered = apply(&value, paths);
     let text = if pretty {
         format!("{filtered:#}\n")
     } else {

@@ -38,6 +38,8 @@ pub const RESIZE_REFUSED: &str =
 /// The read actions that apply restrictions; every other `indices:data/read/…` action is refused on a restricted index.
 const APPLIED: &[&str] = &[
     "indices:data/read/search",
+    // The search that the template makes comes with the restrictions (ADR 0220).
+    "indices:data/read/search/template",
     "indices:data/read/get",
     "indices:data/read/mget",
     "indices:data/read/field_caps",

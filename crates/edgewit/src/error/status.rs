@@ -29,6 +29,8 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::SslException
         | ErrorKind::IllegalStateException
         | ErrorKind::ClassCastException
+        | ErrorKind::MustacheException
+        | ErrorKind::IndexOutOfBoundsException
         | ErrorKind::NullPointerException
         | ErrorKind::InvalidShapeException
         | ErrorKind::UnsupportedOperationException

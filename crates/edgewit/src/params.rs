@@ -1,9 +1,11 @@
 //! Strict query parameters: each route accepts only its documented parameters, like OpenSearch.
 
 use axum::http::Uri;
-use edgewit_core::units;
-
-use edgewit_core::catalog::{States, as_sent};
+use edgewit_core::{
+    catalog::{States, as_sent},
+    error::IndexError,
+    units,
+};
 
 use crate::error::OpenSearchError;
 
@@ -37,6 +39,25 @@ pub fn boolean(params: &[(String, String)], name: &str) -> Result<Option<bool>, 
             _ => Err(OpenSearchError::illegal_argument(format!(
                 "Failed to parse value [{value}] as only [true] or [false] are allowed."
             ))),
+        })
+        .transpose()
+}
+
+/// The last `name` as a whole number, like OpenSearch's `paramAsInt`.
+///
+/// # Errors
+///
+/// A 400 when the value is no Java `int`.
+pub fn int(params: &[(String, String)], name: &str) -> Result<Option<i32>, OpenSearchError> {
+    last(params, name)
+        .map(|value| {
+            value.parse().map_err(|_| {
+                IndexError::illegal_argument(format!(
+                    "Failed to parse int parameter [{name}] with value [{value}]"
+                ))
+                .with_caused_by(IndexError::number_format(value))
+                .into()
+            })
         })
         .transpose()
 }
@@ -113,3 +134,6 @@ pub fn without(uri: &Uri, names: &[&str]) -> Option<Uri> {
     };
     rebuilt.parse().ok()
 }
+
+#[cfg(test)]
+mod tests;
