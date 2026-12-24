@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.0.0](https://github.com/viljami/edgewit/compare/v13.2.0...v14.0.0) - 2026-12-24
+
+### Added
+
+- [**breaking**] histogram and date_histogram of ranges, with hard_bounds, order and offset
+
 ## [13.2.0](https://github.com/viljami/edgewit/compare/v13.1.0...v13.2.0) - 2026-12-24
 
 ### Added

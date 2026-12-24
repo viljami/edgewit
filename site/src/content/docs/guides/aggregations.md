@@ -51,7 +51,7 @@ keeps the buckets from getting shorter.
 ## How busy each hour is
 
 A `histogram` or `date_histogram` of a field of [ranges](../mappings/#opening-hours-bookings-and-other-ranges) counts a document in
-every bucket that it touches (since vNEXT). Three bookings, the last without an end:
+every bucket that it touches (since 14.0.0). Three bookings, the last without an end:
 
 ```bash
 curl -X PUT localhost:9200/bookings -H 'content-type: application/json' -d '{"mappings": {"properties": {

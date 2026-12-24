@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 14.0.0
 ---
 
 [`histogram` and `date_histogram` of ranges](../../guides/aggregations/#how-busy-each-hour-is), such as the bookings of each hour, with
