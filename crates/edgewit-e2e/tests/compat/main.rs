@@ -197,4 +197,5 @@ mod update;
 mod update_by_query;
 mod weighted_routing;
 mod wildcard_fields;
+mod word_parameters;
 mod words_and_values;

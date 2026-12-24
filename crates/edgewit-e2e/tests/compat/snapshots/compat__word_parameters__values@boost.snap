@@ -1,0 +1,139 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters.rs
+expression: seen
+---
+[
+  {
+    "answers": {
+      "keyword": {
+        "type": "keyword"
+      },
+      "match_only_text": {
+        "type": "match_only_text"
+      },
+      "text": {
+        "type": "text"
+      }
+    },
+    "value": 1
+  },
+  {
+    "answers": {
+      "keyword": {
+        "boost": 1.5,
+        "type": "keyword"
+      },
+      "match_only_text": {
+        "boost": 1.5,
+        "type": "match_only_text"
+      },
+      "text": {
+        "boost": 1.5,
+        "type": "text"
+      }
+    },
+    "value": 1.5
+  },
+  {
+    "answers": {
+      "keyword": {
+        "boost": 1.1,
+        "type": "keyword"
+      },
+      "match_only_text": {
+        "boost": 1.1,
+        "type": "match_only_text"
+      },
+      "text": {
+        "boost": 1.1,
+        "type": "text"
+      }
+    },
+    "value": "1.1"
+  },
+  {
+    "answers": {
+      "keyword": {
+        "boost": 0.0,
+        "type": "keyword"
+      },
+      "match_only_text": {
+        "boost": 0.0,
+        "type": "match_only_text"
+      },
+      "text": {
+        "boost": 0.0,
+        "type": "text"
+      }
+    },
+    "value": 0
+  },
+  {
+    "answers": {
+      "keyword": {
+        "boost": -1.0,
+        "type": "keyword"
+      },
+      "match_only_text": {
+        "boost": -1.0,
+        "type": "match_only_text"
+      },
+      "text": {
+        "boost": -1.0,
+        "type": "text"
+      }
+    },
+    "value": -1
+  },
+  {
+    "answers": {
+      "keyword": {
+        "boost": 0.3,
+        "type": "keyword"
+      },
+      "match_only_text": {
+        "boost": 0.3,
+        "type": "match_only_text"
+      },
+      "text": {
+        "boost": 0.3,
+        "type": "text"
+      }
+    },
+    "value": 0.30000001
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: For input string: \"x\"",
+        "Failed to parse mapping [_doc]: For input string: \"x\""
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: For input string: \"x\"",
+        "Failed to parse mapping [_doc]: For input string: \"x\""
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: For input string: \"x\"",
+        "Failed to parse mapping [_doc]: For input string: \"x\""
+      ]
+    },
+    "value": "x"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: For input string: \"true\"",
+        "Failed to parse mapping [_doc]: For input string: \"true\""
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: For input string: \"true\"",
+        "Failed to parse mapping [_doc]: For input string: \"true\""
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: For input string: \"true\"",
+        "Failed to parse mapping [_doc]: For input string: \"true\""
+      ]
+    },
+    "value": true
+  }
+]

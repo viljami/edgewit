@@ -1,0 +1,250 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters.rs
+expression: seen
+---
+[
+  {
+    "after": {},
+    "before": {
+      "analyzer": "simple",
+      "boost": 2,
+      "fielddata": true,
+      "index_options": "offsets",
+      "index_phrases": true,
+      "index_prefixes": {},
+      "norms": false,
+      "position_increment_gap": 3,
+      "similarity": "boolean",
+      "store": true,
+      "term_vector": "yes"
+    },
+    "refused": "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [store] from [true] to [false]\n\tCannot update parameter [index_options] from [offsets] to [positions]\n\tCannot update parameter [norms] from [false] to [true]\n\tCannot update parameter [term_vector] from [yes] to [no]\n\tCannot update parameter [analyzer] from [simple] to [default]\n\tCannot update parameter [similarity] from [boolean] to [null]\n\tCannot update parameter [position_increment_gap] from [3] to [-1]\n\tCannot update parameter [index_phrases] from [true] to [false]\n\tCannot update parameter [index_prefixes] from [{ min_chars=2, max_chars=5 }] to [null]",
+    "shown": {
+      "analyzer": "simple",
+      "boost": 2.0,
+      "fielddata": true,
+      "index_options": "offsets",
+      "index_phrases": true,
+      "index_prefixes": {
+        "max_chars": 5,
+        "min_chars": 2
+      },
+      "norms": false,
+      "position_increment_gap": 3,
+      "similarity": "boolean",
+      "store": true,
+      "term_vector": "yes",
+      "type": "text"
+    },
+    "type": "text"
+  },
+  {
+    "after": {
+      "analyzer": "simple",
+      "boost": 2,
+      "fielddata": true,
+      "index_options": "offsets",
+      "index_phrases": true,
+      "index_prefixes": {},
+      "norms": false,
+      "position_increment_gap": 3,
+      "similarity": "boolean",
+      "store": true,
+      "term_vector": "yes"
+    },
+    "before": {},
+    "refused": "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [store] from [false] to [true]\n\tCannot update parameter [index_options] from [positions] to [offsets]\n\tCannot update parameter [term_vector] from [no] to [yes]\n\tCannot update parameter [analyzer] from [default] to [simple]\n\tCannot update parameter [similarity] from [null] to [boolean]\n\tCannot update parameter [position_increment_gap] from [-1] to [3]\n\tCannot update parameter [index_phrases] from [false] to [true]\n\tCannot update parameter [index_prefixes] from [null] to [{ min_chars=2, max_chars=5 }]",
+    "shown": {
+      "type": "text"
+    },
+    "type": "text"
+  },
+  {
+    "after": {
+      "analyzer": "simple",
+      "boost": 2,
+      "fielddata": true,
+      "index_options": "offsets",
+      "index_phrases": true,
+      "index_prefixes": {},
+      "norms": false,
+      "position_increment_gap": 3,
+      "similarity": "boolean",
+      "store": true,
+      "term_vector": "yes"
+    },
+    "before": {
+      "analyzer": "simple",
+      "boost": 2,
+      "fielddata": true,
+      "index_options": "offsets",
+      "index_phrases": true,
+      "index_prefixes": {},
+      "norms": false,
+      "position_increment_gap": 3,
+      "similarity": "boolean",
+      "store": true,
+      "term_vector": "yes"
+    },
+    "refused": null,
+    "shown": {
+      "analyzer": "simple",
+      "boost": 2.0,
+      "fielddata": true,
+      "index_options": "offsets",
+      "index_phrases": true,
+      "index_prefixes": {
+        "max_chars": 5,
+        "min_chars": 2
+      },
+      "norms": false,
+      "position_increment_gap": 3,
+      "similarity": "boolean",
+      "store": true,
+      "term_vector": "yes",
+      "type": "text"
+    },
+    "type": "text"
+  },
+  {
+    "after": {
+      "norms": false
+    },
+    "before": {
+      "norms": true
+    },
+    "refused": null,
+    "shown": {
+      "norms": false,
+      "type": "text"
+    },
+    "type": "text"
+  },
+  {
+    "after": {},
+    "before": {
+      "boost": 2,
+      "fielddata": true
+    },
+    "refused": null,
+    "shown": {
+      "type": "text"
+    },
+    "type": "text"
+  },
+  {
+    "after": {
+      "boost": 3,
+      "fielddata": true
+    },
+    "before": {},
+    "refused": null,
+    "shown": {
+      "boost": 3.0,
+      "fielddata": true,
+      "type": "text"
+    },
+    "type": "text"
+  },
+  {
+    "after": {},
+    "before": {
+      "index": false,
+      "index_options": "docs"
+    },
+    "refused": "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [index] from [false] to [true]\n\tCannot update parameter [index_options] from [docs] to [positions]",
+    "shown": {
+      "index": false,
+      "index_options": "docs",
+      "type": "text"
+    },
+    "type": "text"
+  },
+  {
+    "after": {
+      "similarity": "BM25"
+    },
+    "before": {},
+    "refused": "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [similarity] from [null] to [BM25]",
+    "shown": {
+      "type": "text"
+    },
+    "type": "text"
+  },
+  {
+    "after": {},
+    "before": {
+      "similarity": "boolean",
+      "term_vector": "yes"
+    },
+    "refused": "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [term_vector] from [yes] to [no]\n\tCannot update parameter [similarity] from [boolean] to [null]",
+    "shown": {
+      "similarity": "boolean",
+      "term_vector": "yes",
+      "type": "match_only_text"
+    },
+    "type": "match_only_text"
+  },
+  {
+    "after": {},
+    "before": {
+      "norms": true
+    },
+    "refused": null,
+    "shown": {
+      "type": "keyword"
+    },
+    "type": "keyword"
+  },
+  {
+    "after": {
+      "norms": true
+    },
+    "before": {},
+    "refused": "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [norms] from [false] to [true]",
+    "shown": {
+      "type": "keyword"
+    },
+    "type": "keyword"
+  },
+  {
+    "after": {},
+    "before": {
+      "similarity": "boolean",
+      "store": true
+    },
+    "refused": "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [store] from [true] to [false]\n\tCannot update parameter [similarity] from [boolean] to [null]",
+    "shown": {
+      "similarity": "boolean",
+      "store": true,
+      "type": "keyword"
+    },
+    "type": "keyword"
+  },
+  {
+    "after": {
+      "boost": 3
+    },
+    "before": {
+      "boost": 2
+    },
+    "refused": null,
+    "shown": {
+      "boost": 3.0,
+      "type": "keyword"
+    },
+    "type": "keyword"
+  },
+  {
+    "after": {},
+    "before": {
+      "store": true
+    },
+    "refused": "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [store] from [true] to [false]",
+    "shown": {
+      "store": true,
+      "type": "long"
+    },
+    "type": "long"
+  }
+]

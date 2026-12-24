@@ -10,12 +10,8 @@ fn refused(field: &Value) -> String {
 
 /// What OpenSearch takes and Edgewit does not have is refused by name.
 #[rstest]
-#[case::similarity(json!({"type": "text", "similarity": "boolean"}), "[similarity] of [boolean] on field [f] is not supported by Edgewit")]
-#[case::text_words(json!({"type": "text", "index_options": "docs"}), "[index_options] of [docs] on field [f] is not supported by Edgewit")]
-#[case::text_counts(json!({"type": "text", "index_options": "freqs"}), "[index_options] of [freqs] on field [f] is not supported by Edgewit")]
 #[case::keyword_counts(json!({"type": "keyword", "index_options": "freqs"}), "[index_options] of [freqs] on field [f] is not supported by Edgewit")]
 #[case::altitude(json!({"type": "geo_point", "ignore_z_value": false}), "[ignore_z_value] of [false] on field [f] is not supported by Edgewit")]
-#[case::boost(json!({"type": "date", "boost": 2}), "[boost] of [2] on field [f] is not supported by Edgewit")]
 fn what_only_opensearch_has(#[case] field: Value, #[case] reason: &str) {
     assert_eq!(refused(&field), reason);
 }
@@ -102,7 +98,7 @@ fn updated(from: &Value, to: &Value) -> Result<Value, String> {
 /// What an update does not mention is gone, but for what the type keeps.
 #[test]
 fn updates_take_the_place_of_what_was_given() {
-    let from = json!({"type": "keyword", "ignore_above": 9, "copy_to": "x", "meta": {"a": "b"}, "similarity": "BM25"});
+    let from = json!({"type": "keyword", "ignore_above": 9, "copy_to": "x", "meta": {"a": "b"}, "boost": 2});
     let to = json!({"type": "keyword", "ignore_above": 9, "meta": {"c": "d"}});
 
     assert_eq!(updated(&from, &to), Ok(to));

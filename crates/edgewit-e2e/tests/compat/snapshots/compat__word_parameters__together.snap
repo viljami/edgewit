@@ -1,0 +1,112 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters.rs
+expression: seen
+---
+[
+  {
+    "answer": {
+      "index": false,
+      "index_options": "docs",
+      "norms": false,
+      "similarity": "boolean",
+      "term_vector": "yes",
+      "type": "text"
+    },
+    "parameters": {
+      "index": false,
+      "index_options": "docs",
+      "norms": false,
+      "similarity": "boolean",
+      "term_vector": "yes"
+    }
+  },
+  {
+    "answer": [
+      "Failed to parse mapping [_doc]: Cannot set index_phrases on unindexed field [f]",
+      "Failed to parse mapping [_doc]: Cannot set index_phrases on unindexed field [f]"
+    ],
+    "parameters": {
+      "index": false,
+      "index_phrases": true
+    }
+  },
+  {
+    "answer": [
+      "Failed to parse mapping [_doc]: Cannot set index_prefixes on unindexed field [f]",
+      "Failed to parse mapping [_doc]: Cannot set index_prefixes on unindexed field [f]"
+    ],
+    "parameters": {
+      "index": false,
+      "index_prefixes": {}
+    }
+  },
+  {
+    "answer": [
+      "Failed to parse mapping [_doc]: Cannot enable fielddata on a [text] field that is not indexed: [f]",
+      "Failed to parse mapping [_doc]: Cannot enable fielddata on a [text] field that is not indexed: [f]"
+    ],
+    "parameters": {
+      "fielddata": true,
+      "index": false
+    }
+  },
+  {
+    "answer": [
+      "Failed to parse mapping [_doc]: Cannot set index_phrases on field [f] if positions are not enabled",
+      "Failed to parse mapping [_doc]: Cannot set index_phrases on field [f] if positions are not enabled"
+    ],
+    "parameters": {
+      "index_options": "docs",
+      "index_phrases": true
+    }
+  },
+  {
+    "answer": [
+      "Failed to parse mapping [_doc]: Cannot set index_phrases on field [f] if positions are not enabled",
+      "Failed to parse mapping [_doc]: Cannot set index_phrases on field [f] if positions are not enabled"
+    ],
+    "parameters": {
+      "index_options": "freqs",
+      "index_phrases": true
+    }
+  },
+  {
+    "answer": [
+      "Failed to parse mapping [_doc]: Cannot set position_increment_gap on field [f] without positions enabled",
+      "Failed to parse mapping [_doc]: Cannot set position_increment_gap on field [f] without positions enabled"
+    ],
+    "parameters": {
+      "index_options": "docs",
+      "position_increment_gap": 5
+    }
+  },
+  {
+    "answer": {
+      "fielddata": true,
+      "index_options": "docs",
+      "index_prefixes": {
+        "max_chars": 5,
+        "min_chars": 2
+      },
+      "type": "text"
+    },
+    "parameters": {
+      "fielddata": true,
+      "index_options": "docs",
+      "index_prefixes": {}
+    }
+  },
+  {
+    "answer": {
+      "index_options": "offsets",
+      "index_phrases": true,
+      "position_increment_gap": 5,
+      "type": "text"
+    },
+    "parameters": {
+      "index_options": "offsets",
+      "index_phrases": true,
+      "position_increment_gap": 5
+    }
+  }
+]

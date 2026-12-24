@@ -1,0 +1,69 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters.rs
+expression: seen
+---
+[
+  {
+    "answers": {
+      "keyword": {
+        "norms": true,
+        "type": "keyword"
+      },
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Norms cannot be enabled on for match_only_text field",
+        "Norms cannot be enabled on for match_only_text field"
+      ],
+      "text": {
+        "type": "text"
+      }
+    },
+    "value": true
+  },
+  {
+    "answers": {
+      "keyword": {
+        "type": "keyword"
+      },
+      "match_only_text": {
+        "type": "match_only_text"
+      },
+      "text": {
+        "norms": false,
+        "type": "text"
+      }
+    },
+    "value": false
+  },
+  {
+    "answers": {
+      "keyword": {
+        "type": "keyword"
+      },
+      "match_only_text": {
+        "type": "match_only_text"
+      },
+      "text": {
+        "norms": false,
+        "type": "text"
+      }
+    },
+    "value": "false"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed.",
+        "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed."
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed.",
+        "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed."
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed.",
+        "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed."
+      ]
+    },
+    "value": "x"
+  }
+]

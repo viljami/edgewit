@@ -1,0 +1,174 @@
+---
+source: crates/edgewit-e2e/tests/compat/word_parameters.rs
+expression: seen
+---
+[
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [keyword]",
+        "unknown parameter [term_vector] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": {
+        "type": "match_only_text"
+      },
+      "text": {
+        "type": "text"
+      }
+    },
+    "value": "no"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [keyword]",
+        "unknown parameter [term_vector] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": {
+        "term_vector": "yes",
+        "type": "match_only_text"
+      },
+      "text": {
+        "term_vector": "yes",
+        "type": "text"
+      }
+    },
+    "value": "yes"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [keyword]",
+        "unknown parameter [term_vector] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": {
+        "term_vector": "with_positions",
+        "type": "match_only_text"
+      },
+      "text": {
+        "term_vector": "with_positions",
+        "type": "text"
+      }
+    },
+    "value": "with_positions"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [keyword]",
+        "unknown parameter [term_vector] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": {
+        "term_vector": "with_offsets",
+        "type": "match_only_text"
+      },
+      "text": {
+        "term_vector": "with_offsets",
+        "type": "text"
+      }
+    },
+    "value": "with_offsets"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [keyword]",
+        "unknown parameter [term_vector] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": {
+        "term_vector": "with_positions_offsets",
+        "type": "match_only_text"
+      },
+      "text": {
+        "term_vector": "with_positions_offsets",
+        "type": "text"
+      }
+    },
+    "value": "with_positions_offsets"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [keyword]",
+        "unknown parameter [term_vector] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": {
+        "term_vector": "with_positions_payloads",
+        "type": "match_only_text"
+      },
+      "text": {
+        "term_vector": "with_positions_payloads",
+        "type": "text"
+      }
+    },
+    "value": "with_positions_payloads"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [keyword]",
+        "unknown parameter [term_vector] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": {
+        "term_vector": "with_positions_offsets_payloads",
+        "type": "match_only_text"
+      },
+      "text": {
+        "term_vector": "with_positions_offsets_payloads",
+        "type": "text"
+      }
+    },
+    "value": "with_positions_offsets_payloads"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [keyword]",
+        "unknown parameter [term_vector] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Unknown value [x] for field [term_vector] - accepted values are [no, yes, with_positions, with_offsets, with_positions_offsets, with_positions_payloads, with_positions_offsets_payloads]",
+        "Unknown value [x] for field [term_vector] - accepted values are [no, yes, with_positions, with_offsets, with_positions_offsets, with_positions_payloads, with_positions_offsets_payloads]"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: Unknown value [x] for field [term_vector] - accepted values are [no, yes, with_positions, with_offsets, with_positions_offsets, with_positions_payloads, with_positions_offsets_payloads]",
+        "Unknown value [x] for field [term_vector] - accepted values are [no, yes, with_positions, with_offsets, with_positions_offsets, with_positions_payloads, with_positions_offsets_payloads]"
+      ]
+    },
+    "value": "x"
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [keyword]",
+        "unknown parameter [term_vector] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: Unknown value [true] for field [term_vector] - accepted values are [no, yes, with_positions, with_offsets, with_positions_offsets, with_positions_payloads, with_positions_offsets_payloads]",
+        "Unknown value [true] for field [term_vector] - accepted values are [no, yes, with_positions, with_offsets, with_positions_offsets, with_positions_payloads, with_positions_offsets_payloads]"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: Unknown value [true] for field [term_vector] - accepted values are [no, yes, with_positions, with_offsets, with_positions_offsets, with_positions_payloads, with_positions_offsets_payloads]",
+        "Unknown value [true] for field [term_vector] - accepted values are [no, yes, with_positions, with_offsets, with_positions_offsets, with_positions_payloads, with_positions_offsets_payloads]"
+      ]
+    },
+    "value": true
+  },
+  {
+    "answers": {
+      "keyword": [
+        "Failed to parse mapping [_doc]: unknown parameter [term_vector] on mapper [f] of type [keyword]",
+        "unknown parameter [term_vector] on mapper [f] of type [keyword]"
+      ],
+      "match_only_text": [
+        "Failed to parse mapping [_doc]: [term_vector] on mapper [f] of type [match_only_text] must not have a [null] value",
+        "[term_vector] on mapper [f] of type [match_only_text] must not have a [null] value"
+      ],
+      "text": [
+        "Failed to parse mapping [_doc]: [term_vector] on mapper [f] of type [text] must not have a [null] value",
+        "[term_vector] on mapper [f] of type [text] must not have a [null] value"
+      ]
+    },
+    "value": null
+  }
+]
