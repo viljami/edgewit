@@ -20,6 +20,10 @@ OpenSearch counts the bytes of the writes in flight (indexing pressure) and refu
   before, as any long bulk that fails does (ADR 0007).
 - **What a pipeline splits a document into counts too** (`split_document`, ADR 0184), from the split until the answer. A
   small body can become many times its size. When there is no room the document gets the 429, not the whole `_bulk`.
+- **Documents that wait for an index's writer count by their size.** The writer's library lets 10,000 wait, however large, and a value
+  is kept with its path, so a document can be hundreds of times its source: a `_bulk` of 4 MB with long paths in a
+  `flat_object` stopped a node with 3 GB. Now a write waits while those before it take more than the writer's memory. A `_bulk` of
+  16 MB that makes 2.4 GB of paths needs 350 MB.
 - **A refused body is read to its end and thrown away.** A client that is still sending would otherwise see a closed
   connection instead of the 429.
 - **The limit is `indexing_pressure.memory.limit`**, under OpenSearch's name in the configuration file, as
