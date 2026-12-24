@@ -66,12 +66,12 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_analyze?pretty' -H 'content-t
 | Part | Types |
 |---|---|
 | Char filters | `html_strip`, `mapping`, `pattern_replace` |
-| Tokenizers | `standard`, `whitespace`, `letter`, `lowercase`, `keyword`, `pattern`, `simple_pattern`, `simple_pattern_split`, `char_group`, `ngram`, `edge_ngram`, `path_hierarchy`, `thai` (9.0.0) |
+| Tokenizers | `standard`, `whitespace`, `letter`, `lowercase`, `keyword`, `pattern`, `simple_pattern`, `simple_pattern_split`, `char_group`, `ngram`, `edge_ngram`, `path_hierarchy`, `thai` (9.0.0), [`uax_url_email` and `classic`](#addresses-in-one-piece) (vNEXT) |
 | Filters on letters | `lowercase` (also `greek`, `irish`, `turkish`), `uppercase`, `asciifolding`, `scandinavian_folding`, `decimal_digit`, `cjk_width`, `trim`, `truncate`, `reverse`, `pattern_replace`, `elision`, `apostrophe`, `classic`, and the `*_normalization` of 9 languages |
 | Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, `cjk_bigram` (`ignored_scripts` and `output_unigrams` in 10.0.0) |
 | Filters that add tokens (7.10.0) | `synonym_graph`, `synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter_graph`, `word_delimiter`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, [`dictionary_decompounder`](#compound-words) (10.0.0), with `flatten_graph` and `remove_duplicates` to tidy up after them |
 | Stemmers | `stemmer` with every language of OpenSearch (all since 10.0.0), `snowball`, `porter_stem`, `kstem` (10.0.0), `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, and `dutch_stem`, `french_stem`, `german_stem`, `russian_stem` (10.0.0), with `keyword_marker` and `stemmer_override` for the words they get wrong |
-| Built-in analyzers with settings | `standard`, `stop`, `pattern`, `fingerprint`, and the 35 languages with `stopwords` and `stem_exclusion` |
+| Built-in analyzers with settings | `standard`, `stop`, `pattern`, `fingerprint`, the 35 languages with `stopwords` and `stem_exclusion`, and `snowball` with `language` and `stopwords` (vNEXT) |
 
 `stopwords` takes your own words, and lists by name such as `_finnish_`.
 
@@ -98,6 +98,22 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_analyze -H 'content-ty
   "text": "Talossa on ikkunoita"
 }'
 ```
+
+## Addresses in one piece
+
+`standard` cuts `me@example.com` into `me` and `example.com`, so a search for one address finds all of its host. The
+tokenizer `uax_url_email` keeps mail addresses and URLs whole:
+
+| Text | `standard` | `uax_url_email` | `classic` |
+|---|---|---|---|
+| `me@example.com` | `me`, `example.com` | `me@example.com` | `me@example.com` |
+| `https://example.com/a?b=1` | `https`, `example.com`, `a`, `b`, `1` | `https://example.com/a?b=1` | `https`, `example.com`, `a`, `b`, `1` |
+| `U.S.A.` | `U.S.A` | `U.S.A` | `U.S.A.` |
+| `XL-500` | `XL`, `500` | `XL`, `500` | `XL-500` |
+
+`classic` is Lucene's older tokenizer: its filter `classic` then takes the dots out of `U.S.A.`. A URL needs no `http://`
+when its host ends in a known top-level domain. All three split a word of more than 255 characters, or leave it out
+(`classic`); `max_token_length` sets another limit.
 
 ## Compound words
 
