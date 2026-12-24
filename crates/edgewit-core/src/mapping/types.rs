@@ -13,15 +13,8 @@ use crate::{decimal::Factor, error::IndexError};
 /// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
 pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
     "constant_keyword",
-    "date_range",
     "derived",
-    "double_range",
-    "float_range",
-    "integer_range",
-    "ip",
-    "ip_range",
     "join",
-    "long_range",
     "percolator",
     "rank_feature",
     "rank_features",
@@ -61,6 +54,12 @@ impl FieldType {
             "binary" => Self::Binary(false),
             FLAT => Self::FlatObject,
             SHAPE => Self::GeoShape(ShapeField::default()),
+            "integer_range" => Self::Range(Box::new(Self::Integer)),
+            "long_range" => Self::Range(Box::new(Self::Long)),
+            "float_range" => Self::Range(Box::new(Self::Float)),
+            "double_range" => Self::Range(Box::new(Self::Double)),
+            "date_range" => Self::Range(Box::new(Self::Date(None))),
+            "ip_range" => Self::Range(Box::new(Self::Ip)),
             "knn_vector" => Self::Knn(Box::default()),
             "object" => Self::Object(Properties::new()),
             _ => return None,
@@ -94,6 +93,14 @@ impl FieldType {
             Self::FlatObject => FLAT,
             Self::GeoShape(_) => SHAPE,
             Self::Alias(_) => super::alias::ALIAS,
+            Self::Range(ends) => match **ends {
+                Self::Integer => "integer_range",
+                Self::Float => "float_range",
+                Self::Double => "double_range",
+                Self::Date(_) => "date_range",
+                Self::Ip => "ip_range",
+                _ => "long_range",
+            },
             Self::Multi(_) => self.main().name(),
         }
     }

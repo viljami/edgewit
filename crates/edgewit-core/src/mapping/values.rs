@@ -55,6 +55,25 @@ pub(super) fn null_value(field: &FieldType, value: &Value) -> Result<Option<Valu
     }))
 }
 
+/// The `value` of a query as `field`, a number, reads it exactly: a fraction is no integer.
+///
+/// # Errors
+///
+/// OpenSearch's for a value that is none.
+pub(crate) fn exact(field: &FieldType, value: &Value) -> Result<Value, IndexError> {
+    let text = preview(value);
+    if java_number::parse_double(&text).is_none() {
+        return Err(match field {
+            FieldType::Long => IndexError::number_format(&text),
+            _ => java_number::refusal(&text),
+        });
+    }
+    match whole(field) {
+        Some(range) => integer(&range, &text),
+        None => fraction(field, &text),
+    }
+}
+
 /// An integer type: its name in OpenSearch's errors, that of the class Java reads it into, and its range.
 struct Whole {
     name: &'static str,

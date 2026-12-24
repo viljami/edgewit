@@ -10,6 +10,7 @@ use crate::{
     aggs::zone::Zone,
     error::IndexError,
     json_tree::{Field, Kind, Node},
+    ranges::Relation,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -96,6 +97,8 @@ pub struct Range {
     pub format: Option<String>,
     /// Of the dates without an offset; UTC when not given.
     pub zone: Zone,
+    /// How the ranges of a range field lie to it; other fields have none.
+    pub relation: Relation,
     pub boost: f32,
 }
 
@@ -412,6 +415,8 @@ fn range(body: &Node) -> Result<Query, IndexError> {
         boost: 1.0,
         ..Range::default()
     };
+    // The bounds that `from` and `to` give are in the range unless these say otherwise.
+    let mut is_in = [true, true];
     for param in params {
         let value = || match &param.value.kind {
             Kind::Null => None,
@@ -428,11 +433,40 @@ fn range(body: &Node) -> Result<Query, IndexError> {
                 let id = super::full_text::no_null("range", param)?;
                 range.zone = Zone::of_query(&super::full_text::text(id))?;
             }
-            "_name" | "relation" | "include_lower" | "include_upper" => {}
+            "relation" => range.relation = relation(param)?,
+            "include_lower" => is_in[0] = param.value.to_value() != false,
+            "include_upper" => is_in[1] = param.value.to_value() != false,
+            "_name" => {}
             _ => return Err(unsupported("range", param)),
         }
     }
+    if !is_in[0] {
+        range.gt = range.gt.or(range.gte.take());
+    }
+    if !is_in[1] {
+        range.lt = range.lt.or(range.lte.take());
+    }
     Ok(Query::Range(range))
+}
+
+/// How the ranges of a document should lie to that of the query.
+fn relation(param: &Field) -> Result<Relation, IndexError> {
+    let given = super::full_text::text(super::full_text::no_null("range", param)?);
+    Ok(match given.to_lowercase().as_str() {
+        "intersects" => Relation::Intersects,
+        "within" => Relation::Within,
+        "contains" => Relation::Contains,
+        "disjoint" => {
+            return Err(IndexError::illegal_argument(format!(
+                "[range] query does not support relation [{given}]"
+            )));
+        }
+        _ => {
+            return Err(IndexError::illegal_argument(format!(
+                "{given} is not a valid relation"
+            )));
+        }
+    })
 }
 
 fn ids(body: &Node) -> Result<Query, IndexError> {

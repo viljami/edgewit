@@ -38,6 +38,8 @@ pub enum Indexed {
     },
     /// A `text` value and the analyzer that indexes it.
     Text(String, Analyzer),
+    /// A range, as its field codes it ([`crate::ranges`]).
+    Range(String),
     /// A shape, cut into the pieces that a query looks at.
     Shape(Box<Indexable>),
 }
@@ -172,6 +174,7 @@ pub fn is_match_only(mappings: &Mappings, path: &str) -> bool {
 pub fn date_format(field: &FieldType) -> &str {
     match field {
         FieldType::Date(Some(format)) | FieldType::DateNanos(Some(format)) => format,
+        FieldType::Range(ends) => date_format(ends),
         _ => DEFAULT_DATE_FORMAT,
     }
 }
