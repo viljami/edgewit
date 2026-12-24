@@ -63,6 +63,7 @@ export default defineConfig({
 						{ label: 'Encryption on disk', slug: 'guides/encryption' },
 						{ label: 'Audit logs', slug: 'guides/audit-logs' },
 						{ label: 'Mappings', slug: 'guides/mappings' },
+						{ label: 'Parents and children', slug: 'guides/parents-and-children' },
 						{ label: 'Custom analyzers', slug: 'guides/custom-analyzers' },
 						{ label: 'Search templates', slug: 'guides/search-templates' },
 						{ label: 'Search pipelines', slug: 'guides/search-pipelines' },

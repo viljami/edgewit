@@ -26,6 +26,8 @@ curl -X POST 'localhost:9200/visits/_bulk?refresh=true' -H 'content-type: applic
 '
 ```
 
+`children` and `parent` have a guide of their own: [Parents and children](../parents-and-children/#count-over-both).
+
 Each body below goes to `localhost:9200/visits/_search?size=0`.
 
 ## Over time
