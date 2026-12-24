@@ -152,6 +152,8 @@ words of a shard, `places` walks the places of a source in a document, and `quer
 rules into a `spans::part::Part`. `spans::found` says where such a part is in a document, for `bm25::spans`, which scores it, and for `highlight::spans`, which marks it.
 Phrases with synonyms of several words (`search::spans`) are parts too.
 
+`search::combined_fields` turns a query into a word for each clause (ADR 0248), and `bm25::combined` scores such a word in several fields as if they were one.
+
 `search::percolate` runs saved queries on the documents of a request (ADR 0240): `check` refuses a query that would not run when it is
 saved, `words` says which words it needs, `documents` puts the documents into an index in memory (`store::memory`), `saved` reads
 the queries worth a try, and `shown` adds slots and highlights to the hits. `shape_query::indexed` finds the documents that a request
