@@ -13,7 +13,7 @@ use tantivy::{
 use super::{
     Filters, aliased, clauses,
     column::Columns,
-    compile,
+    combined_fields, compile,
     describe::{describe, expanded},
     filtered,
     match_none::REASON,
@@ -90,6 +90,9 @@ pub fn at(
                     Query::Related(related) => unrelated(related, ctx, reader, doc)?,
                     Query::Intervals(_) => "no matching intervals".to_owned(),
                     Query::Span(_) => "no matching term".to_owned(),
+                    Query::CombinedFields(query) if combined_fields::is_one_word(mappings, query) => {
+                        "no matching term".to_owned()
+                    }
                     _ => format!("{} doesn't match id {doc}", describe(query, mappings)),
                 },
                 "details": [],

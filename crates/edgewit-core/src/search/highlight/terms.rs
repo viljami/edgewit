@@ -8,6 +8,7 @@ use serde_json::Value;
 use super::{
     super::{
         by_word::{self, by_word},
+        combined_fields,
         compile::text,
         full_text::MatchPhrase,
         fuzzy::{Fuzzy, Rule, edits},
@@ -107,6 +108,12 @@ struct Collector<'a> {
 }
 
 impl Collector<'_> {
+    fn combined_word(&mut self, query: &combined_fields::Word) {
+        for (field, _) in &query.fields {
+            self.word(field, Word::Exact(query.word.clone()));
+        }
+    }
+
     fn collect(&mut self, query: &Query) {
         match query {
             Query::Term { field, value, .. } => self.exact(field, value),
@@ -150,6 +157,12 @@ impl Collector<'_> {
                     self.collect(query);
                 }
             }
+            Query::CombinedFields(query) => {
+                if let Ok(words) = combined_fields::rewrite(self.mappings, query) {
+                    self.collect(&words);
+                }
+            }
+            Query::CombinedWord(query) => self.combined_word(query),
             Query::Blended(query) => {
                 for (field, word, _) in query.each() {
                     self.word(field, Word::Exact(word.to_owned()));

@@ -24,6 +24,7 @@ use crate::{
     store::{NORMS, SHARED},
 };
 
+pub mod combined;
 mod explain;
 mod impacts;
 mod places;

@@ -14,6 +14,7 @@ use tantivy::{
 use super::{
     bm25::f32_of,
     compile::{Compiled, Context, compile},
+    minimum::minimum_should_match,
     nested::candidates,
     query::{Bool, Query},
 };
@@ -144,23 +145,6 @@ fn built(mut clauses: rewrite::Clauses, boost: f32, is_lone_filter: bool) -> Com
         boost,
         is_lone_filter,
     })
-}
-
-/// How many `should` clauses of `count` must match: a whole number, or a percentage, negative counting down from all.
-/// As OpenSearch's `Queries.calculateMinShouldMatch`, it may exceed `count`, and then nothing matches.
-#[must_use]
-pub fn minimum_should_match(spec: &str, count: usize) -> usize {
-    let spec = spec.trim();
-    let count_i = i64::try_from(count).unwrap_or(i64::MAX);
-    let wanted = if let Some(percent) = spec.strip_suffix('%') {
-        let percent: i64 = percent.trim().parse().unwrap_or(0);
-        let part = count_i * percent.abs() / 100;
-        if percent < 0 { count_i - part } else { part }
-    } else {
-        let n: i64 = spec.parse().unwrap_or(0);
-        if n < 0 { count_i + n } else { n }
-    };
-    usize::try_from(wanted.max(0)).unwrap_or(usize::MAX)
 }
 
 /// A compiled `bool`.

@@ -9,9 +9,9 @@ use super::{Nested, ScoreMode, levels};
 use crate::{
     error::IndexError,
     search::{
-        boolean::minimum_should_match,
         column::{Columns, Test, each::Tests},
         compile::{Context, tested},
+        minimum::minimum_should_match,
         query::{Bool, Query},
     },
     stop::Pace,

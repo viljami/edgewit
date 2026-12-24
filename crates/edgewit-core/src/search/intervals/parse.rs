@@ -1,15 +1,15 @@
 //! `intervals` as a request gives it.
 
-use super::{
-    Filter, Intervals, Like, Mode, Rule, Together,
-    options::{expected, failed, flag, object, refused, required, string, unbuilt, unknown, whole},
-};
+use super::{Filter, Intervals, Like, Mode, Rule, Together};
 use crate::{
     error::IndexError,
     json_tree::{Field, Kind, Node},
     search::{
         fuzzy::Fuzziness,
         lucene_regex,
+        params::{
+            expected, failed, flag, object, refused, required, string, unbuilt, unknown, whole,
+        },
         query::{self, Query},
         term_pattern::Kind as Pattern,
     },

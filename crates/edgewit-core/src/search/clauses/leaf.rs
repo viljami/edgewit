@@ -42,6 +42,7 @@ impl Counter<'_> {
             Query::Span(query) => query.rule.leaves(),
             Query::Intervals(query) => intervals::leaves(self.ctx.mappings, query),
             Query::ParentId(_) => 2,
+            Query::CombinedWord(query) => query.fields.len(),
             Query::Blended(query) => query.words.len() * query.fields.len(),
             Query::MatchPhrase(query) => {
                 let words = self.tokens(

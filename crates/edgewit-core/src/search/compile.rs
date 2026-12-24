@@ -118,6 +118,8 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
             check_boosts(ctx, &query.fields)?;
             super::multi_match::compile(ctx, query)?
         }
+        Query::CombinedFields(query) => super::combined_fields::compile(ctx, query)?,
+        Query::CombinedWord(query) => super::combined_fields::compile_word(ctx, query)?,
         Query::Blended(query) => super::cross_fields::compile(ctx, query)?,
         Query::Places(query) => super::places::compile(ctx, query)?,
         Query::Spans(query) => super::spans::compile(ctx, query)?,

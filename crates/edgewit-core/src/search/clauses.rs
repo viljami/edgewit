@@ -13,12 +13,13 @@ use std::{
 
 use super::{
     aliased,
-    boolean::minimum_should_match,
     by_word::{self, by_word},
+    combined_fields,
     compile::{self, Compiled, Context, text},
     full_text::{Match, Operator},
     fuzzy::{self, Fuzzy},
     limits,
+    minimum::minimum_should_match,
     multi_match::{self, MultiMatch},
     query::{Bool, Query},
     query_string,
@@ -142,6 +143,13 @@ impl Counter<'_> {
                 Some(summed) => self.boolean(&summed, scores)?,
                 None => self.any(&self.fields(query), scores)?,
             },
+            Query::CombinedFields(query) => {
+                match combined_fields::rewrite(self.ctx.mappings, query) {
+                    Ok(words) => self.shape(&words, scores)?,
+                    // Refused when it is compiled.
+                    Err(_) => Shape::whole(Vec::new()),
+                }
+            }
             Query::QueryString(query) => Counter {
                 query_string: query.simple.is_none(),
                 ..*self

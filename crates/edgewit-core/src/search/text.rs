@@ -10,10 +10,10 @@ use tantivy::{
 
 use super::{
     bm25::{Clause, Stats, TextQuery},
-    boolean::minimum_should_match,
     by_word::{self, by_word},
     compile::{self, Compiled, Context, shard_error},
     full_text::{Match, MatchPhrase, Operator},
+    minimum::minimum_should_match,
     pairs,
     statistics::Key,
 };
