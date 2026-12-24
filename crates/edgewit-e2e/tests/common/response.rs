@@ -1,11 +1,13 @@
 //! HTTP helpers shared by the e2e test binaries.
 
-use edgewit_e2e::base_url;
+use edgewit_e2e::{base_url, client};
 use reqwest::{Response, header::CONTENT_TYPE};
 
 /// `GET` on `path_and_query` of the server under test.
 pub async fn get(path_and_query: &str) -> Response {
-    reqwest::get(format!("{}{path_and_query}", base_url()))
+    client()
+        .get(format!("{}{path_and_query}", base_url()))
+        .send()
         .await
         .unwrap()
 }

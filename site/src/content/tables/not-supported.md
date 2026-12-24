@@ -5,7 +5,9 @@
 
 | Search body | `ext`; `collate` in `suggest`; `explain` in `inner_hits`; `nested`, `_geo_distance` and `_script` in `sort` |
 
-| Search URL | `suggest_field`, `phase_took`, `cancel_after_time_interval`, `verbose_pipeline`; search pipelines |
+| Search URL | `suggest_field`, `phase_took`, `cancel_after_time_interval`, `verbose_pipeline` |
+
+| [Search pipelines](../../guides/search-pipelines/) | `script`, processors that ask a model (`rerank`, `ml_inference`), `phase_results_processors`, counts in `_nodes/stats` |
 
 | Bucket aggregations | `children`, `parent`; `script` in `diversified_sampler`; `significant_terms`, `significant_text` and samplers under `nested`; `top_hits` in a sampler; `geohash_grid` and `geotile_grid` on a `geo_shape` |
 

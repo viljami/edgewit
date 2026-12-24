@@ -4,6 +4,7 @@ use super::Engine;
 use crate::{
     error::IndexError,
     scripts::Scripts,
+    search_pipeline::store::Pipelines,
     template::{self, IndexTemplate, legacy::LegacyTemplates},
 };
 
@@ -18,6 +19,12 @@ impl Engine {
     #[must_use]
     pub const fn scripts(&self) -> &Scripts {
         &self.scripts
+    }
+
+    /// The stored search pipelines (ADR 0228).
+    #[must_use]
+    pub const fn search_pipelines(&self) -> &Pipelines {
+        &self.search_pipelines
     }
 
     /// The create body of a new index `name`: `body` over the composable template that matches, or else over the legacy ones.

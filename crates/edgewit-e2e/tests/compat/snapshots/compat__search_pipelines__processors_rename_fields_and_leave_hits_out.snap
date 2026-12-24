@@ -1,0 +1,883 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_pipelines.rs
+expression: shown
+---
+[
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": [
+        "kind",
+        "list",
+        "tags"
+      ],
+      "fields": [
+        "n"
+      ],
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "rename_field": {
+              "field": "kind",
+              "target_field": "sort_of"
+            }
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "list": [
+                  3,
+                  1,
+                  2
+                ],
+                "sort_of": "oak",
+                "tags": "x,y,,"
+              },
+              "fields": {
+                "n": [
+                  1
+                ]
+              },
+              "sort": [
+                1
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": [
+        "kind",
+        "list",
+        "tags"
+      ],
+      "fields": [
+        "n"
+      ],
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "rename_field": {
+              "field": "n",
+              "target_field": "number"
+            }
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "kind": "oak",
+                "list": [
+                  3,
+                  1,
+                  2
+                ],
+                "tags": "x,y,,"
+              },
+              "fields": {
+                "number": [
+                  1
+                ]
+              },
+              "sort": [
+                1
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "rename_field": {
+              "field": "deep.x",
+              "target_field": "x"
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Document with id 1 is missing field deep.x"
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "rename_field": {
+              "field": "tags",
+              "target_field": "t"
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "deep": {
+                  "x": "q"
+                },
+                "kind": "oak",
+                "list": [
+                  3,
+                  1,
+                  2
+                ],
+                "n": 1,
+                "t": "x,y,,"
+              },
+              "sort": [
+                1
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "kind": "oak",
+                "list": [
+                  5,
+                  4
+                ],
+                "n": 2,
+                "t": "z"
+              },
+              "sort": [
+                2
+              ]
+            },
+            {
+              "_id": "3",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "kind": "ash",
+                "list": 7,
+                "n": 3
+              },
+              "sort": [
+                3
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "rename_field": {
+              "field": "tags",
+              "target_field": "t"
+            }
+          }
+        ]
+      },
+      "sort": [
+        {
+          "n": "desc"
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Document with id 3 is missing field tags"
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": [
+        "kind",
+        "list",
+        "tags"
+      ],
+      "fields": [
+        "n"
+      ],
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "rename_field": {
+              "field": "zz",
+              "ignore_missing": true,
+              "target_field": "t"
+            }
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "kind": "oak",
+                "list": [
+                  3,
+                  1,
+                  2
+                ],
+                "tags": "x,y,,"
+              },
+              "fields": {
+                "n": [
+                  1
+                ]
+              },
+              "sort": [
+                1
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": [
+        "kind",
+        "list",
+        "tags"
+      ],
+      "fields": [
+        "n"
+      ],
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "rename_field": {
+              "field": "zz",
+              "ignore_failure": true,
+              "target_field": "t"
+            }
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "kind": "oak",
+                "list": [
+                  3,
+                  1,
+                  2
+                ],
+                "tags": "x,y,,"
+              },
+              "fields": {
+                "n": [
+                  1
+                ]
+              },
+              "sort": [
+                1
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": [
+        "kind",
+        "list",
+        "tags"
+      ],
+      "fields": [
+        "n"
+      ],
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "truncate_hits": {
+              "target_size": 1
+            }
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "kind": "oak",
+                "list": [
+                  3,
+                  1,
+                  2
+                ],
+                "tags": "x,y,,"
+              },
+              "fields": {
+                "n": [
+                  1
+                ]
+              },
+              "sort": [
+                1
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "truncate_hits": {
+              "target_size": 1
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "sort": [
+                1
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        },
+        "profile": {
+          "shards": []
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "truncate_hits": {
+              "target_size": 0
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        },
+        "profile": {
+          "shards": []
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "truncate_hits": {
+              "target_size": 9
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "sort": [
+                1
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": null,
+              "sort": [
+                2
+              ]
+            },
+            {
+              "_id": "3",
+              "_index": "P-a",
+              "_score": null,
+              "sort": [
+                3
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "truncate_hits": {}
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    "500 Internal Server Error illegal_state_exception: Must specify target_size unless an earlier processor set original_size"
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": "kind",
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "collapse": {
+              "field": "kind"
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "kind": "oak"
+              },
+              "sort": [
+                1
+              ]
+            },
+            {
+              "_id": "3",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "kind": "ash"
+              },
+              "sort": [
+                3
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        },
+        "profile": {
+          "shards": []
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "fields": [
+        "kind"
+      ],
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "collapse": {
+              "field": "kind"
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "fields": {
+                "kind": [
+                  "oak"
+                ]
+              },
+              "sort": [
+                1
+              ]
+            },
+            {
+              "_id": "3",
+              "_index": "P-a",
+              "_score": null,
+              "fields": {
+                "kind": [
+                  "ash"
+                ]
+              },
+              "sort": [
+                3
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        },
+        "profile": {
+          "shards": []
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": "tags",
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "collapse": {
+              "field": "tags"
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "tags": "x,y,,"
+              },
+              "sort": [
+                1
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "tags": "z"
+              },
+              "sort": [
+                2
+              ]
+            },
+            {
+              "_id": "3",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {},
+              "sort": [
+                3
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        },
+        "profile": {
+          "shards": []
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "collapse": {
+              "field": "zz"
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "sort": [
+                1
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        },
+        "profile": {
+          "shards": []
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": "kind",
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "collapse": {
+              "field": "kind"
+            }
+          },
+          {
+            "rename_field": {
+              "field": "kind",
+              "target_field": "k"
+            }
+          },
+          {
+            "truncate_hits": {
+              "target_size": 1
+            }
+          }
+        ]
+      },
+      "size": 3,
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "k": "oak"
+              },
+              "sort": [
+                1
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        },
+        "profile": {
+          "shards": []
+        }
+      }
+    ]
+  ]
+]

@@ -1,0 +1,265 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_pipelines.rs
+expression: shown
+---
+[
+  [
+    "GET /_search/pipeline/P-a",
+    null,
+    [
+      404,
+      {}
+    ]
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "description": "small",
+      "request_processors": [
+        {
+          "filter_query": {
+            "description": "d",
+            "query": {
+              "term": {
+                "kind": "oak"
+              }
+            },
+            "tag": "f"
+          }
+        },
+        {
+          "oversample": {
+            "ignore_failure": true,
+            "sample_factor": 2
+          }
+        }
+      ],
+      "response_processors": [],
+      "version": 3
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_search/pipeline/P-a",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "description": "small",
+          "request_processors": [
+            {
+              "filter_query": {
+                "description": "d",
+                "query": {
+                  "term": {
+                    "kind": "oak"
+                  }
+                },
+                "tag": "f"
+              }
+            },
+            {
+              "oversample": {
+                "ignore_failure": true,
+                "sample_factor": 2
+              }
+            }
+          ],
+          "response_processors": [],
+          "version": 3
+        }
+      }
+    ]
+  ],
+  [
+    "PUT /_search/pipeline/P-b?timeout=30s",
+    {},
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /_search/pipeline/P-c",
+    {
+      "version": "7"
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_search/pipeline/P-a,P-c,P-x?cluster_manager_timeout=30s",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "description": "small",
+          "request_processors": [
+            {
+              "filter_query": {
+                "description": "d",
+                "query": {
+                  "term": {
+                    "kind": "oak"
+                  }
+                },
+                "tag": "f"
+              }
+            },
+            {
+              "oversample": {
+                "ignore_failure": true,
+                "sample_factor": 2
+              }
+            }
+          ],
+          "response_processors": [],
+          "version": 3
+        },
+        "P-c": {
+          "version": "7"
+        }
+      }
+    ]
+  ],
+  [
+    "GET /_search/pipeline/P-*",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "description": "small",
+          "request_processors": [
+            {
+              "filter_query": {
+                "description": "d",
+                "query": {
+                  "term": {
+                    "kind": "oak"
+                  }
+                },
+                "tag": "f"
+              }
+            },
+            {
+              "oversample": {
+                "ignore_failure": true,
+                "sample_factor": 2
+              }
+            }
+          ],
+          "response_processors": [],
+          "version": 3
+        },
+        "P-b": {},
+        "P-c": {
+          "version": "7"
+        }
+      }
+    ]
+  ],
+  [
+    "GET /_search/pipeline?filter_path=P-*",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "description": "small",
+          "request_processors": [
+            {
+              "filter_query": {
+                "description": "d",
+                "query": {
+                  "term": {
+                    "kind": "oak"
+                  }
+                },
+                "tag": "f"
+              }
+            },
+            {
+              "oversample": {
+                "ignore_failure": true,
+                "sample_factor": 2
+              }
+            }
+          ],
+          "response_processors": [],
+          "version": 3
+        },
+        "P-b": {},
+        "P-c": {
+          "version": "7"
+        }
+      }
+    ]
+  ],
+  [
+    "DELETE /_search/pipeline/P-x",
+    null,
+    "404 Not Found resource_not_found_exception: pipeline [P-x] is missing"
+  ],
+  [
+    "DELETE /_search/pipeline/P-a,P-b",
+    null,
+    "404 Not Found resource_not_found_exception: pipeline [P-a,P-b] is missing"
+  ],
+  [
+    "DELETE /_search/pipeline/P-a?timeout=1m",
+    null,
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "DELETE /_search/pipeline/P-*",
+    null,
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "DELETE /_search/pipeline/P-*",
+    null,
+    "404 Not Found resource_not_found_exception: pipeline [P-*] is missing"
+  ],
+  [
+    "GET /_search/pipeline/P-*",
+    null,
+    [
+      404,
+      {}
+    ]
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    null,
+    "400 Bad Request parse_exception: request body or source parameter is required"
+  ],
+  [
+    "GET /_search/pipeline/P-a?timeout=1s",
+    null,
+    "400 Bad Request illegal_argument_exception: request [/_search/pipeline/P-a] contains unrecognized parameter: [timeout]"
+  ]
+]

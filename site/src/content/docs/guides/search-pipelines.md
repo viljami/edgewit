@@ -1,0 +1,101 @@
+---
+title: Search pipelines
+description: Change every search of an index on the server. Add a filter, rename fields, or show one hit for each value, without a new release of the application that searches.
+---
+
+A search pipeline sits between an application and its indices. It changes a search before it runs, and the answer before it is
+sent. Since vNEXT, Edgewit has OpenSearch's pipelines with seven of its processors.
+
+## Hide what is discontinued
+
+A shop marks products it no longer sells. Three applications search the index, and none of them knows the mark. One pipeline
+teaches all three:
+
+```sh
+curl -X PUT 'localhost:9200/_search/pipeline/on-sale' -H 'Content-Type: application/json' -d '{
+  "request_processors": [
+    { "filter_query": { "query": { "term": { "discontinued": false } } } }
+  ],
+  "response_processors": [
+    { "rename_field": { "field": "sku", "target_field": "article", "ignore_missing": true } }
+  ]
+}'
+
+curl 'localhost:9200/products/_search?search_pipeline=on-sale&q=lamp'
+```
+
+The answer has only products on sale, with the scores they had before, and their `sku` is called `article`.
+
+Make it the default, and nobody has to name it:
+
+```sh
+curl -X PUT 'localhost:9200/products/_settings' -H 'Content-Type: application/json' -d '{
+  "index.search.default_pipeline": "on-sale"
+}'
+```
+
+`?search_pipeline=_none` still searches everything. A pipeline is a convenience and no lock: to keep documents from someone, use
+[a role](../users-and-roles/).
+
+## One hit for each brand
+
+`collapse` keeps the best hit of each value, so ten hits of two brands leave two. `oversample` fetches more hits first, and
+`truncate_hits` cuts the answer to the size that was asked for:
+
+```sh
+curl -X PUT 'localhost:9200/_search/pipeline/brands' -H 'Content-Type: application/json' -d '{
+  "request_processors": [ { "oversample": { "sample_factor": 5 } } ],
+  "response_processors": [ { "collapse": { "field": "brand" } }, { "truncate_hits": {} } ]
+}'
+```
+
+A search with `"size": 10` now reads 50 hits and shows at most 10, each of another brand.
+
+## The processors
+
+| Before the search | |
+|---|---|
+| `filter_query` | Finds only what its `query` finds too. Scores stay |
+| `oversample` | Asks for `sample_factor` times as many hits, rounded up |
+
+| On the answer | |
+|---|---|
+| `rename_field` | Shows `field` as `target_field`. A search whose hits lack the field fails, unless `ignore_missing` is `true` |
+| `truncate_hits` | Keeps the first `target_size` hits; without it, as many as were asked for before `oversample` |
+| `collapse` | Keeps the first hit for each value of `field` |
+| `sort` | Puts the list in `field` in order: `"order": "asc"` or `"desc"` |
+| `split` | Cuts the text in `field` into a list, at each match of the regular expression `separator` |
+
+`sort` and `split` write to `target_field` when it is given. All five change `_source` and `fields`, and read a field by its whole
+name: `address.city` inside an object is not reached.
+
+Each processor takes a `tag`, a `description`, and `ignore_failure`: `true` goes on without the processor when it fails.
+
+## Which pipeline runs
+
+The first of these that a search has:
+
+1. `search_pipeline` in the URL
+2. `search_pipeline` in the body: a name, or a whole pipeline as an object
+3. `index.search.default_pipeline` of its indices. Indices with different ones have none
+
+Try a pipeline in the body before you store it:
+
+```sh
+curl 'localhost:9200/products/_search' -H 'Content-Type: application/json' -d '{
+  "search_pipeline": { "response_processors": [ { "split": { "field": "tags", "separator": ", *" } } ] }
+}'
+```
+
+In a `_msearch`, each search has its own, in its body. In a [search template](../search-templates/), `search_pipeline` goes next to
+`id`. A scroll runs the pipeline on its first page.
+
+## Who may do what
+
+`cluster:admin/search/pipeline/put`, `get` and `delete` on the cluster. A search needs no permission for the pipeline it names, and
+the pipeline sees only what the caller may see.
+
+## Limits
+
+- `script` and the processors that ask a model, such as `rerank`, are refused when the pipeline is stored.
+- **In a cluster,** upgrade every node before you store a pipeline.

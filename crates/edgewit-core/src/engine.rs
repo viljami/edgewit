@@ -44,6 +44,7 @@ pub struct Engine {
     components: crate::template::Templates,
     legacy_templates: crate::template::legacy::LegacyTemplates,
     scripts: crate::scripts::Scripts,
+    search_pipelines: crate::search_pipeline::store::Pipelines,
     repositories: crate::snapshot::Repositories,
     ism: crate::ism::store::Store,
     /// In a cluster, the primaries allocated to this node (ADR 0022); `None` on a single node, which holds them all.
@@ -77,6 +78,7 @@ impl Engine {
             components: crate::template::Templates::components(data_dir),
             legacy_templates: crate::template::legacy::LegacyTemplates::new(data_dir),
             scripts: crate::scripts::Scripts::new(data_dir),
+            search_pipelines: crate::search_pipeline::store::Pipelines::new(data_dir),
             repositories: crate::snapshot::Repositories::new(data_dir),
             ism: crate::ism::store::Store::new(data_dir),
             local: RwLock::new(None),

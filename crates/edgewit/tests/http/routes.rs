@@ -193,6 +193,8 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_scripts/{id}", &["delete", "get", "post", "put"]),
     ("/_scripts/{id}/{context}", &["post", "put"]),
     ("/_search", &["get", "post"]),
+    ("/_search/pipeline", &["get"]),
+    ("/_search/pipeline/{id}", &["delete", "get", "put"]),
     ("/_search/point_in_time", &["delete"]),
     ("/_search/point_in_time/_all", &["delete", "get"]),
     ("/_search/scroll", &["delete", "get", "post"]),

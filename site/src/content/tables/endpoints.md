@@ -152,6 +152,8 @@
 
 | `PUT`, `POST /_scripts/{id}[/{context}]`, `GET`, `DELETE /_scripts/{id}` | Stored search templates; `lang` is `mustache` (13.2.0) |
 
+| `PUT`, `GET`, `DELETE /_search/pipeline/{id}`, `GET /_search/pipeline` | [Search pipelines](../../guides/search-pipelines/) with seven processors, `?search_pipeline=` and `index.search.default_pipeline` (vNEXT) |
+
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
 
 | `PUT`, `GET`, `DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `GET`, `POST /_ingest/pipeline[/{id}]/_simulate`, `GET /_ingest/processor/grok` | Ingest pipelines, with `?pipeline=` on writes and `_bulk`, `dest.pipeline` in `_reindex`, `index.default_pipeline` and `index.final_pipeline`. A pipeline can [split a document into many](../../guides/ingestion/#one-document-into-many) (9.0.0). See [Ingest pipelines](../../guides/ingestion/#ingest-pipelines) |

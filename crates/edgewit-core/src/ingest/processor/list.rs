@@ -63,7 +63,7 @@ impl Step for Split {
 
 /// `text` split as Java's `String.split` splits it: no empty first part for a match of nothing at the start, at
 /// most `limit` parts when given, and no empty parts at the end unless `trailing` or a `limit`.
-pub(super) fn java_split(
+pub(crate) fn java_split(
     separator: &Regex,
     text: &str,
     limit: Option<usize>,
@@ -150,21 +150,7 @@ struct Sort {
 /// OpenSearch's `parse_exception` for a missing field or an unknown order.
 pub fn sort(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
     let field = config.string("field")?;
-    let order = config
-        .opt_string("order")?
-        .unwrap_or_else(|| "asc".to_owned());
-    let descending = match order.as_str() {
-        "asc" => false,
-        "desc" => true,
-        _ => {
-            return Err(config.error(
-                Some("order"),
-                format!(
-                    "[order] Sort direction [{order}] not recognized. Valid values are: [asc, desc]"
-                ),
-            ));
-        }
-    };
+    let descending = descending(config)?;
     let target = config
         .opt_string("target_field")?
         .unwrap_or_else(|| field.clone());
@@ -175,29 +161,62 @@ pub fn sort(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
     }))
 }
 
+/// Whether the option `order` asks for the largest first.
+///
+/// # Errors
+///
+/// OpenSearch's `parse_exception` for anything but `asc` and `desc`.
+pub(crate) fn descending(config: &mut Config) -> Result<bool, IndexError> {
+    let order = config
+        .opt_string("order")?
+        .unwrap_or_else(|| "asc".to_owned());
+    match order.as_str() {
+        "asc" => Ok(false),
+        "desc" => Ok(true),
+        _ => Err(config.error(
+            Some("order"),
+            format!(
+                "[order] Sort direction [{order}] not recognized. Valid values are: [asc, desc]"
+            ),
+        )),
+    }
+}
+
 impl Step for Sort {
     fn run(&self, doc: &mut Document, _env: &mut Env<'_>) -> Result<Flow, IndexError> {
         let value = doc.get(&self.field)?;
         let Value::Array(items) = value else {
             return Err(not_a_list(&self.field, value));
         };
-        let mut items = items.clone();
-        let mixed = items
-            .windows(2)
-            .any(|pair| kind(&pair[0]) != kind(&pair[1]));
-        if mixed {
-            return Err(IndexError::illegal_argument(format!(
-                "field [{}] holds values of different types, which cannot be sorted",
-                self.field
-            )));
-        }
-        items.sort_by(compare);
-        if self.descending {
-            items.reverse();
-        }
+        let items = sorted(&self.field, items.clone(), self.descending)?;
         doc.set(&self.target, Value::Array(items))?;
         Ok(Flow::Continue)
     }
+}
+
+/// `items` of the field `field` in order.
+///
+/// # Errors
+///
+/// `illegal_argument_exception` for values of different types.
+pub(crate) fn sorted(
+    field: &str,
+    mut items: Vec<Value>,
+    descending: bool,
+) -> Result<Vec<Value>, IndexError> {
+    let mixed = items
+        .windows(2)
+        .any(|pair| kind(&pair[0]) != kind(&pair[1]));
+    if mixed {
+        return Err(IndexError::illegal_argument(format!(
+            "field [{field}] holds values of different types, which cannot be sorted"
+        )));
+    }
+    items.sort_by(compare);
+    if descending {
+        items.reverse();
+    }
+    Ok(items)
 }
 
 /// Which values compare with each other: numbers with numbers, strings with strings.

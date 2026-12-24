@@ -1,0 +1,397 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_pipelines.rs
+expression: shown
+---
+[
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "filter_query": {
+              "query": {
+                "term": {
+                  "kind": "oak"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": 0.0
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": 0.0
+            }
+          ],
+          "max_score": 0.0,
+          "total": {
+            "relation": "eq",
+            "value": 2
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "query": {
+        "constant_score": {
+          "boost": 3,
+          "filter": {
+            "range": {
+              "n": {
+                "gte": 2
+              }
+            }
+          }
+        }
+      },
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "filter_query": {
+              "query": {
+                "term": {
+                  "kind": "oak"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": 3.0
+            }
+          ],
+          "max_score": 3.0,
+          "total": {
+            "relation": "eq",
+            "value": 1
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "oversample": {
+              "sample_factor": 2.0
+            }
+          }
+        ]
+      },
+      "size": 1
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": 1.0
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": 1.0
+            }
+          ],
+          "max_score": 1.0,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "oversample": {
+              "sample_factor": 1.1
+            }
+          }
+        ]
+      },
+      "size": 1
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": 1.0
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": 1.0
+            }
+          ],
+          "max_score": 1.0,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "oversample": {
+              "sample_factor": 1.0
+            }
+          }
+        ]
+      },
+      "size": 1
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": 1.0
+            }
+          ],
+          "max_score": 1.0,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "oversample": {
+              "sample_factor": 3.0
+            }
+          }
+        ]
+      },
+      "size": 0
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "oversample": {
+              "sample_factor": 2.0
+            }
+          },
+          {
+            "oversample": {
+              "sample_factor": 1.5
+            }
+          }
+        ]
+      },
+      "size": 1
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": 1.0
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": 1.0
+            },
+            {
+              "_id": "3",
+              "_index": "P-a",
+              "_score": 1.0
+            }
+          ],
+          "max_score": 1.0,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "oversample": {
+              "sample_factor": 500.0
+            }
+          }
+        ]
+      }
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": 1.0
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": 1.0
+            },
+            {
+              "_id": "3",
+              "_index": "P-a",
+              "_score": 1.0
+            }
+          ],
+          "max_score": 1.0,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "filter_query": {
+              "query": {
+                "term": {
+                  "kind": "oak"
+                }
+              }
+            }
+          },
+          {
+            "oversample": {
+              "sample_factor": 2.0
+            }
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        {
+          "n": "desc"
+        }
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": null,
+              "sort": [
+                2
+              ]
+            },
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "sort": [
+                1
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 2
+          }
+        }
+      }
+    ]
+  ]
+]

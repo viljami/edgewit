@@ -1,0 +1,34 @@
+use rstest::rstest;
+use serde_json::json;
+
+use super::*;
+
+#[rstest]
+#[case::nothing(r#"{ "size": 1 }"#, None, r#"{ "size": 1 }"#)]
+#[case::empty("", None, "")]
+#[case::a_name(r#"{"search_pipeline":"p","size":1}"#, Some(json!("p")), r#"{"size":1}"#)]
+#[case::an_object(r#"{"search_pipeline":{}}"#, Some(json!({})), "{}")]
+#[case::elsewhere(
+    r#"{ "aggs": {"search_pipeline": {}} }"#,
+    None,
+    r#"{ "aggs": {"search_pipeline": {}} }"#
+)]
+#[case::refused_by_the_parser(
+    r#"{ "search_pipeline": [1] }"#,
+    None,
+    r#"{ "search_pipeline": [1] }"#
+)]
+#[case::null(
+    r#"{ "search_pipeline": null }"#,
+    None,
+    r#"{ "search_pipeline": null }"#
+)]
+#[case::no_json(r#"{"search_pipeline""#, None, r#"{"search_pipeline""#)]
+fn the_pipeline_is_taken_out_and_the_rest_stays_as_it_was_sent(
+    #[case] body: &str,
+    #[case] own: Option<Value>,
+    #[case] rest: &str,
+) {
+    let taken = take(Bytes::copy_from_slice(body.as_bytes()));
+    assert_eq!(taken, (own, Bytes::copy_from_slice(rest.as_bytes())));
+}

@@ -19,10 +19,10 @@ mod grok;
 mod html;
 mod json;
 mod kv;
-mod list;
+pub(crate) mod list;
 mod set;
 mod split_document;
-mod text;
+pub(crate) mod text;
 mod user_agent;
 
 use std::{fmt::Debug, sync::Arc};

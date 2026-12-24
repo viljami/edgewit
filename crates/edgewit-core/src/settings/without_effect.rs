@@ -1,7 +1,7 @@
 //! The settings clients, log shippers and their templates send that change nothing in Edgewit (ADR 0104): each is
 //! checked and refused as OpenSearch does, stored, and shown again. None of them can change an answer: they tune how
-//! OpenSearch stores its files, or when. [`HIDDEN`] (ADR 0110) and [`ROUTING_SHARDS`] (ADR 0097) are kept with them,
-//! and do have an effect; so are those of vectors ([`knn`]).
+//! OpenSearch stores its files, or when. [`HIDDEN`] (ADR 0110), [`ROUTING_SHARDS`] (ADR 0097) and
+//! [`SEARCH_PIPELINE`] (ADR 0228) are kept with them, and do have an effect; so are those of vectors ([`knn`]).
 
 use std::time::Duration;
 
@@ -21,6 +21,9 @@ const PRIORITY: &str = "index.priority";
 /// Only `false`, the default: `true` refuses updates and deletes in OpenSearch.
 const APPEND_ONLY: &str = "index.append_only.enabled";
 
+/// The search pipeline of a search that names none ([`IndexSettings::default_search_pipeline`]).
+const SEARCH_PIPELINE: &str = "index.search.default_pipeline";
+
 /// Whether wildcards skip the index ([`IndexSettings::hidden`]).
 pub const HIDDEN: &str = "index.hidden";
 
@@ -32,13 +35,19 @@ impl IndexSettings {
             .get(HIDDEN)
             .is_some_and(|value| value == "true")
     }
+
+    /// `index.search.default_pipeline` (ADR 0228).
+    #[must_use]
+    pub fn default_search_pipeline(&self) -> Option<&str> {
+        self.without_effect.get(SEARCH_PIPELINE).map(String::as_str)
+    }
 }
 
 /// Whether `key` is one of these settings.
 pub(super) fn is_known(key: &str) -> bool {
     is_fixed(key)
         || knn::is_known(key)
-        || [DURABILITY, SYNC_INTERVAL, PRIORITY, HIDDEN].contains(&key)
+        || [DURABILITY, SYNC_INTERVAL, PRIORITY, HIDDEN, SEARCH_PIPELINE].contains(&key)
 }
 
 /// Whether `key` is one of these settings and fixed at creation.

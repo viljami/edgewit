@@ -1,0 +1,215 @@
+//! Search pipelines (ADR 0228): stored lists of processors that change a search before it runs and its answer before it
+//! is sent.
+//! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/index/>
+
+pub mod request;
+pub mod response;
+pub mod store;
+
+use std::collections::BTreeMap;
+
+use serde_json::{Map, Value};
+
+use crate::{
+    error::IndexError,
+    ingest::{config::Config, java},
+};
+
+/// The id of a pipeline that a search has in its body.
+pub const AD_HOC: &str = "_ad_hoc_pipeline";
+
+/// The name of no pipeline.
+pub const NONE: &str = "_none";
+
+/// What the processors of one search leave for those that come after them, by name.
+pub type State = BTreeMap<String, u64>;
+
+/// The name `prefix` gives `original_size` in the [`State`].
+fn original_size(prefix: Option<&str>) -> String {
+    match prefix {
+        Some(prefix) => format!("{prefix}.original_size"),
+        None => "original_size".to_owned(),
+    }
+}
+
+/// A processor and whether the search goes on when it fails.
+#[derive(Debug)]
+struct Processor<S: ?Sized> {
+    ignore_failure: bool,
+    step: Box<S>,
+}
+
+/// A parsed pipeline.
+#[derive(Debug)]
+pub struct Pipeline {
+    request: Vec<Processor<dyn request::Step>>,
+    response: Vec<Processor<dyn response::Step>>,
+}
+
+impl Pipeline {
+    /// Parses `body`, the pipeline `id`: `request_processors`, `response_processors`, `description` and `version`.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `parse_exception` for a body it refuses, and its `illegal_argument_exception` for a processor that it,
+    /// or Edgewit, does not have.
+    pub fn parse(id: &str, body: &Value) -> Result<Self, IndexError> {
+        let mut map = body.as_object().cloned().unwrap_or_default();
+        text("description", map.remove("description"))?;
+        if let Some(version) = map.remove("version").filter(|value| !value.is_null()) {
+            let version = java::to_string(&version);
+            if version.parse::<i32>().is_err() {
+                return Err(property(
+                    "version",
+                    &format!("property cannot be converted to an int [{version}]"),
+                ));
+            }
+        }
+        let request = processors(&mut map, "request_processors", request::parse)?;
+        let phases = map.remove("phase_results_processors");
+        if let Some((kind, _)) = named("phase_results_processors", phases.as_ref())?.first() {
+            return Err(unknown(kind));
+        }
+        let response = processors(&mut map, "response_processors", response::parse)?;
+        if !map.is_empty() {
+            let names: Vec<&str> = map.keys().map(String::as_str).collect();
+            return Err(IndexError::parse(format!(
+                "pipeline [{id}] doesn't support one or more provided configuration parameters [{}]",
+                names.join(", ")
+            )));
+        }
+        Ok(Self { request, response })
+    }
+
+    /// Changes `body`, that of a search.
+    ///
+    /// # Errors
+    ///
+    /// The failure of a processor without `ignore_failure`.
+    pub fn before(
+        &self,
+        body: &mut Map<String, Value>,
+        state: &mut State,
+    ) -> Result<(), IndexError> {
+        for processor in &self.request {
+            let ran = processor.step.run(body, state);
+            ran.or_else(|failure| processor.failed(failure))?;
+        }
+        Ok(())
+    }
+
+    /// Changes `answer`, that of a search whose request processors left `state`.
+    ///
+    /// # Errors
+    ///
+    /// The failure of a processor without `ignore_failure`.
+    pub fn after(&self, answer: &mut Value, state: &State) -> Result<(), IndexError> {
+        for processor in &self.response {
+            let ran = processor.step.run(answer, state);
+            ran.or_else(|failure| processor.failed(failure))?;
+        }
+        Ok(())
+    }
+}
+
+impl<S: ?Sized> Processor<S> {
+    fn failed(&self, failure: IndexError) -> Result<(), IndexError> {
+        if self.ignore_failure {
+            Ok(())
+        } else {
+            Err(failure)
+        }
+    }
+}
+
+/// The processors `map` has under `name`, whose own options `parse` reads.
+fn processors<S: ?Sized>(
+    map: &mut Map<String, Value>,
+    name: &str,
+    parse: fn(&mut Config) -> Result<Box<S>, IndexError>,
+) -> Result<Vec<Processor<S>>, IndexError> {
+    let list = map.remove(name);
+    let mut processors = Vec::new();
+    for (kind, options) in named(name, list.as_ref())? {
+        let Value::Object(options) = options else {
+            return Err(property(
+                name,
+                &format!(
+                    "[{kind}] isn't a map, but of type [{}]",
+                    java::type_name(options)
+                ),
+            ));
+        };
+        let mut options = options.clone();
+        let tag = text("tag", options.remove("tag"))?;
+        text("description", options.remove("description"))?;
+        let ignore_failure = match options.remove("ignore_failure") {
+            None | Some(Value::Null) => false,
+            Some(Value::Bool(ignored)) => ignored,
+            Some(other) => return Err(wrong("ignore_failure", "a boolean", &other)),
+        };
+        let shown = tag.as_ref().map(|tag| format!(":{tag}"));
+        let mut config = Config::new(kind, tag, options);
+        let step = parse(&mut config)?;
+        let left = config.left();
+        if !left.is_empty() {
+            return Err(IndexError::parse(format!(
+                "processor [{kind}{}] doesn't support one or more provided configuration parameters: [{}]",
+                shown.unwrap_or_default(),
+                left.join(", ")
+            )));
+        }
+        processors.push(Processor {
+            ignore_failure,
+            step,
+        });
+    }
+    Ok(processors)
+}
+
+/// Each processor of `list`, the option `name`: its type and its options.
+fn named<'a>(name: &str, list: Option<&'a Value>) -> Result<Vec<(&'a str, &'a Value)>, IndexError> {
+    let items = match list {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::Array(items)) => items,
+        Some(other) => return Err(wrong(name, "a list", other)),
+    };
+    let mut found = Vec::new();
+    for item in items {
+        let Value::Object(map) = item else {
+            return Err(wrong(name, "a list of maps", item));
+        };
+        found.extend(map.iter().map(|(kind, options)| (kind.as_str(), options)));
+    }
+    Ok(found)
+}
+
+/// The option `name`, which is text when it is there.
+fn text(name: &str, value: Option<Value>) -> Result<Option<String>, IndexError> {
+    match value {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(text)) => Ok(Some(text)),
+        Some(other) => Err(wrong(name, "a string", &other)),
+    }
+}
+
+fn wrong(name: &str, what: &str, value: &Value) -> IndexError {
+    let found = java::type_name(value);
+    property(
+        name,
+        &format!("property isn't {what}, but of type [{found}]"),
+    )
+}
+
+/// OpenSearch's error for the option `name`.
+fn property(name: &str, mistake: &str) -> IndexError {
+    IndexError::parse(format!("[{name}] {mistake}")).with_metadata("property_name", name)
+}
+
+/// OpenSearch's error for a processor of a type that is not there.
+fn unknown(kind: &str) -> IndexError {
+    IndexError::illegal_argument(format!("Invalid processor type {kind}"))
+}
+
+#[cfg(test)]
+mod tests;

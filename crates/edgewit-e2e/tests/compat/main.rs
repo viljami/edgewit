@@ -182,6 +182,7 @@ mod script_score;
 mod scroll;
 mod search;
 mod search_body;
+mod search_pipelines;
 mod search_queue;
 mod search_replicas;
 mod search_templates;
