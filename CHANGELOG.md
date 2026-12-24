@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.10.0](https://github.com/viljami/edgewit/compare/v14.9.0...v14.10.0) - 2026-12-24
+
+### Added
+
+- 137 functions, CASE and CAST in SQL and PPL
+
+### Fixed
+
+- nested scores no object that nobody asks the score of
+- a function_score beside a filter scores only what the filter lets through
+
 ## [14.9.0](https://github.com/viljami/edgewit/compare/v14.8.0...v14.9.0) - 2026-12-24
 
 ### Added
