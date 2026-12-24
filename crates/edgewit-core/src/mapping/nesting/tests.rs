@@ -73,3 +73,13 @@ fn an_update_changes_none(#[case] from: Value, #[case] to: Value, #[case] reason
     let refused = mappings.check_nesting(&update).err();
     assert_eq!(refused.map(|error| error.reason).as_deref(), reason);
 }
+
+#[rstest]
+#[case::text(json!("maybe"))]
+#[case::on(json!(true))]
+fn an_ordinary_object_takes_no_include(#[case] value: Value) {
+    let field = json!({"include_in_parent": value, "properties": {}});
+    let mappings = Mappings::parse(&json!({"properties": {"o": field}})).unwrap();
+    let plain = Mappings::parse(&json!({"properties": {"o": {"properties": {}}}})).unwrap();
+    assert_eq!(mappings, plain);
+}
