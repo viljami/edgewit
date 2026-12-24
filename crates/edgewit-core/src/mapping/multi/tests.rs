@@ -17,7 +17,7 @@ fn a_multi_field_reads_one_item_at_a_time() {
         json!({"type": "long", "fields": {"p": {"type": "geo_point", "ignore_malformed": true}}});
     let paths = |value: Value| -> Vec<String> {
         let source = json!({ "f": value }).to_string();
-        let found = fields::extract(&mappings(&field), &source).into_iter();
+        let found = fields::extract(&mappings(&field), "1", &source).into_iter();
         found.map(|(path, _)| path).collect()
     };
     assert_eq!(paths(json!([1, 2])), ["f", "f"]);
@@ -34,7 +34,7 @@ fn an_empty_list_is_no_fields() {
 /// The keywords that `{"f": value}` has, by path.
 fn words(field: &Value, value: &Value) -> Vec<(String, String)> {
     let source = json!({ "f": value }).to_string();
-    let found = fields::extract(&mappings(field), &source).into_iter();
+    let found = fields::extract(&mappings(field), "1", &source).into_iter();
     found
         .filter_map(|(path, value)| match value {
             Indexed::Keyword(text) if path != "f" => Some((path, text)),

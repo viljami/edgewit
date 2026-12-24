@@ -1,0 +1,502 @@
+---
+source: crates/edgewit-e2e/tests/compat/join_aggregations.rs
+expression: "answers(&name, asked).await"
+---
+[
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "h": {
+              "top_hits": {
+                "_source": false,
+                "sort": [
+                  "n"
+                ]
+              }
+            }
+          },
+          "children": {
+            "type": "answer"
+          }
+        },
+        "y": {
+          "aggs": {
+            "h": {
+              "top_hits": {
+                "_source": false,
+                "sort": [
+                  "n"
+                ]
+              }
+            }
+          },
+          "parent": {
+            "type": "answer"
+          }
+        }
+      },
+      "query": {
+        "match": {
+          "t": "bread"
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "10",
+          "_score": 0.69947
+        },
+        {
+          "_id": "1",
+          "_score": 0.6196825
+        }
+      ],
+      {
+        "x": {
+          "doc_count": 2,
+          "h": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "3",
+                  "_index": "{index}",
+                  "_routing": "1",
+                  "_score": null,
+                  "sort": [
+                    10
+                  ]
+                },
+                {
+                  "_id": "4",
+                  "_index": "{index}",
+                  "_routing": "1",
+                  "_score": null,
+                  "sort": [
+                    20
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          }
+        },
+        "y": {
+          "doc_count": 0,
+          "h": {
+            "hits": {
+              "hits": [],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 0
+              }
+            }
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "h": {
+              "top_hits": {
+                "_source": false,
+                "sort": [
+                  "n"
+                ]
+              }
+            }
+          },
+          "children": {
+            "type": "answer"
+          }
+        },
+        "y": {
+          "aggs": {
+            "h": {
+              "top_hits": {
+                "_source": false,
+                "sort": [
+                  "n"
+                ]
+              }
+            }
+          },
+          "parent": {
+            "type": "answer"
+          }
+        }
+      },
+      "query": {
+        "term": {
+          "j": "answer"
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "11",
+          "_score": 0.3546175
+        },
+        {
+          "_id": "12",
+          "_score": 0.3546175
+        },
+        {
+          "_id": "3",
+          "_score": 0.3546175
+        },
+        {
+          "_id": "4",
+          "_score": 0.3546175
+        },
+        {
+          "_id": "5",
+          "_score": 0.3546175
+        }
+      ],
+      {
+        "x": {
+          "doc_count": 0,
+          "h": {
+            "hits": {
+              "hits": [],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 0
+              }
+            }
+          }
+        },
+        "y": {
+          "doc_count": 2,
+          "h": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "{index}",
+                  "_routing": "1",
+                  "_score": null,
+                  "sort": [
+                    1
+                  ]
+                },
+                {
+                  "_id": "2",
+                  "_index": "{index}",
+                  "_routing": "1",
+                  "_score": null,
+                  "sort": [
+                    2
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "h": {
+              "top_hits": {
+                "_source": false,
+                "sort": [
+                  "n"
+                ]
+              }
+            }
+          },
+          "children": {
+            "type": "answer"
+          }
+        },
+        "y": {
+          "aggs": {
+            "h": {
+              "top_hits": {
+                "_source": false,
+                "sort": [
+                  "n"
+                ]
+              }
+            }
+          },
+          "parent": {
+            "type": "answer"
+          }
+        }
+      },
+      "min_score": 0.6,
+      "query": {
+        "match": {
+          "t": "oven"
+        }
+      },
+      "size": 0
+    },
+    [
+      [],
+      {
+        "x": {
+          "doc_count": 0,
+          "h": {
+            "hits": {
+              "hits": [],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 0
+              }
+            }
+          }
+        },
+        "y": {
+          "doc_count": 0,
+          "h": {
+            "hits": {
+              "hits": [],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 0
+              }
+            }
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "h": {
+              "top_hits": {
+                "_source": false,
+                "sort": [
+                  "n"
+                ]
+              }
+            }
+          },
+          "children": {
+            "type": "answer"
+          }
+        },
+        "y": {
+          "aggs": {
+            "h": {
+              "top_hits": {
+                "_source": false,
+                "sort": [
+                  "n"
+                ]
+              }
+            }
+          },
+          "parent": {
+            "type": "answer"
+          }
+        }
+      },
+      "query": {
+        "match_none": {}
+      },
+      "size": 0
+    },
+    [
+      [],
+      {
+        "x": {
+          "doc_count": 0,
+          "h": {
+            "hits": {
+              "hits": [],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 0
+              }
+            }
+          }
+        },
+        "y": {
+          "doc_count": 0,
+          "h": {
+            "hits": {
+              "hits": [],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 0
+              }
+            }
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "h": {
+              "top_hits": {
+                "_source": false,
+                "sort": [
+                  "n"
+                ]
+              }
+            }
+          },
+          "children": {
+            "type": "answer"
+          }
+        },
+        "y": {
+          "aggs": {
+            "h": {
+              "top_hits": {
+                "_source": false,
+                "sort": [
+                  "n"
+                ]
+              }
+            }
+          },
+          "parent": {
+            "type": "answer"
+          }
+        }
+      },
+      "post_filter": {
+        "term": {
+          "k": "a"
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        }
+      ],
+      {
+        "x": {
+          "doc_count": 4,
+          "h": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "3",
+                  "_index": "{index}",
+                  "_routing": "1",
+                  "_score": null,
+                  "sort": [
+                    10
+                  ]
+                },
+                {
+                  "_id": "4",
+                  "_index": "{index}",
+                  "_routing": "1",
+                  "_score": null,
+                  "sort": [
+                    20
+                  ]
+                },
+                {
+                  "_id": "5",
+                  "_index": "{index}",
+                  "_routing": "1",
+                  "_score": null,
+                  "sort": [
+                    30
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 4
+              }
+            }
+          }
+        },
+        "y": {
+          "doc_count": 2,
+          "h": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "{index}",
+                  "_routing": "1",
+                  "_score": null,
+                  "sort": [
+                    1
+                  ]
+                },
+                {
+                  "_id": "2",
+                  "_index": "{index}",
+                  "_routing": "1",
+                  "_score": null,
+                  "sort": [
+                    2
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          }
+        }
+      }
+    ]
+  ]
+]

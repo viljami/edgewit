@@ -5,7 +5,8 @@ use super::{scoped, subs};
 #[test]
 fn scoped_keeps_the_query_without_conditions() {
     let query = json!({"match": {"title": "rust"}});
-    assert_eq!(scoped(&query, &[]), query);
+    assert_eq!(scoped(&json!({"query": query}), &[]), query);
+    assert_eq!(scoped(&json!({}), &[]), json!({"match_all": {}}));
 }
 
 #[test]
@@ -16,7 +17,7 @@ fn scoped_filters_the_query_by_every_condition() {
         json!({"range": {"n": {"gte": 1.0}}}),
     ];
     assert_eq!(
-        scoped(&query, &conditions),
+        scoped(&json!({"query": query}), &conditions),
         json!({"bool": {"must": [{"match_all": {}}], "filter": conditions}})
     );
 }

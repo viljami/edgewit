@@ -1,0 +1,371 @@
+---
+source: crates/edgewit-e2e/tests/compat/join_queries.rs
+expression: "queries(&name, asked).await"
+---
+[
+  [
+    {
+      "query": {
+        "has_parent": {
+          "parent_type": "question",
+          "query": {
+            "match_all": {}
+          }
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "parent_type": "question",
+          "query": {
+            "match": {
+              "t": "bread oven"
+            }
+          },
+          "score": true
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "3",
+          "_score": 0.6196825
+        },
+        {
+          "_id": "4",
+          "_score": 0.6196825
+        },
+        {
+          "_id": "6",
+          "_score": 0.6196825
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "parent_type": "answer",
+          "query": {
+            "match_all": {}
+          }
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "parent_type": "answer",
+          "query": {
+            "match": {
+              "t": "bread oven"
+            }
+          },
+          "score": true
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "7",
+          "_score": 0.32723686
+        },
+        {
+          "_id": "8",
+          "_score": 0.32723686
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "parent_type": "vote",
+          "query": {
+            "match_all": {}
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "[has_parent] join field [j] doesn't hold [vote] as a parent"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "parent_type": "vote",
+          "query": {
+            "match": {
+              "t": "bread oven"
+            }
+          },
+          "score": true
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "[has_parent] join field [j] doesn't hold [vote] as a parent"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "parent_type": "other",
+          "query": {
+            "match_all": {}
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "[has_parent] join field [j] doesn't hold [other] as a parent"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "parent_type": "other",
+          "query": {
+            "match": {
+              "t": "bread oven"
+            }
+          },
+          "score": true
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "[has_parent] join field [j] doesn't hold [other] as a parent"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "boost": 2,
+          "parent_type": "question",
+          "query": {
+            "match": {
+              "t": "bread oven"
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "3",
+          "_score": 2.0
+        },
+        {
+          "_id": "4",
+          "_score": 2.0
+        },
+        {
+          "_id": "6",
+          "_score": 2.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "boost": 2,
+          "parent_type": "question",
+          "query": {
+            "match": {
+              "t": "bread oven"
+            }
+          },
+          "score": true
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "3",
+          "_score": 1.239365
+        },
+        {
+          "_id": "4",
+          "_score": 1.239365
+        },
+        {
+          "_id": "6",
+          "_score": 1.239365
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "parent_type": "question",
+          "query": {
+            "match": {
+              "t": "bread oven"
+            }
+          },
+          "score": "x"
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Failed to parse value [x] as only [true] or [false] are allowed.",
+      "illegal_argument_exception",
+      "Failed to parse value [x] as only [true] or [false] are allowed."
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "_name": "x",
+          "parent_type": "question",
+          "query": {
+            "match": {
+              "t": "bread oven"
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "3",
+          "_score": 1.0,
+          "matched_queries": [
+            "x"
+          ]
+        },
+        {
+          "_id": "4",
+          "_score": 1.0,
+          "matched_queries": [
+            "x"
+          ]
+        },
+        {
+          "_id": "6",
+          "_score": 1.0,
+          "matched_queries": [
+            "x"
+          ]
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "other": 1,
+          "parent_type": "question",
+          "query": {
+            "match": {
+              "t": "bread oven"
+            }
+          }
+        }
+      }
+    },
+    [
+      "parsing_exception",
+      "[has_parent] query does not support [other]",
+      "parsing_exception",
+      "[has_parent] query does not support [other]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "ignore_unmapped": true,
+          "parent_type": "other",
+          "query": {
+            "match_all": {}
+          }
+        }
+      }
+    },
+    [
+      [],
+      null
+    ]
+  ]
+]

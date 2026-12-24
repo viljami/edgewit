@@ -1,0 +1,211 @@
+---
+source: crates/edgewit-e2e/tests/compat/join_queries.rs
+expression: "queries(&name, asked).await"
+---
+[
+  [
+    {
+      "query": {
+        "parent_id": {
+          "id": "1",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "3",
+          "_score": 0.362958
+        },
+        {
+          "_id": "4",
+          "_score": 0.362958
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "parent_id": {
+          "id": 1,
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "3",
+          "_score": 0.362958
+        },
+        {
+          "_id": "4",
+          "_score": 0.362958
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "parent_id": {
+          "boost": 3,
+          "id": "2",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "12",
+          "_score": 1.4315755
+        },
+        {
+          "_id": "5",
+          "_score": 1.4315755
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "parent_id": {
+          "id": "10",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "parent_id": {
+          "id": "1",
+          "type": "note.short"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "6",
+          "_score": 0.362958
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "parent_id": {
+          "id": "3",
+          "type": "vote"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "7",
+          "_score": 0.37576297
+        },
+        {
+          "_id": "8",
+          "_score": 0.37576297
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "parent_id": {
+          "id": "1",
+          "type": "question"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "[parent_id] no relation found for child [question]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "parent_id": {
+          "id": "1",
+          "type": "other"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "[parent_id] no relation found for child [other]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "parent_id": {
+          "id": "1",
+          "ignore_unmapped": true,
+          "type": "other"
+        }
+      }
+    },
+    [
+      [],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "parent_id": {
+          "id": "1"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "[parent_id] no relation found for child [null]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "parent_id": {
+          "id": "1",
+          "type": "answer",
+          "x": 1
+        }
+      }
+    },
+    [
+      "parsing_exception",
+      "[parent_id] query does not support [x]",
+      "parsing_exception",
+      "[parent_id] query does not support [x]"
+    ]
+  ]
+]

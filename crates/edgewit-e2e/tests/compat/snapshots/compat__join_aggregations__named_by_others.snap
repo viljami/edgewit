@@ -1,0 +1,325 @@
+---
+source: crates/edgewit-e2e/tests/compat/join_aggregations.rs
+expression: "aggregated(&name, asked).await"
+---
+[
+  [
+    {
+      "aggs": {
+        "k": {
+          "aggs": {
+            "kept": {
+              "bucket_selector": {
+                "buckets_path": {
+                  "c": "x>_count"
+                },
+                "script": "params.c > 1"
+              }
+            },
+            "x": {
+              "aggs": {
+                "n": {
+                  "sum": {
+                    "field": "n"
+                  }
+                }
+              },
+              "children": {
+                "type": "answer"
+              }
+            }
+          },
+          "terms": {
+            "field": "k"
+          }
+        },
+        "most": {
+          "max_bucket": {
+            "buckets_path": "k>x>n"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 4,
+              "key": "a",
+              "x": {
+                "doc_count": 2,
+                "n": {
+                  "value": 30.0
+                }
+              }
+            },
+            {
+              "doc_count": 3,
+              "key": "b",
+              "x": {
+                "doc_count": 2,
+                "n": {
+                  "value": 80.0
+                }
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "most": {
+          "keys": [
+            "b"
+          ],
+          "value": 80.0
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "k": {
+          "aggs": {
+            "both": {
+              "bucket_script": {
+                "buckets_path": {
+                  "count": "x._count",
+                  "n": "x>n"
+                },
+                "script": "params.n"
+              }
+            },
+            "x": {
+              "aggs": {
+                "n": {
+                  "sum": {
+                    "field": "n"
+                  }
+                }
+              },
+              "children": {
+                "type": "answer"
+              }
+            }
+          },
+          "terms": {
+            "field": "k"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "k": {
+          "buckets": [
+            {
+              "both": {
+                "value": 30.0
+              },
+              "doc_count": 4,
+              "key": "a",
+              "x": {
+                "doc_count": 2,
+                "n": {
+                  "value": 30.0
+                }
+              }
+            },
+            {
+              "both": {
+                "value": 80.0
+              },
+              "doc_count": 3,
+              "key": "b",
+              "x": {
+                "doc_count": 2,
+                "n": {
+                  "value": 80.0
+                }
+              }
+            },
+            {
+              "both": {
+                "value": 0.0
+              },
+              "doc_count": 1,
+              "key": "z",
+              "x": {
+                "doc_count": 0,
+                "n": {
+                  "value": 0.0
+                }
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "most": {
+          "max_bucket": {
+            "buckets_path": "x>n"
+          }
+        },
+        "x": {
+          "aggs": {
+            "n": {
+              "sum": {
+                "field": "n"
+              }
+            }
+          },
+          "children": {
+            "type": "answer"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "action_request_validation_exception",
+      "Validation Failed: 1: The first aggregation in buckets_path must be a multi-bucket aggregation for aggregation [most] found :org.opensearch.join.aggregations.ChildrenAggregationBuilder for buckets path: x>n;",
+      "action_request_validation_exception",
+      "Validation Failed: 1: The first aggregation in buckets_path must be a multi-bucket aggregation for aggregation [most] found :org.opensearch.join.aggregations.ChildrenAggregationBuilder for buckets path: x>n;"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "most": {
+          "max_bucket": {
+            "buckets_path": "x>n"
+          }
+        },
+        "x": {
+          "aggs": {
+            "n": {
+              "sum": {
+                "field": "n"
+              }
+            }
+          },
+          "parent": {
+            "type": "answer"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "action_request_validation_exception",
+      "Validation Failed: 1: The first aggregation in buckets_path must be a multi-bucket aggregation for aggregation [most] found :org.opensearch.join.aggregations.ParentAggregationBuilder for buckets path: x>n;",
+      "action_request_validation_exception",
+      "Validation Failed: 1: The first aggregation in buckets_path must be a multi-bucket aggregation for aggregation [most] found :org.opensearch.join.aggregations.ParentAggregationBuilder for buckets path: x>n;"
+    ]
+  ]
+]

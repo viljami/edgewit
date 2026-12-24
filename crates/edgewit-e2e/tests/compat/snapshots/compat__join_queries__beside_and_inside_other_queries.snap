@@ -1,0 +1,383 @@
+---
+source: crates/edgewit-e2e/tests/compat/join_queries.rs
+expression: "queries(&name, asked).await"
+---
+[
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "has_child": {
+              "query": {
+                "term": {
+                  "k": "a"
+                }
+              },
+              "type": "vote"
+            }
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "parent_type": "answer",
+          "query": {
+            "has_parent": {
+              "parent_type": "question",
+              "query": {
+                "match": {
+                  "t": "bread"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "has_parent": {
+              "parent_type": "question",
+              "query": {
+                "match": {
+                  "t": "bread"
+                }
+              }
+            }
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "has_child": {
+                "query": {
+                  "range": {
+                    "n": {
+                      "gte": 15
+                    }
+                  }
+                },
+                "type": "answer"
+              }
+            }
+          ],
+          "must": [
+            {
+              "match": {
+                "t": "bread"
+              }
+            }
+          ]
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 0.6196825
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "bool": {
+          "must": [
+            {
+              "match": {
+                "t": "bread"
+              }
+            }
+          ],
+          "must_not": [
+            {
+              "has_child": {
+                "query": {
+                  "match_all": {}
+                },
+                "type": "answer"
+              }
+            }
+          ]
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "10",
+          "_score": 0.69947
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "bool": {
+          "must": [
+            {
+              "match_all": {}
+            }
+          ],
+          "should": [
+            {
+              "has_child": {
+                "query": {
+                  "match": {
+                    "t": "oven"
+                  }
+                },
+                "score_mode": "sum",
+                "type": "answer"
+              }
+            }
+          ]
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.5874628
+        },
+        {
+          "_id": "2",
+          "_score": 1.3272369
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "constant_score": {
+          "boost": 3,
+          "filter": {
+            "has_parent": {
+              "parent_type": "question",
+              "query": {
+                "match_all": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "12",
+          "_score": 3.0
+        },
+        {
+          "_id": "3",
+          "_score": 3.0
+        },
+        {
+          "_id": "4",
+          "_score": 3.0
+        },
+        {
+          "_id": "5",
+          "_score": 3.0
+        },
+        {
+          "_id": "6",
+          "_score": 3.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "bool": {
+          "should": [
+            {
+              "has_child": {
+                "_name": "outside",
+                "query": {
+                  "term": {
+                    "k": {
+                      "_name": "inside",
+                      "value": "a"
+                    }
+                  }
+                },
+                "type": "answer"
+              }
+            },
+            {
+              "match_all": {}
+            }
+          ]
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 2.0,
+          "matched_queries": [
+            "outside",
+            "inside"
+          ]
+        },
+        {
+          "_id": "2",
+          "_score": 2.0,
+          "matched_queries": [
+            "outside"
+          ]
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0,
+          "matched_queries": [
+            "inside"
+          ]
+        },
+        {
+          "_id": "3",
+          "_score": 1.0,
+          "matched_queries": [
+            "inside"
+          ]
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0,
+          "matched_queries": [
+            "inside"
+          ]
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ]
+]

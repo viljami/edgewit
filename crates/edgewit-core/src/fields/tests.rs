@@ -25,7 +25,7 @@ fn mappings() -> Mappings {
 fn documents_yield_their_mapped_values_by_path() {
     let source = r#"{"k":["x",5],"n":"7.9","p":2,"r":0.1,"f":"","at":"2026-01-02","es":1,
         "meta":[{"tag":"a"},{"tag":null}],"meta.tag":"b","nope":1}"#;
-    let mut values = extract(&mappings(), source);
+    let mut values = extract(&mappings(), "1", source);
     values.sort_by(|a, b| a.0.cmp(&b.0));
     assert_eq!(
         values,
@@ -55,6 +55,7 @@ fn keywords_are_normalized() {
 
     let mut values = extract(
         &mappings,
+        "1",
         r#"{"k": ["AB", "ABCD", true], "t": "Ab", "n": 5}"#,
     );
 
@@ -136,7 +137,7 @@ fn what_nothing_reads_is_not_indexed() {
     let paths = |values: Vec<(String, Indexed)>| -> Vec<String> {
         values.into_iter().map(|(path, _)| path).collect()
     };
-    let mut found = paths(indexed(&mappings, &source.to_string()));
+    let mut found = paths(indexed(&mappings, "1", &source.to_string()));
     found.sort();
     assert_eq!(found, ["column", "day", "o.n", "term"]);
     assert_eq!(paths(of_object(&mappings, "o", &source["o"], &[])), ["o.n"]);
@@ -177,7 +178,7 @@ fn lenient(skips: bool) -> Mappings {
 #[case::silent(json!({"k": {"a": 1}, "f": "x"}), &[])]
 fn a_document_names_the_fields_it_skipped(#[case] source: Value, #[case] names: &[&str]) {
     let source = source.to_string();
-    let indexed: Vec<Indexed> = indexed(&lenient(true), &source)
+    let indexed: Vec<Indexed> = indexed(&lenient(true), "1", &source)
         .into_iter()
         .filter_map(|(path, value)| (path == IGNORED).then_some(value))
         .collect();
@@ -195,7 +196,7 @@ fn a_document_names_the_fields_it_skipped(#[case] source: Value, #[case] names: 
 #[test]
 fn what_fits_beside_a_skipped_value_is_kept() {
     let source = json!({"n": [1, "x", 2], "g": [[1, 2], "x!"]}).to_string();
-    let values = extract(&lenient(true), &source);
+    let values = extract(&lenient(true), "1", &source);
 
     assert_eq!(
         values,
