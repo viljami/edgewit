@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 14.9.0
 ---
 
 [Parents and children](../../guides/parents-and-children/): the field type `join`, the queries `has_child`, `has_parent` and `parent_id`, and the
