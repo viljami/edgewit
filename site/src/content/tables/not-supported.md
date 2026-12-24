@@ -13,7 +13,7 @@
 
 | Mapping parameters | `locale` on dates; a `fielddata_frequency_filter` that leaves words out; `index_options: freqs` on `keyword`; the setting `index.mapping.coerce` |
 
-| Analysis | the filters `condition`, `predicate_token_filter`, `min_hash`, `delimited_payload`, `delimited_term_freq`, `type_as_payload`, `concatenate_graph`, `hyphenation_decompounder`, `hunspell`; the tokenizers `classic` and `uax_url_email`; the `snowball` analyzer; word lists from files (`*_path`) |
+| Analysis | the filters `condition`, `predicate_token_filter`, `min_hash`, `delimited_payload`, `delimited_term_freq`, `type_as_payload`, `concatenate_graph`, `hyphenation_decompounder`, `hunspell`; word lists from files (`*_path`) |
 
 | Index APIs | `_segments`, `_search_shards`, `_termvectors`, `/{index}/_source/{id}` |
 
