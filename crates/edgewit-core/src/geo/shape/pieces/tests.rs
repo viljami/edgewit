@@ -4,7 +4,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{Indexable, Piece, decode, degrees, spot, spot_up};
-use crate::geo::shape::{Reading, read};
+use crate::geo::shape::{Geometry, Path, Place, Reading, read};
 
 fn cut(shape: &Value, right: bool) -> Vec<Piece> {
     let how = Reading {
@@ -212,4 +212,32 @@ fn an_area_half_around_the_earth_stays_where_it_is() {
 fn a_latitude_past_a_pole_comes_down_again(#[case] given: f64, #[case] expected: f64) {
     let found = crate::geo::shape::rings::latitude(given);
     assert_eq!(thousandths(found), thousandths(expected));
+}
+
+/// An area with as many `corners`, all of them needed, that is cut at once.
+fn round(corners: u32) -> Vec<Path> {
+    let place = |corner: u32| {
+        let turn = std::f64::consts::TAU * f64::from(corner) / f64::from(corners);
+        Place {
+            x: 50.0 * turn.cos(),
+            y: 50.0 * turn.sin(),
+            z: None,
+        }
+    };
+    vec![(0..corners).chain([0]).map(place).collect()]
+}
+
+#[rstest]
+#[case::an_area(Geometry::Polygon(round(99_999)), true)]
+#[case::one_corner_more(Geometry::Polygon(round(100_000)), false)]
+#[case::corners_of_holes(Geometry::Polygon([round(60_000), round(60_000)].concat()), false)]
+#[case::many_small_areas(Geometry::MultiPolygon(vec![round(1000); 200]), true)]
+#[case::too_many_areas(Geometry::MultiPolygon(vec![round(50_000); 5]), false)]
+#[case::in_a_collection(Geometry::Collection(vec![Geometry::Polygon(round(50_000)); 5]), false)]
+fn an_area_has_only_so_many_corners(#[case] shape: Geometry, #[case] fits: bool) {
+    let found = Indexable::of(&shape, true)
+        .map(|_| ())
+        .map_err(|error| error.reason);
+    let why = "The areas of a shape can have 100000 corners, or more when they are many small ones";
+    assert_eq!(found, if fits { Ok(()) } else { Err(why.to_owned()) });
 }
