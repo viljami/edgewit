@@ -1,4 +1,4 @@
-# 0228. `search_as_you_type`
+# 0230. `search_as_you_type`
 
 Status: accepted. Spec §4 (mappings).
 
