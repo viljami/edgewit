@@ -149,3 +149,37 @@ fn a_hidden_field_is_in_no_object(#[case] query: Value, #[case] shown: Value) {
         .collect();
     assert_eq!(json!(objects), shown);
 }
+
+/// Without a document that may match there are no objects to search, whatever finds them.
+#[rstest]
+#[case::terms(json!({"terms": {"c.k": ["x", "y"]}}))]
+#[case::numbers(json!({"terms": {"c.p": [7, 8]}}))]
+#[case::ids(json!({"ids": {"values": ["x"]}}))]
+#[case::prefix(json!({"prefix": {"c.k": "x"}}))]
+#[case::wildcard(json!({"wildcard": {"c.k": "x*y"}}))]
+#[case::regexp(json!({"regexp": {"c.k": "x.*"}}))]
+#[case::fuzzy(json!({"fuzzy": {"c.k": "xyz"}}))]
+#[case::range(json!({"range": {"c.k": {"gt": "x"}}}))]
+#[case::phrase(json!({"match_phrase": {"c.x": "x y"}}))]
+fn no_objects_are_searched(#[case] clause: Value) {
+    let index = index(&[
+        json!({"c": [{"k": "a", "p": 1, "x": "a b"}]}),
+        json!({"n": 1}),
+    ]);
+    let search = |body: &Value| index.search(body, Restriction::default());
+    let both = json!({"bool": {"filter": [clause, {"term": {"c.p": 1}}]}});
+    let query = json!({"nested": {"path": "c", "query": both, "inner_hits": {}}});
+    assert!(search(&json!({ "query": query })).hits.is_empty());
+
+    let inside = json!({"nested": {"path": "c"}, "aggs": {
+        "f": {"filter": clause},
+        "back": {"reverse_nested": {}, "aggs": {"f": {"filter": clause}}},
+    }});
+    let body = json!({"query": {"term": {"n": 1}}, "aggs": {"c": inside}});
+    let none = json!({"doc_count": 0});
+    let back = json!({"doc_count": 0, "f": none});
+    assert_eq!(
+        search(&body).aggregations.unwrap()["c"],
+        json!({"doc_count": 0, "f": none, "back": back})
+    );
+}
