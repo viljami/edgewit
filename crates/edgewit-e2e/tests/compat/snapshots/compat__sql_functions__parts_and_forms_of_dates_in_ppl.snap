@@ -1,0 +1,83 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_functions.rs
+expression: ppl
+---
+year(ts) | int | 1999 2024 2023 2024 null
+year('2024-02-03') | int | 2024
+quarter(ts) | int | 3 1 4 1 null
+month(ts) | int | 7 1 12 2 null
+month_of_year(ts) | int | 7 1 12 2 null
+day(ts) | int | 4 31 31 29 null
+dayofmonth(ts) | int | 4 31 31 29 null
+day_of_month(ts) | int | 4 31 31 29 null
+dayofweek(ts) | int | 1 4 1 5 null
+day_of_week(ts) | int | 1 4 1 5 null
+weekday(ts) | int | 6 2 6 3 null
+dayofyear(ts) | int | 185 31 365 60 null
+day_of_year(ts) | int | 185 31 365 60 null
+week(ts) | int | 27 4 53 8 null
+week(ts,1) | int | 26 5 52 9 null
+week('2024-01-01',3) | int | 1
+week('2023-12-31',6) | int | 1
+week_of_year(ts) | int | 27 4 53 8 null
+yearweek(ts) | int | 199927 202404 202353 202408 null
+yearweek(ts,1) | int | 199926 202405 202352 202409 null
+hour(ts) | int | 12 10 0 23 null
+hour_of_day(ts) | int | 12 10 0 23 null
+minute(ts) | int | 0 15 0 59 null
+minute_of_hour(ts) | int | 0 15 0 59 null
+minute_of_day(ts) | int | 720 615 0 1439 null
+second(ts) | int | 0 30 0 59 null
+second_of_minute(ts) | int | 0 30 0 59 null
+microsecond(ts) | int | 0 0 0 123000 null
+dayname(ts) | string | "Sunday" "Wednesday" "Sunday" "Thursday" null
+monthname(ts) | string | "July" "January" "December" "February" null
+date(ts) | date | "1999-07-04" "2024-01-31" "2023-12-31" "2024-02-29" null
+time(ts) | time | "12:00:00" "10:15:30" "00:00:00" "23:59:59.123" null
+timestamp('2024-01-01') | timestamp | "2024-01-01 00:00:00"
+datetime('2024-01-01 00:00:00') | timestamp | "2024-01-01 00:00:00"
+datetime('2024-01-01 00:00:00','+02:00') | timestamp | "2024-01-01 02:00:00"
+datetime('2024-01-01 00:00:00+01:00') | timestamp | "2024-01-01 00:00:00"
+datetime('2024-01-01 00:00:00+01:00','+03:00') | timestamp | "2024-01-01 02:00:00"
+datetime('x') | timestamp | null
+last_day(ts) | date | "1999-07-31" "2024-01-31" "2023-12-31" "2024-02-29" null
+last_day('2023-02-10') | date | "2023-02-28"
+str_to_date('2024-01-02 03:04:05','%Y-%m-%d %H:%i:%s') | timestamp | "2024-01-02 03:04:05"
+str_to_date('01,5,2013','%d,%m,%Y') | timestamp | "2013-05-01 00:00:00"
+str_to_date('x','%Y') | timestamp | null
+date_format(ts,'%a %b %c %D %d %e %f %H %h %I %i %j %k %l %M %m %p %r %S %s %T %U %u %V %v %W %w %X %x %Y %y %% q %q') | string | "Sun Jul 07 4th 04 4 000000 12 12 12 00 185 12 12 July 07 PM 12:00:00 PM 00 00 12:00:00 27 26 27 26 Sunday 7 1999 1999 1999 99 % q q" "Wed Jan 01 31st 31 31 000000 10 10 10 15 031 10 10 January 01 AM 10:15:30 AM 30 30 10:15:30 4 5 4 5 Wednesday 3 2024 2024 2024 24 % q q" "Sun Dec 12 31st 31 31 000000 00 12 12 00 365 0 12 December 12 AM 12:00:00 AM 00 00 00:00:00 53 52 53 52 Sunday 7 2023 2023 2023 23 % q q" "Thu Feb 02 29th 29 29 123000 23 11 11 59 060 23 11 February 02 PM 11:59:59 PM 59 59 23:59:59 8 9 8 9 Thursday 4 2024 2024 2024 24 % q q" null
+date_format(DATE('2024-01-01'),'%H') | string | "00"
+time_format(ts,'%H:%i %Y %d %f') | string | "12:00 0000 00 000000" "10:15 0000 00 000000" "00:00 0000 00 000000" "23:59 0000 00 123000" null
+time_format('10:11:12','%r %T %p %k %l') | string | "10:11:12 AM 10:11:12 AM 10 10"
+get_format(DATE,'USA') | string | "%m.%d.%Y"
+get_format(TIME,'EUR') | string | "%H.%i.%s"
+get_format(TIMESTAMP,'ISO') | string | "%Y-%m-%d %H:%i:%s"
+date(ts) in ('2024-01-31') | boolean | false true false false null
+date_format(ts,'yyyy-MM-dd') | string | "1999-07-04" "2024-01-31" "2023-12-31" "2024-02-29" null
+date_format(ts,'yyyy %Y') | string | "1999 1999" "2024 2024" "2023 2023" "2024 2024" null
+str_to_date('2024-05','%Y-%m') | timestamp | null
+str_to_date('2024','%Y') | timestamp | null
+str_to_date('2024-05-06 07','%Y-%m-%d %H') | timestamp | "2024-05-06 07:00:00"
+str_to_date('24-5-6','%y-%c-%e') | timestamp | "2024-05-06 00:00:00"
+str_to_date('2024-05-06 extra','%Y-%m-%d') | timestamp | "2024-05-06 00:00:00"
+str_to_date('2024-060','%Y-%j') | timestamp | null
+str_to_date('Mon Jan 1 2024','%a %b %e %Y') | timestamp | "2024-01-01 00:00:00"
+str_to_date('2024-05-06 1:2:3.5','%Y-%m-%d %H:%i:%s.%f') | timestamp | "2024-05-06 01:02:03"
+time_format(ts,'%f %s %S %i %h %I %l %p') | string | "000000 00 00 00 12 12 12 PM" "000000 30 30 15 10 10 10 AM" "000000 00 00 00 12 12 12 AM" "123000 59 59 59 11 11 11 PM" null
+datetime('2024-01-01') | timestamp | null
+datetime('2024-01-01 00:00:00','Europe/Helsinki') | timestamp | "2024-01-01 02:00:00"
+datetime('2024-01-01 00:00:00','+20:00') | timestamp | null
+datetime('2024-01-01T00:00:00Z','+02:00') | timestamp | null
+timestamp('2024-01-01 10:00') | timestamp | "2024-01-01 10:00:00"
+time('10:11') | time | "10:11:00"
+time('10:00:00.123456789') | time | "10:00:00.123456789"
+time(DATE('2024-01-01')) | time | "00:00:00"
+timestamp('2024-01-01 10:00:00.123456789') | timestamp | "2024-01-01 10:00:00.123456789"
+month('2024-01-01 10:00:00') | int | 1
+microsecond(DATE('2024-01-01')) | int | 0
+dayname('2024-01-01 10:00:00') | string | "Monday"
+get_format(DATE,'nope') | string | null
+time(ts) < date(ts) | boolean | false false false false null
+minute_of_day('10:11') | int | 611
+yearweek('2023-01-01') | int | 202301
+yearweek('2023-01-01',0) | int | 202301

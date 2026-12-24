@@ -80,9 +80,9 @@ fn stats_runs_grouped_with_aggregates_first_and_sums_of_floats_as_doubles() {
             .map(|column| (column.name.as_str(), column.kind.clone()))
             .collect::<Vec<_>>(),
         [
-            ("sum(f)", FieldType::Double),
-            ("count()", FieldType::Long),
-            ("k", FieldType::Keyword)
+            ("sum(f)", FieldType::Double.into()),
+            ("count()", FieldType::Long.into()),
+            ("k", FieldType::Keyword.into())
         ]
     );
 }

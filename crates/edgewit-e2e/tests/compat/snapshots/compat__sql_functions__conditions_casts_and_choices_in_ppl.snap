@@ -1,0 +1,111 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_functions.rs
+expression: ppl
+---
+if(n>2,'x','y') | string | "x" "y" "x" "y" "y"
+if(n>2,1,2.5) | double | 1.0 2.5 1.0 2.5 2.5
+ifnull(f,0) | double | 9.0 1.5 0.0 2.5 0.5
+nullif(n,1) | int | 5 null 3 2 -4
+typeof(ts) | string | "TIMESTAMP"
+typeof(date(ts)) | string | "DATE"
+typeof(n) | string | "INT"
+typeof(f) | string | "DOUBLE"
+typeof(k) | string | "STRING"
+typeof(b) | string | "BOOLEAN"
+typeof(1) | string | "INT"
+typeof(1.5) | string | "DOUBLE"
+typeof(n+1) | string | "BIGINT"
+cast(n as string) | string | "5" "1" "3" "2" "-4"
+cast(f as int) | int | 9 1 null 2 0
+cast(-1.7 as int) | int | -1
+cast(n as double) | double | 5.0 1.0 3.0 2.0 -4.0
+cast(n as float) | float | 5.0 1.0 3.0 2.0 -4.0
+cast(n as long) | bigint | 5 1 3 2 -4
+cast('12' as int) | int | 12
+cast('1.5' as double) | double | 1.5
+cast(ts as date) | date | "1999-07-04" "2024-01-31" "2023-12-31" "2024-02-29" null
+cast(ts as time) | time | "12:00:00" "10:15:30" "00:00:00" "23:59:59.123" null
+cast(ts as string) | string | "1999-07-04 12:00:00" "2024-01-31 10:15:30" "2023-12-31 00:00:00" "2024-02-29 23:59:59.123" null
+cast(b as int) | int | 0 1 1 0 null
+cast(b as string) | string | "FALSE" "TRUE" "TRUE" "FALSE" null
+cast(1.0 as string) | string | "1.0"
+cast(0.1 as float) | float | 0.1
+cast('2024-01-01' as timestamp) | timestamp | "2024-01-01 00:00:00"
+cast('true' as boolean) | boolean | true
+cast('yes' as boolean) | boolean | null
+cast(2 as boolean) | boolean | true
+n -1 | bigint | 4 0 2 1 -5
+n%2 | int | 1 1 1 0 0
+n % 2 | int | 1 1 1 0 0
+n+1 | bigint | 6 2 4 3 -3
+n+f | double | 14.0 2.5 null 4.5 -3.5
+n/2 | int | 2 0 1 1 -2
+n/2.0 | double | 2.5 0.5 1.5 1.0 -2.0
+n/0 | int | null
+5 % 3 | int | 2
+-5 % 3 | int | -2
+5.5 % 2 | double | 1.5
+1 + 2 * 3 - 4 / 2 | bigint | 5
+3000000000 + 1 | bigint | 3000000001
+f = 1.5 | boolean | false true null false false
+n > 1 and b | boolean | false false true false false
+n > 1 or b | boolean | true true true true null
+not b | boolean | true false false true null
+b = true | boolean | false true true false null
+k = 'a' | boolean | false true true false false
+k like 'A%' | boolean | true true true false false
+k regexp 'a.*' | boolean | false true true false false
+n in (1,2) | boolean | false true false true false
+n not in (1,2) | boolean | true false true false true
+n between 2 and 3 | boolean | false false true true false
+n not between 2 and 3 | boolean | true true false false true
+ts > '2024-01-01' | boolean | false true false true null
+ts = date('2024-01-01') | boolean | false false false false null
+date(ts) > '2024-01-01' | boolean | false true false true null
+time(ts) > '10:00:00' | boolean | true true false true null
+ts between '2024-01-01' and '2024-02-01' | boolean | false true false false null
+1 = 1.0 | boolean | true
+true | boolean | true
+10000000000 | bigint | 10000000000
+ifnull(n,1.5) | double | 5.0 1.0 3.0 2.0 -4.0
+nullif(k,'a') | string | "Ab" null null "b" "c"
+cast(k as boolean) | boolean | null
+cast(3000000000 as int) | int | null
+cast(date(ts) as timestamp) | timestamp | "1999-07-04 00:00:00" "2024-01-31 00:00:00" "2023-12-31 00:00:00" "2024-02-29 00:00:00" null
+cast(n as boolean) | boolean | true
+cast(t as string) | string | "hello Ab" "hello a" "hello a" "hello b" "hello c"
+cast(n as integer) | int | 5 1 3 2 -4
+ts in ('2024-01-31 10:15:30') | boolean | false true false false null
+k between 'a' and 'b' | boolean | false true true true false
+k regexp 'A' | boolean | true false false false false
+k regexp 'Ab|b' | boolean | true false false true false
+n is null and true | boolean | false
+typeof(t) | string | "STRING"
+typeof(interval 1 day) | string | "INTERVAL"
+typeof(ts > ts) | string | "BOOLEAN"
+b = 'true' | boolean | false true true false null
+date(ts) = ts | boolean | false false true false null
+time(ts) = ts | boolean | false false false false null
+cast(1 as double) / 3 | double | 0.3333333333333333
+1.0 / 3 | double | 0.3333333333333333
+cast(1 as float) / 3 | float | 0.33333334
+isnull(f) | boolean | false false true false false
+isnotnull(f) | boolean | true true false true true
+cast('1.2.3.4' as ip) | ip | "1.2.3.4"
+case(n>2,'big',n>0,'mid' else 'small') | string | "big" "mid" "big" "mid" "small"
+2147483647 + 1 | bigint | 2147483648
+b xor true | boolean | true false false true null
+f is null | boolean | false false true false false
+f is not null | boolean | true true false true true
+'1' = 1 | boolean | true
+n = '1' | boolean | false true false false false
+k > 1 | boolean | null
+INTERVAL 1 DAY | interval | 1
+INTERVAL 2 HOUR | interval | 2
+n+k | double | null
+cast('5.5' as int) | int | null
+cast('x' as int) | int | null
+cast('x' as double) | double | null
+n in (1,2.5) | boolean | false true false false false
+n between 1.5 and 2.5 | boolean | false false false true false
+100000 * 100000 | bigint | 10000000000
