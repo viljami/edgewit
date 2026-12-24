@@ -9,6 +9,7 @@ use axum::http::{Method, StatusCode};
 use axum_test::TestServer;
 use edgewit::{alerting::run, forward::run::Source, node::Node};
 use edgewit_core::{catalog::Catalog, engine::Engine};
+use rstest::rstest;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -307,20 +308,31 @@ async fn a_dry_run_and_a_monitor_that_is_not_stored_keep_no_alert() {
     assert_eq!(app.alerts("").await.1, 0);
 }
 
+/// As OpenSearch 3.10: a message that reads a result the failed search did not give is refused before its channel is
+/// looked for.
+#[rstest]
+#[case::a_message_without_results(
+    "{{ctx.monitor.name}}",
+    "Unable to find a Notification Channel or Destination config with id [nope]"
+)]
+#[case::a_message_that_reads_one(
+    "{{ctx.results.0.hits.total.value}}",
+    "Failed to get value for ctx.results.0.hits.total.value @[query-template:1]"
+)]
 #[tokio::test]
-async fn a_run_that_fails_makes_an_alert_that_says_why() {
+async fn a_run_that_fails_makes_an_alert_that_says_why(#[case] message: &str, #[case] error: &str) {
     let app = App::start().await;
     let monitor = with(|monitor| {
         monitor["inputs"][0]["search"]["query"] = json!({"query": {"zzz": {}}});
         let trigger = &mut monitor["triggers"][0]["query_level_trigger"];
         trigger["actions"][0]["destination_id"] = json!("nope");
+        trigger["actions"][0]["message_template"]["source"] = json!(message);
     });
     let id = app.create(monitor).await;
     let answer = app.run(&id).await;
     let reason = answer["input_results"]["error"].as_str().expect("an error");
     assert!(reason.contains("zzz"), "{reason}");
     let action = &answer["trigger_results"]["T"]["action_results"]["A"];
-    let error = "Unable to find a Notification Channel or Destination config with id [nope]";
     assert_eq!(
         (&action["error"], &action["output"]),
         (&json!(error), &json!({}))
