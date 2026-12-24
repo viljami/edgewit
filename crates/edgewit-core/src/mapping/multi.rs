@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{FieldType, Options, Properties, parse_field};
+use super::{FieldType, Options, Properties, parse_field, typing::Typed};
 use crate::{analysis::params, document::preview, error::IndexError};
 
 pub(super) const PARAM: &str = "fields";
@@ -37,6 +37,12 @@ impl FieldType {
             Self::Text(text) => &text.fields,
             _ => &NONE,
         }
+    }
+
+    /// Whether it is a field that a `search_as_you_type` field has below it, which the mapping does not show.
+    #[must_use]
+    pub fn is_hidden(&self) -> bool {
+        matches!(self, Self::Text(text) if text.typed.is_some_and(Typed::is_hidden))
     }
 
     /// The field itself, and its multi-fields unless it keeps them as `text` does.

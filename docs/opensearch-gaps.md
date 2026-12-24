@@ -27,7 +27,7 @@ Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`
 `composed_of`, `_cat/{master,cluster_manager,pending_tasks,thread_pool,allocation,repositories,snapshots,segments,recovery}`,
 `_cluster/state` and `_cluster/health/{index}` with `level=indices` and `level=shards`, `_cluster/stats`, `_cat/{nodeattrs,fielddata}`. Done in 13.2.0 (ADR 0220): search
 templates and `_scripts`. Done in 14.1.0 (ADR 0222): `_source/{id}`, `_search_shards`, `_segments`, `_shard_stores`, `_cat` and `_cat/tasks`. Done in 14.3.0
-(ADR 0228): search pipelines, with the seven processors that need no script and no model. Done in vNEXT (ADR 0227):
+(ADR 0228): search pipelines, with the seven processors that need no script and no model. Done in 14.5.0 (ADR 0227):
 `_termvectors` and `_mtermvectors`. Still missing:
 
 | Missing | Note |
@@ -46,7 +46,7 @@ Still missing:
 |---|---|
 | Zone ids and localized offsets in date patterns | All 83 built-in names are read since 9.0.0 (ADR 0179), Java patterns since 3.35.0 (ADR 0075), `locale` since 13.0.0 (ADR 0223) |
 | The filters `condition`, `min_hash`, `delimited_payload`, `hunspell` and `hyphenation_decompounder`, word lists from files | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155); every stemmer and `dictionary_decompounder` in 10.0.0 (ADR 0201) |
-| Queries: `script_score` with `painless`, `more_like_this`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural` | `knn`, and `script_score` with `knn_score`, are done (12.1.0, ADR 0187) |
+| Queries: `script_score` with `painless`, `more_like_this`, `span_*`, `intervals`, `distance_feature`, `hybrid`, `neural` | `rank_feature` is done (14.6.0, ADR 0233). `knn`, and `script_score` with `knn_score`, are done (12.1.0, ADR 0187) |
 | Aggregations: `children`, `parent`, `scripted_metric` | `composite` with `missing_bucket` leaves documents without a value out |
 | `routing` on `_delete_by_query`, `_update_by_query` and point in time, `dest.routing` other than `keep`, `routing_partition_size`, queries on `_routing` | Custom `routing` for documents, `_bulk`, `_mget` and searches is done (3.45.0, ADR 0097) |
 | Search body: `ext`, `_script` in `sort` | Refused with a 400. `profile` is done (ADR 0183); `nested` and `_geo_distance` in `sort`, `terms_set` and `collate` in vNEXT (ADR 0230) |

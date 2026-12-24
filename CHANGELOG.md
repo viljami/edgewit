@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.6.0](https://github.com/viljami/edgewit/compare/v14.5.0...v14.6.0) - 2026-12-24
+
+### Added
+
+- rank_feature, rank_features and search_as_you_type fields ([#600](https://github.com/viljami/edgewit/pull/600))
+
+## [14.5.0](https://github.com/viljami/edgewit/compare/v14.4.0...v14.5.0) - 2026-12-24
+
+### Added
+
+- _termvectors and _mtermvectors, the words of a document ([#608](https://github.com/viljami/edgewit/pull/608))
+
 ## [14.4.0](https://github.com/viljami/edgewit/compare/v14.3.0...v14.4.0) - 2026-12-24
 
 ### Added

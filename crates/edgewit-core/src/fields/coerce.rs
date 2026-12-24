@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::Indexed;
 use crate::{
-    date_format, decimal,
+    date_format, decimal, features,
     geo::shape::{self, pieces::Indexable},
     java_number,
     mapping::{FieldType, binary},
@@ -69,9 +69,12 @@ pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
                 .ok()
                 .map(|shape| Indexed::Shape(Box::new(shape)))
         }
+        // What the index keeps depends on the mapping ([`super::walk`]); this is what `fields` shows.
+        FieldType::RankFeature => features::read(value).ok().map(Indexed::Half),
         FieldType::Binary(false)
         | FieldType::Object(_)
         | FieldType::FlatObject
+        | FieldType::RankFeatures
         | FieldType::Completion(_)
         | FieldType::Knn(_)
         | FieldType::Range(_)

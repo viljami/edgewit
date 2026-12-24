@@ -38,7 +38,7 @@ pub(super) fn set(
     value: &Value,
 ) -> Result<bool, IndexError> {
     let kind = wildcard::name_of(options, path, field);
-    let is_text = matches!(field, FieldType::Text(_));
+    let is_text = matches!(field, FieldType::Text(text) if text.typed.is_none());
     let is_keyword = kind == "keyword";
     let stored = match param {
         values::NULL if values::has_null(field) => values::null_value(field, value)?,
@@ -94,7 +94,7 @@ fn is_date(field: &FieldType) -> bool {
     matches!(field, FieldType::Date(_) | FieldType::DateNanos(_))
 }
 
-fn null(param: &str, name: &str, kind: &str) -> IndexError {
+pub(super) fn null(param: &str, name: &str, kind: &str) -> IndexError {
     IndexError::mapper_parsing(match kind {
         "geo_point" | "geo_shape" => format!("[{param}] must not have a [null] value"),
         _ => format!("[{param}] on mapper [{name}] of type [{kind}] must not have a [null] value"),

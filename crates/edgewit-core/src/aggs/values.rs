@@ -71,6 +71,8 @@ impl Typed {
                 | FieldType::Text(_)
                 | FieldType::Completion(_)
                 | FieldType::FlatObject
+                | FieldType::RankFeature
+                | FieldType::RankFeatures
                 | FieldType::Knn(_)
                 | FieldType::Alias(_)
                 | FieldType::Multi(_),

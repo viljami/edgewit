@@ -131,7 +131,7 @@ pub fn render(
                 continue;
             }
             let of = (field, format.as_deref());
-            if let Some(shown) = given(mappings, source, (&path, target), of, docvalues)? {
+            if let Some(shown) = given(mappings, source, target, of, docvalues)? {
                 if !shown.is_empty() {
                     out.insert(path, Value::Array(shown));
                 }
@@ -212,12 +212,12 @@ pub fn metadata(
     Ok(out)
 }
 
-/// The values of a `field` at `path`, or at `target` when that is an alias, that are shown from the document itself and not
+/// The values of the `field` at `target`, which is no alias, that are shown from the document itself and not
 /// from what is indexed; `None` for another type.
 fn given(
     mappings: &Mappings,
     source: &str,
-    (path, target): (&str, &str),
+    target: &str,
     (field, format): (&FieldType, Option<&str>),
     docvalues: bool,
 ) -> Result<Option<Vec<Value>>, IndexError> {
@@ -227,9 +227,9 @@ fn given(
         return Ok(Some(values.map(|value| preview(value).into()).collect()));
     }
     Ok(match field {
-        FieldType::Completion(_) => Some(as_given(mappings, source, path)),
-        FieldType::Binary(_) | FieldType::Knn(_) if !docvalues => {
-            Some(as_given(mappings, source, path))
+        FieldType::Completion(_) => Some(as_given(mappings, source, target)),
+        FieldType::Binary(_) | FieldType::Knn(_) | FieldType::RankFeatures if !docvalues => {
+            Some(as_given(mappings, source, target))
         }
         FieldType::Range(ends) => {
             let show = |value: &Indexed| show(ends, format, value);
@@ -359,8 +359,11 @@ fn resolve<'a>(
 /// Refuses a `format` for a `field`, found at `leaf`, that has none.
 fn check_format(leaf: &str, field: &FieldType, docvalues: bool) -> Result<(), IndexError> {
     let why = match field {
-        FieldType::Binary(_) if !docvalues => " doesn't support formats.".to_owned(),
+        FieldType::Binary(_) | FieldType::RankFeatures if !docvalues => {
+            " doesn't support formats.".to_owned()
+        }
         FieldType::GeoShape(_) | FieldType::Binary(_) => return Ok(()),
+        FieldType::RankFeature => " of type [rank_feature] doesn't support formats.".to_owned(),
         FieldType::Range(ends) if Unit::of(ends).is_some() => return Ok(()),
         field if Unit::of(field).is_some() => return Ok(()),
         field => format!(

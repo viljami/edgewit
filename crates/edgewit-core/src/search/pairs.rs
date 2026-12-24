@@ -1,6 +1,9 @@
 //! Exact phrases in a field with `index_phrases` (ADR 0209): pairs of neighbouring words, each one term in the index.
 
-use super::places::{Place, Places};
+use super::{
+    places::{Place, Places},
+    runs,
+};
 use crate::{
     analysis::{Token, kept},
     mapping::{Mappings, words::PAIRS},
@@ -27,17 +30,8 @@ pub fn of_places(mappings: &Mappings, query: &Places) -> Option<(String, Vec<Pla
     if query.max_expansions.is_some() || !is_read(mappings, &query.field, query.slop, positions) {
         return None;
     }
-    let pairs = query.places.windows(2).map(|pair| {
-        let words = pair[0].words.iter().flat_map(|first| {
-            let second = pair[1].words.iter();
-            second.map(move |second| format!("{first} {second}"))
-        });
-        Place {
-            words: words.collect(),
-            position: pair[0].position,
-        }
-    });
-    Some((format!("{}{PAIRS}", query.field), pairs.collect()))
+    let pairs = runs::joined(&query.places, 2);
+    Some((format!("{}{PAIRS}", query.field), pairs))
 }
 
 /// Whether OpenSearch reads the pairs for words at `positions`: two at least, each right after the one before.

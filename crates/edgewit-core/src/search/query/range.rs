@@ -1,15 +1,61 @@
-//! Parses the query `range`.
+//! The bounds of a `range` query.
 
-use super::{Query, Range, boost, object, single_field, unsupported};
+use std::ops::Bound;
+
+use serde_json::Value;
+
+use super::{Query, boost, object, single_field, unsupported};
 use crate::{
     aggs::zone::Zone,
     error::IndexError,
     json_tree::{Field, Kind, Node},
     ranges::Relation,
-    search::full_text,
+    search::{compile::text, full_text},
 };
 
-pub(super) fn parse(body: &Node) -> Result<Query, IndexError> {
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Range {
+    pub field: String,
+    pub gt: Option<Value>,
+    pub gte: Option<Value>,
+    pub lt: Option<Value>,
+    pub lte: Option<Value>,
+    pub format: Option<String>,
+    /// Of the dates without an offset; UTC when not given.
+    pub zone: Zone,
+    /// How the ranges of a range field lie to it; other fields have none.
+    pub relation: Relation,
+    pub boost: f32,
+}
+
+impl Range {
+    /// Whether it has no bound, so that any value is in it.
+    #[must_use]
+    pub fn is_unbounded(&self) -> bool {
+        [&self.gt, &self.gte, &self.lt, &self.lte]
+            .iter()
+            .all(|bound| bound.is_none())
+    }
+
+    /// The bounds as texts, for a field that compares its values as such.
+    #[must_use]
+    pub fn texts(&self) -> (Bound<String>, Bound<String>) {
+        let bound = |included: &Option<Value>, excluded: &Option<Value>| match (included, excluded)
+        {
+            (_, Some(value)) => Bound::Excluded(text(value)),
+            (Some(value), None) => Bound::Included(text(value)),
+            (None, None) => Bound::Unbounded,
+        };
+        (bound(&self.gte, &self.gt), bound(&self.lte, &self.lt))
+    }
+}
+
+/// Parses `range`: the bounds of one field.
+///
+/// # Errors
+///
+/// OpenSearch's for an unknown parameter and for a bad value.
+pub(super) fn range(body: &Node) -> Result<Query, IndexError> {
     let field = single_field("range", body)?;
     let params = object("range", &field.value)?;
     let mut range = Range {

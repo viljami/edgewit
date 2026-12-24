@@ -2,16 +2,15 @@
 //! What a query means for an index's fields is decided later, per shard (`compile`).
 //! <https://docs.opensearch.org/3.10/query-dsl/>
 
-use std::ops::Bound;
-
 use serde_json::Value;
 
 use crate::{
-    aggs::zone::Zone,
     error::IndexError,
     json_tree::{Field, Kind, Node},
-    ranges::Relation,
 };
+
+pub use range::Range;
+use range::range;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Query {
@@ -78,6 +77,8 @@ pub enum Query {
     Nested(super::nested::Nested),
     /// The documents with the nearest vectors.
     Knn(super::knn::Knn),
+    /// Documents with a number to score by.
+    RankFeature(super::rank_feature::RankFeature),
     ScriptScore(Box<super::script_score::ScriptScore>),
     /// `constant_score`: `filter`, every match scored `boost`.
     ConstantScore {
@@ -86,43 +87,6 @@ pub enum Query {
     },
     /// The query of a role: it reads every field, also those that the user may not see.
     AllFields(Box<Query>),
-}
-
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct Range {
-    pub field: String,
-    pub gt: Option<Value>,
-    pub gte: Option<Value>,
-    pub lt: Option<Value>,
-    pub lte: Option<Value>,
-    pub format: Option<String>,
-    /// Of the dates without an offset; UTC when not given.
-    pub zone: Zone,
-    /// How the ranges of a range field lie to it; other fields have none.
-    pub relation: Relation,
-    pub boost: f32,
-}
-
-impl Range {
-    /// Whether it has no bound, so that any value is in it.
-    #[must_use]
-    pub fn is_unbounded(&self) -> bool {
-        [&self.gt, &self.gte, &self.lt, &self.lte]
-            .iter()
-            .all(|bound| bound.is_none())
-    }
-
-    /// The bounds as texts, for a field that compares its values as such.
-    #[must_use]
-    pub fn texts(&self) -> (Bound<String>, Bound<String>) {
-        let bound = |included: &Option<Value>, excluded: &Option<Value>| match (included, excluded)
-        {
-            (_, Some(value)) => Bound::Excluded(super::compile::text(value)),
-            (Some(value), None) => Bound::Included(super::compile::text(value)),
-            (None, None) => Bound::Unbounded,
-        };
-        (bound(&self.gte, &self.gt), bound(&self.lte, &self.lt))
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -181,7 +145,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "term" => term(body),
         "terms" => terms(body),
         "terms_set" => super::covering::parse(body),
-        "range" => range::parse(body),
+        "range" => range(body),
         "exists" => super::exists::parse(body),
         "ids" => ids(body),
         "bool" => bool_query::parse(body),
@@ -201,6 +165,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "match_phrase_prefix" => super::phrase_prefix::parse(body),
         "nested" => super::nested::parse(body),
         "knn" => super::knn::parse(body),
+        "rank_feature" => super::rank_feature::parse(body),
         "script_score" => super::script_score::parse(body),
         "constant_score" => super::constant_score::parse(body),
         "_geo_bucket" => super::geo_query::bucket(body),

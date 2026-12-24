@@ -1,0 +1,109 @@
+---
+source: crates/edgewit-e2e/tests/compat/rank_features.rs
+expression: said
+---
+[
+  [
+    {
+      "f": {
+        "positive_score_impact": false,
+        "type": "rank_feature"
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [positive_score_impact] from [true] to [false]",
+      "illegal_argument_exception",
+      "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [positive_score_impact] from [true] to [false]"
+    ]
+  ],
+  [
+    {
+      "less": {
+        "type": "rank_feature"
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Mapper for [less] conflicts with existing mapper:\n\tCannot update parameter [positive_score_impact] from [false] to [true]",
+      "illegal_argument_exception",
+      "Mapper for [less] conflicts with existing mapper:\n\tCannot update parameter [positive_score_impact] from [false] to [true]"
+    ]
+  ],
+  [
+    {
+      "s": {
+        "positive_score_impact": false,
+        "type": "rank_features"
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Mapper for [s] conflicts with existing mapper:\n\tCannot update parameter [positive_score_impact] from [true] to [false]",
+      "illegal_argument_exception",
+      "Mapper for [s] conflicts with existing mapper:\n\tCannot update parameter [positive_score_impact] from [true] to [false]"
+    ]
+  ],
+  [
+    {
+      "f": {
+        "type": "float"
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "mapper [f] cannot be changed from type [rank_feature] to [float]",
+      "illegal_argument_exception",
+      "mapper [f] cannot be changed from type [rank_feature] to [float]"
+    ]
+  ],
+  [
+    {
+      "s": {
+        "type": "rank_feature"
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "mapper [s] cannot be changed from type [rank_features] to [rank_feature]",
+      "illegal_argument_exception",
+      "mapper [s] cannot be changed from type [rank_features] to [rank_feature]"
+    ]
+  ],
+  [
+    {
+      "s": {
+        "properties": {
+          "a": {
+            "type": "long"
+          }
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "can't merge a non object mapping [s] with an object mapping",
+      "illegal_argument_exception",
+      "can't merge a non object mapping [s] with an object mapping"
+    ]
+  ],
+  [
+    {
+      "f": {
+        "meta": {
+          "unit": "clicks"
+        },
+        "type": "rank_feature"
+      }
+    },
+    true
+  ],
+  [
+    {
+      "new": {
+        "type": "rank_features"
+      }
+    },
+    true
+  ]
+]

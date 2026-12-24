@@ -1,0 +1,1935 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_as_you_type.rs
+expression: said
+---
+[
+  [
+    {
+      "query": {
+        "term": {
+          "f": "quick brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "terms": {
+          "f": [
+            "brown",
+            "quick brown"
+          ]
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f": {
+            "case_insensitive": true,
+            "value": "QUICK"
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f": "quick brown fox jumps over"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "wildcard": {
+          "f": "qui*"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "regexp": {
+          "f": "quick.*"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "fuzzy": {
+          "f": "quikc"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.36475757
+      ],
+      [
+        "2",
+        0.29220912
+      ],
+      [
+        "0",
+        0.20905077
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "range": {
+          "f": {
+            "gte": "quick"
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ],
+      [
+        "7",
+        1.0
+      ],
+      [
+        "8",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f": {
+            "fuzziness": 1,
+            "query": "quikc brown"
+          }
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.69938034
+      ],
+      [
+        "2",
+        0.5602771
+      ],
+      [
+        "3",
+        0.44514036
+      ],
+      [
+        "0",
+        0.40083063
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f": {
+            "operator": "and",
+            "query": "quick brown fox"
+          }
+        }
+      }
+    },
+    [
+      [
+        "1",
+        1.2465167
+      ],
+      [
+        "2",
+        0.9985907
+      ],
+      [
+        "0",
+        0.71440685
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f": {
+            "analyzer": "keyword",
+            "query": "Quick Brown"
+          }
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f": {
+            "query": "quick fox",
+            "slop": 2
+          }
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.60102105
+      ],
+      [
+        "0",
+        0.30326736
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f": {
+            "analyzer": "gaps",
+            "query": "quick brown fox"
+          }
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.53182673
+      ],
+      [
+        "0",
+        0.23514652
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f": {
+            "query": "quick fo",
+            "slop": 2
+          }
+        }
+      }
+    },
+    [
+      [
+        "1",
+        1.1711264
+      ],
+      [
+        "0",
+        0.590935
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f": {
+            "max_expansions": 1,
+            "query": "quick brown fox ju"
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.6074983
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "f"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ],
+      [
+        "5",
+        1.0
+      ],
+      [
+        "7",
+        1.0
+      ],
+      [
+        "8",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f"
+          ],
+          "query": "quick brow*"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.8287379
+      ],
+      [
+        "2",
+        0.73805237
+      ],
+      [
+        "0",
+        0.6341045
+      ],
+      [
+        "3",
+        0.37279096
+      ],
+      [
+        "4",
+        0.37279096
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f"
+          ],
+          "query": "\"quick brown fox\""
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.53182673
+      ],
+      [
+        "0",
+        0.23514652
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f"
+          ],
+          "query": "qui\\*"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f"
+          ],
+          "query": "q*k"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "simple_query_string": {
+          "fields": [
+            "f"
+          ],
+          "query": "\"quick brown\" | brow*"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        1.3038852
+      ],
+      [
+        "2",
+        1.2680873
+      ],
+      [
+        "0",
+        1.1687139
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "term": {
+          "f._2gram": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.30388525
+      ],
+      [
+        "2",
+        0.26808727
+      ],
+      [
+        "0",
+        0.1687139
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "terms": {
+          "f._2gram": [
+            "brown",
+            "quick brown"
+          ]
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._2gram": {
+            "case_insensitive": true,
+            "value": "QUICK"
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._2gram": "quick brown fox jumps over"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "wildcard": {
+          "f._2gram": "qui*"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "regexp": {
+          "f._2gram": "quick.*"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "fuzzy": {
+          "f._2gram": "quikc"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "range": {
+          "f._2gram": {
+            "gte": "quick"
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._2gram": {
+            "fuzziness": 1,
+            "query": "quikc brown"
+          }
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.2762593
+      ],
+      [
+        "2",
+        0.24371569
+      ],
+      [
+        "0",
+        0.15337625
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._2gram": {
+            "operator": "and",
+            "query": "quick brown fox"
+          }
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.79747295
+      ],
+      [
+        "0",
+        0.44274858
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._2gram": {
+            "analyzer": "keyword",
+            "query": "Quick Brown"
+          }
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._2gram": {
+            "query": "quick fox",
+            "slop": 2
+          }
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._2gram": {
+            "analyzer": "gaps",
+            "query": "quick brown fox"
+          }
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._2gram": {
+            "query": "quick fo",
+            "slop": 2
+          }
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._2gram": {
+            "max_expansions": 1,
+            "query": "quick brown fox ju"
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.71678317
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "f._2gram"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ],
+      [
+        "5",
+        1.0
+      ],
+      [
+        "7",
+        1.0
+      ],
+      [
+        "8",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f._2gram"
+          ],
+          "query": "quick brow*"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.37279096
+      ],
+      [
+        "1",
+        0.37279096
+      ],
+      [
+        "2",
+        0.37279096
+      ],
+      [
+        "3",
+        0.37279096
+      ],
+      [
+        "4",
+        0.37279096
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f._2gram"
+          ],
+          "query": "\"quick brown fox\""
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.7974729
+      ],
+      [
+        "0",
+        0.44274855
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f._2gram"
+          ],
+          "query": "qui\\*"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f._2gram"
+          ],
+          "query": "q*k"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "simple_query_string": {
+          "fields": [
+            "f._2gram"
+          ],
+          "query": "\"quick brown\" | brow*"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        1.3038852
+      ],
+      [
+        "2",
+        1.2680873
+      ],
+      [
+        "0",
+        1.1687139
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "term": {
+          "f._3gram": "quick brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "terms": {
+          "f._3gram": [
+            "brown",
+            "quick brown"
+          ]
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._3gram": {
+            "case_insensitive": true,
+            "value": "QUICK"
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._3gram": "quick brown fox jumps over"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "wildcard": {
+          "f._3gram": "qui*"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "regexp": {
+          "f._3gram": "quick.*"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "fuzzy": {
+          "f._3gram": "quikc"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "range": {
+          "f._3gram": {
+            "gte": "quick"
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._3gram": {
+            "fuzziness": 1,
+            "query": "quikc brown"
+          }
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._3gram": {
+            "operator": "and",
+            "query": "quick brown fox"
+          }
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.53182673
+      ],
+      [
+        "0",
+        0.23514652
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._3gram": {
+            "analyzer": "keyword",
+            "query": "Quick Brown"
+          }
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._3gram": {
+            "query": "quick fox",
+            "slop": 2
+          }
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._3gram": {
+            "analyzer": "gaps",
+            "query": "quick brown fox"
+          }
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._3gram": {
+            "query": "quick fo",
+            "slop": 2
+          }
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._3gram": {
+            "max_expansions": 1,
+            "query": "quick brown fox ju"
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.6074983
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "f._3gram"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ],
+      [
+        "5",
+        1.0
+      ],
+      [
+        "7",
+        1.0
+      ],
+      [
+        "8",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f._3gram"
+          ],
+          "query": "quick brow*"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.37279096
+      ],
+      [
+        "1",
+        0.37279096
+      ],
+      [
+        "2",
+        0.37279096
+      ],
+      [
+        "3",
+        0.37279096
+      ],
+      [
+        "4",
+        0.37279096
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f._3gram"
+          ],
+          "query": "\"quick brown fox\""
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.53182673
+      ],
+      [
+        "0",
+        0.23514652
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f._3gram"
+          ],
+          "query": "qui\\*"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f._3gram"
+          ],
+          "query": "q*k"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "simple_query_string": {
+          "fields": [
+            "f._3gram"
+          ],
+          "query": "\"quick brown\" | brow*"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "term": {
+          "f._index_prefix": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.7149311
+      ],
+      [
+        "1",
+        0.7149311
+      ],
+      [
+        "2",
+        0.7149311
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "terms": {
+          "f._index_prefix": [
+            "brown",
+            "quick brown"
+          ]
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._index_prefix": {
+            "case_insensitive": true,
+            "value": "QUICK"
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._index_prefix": "quick brown fox jumps over"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "wildcard": {
+          "f._index_prefix": "qui*"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "regexp": {
+          "f._index_prefix": "quick.*"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "fuzzy": {
+          "f._index_prefix": "quikc"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.81327426
+      ],
+      [
+        "1",
+        0.81327426
+      ],
+      [
+        "2",
+        0.81327426
+      ],
+      [
+        "4",
+        0.81327426
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "range": {
+          "f._index_prefix": {
+            "gte": "quick"
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ],
+      [
+        "7",
+        1.0
+      ],
+      [
+        "8",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._index_prefix": {
+            "fuzziness": 1,
+            "query": "quikc brown"
+          }
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._index_prefix": {
+            "operator": "and",
+            "query": "quick brown fox"
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.9696312
+      ],
+      [
+        "1",
+        0.9696312
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._index_prefix": {
+            "analyzer": "keyword",
+            "query": "Quick Brown"
+          }
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._index_prefix": {
+            "query": "quick fox",
+            "slop": 2
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._index_prefix": {
+            "analyzer": "gaps",
+            "query": "quick brown fox"
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._index_prefix": {
+            "query": "quick fo",
+            "slop": 2
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._index_prefix": {
+            "max_expansions": 1,
+            "query": "quick brown fox ju"
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "f._index_prefix"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: null"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f._index_prefix"
+          ],
+          "query": "quick brow*"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.37279096
+      ],
+      [
+        "1",
+        0.37279096
+      ],
+      [
+        "2",
+        0.37279096
+      ],
+      [
+        "3",
+        0.37279096
+      ],
+      [
+        "4",
+        0.37279096
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f._index_prefix"
+          ],
+          "query": "\"quick brown fox\""
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f._index_prefix"
+          ],
+          "query": "qui\\*"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "fields": [
+            "f._index_prefix"
+          ],
+          "query": "q*k"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "simple_query_string": {
+          "fields": [
+            "f._index_prefix"
+          ],
+          "query": "\"quick brown\" | brow*"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "docs"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "8",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "term": {
+          "docs": "quick brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "docs._2gram"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "term": {
+          "docs._2gram": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.088566735
+      ],
+      [
+        "1",
+        0.088566735
+      ],
+      [
+        "2",
+        0.088566735
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "off._2gram"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "term": {
+          "off._2gram": "quick brown"
+        }
+      }
+    },
+    []
+  ]
+]

@@ -8,9 +8,10 @@ use serde_json::{Map, Value};
 
 use super::join;
 use crate::{
+    analysis::kept::LONGEST,
     error::IndexError,
     fields,
-    mapping::{FieldType, Mappings, Properties},
+    mapping::{FieldType, Mappings, Properties, TextField, typing::Typed},
 };
 
 /// What every document may have more, in bytes.
@@ -111,6 +112,15 @@ impl Count<'_> {
 /// How often a value of `field` at `path` is indexed besides once.
 fn more(mappings: &Mappings, field: &FieldType, path: &str) -> usize {
     let own = match field.main() {
+        // The starts of a run are longer together than any word of it.
+        FieldType::Text(TextField {
+            typed: Some(Typed::Starts(_)),
+            ..
+        }) => LONGEST,
+        FieldType::Text(TextField {
+            typed: Some(Typed::Runs(size)),
+            ..
+        }) => usize::from(*size) - 1,
         FieldType::Text(_) => {
             // The starts of a word are half as long as the word.
             let starts = mappings.keeps_starts(path);

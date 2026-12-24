@@ -10,6 +10,7 @@ use crate::{date_format::split_locale, fields::date_format};
 pub(super) fn render_properties(properties: &Properties, prefix: &str, options: &Options) -> Value {
     let fields: Map<String, Value> = properties
         .iter()
+        .filter(|(_, field)| !field.is_hidden())
         .map(|(name, field)| {
             let path = format!("{prefix}{name}");
             let given = options.get(&path);

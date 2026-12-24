@@ -1,0 +1,585 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_as_you_type.rs
+expression: said
+---
+[
+  [
+    "_field_caps?fields=f*,docs*,k*",
+    {
+      "docs": {
+        "search_as_you_type": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "search_as_you_type"
+        }
+      },
+      "docs._2gram": {
+        "search_as_you_type": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "search_as_you_type"
+        }
+      },
+      "docs._3gram": {
+        "search_as_you_type": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "search_as_you_type"
+        }
+      },
+      "docs._4gram": {
+        "search_as_you_type": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "search_as_you_type"
+        }
+      },
+      "docs._index_prefix": {
+        "prefix": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "prefix"
+        }
+      },
+      "f": {
+        "search_as_you_type": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "search_as_you_type"
+        }
+      },
+      "f._2gram": {
+        "search_as_you_type": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "search_as_you_type"
+        }
+      },
+      "f._3gram": {
+        "search_as_you_type": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "search_as_you_type"
+        }
+      },
+      "f._index_prefix": {
+        "prefix": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "prefix"
+        }
+      },
+      "k": {
+        "keyword": {
+          "aggregatable": true,
+          "searchable": true,
+          "type": "keyword"
+        }
+      },
+      "k.s": {
+        "search_as_you_type": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "search_as_you_type"
+        }
+      },
+      "k.s._2gram": {
+        "search_as_you_type": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "search_as_you_type"
+        }
+      },
+      "k.s._3gram": {
+        "search_as_you_type": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "search_as_you_type"
+        }
+      },
+      "k.s._index_prefix": {
+        "prefix": {
+          "aggregatable": false,
+          "searchable": true,
+          "type": "prefix"
+        }
+      }
+    }
+  ],
+  [
+    "_mapping/field/f*",
+    {
+      "mappings": {
+        "f": {
+          "full_name": "f",
+          "mapping": {
+            "f": {
+              "doc_values": false,
+              "max_shingle_size": 3,
+              "type": "search_as_you_type"
+            }
+          }
+        },
+        "f._2gram": {
+          "full_name": "f._2gram",
+          "mapping": {
+            "f._2gram": {
+              "doc_values": false,
+              "type": "shingle"
+            }
+          }
+        },
+        "f._3gram": {
+          "full_name": "f._3gram",
+          "mapping": {
+            "f._3gram": {
+              "doc_values": false,
+              "type": "shingle"
+            }
+          }
+        },
+        "f._index_prefix": {
+          "full_name": "f._index_prefix",
+          "mapping": {
+            "f._index_prefix": {
+              "doc_values": false,
+              "type": "prefix"
+            }
+          }
+        }
+      }
+    }
+  ],
+  [
+    "_mapping/field/f._2gram,k.s",
+    {
+      "mappings": {
+        "f._2gram": {
+          "full_name": "f._2gram",
+          "mapping": {
+            "f._2gram": {
+              "doc_values": false,
+              "type": "shingle"
+            }
+          }
+        },
+        "k.s": {
+          "full_name": "k.s",
+          "mapping": {
+            "s": {
+              "doc_values": false,
+              "max_shingle_size": 3,
+              "type": "search_as_you_type"
+            }
+          }
+        }
+      }
+    }
+  ],
+  [
+    "f",
+    {
+      "tokens": [
+        {
+          "end_offset": 3,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the",
+          "type": "<ALPHANUM>"
+        },
+        {
+          "end_offset": 7,
+          "position": 1,
+          "start_offset": 4,
+          "token": "car",
+          "type": "<ALPHANUM>"
+        },
+        {
+          "end_offset": 10,
+          "position": 2,
+          "start_offset": 8,
+          "token": "of",
+          "type": "<ALPHANUM>"
+        },
+        {
+          "end_offset": 13,
+          "position": 3,
+          "start_offset": 11,
+          "token": "ny",
+          "type": "<ALPHANUM>"
+        }
+      ]
+    }
+  ],
+  [
+    "f._2gram",
+    {
+      "tokens": [
+        {
+          "end_offset": 7,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the car",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 10,
+          "position": 1,
+          "start_offset": 4,
+          "token": "car of",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 2,
+          "start_offset": 8,
+          "token": "of ny",
+          "type": "shingle"
+        }
+      ]
+    }
+  ],
+  [
+    "f._index_prefix",
+    {
+      "tokens": [
+        {
+          "end_offset": 10,
+          "position": 0,
+          "start_offset": 0,
+          "token": "t",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 10,
+          "position": 0,
+          "start_offset": 0,
+          "token": "th",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 10,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 10,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the ",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 10,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the c",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 10,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the ca",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 10,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the car",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 10,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the car ",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 10,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the car o",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 10,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the car of",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 1,
+          "start_offset": 4,
+          "token": "c",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 1,
+          "start_offset": 4,
+          "token": "ca",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 1,
+          "start_offset": 4,
+          "token": "car",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 1,
+          "start_offset": 4,
+          "token": "car ",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 1,
+          "start_offset": 4,
+          "token": "car o",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 1,
+          "start_offset": 4,
+          "token": "car of",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 1,
+          "start_offset": 4,
+          "token": "car of ",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 1,
+          "start_offset": 4,
+          "token": "car of n",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 1,
+          "start_offset": 4,
+          "token": "car of ny",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 2,
+          "start_offset": 8,
+          "token": "o",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 2,
+          "start_offset": 8,
+          "token": "of",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 2,
+          "start_offset": 8,
+          "token": "of ",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 2,
+          "start_offset": 8,
+          "token": "of n",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 2,
+          "start_offset": 8,
+          "token": "of ny",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 2,
+          "start_offset": 8,
+          "token": "of ny ",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 3,
+          "start_offset": 11,
+          "token": "n",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 3,
+          "start_offset": 11,
+          "token": "ny",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 3,
+          "start_offset": 11,
+          "token": "ny ",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 3,
+          "start_offset": 11,
+          "token": "ny  ",
+          "type": "shingle"
+        }
+      ]
+    }
+  ],
+  [
+    "gaps._2gram",
+    {
+      "tokens": [
+        {
+          "end_offset": 7,
+          "position": 1,
+          "start_offset": 4,
+          "token": "car ",
+          "type": "shingle"
+        }
+      ]
+    }
+  ],
+  [
+    "gaps._index_prefix",
+    {
+      "tokens": [
+        {
+          "end_offset": 7,
+          "position": 1,
+          "start_offset": 4,
+          "token": "c",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 7,
+          "position": 1,
+          "start_offset": 4,
+          "token": "ca",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 7,
+          "position": 1,
+          "start_offset": 4,
+          "token": "car",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 7,
+          "position": 1,
+          "start_offset": 4,
+          "token": "car ",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 3,
+          "start_offset": 11,
+          "token": "n",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 3,
+          "start_offset": 11,
+          "token": "ny",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 3,
+          "start_offset": 11,
+          "token": "ny ",
+          "type": "shingle"
+        }
+      ]
+    }
+  ],
+  [
+    "same._2gram",
+    {
+      "tokens": [
+        {
+          "end_offset": 7,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the car",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 7,
+          "position": 0,
+          "start_offset": 0,
+          "token": "the auto",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 10,
+          "position": 1,
+          "start_offset": 4,
+          "token": "car of",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 10,
+          "position": 1,
+          "start_offset": 4,
+          "token": "auto of",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 2,
+          "start_offset": 8,
+          "token": "of ny",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 2,
+          "start_offset": 8,
+          "token": "of new",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 3,
+          "start_offset": 11,
+          "token": "ny york",
+          "type": "shingle"
+        },
+        {
+          "end_offset": 13,
+          "position": 3,
+          "start_offset": 11,
+          "token": "new york",
+          "type": "shingle"
+        }
+      ]
+    }
+  ]
+]

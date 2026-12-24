@@ -37,7 +37,7 @@ impl Walk<'_> {
                 error.rooted_in(cause)
             });
         }
-        if self.mappings.has_doc_values(full) && !self.shapes.borrow_mut().insert(full.to_owned()) {
+        if self.mappings.has_doc_values(full) && !self.single.borrow_mut().insert(full.to_owned()) {
             return Err(IndexError::illegal_argument(format!(
                 "DocValuesField \"{full}\" appears more than once in this document (only one value is allowed per \
                  field)"
@@ -51,9 +51,9 @@ impl Walk<'_> {
         &self,
         check: impl FnOnce() -> Result<(), IndexError>,
     ) -> Result<(), IndexError> {
-        let outside = self.shapes.take();
+        let outside = self.single.take();
         let checked = check();
-        self.shapes.replace(outside);
+        self.single.replace(outside);
         checked
     }
 }

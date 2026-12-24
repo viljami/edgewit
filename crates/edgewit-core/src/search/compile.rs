@@ -69,7 +69,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         } => terms(ctx, field, values, *boost)?,
         Query::TermsSet(query) => super::covering::compile(ctx, query)?,
         Query::Range(range) => self::range(ctx, range)?,
-        Query::Exists { field, boost } => exists(ctx, field, *boost),
+        Query::Exists { field, boost } => exists::query(ctx, field, *boost)?,
         Query::Ids { values, boost } => {
             let terms = values
                 .iter()
@@ -120,6 +120,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::TermPattern(query) => super::term_pattern::compile(ctx, query)?,
         Query::Fuzzy(query) => super::fuzzy::compile(ctx, query)?,
         Query::Knn(query) => super::knn::compile(ctx, query)?,
+        Query::RankFeature(query) => super::rank_feature::compile(ctx, query)?,
         Query::ScriptScore(query) => super::script_score::compile(ctx, query)?,
         Query::Nested(query) => super::nested::compile(ctx, query)?,
         Query::QueryString(query) => compile(&super::query_string::expand(ctx, query)?, ctx)?,
@@ -264,7 +265,12 @@ pub(super) fn term(
             ranges::between(ctx, ends, &ranges::around(path, value, boost))?
         }
         FieldType::Ip => ip_term(ctx, path, value, boost)?,
-        FieldType::GeoPoint | FieldType::GeoShape(_) | FieldType::Knn(_) | FieldType::Binary(_) => {
+        FieldType::GeoPoint
+        | FieldType::GeoShape(_)
+        | FieldType::Knn(_)
+        | FieldType::Binary(_)
+        | FieldType::RankFeature
+        | FieldType::RankFeatures => {
             return Err(not_exact(ctx, path, field));
         }
         FieldType::Completion(_) => completion::lines(ctx, path, &[text(value)], boost),
@@ -337,6 +343,12 @@ fn ip_term(
 fn not_exact(ctx: &Context<'_>, path: &str, field: &FieldType) -> IndexError {
     let why = match field {
         FieldType::Binary(_) => "Binary fields do not support searching".to_owned(),
+        FieldType::RankFeature | FieldType::RankFeatures => {
+            format!(
+                "failed to create query: Queries on [{}] fields are not supported",
+                field.name()
+            )
+        }
         FieldType::Knn(_) => {
             format!("KNN vector do not support exact searching, use KNN queries instead: [{path}]")
         }
@@ -381,7 +393,12 @@ fn terms(
             });
             constant(Box::new(TermSetQuery::new(terms)), boost)
         }
-        FieldType::GeoPoint | FieldType::GeoShape(_) | FieldType::Knn(_) | FieldType::Binary(_) => {
+        FieldType::GeoPoint
+        | FieldType::GeoShape(_)
+        | FieldType::Knn(_)
+        | FieldType::Binary(_)
+        | FieldType::RankFeature
+        | FieldType::RankFeatures => {
             return Err(not_exact(ctx, path, field));
         }
         FieldType::Completion(_) => {
