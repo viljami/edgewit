@@ -351,3 +351,26 @@ async fn a_wildcard_without_an_index_is_missing() {
     assert_eq!(shown, json!({&index: {"aliases": {}}}));
     assert_eq!(listed, json!({}));
 }
+
+#[tokio::test]
+async fn the_groups_of_a_collapse_have_what_the_filter_of_the_alias_finds() {
+    let index = unique_name("alias-groups");
+    let alias = format!("{index}-f");
+    create(&index, json!({&alias: {"filter": {"term": {"x": 1}}}})).await;
+    for (id, x) in [("1", 1), ("2", 2)] {
+        let path = format!("/{index}/_doc/{id}?refresh=true");
+        let doc = json!({"x": x, "group": 7}).to_string();
+        assert_eq!(call("PUT", &path, Some(&doc)).await.0, StatusCode::CREATED);
+    }
+    let body = json!({"collapse": {"field": "group", "inner_hits": {"name": "all"}}}).to_string();
+    let found = ok("POST", &format!("/{alias}/_search"), Some(&body)).await;
+    delete_index_quietly(&index).await;
+    let groups = found["hits"]["hits"].as_array().expect("hits");
+    let ids: Vec<&Value> = groups
+        .iter()
+        .filter_map(|group| group["inner_hits"]["all"]["hits"]["hits"].as_array())
+        .flatten()
+        .map(|hit| &hit["_id"])
+        .collect();
+    assert_eq!(ids, ["1"]);
+}
