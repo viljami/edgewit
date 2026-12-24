@@ -5,10 +5,10 @@ use reqwest::StatusCode;
 use serde_json::{Map, Value, json};
 
 use crate::{
-    bucket_aggs::{answers, visits, x},
+    bucket_aggs::{answers, answers_of, visits, x},
     call::call,
     filter_aggs::aggregated,
-    index::delete_index_quietly,
+    index::{delete_index_quietly, put_index, unique_name},
 };
 
 #[tokio::test]
@@ -261,4 +261,72 @@ async fn an_index_says_how_many_filters_a_matrix_has() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     delete_index_quietly(&index).await;
     insta::assert_json_snapshot!([refused, too_few]);
+}
+
+/// Types that keep their values as keywords do go by their own names.
+#[tokio::test]
+async fn the_types_of_refused_fields() {
+    let index = unique_name("types");
+    let body = json!({"mappings": {"properties": {
+        "path": {"type": "wildcard"}, "labels": {"type": "flat_object"}, "area": {"type": "geo_shape"},
+    }}});
+    assert_eq!(
+        put_index(&index, Some(&body)).await.status(),
+        StatusCode::OK
+    );
+    let visit =
+        json!({"path": "/var", "labels": {"os": "linux"}, "area": "POINT (1 2)"}).to_string();
+    let path = format!("/{index}/_doc/1?refresh=true");
+    assert_eq!(
+        call("PUT", &path, Some(&visit)).await.0,
+        StatusCode::CREATED
+    );
+    let shown = answers_of(
+        index,
+        [
+            (
+                "addresses",
+                x(
+                    "ip_range",
+                    json!({"field": "path", "ranges": [{"to": "10.0.0.5"}]}),
+                ),
+            ),
+            (
+                "clusters",
+                x(
+                    "variable_width_histogram",
+                    json!({"field": "labels.os", "buckets": 2}),
+                ),
+            ),
+            ("a sum", x("sum", json!({"field": "path"}))),
+            (
+                "a weight",
+                x(
+                    "weighted_avg",
+                    json!({"value": {"field": "labels.os"}, "weight": {"field": "path"}}),
+                ),
+            ),
+            (
+                "a format",
+                x("terms", json!({"field": "labels.os", "format": "0.0"})),
+            ),
+            (
+                "distances",
+                x(
+                    "geo_distance",
+                    json!({"field": "area", "origin": "1,2", "ranges": [{"to": 1}]}),
+                ),
+            ),
+            (
+                "words",
+                x("significant_text", json!({"field": "labels.os"})),
+            ),
+            (
+                "words of all",
+                x("significant_text", json!({"field": "labels"})),
+            ),
+        ],
+    )
+    .await;
+    insta::assert_json_snapshot!(shown);
 }

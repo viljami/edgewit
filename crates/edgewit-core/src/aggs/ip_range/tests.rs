@@ -38,7 +38,7 @@ fn ranges_show_by_their_bounds() {
 #[case::every_address("::/0", "ffff::", true)]
 fn a_block_takes_its_addresses(#[case] mask: &str, #[case] address: &str, #[case] expected: bool) {
     let found = ranges(&json!([{"mask": mask}]));
-    let value = Val::Text(ip::encode(address).unwrap());
+    let value = Val::Text(ip::encode(address).unwrap().into());
 
     assert_eq!(found.takes(0, std::slice::from_ref(&value)), expected);
     assert!(!found.takes(1, &[value]));

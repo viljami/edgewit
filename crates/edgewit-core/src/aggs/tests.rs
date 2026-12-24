@@ -15,6 +15,7 @@ use crate::{
 };
 
 mod buckets;
+mod many_values;
 mod samples;
 mod widths;
 
@@ -58,7 +59,12 @@ struct Indices {
 
 impl Indices {
     fn aggregate(&self, expr: &str, aggs: &Value) -> Result<Value, IndexError> {
-        let body = json!({"size": 0, "aggs": aggs}).to_string();
+        self.aggregate_of(expr, &json!({"match_all": {}}), aggs)
+    }
+
+    /// The same over what `query` matches.
+    fn aggregate_of(&self, expr: &str, query: &Value, aggs: &Value) -> Result<Value, IndexError> {
+        let body = json!({"size": 0, "query": query, "aggs": aggs}).to_string();
         let node = json_tree::parse(&body).unwrap();
         let request = request::search(Some(&node), None, None)?;
         let result = search::search(&self.engine.targets(expr).unwrap(), &request)?;
@@ -261,9 +267,9 @@ fn match_all_aggregations_count_each_live_document_once() {
 
 /// Documents in index `many`, each with a keyword `k`, its number `n` and `m`, `n` modulo 5. Written in one
 /// batch, so they span several blocks of one segment, and every seventh deleted after.
-const COUNT: i64 = 5000;
+pub(super) const COUNT: i64 = 5000;
 
-fn many(count: i64) -> (TempDir, Engine) {
+pub(super) fn many(count: i64) -> (TempDir, Engine) {
     let dir = tempfile::tempdir().unwrap();
     let engine = Engine::new(
         Arc::new(Catalog::open(dir.path()).unwrap()),
@@ -300,7 +306,7 @@ fn many(count: i64) -> (TempDir, Engine) {
 }
 
 /// The total and the aggregations of searching index `many` with `body`.
-fn search_many(engine: &Engine, body: &Value) -> (Option<(u64, bool)>, Value) {
+pub(super) fn search_many(engine: &Engine, body: &Value) -> (Option<(u64, bool)>, Value) {
     let node = json_tree::parse(&body.to_string()).unwrap();
     let request = request::search(Some(&node), None, None).unwrap();
     let result = search::search(&engine.targets("many").unwrap(), &request).unwrap();
