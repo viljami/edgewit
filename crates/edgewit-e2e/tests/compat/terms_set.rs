@@ -126,5 +126,13 @@ async fn inside_other_searches() {
     }
     t.send("POST", "/{index}/_count?filter_path=count", Some(&query))
         .await;
-    assert_json_snapshot!(t.finish().await);
+    let mut answers = t.finish().await;
+    for answer in answers.as_array_mut().into_iter().flatten() {
+        // OpenSearch explains the terms in an order of its own, another one in each process.
+        if let Some(terms) = answer.pointer_mut("/body/explanation/details") {
+            let terms = terms.as_array_mut().expect("a list of details");
+            terms.sort_by_key(ToString::to_string);
+        }
+    }
+    assert_json_snapshot!(answers);
 }
