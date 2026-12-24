@@ -5,7 +5,7 @@ use tantivy::Searcher;
 use crate::{
     catalog::IndexMeta,
     mapping::Mappings,
-    search::{nested::Nesting, profile::Clauses, query::Query, statistics::Peers},
+    search::{metadata::Names, nested::Nesting, profile::Clauses, query::Query, statistics::Peers},
     settings::Limits,
     shard::Shard,
     store::SchemaFields,
@@ -20,6 +20,8 @@ pub struct Context<'a> {
     pub now: i64,
     pub index: &'a str,
     pub uuid: &'a str,
+    /// The names that queries on `_index` find it by.
+    pub names: Names<'a>,
     /// The index's limits on a query's size.
     pub limits: &'a Limits,
     /// With `dfs_query_then_fetch` (ADR 0019, ADR 0213): every shard the search runs on, whose term and collection
@@ -47,6 +49,7 @@ impl<'a> Context<'a> {
             now,
             index: &meta.name,
             uuid: &meta.uuid,
+            names: Names::of(meta),
             limits: &meta.settings.limits,
             peers: Peers::default(),
             nesting: Nesting::default(),

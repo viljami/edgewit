@@ -20,13 +20,11 @@ use super::{
 use crate::stop::Pace;
 use crate::{
     error::IndexError,
-    fields,
+    fields::{self, ID},
     json_tree::{Field as JsonField, Kind},
     mapping::FieldType,
 };
 
-/// The field slices split by unless `field` names another.
-const ID: &str = "_id";
 /// The seed of OpenSearch's `TermsSliceQuery`.
 const SEED: u32 = 7919;
 

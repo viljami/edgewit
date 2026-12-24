@@ -29,13 +29,10 @@ use tantivy::{
 };
 
 use crate::{
-    fields::{self, Indexed},
+    fields::{self, Indexed, SEQ_NO},
     mapping::Mappings,
     search::column::{ColumnQuery, Num, Test},
 };
-
-/// The field of each document's last `_seq_no`.
-const SEQ_NO: &str = "_seq_no";
 
 /// The JSON field of mapped values.
 pub const FIELDS: &str = "_fields";
@@ -57,6 +54,7 @@ pub struct SchemaFields {
     pub text: Field,
     /// `_norms`: `text` lengths in tokens, as fast columns.
     pub norms: Field,
+    pub seq_no: Field,
 }
 
 /// One document as stored: its source as the client sent it (or `_update` merged it), its version and `seq_no`.
@@ -244,6 +242,7 @@ impl Store {
             fields: self.fields,
             text: self.text,
             norms: self.norms,
+            seq_no: self.seq_no,
         }
     }
 

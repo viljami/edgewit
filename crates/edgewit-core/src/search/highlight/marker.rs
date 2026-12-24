@@ -73,7 +73,7 @@ impl<'a> Marker<'a> {
         Self {
             highlight,
             mappings,
-            matchers: terms::of(&aliased::query(query, mappings), mappings),
+            matchers: terms::of(&aliased::query(query, mappings, None), mappings),
             aliases: mappings.aliases(),
         }
     }

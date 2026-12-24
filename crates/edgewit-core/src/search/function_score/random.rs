@@ -13,7 +13,8 @@ use tantivy::{
 use crate::{
     aggs::render::java_double,
     error::IndexError,
-    fields, java_hash,
+    fields::{self, ID, SEQ_NO},
+    java_hash,
     json_tree::{Field as Param, Kind},
     mapping::FieldType,
     moment::Unit,
@@ -26,8 +27,6 @@ use crate::{
 };
 
 pub const NAME: &str = "random_score";
-const ID: &str = "_id";
-const SEQ_NO: &str = "_seq_no";
 /// Blocks of stored documents kept decompressed: the matches come in order.
 const BLOCKS: usize = 1;
 

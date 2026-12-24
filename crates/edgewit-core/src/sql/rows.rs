@@ -149,7 +149,9 @@ fn refuse_computed(select: &Select, columns: &[Column]) -> Result<(), SqlError> 
 /// the field's).
 fn kind_of(item: &Item, mappings: &Mappings) -> Result<FieldType, SqlError> {
     let field = |name: &str| {
+        // The SQL plugin knows the id and the index of a document alone.
         fields::lookup(mappings, name)
+            .filter(|_| name != fields::SEQ_NO)
             .cloned()
             .ok_or_else(|| SqlError::unknown_field(name))
     };

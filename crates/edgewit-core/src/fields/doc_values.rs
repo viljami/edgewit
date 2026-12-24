@@ -1,7 +1,7 @@
 //! The fields that have a value for each document, to sort, aggregate and read by, and OpenSearch's errors for the
 //! others.
 
-use super::{lookup, metadata};
+use super::{RESERVED, SOURCE, VERSION, lookup, metadata};
 use crate::{
     error::IndexError,
     mapping::{FieldType, Mappings},
@@ -18,7 +18,9 @@ pub fn fielddata_disabled(path: &str) -> IndexError {
     ))
 }
 
-fn no_fielddata(path: &str, kind: &str) -> IndexError {
+/// OpenSearch's error for a field of a type that has no per-document values.
+#[must_use]
+pub fn no_fielddata(path: &str, kind: &str) -> IndexError {
     let reason = format!("Fielddata is not supported on field [{path}] of type [{kind}]");
     IndexError::illegal_argument(reason)
 }
@@ -32,7 +34,8 @@ pub fn with_doc_values<'a>(
     mappings: &'a Mappings,
     path: &str,
 ) -> Result<Option<&'a FieldType>, IndexError> {
-    if let Some(name) = metadata(path) {
+    if metadata(path).is_some() || [VERSION, SOURCE].contains(&path) {
+        let name = path;
         return Err(no_fielddata(name, name));
     }
     let path = &*mappings.target(path);
@@ -60,6 +63,9 @@ pub fn with_doc_values<'a>(
 /// The type that the field at `path`, read as `field`, is mapped as.
 #[must_use]
 pub fn mapped_name(mappings: &Mappings, path: &str, field: &FieldType) -> &'static str {
+    if let Some(name) = RESERVED.into_iter().find(|name| *name == path) {
+        return name;
+    }
     let path = &*mappings.target(path);
     match lookup(mappings, path) {
         Some(FieldType::Text(text)) => text.type_name(),
