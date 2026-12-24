@@ -253,7 +253,7 @@ fn shown(kind: &FieldType, key: &Value) -> Value {
         (_, Value::Null) => Value::Null,
         // A `composite` shows a boolean key as 0 or 1.
         (FieldType::Boolean, Value::Number(number)) => (number.as_i64() == Some(1)).into(),
-        _ => rows::cell(kind, key),
+        _ => rows::field_cell(kind, key),
     }
 }
 

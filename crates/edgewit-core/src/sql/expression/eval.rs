@@ -1,268 +1,251 @@
-//! The value of an expression on a row: `null` in, `null` out; whole numbers stay whole, and a division by zero is
-//! `null`.
+//! The value of a bound expression on a row: `NULL` in, `NULL` out; whole numbers stay whole, and a division by zero
+//! is `NULL`.
 
 use std::cmp::Ordering;
 
-use serde_json::{Number, Value};
+use jiff::civil::DateTime;
+use serde_json::Value;
 
-use super::{Arith, Dialect, Expr};
+use super::{
+    Arith, Dialect, Join,
+    bind::{Bound, Node},
+    conditions, convert,
+    value::Val,
+};
 use crate::{
     mapping::FieldType,
-    sql::{grouped, parser::Op},
+    sql::{SqlError, parser::Op},
 };
 
-/// The value of `expr` in `dialect` on the row `field` reads, as a value of `kind` (the type
-/// [`super::kind()`] gives it).
-#[must_use]
-pub fn evaluate(
-    expr: &Expr,
-    kind: &FieldType,
-    dialect: Dialect,
-    field: &dyn Fn(&str) -> Value,
-) -> Value {
-    let value = Evaluator { dialect, field }.value(expr);
-    cast(kind, value)
-}
-
+/// What every row of a statement is evaluated with.
 #[derive(Debug, Clone, Copy)]
-enum Num {
-    Whole(i64),
-    Real(f64),
+pub struct Context {
+    pub dialect: Dialect,
+    /// The time the statement runs at, in UTC.
+    pub now: DateTime,
 }
 
-impl Num {
-    fn of(value: &Value) -> Option<Self> {
-        let Value::Number(number) = value else {
-            return None;
+impl Context {
+    /// The context of a statement in `dialect` that runs now.
+    #[must_use]
+    pub fn new(dialect: Dialect) -> Self {
+        Self {
+            dialect,
+            now: jiff::tz::TimeZone::UTC.to_datetime(jiff::Timestamp::now()),
+        }
+    }
+}
+
+/// Why a value could not be computed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bad {
+    pub kind: &'static str,
+    pub message: String,
+}
+
+impl Bad {
+    pub fn evaluation(message: String) -> Self {
+        Self {
+            kind: "ExpressionEvaluationException",
+            message,
+        }
+    }
+
+    /// The error as `dialect` answers it.
+    pub fn error(self, dialect: Dialect) -> SqlError {
+        let reason = match dialect {
+            Dialect::Sql => "Invalid SQL query".to_owned(),
+            Dialect::Ppl => self.message.clone(),
         };
-        number
-            .as_i64()
-            .map(Self::Whole)
-            .or_else(|| number.as_f64().map(Self::Real))
-    }
-
-    fn real(self) -> f64 {
-        match self {
-            Self::Whole(whole) => Number::from(whole).as_f64().unwrap_or_default(),
-            Self::Real(real) => real,
-        }
-    }
-
-    fn value(self) -> Value {
-        match self {
-            Self::Whole(whole) => whole.into(),
-            Self::Real(real) => Number::from_f64(real).map_or(Value::Null, Value::Number),
+        SqlError {
+            status: 400,
+            kind: self.kind.to_owned(),
+            reason,
+            details: self.message,
         }
     }
 }
 
-struct Evaluator<'a> {
-    dialect: Dialect,
-    field: &'a dyn Fn(&str) -> Value,
-}
+impl Bound {
+    /// The value on the row `field` reads, as the row of a column of this expression has it.
+    ///
+    /// # Errors
+    ///
+    /// Text that does not read as the date or number a function takes, or a whole number past 64 bits.
+    pub fn evaluate(
+        &self,
+        context: &Context,
+        field: &dyn Fn(&str) -> Value,
+    ) -> Result<Value, SqlError> {
+        match self.value(context, field) {
+            // PPL shows a whole number of a column of fractions with one, SQL as it is.
+            Ok(Val::Whole(whole))
+                if context.dialect == Dialect::Ppl && self.kind.rank() > Some(3) =>
+            {
+                Ok(Val::Whole(whole).number().into())
+            }
+            Ok(value) => Ok(value.json(&self.kind)),
+            Err(bad) => Err(bad.error(context.dialect)),
+        }
+    }
 
-impl Evaluator<'_> {
-    fn value(&self, expr: &Expr) -> Value {
-        match expr {
-            Expr::Field(name) => (self.field)(name),
-            Expr::Literal(value) => value.clone(),
-            Expr::Negate(inner) => match Num::of(&self.value(inner)) {
-                Some(Num::Whole(whole)) => whole.wrapping_neg().into(),
-                Some(Num::Real(real)) => Num::Real(-real).value(),
-                None => Value::Null,
+    pub(super) fn value(
+        &self,
+        context: &Context,
+        field: &dyn Fn(&str) -> Value,
+    ) -> Result<Val, Bad> {
+        let of = |inner: &Self| inner.value(context, field);
+        Ok(match &self.node {
+            Node::Field(name) => Val::read(&self.kind, field(name)),
+            Node::Constant(value) => value.clone(),
+            Node::Negate(inner) => match of(inner)? {
+                Val::Whole(whole) => whole.checked_neg().ok_or_else(|| overflow("long"))?.into(),
+                Val::Real(real) => Val::Real(-real),
+                _ => Val::Null,
             },
-            Expr::Arith(op, left, right) => {
-                arith(*op, false, &self.value(left), &self.value(right))
-            }
-            Expr::Compare(op, left, right) => grouped::compare(
-                &self.value(left),
-                &self.value(right),
-            )
-            .map_or(Value::Null, |ordering| {
-                Value::Bool(match op {
-                    Op::Eq => ordering == Ordering::Equal,
-                    Op::Ne => ordering != Ordering::Equal,
-                    Op::Lt => ordering == Ordering::Less,
-                    Op::Le => ordering != Ordering::Greater,
-                    Op::Gt => ordering == Ordering::Greater,
-                    Op::Ge => ordering != Ordering::Less,
-                })
-            }),
-            Expr::Call(name, args) => self.call(name, args),
-        }
-    }
-
-    /// The value of argument `index`, `null` where there is none.
-    fn arg(&self, args: &[Expr], index: usize) -> Value {
-        args.get(index).map_or(Value::Null, |arg| self.value(arg))
-    }
-
-    fn call(&self, name: &str, args: &[Expr]) -> Value {
-        match name {
-            "if" => {
-                let chosen = if self.arg(args, 0) == Value::Bool(true) {
-                    1
-                } else {
-                    2
-                };
-                return self.arg(args, chosen);
-            }
-            "ifnull" => {
-                let first = self.arg(args, 0);
-                return if first.is_null() {
-                    self.arg(args, 1)
-                } else {
-                    first
-                };
-            }
-            "isnull" => return self.arg(args, 0).is_null().into(),
-            "isnotnull" => return (!self.arg(args, 0).is_null()).into(),
-            _ => {}
-        }
-        let values: Vec<Value> = args.iter().map(|arg| self.value(arg)).collect();
-        if values.iter().any(Value::is_null) {
-            return Value::Null;
-        }
-        match name {
-            "concat" => values
-                .iter()
-                .map(|value| {
-                    value
-                        .as_str()
-                        .map_or_else(|| value.to_string(), str::to_owned)
-                })
-                .collect::<String>()
-                .into(),
-            "mod" => arith(
-                Arith::Rem,
-                self.dialect == Dialect::Sql,
-                values.first().unwrap_or(&Value::Null),
-                values.get(1).unwrap_or(&Value::Null),
-            ),
-            _ => {
-                let rest = values.get(1..).unwrap_or_default();
-                match values.first().map(|first| (first.as_str(), Num::of(first))) {
-                    Some((Some(text), _)) => text_function(name, text, rest),
-                    Some((_, Some(number))) => number_function(name, number, rest),
-                    _ => Value::Null,
+            Node::Arith(op, left, right) => match arith(*op, &of(left)?, &of(right)?)? {
+                Val::Whole(whole)
+                    if self.kind == FieldType::Integer && i32::try_from(whole).is_err() =>
+                {
+                    return Err(overflow("integer"));
+                }
+                value => value,
+            },
+            Node::Compare(op, left, right) => holds(*op, &of(left)?, &of(right)?),
+            Node::Join(join, left, right) => {
+                let left = truth(&of(left)?);
+                match (join, left) {
+                    (Join::And, Some(false)) | (Join::Or, Some(true)) => left.into(),
+                    _ => joined(*join, left, truth(&of(right)?)).into(),
                 }
             }
-        }
+            Node::Not(inner) => truth(&of(inner)?).map(|value| !value).into(),
+            Node::IsNull(inner) => of(inner)?.is_null().into(),
+            Node::Any(inners) => {
+                let mut found = Some(false);
+                for inner in inners {
+                    match truth(&of(inner)?) {
+                        Some(true) => return Ok(true.into()),
+                        Some(false) => {}
+                        None => found = None,
+                    }
+                }
+                found.into()
+            }
+            Node::Like(text, pattern) => match (of(text)?, of(pattern)?) {
+                (Val::Text(text), Val::Text(pattern)) => conditions::like(&text, &pattern).into(),
+                _ => Val::Null,
+            },
+            Node::Regexp(text, pattern) => match of(text)? {
+                Val::Text(text) => pattern.is_met(&text),
+                _ => Val::Null,
+            },
+            Node::Case(whens, otherwise) => {
+                for (when, then) in whens {
+                    if truth(&of(when)?) == Some(true) {
+                        return of(then);
+                    }
+                }
+                of(otherwise)?
+            }
+            Node::First(inners) => {
+                for inner in inners {
+                    let value = of(inner)?;
+                    if !value.is_null() {
+                        return Ok(value);
+                    }
+                }
+                Val::Null
+            }
+            Node::Cast(inner) => convert::cast(context, of(inner)?, &self.kind)?,
+            Node::Interval(inner, unit) => match of(inner)? {
+                Val::Whole(count) => Val::Interval(count, *unit),
+                _ => Val::Null,
+            },
+            Node::Call(run, args) => {
+                let args = args.iter().map(of).collect::<Result<Vec<_>, _>>()?;
+                if args.iter().any(Val::is_null) {
+                    Val::Null
+                } else {
+                    run(context, &args)?
+                }
+            }
+        })
     }
 }
 
-fn text_function(name: &str, text: &str, rest: &[Value]) -> Value {
-    match name {
-        "upper" => text.to_uppercase().into(),
-        "lower" => text.to_lowercase().into(),
-        "trim" => text.trim().into(),
-        "ltrim" => text.trim_start().into(),
-        "rtrim" => text.trim_end().into(),
-        "length" => text.len().into(),
-        "substring" | "substr" => substring(text, rest),
-        _ => Value::Null,
+fn truth(value: &Val) -> Option<bool> {
+    match value {
+        Val::Bool(value) => Some(*value),
+        _ => None,
     }
 }
 
-/// `substring(text, start[, length])`, from 1, or counted from the end when `start` is negative.
-fn substring(text: &str, rest: &[Value]) -> Value {
-    let chars: Vec<char> = text.chars().collect();
-    let count = i64::try_from(chars.len()).unwrap_or(i64::MAX);
-    let start = rest.first().and_then(Value::as_i64).unwrap_or_default();
-    let from = match start {
-        0 => return String::new().into(),
-        start if start > 0 => start - 1,
-        start => count + start,
-    };
-    let length = rest
-        .get(1)
-        .map_or(count, |length| length.as_i64().unwrap_or_default());
-    if from < 0 || length <= 0 {
-        return String::new().into();
+/// `left join right` with `None` for `NULL`, where neither side alone decides.
+fn joined(join: Join, left: Option<bool>, right: Option<bool>) -> Option<bool> {
+    match (join, left, right) {
+        (Join::And, _, Some(false)) => Some(false),
+        (Join::Or, _, Some(true)) => Some(true),
+        (Join::Xor, left, right) => Some(left? != right?),
+        (_, left, right) => left.and(right),
     }
-    chars
-        .iter()
-        .skip(usize::try_from(from).unwrap_or(usize::MAX))
-        .take(usize::try_from(length).unwrap_or(usize::MAX))
-        .collect::<String>()
+}
+
+fn holds(op: Op, left: &Val, right: &Val) -> Val {
+    left.compare(right)
+        .map(|ordering| op.holds(ordering))
         .into()
 }
 
-fn number_function(name: &str, number: Num, rest: &[Value]) -> Value {
-    let real = number.real();
-    match (name, number) {
-        ("abs", Num::Whole(whole)) => whole.wrapping_abs().into(),
-        ("ceil" | "ceiling" | "floor" | "round", Num::Whole(_)) if rest.is_empty() => {
-            number.value()
+impl Op {
+    /// Whether two values that compare as `ordering` meet the comparison.
+    #[must_use]
+    pub fn holds(self, ordering: Ordering) -> bool {
+        match self {
+            Self::Eq => ordering.is_eq(),
+            Self::Ne => ordering.is_ne(),
+            Self::Lt => ordering.is_lt(),
+            Self::Le => ordering.is_le(),
+            Self::Gt => ordering.is_gt(),
+            Self::Ge => ordering.is_ge(),
         }
-        ("ceil" | "ceiling", _) => Num::Real(real.ceil()).value(),
-        ("floor", _) => Num::Real(real.floor()).value(),
-        ("round", _) => {
-            let digits = rest.first().and_then(Value::as_i64).unwrap_or_default();
-            let scale = 10_f64.powi(i32::try_from(digits).unwrap_or_default());
-            Num::Real((real * scale).round() / scale).value()
-        }
-        ("abs", _) => Num::Real(real.abs()).value(),
-        ("sqrt", _) if real >= 0.0 => Num::Real(real.sqrt()).value(),
-        ("pow" | "power", _) => {
-            let exponent = rest.first().and_then(Num::of).map_or(f64::NAN, Num::real);
-            Num::Real(real.powf(exponent)).value()
-        }
-        _ => Value::Null,
     }
 }
 
-/// `left op right`, `null` where either is no number or for a division by zero; with `floor` a remainder takes
-/// the divisor's sign, as SQL's `mod` does.
-fn arith(op: Arith, floor: bool, left: &Value, right: &Value) -> Value {
-    let (Some(left), Some(right)) = (Num::of(left), Num::of(right)) else {
-        return Value::Null;
-    };
-    if let (Num::Whole(left), Num::Whole(right)) = (left, right) {
-        return match op {
-            Arith::Add => left.wrapping_add(right).into(),
-            Arith::Sub => left.wrapping_sub(right).into(),
-            Arith::Mul => left.wrapping_mul(right).into(),
-            _ if right == 0 => Value::Null,
-            Arith::Div => left.wrapping_div(right).into(),
-            Arith::Rem if floor => left
-                .wrapping_rem(right)
-                .wrapping_add(right)
-                .wrapping_rem(right)
-                .into(),
-            Arith::Rem => left.wrapping_rem(right).into(),
-        };
+/// The error of a whole number past what the type `name` holds.
+fn overflow(name: &str) -> Bad {
+    Bad {
+        kind: "ArithmeticException",
+        message: format!("{name} overflow"),
     }
-    let (left, right) = (left.real(), right.real());
-    let result = match op {
+}
+
+/// `left op right`, `NULL` where either is no number or for a division by zero.
+pub fn arith(op: Arith, left: &Val, right: &Val) -> Result<Val, Bad> {
+    if let (Val::Whole(left), Val::Whole(right)) = (left, right) {
+        if *right == 0 && matches!(op, Arith::Div | Arith::Rem) {
+            return Ok(Val::Null);
+        }
+        let result = match op {
+            Arith::Add => left.checked_add(*right),
+            Arith::Sub => left.checked_sub(*right),
+            Arith::Mul => left.checked_mul(*right),
+            Arith::Div => left.checked_div(*right),
+            Arith::Rem => left.checked_rem(*right),
+        };
+        return result.map(Val::Whole).ok_or_else(|| overflow("long"));
+    }
+    let (Some(left), Some(right)) = (left.number(), right.number()) else {
+        return Ok(Val::Null);
+    };
+    Ok(Val::real(match op {
         Arith::Add => left + right,
         Arith::Sub => left - right,
         Arith::Mul => left * right,
-        _ if right.abs() < f64::MIN_POSITIVE => return Value::Null,
         Arith::Div => left / right,
-        Arith::Rem if floor => left - right * (left / right).floor(),
         Arith::Rem => left % right,
-    };
-    Num::Real(result).value()
+    }))
 }
 
-/// `value` as a value of `kind`: whole numbers cut toward zero, real numbers with a fraction.
-fn cast(kind: &FieldType, value: Value) -> Value {
-    let Some(number) = Num::of(&value) else {
-        return value;
-    };
-    match kind {
-        FieldType::Long | FieldType::Integer | FieldType::Short | FieldType::Byte => match number {
-            Num::Whole(_) => value,
-            Num::Real(real) => real
-                .trunc()
-                .to_string()
-                .parse::<i64>()
-                .map_or(Value::Null, Value::from),
-        },
-        FieldType::Double | FieldType::Float | FieldType::HalfFloat | FieldType::ScaledFloat(_) => {
-            Num::Real(number.real()).value()
-        }
-        _ => value,
-    }
-}
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,347 @@
+//! An expression typed on the fields of an index: which signature each function meets, what its arguments are turned
+//! into, and the errors of one given arguments it does not take.
+
+use serde_json::Value;
+
+use super::{
+    Arith, Case, Dialect, Expr, Join, Unit,
+    conditions::Pattern,
+    convert,
+    eval::Bad,
+    signature::{COMPARED, Function, NUMBER, NUMBERS, Run, resolve},
+    value::Val,
+};
+use crate::{
+    mapping::FieldType,
+    sql::{SqlError, kind::Kind, parser::Op},
+};
+
+mod choice;
+
+/// An expression ready to run, and the type of its values.
+#[derive(Debug, Clone)]
+pub struct Bound {
+    pub(super) node: Node,
+    pub kind: Kind,
+}
+
+#[derive(Debug, Clone)]
+pub(super) enum Node {
+    Field(String),
+    Constant(Val),
+    Negate(Box<Bound>),
+    Arith(Arith, Box<Bound>, Box<Bound>),
+    Compare(Op, Box<Bound>, Box<Bound>),
+    Join(Join, Box<Bound>, Box<Bound>),
+    Not(Box<Bound>),
+    IsNull(Box<Bound>),
+    /// Whether any of them holds, as an `IN` asks.
+    Any(Vec<Bound>),
+    Like(Box<Bound>, Box<Bound>),
+    Regexp(Box<Bound>, Pattern),
+    Case(Vec<(Bound, Bound)>, Box<Bound>),
+    /// The first that is not `NULL`.
+    First(Vec<Bound>),
+    /// The value as one of the type of the whole.
+    Cast(Box<Bound>),
+    Interval(Box<Bound>, Unit),
+    Call(Run, Vec<Bound>),
+}
+
+/// The type of a field, or the error of one there is not.
+type Fields<'a> = &'a dyn Fn(&str) -> Result<Kind, SqlError>;
+
+/// `expr` in `dialect` on an index whose fields have the types `field` gives.
+///
+/// # Errors
+///
+/// What `field` answers for a field, a function or operator given arguments it does not take, and an unknown
+/// function.
+pub fn bind(expr: &Expr, dialect: Dialect, field: Fields) -> Result<Bound, SqlError> {
+    Binder { dialect, field }.bind(expr)
+}
+
+struct Binder<'a> {
+    dialect: Dialect,
+    field: Fields<'a>,
+}
+
+impl Bound {
+    fn new(kind: impl Into<Kind>, node: Node) -> Self {
+        Self {
+            node,
+            kind: kind.into(),
+        }
+    }
+
+    fn null() -> Self {
+        Self::new(Kind::Undefined, Node::Constant(Val::Null))
+    }
+
+    /// The expression with its values as ones of the type that `core` names. Numbers of any type compute together,
+    /// and stay what they are.
+    fn into_core(self, core: &str) -> Self {
+        let own = self.kind.core();
+        let Some(kind) = Kind::of_core(core).filter(|_| own != core) else {
+            return self;
+        };
+        if self.kind.rank().is_some() || own == "UNDEFINED" {
+            return Self { kind, ..self };
+        }
+        Self::new(kind, Node::Cast(Box::new(self)))
+    }
+}
+
+impl Binder<'_> {
+    fn bind(&self, expr: &Expr) -> Result<Bound, SqlError> {
+        let boxed = |expr: &Expr| self.bind(expr).map(Box::new);
+        Ok(match expr {
+            Expr::Field(name) => Bound::new((self.field)(name)?, Node::Field(name.clone())),
+            Expr::Literal(value) => literal(value),
+            Expr::Negate(inner) => {
+                let inner = self.bind(inner)?;
+                if inner.kind.rank().is_none() && inner.kind != Kind::Undefined {
+                    return Err(self.mismatch("-", NUMBER, &[inner]));
+                }
+                Bound::new(inner.kind.clone(), Node::Negate(Box::new(inner)))
+            }
+            Expr::Arith(op, left, right) => {
+                let [left, right] = self.pair(op.symbol(), NUMBERS, left, right)?;
+                let summed = matches!(op, Arith::Add | Arith::Sub | Arith::Mul);
+                let kind = if self.dialect == Dialect::Ppl && summed && left.kind.is_whole() {
+                    FieldType::Long.into()
+                } else {
+                    left.kind.clone()
+                };
+                Bound::new(kind, Node::Arith(*op, Box::new(left), Box::new(right)))
+            }
+            Expr::Compare(op, left, right) => {
+                self.compare(*op, self.bind(left)?, self.bind(right)?)?
+            }
+            Expr::Join(join, left, right) => {
+                let name = match join {
+                    Join::And => "and",
+                    Join::Or => "or",
+                    Join::Xor => "xor",
+                };
+                let [left, right] = self.pair(name, "{[BOOLEAN,BOOLEAN]}", left, right)?;
+                truth(Node::Join(*join, Box::new(left), Box::new(right)))
+            }
+            Expr::Not(inner) => {
+                let inner = self.takes("not", "{[BOOLEAN]}", vec![self.bind(inner)?])?;
+                self::not(inner)
+            }
+            Expr::IsNull(inner) => truth(Node::IsNull(boxed(inner)?)),
+            Expr::In(value, list) => {
+                let value = self.bind(value)?;
+                let each = |item: &Expr| self.compare(Op::Eq, value.clone(), self.bind(item)?);
+                truth(Node::Any(list.iter().map(each).collect::<Result<_, _>>()?))
+            }
+            Expr::Between(value, low, high) => {
+                let value = self.bind(value)?;
+                let from = self.compare(Op::Ge, value.clone(), self.bind(low)?)?;
+                let to = self.compare(Op::Le, value, self.bind(high)?)?;
+                truth(Node::Join(Join::And, Box::new(from), Box::new(to)))
+            }
+            Expr::Like(value, pattern) => {
+                let [value, pattern] = self.pair("like", "{[STRING,STRING]}", value, pattern)?;
+                truth(Node::Like(Box::new(value), Box::new(pattern)))
+            }
+            Expr::Regexp(value, pattern) => self.regexp(value, pattern)?,
+            Expr::Case(case) => self.case(case)?,
+            Expr::Cast(inner, name) => self.cast(self.bind(inner)?, name)?,
+            Expr::Interval(inner, unit) => {
+                let inner = self.bind(inner)?;
+                if !inner.kind.is_whole() {
+                    let details = format!(
+                        "interval function expected {{[INTEGER,STRING],[LONG,STRING]}}, but got [{},STRING]",
+                        inner.kind.core()
+                    );
+                    return Err(self.wrong(details));
+                }
+                Bound::new(Kind::Interval, Node::Interval(Box::new(inner), *unit))
+            }
+            Expr::Call(name, args) => {
+                let args = args
+                    .iter()
+                    .map(|arg| self.bind(arg))
+                    .collect::<Result<_, _>>()?;
+                self.call(name, args)?
+            }
+        })
+    }
+
+    fn compare(&self, op: Op, left: Bound, right: Bound) -> Result<Bound, SqlError> {
+        let mut pair = self
+            .takes(op.symbol(), COMPARED, vec![left, right])?
+            .into_iter();
+        Ok(match (pair.next(), pair.next()) {
+            (Some(left), Some(right)) => truth(Node::Compare(op, Box::new(left), Box::new(right))),
+            _ => Bound::null(),
+        })
+    }
+
+    fn regexp(&self, value: &Expr, pattern: &Expr) -> Result<Bound, SqlError> {
+        let [value, bound] = self.pair("regexp", "{[STRING,STRING]}", value, pattern)?;
+        let Node::Constant(Val::Text(text)) = &bound.node else {
+            return Err(SqlError::unsupported("A REGEXP pattern that is no string"));
+        };
+        let pattern = Pattern::new(text, self.dialect).map_err(|bad| bad.error(self.dialect))?;
+        let kind = match self.dialect {
+            Dialect::Sql => FieldType::Integer,
+            Dialect::Ppl => FieldType::Boolean,
+        };
+        Ok(Bound::new(kind, Node::Regexp(Box::new(value), pattern)))
+    }
+
+    fn case(&self, case: &Case) -> Result<Bound, SqlError> {
+        let mut whens = Vec::new();
+        for (when, then) in &case.whens {
+            let when = match &case.operand {
+                Some(operand) => self.compare(Op::Eq, self.bind(operand)?, self.bind(when)?)?,
+                None => self.bind(when)?,
+            };
+            if !matches!(when.kind.core(), "BOOLEAN" | "UNDEFINED") {
+                let kind = when.kind.core();
+                return Err(self.wrong(format!(
+                    "invalid to get booleanValue from value of type {kind}"
+                )));
+            }
+            whens.push((when, self.bind(then)?));
+        }
+        let otherwise = case
+            .otherwise
+            .as_ref()
+            .map_or_else(|| Ok(Bound::null()), |expr| self.bind(expr))?;
+        Self::cases(whens, otherwise)
+    }
+
+    fn cast(&self, inner: Bound, name: &str) -> Result<Bound, SqlError> {
+        let Some(kind) = convert::target(name) else {
+            return Err(Bad {
+                kind: "SqlParseException",
+                message: format!("Unsupported cast type {name}"),
+            }
+            .error(self.dialect));
+        };
+        if let Some(sources) = convert::sources(&kind)
+            && resolve(sources, std::slice::from_ref(&inner.kind)).is_none()
+        {
+            return Err(self.mismatch(&format!("cast_to_{name}"), sources, &[inner]));
+        }
+        Ok(Bound::new(kind, Node::Cast(Box::new(inner))))
+    }
+
+    fn call(&self, name: &str, args: Vec<Bound>) -> Result<Bound, SqlError> {
+        if let Some(function) = Function::named(name) {
+            if name == "concat"
+                && self.dialect == Dialect::Sql
+                && let Some(other) = args
+                    .iter()
+                    .find(|arg| !matches!(arg.kind.core(), "STRING" | "UNDEFINED"))
+            {
+                let kind = other.kind.core();
+                return Err(self.wrong(format!(
+                    "invalid to get stringValue from value of type {kind}"
+                )));
+            }
+            let args = self.takes(name, function.takes, args)?;
+            let kinds: Vec<Kind> = args.iter().map(|arg| arg.kind.clone()).collect();
+            return Ok(Bound::new(
+                function.kind(self.dialect, &kinds),
+                Node::Call(function.run, args),
+            ));
+        }
+        self.choose(name, args)
+    }
+
+    /// Two operands, each as the function or operator `name` takes them.
+    fn pair(
+        &self,
+        name: &str,
+        takes: &'static str,
+        left: &Expr,
+        right: &Expr,
+    ) -> Result<[Bound; 2], SqlError> {
+        let args = self.takes(name, takes, vec![self.bind(left)?, self.bind(right)?])?;
+        Ok(args
+            .try_into()
+            .unwrap_or_else(|_| [Bound::null(), Bound::null()]))
+    }
+
+    /// `args` as the signature of `takes` they meet has them. In PPL a string that is compared or computed with stands
+    /// for a number too, `NULL` where it reads as none.
+    fn takes(
+        &self,
+        name: &str,
+        takes: &'static str,
+        args: Vec<Bound>,
+    ) -> Result<Vec<Bound>, SqlError> {
+        let mut kinds: Vec<Kind> = args.iter().map(|arg| arg.kind.clone()).collect();
+        let mut wanted = resolve(takes, &kinds);
+        let chosen = matches!(name, "if" | "ifnull" | "nullif");
+        if wanted.is_none() && self.dialect == Dialect::Ppl && !chosen {
+            for kind in kinds.iter_mut().filter(|kind| kind.is_string()) {
+                *kind = FieldType::Double.into();
+            }
+            wanted = resolve(takes, &kinds);
+        }
+        let Some(wanted) = wanted else {
+            return Err(self.mismatch(name, takes, &args));
+        };
+        Ok(args
+            .into_iter()
+            .zip(wanted)
+            .map(|(arg, core)| arg.into_core(core))
+            .collect())
+    }
+
+    /// The error of `name` given `args` where it takes `expected`.
+    fn mismatch(&self, name: &str, expected: &str, args: &[Bound]) -> SqlError {
+        let got = args
+            .iter()
+            .map(|arg| arg.kind.core())
+            .collect::<Vec<_>>()
+            .join(",");
+        self.wrong(match self.dialect {
+            Dialect::Sql => format!("{name} function expected {expected}, but got [{got}]"),
+            Dialect::Ppl => {
+                let name = name.to_ascii_uppercase();
+                format!("{name} function expects {expected}, but got [{got}]")
+            }
+        })
+    }
+
+    fn wrong(&self, message: String) -> SqlError {
+        Bad::evaluation(message).error(self.dialect)
+    }
+}
+
+fn truth(node: Node) -> Bound {
+    Bound::new(FieldType::Boolean, node)
+}
+
+fn not(mut inner: Vec<Bound>) -> Bound {
+    inner
+        .pop()
+        .map_or_else(Bound::null, |inner| truth(Node::Not(Box::new(inner))))
+}
+
+/// A literal: a whole number an `integer` where one holds it.
+fn literal(value: &Value) -> Bound {
+    let kind = match value {
+        Value::Null => Kind::Undefined,
+        Value::Number(number) => match number.as_i64() {
+            Some(whole) if i32::try_from(whole).is_ok() => FieldType::Integer.into(),
+            Some(_) => FieldType::Long.into(),
+            None => FieldType::Double.into(),
+        },
+        Value::Bool(_) => FieldType::Boolean.into(),
+        _ => FieldType::Keyword.into(),
+    };
+    let value = Val::read(&kind, value.clone());
+    Bound::new(kind, Node::Constant(value))
+}
+
+#[cfg(test)]
+mod tests;

@@ -69,7 +69,8 @@ pub async fn sql(
     else {
         return run(parts, bytes, next).await;
     };
-    let action = match statement {
+    let action = match &statement {
+        Statement::Select(select) if !select.reads() => return run(parts, bytes, next).await,
         Statement::Select(_) => "indices:data/read/search",
         Statement::ShowTables(_) | Statement::Describe { .. } => "indices:admin/mappings/get",
     };
