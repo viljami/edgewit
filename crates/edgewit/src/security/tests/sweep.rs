@@ -181,6 +181,7 @@ async fn no_read_endpoint_shows_a_hidden_document_or_field() {
             "/people/_msearch/template",
             "/people/_search",
             "/people/_search/template",
+            "/people/_source/1",
         ]
     );
 }

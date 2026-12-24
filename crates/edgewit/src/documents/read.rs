@@ -1,6 +1,7 @@
-//! `GET` and `HEAD /{index}/_doc/{id}`: real-time reads of one document (spec §3 D6). Under document-level security,
-//! a document the user may not read is not found, and one that has to match the role's query is found once it is
-//! refreshed, as a search finds it; under field-level security its `_source` lacks the hidden fields (ADR 0040).
+//! `GET` and `HEAD /{index}/_doc/{id}`: real-time reads of one document (spec §3 D6), and its source alone
+//! ([`source`]). Under document-level security, a document the user may not read is not found, and one that has to match
+//! the role's query is found once it is refreshed, as a search finds it; under field-level security its `_source` lacks
+//! the hidden fields (ADR 0040).
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/get-documents/>
 
 use std::sync::Arc;
@@ -11,10 +12,13 @@ use axum::{
     http::{Method, StatusCode, Uri},
     response::Response,
 };
-use edgewit_core::engine::Engine;
+use edgewit_core::{engine::Engine, if_version::IfVersion, search::source::SourceFilter};
 use serde_json::{Map, Value, json};
 
-use super::with_status;
+use super::{
+    wanted::{self, Found, Shown},
+    with_status,
+};
 use crate::{
     error::OpenSearchError,
     indices::{blocking, bodiless, reject_path},
@@ -22,11 +26,15 @@ use crate::{
     security::{Caller, restrictions::Reader},
 };
 
+pub mod source;
+
+type Params = Query<Vec<(String, String)>>;
+
 /// Handles `GET /{index}/_doc/{id}`: real-time (spec §3 D6), so it sees every acknowledged write.
 ///
 /// # Errors
 ///
-/// 400 for a bad parameter, 404 for a missing index, 503 during recovery.
+/// 400 for a bad parameter, 404 for a missing index, 409 for another `version`, 503 during recovery.
 #[utoipa::path(
     get,
     path = "/{index}/_doc/{id}",
@@ -38,14 +46,15 @@ pub async fn get(
     caller: Option<Extension<Caller>>,
     Path((index, id)): Path<(String, String)>,
     uri: Uri,
-    Query(query): Query<Vec<(String, String)>>,
+    Query(query): Params,
 ) -> Result<Response, Response> {
     reject_path(&Method::GET, uri.path(), &index)?;
     params::check(&uri, &query, READ_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
+    let read = Read::parse(&query)?;
+    let filter = read.filter.clone();
     let reader = Reader::new(caller.as_deref());
-    let routing = routing(&query);
-    let (name, id, found) = lookup(engine, reader, (index, id), routing).await?;
+    let (name, id, found) = lookup(engine, reader, (index, id), read).await?;
     let Some(Doc {
         version,
         seq_no,
@@ -75,7 +84,9 @@ pub async fn get(
         body["_ignored"] = ignored.into();
     }
     body["found"] = true.into();
-    body["_source"] = source;
+    if filter.enabled {
+        body["_source"] = Value::Object(filter.apply(source));
+    }
     Ok(render::json(&body, pretty))
 }
 
@@ -93,18 +104,33 @@ pub async fn get(
 pub async fn head(
     State(engine): State<Arc<Engine>>,
     caller: Option<Extension<Caller>>,
-    Path((index, id)): Path<(String, String)>,
+    path: Path<(String, String)>,
     uri: Uri,
-    Query(query): Query<Vec<(String, String)>>,
+    Query(query): Params,
 ) -> Result<Response, Response> {
-    if reject_path(&Method::HEAD, uri.path(), &index).is_err()
-        || params::check(&uri, &query, READ_PARAMS).is_err()
-        || render::is_pretty(&query).is_err()
-    {
-        return Err(bodiless(StatusCode::BAD_REQUEST, "application/json"));
-    }
+    let read = params::check(&uri, &query, READ_PARAMS).and_then(|()| Read::parse(&query));
+    exists(engine, caller, path, (&uri, &query), read).await
+}
+
+/// The answer to a `HEAD` of a document: its status alone.
+async fn exists(
+    engine: Arc<Engine>,
+    caller: Option<Extension<Caller>>,
+    Path((index, id)): Path<(String, String)>,
+    (uri, query): (&Uri, &[(String, String)]),
+    read: Result<Read, OpenSearchError>,
+) -> Result<Response, Response> {
+    let read = match read {
+        Ok(read)
+            if reject_path(&Method::HEAD, uri.path(), &index).is_ok()
+                && render::is_pretty(query).is_ok() =>
+        {
+            read
+        }
+        _ => return Err(bodiless(StatusCode::BAD_REQUEST, "application/json")),
+    };
     let reader = Reader::new(caller.as_deref());
-    match lookup(engine, reader, (index, id), routing(&query)).await {
+    match lookup(engine, reader, (index, id), read).await {
         Ok((_, _, Some(_))) => Ok(bodiless(StatusCode::OK, "application/json; charset=UTF-8")),
         Ok((_, _, None)) => Err(bodiless(
             StatusCode::NOT_FOUND,
@@ -114,8 +140,19 @@ pub async fn head(
     }
 }
 
-/// The parameters of a single-document read besides the global ones: the custom `routing` (ADR 0097).
-const READ_PARAMS: &[&str] = &["routing"];
+/// The parameters of a single-document read besides the global ones.
+const READ_PARAMS: &[&str] = &[
+    "_source",
+    "_source_excludes",
+    "_source_includes",
+    "preference",
+    "realtime",
+    "refresh",
+    "routing",
+    "stored_fields",
+    "version",
+    "version_type",
+];
 
 /// The request's custom `routing`; an empty one is none, as in OpenSearch.
 pub(crate) fn routing(query: &[(String, String)]) -> Option<String> {
@@ -133,39 +170,62 @@ struct Doc {
     routing: Option<String>,
     /// The fields with values that did not fit them.
     ignored: Vec<String>,
-    source: Value,
+    source: Map<String, Value>,
+}
+
+/// What a read asks for besides its document.
+struct Read {
+    filter: SourceFilter,
+    version: IfVersion,
+    how: Found,
+    routing: Option<String>,
+}
+
+impl Read {
+    fn parse(query: &[(String, String)]) -> Result<Self, OpenSearchError> {
+        wanted::check_preference(query)?;
+        let version = wanted::version(query)?;
+        version.validate()?;
+        Ok(Self {
+            filter: Shown::parse(query)?.filter(),
+            version,
+            how: Found::parse(query)?,
+            routing: routing(query),
+        })
+    }
 }
 
 /// The index name, the id, and the document when it exists.
-type Found = (String, String, Option<Doc>);
+type Answer = (String, String, Option<Doc>);
 
 async fn lookup(
     engine: Arc<Engine>,
     reader: Reader,
     (index, id): (String, String),
-    routing: Option<String>,
-) -> Result<Found, OpenSearchError> {
+    read: Read,
+) -> Result<Answer, OpenSearchError> {
     blocking(move || {
-        let (meta, shard) = engine.read_index_routed(&index, &id, routing.as_deref())?;
-        let found = match shard.get_shown(&id)? {
-            Some((doc, ignored)) => {
-                let ignored = reader.fields(&meta, ignored)?;
-                let source: Map<String, Value> =
-                    serde_json::from_str(&doc.source).map_err(std::io::Error::other)?;
-                reader
-                    .document(&meta, &shard, &id, source)?
-                    .map(|source| Doc {
-                        version: doc.version,
-                        seq_no: doc.seq_no,
-                        primary_term: shard.primary_term(),
-                        routing: doc.routing,
-                        ignored,
-                        source: Value::Object(source),
-                    })
-            }
-            None => None,
+        let (meta, shard) = engine.read_index_routed(&index, &id, read.routing.as_deref())?;
+        let Some((doc, ignored)) = read.how.read(&shard, &id)? else {
+            return Ok((meta.name, id, None));
         };
-        Ok((meta.name, id, found))
+        let ignored = reader.fields(&meta, ignored)?;
+        let source: Map<String, Value> =
+            serde_json::from_str(&doc.source).map_err(std::io::Error::other)?;
+        let Some(source) = reader.document(&meta, &shard, &id, source)? else {
+            return Ok((meta.name, id, None));
+        };
+        // Only now, so that a conflict tells nobody of a document they may not read.
+        read.version.check(&meta, &id, doc.version)?;
+        let doc = Doc {
+            version: doc.version,
+            seq_no: doc.seq_no,
+            primary_term: shard.primary_term(),
+            routing: doc.routing,
+            ignored,
+            source,
+        };
+        Ok((meta.name, id, Some(doc)))
     })
     .await
 }

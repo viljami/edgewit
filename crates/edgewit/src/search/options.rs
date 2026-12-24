@@ -141,7 +141,7 @@ pub(super) fn source(
     {
         return Ok(None);
     }
-    Ok(Some(crate::mget::url_source(query)?))
+    Ok(Some(crate::documents::wanted::url_source(query)?))
 }
 
 /// `hits.total` as a plain number: -1 when nobody counted.

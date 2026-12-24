@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 pub use self::actions::{Action, parse_actions};
 
 pub mod actions;
+pub mod named;
 pub mod routing;
 
 use crate::{
@@ -338,7 +339,7 @@ pub fn filters(indices: &BTreeMap<String, IndexMeta>, expr: &str) -> BTreeMap<St
             if names_index(meta, part) {
                 unfiltered.insert(meta.name.clone());
             }
-            for alias in reached(meta, part) {
+            for (_, alias) in reached(meta, part) {
                 match alias.query() {
                     Some(query) => filters.entry(meta.name.clone()).or_default().push(query),
                     None => {
@@ -377,11 +378,13 @@ fn names_index(meta: &IndexMeta, part: &str) -> bool {
 }
 
 /// The aliases of `meta` that `part` of an expression names.
-fn reached<'a>(meta: &'a IndexMeta, part: &'a str) -> impl Iterator<Item = &'a Alias> {
+fn reached<'a>(
+    meta: &'a IndexMeta,
+    part: &'a str,
+) -> impl Iterator<Item = (&'a String, &'a Alias)> {
     meta.aliases
         .iter()
         .filter(move |(name, _)| *name == part || part.contains('*') && glob_matches(part, name))
-        .map(|(_, alias)| alias)
 }
 
 /// The index and the data stream of `meta` that have aliases of their own, with those.

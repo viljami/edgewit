@@ -78,16 +78,22 @@ impl SourceFilter {
                 ));
             }
         };
-        if let Some(both) = filter
-            .includes
-            .iter()
-            .find(|pattern| filter.excludes.contains(pattern))
-        {
-            return Err(IndexError::illegal_argument(format!(
+        filter.checked()
+    }
+
+    /// This filter, unless it contradicts itself.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` for a pattern both included and excluded.
+    pub fn checked(self) -> Result<Self, IndexError> {
+        let both = |pattern: &&String| self.excludes.contains(pattern);
+        match self.includes.iter().find(both) {
+            Some(both) => Err(IndexError::illegal_argument(format!(
                 "The same entry [{both}] cannot be both included and excluded in _source."
-            )));
+            ))),
+            None => Ok(self),
         }
-        Ok(filter)
     }
 
     /// Whether hits carry `_source` filtered at all.

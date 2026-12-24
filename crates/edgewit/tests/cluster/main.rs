@@ -58,6 +58,7 @@ mod search_timeout;
 mod searchable;
 mod secured;
 mod segments;
+mod shard_apis;
 mod shared_security;
 mod silent;
 mod silent_store;

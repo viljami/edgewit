@@ -49,7 +49,7 @@ use crate::{
 pub mod dfs;
 pub(super) mod failed;
 pub(super) mod late;
-mod plan;
+pub(crate) mod plan;
 pub mod secured;
 
 pub(crate) use plan::{Lost, Plan, Shards, plan, plan_unread};

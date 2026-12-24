@@ -179,6 +179,12 @@ impl Catalog {
         Routes::new(&self.lock(), expr, given)
     }
 
+    /// How `expr` reaches each index ([`alias::named::named`]).
+    #[must_use]
+    pub fn named(&self, expr: &str) -> BTreeMap<String, alias::named::Named> {
+        alias::named::named(&self.lock(), expr)
+    }
+
     /// The index a write to `name` (an index or an alias) goes to ([`alias::write_index`]).
     ///
     /// # Errors

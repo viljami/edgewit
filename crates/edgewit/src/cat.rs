@@ -7,6 +7,7 @@ pub mod attributes;
 pub mod cluster;
 mod columns;
 pub mod count;
+pub mod list;
 pub mod node_info;
 pub mod plugins;
 pub mod recovery;
@@ -14,6 +15,7 @@ pub mod routes;
 pub mod segment_replication;
 pub mod segments;
 pub(crate) mod table;
+pub mod tasks;
 pub mod templates;
 
 use edgewit_core::settings::Level;

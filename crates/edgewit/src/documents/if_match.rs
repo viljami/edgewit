@@ -28,7 +28,7 @@ pub(crate) fn retries(query: &[(String, String)]) -> Result<i64, OpenSearchError
 }
 
 /// The last `name` as Java's `kind` of number.
-fn number(
+pub(crate) fn number(
     query: &[(String, String)],
     name: &str,
     kind: &str,

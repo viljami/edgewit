@@ -26,12 +26,12 @@ document in a cluster. Edgewit's own since 9.0.0 (ADR 0184): `split_document`.
 Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`, component templates and
 `composed_of`, `_cat/{master,cluster_manager,pending_tasks,thread_pool,allocation,repositories,snapshots,segments,recovery}`,
 `_cluster/state` and `_cluster/health/{index}` with `level=indices` and `level=shards`, `_cluster/stats`, `_cat/{nodeattrs,fielddata}`. Done in 13.2.0 (ADR 0220): search
-templates and `_scripts`. Still missing:
+templates and `_scripts`. Done in vNEXT (ADR 0222): `_source/{id}`, `_search_shards`, `_segments`, `_shard_stores`, `_cat` and `_cat/tasks`. Still missing:
 
 | Missing | Note |
 |---|---|
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
-| `GET /{index}/_termvectors`, `/_search_shards`, `/_segments`, `/_source/{id}`, `_rank_eval` | Occasional |
+| `GET /{index}/_termvectors`, `_rank_eval`, `_cat/pit_segments` | Occasional |
 | ISM actions `allocation`, `shrink`, `alias`, `notification`, `rollup` and `transform`, and the change-policy API | `snapshot` done in 3.34.0 (ADR 0073), those that change the index in 7.11.0 (ADR 0152) |
 
 ## 4. Mappings and queries

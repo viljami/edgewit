@@ -29,6 +29,7 @@ async fn filter(mut request: Request, next: Next) -> Response {
     let Some(paths) = params::last(&query, "filter_path").map(str::to_owned) else {
         return next.run(request).await;
     };
+    let whole = is_source(request.uri().path());
     let pretty = params::boolean(&query, "pretty")
         .ok()
         .flatten()
@@ -36,7 +37,25 @@ async fn filter(mut request: Request, next: Next) -> Response {
     if let Some(uri) = params::without(request.uri(), &["filter_path"]) {
         *request.uri_mut() = uri;
     }
-    filtered(next.run(request).await, &paths, pretty).await
+    let response = next.run(request).await;
+    if whole {
+        return response;
+    }
+    filtered(response, &paths, pretty).await
+}
+
+/// Whether `path` is `/{index}/_source/{id}`, whose answer is the document as it was sent.
+fn is_source(path: &str) -> bool {
+    let mut segments = path.trim_start_matches('/').split('/');
+    segments.nth(1) == Some("_source") && segments.count() == 1
+}
+
+/// Whether `value` is an error, which OpenSearch never filters.
+fn is_error(value: &Value) -> bool {
+    value.get("error").is_some()
+        && value
+            .as_object()
+            .is_some_and(|parts| parts.keys().all(|part| part == "error" || part == "status"))
 }
 
 /// `response` with only what `paths` keeps, when it is JSON.
@@ -56,6 +75,9 @@ pub(crate) async fn filtered(response: Response, paths: &str, pretty: bool) -> R
     let Ok(value) = serde_json::from_slice::<Value>(&bytes) else {
         return Response::from_parts(parts, Body::from(bytes));
     };
+    if !parts.status.is_success() && is_error(&value) {
+        return Response::from_parts(parts, Body::from(bytes));
+    }
     let filtered = apply(&value, paths);
     let text = if pretty {
         format!("{filtered:#}\n")

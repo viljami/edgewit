@@ -47,7 +47,7 @@
 
 | `GET /_cluster/state[/{metric}[/{index}]]` | Cluster state: nodes, metadata, templates, routing table, blocks |
 
-| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/nodeattrs`, `/_cat/fielddata`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/segment_replication`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins` | `_cat` APIs, as text or `?format=json`, with `v`, `h`, `s`, `help` and `bytes`. In a cluster `_cat/segments` and `_cat/recovery` list the copies of every node (12.1.0) |
+| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/nodeattrs`, `/_cat/fielddata`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/segment_replication`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins`, `/_cat/tasks` (vNEXT), and `/_cat`, which lists them (vNEXT) | `_cat` APIs, as text or `?format=json`, with `v`, `h`, `s`, `help` and `bytes`. In a cluster `_cat/segments` and `_cat/recovery` list the copies of every node (12.1.0) |
 
 | `GET /_tasks`, `GET /_tasks/{task_id}`, `POST /_tasks[/{task_id}]/_cancel` | Follow and cancel `_reindex`, `_delete_by_query` and `_update_by_query`, which `wait_for_completion=false` runs in the background, in a cluster as a parent task with a child on every data node (3.45.0); results are kept in memory, not in a `.tasks` index |
 
@@ -61,6 +61,10 @@
 | `POST`, `PUT /{index}/_clone/{target}`, `/_split/{target}`, `/_shrink/{target}` | [A new index of a finished one](../../guides/configuration/#change-the-number-of-shards), with as many, more or fewer shards (7.9.0) |
 
 | `POST [/{index}]/_flush`, `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear cache (Edgewit keeps none) |
+
+| `GET [/{index}]/_segments`, `/_shard_stores` | The segments of each shard copy; the nodes that hold the copies of shards that are not `green`, or of all with `status=all` (vNEXT) |
+
+| `GET`, `POST [/{index}]/_search_shards` | The shard copies a search reads, for a `preference` and `routing` (vNEXT) |
 
 | `PUT`, `GET /{index}/_mapping` | Add fields; get mappings |
 
@@ -104,9 +108,11 @@
 
 | `PUT`, `POST /{index}/_create/{id}` | Create only; `409` if it exists |
 
-| `GET`, `HEAD`, `DELETE /{index}/_doc/{id}` | Get (real-time), check and delete a document |
+| `GET`, `HEAD`, `DELETE /{index}/_doc/{id}` | Get, check and delete a document. A get takes `version`, `version_type`, `stored_fields`, `realtime`, `refresh` and `preference` (vNEXT) |
 
-| `GET`, `POST [/{index}]/_mget` | Multi-get |
+| `GET`, `HEAD /{index}/_source/{id}` | Only the `_source` of a document (vNEXT) |
+
+| `GET`, `POST [/{index}]/_mget` | Multi-get, with the same parameters |
 
 | `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (3.50.0) |
 

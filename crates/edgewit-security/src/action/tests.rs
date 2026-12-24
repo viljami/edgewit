@@ -94,6 +94,39 @@ fn resize() -> Access {
     index("indices:admin/mappings/fields/get", "*", false)
 )]
 #[case::cat_indices("GET", "/_cat/indices", index("indices:monitor/stats", "*", false))]
+#[case::cat_list("GET", "/_cat", cluster(&[]))]
+#[case::cat_tasks("GET", "/_cat/tasks", cluster(&["cluster:monitor/tasks/lists"]))]
+#[case::segments(
+    "GET",
+    "/logs/_segments",
+    index("indices:monitor/segments", "logs", false)
+)]
+#[case::segments_of_all("GET", "/_segments", index("indices:monitor/segments", "*", false))]
+#[case::shard_stores(
+    "GET",
+    "/logs/_shard_stores",
+    index("indices:monitor/shard_stores", "logs", false)
+)]
+#[case::shard_stores_of_all(
+    "GET",
+    "/_shard_stores",
+    index("indices:monitor/shard_stores", "*", false)
+)]
+#[case::search_shards(
+    "POST",
+    "/logs/_search_shards",
+    index("indices:admin/shards/search_shards", "logs", false)
+)]
+#[case::search_shards_of_all(
+    "GET",
+    "/_search_shards",
+    index("indices:admin/shards/search_shards", "*", false)
+)]
+#[case::source(
+    "HEAD",
+    "/logs/_source/1",
+    index("indices:data/read/get", "logs", false)
+)]
 #[case::cat_health("GET", "/_cat/health", cluster(&["cluster:monitor/health"]))]
 #[case::cat_segments(
     "GET",
@@ -317,7 +350,7 @@ fn security_endpoints_go_to_the_security_layer(#[case] path: &str, #[case] rest:
 #[case::unknown_system("GET", "/_no_such_api")]
 #[case::unknown_endpoint("GET", "/logs/_termvectors")]
 #[case::trailing_slash("GET", "/logs/_search/")]
-#[case::unknown_cat("GET", "/_cat/tasks")]
+#[case::unknown_cat("GET", "/_cat/pit_segments")]
 fn an_endpoint_missing_from_the_table_is_closed(#[case] method: &str, #[case] path: &str) {
     assert_eq!(classify(method, path), cluster(&[UNCLASSIFIED]));
 }

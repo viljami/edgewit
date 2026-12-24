@@ -398,3 +398,40 @@ pub(super) const PLUGINS: Table = Table {
         Column::left("version", "v", "component version"),
     ],
 };
+
+/// The columns of `_cat/tasks`, then `more`.
+macro_rules! tasks {
+    ($($more:expr),*) => {
+        Table { api: "tasks", columns: &[
+            Column::left("id", "", "id of the task with the node").hidden(),
+            Column::left("action", "ac", "task action"),
+            Column::left("task_id", "ti", "unique task id"),
+            Column::left("parent_task_id", "pti", "parent task id"),
+            Column::left("type", "ty", "task type"),
+            Column::left("start_time", "start", "start time in ms"),
+            Column::left("timestamp", "ts,hms,hhmmss", "start time in HH:MM:SS"),
+            Column::left("running_time_ns", "time", "running time ns").hidden(),
+            Column::left("running_time", "time", "running time"),
+            Column::left("node_id", "ni", "unique node id").hidden(),
+            Column::left("ip", "i", "ip address"),
+            Column::left("port", "po", "bound transport port").hidden(),
+            Column::left("node", "n", "node name"),
+            Column::left("version", "v", "es version").hidden(),
+            Column::left("x_opaque_id", "x", "X-Opaque-ID header").hidden(),
+            $($more),*
+        ] }
+    };
+}
+
+pub(super) const TASKS: Table = tasks!();
+
+/// With `detailed`.
+pub(super) const TASKS_DETAILED: Table = tasks!(
+    Column::left("description", "desc", "task action"),
+    Column::left(
+        "resource_stats",
+        "",
+        "resource consumption info of the task"
+    )
+    .hidden()
+);
