@@ -150,6 +150,7 @@ async fn stems_of_a_list(#[case] language: &str) {
 #[case::krovetz(json!({"type": "kstem"}), "libraries Libraries", "library Libraries")]
 #[case::nepali(json!({"type": "stemmer", "language": "nepali"}), "किताबहरू", "किताब")]
 #[case::any_case(json!({"type": "stemmer", "language": "LIGHT_english"}), "libraries", "library")]
+#[case::snowball_by_name(json!({"type": "snowball", "name": "French"}), "continuelles", "continuel")]
 #[case::snowball_german2(json!({"type": "snowball", "language": "German2"}), "haeuser", "haus")]
 #[tokio::test]
 async fn filters_with_settings(#[case] filter: Value, #[case] text: &str, #[case] stems: &str) {

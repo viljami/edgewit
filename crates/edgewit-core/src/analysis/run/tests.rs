@@ -151,10 +151,10 @@ fn explain_of_a_named_analyzer_shows_only_the_attributes_asked_for() {
 #[case(json!({"field": "t", "text": "a"}), false, "analysis based on a specific field requires an index")]
 #[case(json!({"field": "n", "text": "a"}), true,
     "Can't process field [n], Analysis requests are only supported on tokenized fields")]
-#[case(json!({"analyzer": "snowball", "text": "a"}), false,
-    "analyzer [snowball] is not supported by Edgewit: see the compatibility page")]
-#[case(json!({"tokenizer": "classic", "text": "a"}), false,
-    "tokenizer [classic] is not supported by Edgewit: see the compatibility page")]
+#[case(json!({"tokenizer": {"type": "classic", "max_token_length": 0}, "text": "a"}), false,
+    "maxTokenLength must be greater than zero")]
+#[case(json!({"tokenizer": {"type": "uax_url_email", "max_token_length": 1_048_577}, "text": "a"}), false,
+    "maxTokenLength may not exceed 1048576")]
 #[case(json!({"tokenizer": "keyword", "filter": ["min_hash"], "text": "a"}), false,
     "filter [min_hash] is not supported by Edgewit: see the compatibility page")]
 #[case(json!({"char_filter": ["nope"], "text": "a"}), false, "failed to find global char_filter under [nope]")]

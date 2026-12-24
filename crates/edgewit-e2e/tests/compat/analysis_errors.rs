@@ -33,6 +33,8 @@ async fn refused_create(analysis: &Value) -> String {
 
 #[rstest]
 #[case::analyzer_without_a_tokenizer(json!({"analyzer": {"my": {"type": "custom"}}}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Custom Analyzer [my] must be configured with a tokenizer")]
+#[case::snowball_of_an_unknown_language(json!({"analyzer": {"my": {"type": "snowball", "language": "Lovins"}}}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Invalid stemmer class specified: Lovins")]
+#[case::snowball_in_lower_case(json!({"analyzer": {"my": {"type": "snowball", "language": "english"}}}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Invalid stemmer class specified: english")]
 #[case::analyzer_with_an_unknown_tokenizer(json!({"analyzer": {"my": {"type": "custom", "tokenizer": "zz"}}}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Custom Analyzer [my] failed to find tokenizer under name [zz]")]
 #[case::analyzer_with_an_unknown_filter(json!({"analyzer": {"my": {"type": "custom", "tokenizer": "standard", "filter": "zz"}}}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Custom Analyzer [my] failed to find filter under name [zz]")]
 #[case::analyzer_with_an_unknown_char_filter(json!({"analyzer": {"my": {"type": "custom", "tokenizer": "standard", "char_filter": ["zz"]}}}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] Custom Analyzer [my] failed to find char_filter under name [zz]")]
@@ -91,6 +93,9 @@ async fn filters(#[case] filter: Value, #[case] expected: &str) {
 #[case::ngram_token_chars(json!({"type": "ngram", "token_chars": ["zz"]}), "illegal_argument_exception: Unknown token type: 'zz', must be one of [symbol, private_use, paragraph_separator, start_punctuation, unassigned, enclosing_mark, connector_punctuation, letter_number, other_number, math_symbol, lowercase_letter, space_separator, surrogate, initial_quote_punctuation, decimal_digit_number, digit, other_punctuation, dash_punctuation, currency_symbol, non_spacing_mark, custom, format, modifier_letter, control, uppercase_letter, other_symbol, end_punctuation, modifier_symbol, other_letter, line_separator, titlecase_letter, letter, punctuation, combining_spacing_mark, final_quote_punctuation, whitespace]")]
 #[case::pattern_without_the_group(json!({"type": "pattern", "pattern": "a", "group": 2}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] invalid group specified: pattern only has: 0 capturing groups")]
 #[case::path_delimiter(json!({"type": "path_hierarchy", "delimiter": "ab"}), "illegal_argument_exception: delimiter must be a one char value")]
+#[case::classic_length_0(json!({"type": "classic", "max_token_length": 0}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] maxTokenLength must be greater than zero")]
+#[case::url_length_0(json!({"type": "uax_url_email", "max_token_length": 0}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] maxTokenLength must be greater than zero")]
+#[case::url_length_over_the_most(json!({"type": "uax_url_email", "max_token_length": 1_048_577}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] maxTokenLength may not exceed 1048576")]
 #[case::ngram_old_name(json!({"type": "nGram"}), "illegal_argument_exception: The [nGram] tokenizer name was deprecated pre 1.0. Please change the tokenizer name to [ngram] for indices created in versions 3.0 or higher instead.")]
 #[tokio::test]
 async fn tokenizers(#[case] tokenizer: Value, #[case] expected: &str) {
