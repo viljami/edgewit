@@ -1,4 +1,4 @@
-# 0233. SQL and PPL in a cluster
+# 0235. SQL and PPL in a cluster
 
 Status: accepted. Spec §5. Continues ADR 0046 to ADR 0050 and ADR 0094.
 
