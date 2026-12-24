@@ -12,7 +12,7 @@ use super::{Cluster, central::Central, tls::certificates};
 /// The bcrypt hash of `test-password`, at the lowest cost, for speed.
 const HASH: &str = "$2b$04$kvQPRrRp1LwUqzrRiFrPM.sKVcgLzfN4eU9FDAxiVI6CkPnOvOefS";
 
-const USERS: &str = "admin:\n  hash: \"HASH\"\n  backend_roles: [admin]\nkirk:\n  hash: \"HASH\"\nuhura:\n  hash: \"HASH\"\n";
+const USERS: &str = "admin:\n  hash: \"HASH\"\n  backend_roles: [admin]\nkirk:\n  hash: \"HASH\"\nuhura:\n  hash: \"HASH\"\nscotty:\n  hash: \"HASH\"\n";
 
 const ROLES: &str = r#"own_documents:
   cluster_permissions: [cluster_composite_ops_ro, "cluster:admin/opensearch/ql/*", "cluster:admin/opensearch/ppl"]
@@ -30,6 +30,14 @@ const ROLES: &str = r#"own_documents:
       fls: ['~items.hidden_note']
       masked_fields: ['items.secret_sku']
       allowed_actions: [read]
+tidies:
+  cluster_permissions: [cluster_composite_ops, "indices:data/write/reindex"]
+  index_permissions:
+    - index_patterns: [people]
+      dls: '{"term": {"owner": "kirk"}}'
+      allowed_actions: [crud]
+    - index_patterns: ["copies-*"]
+      allowed_actions: [crud, create_index]
 moves:
   cluster_permissions: [cluster_composite_ops, "indices:data/write/reindex", "cluster:admin/ingest/pipeline/*"]
   index_permissions:
@@ -44,7 +52,7 @@ forwards:
       allowed_actions: [read]
 "#;
 
-const MAPPING: &str = "all_access:\n  backend_roles: [admin]\nown_documents:\n  users: [kirk]\nforwards:\n  users: [kirk, uhura]\nwatches:\n  users: [kirk, uhura]\nmoves:\n  users: [uhura]\n";
+const MAPPING: &str = "all_access:\n  backend_roles: [admin]\nown_documents:\n  users: [kirk]\nforwards:\n  users: [kirk, uhura]\nwatches:\n  users: [kirk, uhura]\nmoves:\n  users: [uhura]\ntidies:\n  users: [scotty]\n";
 
 pub fn login(user: &str) -> HeaderValue {
     let encoded = STANDARD.encode(format!("{user}:test-password"));
@@ -113,7 +121,7 @@ pub async fn people(cluster: &Cluster, at: usize) {
         .await;
 }
 
-fn ids(hits: &Value) -> Vec<String> {
+pub fn ids(hits: &Value) -> Vec<String> {
     let mut ids: Vec<String> = hits
         .as_array()
         .expect("hits")
@@ -125,7 +133,7 @@ fn ids(hits: &Value) -> Vec<String> {
 }
 
 /// A source as kirk may read it: kirk's, without `ssn`, with `note` hashed.
-fn assert_restricted(source: &Value) {
+pub fn assert_restricted(source: &Value) {
     assert_eq!(source["owner"], "kirk", "{source}");
     assert!(source.get("ssn").is_none(), "{source}");
     let note = source["note"].as_str().expect("note");

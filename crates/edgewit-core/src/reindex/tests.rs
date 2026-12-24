@@ -36,6 +36,11 @@ fn engine(dir: &Path) -> Engine {
     engine
 }
 
+/// What a search of `src` reads.
+fn source(engine: &Engine) -> (Vec<Target>, Filters) {
+    engine.search_targets("src").unwrap()
+}
+
 fn request(create: bool, max_docs: Option<u64>) -> Request {
     Request {
         source: "src".into(),
@@ -76,6 +81,7 @@ fn reindex_copies_every_match_in_batches_and_then_updates() {
     let engine = engine(dir.path());
     let first = run(
         &engine,
+        source(&engine),
         &request(false, None),
         &Progress::default(),
         &mut |ops| applied(&engine, ops),
@@ -89,6 +95,7 @@ fn reindex_copies_every_match_in_batches_and_then_updates() {
     assert_eq!(dst[0].1.get("4").unwrap().unwrap().source, r#"{"n":4}"#);
     let again = run(
         &engine,
+        source(&engine),
         &request(false, Some(3)),
         &Progress::default(),
         &mut |ops| applied(&engine, ops),
@@ -103,6 +110,7 @@ fn op_type_create_stops_at_the_first_existing_document_unless_conflicts_proceed(
     let engine = engine(dir.path());
     run(
         &engine,
+        source(&engine),
         &request(false, Some(1)),
         &Progress::default(),
         &mut |ops| applied(&engine, ops),
@@ -110,6 +118,7 @@ fn op_type_create_stops_at_the_first_existing_document_unless_conflicts_proceed(
     .unwrap();
     let stopped = run(
         &engine,
+        source(&engine),
         &request(true, None),
         &Progress::default(),
         &mut |ops| applied(&engine, ops),
@@ -122,9 +131,13 @@ fn op_type_create_stops_at_the_first_existing_document_unless_conflicts_proceed(
         proceed: true,
         ..request(true, None)
     };
-    let done = run(&engine, &proceeding, &Progress::default(), &mut |ops| {
-        applied(&engine, ops)
-    })
+    let done = run(
+        &engine,
+        source(&engine),
+        &proceeding,
+        &Progress::default(),
+        &mut |ops| applied(&engine, ops),
+    )
     .unwrap();
     assert_eq!(
         (done.created, done.version_conflicts, done.failures.len()),
@@ -138,10 +151,16 @@ fn progress_shows_the_counters_and_a_cancel_stops_before_the_next_batch() {
     let engine = engine(dir.path());
     let progress = Progress::default();
 
-    let stopped = run(&engine, &request(false, None), &progress, &mut |ops| {
-        progress.cancel();
-        applied(&engine, ops)
-    })
+    let stopped = run(
+        &engine,
+        source(&engine),
+        &request(false, None),
+        &progress,
+        &mut |ops| {
+            progress.cancel();
+            applied(&engine, ops)
+        },
+    )
     .unwrap();
 
     assert!(stopped.cancelled);

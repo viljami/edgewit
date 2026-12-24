@@ -374,14 +374,10 @@ async fn a_get_finds_only_own_documents_without_hidden_fields() {
 #[rstest]
 #[case::update("/people/_update/1", json!({"doc": {"note": "x"}}), "Update is not supported when FLS or DLS or Fieldmasking is activated")]
 #[case::clone("/people/_clone/people", json!({}), "Resize is not supported when FLS or DLS or Fieldmasking is activated")]
-#[case::delete_by_query("/people/_delete_by_query", json!({"query": {"match_all": {}}}), "indices:data/write/delete/byquery is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields) on [people]")]
-#[case::update_by_query("/people/_update_by_query", json!({}), "indices:data/write/update/byquery is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields) on [people]")]
-#[case::point_in_time("/people/_search/point_in_time?keep_alive=1m", json!({}), "indices:data/read/point_in_time/create is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields) on [people]")]
-#[case::reindex("/_reindex", json!({"source": {"index": "people"}, "dest": {"index": "copy"}}), "_reindex is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields)")]
+#[case::update_by_query("/people/_update_by_query", json!({}), "indices:data/write/update/byquery would lose the fields that the user's roles hide or mask (fls, masked_fields) on [people]")]
 #[case::suggestions("/people/_search", json!({"suggest": {"s": {"text": "spook", "term": {"field": "owner"}}}}), "[suggest] is not supported by Edgewit yet for a user whose roles hide documents (dls) on [people]")]
 #[case::profile("/people/_search", json!({"profile": true}), "[profile] is not supported by Edgewit yet for a user whose roles hide documents (dls) on [people]")]
 #[case::scrolled_suggestions("/_search?scroll=1m", json!({"query": {"match_all": {}}, "suggest": {"s": {"text": "spook", "phrase": {"field": "owner"}}}}), "[suggest] is not supported by Edgewit yet for a user whose roles hide documents (dls) on [people]")]
-#[case::pit_search("/_search", json!({"pit": {"id": "any"}}), "A point in time search is not supported by Edgewit yet for a user whose roles restrict documents or fields (dls, fls, masked_fields)")]
 #[tokio::test]
 async fn what_cannot_apply_the_role_is_refused(
     #[case] path: &str,
