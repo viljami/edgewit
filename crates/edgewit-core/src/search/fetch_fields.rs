@@ -20,6 +20,7 @@ use crate::{
     json_tree::{Field, Kind},
     mapping::{FieldType, Mappings, ShapeField},
     moment::{Moment, Unit},
+    ranges,
     search::column::Num,
     sql::rows::value_at,
     vector::read::encode,
@@ -129,28 +130,8 @@ pub fn render(
             if !docvalues && skipped.iter().any(|skipped| skipped == target) {
                 continue;
             }
-            if mappings.flat(target) == Some(target) {
-                let shown: Vec<Value> = as_given(mappings, source, target)
-                    .iter()
-                    .filter(|value| !value.is_null())
-                    .map(|value| preview(value).into())
-                    .collect();
-                if !shown.is_empty() {
-                    out.insert(path, Value::Array(shown));
-                }
-                continue;
-            }
-            if matches!(field, FieldType::Completion(_))
-                || matches!(field, FieldType::Binary(_) | FieldType::Knn(_)) && !docvalues
-            {
-                let shown = as_given(mappings, source, &path);
-                if !shown.is_empty() {
-                    out.insert(path, Value::Array(shown));
-                }
-                continue;
-            }
-            if let FieldType::GeoShape(field) = field {
-                let shown = shapes(mappings, source, target, (field, format.as_deref()))?;
+            let of = (field, format.as_deref());
+            if let Some(shown) = given(mappings, source, (&path, target), of, docvalues)? {
                 if !shown.is_empty() {
                     out.insert(path, Value::Array(shown));
                 }
@@ -197,6 +178,40 @@ pub fn render(
         }
     }
     Ok(out)
+}
+
+/// The values of a `field` at `path`, or at `target` when that is an alias, that are shown from the document itself and not
+/// from what is indexed; `None` for another type.
+fn given(
+    mappings: &Mappings,
+    source: &str,
+    (path, target): (&str, &str),
+    (field, format): (&FieldType, Option<&str>),
+    docvalues: bool,
+) -> Result<Option<Vec<Value>>, IndexError> {
+    if mappings.flat(target) == Some(target) {
+        let values = as_given(mappings, source, target);
+        let values = values.iter().filter(|value| !value.is_null());
+        return Ok(Some(values.map(|value| preview(value).into()).collect()));
+    }
+    Ok(match field {
+        FieldType::Completion(_) => Some(as_given(mappings, source, path)),
+        FieldType::Binary(_) | FieldType::Knn(_) if !docvalues => {
+            Some(as_given(mappings, source, path))
+        }
+        FieldType::Range(ends) => {
+            let show = |value: &Indexed| show(ends, format, value);
+            let values = as_given(mappings, source, target);
+            let values = values.iter();
+            Some(
+                values
+                    .filter_map(|value| ranges::shown(ends, value, &show))
+                    .collect(),
+            )
+        }
+        FieldType::GeoShape(field) => Some(shapes(mappings, source, target, (field, format))?),
+        _ => None,
+    })
 }
 
 /// `values` with their words for the texts, which are the values of a `text` field with `fielddata`.
@@ -295,29 +310,33 @@ fn resolve<'a>(
                 "Field [{leaf}] of type [flat_object] doesn't support formats."
             )));
         }
-        if let FieldType::GeoShape(_) = field {
-            if docvalues {
-                return Err(IndexError::illegal_argument(format!(
-                    "Field [{leaf}] of type [geo_shape] is not supported in [docvalue_fields] by Edgewit"
-                )));
-            }
-        } else if spec.format.is_some()
-            && let FieldType::Binary(_) = field
-        {
-            if !docvalues {
-                return Err(IndexError::illegal_argument(format!(
-                    "Field [{leaf}] doesn't support formats."
-                )));
-            }
-        } else if spec.format.is_some() && Unit::of(field).is_none() {
+        if docvalues && matches!(field, FieldType::GeoShape(_) | FieldType::Range(_)) {
             return Err(IndexError::illegal_argument(format!(
-                "Field [{leaf}] of type [{}] does not support custom formats in Edgewit",
+                "Field [{leaf}] of type [{}] is not supported in [docvalue_fields] by Edgewit",
                 field.name()
             )));
+        }
+        if spec.format.is_some() {
+            check_format(&leaf, field, docvalues)?;
         }
         out.insert(leaf, (field, spec.format.clone()));
     }
     Ok(out)
+}
+
+/// Refuses a `format` for a `field`, found at `leaf`, that has none.
+fn check_format(leaf: &str, field: &FieldType, docvalues: bool) -> Result<(), IndexError> {
+    let why = match field {
+        FieldType::Binary(_) if !docvalues => " doesn't support formats.".to_owned(),
+        FieldType::GeoShape(_) | FieldType::Binary(_) => return Ok(()),
+        FieldType::Range(ends) if Unit::of(ends).is_some() => return Ok(()),
+        field if Unit::of(field).is_some() => return Ok(()),
+        field => format!(
+            " of type [{}] does not support custom formats in Edgewit",
+            field.name()
+        ),
+    };
+    Err(IndexError::illegal_argument(format!("Field [{leaf}]{why}")))
 }
 
 /// A value's sort key in doc values: numbers, dates and booleans by value, text by its bytes.
@@ -336,7 +355,7 @@ fn key(value: &Indexed) -> (f64, String) {
         Indexed::Half(number) => (f64::from(*number), String::new()),
         Indexed::Bool(flag) => (if *flag { 1.0 } else { 0.0 }, String::new()),
         Indexed::Keyword(text) | Indexed::Text(text, _) => (0.0, text.clone()),
-        Indexed::Shape(_) | Indexed::Vector { .. } => (0.0, String::new()),
+        Indexed::Shape(_) | Indexed::Range(_) | Indexed::Vector { .. } => (0.0, String::new()),
     }
 }
 
@@ -366,7 +385,7 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
             crate::ip::decode(text).map_or(Value::Null, Value::String)
         }
         // Shown as given, before this.
-        Indexed::Shape(_) => Value::Null,
+        Indexed::Shape(_) | Indexed::Range(_) => Value::Null,
         Indexed::Keyword(text) | Indexed::Text(text, _) => Value::String(text.clone()),
         Indexed::Vector {
             data_type, vector, ..

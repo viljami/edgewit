@@ -201,7 +201,7 @@ fn date(
     round_up: bool,
 ) -> Result<i64, IndexError> {
     let format = fields::date_format(field);
-    dated(ctx, field, format, value, (round_up, &Zone::UTC)).map_err(|error| {
+    dated(ctx.now, field, format, value, (round_up, &Zone::UTC)).map_err(|error| {
         // The root cause of a text that is no date is the parser's own error.
         if error.kind == ErrorKind::ParseException {
             error
@@ -214,13 +214,13 @@ fn date(
 /// As [`date`], for a value in `format`; a partial date stands for its end when the first of the last is true, and is in
 /// that zone.
 fn dated(
-    ctx: &Context<'_>,
+    now: i64,
     field: &FieldType,
     format: &str,
     value: &Value,
     (round_up, zone): (bool, &Zone),
 ) -> Result<i64, IndexError> {
-    let moment = date_math::moment(&text(value), format, ctx.now, round_up, zone)?;
+    let moment = date_math::moment(&text(value), format, now, round_up, zone)?;
     Unit::of(field).unwrap_or(Unit::Millis).count(moment)
 }
 
@@ -253,6 +253,10 @@ pub(super) fn term(
             let text = ctx.mappings.normalize(path, text(value));
             let query = TermQuery::new(keyword_term(ctx, path, &text), IndexRecordOption::Basic);
             constant(Box::new(query), boost * ctx.mappings.boost(path))
+        }
+        FieldType::Range(ends) => {
+            let boost = boost * ctx.mappings.boost(path);
+            ranges::between(ctx, ends, &ranges::around(path, value, boost))?
         }
         FieldType::Ip => ip_term(ctx, path, value, boost)?,
         FieldType::GeoPoint | FieldType::GeoShape(_) | FieldType::Knn(_) | FieldType::Binary(_) => {
@@ -375,7 +379,7 @@ fn terms(
                 term(ctx, path, &flags[0].into(), boost)?
             }
         }
-        FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Ip => {
+        FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Ip | FieldType::Range(_) => {
             let clauses = values
                 .iter()
                 .map(|value| Ok((Occur::Should, term(ctx, path, value, 1.0)?)))
@@ -400,6 +404,7 @@ mod exists;
 mod flag;
 mod number;
 mod range;
+pub mod ranges;
 pub mod tested;
 
 use access::searched;

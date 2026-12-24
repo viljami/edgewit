@@ -13,15 +13,17 @@ use crate::{
 const LOCALE: &str = "locale";
 
 /// A date `format`: built-in names and Java patterns joined with `||` ([`date_format::check`]). The default is
-/// stored as `None`, so GET leaves it out.
-pub(super) fn format(field: &str, value: &Value) -> Result<Option<String>, IndexError> {
+/// stored as `None`, so GET leaves it out. The error for one that is not valid starts with `named`.
+pub(super) fn format(
+    field: &str,
+    named: &str,
+    value: &Value,
+) -> Result<Option<String>, IndexError> {
     let format = value
         .as_str()
         .map_or_else(|| value.to_string(), str::to_owned);
     date_format::check(&format).map_err(|error| match error {
-        FormatError::Invalid(reason) => IndexError::illegal_argument(format!(
-            "Error parsing [format] on field [{field}]: {reason}"
-        )),
+        FormatError::Invalid(reason) => IndexError::illegal_argument(format!("{named}{reason}")),
         FormatError::Unsupported => IndexError::mapper_parsing(format!(
             "date format [{format}] on field [{field}] is not supported by Edgewit"
         )),
@@ -42,10 +44,24 @@ pub(super) fn locale(options: &mut Options, path: &str, value: &Value) -> Result
     Ok(true)
 }
 
+/// Reads `format` or `locale` of the field `name`, a range of something else than dates: it has no format, and OpenSearch
+/// reads the locale and forgets it.
+pub(super) fn of_no_date(name: &str, param: &str, value: &Value) -> Result<bool, IndexError> {
+    if param == LOCALE {
+        java_time::tag(&params::text(value)).map_err(IndexError::illegal_argument)?;
+        return Ok(true);
+    }
+    Err(IndexError::illegal_argument(format!(
+        "field [{name}] of type [range] should not define a dateTimeFormatter unless it is a DATE type"
+    )))
+}
+
 /// Adds the `locale` in `options` to the format of the date at `path`, which reads and writes with it.
 pub(super) fn settle(field: &mut FieldType, path: &str, options: &Options) {
-    let (FieldType::Date(format) | FieldType::DateNanos(format)) = field else {
-        return;
+    let format = match field {
+        FieldType::Range(ends) => return settle(ends, path, options),
+        FieldType::Date(format) | FieldType::DateNanos(format) => format,
+        _ => return,
     };
     let given = options.get(path).and_then(|options| options.get(LOCALE));
     if let Some(tag) = given.and_then(Value::as_str) {

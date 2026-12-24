@@ -31,17 +31,25 @@ pub(super) fn of(field: &FieldType, value: &Value) -> Option<IndexError> {
         | FieldType::Ip
         | FieldType::Keyword
         | FieldType::Text(_)
-            if value.is_object() =>
+            if value.is_object() || value.is_array() =>
         {
             Some(IndexError::of_kind(
                 ErrorKind::IllegalStateException,
-                "Can't get text on a START_OBJECT",
+                format!("Can't get text on a {}", token(value)),
             ))
         }
         FieldType::Date(_) | FieldType::DateNanos(_) => date(field, value),
         FieldType::Ip => illegal(format!("'{}' is not an IP string literal.", preview(value))),
         _ => None,
     }
+}
+
+/// As [`of`], for a field that has a reason for every value that it does not take: a number, a date or an address.
+pub(crate) fn of_number_or_text(field: &FieldType, value: &Value) -> IndexError {
+    if value == "" {
+        return java_number::refusal("");
+    }
+    of(field, value).unwrap_or_else(|| IndexError::illegal_argument(preview(value)))
 }
 
 fn coercion(why: String) -> IndexError {

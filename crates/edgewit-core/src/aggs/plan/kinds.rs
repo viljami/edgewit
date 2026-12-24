@@ -20,6 +20,9 @@ pub fn check(agg: &Agg, path: &str, kind: &str, typed: Typed) -> Result<Typed, I
     if kind == "knn_vector" {
         return Err(unsupported(agg, path, kind));
     }
+    if typed == Typed::Range {
+        return check_ranges(agg, path, kind).map(|()| typed);
+    }
     let given = match (&agg.kind, &typed) {
         (AggKind::Missing | AggKind::Metric(Metric::ValueCount), _) => return Ok(typed),
         (
@@ -78,6 +81,21 @@ pub fn check(agg: &Agg, path: &str, kind: &str, typed: Typed) -> Result<Typed, I
     Ok(if is_given { given } else { typed })
 }
 
+/// Refuses an aggregation that does not just count the values of a field of ranges.
+fn check_ranges(agg: &Agg, path: &str, kind: &str) -> Result<(), IndexError> {
+    match agg.kind {
+        AggKind::Missing | AggKind::Metric(Metric::ValueCount) | AggKind::Cardinality { .. } => {}
+        AggKind::WeightedAvg(_) => return Err(not_a_number(path, kind)),
+        _ => return Err(unsupported(agg, path, kind)),
+    }
+    if agg.source.missing.is_some() {
+        return Err(IndexError::illegal_argument(
+            "Can't apply missing values on a class org.opensearch.search.aggregations.support.ValuesSource$Range",
+        ));
+    }
+    Ok(())
+}
+
 fn unsupported(agg: &Agg, path: &str, kind: &str) -> IndexError {
     IndexError::illegal_argument(format!(
         "Field [{path}] of type [{kind}] is not supported for aggregation [{}]",
@@ -92,7 +110,7 @@ fn unsupported(agg: &Agg, path: &str, kind: &str) -> IndexError {
 /// OpenSearch's `illegal_argument_exception`.
 pub fn check_weight(typed: &Typed, path: &str, kind: &str) -> Result<(), IndexError> {
     match typed {
-        Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape => {
+        Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape | Typed::Range => {
             Err(not_a_number(path, kind))
         }
         _ => Ok(()),
@@ -139,11 +157,14 @@ pub fn decimal(
         return Ok(None);
     };
     match typed {
-        Typed::Bool | Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape => {
-            Err(IndexError::illegal_argument(format!(
-                "Field [{path}] of type [{kind}] does not support custom formats"
-            )))
-        }
+        Typed::Bool
+        | Typed::Keyword
+        | Typed::Ip
+        | Typed::GeoPoint
+        | Typed::Shape
+        | Typed::Range => Err(IndexError::illegal_argument(format!(
+            "Field [{path}] of type [{kind}] does not support custom formats"
+        ))),
         Typed::Date(_) if !matches!(agg.kind, AggKind::WeightedAvg(_)) => Ok(None),
         _ if matches!(
             agg.kind,

@@ -18,7 +18,7 @@ pub fn is_searchable(mappings: &Mappings, path: &str, field: &FieldType) -> bool
         | FieldType::GeoShape(_)
         | FieldType::Binary(_)
         | FieldType::Knn(_) => true,
-        FieldType::Text(_) => mappings.is_indexed(path),
+        FieldType::Text(_) | FieldType::Range(_) => mappings.is_indexed(path),
         _ => mappings.is_indexed(path) || mappings.has_doc_values(path),
     }
 }
@@ -31,7 +31,7 @@ pub fn is_searchable(mappings: &Mappings, path: &str, field: &FieldType) -> bool
 pub fn searched<'a>(ctx: &Context<'a>, path: &str) -> Result<Option<&'a FieldType>, IndexError> {
     match fields::lookup(ctx.mappings, path) {
         Some(field) if !is_searchable(ctx.mappings, path, field) => {
-            let why = if matches!(field, FieldType::Text(_)) {
+            let why = if matches!(field, FieldType::Text(_) | FieldType::Range(_)) {
                 "it is not indexed."
             } else {
                 "it is both not indexed, and does not have doc_values enabled."

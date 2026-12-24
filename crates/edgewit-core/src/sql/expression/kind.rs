@@ -199,7 +199,7 @@ fn core_name(kind: &FieldType) -> &'static str {
         FieldType::Object(_) | FieldType::FlatObject => "STRUCT",
         FieldType::Binary(_) => "BINARY",
         FieldType::Knn(_) => "ARRAY",
-        FieldType::Completion(_) => "UNKNOWN",
+        FieldType::Completion(_) | FieldType::Range(_) => "UNKNOWN",
         FieldType::Alias(_) => "ALIAS",
         FieldType::Multi(_) => core_name(kind.main()),
     }

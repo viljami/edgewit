@@ -29,6 +29,8 @@ pub enum Typed {
     GeoPoint,
     /// A `geo_shape`: whether there is one.
     Shape,
+    /// Ranges ([`crate::ranges`]): those of a document are one value.
+    Range,
     /// An `ip` field: keys are indexed texts that sort as the addresses do, and show as addresses ([`crate::ip`]).
     Ip,
     /// `long`, `integer`, `short` and `byte`.
@@ -52,6 +54,7 @@ impl Typed {
             Some(FieldType::Ip) => Self::Ip,
             Some(FieldType::GeoPoint) => Self::GeoPoint,
             Some(FieldType::GeoShape(_)) => Self::Shape,
+            Some(FieldType::Range(_)) => Self::Range,
             Some(FieldType::Long | FieldType::Integer | FieldType::Short | FieldType::Byte) => {
                 Self::Integer
             }
@@ -83,7 +86,7 @@ impl Typed {
             Self::Unmapped => {}
             // OpenSearch reads keywords and ips from sorted-set doc values: each value of a document once, in
             // byte order.
-            Self::Keyword | Self::Ip => {
+            Self::Keyword | Self::Ip | Self::Range => {
                 let mut texts = columns.texts(doc);
                 texts.sort_unstable();
                 texts.dedup();
@@ -123,7 +126,7 @@ impl Typed {
             _ => return None,
         };
         match self {
-            Self::Shape => None,
+            Self::Shape | Self::Range => None,
             Self::Unmapped | Self::Keyword => Some(Val::Text(text.into())),
             Self::GeoPoint => geo::parse(&text.into(), "missing").ok().map(Val::Point),
             Self::Ip => crate::ip::encode(&text).map(|text| Val::Text(text.into())),
@@ -155,7 +158,7 @@ impl Typed {
             _ => return None,
         };
         match self {
-            Self::Unmapped | Self::Keyword | Self::Shape => None,
+            Self::Unmapped | Self::Keyword | Self::Shape | Self::Range => None,
             Self::GeoPoint => match geo::parse(&text.into(), "missing") {
                 Err(Refusal::Malformed(why) | Refusal::OutOfRange(why)) => {
                     Some(IndexError::parse(why))

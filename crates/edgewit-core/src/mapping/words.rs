@@ -101,7 +101,10 @@ pub(super) fn read(
             if is_text
                 || is_keyword
                 || kind == "boolean"
-                || matches!(field, FieldType::Date(_) | FieldType::DateNanos(_)) =>
+                || matches!(
+                    field,
+                    FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Range(_)
+                ) =>
         {
             boost(name, value)?
         }

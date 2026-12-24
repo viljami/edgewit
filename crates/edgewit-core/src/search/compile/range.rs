@@ -11,7 +11,7 @@ use super::{
     access::searched,
     boolean_value, column, dated, exists, not_an_ip,
     number::{number, unsigned_number},
-    shard_error, term, text,
+    ranges, shard_error, term, text,
 };
 use crate::{
     error::IndexError,
@@ -28,7 +28,7 @@ use crate::{
 };
 
 /// The bounds of `range`, whose values `read` gives; its second argument is whether a partial date stands for its end.
-fn bounds<T>(
+pub(super) fn bounds<T>(
     range: &Range,
     read: impl Fn(&Value, bool) -> Result<T, IndexError>,
 ) -> Result<(Bound<T>, Bound<T>), IndexError> {
@@ -47,6 +47,11 @@ fn bounds<T>(
 
 pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexError> {
     let path = &range.field;
+    if range.is_unbounded()
+        && let Some(FieldType::Range(_)) = fields::lookup(ctx.mappings, path)
+    {
+        return Ok(exists(ctx, path, range.boost));
+    }
     let is_date = fields::lookup(ctx.mappings, path)
         .and_then(Unit::of)
         .is_some();
@@ -59,6 +64,9 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
     let Some(field) = field else {
         return Ok(Box::new(EmptyQuery));
     };
+    if let FieldType::Range(ends) = field {
+        return ranges::between(ctx, ends, range);
+    }
     let test = match field {
         FieldType::Text(_) | FieldType::Completion(_) | FieldType::Binary(_)
             if range.is_unbounded() =>
@@ -122,7 +130,7 @@ pub(super) fn within(
             let format = range.format.as_deref();
             let format = format.unwrap_or_else(|| fields::date_format(field));
             let (lower, upper) = bounds(range, |value, round_up| {
-                dated(ctx, field, format, value, (round_up, &range.zone)).map(Num::Int)
+                dated(ctx.now, field, format, value, (round_up, &range.zone)).map(Num::Int)
             })?;
             Test::Between(lower, upper)
         }

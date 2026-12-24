@@ -36,6 +36,7 @@ pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
         | FieldType::Completion(_)
         | FieldType::Knn(_)
         | FieldType::Alias(_)
+        | FieldType::Range(_)
         | FieldType::GeoShape(_) => false,
     }
 }
