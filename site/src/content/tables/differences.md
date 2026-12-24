@@ -157,6 +157,10 @@
 
 | `auto_date_histogram` with `minimum_interval: year` | a 500 | works (13.0.0) |
 
+| `histogram` or `date_histogram` of a range without an end | does not answer again until the node is restarted | a 429 at once; `hard_bounds` end the range (vNEXT) |
+
+| `hard_bounds` with only `min` or only `max` in `date_histogram` | a 500 when the query finds every document | works (vNEXT) |
+
 | `bucket_sort` in a keyed aggregation | the buckets of the JSON object in the order of the sort | in the order of their keys; `from` and `size` cut as in OpenSearch (7.13.0) |
 
 | `min_doc_count: 0` in `terms` | shows every value of the field, also through an alias with a filter | through such an alias, and for a user whose role filters documents, only the values of the documents they can see (7.13.0) |

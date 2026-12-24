@@ -3,7 +3,7 @@ title: Aggregations
 description: Put documents on a map, in rings around a place, in blocks of addresses, over time and by size, and find the values that few of them have or that set them apart.
 ---
 
-Twelve bucket aggregations, all since 13.0.0. Most examples ask an index of six page views:
+Bucket aggregations beyond `terms` and `range`. Most examples ask an index of six page views:
 
 ```bash
 curl -X PUT localhost:9200/visits -H 'content-type: application/json' -d '{"mappings": {"properties": {
@@ -47,6 +47,48 @@ Each body below goes to `localhost:9200/visits/_search?size=0`.
 
 `interval` in the answer is `1d`. With `"buckets": 8` it would be `12h`. `minimum_interval`, from `second` to `year`,
 keeps the buckets from getting shorter.
+
+## How busy each hour is
+
+A `histogram` or `date_histogram` of a field of [ranges](../mappings/#opening-hours-bookings-and-other-ranges) counts a document in
+every bucket that it touches (since vNEXT). Three bookings, the last without an end:
+
+```bash
+curl -X PUT localhost:9200/bookings -H 'content-type: application/json' -d '{"mappings": {"properties": {
+  "room": {"type": "keyword"}, "time": {"type": "date_range"}
+}}}'
+curl -X POST 'localhost:9200/bookings/_bulk?refresh=true' -H 'content-type: application/x-ndjson' -d '
+{"index": {}}
+{"room": "Aalto", "time": {"gte": "2026-05-04T09:00", "lt": "2026-05-04T11:00"}}
+{"index": {}}
+{"room": "Saarinen", "time": {"gte": "2026-05-04T10:30", "lt": "2026-05-04T12:00"}}
+{"index": {}}
+{"room": "Engel", "time": {"gte": "2026-05-04T10:00"}}
+'
+curl -X POST 'localhost:9200/bookings/_search?size=0' -H 'content-type: application/json' -d '{"aggs": {"hours": {
+  "date_histogram": {
+    "field": "time", "fixed_interval": "1h",
+    "hard_bounds": {"min": "2026-05-04T09:00", "max": "2026-05-04T13:00"}
+  }
+}}}'
+```
+
+| `key_as_string` | `doc_count` |
+|---|---|
+| `2026-05-04T09:00:00.000Z` | 1 |
+| `2026-05-04T10:00:00.000Z` | 3 |
+| `2026-05-04T11:00:00.000Z` | 2 |
+| `2026-05-04T12:00:00.000Z` | 1 |
+| `2026-05-04T13:00:00.000Z` | 1 |
+
+| Parameter | What it does |
+|---|---|
+| `hard_bounds` | makes no bucket outside `min` and `max`. Without it, the booking without an end is a 429: its buckets need more memory than the node may use |
+| `extended_bounds` | shows empty buckets up to `min` and `max` |
+| `order` | sorts the buckets: `{"_count": "desc"}` puts the busiest hour first, and `{"price.max": "asc"}` sorts by a metric inside |
+| `offset` | moves where buckets start: a `calendar_interval` of `day` with `"offset": "+6h"` runs from 06:00 to 06:00 |
+
+All four work on fields of single values too.
 
 ## By size, without bounds
 
