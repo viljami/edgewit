@@ -1,4 +1,4 @@
-# 0227. `rank_feature` and `rank_features`
+# 0233. `rank_feature` and `rank_features`
 
 Status: accepted. Spec §4 (mappings, queries).
 
