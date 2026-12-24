@@ -10,7 +10,11 @@ use super::{
     Buckets, Data, Encoded, Exemplar, Exponential, Histogram, Metric, Number, Point, Points,
     ResourceMetrics, ScopeMetrics, Summary, points::to_f64,
 };
-use crate::wire::{Fields, Malformed, Value};
+use crate::limits::{self, POINT};
+use crate::wire::{Fields, Malformed, Value, check};
+
+/// The fields of a `Metric` that hold data points, one for each kind.
+const DATA: [u64; 5] = [5, 7, 9, 10, 11];
 
 /// How deep an attribute's lists may nest: protobuf readers stop at 100 messages, two for each list.
 const MAX_DEPTH: u32 = 50;
@@ -166,6 +170,7 @@ fn times(point: &mut Point, number: u64, field: Value<'_>) -> Result<(), Malform
 
 impl Encoded for Proto<'_> {
     fn resource_metrics(&self) -> Result<Vec<Self>, String> {
+        check(self.0, "the request", &[1])?;
         let mut read_here = Vec::new();
         read(self.each(|number, field| {
             if number == 1 {
@@ -177,6 +182,7 @@ impl Encoded for Proto<'_> {
     }
 
     fn resource(&self) -> Result<ResourceMetrics<Self>, String> {
+        check(self.0, "a resource", &[2])?;
         let mut found = ResourceMetrics {
             resource: super::Resource::default(),
             scope_metrics: Vec::new(),
@@ -202,6 +208,7 @@ impl Encoded for Proto<'_> {
     }
 
     fn scope(&self) -> Result<ScopeMetrics<Self>, String> {
+        check(self.0, "a scope", &[2])?;
         let mut found = ScopeMetrics {
             scope: super::Scope::default(),
             metrics: Vec::new(),
@@ -229,6 +236,12 @@ impl Encoded for Proto<'_> {
     }
 
     fn metric(&self) -> Result<Metric<Self>, String> {
+        check(self.0, "a metric", &DATA)?;
+        for (number, data) in Fields::new(self.0).map_while(Result::ok) {
+            if let (true, Ok(data)) = (DATA.contains(&number), data.bytes()) {
+                check(data, "a metric", &[1])?;
+            }
+        }
         let mut found = Metric {
             name: String::new(),
             description: String::new(),
@@ -255,6 +268,7 @@ impl Encoded for Proto<'_> {
     }
 
     fn number(&self) -> Result<Number, String> {
+        limits::message(POINT, self.0.len())?;
         let mut found = Number::default();
         read(self.each(|number, field| {
             match number {
@@ -271,6 +285,7 @@ impl Encoded for Proto<'_> {
     }
 
     fn histogram(&self) -> Result<Histogram, String> {
+        limits::message(POINT, self.0.len())?;
         let mut found = Histogram::default();
         let mut bounds = Vec::new();
         read(self.each(|number, field| {
@@ -293,6 +308,7 @@ impl Encoded for Proto<'_> {
     }
 
     fn exponential(&self) -> Result<Exponential, String> {
+        limits::message(POINT, self.0.len())?;
         let mut found = Exponential::default();
         read(self.each(|number, field| {
             match number {
@@ -316,6 +332,7 @@ impl Encoded for Proto<'_> {
     }
 
     fn summary(&self) -> Result<Summary, String> {
+        limits::message(POINT, self.0.len())?;
         let mut found = Summary::default();
         read(self.each(|number, field| {
             match number {

@@ -1,20 +1,54 @@
 //! OTLP in JSON: protobuf's JSON mapping, with trace and span ids in hexadecimal and enums as numbers.
 //! <https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding>
 
-use std::str::FromStr;
+use std::{fmt, str::FromStr};
 
-use serde::{Deserialize, Deserializer, de::Error as _};
+use serde::{
+    Deserialize, Deserializer,
+    de::{DeserializeOwned, Error as _, SeqAccess, Visitor},
+};
 use serde_json::{Map, Value, value::RawValue};
 
 use super::{
     Attributes, Buckets, Data, Encoded, Exemplar, Exponential, Histogram, Metric, Number, Point,
-    Points, Resource, ResourceMetrics, Scope, ScopeMetrics, Summary, points::to_f64,
+    Points, ResourceMetrics, ScopeMetrics, Summary, points::to_f64,
 };
+
+use crate::limits::{self, POINT};
 
 /// A JSON object that has not been read yet.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(transparent)]
 pub(super) struct Json<'a>(#[serde(borrow)] &'a RawValue);
+
+/// A list of messages that have not been read yet.
+#[derive(Debug, Default)]
+struct List<'a>(Vec<Json<'a>>);
+
+impl<'de: 'a, 'a> Deserialize<'de> for List<'a> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_seq(Listed)
+    }
+}
+
+struct Listed;
+
+impl<'de> Visitor<'de> for Listed {
+    type Value = List<'de>;
+
+    fn expecting(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str("a list")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut messages = Vec::new();
+        while let Some(message) = seq.next_element()? {
+            messages.push(message);
+            limits::list(messages.len()).map_err(A::Error::custom)?;
+        }
+        Ok(List(messages))
+    }
+}
 
 /// A number, or the text protobuf writes it as: a 64-bit integer, `NaN` or `Infinity`.
 #[derive(Debug, Default, Clone, Copy)]
@@ -44,7 +78,10 @@ struct Temporality(u32);
 
 impl<'de> Deserialize<'de> for Temporality {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
+        let json = <&RawValue>::deserialize(deserializer)?;
+        let value: Value = Json(json)
+            .small("aggregationTemporality")
+            .map_err(D::Error::custom)?;
         Ok(Self(match value.as_str() {
             Some("AGGREGATION_TEMPORALITY_DELTA") => 1,
             Some("AGGREGATION_TEMPORALITY_CUMULATIVE") => 2,
@@ -124,16 +161,16 @@ impl<'de> Deserialize<'de> for Attributes {
 #[serde(rename_all = "camelCase")]
 struct Request<'a> {
     #[serde(borrow, default)]
-    resource_metrics: Vec<Json<'a>>,
+    resource_metrics: List<'a>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct JsonResourceMetrics<'a> {
-    #[serde(default)]
-    resource: Resource,
+    #[serde(borrow)]
+    resource: Option<Json<'a>>,
     #[serde(borrow, default)]
-    scope_metrics: Vec<Json<'a>>,
+    scope_metrics: List<'a>,
     #[serde(default)]
     schema_url: String,
 }
@@ -141,10 +178,10 @@ struct JsonResourceMetrics<'a> {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct JsonScopeMetrics<'a> {
-    #[serde(default)]
-    scope: Scope,
+    #[serde(borrow)]
+    scope: Option<Json<'a>>,
     #[serde(borrow, default)]
-    metrics: Vec<Json<'a>>,
+    metrics: List<'a>,
     #[serde(default)]
     schema_url: String,
 }
@@ -155,7 +192,8 @@ struct JsonMetric<'a> {
     name: String,
     description: String,
     unit: String,
-    metadata: Attributes,
+    #[serde(borrow)]
+    metadata: Option<Json<'a>>,
     #[serde(borrow)]
     gauge: Option<JsonPoints<'a>>,
     #[serde(borrow)]
@@ -172,7 +210,7 @@ struct JsonMetric<'a> {
 #[serde(default, rename_all = "camelCase")]
 struct JsonPoints<'a> {
     #[serde(borrow)]
-    data_points: Vec<Json<'a>>,
+    data_points: List<'a>,
     aggregation_temporality: Temporality,
     is_monotonic: bool,
 }
@@ -277,22 +315,39 @@ impl<'a> Json<'a> {
             .map_err(|err| format!("the body is not JSON: {err}"))
     }
 
+    /// Reads a message that takes much more memory once it is read, `what` it is.
+    fn small<T: Deserialize<'a>>(self, what: &str) -> Result<T, String> {
+        limits::message(what, self.0.get().len())?;
+        self.read()
+    }
+
     fn read<T: Deserialize<'a>>(self) -> Result<T, String> {
         serde_json::from_str(self.0.get())
             .map_err(|err| format!("the body is not OTLP metrics in JSON: {err}"))
     }
 }
 
+/// A message that may be left out.
+trait Small {
+    fn small<T: DeserializeOwned + Default>(self, what: &str) -> Result<T, String>;
+}
+
+impl Small for Option<Json<'_>> {
+    fn small<T: DeserializeOwned + Default>(self, what: &str) -> Result<T, String> {
+        self.map_or_else(|| Ok(T::default()), |json| json.small(what))
+    }
+}
+
 impl<'a> Encoded for Json<'a> {
     fn resource_metrics(&self) -> Result<Vec<Self>, String> {
-        Ok(self.read::<Request<'a>>()?.resource_metrics)
+        Ok(self.read::<Request<'a>>()?.resource_metrics.0)
     }
 
     fn resource(&self) -> Result<ResourceMetrics<Self>, String> {
         let read: JsonResourceMetrics<'a> = self.read()?;
         Ok(ResourceMetrics {
-            resource: read.resource,
-            scope_metrics: read.scope_metrics,
+            resource: read.resource.small("a resource")?,
+            scope_metrics: read.scope_metrics.0,
             schema_url: read.schema_url,
         })
     }
@@ -300,8 +355,8 @@ impl<'a> Encoded for Json<'a> {
     fn scope(&self) -> Result<ScopeMetrics<Self>, String> {
         let read: JsonScopeMetrics<'a> = self.read()?;
         Ok(ScopeMetrics {
-            scope: read.scope,
-            metrics: read.metrics,
+            scope: read.scope.small("a scope")?,
+            metrics: read.metrics.0,
             schema_url: read.schema_url,
         })
     }
@@ -309,7 +364,7 @@ impl<'a> Encoded for Json<'a> {
     fn metric(&self) -> Result<Metric<Self>, String> {
         let read: JsonMetric<'a> = self.read()?;
         let points = |points: JsonPoints<'a>| Points {
-            each: points.data_points,
+            each: points.data_points.0,
             aggregation_temporality: points.aggregation_temporality.0,
             is_monotonic: points.is_monotonic,
         };
@@ -322,13 +377,13 @@ impl<'a> Encoded for Json<'a> {
             name: read.name,
             description: read.description,
             unit: read.unit,
-            metadata: read.metadata,
+            metadata: read.metadata.small("a metric")?,
             data,
         })
     }
 
     fn number(&self) -> Result<Number, String> {
-        let mut read: JsonPoint = self.read()?;
+        let mut read: JsonPoint = self.small(POINT)?;
         let (point, exemplars) = read.common();
         Ok(Number {
             point,
@@ -338,7 +393,7 @@ impl<'a> Encoded for Json<'a> {
     }
 
     fn histogram(&self) -> Result<Histogram, String> {
-        let mut read: JsonPoint = self.read()?;
+        let mut read: JsonPoint = self.small(POINT)?;
         let (point, exemplars) = read.common();
         Ok(Histogram {
             point,
@@ -353,7 +408,7 @@ impl<'a> Encoded for Json<'a> {
     }
 
     fn exponential(&self) -> Result<Exponential, String> {
-        let mut read: JsonPoint = self.read()?;
+        let mut read: JsonPoint = self.small(POINT)?;
         let (point, exemplars) = read.common();
         Ok(Exponential {
             point,
@@ -371,7 +426,7 @@ impl<'a> Encoded for Json<'a> {
     }
 
     fn summary(&self) -> Result<Summary, String> {
-        let mut read: JsonPoint = self.read()?;
+        let mut read: JsonPoint = self.small(POINT)?;
         let (point, _) = read.common();
         let quantiles = read.quantile_values.into_iter();
         Ok(Summary {
