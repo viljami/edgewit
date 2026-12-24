@@ -3,7 +3,7 @@
 //! not get the old one.
 
 use std::{
-    io,
+    fs, io,
     path::{Path, PathBuf},
     sync::{Arc, PoisonError, RwLock},
 };
@@ -39,6 +39,16 @@ impl Files {
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
+    }
+
+    /// Puts the whole file `new` in the place of `path`, at once: a crash leaves the one or the other.
+    ///
+    /// # Errors
+    ///
+    /// `new` cannot be renamed.
+    pub fn replace(&self, path: &Path, new: &Path) -> io::Result<()> {
+        fs::rename(self.dir.join(new), self.dir.join(path))?;
+        self.forget(path)
     }
 
     /// Forgets the mappings when one of them is of `path`. Who reads them goes on doing so.
