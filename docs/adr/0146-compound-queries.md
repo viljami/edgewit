@@ -14,9 +14,13 @@ with `unknown query`.
 - **Scores are reckoned as Lucene reckons them.** The query's score is an `f32`, the functions and their sums are `f64`, and
   the result is rounded to `f32` once. The boost goes to the query inside, not to the functions, so a `boost_mode` of
   `replace` ignores it.
-- **The matches of a segment are scored at once**, as those of `dis_max` and `nested` are. A function reads the field's
-  columns, so a document's source is not parsed.
-- **`min_score` decides what matches**, so its scores are reckoned in a `filter` and for a count too.
+- **A document is scored when the search takes it** (vNEXT; before, every match of a segment was scored at once, and a
+  document without the field failed the search though a `filter` beside the function left it out). `dis_max` and `boosting`
+  score on demand too. A function reads the field's columns, so a document's source is not parsed.
+- **`min_score` decides what matches**, so its scores are reckoned in a `filter` and for a count too. There nobody asks for
+  a score, so a document without one fails the search at once.
+- **A score has no way to return an error**, so the scorer leaves the error with the thread's search (`stop::fail`), which
+  then takes no more documents. Whoever ran the search reads it with `stop::check`.
 - **A single function without a filter is taken as it is**, whatever the `score_mode`: OpenSearch does so, and an `avg`
   would divide its weight away.
 - **`random_score` gives the scores OpenSearch gives**: the same hash of the same text, salted with the index's name and the
@@ -34,5 +38,6 @@ with `unknown query`.
   2,938 of them every score was the same, in 62 the last digit of some differed: Lucene multiplies nested boosts in another
   order.
 - **Documented divergences:** `script_score` is refused with a 400. So are `field_value_factor` and the decay functions on
-  `_seq_no`. The error for a `keyword` field names its type and no Java class, and `_validate/query` shows a function as `{}`,
+  `_seq_no`. Where no scores are asked for (a `filter`, `_count`), a `min_score` fails on a document without the field
+  even if another clause leaves that document out; OpenSearch fails only when it looks at the document. The error for a `keyword` field names its type and no Java class, and `_validate/query` shows a function as `{}`,
   without its Java address.
