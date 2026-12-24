@@ -28,6 +28,7 @@ curl 'localhost:9200/_plugins/_sql' -H 'Content-Type: application/json' -d '{
 }
 ```
 
+- A field in a field, such as the `keyword` of a `text`, is `title.raw`: `SELECT upper(title.raw)`. Until vNEXT it was `null`.
 - `?format=csv` and `?format=raw` answer with plain text.
 - `fetch_size` in the body pages the rows behind a `cursor`: send `{"cursor": "…"}` to the same address for the next page.
 - `GROUP BY` counts and sums: `SELECT host, avg(bytes) FROM requests GROUP BY host`. See [Groups](#groups).
