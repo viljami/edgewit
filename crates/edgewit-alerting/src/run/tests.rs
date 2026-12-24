@@ -389,3 +389,81 @@ fn the_answer_has_the_buckets_that_fired() {
         "m"
     );
 }
+
+/// A template that never ends.
+fn endless() -> String {
+    let (open, close) = ("{{#ctx.results.0.list}}", "{{/ctx.results.0.list}}");
+    format!("{}x{}", open.repeat(40), close.repeat(40))
+}
+
+#[rstest]
+#[case::text(json!({}), &endless())]
+#[case::subject(json!({"subject_template": {"source": endless()}}), "m")]
+fn a_message_that_is_too_long_is_not_sent(#[case] more: Value, #[case] text: &str) {
+    let monitor = over_results("true", &action(text, &more));
+    let found = found(&monitor, Ok(json!({"list": [1, 2]})));
+    let outcome = judge(&found, &[]);
+    assert_eq!(
+        outcome.messages[0].fate,
+        Fate::Failed(
+            NOW,
+            "The text of a template is longer than 1048576 bytes".to_owned()
+        )
+    );
+    assert_eq!(outcome.alerts.len(), 1);
+}
+
+#[test]
+fn the_messages_of_a_run_have_a_limit_together() {
+    let mut monitor = over_results("true", &action("{{ctx.results.0.text}}", &json!({})));
+    let action = monitor.triggers[0].actions[0].clone();
+    monitor.triggers[0].actions = vec![action; 20];
+    let text = "x".repeat(LONGEST);
+    let mut outcome = judge(&found(&monitor, Ok(json!({"text": text}))), &[]);
+    let ready = |message: &&Message| message.fate == Fate::Ready;
+    assert_eq!(outcome.messages.iter().filter(ready).count(), 16);
+
+    // The answer has each once more.
+    for message in &mut outcome.messages {
+        message.fate = Fate::Sent(NOW, None);
+        message.text.clone_from(&text);
+    }
+    let mut room = 2 * LONGEST;
+    let shown: Vec<bool> = outcome.messages[..3]
+        .iter()
+        .map(|message| message.render(&mut room)["output"]["message"].is_string())
+        .collect();
+    assert_eq!(shown, [true, true, false]);
+}
+
+#[rstest]
+#[case::a_message_for_each(50, 50)]
+#[case::one_for_all(51, 1)]
+fn many_buckets_get_one_message(#[case] buckets: usize, #[case] messages: usize) {
+    let monitor = over_buckets("params.c > 1", &action("m", &json!({})));
+    let names: Vec<String> = (0..buckets).map(|name| name.to_string()).collect();
+    let counts: Vec<(&str, u64)> = names.iter().map(|name| (name.as_str(), 2)).collect();
+    let outcome = judge(&found(&monitor, Ok(hosts(&counts))), &[]);
+    let about = outcome.messages.iter().map(|message| message.about.len());
+    assert_eq!(
+        (outcome.messages.len(), about.sum::<usize>()),
+        (messages, buckets)
+    );
+}
+
+#[rstest]
+#[case::as_many_as_there_can_be(MAX_ALERTS, true)]
+#[case::more(MAX_ALERTS + 1, false)]
+fn a_monitor_has_only_so_many_alerts(#[case] buckets: usize, #[case] fits: bool) {
+    let monitor = over_buckets("params.c > 1", &action("m", &json!({})));
+    let names: Vec<String> = (0..buckets).map(|name| name.to_string()).collect();
+    let counts: Vec<(&str, u64)> = names.iter().map(|name| (name.as_str(), 2)).collect();
+    let outcome = judge(&found(&monitor, Ok(hosts(&counts))), &[]);
+    let expected = if fits {
+        (buckets, None)
+    } else {
+        let why = "the monitor would have more than 10000 alerts";
+        (0, Some(why.to_owned()))
+    };
+    assert_eq!((outcome.alerts.len(), outcome.error), expected);
+}

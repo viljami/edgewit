@@ -1,6 +1,7 @@
 //! Messages to servers of this process: over HTTP and HTTPS, and as mails, encrypted or not.
 
 use std::{
+    collections::BTreeMap,
     path::PathBuf,
     sync::{Arc, Mutex},
 };
@@ -262,6 +263,32 @@ fn mailing(port: u16, method: &str) -> Value {
     })
 }
 
+/// The login that the mail server `ops` gets when it is `host`.
+fn login_at(host: &str) -> BTreeMap<String, Account> {
+    let account = Account {
+        host: Some(host.to_owned()),
+        username: Some("edge".to_owned()),
+        password: Some(Secret("changeme".to_owned())),
+        password_file: None,
+    };
+    [("ops".to_owned(), account)].into()
+}
+
+/// Channels come from the API: one could name a server of its writer.
+#[tokio::test]
+async fn another_server_gets_no_login() {
+    let (port, heard) = mail_server(None, false).await;
+    let config = Notifications {
+        email: login_at("mail.example"),
+        ..Notifications::default()
+    };
+    let notifier = Notifier::new(&config).expect("a notifier");
+    let delivery = deliver(&notifier, &mailing(port, "none"), "mail").await;
+    let why = "sendEmail Error, status:localhost is not notifications.email.ops.host, so it gets no login";
+    assert_eq!(delivery.status, status(503, why));
+    assert_eq!(*heard.lock().expect("lock"), "");
+}
+
 #[rstest]
 #[case::plain("none", "EHLO edgewit\r\nAUTH PLAIN")]
 #[case::encrypted("ssl", "(encrypted)\nEHLO edgewit\r\nAUTH PLAIN")]
@@ -274,14 +301,9 @@ async fn every_address_gets_a_mail_of_its_own(#[case] method: &str, #[case] star
     let certificate = certificate();
     let acceptor = (method != "none").then(|| certificate.acceptor.clone());
     let (port, heard) = mail_server(acceptor, method == "ssl").await;
-    let account = Account {
-        username: Some("edge".to_owned()),
-        password: Some(Secret("changeme".to_owned())),
-        password_file: None,
-    };
     let config = Notifications {
         ca_file: Some(certificate.file.clone()),
-        email: [("ops".to_owned(), account)].into(),
+        email: login_at("LocalHost"),
         ..Notifications::default()
     };
     let notifier = Notifier::new(&config).expect("a notifier");

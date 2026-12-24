@@ -23,6 +23,8 @@ fn connector(denied: &[&str]) -> Connector {
 #[case::the_metadata_as_ipv6("::ffff:169.254.169.254", true)]
 #[case::the_link("fe80::1", true)]
 #[case::this_machine("127.0.0.1", false)]
+#[case::no_machine("0.0.0.0", false)]
+#[case::no_machine_as_ipv6("::", false)]
 fn an_address_is_denied(#[case] address: &str, #[case] denied: bool) {
     let connector = connector(&["10.0.0.0/8", "192.0.2.7", "2001:db8::/32", "db.example"]);
     let address = address.parse().expect("an address");
@@ -35,6 +37,8 @@ fn an_address_is_denied(#[case] address: &str, #[case] denied: bool) {
 #[case::with_a_dot("localhost.")]
 #[case::address("127.0.0.1")]
 #[case::ipv6("[::1]")]
+#[case::no_address("0.0.0.0")]
+#[case::no_address_as_ipv6("[::]")]
 #[tokio::test]
 async fn nothing_goes_to_a_denied_host(#[case] host: &str) {
     let connector = connector(&["LOCALHOST", "127.0.0.0/8", "::1"]);

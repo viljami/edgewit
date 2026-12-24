@@ -109,3 +109,25 @@ async fn other_refusals_have_the_types_of_opensearch(
         "{answer}"
     );
 }
+
+/// The job reads the monitors every second, so they cannot be of any size.
+#[tokio::test]
+async fn all_monitors_together_have_a_limit() {
+    let app = App::start().await;
+    let monitors = "POST /_plugins/_alerting/monitors";
+    let sized = |megabytes: usize| {
+        let notes = "x".repeat(megabytes << 20);
+        with(|monitor| monitor["ui_metadata"] = json!({ "notes": notes }))
+    };
+    let (_, first) = app.call(monitors, Some(sized(6))).await;
+    let id = first["_id"].as_str().expect("an id");
+    let (_, answer) = app.call(monitors, Some(sized(6))).await;
+    let reason = "All monitors together would have more than 10485760 bytes";
+    assert_eq!(answer["error"]["reason"], json!(reason));
+
+    let update = format!("PUT /_plugins/_alerting/monitors/{id}");
+    let (_, answer) = app.call(&update, Some(sized(1))).await;
+    assert_eq!(answer["_version"], json!(2), "{answer}");
+    let (_, answer) = app.call(monitors, Some(sized(6))).await;
+    assert_eq!(answer["_version"], json!(1));
+}
