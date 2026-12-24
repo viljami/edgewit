@@ -1,0 +1,278 @@
+---
+source: crates/edgewit-e2e/tests/compat/small_field_types.rs
+expression: shown
+---
+[
+  [
+    {
+      "term": {
+        "a": 6
+      }
+    },
+    [
+      [
+        "00",
+        1.0,
+        null,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "term": {
+        "a": {
+          "boost": 3,
+          "value": 2
+        }
+      }
+    },
+    [
+      [
+        "02",
+        3.0,
+        null,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "term": {
+        "a": 2.5
+      }
+    },
+    []
+  ],
+  [
+    {
+      "terms": {
+        "a": [
+          0,
+          1
+        ]
+      }
+    },
+    [
+      [
+        "01",
+        1.0,
+        null,
+        null
+      ],
+      [
+        "03",
+        1.0,
+        null,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "match": {
+        "a": 2
+      }
+    },
+    [
+      [
+        "02",
+        1.0,
+        null,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "match": {
+        "a": "two words"
+      }
+    },
+    "failed to create query: For input string: \"two words\""
+  ],
+  [
+    {
+      "range": {
+        "a": {
+          "gte": 1
+        }
+      }
+    },
+    [
+      [
+        "00",
+        1.0,
+        null,
+        null
+      ],
+      [
+        "01",
+        1.0,
+        null,
+        null
+      ],
+      [
+        "02",
+        1.0,
+        null,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "range": {
+        "b": {
+          "gte": 0
+        }
+      }
+    },
+    [
+      [
+        "00",
+        1.0,
+        null,
+        null
+      ],
+      [
+        "01",
+        1.0,
+        null,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "range": {
+        "z": {
+          "gte": -5,
+          "lt": 1
+        }
+      }
+    },
+    [
+      [
+        "00",
+        1.0,
+        null,
+        null
+      ],
+      [
+        "01",
+        1.0,
+        null,
+        null
+      ],
+      [
+        "02",
+        1.0,
+        null,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "range": {
+        "k.n": {
+          "gte": 1
+        }
+      }
+    },
+    [
+      [
+        "00",
+        1.0,
+        null,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "term": {
+        "x": 2
+      }
+    },
+    [
+      [
+        "00",
+        1.0,
+        null,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "exists": {
+        "field": "a"
+      }
+    },
+    [
+      [
+        "00",
+        1.0,
+        null,
+        null
+      ],
+      [
+        "01",
+        1.0,
+        null,
+        null
+      ],
+      [
+        "02",
+        1.0,
+        null,
+        null
+      ],
+      [
+        "03",
+        1.0,
+        null,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query_string": {
+        "query": "a:>1"
+      }
+    },
+    [
+      [
+        "00",
+        1.0,
+        null,
+        null
+      ],
+      [
+        "02",
+        1.0,
+        null,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "prefix": {
+        "a": "2"
+      }
+    },
+    "Can only use prefix queries on keyword and text fields - not on [a] which is of type [integer]"
+  ],
+  [
+    {
+      "fuzzy": {
+        "a": 2
+      }
+    },
+    "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [a] which is of type [integer]"
+  ]
+]

@@ -1,0 +1,170 @@
+---
+source: crates/edgewit-e2e/tests/compat/small_field_types.rs
+expression: said
+---
+[
+  [
+    {
+      "a": "the quick the fox the dog",
+      "b": "the quick the fox the dog",
+      "k": "Running foxes are here",
+      "x": "a b",
+      "z": ""
+    },
+    "created"
+  ],
+  [
+    {
+      "a": 7,
+      "b": true,
+      "c": "Prod Env",
+      "z": null
+    },
+    "created"
+  ],
+  [
+    {
+      "a": [
+        "one two",
+        "three the"
+      ],
+      "c": [
+        "Prod Env",
+        "Prod Env"
+      ],
+      "z": [
+        null,
+        "q"
+      ]
+    },
+    "created"
+  ],
+  [
+    {
+      "a": "",
+      "c": [],
+      "t": "q"
+    },
+    "created"
+  ],
+  [
+    {
+      "a": null
+    },
+    "created"
+  ],
+  [
+    {
+      "a": {
+        "x": 1
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [a] of type [integer] in document with id '05'. Preview of field's value: '{x=1}'",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "a": [
+        1.5,
+        {
+          "b": 2
+        }
+      ]
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [a] of type [integer] in document with id '06'. Preview of field's value: '{b=2}'",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "c": "prod env"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [c] of type [constant_keyword] in document with id '07'. Preview of field's value: 'prod env'",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "c": 5
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [c] of type [constant_keyword] in document with id '08'. Preview of field's value: '5'",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "c": null
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [c] of type [constant_keyword] in document with id '09'. Preview of field's value: 'null'",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "c": ""
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [c] of type [constant_keyword] in document with id '10'. Preview of field's value: ''",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "c": [
+        "Prod Env",
+        "z"
+      ]
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [c] of type [constant_keyword] in document with id '11'. Preview of field's value: 'z'",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "c": {
+        "a": 1
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [c] of type [constant_keyword] in document with id '12'. Preview of field's value: '{a=1}'",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "o": {
+        "c": "y"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [o.c] of type [constant_keyword] in document with id '13'. Preview of field's value: 'y'",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "t": "other"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [t.c] of type [constant_keyword] in document with id '14'. Preview of field's value: 'other'",
+      "mapper_parsing_exception"
+    ]
+  ]
+]

@@ -1,0 +1,405 @@
+---
+source: crates/edgewit-e2e/tests/compat/small_field_types.rs
+expression: shown
+---
+[
+  [
+    {
+      "analyzer": "standard",
+      "type": "token_count"
+    },
+    {
+      "analyzer": "standard",
+      "type": "token_count"
+    }
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "null_value": 1.5,
+      "type": "token_count"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: 1.5 is not an integer value",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "null_value": "3",
+      "type": "token_count"
+    },
+    {
+      "analyzer": "standard",
+      "null_value": 3,
+      "type": "token_count"
+    }
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "null_value": "x",
+      "type": "token_count"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: For input string: \"x\"",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "null_value": null,
+      "type": "token_count"
+    },
+    {
+      "analyzer": "standard",
+      "type": "token_count"
+    }
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "index": false,
+      "type": "token_count"
+    },
+    {
+      "analyzer": "standard",
+      "index": false,
+      "type": "token_count"
+    }
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "doc_values": false,
+      "type": "token_count"
+    },
+    {
+      "analyzer": "standard",
+      "doc_values": false,
+      "type": "token_count"
+    }
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "store": true,
+      "type": "token_count"
+    },
+    {
+      "analyzer": "standard",
+      "store": true,
+      "type": "token_count"
+    }
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "meta": {
+        "a": "b"
+      },
+      "type": "token_count"
+    },
+    {
+      "analyzer": "standard",
+      "meta": {
+        "a": "b"
+      },
+      "type": "token_count"
+    }
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "copy_to": "g",
+      "type": "token_count"
+    },
+    {
+      "analyzer": "standard",
+      "copy_to": [
+        "g"
+      ],
+      "type": "token_count"
+    }
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "boost": 2,
+      "type": "token_count"
+    },
+    {
+      "analyzer": "standard",
+      "type": "token_count"
+    }
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "similarity": "BM25",
+      "type": "token_count"
+    },
+    {
+      "analyzer": "standard",
+      "type": "token_count"
+    }
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "coerce": true,
+      "type": "token_count"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [coerce] on mapper [f] of type [token_count]",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "ignore_malformed": true,
+      "type": "token_count"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [ignore_malformed] on mapper [f] of type [token_count]",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "ignore_above": 3,
+      "type": "token_count"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [ignore_above] on mapper [f] of type [token_count]",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "search_analyzer": "simple",
+      "type": "token_count"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [search_analyzer] on mapper [f] of type [token_count]",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "enable_position_increments": true,
+      "type": "token_count"
+    },
+    {
+      "analyzer": "standard",
+      "type": "token_count"
+    }
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "enable_position_increments": "false",
+      "type": "token_count"
+    },
+    {
+      "analyzer": "standard",
+      "enable_position_increments": false,
+      "type": "token_count"
+    }
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "enable_position_increments": "x",
+      "type": "token_count"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed.",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "analyzer": "standard",
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "token_count"
+    },
+    {
+      "analyzer": "standard",
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "token_count"
+    }
+  ],
+  [
+    {
+      "analyzer": null,
+      "type": "token_count"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: [analyzer] on mapper [f] of type [token_count] must not have a [null] value",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "analyzer": 5,
+      "type": "token_count"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: analyzer [5] has not been configured in mappings",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "type": "token_count"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Analyzer must be set for field [f] but wasn't.",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "type": "constant_keyword",
+      "value": "a"
+    },
+    {
+      "type": "constant_keyword",
+      "value": "a"
+    }
+  ],
+  [
+    {
+      "type": "constant_keyword",
+      "value": ""
+    },
+    {
+      "type": "constant_keyword",
+      "value": ""
+    }
+  ],
+  [
+    {
+      "type": "constant_keyword",
+      "value": 5
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Field [f] is expected to be a string value",
+      "parse_exception"
+    ]
+  ],
+  [
+    {
+      "type": "constant_keyword",
+      "value": null
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Field [f] is expected to be a string value",
+      "parse_exception"
+    ]
+  ],
+  [
+    {
+      "type": "constant_keyword",
+      "value": [
+        "a"
+      ]
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Field [f] is expected to be a string value",
+      "parse_exception"
+    ]
+  ],
+  [
+    {
+      "meta": {
+        "a": "b"
+      },
+      "type": "constant_keyword",
+      "value": "a"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [meta : {a=b}]",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "copy_to": "g",
+      "type": "constant_keyword",
+      "value": "a"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [copy_to : g]",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "index": false,
+      "type": "constant_keyword",
+      "value": "a"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [index : false]",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "constant_keyword",
+      "value": "a"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Mapping definition for [f] has unsupported parameters:  [fields : {k={type=keyword}}]",
+      "mapper_parsing_exception"
+    ]
+  ],
+  [
+    {
+      "type": "constant_keyword"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Field [f] is missing required parameter [value]",
+      "parse_exception"
+    ]
+  ]
+]
