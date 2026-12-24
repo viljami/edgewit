@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 14.12.0
 ---
 
 SQL's `WHERE` and `ORDER BY` and PPL's `where` take [expressions](../../guides/sql/#conditions-and-orders), such as `year(ts) = 2024`. `DISTINCT`, index
