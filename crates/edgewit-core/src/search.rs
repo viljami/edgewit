@@ -168,6 +168,7 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
             let found = search_pinned(targets, request)?;
             let suggest = suggested(targets, request)?;
             let profile = profile::all(targets, request)?;
+            stop::check()?;
             Ok(SearchResult {
                 suggest,
                 profile,

@@ -7,8 +7,8 @@ use tantivy::{
 };
 
 use super::{
-    bm25::{Scored, f32_of},
-    boolean::{align, scores},
+    bm25::f32_of,
+    boolean::align,
     compile::{self, Compiled, Context},
     query::{self, Query, float, object, one_of, unsupported},
 };
@@ -133,31 +133,63 @@ struct DemotedWeight {
 }
 
 impl DemotedWeight {
+    fn segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Lowered> {
+        Ok(Lowered {
+            positive: self.positive.scorer(reader, 1.0)?,
+            negative: self.negative.scorer(reader, 1.0)?,
+            negative_boost: f64::from(self.negative_boost),
+            boost: f64::from(boost * self.boost),
+        })
+    }
+}
+
+/// The matches of `positive` in a segment. Only a document that somebody asks the score of gets one, as in Lucene.
+struct Lowered {
+    positive: Box<dyn Scorer>,
+    negative: Box<dyn Scorer>,
+    negative_boost: f64,
+    boost: f64,
+}
+
+impl DocSet for Lowered {
+    fn advance(&mut self) -> DocId {
+        self.positive.advance()
+    }
+
+    fn seek(&mut self, target: DocId) -> DocId {
+        align(self.positive.as_mut(), target)
+    }
+
+    fn doc(&self) -> DocId {
+        self.positive.doc()
+    }
+
+    fn size_hint(&self) -> u32 {
+        self.positive.size_hint()
+    }
+}
+
+impl Scorer for Lowered {
     /// As Lucene's `FunctionScoreQuery`: the positive query's own score, then the factors in `f64`.
-    fn score_segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Scored> {
-        let boost = f64::from(boost * self.boost);
-        let mut docs = scores(self.positive.as_ref(), reader, 1.0)?;
-        let mut negative = self.negative.scorer(reader, 1.0)?;
-        for (doc, score) in &mut docs {
-            let factor = if align(negative.as_mut(), *doc) == *doc {
-                f64::from(self.negative_boost)
-            } else {
-                1.0
-            };
-            *score = f32_of(f64::from(*score) * factor * boost);
-        }
-        Ok(Scored::new(docs))
+    fn score(&mut self) -> Score {
+        let doc = self.positive.doc();
+        let factor = if align(self.negative.as_mut(), doc) == doc {
+            self.negative_boost
+        } else {
+            1.0
+        };
+        f32_of(f64::from(self.positive.score()) * factor * self.boost)
     }
 }
 
 impl Weight for DemotedWeight {
     fn scorer(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Box<dyn Scorer>> {
-        Ok(Box::new(self.score_segment(reader, boost)?))
+        Ok(Box::new(self.segment(reader, boost)?))
     }
 
     fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
         let positive = self.positive.explain(reader, doc)?;
-        let mut scorer = self.score_segment(reader, 1.0)?;
+        let mut scorer = self.segment(reader, 1.0)?;
         scorer.seek(doc);
         let mut product = Explanation::new("product of:", scorer.score());
         product.add_detail(positive);

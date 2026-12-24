@@ -7,8 +7,8 @@ use tantivy::{
 };
 
 use super::{
-    bm25::{Scored, f32_of},
-    boolean::scores,
+    bm25::f32_of,
+    boolean::align,
     compile::{Compiled, Context, shard_error},
     describe::java_float,
     query::{self, Query as Parsed, float, object, unsupported},
@@ -135,32 +135,83 @@ struct DisMaxWeight {
 }
 
 impl DisMaxWeight {
-    fn score_segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Scored> {
-        // Every clause's (document, score) in clause order; a stable sort by document keeps that order per document.
+    fn segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Best> {
         let boost = boost * self.boost;
-        let mut matches = Vec::new();
-        for weight in &self.weights {
-            matches.extend(scores(weight.as_ref(), reader, boost)?);
+        let clauses = self
+            .weights
+            .iter()
+            .map(|weight| weight.scorer(reader, boost));
+        let clauses = clauses.collect::<tantivy::Result<Vec<_>>>()?;
+        Ok(Best {
+            doc: first(&clauses),
+            clauses,
+            tie_breaker: f64::from(self.tie_breaker),
+        })
+    }
+}
+
+/// The documents of any of `clauses` in a segment. A clause scores a document only when somebody asks, as in Lucene.
+struct Best {
+    clauses: Vec<Box<dyn Scorer>>,
+    tie_breaker: f64,
+    doc: DocId,
+}
+
+/// The first document that a clause stands on.
+fn first(clauses: &[Box<dyn Scorer>]) -> DocId {
+    let docs = clauses.iter().map(DocSet::doc);
+    docs.min().unwrap_or(TERMINATED)
+}
+
+impl DocSet for Best {
+    fn advance(&mut self) -> DocId {
+        if self.doc == TERMINATED {
+            return TERMINATED;
         }
-        if self.weights.len() > 1 {
-            matches.sort_by_key(|(doc, _)| *doc);
-        }
-        let tie_breaker = f64::from(self.tie_breaker);
-        let mut docs = Vec::new();
-        for group in matches.chunk_by(|a, b| a.0 == b.0) {
-            // The best score and the sum of the others, as Lucene's `DisjunctionMaxScorer`.
-            let (mut max, mut others) = (0.0, 0.0);
-            for &(_, score) in group {
-                if score >= max {
-                    others += f64::from(max);
-                    max = score;
-                } else {
-                    others += f64::from(score);
-                }
+        for clause in &mut self.clauses {
+            if clause.doc() == self.doc {
+                clause.advance();
             }
-            docs.push((group[0].0, combine(max, others, tie_breaker)));
         }
-        Ok(Scored::new(docs))
+        self.doc = first(&self.clauses);
+        self.doc
+    }
+
+    fn seek(&mut self, target: DocId) -> DocId {
+        for clause in &mut self.clauses {
+            align(clause.as_mut(), target);
+        }
+        self.doc = first(&self.clauses);
+        self.doc
+    }
+
+    fn doc(&self) -> DocId {
+        self.doc
+    }
+
+    fn size_hint(&self) -> u32 {
+        let sizes = self.clauses.iter().map(DocSet::size_hint);
+        sizes.max().unwrap_or(0)
+    }
+}
+
+impl Scorer for Best {
+    /// The best score and the sum of the others, as Lucene's `DisjunctionMaxScorer`.
+    fn score(&mut self) -> Score {
+        let (mut max, mut others) = (0.0, 0.0);
+        for clause in &mut self.clauses {
+            if clause.doc() != self.doc {
+                continue;
+            }
+            let score = clause.score();
+            if score >= max {
+                others += f64::from(max);
+                max = score;
+            } else {
+                others += f64::from(score);
+            }
+        }
+        combine(max, others, self.tie_breaker)
     }
 }
 
@@ -171,7 +222,7 @@ fn combine(max: Score, others: f64, tie_breaker: f64) -> Score {
 
 impl Weight for DisMaxWeight {
     fn scorer(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Box<dyn Scorer>> {
-        Ok(Box::new(self.score_segment(reader, boost)?))
+        Ok(Box::new(self.segment(reader, boost)?))
     }
 
     /// When only one clause matches anything in the segment, as when `multi_match` names a keyword field the text
@@ -199,7 +250,7 @@ impl Weight for DisMaxWeight {
         if live.is_empty() {
             return Ok(());
         }
-        let mut scorer = self.score_segment(reader, 1.0)?;
+        let mut scorer = self.segment(reader, 1.0)?;
         let mut threshold = threshold;
         let mut pace = Pace::default();
         let mut doc = scorer.doc();
@@ -217,7 +268,7 @@ impl Weight for DisMaxWeight {
     }
 
     fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
-        let mut scorer = self.score_segment(reader, 1.0)?;
+        let mut scorer = self.segment(reader, 1.0)?;
         if scorer.seek(doc) != doc {
             return Err(tantivy::TantivyError::InvalidArgument(format!(
                 "document {doc} does not match"
