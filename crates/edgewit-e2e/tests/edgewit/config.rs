@@ -36,12 +36,9 @@ async fn t001_ac16_image_defaults_listen_on_9200_and_log_it() {
     let container = Container::start(&["-p", "127.0.0.1::9200"], &[]).await;
 
     assert_eq!(container.wait_for_root(9200).await, 200);
-    let logs = container.logs().await;
-    assert!(
-        logs.lines()
-            .any(|line| line.contains("INFO") && line.contains("listening on 0.0.0.0:9200")),
-        "no info line \"listening on 0.0.0.0:9200\" in the logs:\n{logs}"
-    );
+    container
+        .logs_with(|line| line.contains("INFO") && line.contains("listening on 0.0.0.0:9200"))
+        .await;
 }
 
 #[rstest]
@@ -119,13 +116,13 @@ async fn opensearch_variables_reach_the_server_through_the_entrypoint() {
         .expect("json");
 
     assert_eq!(root["cluster_name"], "from-opensearch-variable");
-    let logs = container.logs().await;
-    assert!(
-        logs.lines().any(|line| line.contains("WARN")
-            && line.ends_with(
-                "security is off and 0.0.0.0:9200 is not a loopback address: anyone who can reach it can read \
-                 and change every index"
-            )),
-        "{logs}"
-    );
+    container
+        .logs_with(|line| {
+            line.contains("WARN")
+                && line.ends_with(
+                    "security is off and 0.0.0.0:9200 is not a loopback address: anyone who can reach it can read \
+                     and change every index",
+                )
+        })
+        .await;
 }

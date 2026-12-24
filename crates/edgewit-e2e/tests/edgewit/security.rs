@@ -104,8 +104,9 @@ async fn wrong_credentials_get_a_challenge_and_a_log_line() {
         response.headers()[header::WWW_AUTHENTICATE],
         r#"Basic realm="OpenSearch Security""#
     );
-    let logs = container.logs().await;
-    assert!(logs.contains("failed login for user \"admin\""), "{logs}");
+    let logs = container
+        .logs_with(|line| line.contains("failed login for user \"admin\""))
+        .await;
     assert!(!logs.contains("wrong-password"), "{logs}");
 }
 
