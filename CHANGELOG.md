@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.1.0](https://github.com/viljami/edgewit/compare/v14.0.0...v14.1.0) - 2026-12-24
+
+### Added
+
+- token_count and constant_keyword fields
+
 ## [14.0.0](https://github.com/viljami/edgewit/compare/v13.2.0...v14.0.0) - 2026-12-24
 
 ### Added
