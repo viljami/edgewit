@@ -228,3 +228,24 @@ async fn a_test_message_arrives(app: App, #[values("GET", "POST")] method: &str)
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(answer["error"]["type"], "status_exception");
 }
+
+/// Every message reads the channels, so they cannot be of any size.
+#[rstest]
+#[tokio::test]
+async fn all_channels_together_have_a_limit(app: App) {
+    let create = format!("POST {CONFIGS}");
+    let sized = |id: &str| {
+        let mut config = hook("hook", "http://127.0.0.1:1/x");
+        config["description"] = json!("x".repeat(6 << 20));
+        json!({"config_id": id, "config": config})
+    };
+    let (status, _) = app.call(&create, Some(sized("a"))).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, answer) = app.call(&create, Some(sized("b"))).await;
+    let reason = "All channels together would have more than 10485760 bytes";
+    assert_eq!(
+        (status, &answer["error"]["reason"]),
+        (StatusCode::BAD_REQUEST, &json!(reason))
+    );
+    app.create("small").await;
+}

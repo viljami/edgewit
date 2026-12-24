@@ -16,7 +16,10 @@ fn render(source: &str) -> String {
         "hits": [{"id": 1, "tags": ["t"]}, {"id": 2, "name": "own"}],
         "map": {"k": 1.5, "l": [1, 2]},
     }});
-    Template::parse(source).unwrap().render(&model)
+    Template::parse(source)
+        .unwrap()
+        .render(&model, LONGEST)
+        .unwrap()
 }
 
 #[rstest]
@@ -74,4 +77,64 @@ fn a_template_writes(#[case] source: &str, #[case] expected: &str) {
 )]
 fn a_template_that_cannot_be_used_is_refused(#[case] source: &str, #[case] reason: &str) {
     assert_eq!(Template::parse(source), Err(Refusal::bad(reason)));
+}
+
+/// `inside` in as many sections as `depth`, each over the same list of two.
+fn nested(depth: usize, inside: &str) -> String {
+    let (open, close) = ("{{#ctx.list}}", "{{/ctx.list}}");
+    format!("{}{inside}{}", open.repeat(depth), close.repeat(depth))
+}
+
+#[test]
+fn sections_can_be_open_up_to_a_limit() {
+    let inside = |depth| format!("{}{}", "{{#a}}".repeat(depth), "{{/a}}".repeat(depth));
+    assert!(Template::parse(&inside(DEEPEST)).is_ok());
+    let refusal = Template::parse(&inside(DEEPEST + 1)).unwrap_err();
+    assert!(refusal.reason.starts_with("More than 50 open sections in"));
+    let after_another = "{{#a}}{{/a}}".repeat(DEEPEST + 1);
+    assert!(Template::parse(&after_another).is_ok());
+}
+
+#[rstest]
+#[case::as_long_as_it_may_be("abcd", 4, true)]
+#[case::longer("abcde", 4, false)]
+#[case::a_value("{{ctx.word}}", 3, false)]
+#[case::a_value_as_it_is("{{{ctx.word}}}", 3, false)]
+#[case::json("{{#toJson}}ctx.list{{/toJson}}", 8, false)]
+#[case::entries("{{#join}}ctx.list{{/join}}", 2, false)]
+#[case::one_entry("{{#join}}ctx.word{{/join}}", 3, false)]
+#[case::when_there_is_nothing("{{^ctx.zz}}abcd{{/ctx.zz}}", 3, false)]
+fn a_text_ends_at_the_limit(#[case] source: &str, #[case] most: usize, #[case] fits: bool) {
+    let model = json!({"ctx": {"list": ["x", "y"], "word": "abcd"}});
+    let text = Template::parse(source).unwrap().render(&model, most);
+    let expected = if fits {
+        Ok(source.to_owned())
+    } else {
+        Err(format!(
+            "The text of a template is longer than {most} bytes"
+        ))
+    };
+    assert_eq!(text, expected);
+}
+
+#[rstest]
+#[case::that_write("x")]
+#[case::that_write_nothing("")]
+fn sections_in_sections_come_to_an_end(#[case] inside: &str) {
+    let model = json!({"ctx": {"list": ["x", "y"]}});
+    let render = |depth| {
+        let template = Template::parse(&nested(depth, inside)).unwrap();
+        template.render(&model, LONGEST)
+    };
+    assert_eq!(render(3), Ok(inside.repeat(8)));
+    assert!(render(DEEPEST).is_err());
+}
+
+/// Every tag looks for the ends of its line, which took minutes when a template of some megabytes was one line.
+#[test]
+fn a_long_line_of_tags_is_read_at_once() {
+    let source = "{{#a}}{{/a}}".repeat(500_000);
+    let start = std::time::Instant::now();
+    assert!(Template::parse(&source).is_ok());
+    assert!(start.elapsed().as_secs() < 20);
 }
