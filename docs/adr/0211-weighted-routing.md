@@ -22,7 +22,7 @@ value of an awareness attribute a weight, and a zone of weight 0 gets no searche
   `_nodes/stats/weighted_routing` counts it. With `false` the shard fails.
 - **Preferences:** `_primary`, `_replica`, `_local` and `_only_local` are not weighted. `_only_nodes` and `_prefer_nodes` are a
   403 while weights are set, unless `cluster.routing.weighted.strict` is `false`.
-- **Every node must run 10.1** before weights can be set, since an older node would search the zone all the same.
+- **Every node must run 11.0** before weights can be set, since an older node would search the zone all the same.
 
 ## Consequences
 
