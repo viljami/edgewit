@@ -1,0 +1,11 @@
+---
+source: crates/edgewit-e2e/tests/compat/combined_fields.rs
+expression: compared(queries).await
+---
+{
+  "{bool:{filter:[{combined_fields:{fields:[t^2,u],query:quick dog}}]}}": "0: 0.0, 1: 0.0, 2: 0.0, 4: 0.0, 5: 0.0",
+  "{bool:{must:[{combined_fields:{fields:[t^2,u],query:quick dog}}],must_not:[{term:{t:new}}]}}": "0: 1.0510608, 1: 0.96741915, 2: 0.9316852, 5: 1.1117336",
+  "{bool:{should:[{combined_fields:{fields:[t^2,u],query:quick dog}},{match:{t:fox}}]}}": "0: 1.4268237, 1: 0.96741915, 2: 0.9316852, 3: 0.5166741, 4: 0.29773456, 5: 1.3784041",
+  "{constant_score:{boost:3,filter:{combined_fields:{fields:[t,u],query:quick}}}}": "0: 3.0, 1: 3.0, 4: 3.0, 5: 3.0",
+  "{dis_max:{queries:[{combined_fields:{fields:[t,u],query:quick}},{combined_fields:{fields:[t^2,u],query:quick dog}}],tie_breaker:0.5}}": "0: 1.2407469, 1: 1.1991478, 2: 0.9316852, 4: 0.48327157, 5: 1.2894695"
+}

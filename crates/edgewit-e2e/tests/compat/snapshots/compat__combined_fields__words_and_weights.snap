@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/combined_fields.rs
+expression: compared(queries).await
+---
+{
+  "{combined_fields:{_name:x,boost:2,fields:[t,u],query:quick dog}}": "0: 1.8263106, 1: 1.6210921, 2: 1.6082149, 4: 0.6688086, 5: 1.7112533",
+  "{combined_fields:{boost:0,fields:[t,u],query:quick dog}}": "0: 0.0, 1: 0.0, 2: 0.0, 4: 0.0, 5: 0.0",
+  "{combined_fields:{fields:[],query:quick dog}}": "",
+  "{combined_fields:{fields:[missing,t],query:quick dog}}": "0: 0.37576297, 1: 0.435094, 2: 0.72696924, 5: 0.64188045",
+  "{combined_fields:{fields:[missing],query:quick dog}}": "",
+  "{combined_fields:{fields:[o.*],query:quick dog}}": "0: 0.9131553, 1: 0.81054604, 2: 0.8041074, 4: 0.3344043, 5: 0.85562664",
+  "{combined_fields:{fields:[off,t],query:quick dog}}": "0: 0.37576297, 1: 0.435094, 2: 0.72696924, 5: 0.64188045",
+  "{combined_fields:{fields:[off],query:quick dog}}": "",
+  "{combined_fields:{fields:[once,t],query:quick dog}}": "0: 0.89553237, 1: 0.73745054, 2: 0.8001541, 4: 0.32684496, 5: 0.83760786",
+  "{combined_fields:{fields:[one,other],query:quick dog}}": "0: 1.3756055, 1: 1.5236859, 2: 0.8041074, 4: 0.57149804, 5: 1.3756055",
+  "{combined_fields:{fields:[plain,t],query:quick dog}}": "0: 0.5166741, 1: 0.57012314, 2: 0.89473134, 5: 0.9706484",
+  "{combined_fields:{fields:[t,t^3],query:quick dog}}": "0: 0.5904847, 1: 0.6359066, 2: 0.96929234, 5: 1.1704878",
+  "{combined_fields:{fields:[t,u],operator:and,query:quick dog}}": "0: 0.9131553, 1: 0.81054604, 5: 0.85562664",
+  "{combined_fields:{fields:[t,u],query:Quick zebra}}": "0: 0.3793722, 1: 0.46345732, 4: 0.3344043, 5: 0.3554718",
+  "{combined_fields:{fields:[t,u],query:quick dog}}": "0: 0.9131553, 1: 0.81054604, 2: 0.8041074, 4: 0.3344043, 5: 0.85562664",
+  "{combined_fields:{fields:[t,u],query:quick quick}}": "0: 0.7587444, 1: 0.92691463, 4: 0.6688086, 5: 0.7109436",
+  "{combined_fields:{fields:[t],query:}}": "",
+  "{combined_fields:{fields:[t^2.5,u^1.5],query:quick dog}}": "0: 1.2089086, 1: 1.1036747, 2: 0.9621236, 4: 0.38651085, 5: 1.2252643",
+  "{combined_fields:{fields:[t^3,u],query:quick dog}}": "0: 1.1232388, 1: 1.0646222, 2: 0.9906595, 4: 0.2820862, 5: 1.2678822",
+  "{combined_fields:{fields:t,query:quick dog}}": "0: 0.37576297, 1: 0.435094, 2: 0.72696924, 5: 0.64188045"
+}

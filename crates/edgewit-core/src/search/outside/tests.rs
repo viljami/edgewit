@@ -13,7 +13,7 @@ fn mappings() -> Mappings {
     let k = json!({"type": "keyword"});
     Mappings::parse(&json!({"properties": {
         "k": k, "t": {"type": "text"},
-        "o": {"type": "nested", "properties": {"k": k, "v": {"type": "knn_vector", "dimension": 1}}},
+        "o": {"type": "nested", "properties": {"k": k, "t": {"type": "text"}, "v": {"type": "knn_vector", "dimension": 1}}},
         "r": {"type": "nested", "include_in_root": true, "properties": {"k": k}},
         "b": {"properties": {"k": k, "o": {"type": "nested", "properties": {"k": k}}}},
     }}))
@@ -41,6 +41,9 @@ fn marked(query: &Query) -> usize {
 #[case::own_fuzzy(json!({"fuzzy": {"k": "a"}}), 0)]
 #[case::any_of_several(json!({"multi_match": {"query": "a", "fields": ["k", "o.k"]}}), 1)]
 #[case::own_several(json!({"multi_match": {"query": "a", "fields": ["k", "t"]}}), 0)]
+#[case::fields_as_one(json!({"combined_fields": {"query": "a", "fields": ["t", "o.t"]}}), 1)]
+#[case::own_fields_as_one(json!({"combined_fields": {"query": "a", "fields": ["t"]}}), 0)]
+#[case::no_fields(json!({"combined_fields": {"query": "a"}}), 0)]
 #[case::one(json!({"exists": {"field": "o.k"}}), 1)]
 #[case::object(json!({"exists": {"field": "b"}}), 1)]
 #[case::own_object(json!({"exists": {"field": "r"}}), 0)]
@@ -78,6 +81,10 @@ fn clauses_on_objects_are_marked(mappings: Mappings, #[case] query: Value, #[cas
     Some(json!({"multi_match": {"query": "a", "fields": ["r.k", "b.k", "k", "t"], "lenient": true}}))
 )]
 #[case::none_of_several(json!({"multi_match": {"query": "a", "fields": ["o.k", "b.o.k"]}}), None)]
+#[case::fields_as_one(
+    json!({"combined_fields": {"query": "a", "fields": ["t^2", "o.t"]}}),
+    Some(json!({"combined_fields": {"query": "a", "fields": ["t^2"]}}))
+)]
 #[case::fuzzy(json!({"fuzzy": {"o.k": "a"}}), None)]
 fn what_is_left_of_a_clause(mappings: Mappings, #[case] query: Value, #[case] left: Option<Value>) {
     let sorted = |query: Query| match query {

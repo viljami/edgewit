@@ -154,6 +154,7 @@ fn a_fuzzy_word_counts_the_terms_it_finds(
 #[case::start_of_a_word(json!({"prefix": {"t": "tr"}}), 1)]
 #[case::start_of_a_word_in_no_field(json!({"prefix": {"x": "tr"}}), 0)]
 #[case::fields(json!({"multi_match": {"query": "fast ny", "analyzer": "graph", "fields": ["t", "u"]}}), 8)]
+#[case::combined_fields(json!({"combined_fields": {"query": "fast train", "fields": ["t", "u"]}}), 4)]
 #[case::as_one_field(json!({"multi_match": {"query": "fast train", "fields": ["t", "u", "q"], "type": "cross_fields"}}), 6)]
 #[case::as_one_field_ways(json!({"multi_match": {"query": "fast ny", "analyzer": "graph", "fields": ["t", "u"], "type": "cross_fields"}}), 10)]
 fn words_that_share_a_place_count_too(#[case] query: Value, #[case] expected: usize) {

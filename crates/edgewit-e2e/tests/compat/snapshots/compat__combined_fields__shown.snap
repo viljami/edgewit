@@ -1,0 +1,47 @@
+---
+source: crates/edgewit-e2e/tests/compat/combined_fields.rs
+expression: all
+---
+{
+  "highlight": [
+    {
+      "t": [
+        "<em>quick</em> brown fox"
+      ],
+      "u": [
+        "the lazy <em>dog</em>"
+      ]
+    },
+    {
+      "t": [
+        "lazy <em>quick</em>"
+      ],
+      "u": [
+        "<em>quick</em> <em>quick</em> <em>dog</em> jumps over a very long list of words here"
+      ]
+    },
+    {
+      "t": [
+        "<em>dog</em>"
+      ]
+    },
+    {
+      "u": [
+        "<em>quick</em>"
+      ]
+    },
+    {
+      "t": [
+        "the <em>quick</em> fox and a <em>dog</em>"
+      ]
+    }
+  ],
+  "{bool:{filter:[{combined_fields:{fields:[t],query:a}}],must:[{combined_fields:{fields:[t^2,u],query:quick dog}}]}}": "+((CombinedFieldQuery((t^2.0 u)(quick))) (CombinedFieldQuery((t^2.0 u)(dog)))) #(CombinedFieldQuery((t)(a)))",
+  "{combined_fields:{boost:2,fields:[t,u],minimum_should_match:2<70%,query:quick dog fox}}": "(((CombinedFieldQuery((t u)(quick))) (CombinedFieldQuery((t u)(dog))) (CombinedFieldQuery((t u)(fox))))~2)^2.0",
+  "{combined_fields:{fields:[g,h],query:ny dog}}": "((+(CombinedFieldQuery((g h)(new))) +(CombinedFieldQuery((g h)(york)))) (CombinedFieldQuery((g h)(ny)))) (CombinedFieldQuery((g h)(dog)))",
+  "{combined_fields:{fields:[missing],query:a}}": "MatchNoDocsQuery(\"unmapped fields [missing]\")",
+  "{combined_fields:{fields:[t,u],operator:and,query:quick dog}}": "+(+CombinedFieldQuery((t u)(quick))) +(+CombinedFieldQuery((t u)(dog)))",
+  "{combined_fields:{fields:[t],query:!}}": "MatchNoDocsQuery(\"Matching no documents because no terms present\")",
+  "{combined_fields:{fields:[t^2,u],query:quick dog}}": "(CombinedFieldQuery((t^2.0 u)(quick))) (CombinedFieldQuery((t^2.0 u)(dog)))",
+  "{dis_max:{queries:[{combined_fields:{fields:[t^2,u],query:quick dog}},{match:{t:quick dog}}]}}": "(((CombinedFieldQuery((t^2.0 u)(quick))) (CombinedFieldQuery((t^2.0 u)(dog)))) | (t:quick t:dog))"
+}

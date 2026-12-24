@@ -21,10 +21,10 @@ use crate::{
     shard::Change,
 };
 
-/// Texts, and what OpenSearch answered on an index of them.
+/// Texts, or documents, and what OpenSearch answered on an index of them.
 #[derive(Deserialize)]
-pub struct Recorded {
-    pub texts: Vec<String>,
+pub struct Recorded<T = String> {
+    pub texts: Vec<T>,
     pub answers: Vec<Answer>,
 }
 

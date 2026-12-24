@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/combined_fields.rs
+expression: "answer[\"explanation\"]"
+---
+{
+  "description": "no matching term",
+  "details": [],
+  "value": 0.0
+}

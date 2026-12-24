@@ -1,0 +1,33 @@
+---
+source: crates/edgewit-e2e/tests/compat/combined_fields.rs
+expression: compared(queries).await
+---
+{
+  "{bool:{filter:[{combined_fields:{fields:[t^0.5],query:a}},{combined_fields:{fields:[t],query:a}}]}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: weight must be greater or equal to 1",
+  "{combined_fields:[]}": "400 Bad Request parsing_exception parsing_exception [combined_fields] query malformed, no start_object after query name",
+  "{combined_fields:{analyzer:standard,fields:[t,u],query:a}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:46] [combined_fields] unknown field [analyzer]",
+  "{combined_fields:{boost:null,fields:[t,u],query:a}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:54] [combined_fields] boost doesn't support values of type: VALUE_NULL",
+  "{combined_fields:{boost:x,fields:[t,u],query:a}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:54] [combined_fields] failed to parse field [boost]",
+  "{combined_fields:{fields:[_id,t],query:a}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Field [_id] of type [_id] does not support [combined_fields] queries",
+  "{combined_fields:{fields:[g,t],query:a}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: All fields in [combined_fields] query must have the same search analyzer",
+  "{combined_fields:{fields:[i,t],query:a}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Field [i] of type [integer] does not support [combined_fields] queries",
+  "{combined_fields:{fields:[k,t],query:a}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Field [k] of type [keyword] does not support [combined_fields] queries",
+  "{combined_fields:{fields:[m,t],query:a}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Field [m] of type [match_only_text] does not support [combined_fields] queries",
+  "{combined_fields:{fields:[named,t],query:a}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: All fields in [combined_fields] query must have the same search analyzer",
+  "{combined_fields:{fields:[one,t],query:a}}": "400 Bad Request search_phase_execution_exception illegal_argument_exception CombinedFieldQuery requires norms to be consistent across fields: some fields cannot  have norms enabled, while others have norms disabled",
+  "{combined_fields:{fields:[stopped,t],query:a}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: All fields in [combined_fields] query must have the same search analyzer",
+  "{combined_fields:{fields:[t,null],query:a}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:60] [combined_fields] failed to parse field [fields]",
+  "{combined_fields:{fields:[t,u],minimum_should_match:1.5,query:a}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: For input string: \\1.5\\",
+  "{combined_fields:{fields:[t,u],minimum_should_match:[],query:a}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:88] [combined_fields] minimum_should_match doesn't support values of type: START_ARRAY",
+  "{combined_fields:{fields:[t,u],minimum_should_match:x,query:a}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: For input string: \\x\\",
+  "{combined_fields:{fields:[t,u],operator:xor,query:a}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:76] [combined_fields] failed to parse field [operator]",
+  "{combined_fields:{fields:[t,u],query:5}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:73] [combined_fields] query doesn't support values of type: VALUE_NUMBER",
+  "{combined_fields:{fields:[t,u],query:null}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:73] [combined_fields] query doesn't support values of type: VALUE_NULL",
+  "{combined_fields:{fields:[t^0.5],query:a}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: weight must be greater or equal to 1",
+  "{combined_fields:{fields:[t^x],query:a}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:61] [combined_fields] failed to parse field [fields]",
+  "{combined_fields:{fields:[typed,t],query:a}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Field [typed] of type [search_as_you_type] does not support [combined_fields] queries",
+  "{combined_fields:{fields:null,query:a}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:55] [combined_fields] fields doesn't support values of type: VALUE_NULL",
+  "{combined_fields:{fields:{t:1},query:a}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:55] [combined_fields] fields doesn't support values of type: START_OBJECT",
+  "{combined_fields:{t:a}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:46] [combined_fields] unknown field [t]",
+  "{combined_fields:{}}": "400 Bad Request illegal_argument_exception illegal_argument_exception Required [query]"
+}
