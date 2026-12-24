@@ -14,7 +14,7 @@ with `unknown query`.
 - **Scores are reckoned as Lucene reckons them.** The query's score is an `f32`, the functions and their sums are `f64`, and
   the result is rounded to `f32` once. The boost goes to the query inside, not to the functions, so a `boost_mode` of
   `replace` ignores it.
-- **A document is scored when the search takes it** (vNEXT; before, every match of a segment was scored at once, and a
+- **A document is scored when the search takes it** (14.10.0; before, every match of a segment was scored at once, and a
   document without the field failed the search though a `filter` beside the function left it out). `dis_max` and `boosting`
   score on demand too. A function reads the field's columns, so a document's source is not parsed.
 - **`min_score` decides what matches**, so its scores are reckoned in a `filter` and for a count too. There nobody asks for
