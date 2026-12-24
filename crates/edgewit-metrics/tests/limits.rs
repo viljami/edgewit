@@ -146,3 +146,9 @@ fn an_aggregation_temporality_is_short() {
         "{refused}"
     );
 }
+
+#[test]
+fn what_is_no_list_is_refused() {
+    let refused = json(br#"{"resourceMetrics":7}"#).unwrap_err();
+    assert!(refused.contains("expected a list"), "{refused}");
+}
