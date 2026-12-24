@@ -69,7 +69,7 @@ or the OpenSearch Docker image's environment variables.
   `max_expansions` and `fuzzy_transpositions` find misspelled words in `match`, `multi_match` and `match_bool_prefix` (3.55.0).
   [`intervals`](../../guides/words-near-each-other/) finds words by their order and the gaps between them, with every rule and filter but `script` (15.4.0).
   So do [`span_term`, `span_multi`, `span_near`, `span_or`, `span_not`, `span_first`, `span_containing`, `span_within` and `field_masking_span`](../../guides/words-near-each-other/#span-queries),
-  which score by how rare the words are too (vNEXT).
+  which score by how rare the words are too (16.1.0).
   A `multi_match` of type `phrase_prefix` or `bool_prefix` completes the last word: `new yor` finds `New York` (7.4.0).
   One of type `cross_fields` finds each word in any of the fields: `will smith` in `first_name` and `last_name` (7.4.0).
 - **Query string:** `query_string` and the `q` URL parameter, in Lucene's syntax: `field:value`, `"phrases"~2`,
