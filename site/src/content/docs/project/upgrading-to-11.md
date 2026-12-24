@@ -1,6 +1,6 @@
 ---
 title: Upgrading to 11.0
-description: In Edgewit 11.0 a mail login names the server it is for, and alerting and two field types have limits. What to change before you upgrade.
+description: In Edgewit 11.0 a mail login names the server it is for, and alerting, metrics and two field types have limits. What to change before you upgrade.
 ---
 
 Edgewit 11.0 closes ways in which one user could stop a node or get the password of your mail server. Nothing changes on disk,
@@ -42,3 +42,14 @@ Two of the field types that are new in 10.0 have limits now. A document past one
 |---|---|---|
 | Different paths in the `flat_object` fields of a document | no limit | 100,000, and 16 MiB for the paths of all its values |
 | Corners of an area in a `geo_shape` | no limit | 100,000, with those of its holes |
+
+## Limits of metrics
+
+These hold for the [endpoints of OpenTelemetry and Prometheus](../../guides/metrics/). A request past one is a 400. Metrics
+programs send far less by default, so there is nothing to change.
+
+| | 10.0 | 11.0 |
+|---|---|---|
+| Size of a data point | no limit | 256 KiB |
+| Entries of a list in a request | no limit | 1,000,000 |
+| Requests that are read at the same time | no limit | one for each core; the others wait |
