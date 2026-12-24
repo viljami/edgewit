@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 14.7.0
 ---
 
 [Sort](../../guides/sorting/) by distance (`_geo_distance`) and by the objects of a list that match (`nested`), such as the cheapest offer in
