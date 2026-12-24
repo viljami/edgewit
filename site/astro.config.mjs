@@ -67,6 +67,7 @@ export default defineConfig({
 						{ label: 'Sorting', slug: 'guides/sorting' },
 						{ label: 'Search templates', slug: 'guides/search-templates' },
 						{ label: 'Search pipelines', slug: 'guides/search-pipelines' },
+						{ label: 'SQL and PPL', slug: 'guides/sql' },
 						{ label: 'Search as you type', slug: 'guides/search-as-you-type' },
 						{ label: 'Vector search', slug: 'guides/vector-search' },
 						{ label: 'Highlighting', slug: 'guides/highlighting' },
