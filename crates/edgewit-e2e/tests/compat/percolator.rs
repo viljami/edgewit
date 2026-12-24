@@ -1,4 +1,4 @@
-//! The `percolator` field as OpenSearch 3.10.1 maps, checks and shows it (ADR 0238).
+//! The `percolator` field as OpenSearch 3.10.1 maps, checks and shows it (ADR 0240).
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/percolator/>
 
 use insta::assert_json_snapshot;

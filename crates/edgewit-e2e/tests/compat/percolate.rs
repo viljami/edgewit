@@ -1,4 +1,4 @@
-//! `percolate` as OpenSearch 3.10.1 answers it (ADR 0238): the saved queries that match a document, their scores, the
+//! `percolate` as OpenSearch 3.10.1 answers it (ADR 0240): the saved queries that match a document, their scores, the
 //! documents that each matches and the words it marks.
 //! <https://docs.opensearch.org/3.10/query-dsl/specialized/percolate/>
 

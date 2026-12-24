@@ -1,4 +1,4 @@
-//! `percolate` (ADR 0238) over several segments, and where Edgewit does not answer as OpenSearch. The compat tests compare
+//! `percolate` (ADR 0240) over several segments, and where Edgewit does not answer as OpenSearch. The compat tests compare
 //! the rest (`percolate.rs`, `percolator.rs`).
 
 use rstest::{fixture, rstest};
