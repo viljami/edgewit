@@ -112,3 +112,22 @@ fn a_field_alias_shows_the_values_of_its_field() {
         assert_eq!(columns[0].schema()["type"], "long");
     }
 }
+
+#[rstest]
+#[case::a_field("SELECT t.raw FROM i", json!(["Ann"]))]
+#[case::in_an_object("SELECT o.t.raw FROM i", json!(["Bea"]))]
+#[case::computed("SELECT upper(t.raw), length(o.t.raw) FROM i", json!(["ANN", 3]))]
+#[case::in_a_flat_object("SELECT f.t FROM i", json!(["Cid"]))]
+fn a_multi_field_has_the_value_of_its_field(#[case] statement: &str, #[case] expected: Value) {
+    let named = json!({"type": "text", "fields": {"raw": {"type": "keyword"}}});
+    let mappings = Mappings::parse(&json!({"properties": {
+        "t": named, "o": {"properties": {"t": named}}, "f": {"type": "flat_object"},
+    }}))
+    .unwrap();
+    let columns = columns(&select_of(statement), &mappings).unwrap();
+    let source = json!({"t": "Ann", "o": {"t": "Bea"}, "f": {"t": "Cid"}});
+
+    let row = row(&columns, &source, &Context::new(Dialect::Sql)).unwrap();
+
+    assert_eq!(Value::from(row), expected);
+}

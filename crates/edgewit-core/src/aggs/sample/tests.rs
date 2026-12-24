@@ -150,3 +150,20 @@ fn buckets_that_cannot_be_shown_need_no_sample(
     });
     assert_eq!(rest, left_out);
 }
+
+/// OpenSearch 3.10.1 answers with an empty sample.
+#[test]
+fn a_field_that_no_document_has_needs_nothing_inside() {
+    let plan = |body: Value| {
+        let sampler = agg(DIVERSIFIED, &body).unwrap();
+        crate::aggs::plan::resolve(&[sampler], &crate::mapping::Mappings::default(), None)
+            .map(|_| ())
+    };
+    assert_eq!(plan(json!({"field": "zz"})), Ok(()));
+    let refused = plan(json!({"field": "zz", "missing": 1})).unwrap_err();
+    assert!(
+        refused.reason.contains("must be used with child"),
+        "{}",
+        refused.reason
+    );
+}

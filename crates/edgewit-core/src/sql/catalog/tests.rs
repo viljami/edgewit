@@ -93,10 +93,22 @@ fn a_columns_pattern_renumbers_the_fields_it_keeps() {
 #[case::one("ab", "a_", true)]
 #[case::one_too_few("a", "a_", false)]
 #[case::exact("ab", "abc", false)]
+#[case::another_letter_case("AB", "a%", false)]
+#[case::runs("a-b-c", "%-%c", true)]
 fn like_reads_percent_underscore_and_star(
     #[case] text: &str,
     #[case] pattern: &str,
     #[case] matched: bool,
 ) {
     assert_eq!(like(text, pattern), matched);
+}
+
+/// Each run used to try every rest of the name again for the runs after it.
+#[test]
+fn many_runs_take_no_longer_than_one() {
+    let name = "a".repeat(200);
+    let pattern = format!("{}b", "a%".repeat(50));
+    let started = std::time::Instant::now();
+    assert!(!like(&name, &pattern));
+    assert!(started.elapsed().as_secs() < 5);
 }

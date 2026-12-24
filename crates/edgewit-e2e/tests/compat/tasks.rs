@@ -1,6 +1,8 @@
 //! The tasks API with `wait_for_completion=false`, as OpenSearch 3.10.1 answers it.
 //! <https://docs.opensearch.org/3.10/api-reference/tasks/>
 
+use edgewit_e2e::{base_url, client};
+use reqwest::Method;
 use serde_json::{Value, json};
 
 use crate::{
@@ -151,4 +153,27 @@ async fn task_ids_are_checked() {
         grouping.2,
         "[group_by] must be one of [nodes], [parents] or [none] but was [x]"
     );
+}
+
+#[tokio::test]
+async fn a_request_keeps_the_name_that_its_client_gave_it() {
+    let index = index_with_documents("tasks-named").await;
+    let named = |method, path: String| {
+        client()
+            .request(method, format!("{}{path}", base_url()))
+            .header("X-Opaque-Id", "nightly-7")
+    };
+
+    let path = format!("/{index}/_update_by_query?wait_for_completion=false");
+    let started = named(Method::POST, path).send().await.unwrap();
+    let missing = named(Method::GET, "/no-such-index".to_owned());
+    let missing = missing.send().await.unwrap();
+
+    assert_eq!(started.headers()["X-Opaque-Id"], "nightly-7");
+    assert_eq!(missing.headers()["X-Opaque-Id"], "nightly-7");
+    let started: Value = started.json().await.unwrap();
+    let id = started["task"].as_str().unwrap();
+    let path = format!("/_tasks/{id}?wait_for_completion=true&timeout=30s");
+    let done = ok("GET", &path, None).await;
+    assert_eq!(done["task"]["headers"], json!({"X-Opaque-Id": "nightly-7"}));
 }
