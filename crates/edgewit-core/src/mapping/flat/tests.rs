@@ -4,7 +4,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{MAX_PATHS, Paths, walk};
+use super::{MAX_BYTES, MAX_PATHS, Paths, walk};
 use crate::mapping::{FieldType, Mappings};
 
 fn mappings() -> Mappings {
@@ -96,6 +96,8 @@ fn wide(keys: usize, value: &Value) -> Value {
 #[case::the_same_ones_again(vec![wide(60_000, &json!(1)), json!([wide(60_000, &json!([1, 2]))])], true)]
 #[case::nothing_in_them(vec![wide(MAX_PATHS + 1, &json!(null))], true)]
 #[case::others(vec![wide(60_000, &json!(1)), json!({"a": wide(60_000, &json!(1))})], false)]
+#[case::the_longest(vec![json!({"k".repeat(MAX_BYTES - "f.".len()): 1})], true)]
+#[case::longer(vec![json!({"k".repeat(MAX_BYTES - "f".len()): 1})], false)]
 #[case::long_ones(vec![json!({"k".repeat(1 << 20): wide(15, &json!(1))})], true)]
 #[case::long_ones_too_often(vec![json!({"k".repeat(1 << 20): wide(16, &json!(1))})], false)]
 #[case::a_long_one_with_many_values(vec![json!({"k".repeat(1 << 20): vec![1; 16]})], false)]
