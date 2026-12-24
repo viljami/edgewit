@@ -1,0 +1,792 @@
+---
+source: crates/edgewit-e2e/tests/compat/keyword_columns.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              0
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              2
+            ]
+          }
+        ],
+        "total": {
+          "value": 2
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"term\":{\"k\":\"alpha\"}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 3.0,
+            "sort": [
+              3.0,
+              0
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 3.0,
+            "sort": [
+              3.0,
+              2
+            ]
+          }
+        ],
+        "total": {
+          "value": 2
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"term\":{\"k\":{\"boost\":3,\"value\":\"alpha\"}}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              0
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              2
+            ]
+          },
+          {
+            "_id": "5",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              5
+            ]
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"term\":{\"k\":{\"case_insensitive\":true,\"value\":\"ALPHA\"}}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "total": {
+          "value": 0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"term\":{\"k\":\"nowhere\"}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              7
+            ]
+          }
+        ],
+        "total": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"term\":{\"k\":\"\"}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              0
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              2
+            ]
+          },
+          {
+            "_id": "5",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              5
+            ]
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"term\":{\"low\":\"ALPHA\"}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              2
+            ]
+          },
+          {
+            "_id": "9",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              9
+            ]
+          }
+        ],
+        "total": {
+          "value": 2
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"term\":{\"t.raw\":\"gamma\"}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 2.0,
+            "sort": [
+              2.0,
+              0
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 2.0,
+            "sort": [
+              2.0,
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "_score": 2.0,
+            "sort": [
+              2.0,
+              3
+            ]
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"terms\":{\"boost\":2,\"k\":[\"alpha\",\"beta\",\"nowhere\"]}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              3
+            ]
+          }
+        ],
+        "total": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"match\":{\"k\":\"beta\"}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              0
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              2
+            ]
+          }
+        ],
+        "total": {
+          "value": 2
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"match\":{\"k\":{\"fuzziness\":1,\"query\":\"alphe\"}}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              0
+            ]
+          },
+          {
+            "_id": "1",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              2
+            ]
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"prefix\":{\"k\":\"al\"}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 2.0,
+            "sort": [
+              2.0,
+              0
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 2.0,
+            "sort": [
+              2.0,
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "_score": 2.0,
+            "sort": [
+              2.0,
+              3
+            ]
+          },
+          {
+            "_id": "5",
+            "_score": 2.0,
+            "sort": [
+              2.0,
+              5
+            ]
+          },
+          {
+            "_id": "6",
+            "_score": 2.0,
+            "sort": [
+              2.0,
+              6
+            ]
+          },
+          {
+            "_id": "9",
+            "_score": 2.0,
+            "sort": [
+              2.0,
+              9
+            ]
+          }
+        ],
+        "total": {
+          "value": 6
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"wildcard\":{\"k\":{\"boost\":2,\"value\":\"*a\"}}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              0
+            ]
+          },
+          {
+            "_id": "1",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              3
+            ]
+          }
+        ],
+        "total": {
+          "value": 4
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"regexp\":{\"k\":\"al.*|b.*\"}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              2
+            ]
+          },
+          {
+            "_id": "9",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              9
+            ]
+          }
+        ],
+        "total": {
+          "value": 2
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"fuzzy\":{\"k\":\"gamme\"}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "total": {
+          "value": 0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"fuzzy\":{\"k\":{\"fuzziness\":2,\"prefix_length\":2,\"value\":\"alphxxe\"}}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              1
+            ]
+          },
+          {
+            "_id": "3",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              3
+            ]
+          },
+          {
+            "_id": "6",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              6
+            ]
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"range\":{\"k\":{\"gte\":\"alpine\",\"lt\":\"gamma\"}}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              0
+            ]
+          },
+          {
+            "_id": "1",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              3
+            ]
+          },
+          {
+            "_id": "5",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              5
+            ]
+          },
+          {
+            "_id": "6",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              6
+            ]
+          },
+          {
+            "_id": "7",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              7
+            ]
+          },
+          {
+            "_id": "8",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              8
+            ]
+          },
+          {
+            "_id": "9",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              9
+            ]
+          }
+        ],
+        "total": {
+          "value": 9
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"exists\":{\"field\":\"k\"}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              0
+            ]
+          }
+        ],
+        "total": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"bool\":{\"must\":{\"term\":{\"k\":\"alpha\"}},\"must_not\":{\"term\":{\"k\":\"gamma\"}}}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              0
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              3
+            ]
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"query_string\":{\"query\":\"k:(al* OR beta) AND NOT k:alpine\"}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              0
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              2
+            ]
+          }
+        ],
+        "total": {
+          "value": 2
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"nested\":{\"path\":\"n\",\"query\":{\"term\":{\"n.k\":\"alpha\"}}}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              0
+            ]
+          },
+          {
+            "_id": "1",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              5
+            ]
+          },
+          {
+            "_id": "6",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              6
+            ]
+          },
+          {
+            "_id": "7",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              7
+            ]
+          },
+          {
+            "_id": "8",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              8
+            ]
+          },
+          {
+            "_id": "9",
+            "_score": 1.0,
+            "sort": [
+              1.0,
+              9
+            ]
+          }
+        ],
+        "total": {
+          "value": 10
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"query\":{\"nested\":{\"path\":\"n\",\"query\":{\"prefix\":{\"n.k\":\"o\"}}}},\"sort\":[\"_score\",{\"i\":\"asc\"}],\"track_scores\":true}",
+    "status": 200
+  }
+]

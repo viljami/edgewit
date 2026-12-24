@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    FieldType, Mappings, Options, Properties, SearchedBy, Skips,
+    FieldType, Mappings, Options, Properties, SearchedBy, Skips, Unindexed,
     templates::{self, DynamicTemplate},
 };
 use crate::{
@@ -31,6 +31,7 @@ impl Default for Mappings {
             detection: Detection::default(),
             routing_required: false,
             follows_options: true,
+            unindexed: Unindexed::default(),
             analyzers: Analyzers::builtin(),
             skips: Skips::default(),
             knn: SearchedBy::default(),

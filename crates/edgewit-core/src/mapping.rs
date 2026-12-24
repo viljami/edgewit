@@ -12,6 +12,7 @@ use crate::{
     error::IndexError,
 };
 
+pub use access::Unindexed;
 pub use completion::{CompletionField, ContextField, ContextKind};
 pub(crate) use constant::misfit;
 pub use feature::is_feature;
@@ -58,6 +59,9 @@ pub struct Mappings {
     /// a release that did not keeps every value searchable until it is reindexed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub follows_options: bool,
+    /// What the index keeps of a `keyword` with `index: false`.
+    #[serde(default)]
+    pub unindexed: Unindexed,
     /// The analyzers of the index, which its settings define.
     #[serde(skip, default = "Analyzers::builtin")]
     pub analyzers: Arc<Analyzers>,
@@ -223,6 +227,7 @@ impl Mappings {
             detection: update.detection,
             routing_required: update.routing_required.unwrap_or(false),
             follows_options: true,
+            unindexed: Unindexed::default(),
             analyzers: Analyzers::builtin(),
             skips: Skips::default(),
             knn: SearchedBy::default(),

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use tantivy::{Searcher, Term, query::FuzzyTermQuery, schema::Field};
 
-use super::automaton::After;
+use super::{super::column::Columns, automaton::After};
 use crate::stop::Pace;
 
 /// One term of the expansion.
@@ -37,46 +37,55 @@ pub struct Rule {
 /// word's prefix are all read.
 const LONGEST: usize = 64;
 
-/// The terms of `field` under `base` (a JSON path and the string type) that `rule` lets match `term`, with their
-/// boosts; all of them, or the best `size`, in term order.
+/// Where the terms to compare are.
+#[derive(Debug, Clone, Copy)]
+pub enum From<'a> {
+    /// Those of a field under a JSON path and the string type.
+    Terms(Field, &'a [u8]),
+    /// Those of the column at a path, of a `keyword` field that has no terms.
+    Column(&'a str),
+}
+
+/// The terms of `from` that `rule` lets match `term`, with their boosts; all of them, or the best `size`, in term order.
 ///
 /// # Errors
 ///
 /// Any tantivy failure.
 pub fn expand(
     searcher: &Searcher,
-    field: Field,
-    base: &[u8],
+    from: From<'_>,
     term: &str,
     rule: Rule,
     size: Option<usize>,
 ) -> tantivy::Result<Vec<Expanded>> {
     let query: Vec<char> = term.chars().collect();
     let (prefix, rest) = query.split_at(rule.prefix_length.min(query.len()));
+    let base = match from {
+        From::Terms(_, base) => base,
+        From::Column(_) => &[],
+    };
     let mut start = base.to_vec();
     start.extend(prefix.iter().collect::<String>().bytes());
     let near = FuzzyTermQuery::new(
-        Term::from_field_text(field, &rest.iter().collect::<String>()),
+        Term::from_field_text(Field::from_field_id(0), &rest.iter().collect::<String>()),
         u8::try_from(rule.max_edits).unwrap_or(u8::MAX),
         rule.transpositions,
     );
     let mut found: BTreeMap<String, f32> = BTreeMap::new();
     let mut pace = Pace::default();
     for reader in searcher.segment_readers() {
-        let index = reader.inverted_index(field)?;
         let near = After {
             start: start.clone(),
             word: (rest.len() <= LONGEST)
                 .then(|| near.automaton())
                 .transpose()?,
         };
-        let mut stream = index.terms().search(near).into_stream()?;
-        while !pace.late() && stream.advance() {
-            let Ok(text) = std::str::from_utf8(&stream.key()[base.len()..]) else {
-                continue;
+        let mut compare = |key: &[u8]| {
+            let Ok(text) = std::str::from_utf8(&key[base.len()..]) else {
+                return;
             };
             if found.contains_key(text) {
-                continue;
+                return;
             }
             let candidate: Vec<char> = text.chars().collect();
             if let Some(edits) = edits(rest, &candidate[prefix.len()..], rule)
@@ -89,7 +98,26 @@ pub fn expand(
             if let Some(size) = size
                 && found.len() > size.saturating_mul(2)
             {
-                found = best(found, size);
+                found = best(std::mem::take(&mut found), size);
+            }
+        };
+        match from {
+            From::Terms(field, _) => {
+                let index = reader.inverted_index(field)?;
+                let mut stream = index.terms().search(near).into_stream()?;
+                while !pace.late() && stream.advance() {
+                    compare(stream.key());
+                }
+            }
+            From::Column(path) => {
+                let columns = Columns::open(reader, path)?;
+                let Some(column) = columns.only_text() else {
+                    continue;
+                };
+                let mut stream = column.dictionary().search(near).into_stream()?;
+                while !pace.late() && stream.advance() {
+                    compare(stream.key());
+                }
             }
         }
     }

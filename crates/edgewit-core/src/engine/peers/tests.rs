@@ -246,3 +246,20 @@ fn aliases_of_streams_need_every_node(
 
     assert_eq!(reason.as_deref(), refused);
 }
+
+#[rstest]
+#[case::an_older_node((14, 5), true)]
+#[case::new_nodes_only((14, 6), false)]
+fn a_keyword_without_an_index_has_terms_while_an_older_node_looks_for_them(
+    #[case] version: (u64, u64),
+    #[case] has_terms: bool,
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path(), version);
+    let body = br#"{"mappings":{"properties":{"k":{"type":"keyword","index":false}}}}"#;
+    engine
+        .create_index(&engine.new_index("logs", body).unwrap())
+        .unwrap();
+    let mappings = engine.catalog().get("logs").unwrap().mappings;
+    assert_eq!(mappings.has_terms("k"), has_terms);
+}

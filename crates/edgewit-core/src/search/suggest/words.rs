@@ -48,7 +48,8 @@ impl<'a> Words<'a> {
         let path = ctx.mappings.target(path);
         let (field, stats) = match fields::lookup(ctx.mappings, &path) {
             Some(FieldType::Text(_)) => (ctx.schema.text, Stats::collect(searcher, &path)),
-            Some(FieldType::Keyword) => {
+            // As in Lucene, a field without an index has no words.
+            Some(FieldType::Keyword) if ctx.mappings.is_indexed(&path) => {
                 let field = ctx.schema.fields;
                 let base = term(field, &path, "");
                 let base = base.serialized_value_bytes();
@@ -161,7 +162,14 @@ impl<'a> Words<'a> {
     pub fn near(&self, word: &str, rule: terms::Rule) -> Result<Vec<terms::Expanded>, IndexError> {
         let base = term(self.field, &self.path, "");
         let base = base.serialized_value_bytes();
-        terms::expand(self.searcher, self.field, base, word, rule, None).map_err(io)
+        terms::expand(
+            self.searcher,
+            terms::From::Terms(self.field, base),
+            word,
+            rule,
+            None,
+        )
+        .map_err(io)
     }
 }
 

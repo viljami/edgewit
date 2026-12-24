@@ -88,7 +88,8 @@ benchmark (spec §8a, `docs/benchmarks.md`); it is never shipped.
 ## Search (M5, ADR 0008)
 
 Every document's mapped values are indexed in one tantivy JSON field, `_fields`, by dotted path (`fields`); an index
-from before M5 is rebuilt from `_source` when it opens (`store`). `edgewit-core::search` parses the body
+from before M5 is rebuilt from `_source` when it opens (`store`). A `keyword` with `index: false` goes to the columns of
+`_norms` instead, which has no terms (`store::columns`, ADR 0231); `search::column` finds it there. `edgewit-core::search` parses the body
 (`request`, `query`, `source`, with positions from `json_tree`), compiles a query per shard (`compile`, with fast
 column scans in `column`), collects and orders hits (`collect`, `sort`) and counts (`count`). `date_math` resolves
 `now-7d/d` style dates. `crates/edgewit` adds `search` (`_search`, `_count`).
