@@ -194,6 +194,9 @@ fn hits_sort_by_the_masks_in_their_objects(#[case] nested: Value, #[case] expect
 #[case::phrase_prefix(json!({"match_phrase_prefix": {"t": "an"}}))]
 #[case::span_term(json!({"span_term": {"t": "ann"}}))]
 #[case::combined_fields(json!({"combined_fields": {"query": "ann", "fields": ["t"]}}))]
+#[case::more_like_this(json!({"more_like_this": {
+    "like": "ann", "fields": ["t"], "min_term_freq": 1, "min_doc_freq": 1
+}}))]
 #[case::intervals(json!({"intervals": {"t": {"match": {"query": "ann"}}}}))]
 #[case::date(json!({"range": {"date": {"gte": "2000"}}}))]
 #[case::number(json!({"term": {"o.m": 1}}))]

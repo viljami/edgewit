@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/more_like_this.rs
+expression: compared(queries).await
+---
+{
+  "{fields:[t],like:[{doc:{e:quick dogs}}],min_doc_freq:1,min_term_freq:1}": "0: 0.3658206, 1: 0.35665238, 2: 0.3658206, 4: 0.18356739, 5: 0.20189506, 6: 0.4267102",
+  "{fields:[t],like:[{doc:{i:none,t:quick}}],min_doc_freq:1,min_term_freq:1}": "",
+  "{fields:[t],like:[{doc:{t:quick dog,u:lazy cat}}],min_doc_freq:1,min_term_freq:1,minimum_should_match:2}": "0: 0.9836698, 3: 1.2896032, 6: 0.5563663",
+  "{fields:[t],like:[{doc:{t:quick dog,u:lazy cat}}],min_doc_freq:1,min_term_freq:1}": "0: 0.9836698, 1: 0.37503865, 2: 0.24219644, 3: 1.2896032, 4: 0.30050868, 5: 0.22748247, 6: 0.5563663",
+  "{fields:[t],like:[{doc:{t:quick fox}}],min_doc_freq:1,min_term_freq:1,unlike:{doc:{t:fox}}}": "0: 0.22748247, 1: 0.37503865, 2: 0.24219644, 6: 0.27818316",
+  "{fields:[t],like:quick fox,min_doc_freq:1,min_term_freq:1,unlike:{doc:{t:fox}}}": "0: 0.45496494, 1: 0.65322185, 2: 0.24219644, 4: 0.4409333, 5: 0.22748247, 6: 0.27818316",
+  "{fields:[t],like:{doc:{e:quick dogs},per_field_analyzer:{e:whitespace}},min_doc_freq:1,min_term_freq:1}": "0: 0.2215445, 1: 0.35665238, 2: 0.2215445, 6: 0.25841984",
+  "{fields:[t],like:{doc:{t:quick dog,u:lazy cat},fields:[u]},min_doc_freq:1,min_term_freq:1}": "0: 0.5287049, 3: 1.2896032"
+}

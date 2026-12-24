@@ -1,0 +1,25 @@
+---
+source: crates/edgewit-e2e/tests/compat/more_like_this.rs
+expression: compared(queries).await
+---
+{
+  "{boost:2,boost_terms:1,fields:[t],like:{_id:0,routing:r},min_doc_freq:1,min_term_freq:1}": "1: 1.3064437, 2: 1.8039238, 3: 3.2744536, 4: 1.4828839, 5: 0.9099299, 6: 1.1127326",
+  "{fields:[al],like:{_id:0,routing:r},min_doc_freq:1,min_term_freq:1}": "1: 0.65322185, 2: 0.73181844, 3: 1.215011, 4: 0.74144197, 5: 0.45496494, 6: 0.5563663",
+  "{fields:[nn.x],like:{_id:0,routing:r},min_doc_freq:1,min_term_freq:1}": "",
+  "{fields:[t*],like:{_id:0,routing:r},min_doc_freq:1,min_term_freq:1}": "1: 0.65322185, 2: 0.73181844, 3: 1.215011, 4: 0.74144197, 5: 0.45496494, 6: 0.5563663",
+  "{fields:[t,k],include:true,like:{_id:0,routing:r},min_doc_freq:1,min_term_freq:1}": "0: 3.914466, 1: 1.1819267, 2: 0.73181844, 3: 1.215011, 4: 0.74144197, 5: 0.45496494, 6: 0.5563663",
+  "{fields:[t],include:true,like:{_id:0,fields:[t.k,k],routing:r},min_doc_freq:1,min_term_freq:1}": "0: 1.2896032, 1: 0.5287049",
+  "{fields:[t],include:true,like:{_id:0,routing:r},min_doc_freq:1,min_term_freq:1}": "0: 3.385761, 1: 0.65322185, 2: 0.73181844, 3: 1.215011, 4: 0.74144197, 5: 0.45496494, 6: 0.5563663",
+  "{fields:[t],like:[{_id:0,routing:r},quick dog],min_doc_freq:1,min_term_freq:1}": "1: 1.0282605, 2: 0.9740149, 3: 1.215011, 4: 1.0419507, 5: 0.68244743, 6: 1.1127326",
+  "{fields:[t],like:[{_id:0,routing:r},{_id:1,routing:r},{_id:missing,routing:r}],min_doc_freq:1,min_term_freq:1}": "",
+  "{fields:[t],like:{_id:0,routing:r,version:7},min_doc_freq:1,min_term_freq:1}": "",
+  "{fields:[t],like:{_id:0,routing:r},max_query_terms:3,min_doc_freq:1,min_term_freq:1}": "3: 0.6075055",
+  "{fields:[t],like:{_id:0,routing:r},min_doc_freq:1,min_term_freq:1,unlike:[dog,zebra]}": "1: 0.65322185, 2: 0.73181844, 3: 1.215011",
+  "{fields:[t],like:{_id:0,routing:r},min_doc_freq:1,min_term_freq:1,unlike:{_id:4,routing:r}}": "1: 0.37503865, 2: 0.73181844, 3: 1.215011, 6: 0.27818316",
+  "{fields:[t],like:{_id:0,routing:r},min_doc_freq:1,min_term_freq:1}": "1: 0.65322185, 2: 0.73181844, 3: 1.215011, 4: 0.74144197, 5: 0.45496494, 6: 0.5563663",
+  "{fields:[t],like:{_id:1,_index:missing},min_doc_freq:1,min_term_freq:1}": "",
+  "{fields:[t],like:{_id:missing,routing:r},min_doc_freq:1,min_term_freq:1}": "",
+  "{fields:[v,e],like:{_id:0,routing:r},min_doc_freq:1,min_term_freq:1}": "1: 1.2682941, 2: 1.5455112, 4: 1.3521355, 5: 0.9668819, 6: 0.9830765",
+  "{fields:null,like:{_id:6},min_doc_freq:1,min_term_freq:1,minimum_should_match:1}": "0: 2.4290326, 1: 1.4954892, 2: 1.7676779, 4: 1.5491073, 5: 1.0456195",
+  "{fields:null,like:{_id:6},min_doc_freq:1,min_term_freq:1}": "0: 2.4290326"
+}

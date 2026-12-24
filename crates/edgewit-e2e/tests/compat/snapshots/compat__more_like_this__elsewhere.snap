@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/more_like_this.rs
+expression: all
+---
+{
+  "_count": [
+    6,
+    null,
+    null
+  ],
+  "_delete_by_query": 6,
+  "_explain/0?routing=r": [
+    null,
+    false,
+    0.0
+  ],
+  "_explain/1?routing=r": [
+    null,
+    true,
+    1.0282605
+  ],
+  "_msearch": [
+    1.215011,
+    1.215011
+  ]
+}
