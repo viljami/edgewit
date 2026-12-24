@@ -221,8 +221,9 @@ impl Run<'_> {
                 .flat_map(|outcome| outcome.alerts.iter().cloned())
                 .collect();
             alerts.extend(self.without_trigger(&open, found.now));
-            kept::save(self.api, self.engine, (&open, &alerts), found.now).await?;
+            // First, so that who sees the alerts also sees that it ran.
             self.node.alerting.has_run(id, found.now);
+            kept::save(self.api, self.engine, (&open, &alerts), found.now).await?;
         }
         Ok(found.answer(&outcomes))
     }
