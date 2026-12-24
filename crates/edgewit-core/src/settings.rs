@@ -132,7 +132,6 @@ pub struct IndexSettings {
     pub analysis: Definitions,
 }
 
-/// OpenSearch's default: one replica, no `refresh_interval` shown.
 impl Default for IndexSettings {
     fn default() -> Self {
         Self {
@@ -474,6 +473,7 @@ fn is_default(blocks: &Blocks) -> bool {
 }
 
 pub mod blocks;
+pub mod default_fields;
 pub mod defaults;
 mod follower;
 mod knn;

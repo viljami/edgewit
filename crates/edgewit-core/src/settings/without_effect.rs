@@ -1,11 +1,14 @@
 //! The settings clients, log shippers and their templates send that change nothing in Edgewit (ADR 0104): each is
 //! checked and refused as OpenSearch does, stored, and shown again. None of them can change an answer: they tune how
 //! OpenSearch stores its files, or when. [`HIDDEN`] (ADR 0110), [`ROUTING_SHARDS`] (ADR 0097) and
-//! [`SEARCH_PIPELINE`] (ADR 0228) are kept with them, and do have an effect; so are those of vectors ([`knn`]).
+//! [`SEARCH_PIPELINE`] (ADR 0228) are kept with them, and do have an effect; so are those of vectors ([`knn`]), and
+//! [`DEFAULT_FIELD`] and [`HIGHLIGHTED`] (ADR 0232).
 
 use std::time::Duration;
 
-use super::{IndexSettings, at_least, boolean, knn, time::time_at_least};
+use super::{
+    IndexSettings, at_least, boolean, default_fields::DEFAULT_FIELD, knn, time::time_at_least,
+};
 use crate::error::IndexError;
 
 const CODEC: &str = "index.codec";
@@ -24,6 +27,13 @@ const APPEND_ONLY: &str = "index.append_only.enabled";
 /// The search pipeline of a search that names none ([`IndexSettings::default_search_pipeline`]).
 const SEARCH_PIPELINE: &str = "index.search.default_pipeline";
 
+/// The longest value that highlighting splits into words ([`IndexSettings::highlighted`]).
+const HIGHLIGHTED: &str = "index.highlight.max_analyzed_offset";
+/// How many requests may wait for a refresh. They all may.
+const REFRESH_LISTENERS: &str = "index.max_refresh_listeners";
+/// How many `script_fields` a search may have. Edgewit has none.
+const SCRIPT_FIELDS: &str = "index.max_script_fields";
+
 /// Whether wildcards skip the index ([`IndexSettings::hidden`]).
 pub const HIDDEN: &str = "index.hidden";
 
@@ -34,6 +44,12 @@ impl IndexSettings {
         self.without_effect
             .get(HIDDEN)
             .is_some_and(|value| value == "true")
+    }
+
+    /// `index.highlight.max_analyzed_offset`, if the index has it (ADR 0232).
+    #[must_use]
+    pub fn highlighted(&self) -> Option<usize> {
+        self.without_effect.get(HIGHLIGHTED)?.parse().ok()
     }
 
     /// `index.search.default_pipeline` (ADR 0228).
@@ -47,7 +63,18 @@ impl IndexSettings {
 pub(super) fn is_known(key: &str) -> bool {
     is_fixed(key)
         || knn::is_known(key)
-        || [DURABILITY, SYNC_INTERVAL, PRIORITY, HIDDEN, SEARCH_PIPELINE].contains(&key)
+        || [
+            DURABILITY,
+            SYNC_INTERVAL,
+            PRIORITY,
+            HIDDEN,
+            SEARCH_PIPELINE,
+            DEFAULT_FIELD,
+            HIGHLIGHTED,
+            REFRESH_LISTENERS,
+            SCRIPT_FIELDS,
+        ]
+        .contains(&key)
 }
 
 /// Whether `key` is one of these settings and fixed at creation.
@@ -73,8 +100,8 @@ pub(super) fn check(key: &str, value: &str) -> Result<(), IndexError> {
             )))
         }
         SYNC_INTERVAL => time_at_least(key, value, MIN_SYNC_INTERVAL).map(drop),
-        ROUTING_SHARDS => at_least(key, value, 1).map(drop),
-        PRIORITY => at_least(key, value, 0).map(drop),
+        ROUTING_SHARDS | HIGHLIGHTED => at_least(key, value, 1).map(drop),
+        PRIORITY | REFRESH_LISTENERS | SCRIPT_FIELDS => at_least(key, value, 0).map(drop),
         HIDDEN => boolean(value).map(drop),
         key if knn::is_known(key) => knn::check(key, value),
         APPEND_ONLY if boolean(value)? => Err(IndexError::illegal_argument(format!(

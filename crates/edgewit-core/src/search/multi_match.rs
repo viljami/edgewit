@@ -181,6 +181,15 @@ pub(super) fn field_list(query: &str, node: &Node) -> Result<Vec<(String, f32)>,
         Kind::Array(items) => items.iter().map(text).collect(),
         _ => vec![text(node)],
     };
+    weighted(query, names)
+}
+
+/// The fields that `names` write with their boosts.
+///
+/// # Errors
+///
+/// OpenSearch's for a boost that is no number, or below zero.
+pub(super) fn weighted(query: &str, names: Vec<String>) -> Result<Vec<(String, f32)>, IndexError> {
     let mut fields: Vec<(String, f32)> = Vec::new();
     for name in names {
         let before = |name: &str| fields.iter().position(|(other, _)| other == name);

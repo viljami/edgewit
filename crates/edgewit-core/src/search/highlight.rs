@@ -10,12 +10,17 @@ use crate::{
     json_tree::{Field, Kind, Node},
 };
 
+pub mod length;
 mod marker;
 mod phrase;
 mod terms;
 mod values;
 
 pub use marker::{Marker, Markers};
+
+/// OpenSearch's names for what reads the whole object, and one entry of `fields`.
+const ALL: &str = "highlight";
+const ONE: &str = "highlight_field";
 
 const DEFAULT_FRAGMENT_SIZE: usize = 100;
 const DEFAULT_FRAGMENTS: usize = 5;
@@ -42,6 +47,8 @@ pub struct FieldOptions {
     pub number_of_fragments: usize,
     /// `offsets`, which OpenSearch does not have: show where the marked words stand in the values too.
     pub offsets: bool,
+    /// `max_analyzer_offset`: only the words that start this far into a value or before are marked.
+    pub last_start: Option<i32>,
 }
 
 /// The settings a `highlight` object and each of its fields may carry and Edgewit applies or accepts.
@@ -68,7 +75,7 @@ const ACCEPTED: &[&str] = &[
 /// `parsing_exception` for `pre_tags` without `post_tags`.
 pub fn parse(field: &Field) -> Result<Highlight, IndexError> {
     let Some(entries) = field.value.fields() else {
-        return Err(wrong(field));
+        return Err(wrong(field, ALL));
     };
     let mut highlight = Highlight {
         pre_tags: vec!["<em>".into()],
@@ -82,6 +89,7 @@ pub fn parse(field: &Field) -> Result<Highlight, IndexError> {
         fragment_size: DEFAULT_FRAGMENT_SIZE,
         number_of_fragments: DEFAULT_FRAGMENTS,
         offsets: false,
+        last_start: None,
     };
     let mut fields = Vec::new();
     let (mut pre, mut post) = (false, false);
@@ -95,13 +103,13 @@ pub fn parse(field: &Field) -> Result<Highlight, IndexError> {
                 highlight.post_tags = strings(entry)?;
                 post = true;
             }
-            "require_field_match" => highlight.require_field_match = flag(entry)?,
+            "require_field_match" => highlight.require_field_match = flag(entry, ALL)?,
             "encoder" => highlight.html = entry.value.to_value() == "html",
             "fields" => fields = field_entries(entry)?,
             "highlight_query" => {}
             _ => {
-                if !fragment_option(entry, &mut defaults)? {
-                    return Err(unknown("highlight", entry));
+                if !fragment_option(entry, &mut defaults, ALL)? {
+                    return Err(unknown(ALL, entry));
                 }
             }
         }
@@ -112,14 +120,14 @@ pub fn parse(field: &Field) -> Result<Highlight, IndexError> {
             ..defaults.clone()
         };
         for entry in settings {
-            if !options_or_tags(entry, &mut options)? {
-                return Err(IndexError::x_content(
-                    entry.value.pos,
-                    "highlight",
-                    "failed to parse field [fields]",
-                    Some(unknown("highlight_field", entry)),
-                ));
-            }
+            let known = match options_or_tags(entry, &mut options) {
+                Ok(false) => Err(unknown(ONE, entry)),
+                known => known,
+            };
+            known.map_err(|err| {
+                let what = "failed to parse field [fields]";
+                IndexError::x_content(entry.value.pos, ALL, what, Some(err))
+            })?;
         }
         highlight.fields.push(options);
     }
@@ -137,14 +145,14 @@ fn field_entries(entry: &Field) -> Result<Vec<(&Field, &[Field])>, IndexError> {
     let objects: Vec<&Node> = match &entry.value.kind {
         Kind::Array(items) => items.iter().collect(),
         Kind::Object(_) => vec![&entry.value],
-        _ => return Err(wrong(entry)),
+        _ => return Err(wrong(entry, ALL)),
     };
     let mut out = Vec::new();
     for object in objects {
-        for pattern in object.fields().ok_or_else(|| wrong(entry))? {
+        for pattern in object.fields().ok_or_else(|| wrong(entry, ALL))? {
             out.push((
                 pattern,
-                pattern.value.fields().ok_or_else(|| wrong(pattern))?,
+                pattern.value.fields().ok_or_else(|| wrong(pattern, ALL))?,
             ));
         }
     }
@@ -161,15 +169,20 @@ fn options_or_tags(entry: &Field, options: &mut FieldOptions) -> Result<bool, In
             | "encoder"
             | "highlight_query"
             | "matched_fields"
-    ) || fragment_option(entry, options)?)
+    ) || fragment_option(entry, options, ONE)?)
 }
 
 /// Applies a fragment setting; `false` for a key that is not one.
-fn fragment_option(entry: &Field, options: &mut FieldOptions) -> Result<bool, IndexError> {
+fn fragment_option(
+    entry: &Field,
+    options: &mut FieldOptions,
+    parser: &str,
+) -> Result<bool, IndexError> {
     match entry.name.as_str() {
-        "fragment_size" => options.fragment_size = count(entry)?,
-        "number_of_fragments" => options.number_of_fragments = count(entry)?,
-        "offsets" => options.offsets = flag(entry)?,
+        "fragment_size" => options.fragment_size = count(entry, parser)?,
+        "number_of_fragments" => options.number_of_fragments = count(entry, parser)?,
+        "offsets" => options.offsets = flag(entry, parser)?,
+        "max_analyzer_offset" => options.last_start = Some(length::read(entry, parser)?),
         name => return Ok(ACCEPTED.contains(&name)),
     }
     Ok(true)
@@ -180,7 +193,7 @@ fn strings(entry: &Field) -> Result<Vec<String>, IndexError> {
     let text = |value: Value| match value {
         Value::String(text) => Ok(text),
         Value::Number(_) | Value::Bool(_) => Ok(value.to_string()),
-        _ => Err(wrong(entry)),
+        _ => Err(wrong(entry, ALL)),
     };
     match entry.value.to_value() {
         Value::Array(items) => items.into_iter().map(text).collect(),
@@ -188,15 +201,15 @@ fn strings(entry: &Field) -> Result<Vec<String>, IndexError> {
     }
 }
 
-fn flag(entry: &Field) -> Result<bool, IndexError> {
+fn flag(entry: &Field, parser: &str) -> Result<bool, IndexError> {
     match &entry.value.kind {
         Kind::Bool(value) => Ok(*value),
-        _ => Err(wrong(entry)),
+        _ => Err(wrong(entry, parser)),
     }
 }
 
 /// A whole number, or a string holding one.
-fn count(entry: &Field) -> Result<usize, IndexError> {
+fn count(entry: &Field, parser: &str) -> Result<usize, IndexError> {
     let parsed = match &entry.value.kind {
         Kind::Number(number) => number
             .as_u64()
@@ -204,7 +217,7 @@ fn count(entry: &Field) -> Result<usize, IndexError> {
         Kind::String(text) => text.parse().ok(),
         _ => None,
     };
-    parsed.ok_or_else(|| wrong(entry))
+    parsed.ok_or_else(|| wrong(entry, parser))
 }
 
 fn unknown(parser: &str, entry: &Field) -> IndexError {
@@ -216,10 +229,10 @@ fn unknown(parser: &str, entry: &Field) -> IndexError {
     )
 }
 
-fn wrong(entry: &Field) -> IndexError {
+fn wrong(entry: &Field, parser: &str) -> IndexError {
     IndexError::x_content(
         entry.value.pos,
-        "highlight",
+        parser,
         &format!("failed to parse field [{}]", entry.name),
         None,
     )

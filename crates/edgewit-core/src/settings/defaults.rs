@@ -15,6 +15,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("index.codec", "default"),
     ("index.default_pipeline", "_none"),
     ("index.final_pipeline", "_none"),
+    ("index.highlight.max_analyzed_offset", "1000000"),
     // What OpenSearch shows, though its number fields coerce when the setting is not given.
     ("index.mapping.coerce", "false"),
     ("index.mapping.depth.limit", "20"),
@@ -27,14 +28,17 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("index.max_docvalue_fields_search", "100"),
     ("index.max_inner_result_window", "100"),
     ("index.max_ngram_diff", "1"),
+    ("index.max_refresh_listeners", "1000"),
     ("index.max_regex_length", "1000"),
     ("index.max_rescore_window", "10000"),
     ("index.max_result_window", "10000"),
+    ("index.max_script_fields", "32"),
     ("index.max_shingle_diff", "3"),
     ("index.max_slices_per_pit", "1024"),
     ("index.max_slices_per_scroll", "1024"),
     ("index.max_terms_count", "65536"),
     ("index.priority", "1"),
+    ("index.query.default_field", "[\"*\"]"),
     ("index.refresh_interval", "1s"),
     ("index.routing.allocation.total_shards_per_node", "-1"),
     ("index.search.default_pipeline", "_none"),
@@ -49,6 +53,11 @@ pub fn missing_from(given: &Map<String, Value>) -> Map<String, Value> {
     DEFAULTS
         .iter()
         .filter(|(name, _)| !given.contains_key(*name))
-        .map(|(name, default)| ((*name).to_owned(), (*default).into()))
+        .map(|(name, default)| {
+            (
+                (*name).to_owned(),
+                super::default_fields::shown(name, default),
+            )
+        })
         .collect()
 }

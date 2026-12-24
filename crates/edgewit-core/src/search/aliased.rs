@@ -25,7 +25,8 @@ pub fn query<'a>(
 ) -> Cow<'a, Query> {
     let read = candidates::reads(query).unwrap_or_default();
     let is_known = |field: &&str| metadata::FIELDS.contains(field);
-    if !mappings.all_fields().has_aliases() && !read.iter().any(is_known) {
+    let has_defaults = names.is_some_and(|names| names.default_fields().is_some());
+    if !has_defaults && !mappings.all_fields().has_aliases() && !read.iter().any(is_known) {
         return Cow::Borrowed(query);
     }
     let mut query = query.clone();
@@ -91,12 +92,13 @@ fn rename_field(field: &mut String, mappings: &Mappings) {
 /// Replaces the aliases in `query`. A pattern, and the words of a `query_string`, may name them still: what expands those
 /// gives the fields.
 /// With `names`, a query on a metadata field becomes what it is on that index; one that cannot be asked stays, and fails
-/// when it is compiled.
+/// when it is compiled. One that names no field gets those that the index searches by default.
 pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) {
     if let Some(Ok(Some(rewritten))) = names.map(|names| metadata::rewritten(names, query)) {
         *query = rewritten;
         return;
     }
+    let defaults = || names?.default_fields();
     let field = match query {
         Query::Term { field, .. }
         | Query::Terms { field, .. }
@@ -167,11 +169,22 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             }
             return;
         }
-        Query::MatchAll { .. }
-        | Query::MatchNone
-        | Query::Ids { .. }
-        | Query::MultiMatch(_)
-        | Query::QueryString(_) => return,
+        Query::MultiMatch(query) => {
+            if query.fields.is_empty() {
+                query.fields = defaults().unwrap_or_default();
+            }
+            return;
+        }
+        Query::QueryString(query) => {
+            if query.fields.is_empty()
+                && let Some(fields) = defaults()
+            {
+                query.fields = fields;
+                query.listed = true;
+            }
+            return;
+        }
+        Query::MatchAll { .. } | Query::MatchNone | Query::Ids { .. } => return,
     };
     rename_field(field, mappings);
 }

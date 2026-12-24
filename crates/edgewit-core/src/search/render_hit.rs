@@ -28,12 +28,11 @@ pub(super) fn render_hit<'a>(
     let (meta, shard) = &targets[hit.target];
     let searcher = shard.searcher();
     let schema = shard.schema_fields();
-    let (id_field, source_field) = (schema.id, schema.source);
     let doc: TantivyDocument = searcher
         .doc(hit.address)
         .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
     let id = doc
-        .get_first(id_field)
+        .get_first(schema.id)
         .and_then(|value| value.as_str())
         .unwrap_or_default();
     let mut out = Map::new();
@@ -75,7 +74,7 @@ pub(super) fn render_hit<'a>(
         }
     }
     let mut sources = doc
-        .get_all(source_field)
+        .get_all(schema.source)
         .filter_map(|value| value.as_bytes());
     let raw_source = sources.next().unwrap_or_default();
     // A custom routing is kept as a second `_source` value (ADR 0097).
@@ -113,9 +112,10 @@ pub(super) fn render_hit<'a>(
             out.insert("fields".into(), Value::Object(shown));
         }
     }
-    if let Some(marker) = markers.on(hit.target, &meta.mappings) {
+    if let Some(marker) = markers.on(hit.target, meta) {
         let source = serde_json::from_slice(bytes).unwrap_or(Value::Null);
-        marker.mark(&source, &mut out);
+        let marked = marker.mark((&source, hit.address.doc_id), &mut out);
+        marked.map_err(|err| err.on_shard(&meta.name))?;
     }
     if !(request.sort.is_empty() || fields.len() == 1 && fields[0].kind == SortKind::Score) {
         let sort = fields
