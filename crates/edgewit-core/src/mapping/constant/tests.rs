@@ -47,3 +47,19 @@ fn a_document_repeats_the_value_or_leaves_it_out(#[case] given: Value, #[case] w
     let error = misfit("c", "5", &given).map(|error| error.reason);
     assert_eq!(error.as_deref(), why);
 }
+
+#[rstest]
+#[case::no_value(json!({}), "Field [c] is missing required parameter [value]")]
+#[case::a_number(json!({"value": 5}), "Field [c] is expected to be a string value")]
+#[case::another(json!({"value": "a", "index": false}), "[index : false]")]
+fn only_a_text_and_nothing_else_is_taken(#[case] mut field: Value, #[case] reason: &str) {
+    field["type"] = json!("constant_keyword");
+    let refused = Mappings::parse(&json!({"properties": {"c": field}})).unwrap_err();
+    assert!(refused.reason.contains(reason), "{}", refused.reason);
+}
+
+#[test]
+fn a_mapping_shows_the_constant() {
+    let shown = &mappings().render()["properties"]["c"];
+    assert_eq!(*shown, constant("a"));
+}

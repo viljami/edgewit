@@ -328,3 +328,25 @@ fn the_points_of_a_geo_point(#[case] value: Value, #[case] cause: Option<&str>) 
     let found = error.and_then(|error| error.detail?.caused_by);
     assert_eq!(found.map(|cause| cause.reason).as_deref(), cause);
 }
+
+#[rstest]
+#[case::the_same(json!("prod"), None)]
+#[case::twice(json!(["prod", "prod"]), None)]
+#[case::another(json!("test"), Some("constant keyword field [env] must have a value of [prod]"))]
+#[case::another_in_a_list(json!(["prod", "test"]), Some("constant keyword field [env] must have a value of [prod]"))]
+#[case::an_object(json!({"a": 1}), Some("Can't get text on a START_OBJECT"))]
+fn a_document_may_only_repeat_a_constant(#[case] value: Value, #[case] cause: Option<&str>) {
+    let mut meta = index("true");
+    let constant = json!({"type": "constant_keyword", "value": "prod"});
+    meta.mappings = Mappings::parse(&json!({"properties": {"env": constant}})).unwrap();
+    let document = json!({ "env": value });
+    let refused = check(&Rules::of(&meta), "1", document.as_object().unwrap());
+    let why = refused.err().map(|error| {
+        let cause = error.detail.and_then(|detail| detail.caused_by);
+        cause.map_or(error.reason, |cause| cause.reason)
+    });
+    match cause {
+        Some(cause) => assert!(why.as_ref().unwrap().starts_with(cause), "{why:?}"),
+        None => assert_eq!(why, None),
+    }
+}
