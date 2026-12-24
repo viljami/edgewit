@@ -137,7 +137,8 @@ orders buckets. `decimal` writes and reads numbers in a `format` (ADR 0156).
 memory (`objects`, `store::memory`), runs the inner query there and joins its scores (`joined`); `inner_hits` does it
 again for the hits shown (ADR 0117). Where each object has one value of a field, `aligned` answers from the columns
 instead, `aligned::proven` remembers where that is, and `aligned::worth` adds up the scores (ADR 0219). `aggs::nested` parses and checks the `nested` and `reverse_nested` aggregations, and
-`aggs::objects` runs them over the objects of each block of documents.
+`aggs::objects` runs them over the objects of each block of documents. `mapping::nesting` tells whether documents, or the objects of a field,
+have a field, and `search::outside` leaves out of a query what they do not have (ADR 0241).
 
 `mapping::join` reads a `join` field and names its hidden fields, and `document::joined` checks the relation of a document (ADR 0232).
 `search::related` finds children by their parents and parents by their children: `ids` numbers the ids it meets over the segments, and
@@ -176,7 +177,7 @@ them on a segment, and `scorer` joins their values with the query's score.
 
 ## OpenSearch Dashboards' requests (M12 to M14, ADR 0028)
 
-`edgewit-core::mapping::options` keeps the field parameters that change nothing visible and the `nested` marks;
+`edgewit-core::mapping::options` keeps the field parameters that change nothing visible;
 `mapping::dynamic` and `document` follow `dynamic` and `enabled` per object. `search::highlight` marks the
 matched words of each hit's `_source` (`highlight::terms` finds what the query looks for in each field,
 `highlight::phrase` the words that stand together as a phrase, `highlight::marker` cuts the fragments); `search::{simple_query_string, phrase_prefix,

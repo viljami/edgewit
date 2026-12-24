@@ -33,7 +33,7 @@ servers: the same documents, order and sort values in all.
 
 - One new dependency, `libm`, whose `sin`, `cos` and `asin` give the same distance on every machine.
 - **Documented divergences of `sort`:**
-  - A field of objects sorted without `nested` uses the values of all the objects. In OpenSearch every document is missing them.
+  - A field of objects sorted without `nested` uses the values of all the objects. In OpenSearch every document is missing them (until ADR 0241).
   - A `filter` runs on the objects at `path` alone. OpenSearch also runs one like `match_all` on the objects inside them.
   - `_geo_distance` on a field that is no `geo_point` is a 400 (OpenSearch: 500), as is a field that one of several indices lacks,
     unless `ignore_unmapped` is on. On an `alias` it measures; OpenSearch finds no place.
