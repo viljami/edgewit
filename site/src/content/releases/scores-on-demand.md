@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 14.10.0
 ---
 
 A [`function_score`](../../reference/compatibility/) scores only the documents that the search takes. Beside a `filter`, a `field_value_factor`
