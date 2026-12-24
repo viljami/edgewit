@@ -182,6 +182,7 @@ For OpenTelemetry:
 | 200 | Everything is stored and durable, but for the points that `partial_success` counts, with the reason of the first |
 | 429, 503 | Busy or starting. Clients send the request again by themselves |
 | 400, 413, 415 | Not OTLP, larger than `limits.max_body_bytes`, or neither protobuf nor JSON |
+| 400 with "takes more than 262144 bytes" | One data point, or the attributes of one resource, scope or metric, are larger than 256 KiB |
 | 401, 403 | The credentials or the permissions are wrong |
 
 A request that is sent again stores nothing twice: a document's `_id` is made of what it says.
