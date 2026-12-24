@@ -284,7 +284,8 @@ curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_plugins/_securit
 ```
 
 A user with this role sees `"ssn": "b1adc969…e090"`, the hash of the real value, `name` as its SHA-256 and
-`"phone": "555-XXXX"`.
+`"phone": "555-XXXX"`. [How many patients does Nina have?](../../blog/how-many-patients-does-nina-have/) counts
+with such masks.
 
 - **Entries:** `field` hashes with the default, `field::ALGORITHM` with a named digest (`MD5`, `SHA-1`, `SHA-256`,
   `SHA-512`, `SHA3-256` and the other Java names), and `field::/regex/::replacement` rewrites, with as many regex and
