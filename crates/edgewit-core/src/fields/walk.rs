@@ -174,6 +174,17 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
                 }
             });
         }
+        // [`crate::document`] refuses what is no vector.
+        _ if let FieldType::Knn(field) = field => {
+            let vector = field.read(path, value).ok();
+            let vector = vector.map(|vector| Indexed::Vector {
+                data_type: field.data_type,
+                vector,
+                is_sketched: field.is_sketched(),
+            });
+            out.values
+                .extend(vector.map(|vector| (path.to_owned(), vector)));
+        }
         // One bad point leaves out all of the field's points, as in OpenSearch.
         _ if matches!(field, FieldType::GeoPoint) => {
             let mut points = Vec::new();

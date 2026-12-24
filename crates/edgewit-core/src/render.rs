@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::{catalog::IndexMeta, settings::searchable::Searchable};
+use crate::{catalog::IndexMeta, settings::searchable::Searchable, template::body::place};
 
 /// What OpenSearch 3.10.1 reports as `index.version.created`; not stored, since it never varies (ADR 0005).
 const VERSION_CREATED: &str = "137317927";
@@ -54,8 +54,8 @@ pub fn index(meta: &IndexMeta) -> Value {
         settings["routing"]["allocation"]["total_shards_per_node"] = limit.to_string().into();
     }
     for (key, value) in &meta.settings.without_effect {
-        let path = key.trim_start_matches("index.").split('.');
-        *path.fold(&mut settings, |object, part| &mut object[part]) = value.as_str().into();
+        let key = key.trim_start_matches("index.");
+        *place(&mut settings, key) = value.as_str().into();
     }
     if let Some(blocks) = meta.settings.render_blocks() {
         settings["blocks"] = blocks;

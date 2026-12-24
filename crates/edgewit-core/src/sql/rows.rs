@@ -173,6 +173,7 @@ pub fn type_name(kind: &FieldType) -> &'static str {
     match kind {
         FieldType::Date(_) | FieldType::DateNanos(_) => "timestamp",
         FieldType::Object(_) => "object",
+        FieldType::Knn(_) => "nested",
         other => other.name(),
     }
 }
@@ -221,7 +222,7 @@ pub fn value_at<'a>(source: &'a Value, path: &str) -> Option<&'a Value> {
 /// A source value as its column shows it.
 pub fn cell(kind: &FieldType, value: &Value) -> Value {
     if let Value::Array(items) = value
-        && !matches!(kind, FieldType::GeoPoint)
+        && !matches!(kind, FieldType::GeoPoint | FieldType::Knn(_))
     {
         return items.first().map_or(Value::Null, |first| cell(kind, first));
     }
@@ -257,6 +258,7 @@ pub fn cell(kind: &FieldType, value: &Value) -> Value {
         | FieldType::FlatObject
         | FieldType::GeoShape(_)
         | FieldType::Completion(_)
+        | FieldType::Knn(_)
         | FieldType::Alias(_) => value.clone(),
         FieldType::Multi(_) => cell(kind.main(), value),
     }

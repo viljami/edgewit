@@ -2,7 +2,7 @@
 
 use tantivy::{DocAddress, DocSet, TERMINATED, query::EnableScoring};
 
-use super::{Nested, ScoreMode, levels};
+use super::{Nested, Nesting, ScoreMode, levels};
 use crate::{
     error::IndexError,
     fields,
@@ -84,6 +84,7 @@ pub fn relaxed(ctx: &Context<'_>, query: &Query) -> Result<Query, IndexError> {
             boost: *boost,
         },
         Query::Boosting(query) => relaxed(ctx, &query.positive)?,
+        Query::ScriptScore(query) => relaxed(ctx, &query.query)?,
         Query::FunctionScore(query) => relaxed(ctx, &query.query)?,
         Query::ConstantScore { filter, .. } => relaxed(ctx, filter)?,
         Query::AllFields(query) => Query::AllFields(Box::new(relaxed(&ctx.all_fields(), query)?)),
@@ -129,6 +130,7 @@ fn has_nested(query: &Query) -> bool {
         Query::DisMax { queries, .. } => queries.iter().any(has_nested),
         Query::Boosting(query) => has_nested(&query.positive) || has_nested(&query.negative),
         Query::FunctionScore(query) => query.queries().any(has_nested),
+        Query::ScriptScore(query) => has_nested(&query.query),
         Query::ConstantScore { filter, .. } | Query::AllFields(filter) => has_nested(filter),
         _ => false,
     }
@@ -146,6 +148,8 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::Ids { .. }
         | Query::Geo { .. }
         | Query::Shape(_)
+        | Query::Knn(_)
+        | Query::ScriptScore(_)
         | Query::TermPattern(_)
         | Query::ConstantScore { .. }
         | Query::AllFields(_)
@@ -189,6 +193,15 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         | Query::Geo { field, .. } => vec![field],
         Query::Range(range) => vec![&range.field],
         Query::Shape(query) => vec![&query.field],
+        Query::Knn(query) => {
+            // Any other filter is for documents.
+            let mut fields = match query.filter.as_deref() {
+                Some(Query::Nested(nested)) => reads(&nested.query)?,
+                _ => Vec::new(),
+            };
+            fields.push(&query.field);
+            fields
+        }
         Query::Match(query) => vec![&query.field],
         Query::MatchPhrase(query) => vec![&query.field],
         Query::PhrasePrefix(query) => vec![&query.field],
@@ -198,6 +211,11 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::ConstantScore { filter, .. } | Query::AllFields(filter) => reads(filter)?,
         Query::DisMax { queries, .. } => read_by(queries)?,
         Query::Boosting(query) => read_by([&query.positive, &query.negative])?,
+        Query::ScriptScore(query) => {
+            let mut fields = reads(&query.query)?;
+            fields.extend(query.script.param("field"));
+            fields
+        }
         Query::FunctionScore(query) => {
             let mut fields = read_by(query.queries())?;
             fields.extend(query.fields());
@@ -234,13 +252,29 @@ fn read_by<'a>(queries: impl IntoIterator<Item = &'a Query>) -> Option<Vec<&'a s
 ///
 /// Those of the queries.
 pub fn find(ctx: &Context<'_>, queries: Vec<Query>) -> Result<Vec<DocAddress>, IndexError> {
-    let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
     let all = Query::Bool(Bool {
         filter: queries,
         boost: 1.0,
         ..Bool::default()
     });
-    let weight = compile::compile(&all, ctx)?
+    let ctx = &Context {
+        nesting: Nesting {
+            candidates: true,
+            ..ctx.nesting
+        },
+        ..*ctx
+    };
+    matching(ctx, &all)
+}
+
+/// The documents that match `query`, in order.
+///
+/// # Errors
+///
+/// Those of the query.
+pub fn matching(ctx: &Context<'_>, query: &Query) -> Result<Vec<DocAddress>, IndexError> {
+    let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
+    let weight = compile::compile(query, ctx)?
         .weight(EnableScoring::disabled_from_searcher(ctx.searcher))
         .map_err(io)?;
     let mut found = Vec::new();

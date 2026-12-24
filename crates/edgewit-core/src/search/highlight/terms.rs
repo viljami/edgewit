@@ -165,6 +165,7 @@ impl Collector<'_> {
             Query::ConstantScore { filter, .. } => self.collect(filter),
             Query::Boosting(query) => self.collect(&query.positive),
             Query::FunctionScore(query) => self.collect(&query.query),
+            Query::ScriptScore(query) => self.collect(&query.query),
             Query::Nested(nested) => self.collect(&nested.query),
             Query::Range(range) => {
                 let (low, high) = normalized::range(self.mappings, range).texts();
@@ -176,6 +177,7 @@ impl Collector<'_> {
             | Query::MatchNone
             | Query::Exists { .. }
             | Query::Ids { .. }
+            | Query::Knn(_)
             | Query::Geo { .. }
             | Query::Shape(_) => {}
         }

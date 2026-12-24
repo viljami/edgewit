@@ -476,4 +476,5 @@ mod segments;
 #[cfg(test)]
 mod tests;
 mod text;
+pub mod vectors;
 mod view;

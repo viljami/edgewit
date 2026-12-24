@@ -291,7 +291,7 @@ pub fn refuse_unsafe<'a>(
 ) -> Result<(), IndexError> {
     let mut restricted = metas
         .into_iter()
-        .filter(|meta| meta.hidden_documents || meta.masked_fields.is_some())
+        .filter(|meta| meta.shown_documents.is_some() || meta.masked_fields.is_some())
         .peekable();
     if restricted.peek().is_none() {
         return Ok(());
@@ -304,7 +304,7 @@ pub fn refuse_unsafe<'a>(
             body.get(**name)
                 .is_some_and(|value| *value != false && *value != "false")
         });
-        if let (true, Some(name)) = (meta.hidden_documents, shows_all) {
+        if let (true, Some(name)) = (meta.shown_documents.is_some(), shows_all) {
             return Err(IndexError::security(format!(
                 "[{name}] is not supported by Edgewit yet for a user whose roles hide documents (dls) on [{}]",
                 meta.name

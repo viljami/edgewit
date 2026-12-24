@@ -10,9 +10,9 @@ use self::{
 };
 use crate::{
     analysis::Analyzer,
-    error::IndexError,
     geo::shape::pieces::Indexable,
     mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties},
+    vector::DataType,
 };
 
 /// One indexed value.
@@ -29,6 +29,13 @@ pub enum Indexed {
     Date(i64),
     /// A `date_nanos`, in nanoseconds.
     Nanos(i64),
+    /// The numbers of a `knn_vector`, of this type.
+    Vector {
+        data_type: DataType,
+        vector: Vec<f32>,
+        /// Whether a sketch of it is kept too.
+        is_sketched: bool,
+    },
     /// A `text` value and the analyzer that indexes it.
     Text(String, Analyzer),
     /// A shape, cut into the pieces that a query looks at.
@@ -160,66 +167,6 @@ pub fn is_match_only(mappings: &Mappings, path: &str) -> bool {
     matches!(lookup(mappings, path), Some(FieldType::Text(text)) if text.match_only)
 }
 
-/// OpenSearch's error for sorting or aggregating on a `text` field, which has no per-document values.
-#[must_use]
-pub fn fielddata_disabled(path: &str) -> IndexError {
-    IndexError::illegal_argument(format!(
-        "Text fields are not optimised for operations that require per-document field data like aggregations and \
-         sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set \
-         fielddata=true on [{path}] in order to load field data by uninverting the inverted index. Note that this can \
-         use significant memory."
-    ))
-}
-
-fn no_fielddata(path: &str, kind: &str) -> IndexError {
-    let reason = format!("Fielddata is not supported on field [{path}] of type [{kind}]");
-    IndexError::illegal_argument(reason)
-}
-
-/// The mapped field at `path`, for sorting, aggregating or reading its doc values.
-///
-/// # Errors
-///
-/// OpenSearch's `illegal_argument_exception` for a `text` field without `fielddata`, and for one with `doc_values: false`.
-pub fn with_doc_values<'a>(
-    mappings: &'a Mappings,
-    path: &str,
-) -> Result<Option<&'a FieldType>, IndexError> {
-    if let Some(name) = metadata(path) {
-        return Err(no_fielddata(name, name));
-    }
-    let path = &*mappings.target(path);
-    if mappings.flat(path) == Some(path) {
-        return Err(IndexError::illegal_argument(format!(
-            "Field [{path}] of type [flat_object] does not support doc_value in root field"
-        )));
-    }
-    match lookup(mappings, path) {
-        // Its words are read as the values of a `keyword` field are.
-        Some(FieldType::Text(_)) if mappings.has_fielddata(path) => Ok(Some(&FieldType::Keyword)),
-        Some(FieldType::Text(_)) => Err(fielddata_disabled(path)),
-        Some(field @ FieldType::Completion(_)) => Err(no_fielddata(path, field.name())),
-        Some(field) if !mappings.has_doc_values(path) => {
-            Err(IndexError::illegal_argument(format!(
-                "Can't load fielddata on [{path}] because fielddata is unsupported on fields of type [{}]. Use doc \
-                 values instead.",
-                mappings.type_name(path, field)
-            )))
-        }
-        field => Ok(field),
-    }
-}
-
-/// The type that the field at `path`, read as `field`, is mapped as.
-#[must_use]
-pub fn mapped_name(mappings: &Mappings, path: &str, field: &FieldType) -> &'static str {
-    let path = &*mappings.target(path);
-    match lookup(mappings, path) {
-        Some(FieldType::Text(text)) => text.type_name(),
-        _ => mappings.type_name(path, field),
-    }
-}
-
 /// The date format of a date field: its own, or OpenSearch's default.
 #[must_use]
 pub fn date_format(field: &FieldType) -> &str {
@@ -348,6 +295,7 @@ pub fn of_object(
 mod coerce;
 mod completions;
 mod conflicts;
+mod doc_values;
 mod kept;
 mod multi;
 mod walk;
@@ -355,6 +303,7 @@ mod walk;
 pub use coerce::coerce;
 pub use completions::{check_contexts, completions};
 pub use conflicts::Conflicts;
+pub use doc_values::{fielddata_disabled, mapped_name, with_doc_values};
 pub(crate) use multi::seen;
 
 #[cfg(test)]

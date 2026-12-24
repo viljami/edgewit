@@ -5,7 +5,8 @@
 use std::sync::Arc;
 
 use super::{
-    DEFAULT_DATE_FORMAT, FieldType, MappingUpdate, Mappings, Properties, completion::contexts,
+    DEFAULT_DATE_FORMAT, FieldType, MappingUpdate, Mappings, Properties, SearchedBy,
+    completion::contexts,
 };
 use crate::{aggs::render::java_double, analysis::registry::Analyzers, error::IndexError};
 
@@ -48,26 +49,31 @@ impl Mappings {
     /// `illegal_argument_exception` or `mapper_parsing_exception` for a name that the index has no analyzer for.
     pub fn bind(&mut self, analyzers: &Arc<Analyzers>) -> Result<(), IndexError> {
         self.analyzers = Arc::clone(analyzers);
-        bind_properties(&mut self.properties, analyzers)?;
+        bind_properties(&mut self.properties, analyzers, self.knn)?;
         contexts::check(self)?;
         self.check_normalizers(&self.options)
     }
 }
 
-fn bind_properties(properties: &mut Properties, analyzers: &Analyzers) -> Result<(), IndexError> {
-    for field in properties.values_mut() {
+fn bind_properties(
+    properties: &mut Properties,
+    analyzers: &Analyzers,
+    knn: SearchedBy,
+) -> Result<(), IndexError> {
+    for (name, field) in properties {
         let (main, fields) = field.parts_mut();
         match main {
-            FieldType::Object(inner) => bind_properties(inner, analyzers)?,
+            FieldType::Object(inner) => bind_properties(inner, analyzers, knn)?,
             FieldType::Text(text) => {
                 text.bind(analyzers)?;
-                bind_properties(&mut text.fields, analyzers)?;
+                bind_properties(&mut text.fields, analyzers, knn)?;
             }
             FieldType::Completion(field) => field.bind(analyzers)?,
+            FieldType::Knn(field) => field.bind(name, knn)?,
             _ => {}
         }
         if let Some(fields) = fields {
-            bind_properties(fields, analyzers)?;
+            bind_properties(fields, analyzers, knn)?;
         }
     }
     Ok(())
@@ -136,6 +142,9 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
         (FieldType::GeoShape(current), FieldType::GeoShape(added)) => {
             current.merge(added);
             Ok(())
+        }
+        (FieldType::Knn(current), FieldType::Knn(added)) => {
+            unchanged(path, &current.fixed_params(), &added.fixed_params())
         }
         (FieldType::Object(_), _) | (_, FieldType::Object(_)) => Err(IndexError::illegal_argument(
             format!("can't merge a non object mapping [{path}] with an object mapping"),

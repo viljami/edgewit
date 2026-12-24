@@ -13,6 +13,7 @@ use crate::{
 };
 
 pub use completion::{CompletionField, ContextField, ContextKind};
+pub use knn::{KnnField, SearchedBy, has_direction, has_length};
 pub use malformed::Skips;
 pub use options::Options;
 use render::render_properties;
@@ -60,6 +61,9 @@ pub struct Mappings {
     /// What the index leaves out of a document instead of refusing it, which its settings keep.
     #[serde(skip)]
     pub skips: Skips,
+    /// What searches its vectors, which its settings keep (`index.knn`).
+    #[serde(skip)]
+    pub knn: SearchedBy,
     /// What a search of a restricted user leaves out of them. Never stored.
     #[serde(skip)]
     pub restricted: Option<Restricted>,
@@ -179,6 +183,8 @@ pub enum FieldType {
     Object(Properties),
     /// Texts to complete ([`crate::completion`]).
     Completion(CompletionField),
+    /// Vectors to search by nearness ([`crate::vector`]).
+    Knn(Box<KnnField>),
     /// Another name for the field at this path ([`alias`]).
     Alias(String),
     /// Base64 text ([`binary`]), and whether it is checked and indexed.
@@ -210,6 +216,7 @@ impl Mappings {
             follows_options: true,
             analyzers: Analyzers::builtin(),
             skips: Skips::default(),
+            knn: SearchedBy::default(),
             restricted: None,
         })
     }
@@ -356,55 +363,13 @@ fn parse_field(
     let mut fields = Properties::new();
     for (param, value) in params {
         let known = match (param.as_str(), &mut field) {
-            ("type", _) => true,
             (multi::PARAM, field)
                 if !matches!(field, FieldType::Object(_) | FieldType::Text(_)) =>
             {
                 fields = multi::parse(value, path, options)?;
                 true
             }
-            (_, field)
-                if !matches!(field, FieldType::Object(_))
-                    && given::set(options, path, (name, field), param, value)? =>
-            {
-                true
-            }
-            ("properties", FieldType::Object(properties)) => {
-                *properties = parse_properties(value, &format!("{path}."), options)?;
-                true
-            }
-            (_, FieldType::Object(_)) => options::object_param(options, path, param, value)?,
-            ("scaling_factor", FieldType::ScaledFloat(factor)) => {
-                *factor = scaled::factor(name, value)?;
-                true
-            }
-            ("format", FieldType::Date(format) | FieldType::DateNanos(format)) => {
-                *format = date::format(name, value)?;
-                true
-            }
-            ("print_format", FieldType::Date(_) | FieldType::DateNanos(_)) => {
-                options::print_format(options, path, name, value)?
-            }
-            (_, FieldType::Text(text)) => {
-                text.set(param, value, path, options)?
-                    || options::leaf_param(options, path, param, value)?
-            }
-            (_, FieldType::Binary(_)) => binary::set(options, path, param, value)?,
-            (_, FieldType::Completion(field)) => field.set(param, value, path)?,
-            (_, FieldType::GeoShape(field)) => field
-                .set(options, (name, path), param, value)
-                .map(|()| true)?,
-            (_, FieldType::Keyword) if wildcard::is_marked(options, path) => {
-                wildcard::set(options, path, name, param, value)?
-            }
-            (_, FieldType::Keyword) => {
-                normalizer::set(options, path, name, param, value)?
-                    || options::leaf_param(options, path, param, value)?
-            }
-            _ => {
-                malformed::set(options, path, (name, &field), param, value)?
-                    || options::leaf_param(options, path, param, value)?
-            }
+            (param, field) => set_param(field, (name, path), param, value, options)?,
         };
         if !known && matches!(field, FieldType::Object(_)) {
             return Err(options::unsupported(
@@ -422,6 +387,9 @@ fn parse_field(
             return Err(options::unknown(param, name, kind));
         }
     }
+    if let FieldType::Knn(field) = &field {
+        field.check(name)?;
+    }
     if matches!(field, FieldType::ScaledFloat(_)) && !params.contains_key("scaling_factor") {
         return Err(IndexError::illegal_argument(
             "Field [scaling_factor] is required",
@@ -437,6 +405,62 @@ fn parse_field(
     }
 }
 
+/// Sets the parameter `param` of the `field` with this name and path; `false` when its type does not have it.
+fn set_param(
+    field: &mut FieldType,
+    (name, path): (&str, &str),
+    param: &str,
+    value: &Value,
+    options: &mut Options,
+) -> Result<bool, IndexError> {
+    Ok(match (param, &mut *field) {
+        ("type", _) => true,
+        (_, field)
+            if !matches!(field, FieldType::Object(_))
+                && given::set(options, path, (name, field), param, value)? =>
+        {
+            true
+        }
+        ("properties", FieldType::Object(properties)) => {
+            *properties = parse_properties(value, &format!("{path}."), options)?;
+            true
+        }
+        (_, FieldType::Object(_)) => options::object_param(options, path, param, value)?,
+        ("scaling_factor", FieldType::ScaledFloat(factor)) => {
+            *factor = scaled::factor(name, value)?;
+            true
+        }
+        ("format", FieldType::Date(format) | FieldType::DateNanos(format)) => {
+            *format = date::format(name, value)?;
+            true
+        }
+        ("print_format", FieldType::Date(_) | FieldType::DateNanos(_)) => {
+            options::print_format(options, path, name, value)?
+        }
+        (_, FieldType::Text(text)) => {
+            text.set(param, value, path, options)?
+                || options::leaf_param(options, path, param, value)?
+        }
+        (_, FieldType::Binary(_)) => binary::set(options, path, param, value)?,
+        (_, FieldType::Completion(field)) => field.set(param, value, path)?,
+        (_, FieldType::GeoShape(field)) => field
+            .set(options, (name, path), param, value)
+            .map(|()| true)?,
+        (_, FieldType::Keyword) if wildcard::is_marked(options, path) => {
+            wildcard::set(options, path, name, param, value)?
+        }
+        (_, FieldType::Knn(field)) => field.set((param, value), name, (options, path))?,
+        (_, FieldType::Keyword) => {
+            normalizer::set(options, path, name, param, value)?
+                || options::leaf_param(options, path, param, value)?
+        }
+        _ => {
+            malformed::set(options, path, (name, field), param, value)?
+                || options::leaf_param(options, path, param, value)?
+        }
+    })
+}
+
 mod access;
 pub(crate) mod alias;
 pub(crate) mod binary;
@@ -447,6 +471,7 @@ mod date;
 mod dynamic;
 pub(crate) mod flat;
 mod given;
+mod knn;
 mod limits;
 mod malformed;
 mod match_only;

@@ -95,7 +95,14 @@ pub fn rename(query: &mut Query, mappings: &Mappings) {
             return queries.iter_mut().for_each(|query| rename(query, mappings));
         }
         Query::ConstantScore { filter, .. } => return rename(filter, mappings),
+        Query::Knn(query) => {
+            if let Some(filter) = &mut query.filter {
+                rename(filter, mappings);
+            }
+            &mut query.field
+        }
         Query::Nested(query) => return rename(&mut query.query, mappings),
+        Query::ScriptScore(query) => return rename(&mut query.query, mappings),
         Query::AllFields(query) => return rename(query, mappings.all_fields()),
         Query::Boosting(query) => {
             rename(&mut query.positive, mappings);

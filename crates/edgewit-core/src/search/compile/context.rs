@@ -5,7 +5,7 @@ use tantivy::Searcher;
 use crate::{
     catalog::IndexMeta,
     mapping::Mappings,
-    search::{nested::Nesting, profile::Clauses},
+    search::{nested::Nesting, profile::Clauses, query::Query},
     settings::Limits,
     shard::Shard,
     store::SchemaFields,
@@ -27,6 +27,9 @@ pub struct Context<'a> {
     pub peers: &'a [Searcher],
     /// What its `nested` queries run on, and the objects of them.
     pub nesting: Nesting<'a>,
+    /// The query of the user's role, when it hides documents. The search has it as a filter; a query that counts how many
+    /// it finds must keep to it too.
+    pub role: Option<&'a Query>,
     /// The shard's number in its index.
     pub shard: u32,
     /// With `profile`, what times each clause.
@@ -47,6 +50,7 @@ impl<'a> Context<'a> {
             limits: &meta.settings.limits,
             peers: &[],
             nesting: Nesting::default(),
+            role: meta.role(),
             shard: shard.number(),
             profile: None,
         }
@@ -58,6 +62,7 @@ impl Context<'_> {
     pub(crate) fn all_fields(&self) -> Context<'_> {
         Context {
             mappings: self.mappings.all_fields(),
+            role: None,
             ..*self
         }
     }

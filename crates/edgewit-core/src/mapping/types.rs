@@ -21,7 +21,6 @@ pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
     "ip",
     "ip_range",
     "join",
-    "knn_vector",
     "long_range",
     "percolator",
     "rank_feature",
@@ -62,6 +61,7 @@ impl FieldType {
             "binary" => Self::Binary(false),
             FLAT => Self::FlatObject,
             SHAPE => Self::GeoShape(ShapeField::default()),
+            "knn_vector" => Self::Knn(Box::default()),
             "object" => Self::Object(Properties::new()),
             _ => return None,
         })
@@ -88,6 +88,7 @@ impl FieldType {
             Self::GeoPoint => "geo_point",
             Self::Text(text) => text.type_name(),
             Self::Completion(_) => "completion",
+            Self::Knn(_) => "knn_vector",
             Self::Object(_) => "object",
             Self::Binary(_) => "binary",
             Self::FlatObject => FLAT,

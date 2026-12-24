@@ -162,6 +162,8 @@ fn kind(query: &Query, description: &str) -> &'static str {
         },
         Query::Fuzzy(_) => "FuzzyQuery",
         Query::Nested(_) => "OpenSearchToParentBlockJoinQuery",
+        Query::Knn(_) => "KNNQuery",
+        Query::ScriptScore(_) => "ScriptScoreQuery",
         Query::Geo { .. } => "GeoQuery",
         Query::Shape(_) => "LatLonShapeQuery",
         Query::QueryString(_) => "QueryStringQuery",

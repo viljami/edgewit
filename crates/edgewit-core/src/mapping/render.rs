@@ -29,6 +29,7 @@ pub(super) fn render_properties(properties: &Properties, prefix: &str, options: 
                 FieldType::Alias(target) => json!({ "type": field.name(), "path": target }),
                 FieldType::Completion(field) => field.render(),
                 FieldType::GeoShape(field) => field.render(),
+                FieldType::Knn(field) => field.render(),
                 leaf => json!({ "type": leaf.name() }),
             };
             if let (Some(given), Value::Object(shown)) = (given, &mut shown) {

@@ -11,6 +11,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/cluster-api/cluster-settings/>
 
 use std::{
+    collections::BTreeMap,
     io,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, PoisonError},
@@ -27,6 +28,7 @@ use edgewit_core::{
     aggs, breaker,
     error::{ErrorKind, IndexError},
     search::limits,
+    template::body::nest,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -425,26 +427,8 @@ pub(crate) fn shape(flat: &Map<String, Value>, keep_flat: bool) -> Value {
     if keep_flat {
         return Value::Object(flat.clone());
     }
-    let mut nested = Map::new();
-    for (name, value) in flat {
-        let mut parts: Vec<&str> = name.split('.').collect();
-        let leaf = parts.pop().unwrap_or_default();
-        let mut map = &mut nested;
-        for part in parts {
-            let entry = map
-                .entry(part.to_owned())
-                .or_insert_with(|| Value::Object(Map::new()));
-            if !entry.is_object() {
-                *entry = Value::Object(Map::new());
-            }
-            let Value::Object(inner) = entry else {
-                unreachable!("just made an object")
-            };
-            map = inner;
-        }
-        map.insert(leaf.to_owned(), value.clone());
-    }
-    Value::Object(nested)
+    let sorted: BTreeMap<String, Value> = flat.clone().into_iter().collect();
+    nest(&sorted)
 }
 
 mod known;

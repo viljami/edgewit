@@ -81,18 +81,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             queries,
             tie_breaker,
             boost,
-        } => {
-            let shown: Vec<String> = queries
-                .iter()
-                .map(|query| describe(query, mappings))
-                .collect();
-            let tie = if *tie_breaker == 0.0 {
-                String::new()
-            } else {
-                format!("~{}", java_float(*tie_breaker))
-            };
-            boosted(format!("({}){tie}", shown.join(" | ")), *boost)
-        }
+        } => boosted(best(mappings, queries, *tie_breaker), *boost),
         // Without the fields that the user may not see.
         Query::AllFields(query) => describe(query, mappings),
         Query::MatchNone => {
@@ -137,9 +126,31 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             ),
             query.boost,
         ),
+        // Lucene shows nothing for it.
+        Query::Knn(query) => boosted(String::new(), query.boost),
+        Query::ScriptScore(query) => boosted(
+            format!(
+                "script_score ({}, {})",
+                describe(&query.query, mappings),
+                query.script.source
+            ),
+            query.boost,
+        ),
         Query::Geo { field, .. } => format!("geo({field})"),
         Query::Shape(query) => boosted(format!("geo_shape({})", query.field), query.boost),
     }
+}
+
+/// A `dis_max` query's.
+fn best(mappings: &Mappings, queries: &[Query], tie_breaker: f32) -> String {
+    let queries = queries.iter();
+    let shown: Vec<String> = queries.map(|query| describe(query, mappings)).collect();
+    let tie = if tie_breaker == 0.0 {
+        String::new()
+    } else {
+        format!("~{}", java_float(tie_breaker))
+    };
+    format!("({}){tie}", shown.join(" | "))
 }
 
 /// The terms of a `terms` query, each once and in order.

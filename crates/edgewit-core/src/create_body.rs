@@ -46,6 +46,7 @@ impl CreateBody {
         let analyzers = parsed.settings.analyzers()?;
         parsed.mappings.skips = parsed.settings.lenient.skips();
         parsed.mappings.check_copies()?;
+        parsed.mappings.knn = parsed.settings.knn();
         parsed.mappings.bind(&analyzers).map_err(|err| {
             const PREFIX: &str = "Failed to parse mapping [_doc]: ";
             let cause = err.clone();

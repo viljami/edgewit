@@ -22,6 +22,7 @@ use crate::{
     error::IndexError,
     search::{
         compile::Context,
+        knn::{Found, Near},
         nested::{Nesting, candidates, levels, objects::Objects},
     },
     store::SchemaFields,
@@ -37,6 +38,8 @@ pub struct Source {
     /// The number of the last index in memory: each has its own, counted down from the top, so that none is taken for a
     /// segment of the shard or for one before it.
     last: AtomicU32,
+    /// What the `knn` queries on objects found.
+    near: Found,
 }
 
 impl Source {
@@ -49,29 +52,43 @@ impl Source {
             now: ctx.now,
             shard: ctx.shard,
             last: AtomicU32::new(SegmentOrdinal::MAX),
+            near: Found::default(),
         }
     }
 
-    fn context<'a>(&'a self, level: &'a Level) -> Context<'a> {
+    /// For queries on the shard's documents.
+    fn documents(&self) -> Context<'_> {
         Context {
             mappings: &self.meta.mappings,
-            searcher: level
-                .inside
-                .as_ref()
-                .map_or(&self.searcher, |inside| &inside.searcher),
+            searcher: &self.searcher,
             schema: self.schema,
             now: self.now,
+            role: self.meta.role(),
             shard: self.shard,
             index: &self.meta.name,
             uuid: &self.meta.uuid,
             limits: &self.meta.settings.limits,
             peers: &[],
             profile: None,
-            nesting: level
-                .inside
-                .as_ref()
-                .map_or_else(Nesting::default, |inside| Nesting::on(&inside.objects)),
+            nesting: Nesting::default(),
         }
+    }
+
+    /// For queries on `level`, given what finds the nearest documents of the shard.
+    fn context<'a>(&'a self, level: &'a Level, near: &'a Near<'a>) -> Context<'a> {
+        let documents = self.documents();
+        match &level.inside {
+            None => documents,
+            Some(inside) => Context {
+                searcher: &inside.searcher,
+                nesting: Nesting::on(&inside.objects, near),
+                ..documents
+            },
+        }
+    }
+
+    fn near(&self) -> Near<'_> {
+        Near::new(&self.documents(), self.near.clone())
     }
 }
 
@@ -124,7 +141,8 @@ impl Level {
             .iter()
             .map(|doc| DocAddress::new(segment, *doc))
             .collect();
-        let ctx = source.context(outer);
+        let near = source.near();
+        let ctx = source.context(outer, &near);
         let (searcher, objects) = crate::search::nested::objects::of(&ctx, path, fields, &docs)?;
         Ok(Self {
             path: path.to_owned(),
@@ -232,7 +250,8 @@ pub fn prepare(
             let lasting = at.inside.is_none();
             reader.subs = Reader::open(&agg.subs, &plan.subs, segment, at.ordinal, lasting)
                 .map_err(std::io::Error::other)?;
-            let weights = filter::compile(&agg.subs, &source.context(&at))?;
+            let near = source.near();
+            let weights = filter::compile(&agg.subs, &source.context(&at, &near))?;
             filter::open(&agg.subs, &mut reader.subs, &mut weights.iter(), segment)
                 .map_err(std::io::Error::other)?;
             filter::mark(&agg.subs, &mut reader.subs, &docs);
