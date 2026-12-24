@@ -142,7 +142,6 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
     let any = |queries: &[Query]| queries.iter().any(|query| is_weighed(mappings, query));
     match query {
         Query::MatchAll { .. }
-        | Query::Terms { .. }
         | Query::Range(_)
         | Query::Exists { .. }
         | Query::Ids { .. }
@@ -155,6 +154,10 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::AllFields(_)
         | Query::MatchNone => false,
         Query::Term { field, .. } => is_weighed_field(mappings, field),
+        // One value of a flag is a `term`.
+        Query::Terms { field, .. } => {
+            matches!(fields::lookup(mappings, field), Some(FieldType::Boolean))
+        }
         Query::Match(query) => query.fuzzy.is_some() || is_weighed_field(mappings, &query.field),
         Query::Bool(bool) => any(&bool.must) || any(&bool.should),
         Query::DisMax { queries, .. } => any(queries),
