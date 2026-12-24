@@ -51,3 +51,10 @@ segment can give the same name to different deletes. The name and size then say 
 again from another primary, and after a repair, when it wrote files of its own. An upload to a repository (ADR 0142) does
 so once per primary term. All other files have random names, and a file replaced while a search reads it is read as the
 new one from the next search on.
+
+## Amendment: a copy that breaks off leaves the last commit whole
+
+A replica that takes files of deletes again needs those it has until it installs the new commit: its own last commit
+names them, and it may become the primary at any moment. So the new ones are written beside them, as `<name>.new`, and
+renamed into place just before `meta.json` is written. When the primary dies during the copy, the replica keeps its last
+commit and indexes the writes in its WAL as usual. What a copy left unfinished is removed with the next commit.
