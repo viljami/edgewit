@@ -25,7 +25,7 @@ document in a cluster. Edgewit's own since 9.0.0 (ADR 0184): `split_document`.
 
 Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`, component templates and
 `composed_of`, `_cat/{master,cluster_manager,pending_tasks,thread_pool,allocation,repositories,snapshots,segments,recovery}`,
-`_cluster/state` and `_cluster/health/{index}` with `level=indices` and `level=shards`, `_cluster/stats`, `_cat/{nodeattrs,fielddata}`. Done in vNEXT (ADR 0220): search
+`_cluster/state` and `_cluster/health/{index}` with `level=indices` and `level=shards`, `_cluster/stats`, `_cat/{nodeattrs,fielddata}`. Done in 13.2.0 (ADR 0220): search
 templates and `_scripts`. Still missing:
 
 | Missing | Note |

@@ -4,7 +4,7 @@ description: Keep a query on the server under a name, and let applications send 
 ---
 
 A search template is a search with holes. The application names the template and sends the values, so a query can change
-without a new release of every application that uses it. Since vNEXT, templates written for OpenSearch work in Edgewit as they are.
+without a new release of every application that uses it. Since 13.2.0, templates written for OpenSearch work in Edgewit as they are.
 
 ## Store one and use it
 
