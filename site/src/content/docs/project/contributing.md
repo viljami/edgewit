@@ -26,6 +26,9 @@ Edgewit is MIT-licensed and developed in the open at
 - **A test has to fail when the code is wrong.** Add, remove or edit a test, and run
   `make mutants FILES="<the source files it covers>"`: [`cargo mutants`](https://mutants.rs) breaks the code in small
   ways and lists the breaks no test notices. The same runs every night over new code and 1/28 of the rest.
+- **A pull request merges when it is green on top of the current `main`.** If `main` has moved since the checks ran,
+  `main` is brought into the pull request and the checks run again, because two changes that pass alone can break
+  `main` together.
 - **No version bumps in a PR.** A standing release PR, kept up to date by [release-plz](https://release-plz.dev),
   bumps the version and writes the [changelog](https://github.com/viljami/edgewit/blob/main/CHANGELOG.md), so pull
   requests never conflict on it. Say how big the change is with a `Semver: major`, `minor` or `patch` commit trailer

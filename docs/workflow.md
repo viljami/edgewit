@@ -35,7 +35,7 @@ inbox issue ──► product owner (triage) ──► ready ──────�
 | 3 | Specify | `test-writer` | `test-driven-development`, `rust-testing` | Task only | Failing tests | **roles** (test paths only); **red** (reviewer); **oracle** |
 | 4 | Build | `builder` | `test-driven-development` (GREEN), `verification-before-completion` | Task + branch | Implementation commits | **roles** (no test paths); **lint**, **deny**, **test** (amd64 + arm64), **image** (e2e, size) |
 | 5 | Review | `reviewer` | `requesting-code-review`, `systematic-debugging` | Task, diff, CI | Review comment; verdict | Comment-only; the conductor acts on the verdict |
-| 6 | Merge | conductor, or GitHub auto-merge | — | Green PR | Merge into `main` | every check green, `ci-ok` included, + CODEOWNERS (see below) |
+| 6 | Merge | conductor, or the agent whose PR it is | — | Green PR with the current `main` in it | Merge into `main` | every check green, `ci-ok` included, + CODEOWNERS (see below) |
 
 The reviewer also does what the red team used to: it attacks the PR (durability, OpenSearch divergence, input edges, resource limits, mutants) and turns confirmed findings into change requests or inbox issues.
 
@@ -87,7 +87,9 @@ Every piece of work is a GitHub issue. Its **state** is its label; its **spec** 
 | `objective` / `quick` | Work you filed with `studio objective` or `studio task` | `studio` |
 | `studio-digest` / `studio-scrum` | The "Studio digest" and "Daily scrum" issues; never triaged | `studio setup` |
 
-**A PR merges as soon as CI is green.** Every check green, `ci-ok` included, is enough: no approval and no reviewer verdict is waited for, `high-risk` PRs included. The gates in CI are the guard rails. The conductor merges, or GitHub's auto-merge does when it is turned on for the PR.
+**A PR merges as soon as CI is green.** Every check green, `ci-ok` included, is enough: no approval and no reviewer verdict is waited for, `high-risk` PRs included. The gates in CI are the guard rails. The conductor merges, or the agent whose PR it is.
+
+**The green run must be on top of the current `main`.** Two PRs that each passed alone can break `main` together. So right before merging, run `git fetch origin main && git merge-base --is-ancestor origin/main HEAD` on the PR's branch. If it fails, `main` has moved: bring it in (`git merge origin/main`, no force push), push, and wait for every check to be green again. The release PR needs no such step: release-plz rebuilds it on every push to `main`; merge it once the `Release` run of the latest push has ended and its checks are green. Leave GitHub's auto-merge off, because it does not wait for this. GitHub's merge queue would do all this by itself, but it exists only for repositories an organization owns.
 
 **Only the conductor changes labels and closes issues.** The hook blocks agents from doing either.
 
