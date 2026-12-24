@@ -156,12 +156,6 @@ impl Mappings {
         }
         Ok(())
     }
-
-    /// The innermost `nested` object that the field at `path` is in.
-    fn nested_scope<'a>(&self, path: &'a str) -> Option<&'a str> {
-        let ends = path.rmatch_indices('.').map(|(end, _)| &path[..end]);
-        ends.into_iter().find(|object| self.is_nested(object))
-    }
 }
 
 #[cfg(test)]

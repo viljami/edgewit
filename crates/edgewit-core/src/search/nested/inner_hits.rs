@@ -320,7 +320,7 @@ impl Page<'_> {
         if sort.is_empty() {
             sort.push(request::SortSpec::new("_score", true));
         }
-        let fields = SortField::resolve(&sort, ctx.mappings, ctx.index, ctx.uuid)?;
+        let fields = SortField::of_objects(&sort, ctx)?;
         let [segment, ..] = ctx.searcher.segment_readers() else {
             return Ok(Vec::new());
         };
@@ -404,7 +404,7 @@ impl Page<'_> {
         }
         if !(request.fields.is_empty() && request.docvalue_fields.is_empty()) {
             let shown = fetch_fields::render(
-                &meta.mappings,
+                (&meta.mappings, self.objects.path()),
                 ("", &String::from_utf8_lossy(&source)),
                 &request.fields,
                 &request.docvalue_fields,

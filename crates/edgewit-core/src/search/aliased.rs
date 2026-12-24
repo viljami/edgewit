@@ -4,10 +4,12 @@
 use std::borrow::Cow;
 
 use super::{
+    compile::Context,
     covering::Needed,
     function_score::Rule,
     metadata::{self, Names},
     nested::candidates,
+    outside,
     query::{Bool, Query},
 };
 use crate::{
@@ -17,8 +19,31 @@ use crate::{
     mapping::Mappings,
 };
 
-/// `query` on an index with `mappings`.
+/// `query` on what `ctx` runs on.
+pub fn on<'a>(ctx: &Context<'_>, query: &'a Query) -> Cow<'a, Query> {
+    let on = if ctx.nesting.is_on_documents() {
+        self::query
+    } else {
+        inside
+    };
+    on(query, ctx.mappings, Some(ctx.names))
+}
+
+/// `query` on the documents of an index with `mappings`, which finds nothing by the fields of their `nested` objects.
 pub fn query<'a>(
+    query: &'a Query,
+    mappings: &Mappings,
+    names: Option<Names<'_>>,
+) -> Cow<'a, Query> {
+    let mut query = inside(query, mappings, names);
+    if mappings.all_fields().has_nested() {
+        outside::mark(query.to_mut(), mappings);
+    }
+    query
+}
+
+/// `query` on the objects of a `nested` field, or on what may have them, in an index with `mappings`.
+pub fn inside<'a>(
     query: &'a Query,
     mappings: &Mappings,
     names: Option<Names<'_>>,
@@ -186,6 +211,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             }
             return;
         }
+        Query::Outside(query) => return rename(query, mappings, names),
         Query::MatchAll { .. } | Query::MatchNone | Query::Ids { .. } | Query::ParentId(_) => {
             return;
         }

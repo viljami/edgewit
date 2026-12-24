@@ -84,20 +84,22 @@ pub fn parse(field: &Field) -> Result<Vec<FieldSpec>, IndexError> {
         .collect()
 }
 
-/// The `fields` of one hit, from its id and its `_source` text; empty when nothing matched.
+/// The `fields` of one hit, from its id and its `_source` text; empty when nothing matched. It is an object at `scope`, or
+/// a document when that is empty, whose doc values are its own.
 ///
 /// # Errors
 ///
 /// `illegal_argument_exception` for a `docvalue_fields` entry naming a `text` field, or a `format` on a field that
 /// is not a date.
 pub fn render(
-    mappings: &Mappings,
+    (mappings, scope): (&Mappings, &str),
     (id, source): (&str, &str),
     requested: &[FieldSpec],
     docvalue: &[FieldSpec],
 ) -> Result<Map<String, Value>, IndexError> {
     let wanted = resolve(mappings, requested, false)?;
-    let sorted = resolve(mappings, docvalue, true)?;
+    let mut sorted = resolve(mappings, docvalue, true)?;
+    sorted.retain(|path, _| mappings.holds(scope, path));
     if wanted.is_empty() && sorted.is_empty() {
         return Ok(Map::new());
     }

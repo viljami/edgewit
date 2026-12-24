@@ -159,7 +159,7 @@ impl<'a> Picking<'a> {
                 let filter = among.filter.as_ref().unwrap_or(&every);
                 Nested {
                     path: (*path).to_owned(),
-                    query: aliased::query(filter, ctx.mappings, Some(ctx.names))
+                    query: aliased::inside(filter, ctx.mappings, Some(ctx.names))
                         .into_owned()
                         .into(),
                     score_mode: ScoreMode::None,

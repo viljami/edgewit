@@ -93,6 +93,8 @@ pub enum Query {
     },
     /// The query of a role: it reads every field, also those that the user may not see.
     AllFields(Box<Query>),
+    /// A clause on documents that names fields of their `nested` objects, which no document has.
+    Outside(Box<Query>),
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]

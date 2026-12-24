@@ -90,7 +90,7 @@ pub fn relaxed(ctx: &Context<'_>, query: &Query) -> Result<Query, IndexError> {
         Query::ConstantScore { filter, .. } => relaxed(ctx, filter)?,
         Query::AllFields(query) => Query::AllFields(Box::new(relaxed(&ctx.all_fields(), query)?)),
         Query::Nested(nested) => relaxed(ctx, &nested.query)?,
-        Query::QueryString(query) => relaxed(ctx, &query_string::expand(ctx, query)?)?,
+        Query::QueryString(query) => relaxed(ctx, &query_string::expand_inside(ctx, query)?)?,
         Query::Percolate(query) => Query::Exists {
             field: query.field.clone(),
             boost: query.boost,
@@ -143,7 +143,9 @@ pub(super) fn has_nested(query: &Query) -> bool {
         Query::Boosting(query) => has_nested(&query.positive) || has_nested(&query.negative),
         Query::FunctionScore(query) => query.queries().any(has_nested),
         Query::ScriptScore(query) => has_nested(&query.query),
-        Query::ConstantScore { filter, .. } | Query::AllFields(filter) => has_nested(filter),
+        Query::ConstantScore { filter, .. } | Query::AllFields(filter) | Query::Outside(filter) => {
+            has_nested(filter)
+        }
         _ => false,
     }
 }
@@ -180,6 +182,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         Query::Boosting(query) => is_weighed(mappings, &query.positive),
         Query::FunctionScore(query) => is_weighed(mappings, &query.query),
         Query::Nested(nested) => is_weighed(mappings, &nested.query),
+        Query::Outside(query) => is_weighed(mappings, query),
         Query::MatchPhrase(_)
         | Query::MultiMatch(_)
         | Query::Blended(_)
@@ -237,7 +240,9 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::Places(query) => vec![&query.field],
         Query::Spans(query) => vec![&query.field],
         Query::TermPattern(query) => vec![&query.field],
-        Query::ConstantScore { filter, .. } | Query::AllFields(filter) => reads(filter)?,
+        Query::ConstantScore { filter, .. } | Query::AllFields(filter) | Query::Outside(filter) => {
+            reads(filter)?
+        }
         Query::DisMax { queries, .. } => read_by(queries)?,
         Query::Boosting(query) => read_by([&query.positive, &query.negative])?,
         Query::ScriptScore(query) => {

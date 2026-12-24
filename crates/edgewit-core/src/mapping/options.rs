@@ -1,5 +1,5 @@
 //! Mapping parameters that change no field type (spec §4), kept by field path: an object's `dynamic` and `enabled`,
-//! `nested` (an object whose array items Edgewit stores as one object's values), the leaf parameters `index`,
+//! `nested` with its own ([`super::nesting`]), the leaf parameters `index`,
 //! `doc_values`, `store` and `ignore_above`, and a date's `print_format`. `GET` shows them as they were
 //! given; `dynamic` and `enabled` decide which document fields are checked and indexed, and [`super::access`] what
 //! `index`, `doc_values` and `ignore_above` mean. `store` changes nothing.
@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-use super::{Dynamic, Mappings, parse_dynamic};
+use super::{Dynamic, Mappings, nesting, parse_dynamic};
 use crate::{
     date_format::{self, FormatError},
     document::preview,
@@ -17,9 +17,6 @@ use crate::{
 
 /// The parameters of each field that has some, by its dotted path.
 pub type Options = BTreeMap<String, Map<String, Value>>;
-
-/// The marker that an object was mapped as `nested`.
-pub(super) const NESTED: &str = "nested";
 
 /// Reads `param` of the object at `path` into `options`; `false` for a parameter objects do not have.
 pub(super) fn object_param(
@@ -31,6 +28,9 @@ pub(super) fn object_param(
     let stored = match param {
         "dynamic" => Value::from(parse_dynamic(value)?.as_str()),
         "enabled" => Value::Bool(boolean(path, param, value)?),
+        nesting::IN_PARENT | nesting::IN_ROOT => {
+            return nesting::include(options, path, param, value);
+        }
         _ => return Ok(false),
     };
     options
@@ -44,7 +44,7 @@ pub(super) fn object_param(
 pub(super) fn unsupported(name: &str, params: &Map<String, Value>, known: &[&str]) -> IndexError {
     let others: Vec<String> = params
         .iter()
-        .filter(|(param, _)| !known.contains(&param.as_str()))
+        .filter(|(param, value)| value.is_null() || !known.contains(&param.as_str()))
         .map(|(param, value)| format!("[{param} : {}]", preview(value)))
         .collect();
     IndexError::mapper_parsing(format!(
@@ -120,14 +120,6 @@ pub(super) fn unknown(param: &str, name: &str, kind: &str) -> IndexError {
     ))
 }
 
-/// Marks the object at `path` as `nested`.
-pub(super) fn mark_nested(options: &mut Options, path: &str) {
-    options
-        .entry(path.to_owned())
-        .or_default()
-        .insert("type".to_owned(), NESTED.into());
-}
-
 /// A boolean parameter, as OpenSearch reads one: `true`, `false`, or those as strings.
 fn boolean(path: &str, param: &str, value: &Value) -> Result<bool, IndexError> {
     match value {
@@ -169,16 +161,6 @@ impl Mappings {
             .and_then(|options| options.get("enabled"))
             .and_then(Value::as_bool)
             .unwrap_or(true)
-    }
-
-    /// Whether the object at `path` is mapped as `nested`.
-    #[must_use]
-    pub fn is_nested(&self, path: &str) -> bool {
-        self.options
-            .get(path)
-            .and_then(|options| options.get("type"))
-            .and_then(Value::as_str)
-            == Some(NESTED)
     }
 
     /// Whether any object takes new fields (`dynamic: true`, or a dynamic template under `*_allow_templates`), so a

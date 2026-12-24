@@ -65,7 +65,7 @@ pub(super) fn field(on: &On, spec: &SortSpec, away: &Away) -> Result<SortField, 
         kind: SortKind::Distance,
         missing: Key::Double(f64::INFINITY),
         dates: None,
-        is_mapped,
+        is_mapped: is_mapped && on.has(spec, path),
         picked: None,
     })
 }

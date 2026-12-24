@@ -96,7 +96,7 @@ pub(super) fn render_hit<'a>(
         let text = String::from_utf8_lossy(bytes);
         let docvalue = &request.docvalue_fields;
         let mut shown =
-            fetch_fields::render(&meta.mappings, (id, &text), &request.fields, docvalue)
+            fetch_fields::render((&meta.mappings, ""), (id, &text), &request.fields, docvalue)
                 .map_err(|err| err.on_shard(&meta.name))?;
         let of_hit = [
             (ID, id.into()),

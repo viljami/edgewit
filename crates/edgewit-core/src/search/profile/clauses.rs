@@ -69,7 +69,10 @@ impl Clauses {
 
     /// The clause `query` is; `None` for one that only stands for another, which reads the same or is still to come.
     fn open(&self, query: &Query, ctx: &Context<'_>) -> Option<(usize, Spent)> {
-        if matches!(query, Query::QueryString(_) | Query::AllFields(_)) {
+        if matches!(
+            query,
+            Query::QueryString(_) | Query::AllFields(_) | Query::Outside(_)
+        ) {
             return None;
         }
         let description = describe(query, ctx.mappings);
@@ -171,6 +174,6 @@ fn kind(query: &Query, description: &str) -> &'static str {
         Query::Geo { .. } => "GeoQuery",
         Query::Shape(_) => "LatLonShapeQuery",
         Query::QueryString(_) => "QueryStringQuery",
-        Query::AllFields(query) => kind(query, description),
+        Query::AllFields(query) | Query::Outside(query) => kind(query, description),
     }
 }

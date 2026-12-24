@@ -341,6 +341,7 @@ mod malformed;
 mod match_only;
 mod merge;
 pub mod multi;
+mod nesting;
 mod normalizer;
 mod options;
 mod relation;

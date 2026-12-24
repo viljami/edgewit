@@ -42,6 +42,7 @@ pub mod narrow;
 pub mod nested;
 mod normalized;
 mod one_shard;
+pub mod outside;
 mod pairs;
 pub mod partial;
 pub mod percolate;

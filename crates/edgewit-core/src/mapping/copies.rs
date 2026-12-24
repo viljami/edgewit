@@ -205,7 +205,7 @@ impl Mappings {
                 "Cannot copy to field [{target}] since it is mapped as an object"
             ));
         }
-        let [from, to] = [path, target].map(|path| self.nested_parent(path));
+        let [from, to] = [path, target].map(|path| self.nested_scope(path));
         let reaches = to.is_none_or(|to| {
             from.is_some_and(|from| {
                 from.strip_prefix(to)
@@ -230,13 +230,6 @@ impl Mappings {
             .rsplit_once('.')
             .and_then(|(parent, _)| fields::lookup_in(&self.properties, parent));
         parent.is_some_and(|parent| !matches!(parent, FieldType::Object(_)))
-    }
-
-    /// The nearest `nested` object that the field at `path` is in.
-    fn nested_parent<'a>(&self, path: &'a str) -> Option<&'a str> {
-        path.rmatch_indices('.')
-            .map(|(dot, _)| &path[..dot])
-            .find(|parent| self.is_nested(parent))
     }
 }
 

@@ -11,6 +11,7 @@ use super::{
     full_text::{LongSynonyms, no_null, text},
     fuzzy, limits,
     multi_match::{self, Type},
+    outside,
     query::{Query, boost, object, unsupported},
     simple_query_string::{flags::Flags, syntax as simple},
 };
@@ -208,6 +209,19 @@ pub(super) fn nothing() -> Query {
 ///
 /// `query_shard_exception` when the string does not parse, or a leading wildcard is not allowed.
 pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexError> {
+    let mut expanded = expand_inside(ctx, query)?;
+    if ctx.nesting.is_on_documents() && ctx.mappings.has_nested() {
+        outside::mark(&mut expanded, ctx.mappings);
+    }
+    Ok(expanded)
+}
+
+/// [`expand`] for what the objects of `nested` fields may match.
+///
+/// # Errors
+///
+/// Those of [`expand`].
+pub fn expand_inside(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexError> {
     // OpenSearch puts the parser's reason in a `caused_by` that Edgewit does not show, so only Edgewit's own refusals
     // add theirs to OpenSearch's reason.
     let failed = |why: String| {

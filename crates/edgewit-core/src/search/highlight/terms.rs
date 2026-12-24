@@ -166,7 +166,7 @@ impl Collector<'_> {
                 }
             }
             Query::DisMax { queries, .. } => queries.iter().for_each(|query| self.collect(query)),
-            Query::ConstantScore { filter, .. } => self.collect(filter),
+            Query::ConstantScore { filter, .. } | Query::Outside(filter) => self.collect(filter),
             Query::Boosting(query) => self.collect(&query.positive),
             Query::FunctionScore(query) => self.collect(&query.query),
             Query::ScriptScore(query) => self.collect(&query.query),

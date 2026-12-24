@@ -236,7 +236,7 @@ fn on_shard(
     leaf::numeric(ctx, field)?;
     Ok(OnShard {
         name: field.to_owned(),
-        path: ctx.mappings.target(field).into_owned(),
+        path: ctx.column(&ctx.mappings.target(field)).to_owned(),
         dates: Unit::of(kind),
     })
 }
