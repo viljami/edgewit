@@ -12,6 +12,7 @@ pub mod dsl;
 pub mod expression;
 pub mod format;
 pub mod grouped;
+pub mod kind;
 pub mod lexer;
 pub mod parser;
 pub mod rows;

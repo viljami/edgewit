@@ -15,16 +15,21 @@ pub enum Token {
 }
 
 const SYMBOLS: &[&str] = &[
-    "<>", "!=", "<=", ">=", "==", "=", "<", ">", "(", ")", ",", "*", ";", "|", "+", "-", "/",
+    "<>", "!=", "<=", ">=", "==", "=", "<", ">", "(", ")", ",", "*", ";", "|", "+", "-", "/", "%",
 ];
 
-/// The tokens of `sql`, each with its position.
+/// The tokens of `sql`, each with its position. A name holds `%` only in `SHOW` and `DESCRIBE`, whose patterns are
+/// names; elsewhere that is an operator.
 ///
 /// # Errors
 ///
 /// The position of a character no token starts with, or of a string or quoted name left open.
 pub fn tokens(sql: &str) -> Result<Vec<(Token, usize)>, usize> {
     let chars: Vec<char> = sql.chars().collect();
+    let first = sql.split_whitespace().next().unwrap_or_default();
+    let patterns = ["SHOW", "DESCRIBE"]
+        .iter()
+        .any(|word| first.eq_ignore_ascii_case(word));
     let mut out = Vec::new();
     let mut at = 0;
     while at < chars.len() {
@@ -56,13 +61,15 @@ pub fn tokens(sql: &str) -> Result<Vec<(Token, usize)>, usize> {
             while at < chars.len() && (chars[at].is_ascii_digit() || chars[at] == '.') {
                 at += 1;
             }
+            at += exponent(&chars[at..]);
             out.push((Token::Number(chars[start..at].iter().collect()), start));
             continue;
         }
-        if c.is_alphabetic() || matches!(c, '_' | '@' | '%' | '.') {
+        if c.is_alphabetic() || matches!(c, '_' | '@' | '.') || (patterns && c == '%') {
             while at < chars.len()
                 && (chars[at].is_alphanumeric()
-                    || matches!(chars[at], '_' | '.' | '-' | '*' | '@' | '%'))
+                    || matches!(chars[at], '_' | '.' | '-' | '*' | '@')
+                    || (patterns && chars[at] == '%'))
             {
                 at += 1;
             }
@@ -78,6 +85,22 @@ pub fn tokens(sql: &str) -> Result<Vec<(Token, usize)>, usize> {
         out.push((Token::Symbol(symbol), start));
     }
     Ok(out)
+}
+
+/// How long the exponent is that `chars` start with: `e3`, `E-3`, or 0 where none does.
+fn exponent(chars: &[char]) -> usize {
+    let digits = |from: usize| {
+        chars
+            .iter()
+            .skip(from)
+            .take_while(|c| c.is_ascii_digit())
+            .count()
+    };
+    let signed = usize::from(matches!(chars.get(1), Some('+' | '-')));
+    match chars.first() {
+        Some('e' | 'E') if digits(1 + signed) > 0 => 1 + signed + digits(1 + signed),
+        _ => 0,
+    }
 }
 
 /// The text of a quoted token starting at `at`, a doubled quote standing for one, and the position after it.

@@ -1,17 +1,32 @@
-//! Expressions (ADR 0050): the computed columns of SQL and the values of PPL's `eval`. Fields, literals, `-x`,
-//! `+ - * / %`, comparisons and the functions in [`FUNCTIONS`], with the types and values OpenSearch's SQL plugin
-//! gives them.
+//! Expressions (ADR 0050, ADR 0236): the computed columns of SQL and the values of PPL's `eval`. Fields, literals,
+//! operators, `CASE`, `CAST` and the functions of [`signature`], with the types and values OpenSearch's SQL plugin
+//! gives them. [`parse()`] reads an expression, [`bind()`] types it on an index, and [`Bound::evaluate`] gives its
+//! value on a row.
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/functions/>
 
 use serde_json::Value;
 
-use super::{lexer::Token, parser::Op};
+use super::parser::Op;
 
+mod bind;
+mod conditions;
+mod convert;
+mod date_text;
+mod dates;
 mod eval;
-mod kind;
+mod math;
+mod moment;
+mod parse;
+mod signature;
+mod text;
+mod units;
+mod value;
+mod weeks;
 
-pub use eval::evaluate;
-pub use kind::kind;
+pub use bind::{Bound, bind};
+pub use eval::Context;
+pub use parse::parse;
+pub use units::Unit;
 
 /// The language an expression is written in: their types and errors differ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,6 +58,15 @@ impl Arith {
     }
 }
 
+/// What joins two conditions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Join {
+    And,
+    Or,
+    Xor,
+}
+
+/// An expression as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expr {
     Field(String),
@@ -50,199 +74,72 @@ pub enum Expr {
     Negate(Box<Expr>),
     Arith(Arith, Box<Expr>, Box<Expr>),
     Compare(Op, Box<Expr>, Box<Expr>),
+    Join(Join, Box<Expr>, Box<Expr>),
+    Not(Box<Expr>),
+    /// `a IN (b, ...)`.
+    In(Box<Expr>, Vec<Expr>),
+    /// `a BETWEEN low AND high`.
+    Between(Box<Expr>, Box<Expr>, Box<Expr>),
+    /// `a LIKE pattern`.
+    Like(Box<Expr>, Box<Expr>),
+    /// `a REGEXP pattern`.
+    Regexp(Box<Expr>, Box<Expr>),
+    /// `a IS NULL`.
+    IsNull(Box<Expr>),
+    Case(Box<Case>),
+    /// `CAST(a AS type)`, the type in lower case.
+    Cast(Box<Expr>, String),
+    /// `INTERVAL a unit`.
+    Interval(Box<Expr>, Unit),
     /// A function by its lowercase name, and its arguments.
     Call(String, Vec<Expr>),
 }
 
-/// The functions expressions call.
-pub const FUNCTIONS: &[&str] = &[
-    "abs",
-    "ceil",
-    "ceiling",
-    "concat",
-    "floor",
-    "if",
-    "ifnull",
-    "isnotnull",
-    "isnull",
-    "length",
-    "lower",
-    "ltrim",
-    "mod",
-    "pow",
-    "power",
-    "round",
-    "rtrim",
-    "sqrt",
-    "substr",
-    "substring",
-    "trim",
-    "upper",
-];
+/// `CASE [operand] WHEN condition THEN value ... [ELSE otherwise] END`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Case {
+    pub operand: Option<Expr>,
+    pub whens: Vec<(Expr, Expr)>,
+    pub otherwise: Option<Expr>,
+}
 
 impl Expr {
+    /// The expressions right under this one, in the order written.
+    fn inner(&self) -> Vec<&Self> {
+        match self {
+            Self::Field(_) | Self::Literal(_) => Vec::new(),
+            Self::Negate(inner)
+            | Self::Not(inner)
+            | Self::IsNull(inner)
+            | Self::Cast(inner, _)
+            | Self::Interval(inner, _) => vec![inner],
+            Self::Arith(_, left, right)
+            | Self::Compare(_, left, right)
+            | Self::Join(_, left, right)
+            | Self::Like(left, right)
+            | Self::Regexp(left, right) => vec![left, right],
+            Self::Between(value, low, high) => vec![value, low, high],
+            Self::In(value, list) => std::iter::once(&**value).chain(list).collect(),
+            Self::Case(case) => {
+                let whens = case.whens.iter().flat_map(|(when, then)| [when, then]);
+                case.operand
+                    .iter()
+                    .chain(whens)
+                    .chain(&case.otherwise)
+                    .collect()
+            }
+            Self::Call(_, args) => args.iter().collect(),
+        }
+    }
+
     /// Adds the fields the expression reads to `names`.
     pub fn fields(&self, names: &mut Vec<String>) {
-        match self {
-            Self::Field(name) => names.push(name.clone()),
-            Self::Literal(_) => {}
-            Self::Negate(inner) => inner.fields(names),
-            Self::Arith(_, left, right) | Self::Compare(_, left, right) => {
-                left.fields(names);
-                right.fields(names);
-            }
-            Self::Call(_, args) => args.iter().for_each(|arg| arg.fields(names)),
+        if let Self::Field(name) = self {
+            names.push(name.clone());
         }
-    }
-}
-
-/// Reads an expression from `tokens` at `at`, and moves `at` past it. Names `reserved` says are keywords end it.
-///
-/// # Errors
-///
-/// The index of the token it cannot read (the number of tokens at the end): in PPL, the `(` after an unknown
-/// function's name.
-pub fn parse(
-    tokens: &[(Token, usize)],
-    at: &mut usize,
-    dialect: Dialect,
-    reserved: fn(&str) -> bool,
-) -> Result<Expr, usize> {
-    let mut reader = Reader {
-        tokens,
-        at: *at,
-        dialect,
-        reserved,
-    };
-    let expr = reader.comparison()?;
-    *at = reader.at;
-    Ok(expr)
-}
-
-struct Reader<'a> {
-    tokens: &'a [(Token, usize)],
-    at: usize,
-    dialect: Dialect,
-    reserved: fn(&str) -> bool,
-}
-
-impl Reader<'_> {
-    fn token(&self) -> Option<&Token> {
-        self.tokens.get(self.at).map(|(token, _)| token)
-    }
-
-    fn take_symbol(&mut self, symbol: &str) -> bool {
-        let found = matches!(self.token(), Some(Token::Symbol(found)) if *found == symbol);
-        if found {
-            self.at += 1;
+        for inner in self.inner() {
+            inner.fields(names);
         }
-        found
-    }
-
-    fn comparison(&mut self) -> Result<Expr, usize> {
-        let left = self.additive()?;
-        let op = match self.token() {
-            Some(Token::Symbol("=")) => Op::Eq,
-            Some(Token::Symbol("==")) if self.dialect == Dialect::Ppl => Op::Eq,
-            Some(Token::Symbol("!=" | "<>")) => Op::Ne,
-            Some(Token::Symbol("<")) => Op::Lt,
-            Some(Token::Symbol("<=")) => Op::Le,
-            Some(Token::Symbol(">")) => Op::Gt,
-            Some(Token::Symbol(">=")) => Op::Ge,
-            _ => return Ok(left),
-        };
-        self.at += 1;
-        let right = self.additive()?;
-        Ok(Expr::Compare(op, Box::new(left), Box::new(right)))
-    }
-
-    fn additive(&mut self) -> Result<Expr, usize> {
-        let mut left = self.term()?;
-        loop {
-            let op = match self.token() {
-                Some(Token::Symbol("+")) => Arith::Add,
-                Some(Token::Symbol("-")) => Arith::Sub,
-                // `n -1` reads as `n` and the number `-1`: a subtraction.
-                Some(Token::Number(text)) if text.starts_with('-') => {
-                    let number = super::parser::number(&text[1..]).ok_or(self.at)?;
-                    self.at += 1;
-                    left = Expr::Arith(Arith::Sub, Box::new(left), Box::new(Expr::Literal(number)));
-                    continue;
-                }
-                _ => return Ok(left),
-            };
-            self.at += 1;
-            left = Expr::Arith(op, Box::new(left), Box::new(self.term()?));
-        }
-    }
-
-    fn term(&mut self) -> Result<Expr, usize> {
-        let mut left = self.unary()?;
-        loop {
-            let op = match self.token() {
-                Some(Token::Symbol("*")) => Arith::Mul,
-                Some(Token::Symbol("/")) => Arith::Div,
-                Some(Token::Name(word)) if word == "%" => Arith::Rem,
-                _ => return Ok(left),
-            };
-            self.at += 1;
-            left = Expr::Arith(op, Box::new(left), Box::new(self.unary()?));
-        }
-    }
-
-    fn unary(&mut self) -> Result<Expr, usize> {
-        if self.take_symbol("-") {
-            return Ok(Expr::Negate(Box::new(self.unary()?)));
-        }
-        self.primary()
-    }
-
-    fn primary(&mut self) -> Result<Expr, usize> {
-        let at = self.at;
-        let expr = match self.token().ok_or(at)? {
-            Token::Symbol("(") => {
-                self.at += 1;
-                let inner = self.comparison()?;
-                if !self.take_symbol(")") {
-                    return Err(self.at);
-                }
-                return Ok(inner);
-            }
-            Token::Number(text) => Expr::Literal(super::parser::number(text).ok_or(at)?),
-            Token::Text(text) => Expr::Literal(Value::String(text.clone())),
-            Token::Quoted(name) => Expr::Field(name.clone()),
-            Token::Name(word) if word.eq_ignore_ascii_case("true") => Expr::Literal(true.into()),
-            Token::Name(word) if word.eq_ignore_ascii_case("false") => Expr::Literal(false.into()),
-            Token::Name(word)
-                if matches!(self.tokens.get(at + 1), Some((Token::Symbol("("), _))) =>
-            {
-                let name = word.to_ascii_lowercase();
-                if self.dialect == Dialect::Ppl && !FUNCTIONS.contains(&name.as_str()) {
-                    return Err(at + 1);
-                }
-                self.at += 2;
-                return self.call(name);
-            }
-            Token::Name(word) if !(self.reserved)(word) && word != "%" => Expr::Field(word.clone()),
-            _ => return Err(at),
-        };
-        self.at += 1;
-        Ok(expr)
-    }
-
-    /// The arguments of the function `name`, after its `(`.
-    fn call(&mut self, name: String) -> Result<Expr, usize> {
-        let mut args = Vec::new();
-        if !self.take_symbol(")") {
-            args.push(self.comparison()?);
-            while self.take_symbol(",") {
-                args.push(self.comparison()?);
-            }
-            if !self.take_symbol(")") {
-                return Err(self.at);
-            }
-        }
-        Ok(Expr::Call(name, args))
     }
 }
 

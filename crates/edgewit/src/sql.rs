@@ -12,6 +12,7 @@ use axum::{
 };
 use edgewit_core::sql::{
     SqlError, catalog,
+    expression::{Context, Dialect},
     format::{self, Format},
     parser::{self, Statement},
     rows::{self, Column},
@@ -106,6 +107,7 @@ async fn run(
                 if fetch > 0
                     && format == Format::Jdbc
                     && !select.is_grouped()
+                    && select.reads()
                     && select.offset == 0 =>
             {
                 cursor::first(&runner, held, owner, &select, (&text, fetch))
@@ -217,7 +219,10 @@ async fn execute(
     statement: &Statement,
     cluster: &str,
 ) -> Result<(Vec<Column>, Vec<Vec<Value>>), SqlError> {
-    let indices = runner.indices(&statement.index())?;
+    let indices = match statement {
+        Statement::Select(select) if !select.reads() => Vec::new(),
+        _ => runner.indices(&statement.index())?,
+    };
     match statement {
         Statement::ShowTables(_) => {
             let names = indices.into_iter().map(|(name, _)| name).collect();
@@ -230,16 +235,20 @@ async fn execute(
         Statement::Select(select) => {
             let mappings = ql::merged(&indices);
             let columns = rows::columns(select, &mappings)?;
-            let rows = if select.is_grouped() {
-                runner.grouped(select, &columns, &mappings).await?
+            if select.is_grouped() {
+                let rows = runner.grouped(select, &columns, &mappings).await?;
+                return Ok((columns, rows));
+            }
+            let sources = if select.reads() {
+                runner.sources(select, &mappings).await?
             } else {
-                runner
-                    .sources(select, &mappings)
-                    .await?
-                    .iter()
-                    .map(|source| rows::row(&columns, source))
-                    .collect()
+                vec![json!({})]
             };
+            let context = Context::new(Dialect::Sql);
+            let rows = sources
+                .iter()
+                .map(|source| rows::row(&columns, source, &context))
+                .collect::<Result<_, _>>()?;
             Ok((columns, rows))
         }
     }

@@ -8,6 +8,7 @@ use crate::{
     mapping::{FieldType, Mappings},
     sql::{
         SqlError, catalog, grouped,
+        kind::Kind,
         rows::{self, Column},
     },
 };
@@ -26,7 +27,7 @@ pub struct Table {
 
 mod reduce;
 
-fn column(name: String, kind: FieldType) -> Column {
+fn column(name: String, kind: impl Into<Kind>) -> Column {
     Column::plain(name, kind)
 }
 
@@ -147,7 +148,7 @@ impl Table {
                 for shown in &self.columns {
                     if !names.contains(&shown.name) {
                         kept.push(shown.clone());
-                    } else if matches!(shown.kind, FieldType::Object(_)) {
+                    } else if matches!(shown.kind, Kind::Field(FieldType::Object(_))) {
                         // A dropped object leaves the fields in it that are not dropped too, in its place.
                         let prefix = format!("{}.", shown.name);
                         kept.extend(
@@ -155,7 +156,7 @@ impl Table {
                                 .iter()
                                 .filter(|field| {
                                     field.name.starts_with(&prefix)
-                                        && !matches!(field.kind, FieldType::Object(_))
+                                        && !matches!(field.kind, Kind::Field(FieldType::Object(_)))
                                         && !names.contains(&field.name)
                                 })
                                 .cloned(),

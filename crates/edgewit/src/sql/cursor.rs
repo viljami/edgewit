@@ -4,7 +4,9 @@
 use edgewit_core::sql::{
     SqlError,
     cursor::{self, Cursor},
-    dsl, format,
+    dsl,
+    expression::{Context, Dialect},
+    format,
     parser::{self, Select, Statement},
     rows::{self, Column},
 };
@@ -60,7 +62,7 @@ pub(super) async fn first(
         fetch,
         left: select.limit.map(|limit| limit.min(found)),
     };
-    let (rows, next) = page(&held, &start, &columns, &answered).await;
+    let (rows, next) = page(&held, &start, &columns, &answered).await?;
     let mut answer = format::jdbc(&columns, rows);
     if let Some(total) = start.left {
         answer["total"] = total.into();
@@ -91,7 +93,7 @@ pub(super) async fn next(
         Ok(answered) => answered,
         Err(response) => return Err(runner.answered(response).await),
     };
-    let (rows, next) = page(held, &cursor, &columns, &answered).await;
+    let (rows, next) = page(held, &cursor, &columns, &answered).await?;
     let answer = if cursor.left.is_some() {
         json!({"datarows": rows})
     } else {
@@ -138,15 +140,14 @@ async fn page(
     cursor: &Cursor,
     columns: &[Column],
     answered: &Value,
-) -> (Vec<Vec<Value>>, Option<Cursor>) {
-    let mut rows: Vec<Vec<Value>> = answered["hits"]["hits"]
-        .as_array()
-        .map(|hits| {
-            hits.iter()
-                .map(|hit| rows::row(columns, &ql::source(hit)))
-                .collect()
-        })
-        .unwrap_or_default();
+) -> Result<(Vec<Vec<Value>>, Option<Cursor>), SqlError> {
+    let context = Context::new(Dialect::Sql);
+    let hits = answered["hits"]["hits"].as_array();
+    let mut rows = hits
+        .into_iter()
+        .flatten()
+        .map(|hit| rows::row(columns, &ql::source(hit), &context))
+        .collect::<Result<Vec<_>, _>>()?;
     if let Some(left) = cursor.left {
         rows.truncate(usize::try_from(left).unwrap_or(usize::MAX));
     }
@@ -156,5 +157,5 @@ async fn page(
     {
         free(held, number).await;
     }
-    (rows, next)
+    Ok((rows, next))
 }

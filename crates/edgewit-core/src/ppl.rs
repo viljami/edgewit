@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::{
     mapping::FieldType,
     search::validate::java_name,
-    sql::{Failure, SqlError, rows::Column},
+    sql::{Failure, SqlError, kind::Kind, rows::Column},
 };
 
 pub mod parser;
@@ -64,8 +64,11 @@ pub fn engine(error: &Failure) -> SqlError {
 
 /// The PPL type name of a field type.
 #[must_use]
-pub fn type_name(kind: &FieldType) -> &'static str {
-    match kind {
+pub fn type_name(kind: &Kind) -> &'static str {
+    let Kind::Field(field) = kind else {
+        return kind.name();
+    };
+    match field {
         FieldType::Keyword | FieldType::Text(_) => "string",
         FieldType::Long => "bigint",
         FieldType::Integer => "int",

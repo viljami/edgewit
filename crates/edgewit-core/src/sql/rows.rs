@@ -5,8 +5,9 @@ use serde_json::{Map, Value, json};
 
 use super::{
     SqlError,
-    expression::{self, Dialect, Expr},
-    parser::{Columns, Function, Item, Select},
+    expression::{Bound, Context, Dialect, Expr, bind},
+    kind::Kind,
+    parser::{Columns, Expression, Function, Item, Select},
 };
 use crate::{
     date_format, date_render, fields, geo, java_hash,
@@ -21,28 +22,37 @@ pub struct Column {
     pub alias: Option<String>,
     /// Where a source has its values: at its name, or at its target's for a field alias.
     pub path: String,
-    pub kind: FieldType,
+    pub kind: Kind,
     /// For a computed column, its expression and the fields it reads.
     pub computed: Option<Computed>,
 }
 
-/// An expression column (ADR 0050): the expression, and each field it reads.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// An expression column (ADR 0050): the expression, ready to run, and each field it reads.
+#[derive(Debug, Clone)]
 pub struct Computed {
     pub expr: Expr,
     pub fields: Vec<Column>,
+    pub bound: Bound,
 }
+
+impl PartialEq for Computed {
+    fn eq(&self, other: &Self) -> bool {
+        self.expr == other.expr && self.fields == other.fields
+    }
+}
+
+impl Eq for Computed {}
 
 impl Column {
     /// A column of a field, or of a value that is no expression, named `name`.
     #[must_use]
-    pub fn plain(name: impl Into<String>, kind: FieldType) -> Self {
+    pub fn plain(name: impl Into<String>, kind: impl Into<Kind>) -> Self {
         let name = name.into();
         Self {
             path: name.clone(),
             name,
             alias: None,
-            kind,
+            kind: kind.into(),
             computed: None,
         }
     }
@@ -67,7 +77,7 @@ impl Column {
         if let Some(alias) = &self.alias {
             entry.insert("alias".into(), alias.clone().into());
         }
-        entry.insert("type".into(), type_name(&self.kind).into());
+        entry.insert("type".into(), self.kind.name().into());
         Value::Object(entry)
     }
 }
@@ -88,12 +98,16 @@ pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<Column>, SqlE
             let columns = named
                 .iter()
                 .map(|column| {
+                    let computed = computed(&column.item, mappings)?;
                     Ok(Column {
                         name: column.item.name().to_owned(),
                         alias: column.alias.clone(),
                         path: mappings.target(column.item.name()).into_owned(),
-                        kind: kind_of(&column.item, mappings)?,
-                        computed: computed(&column.item, mappings),
+                        kind: match &computed {
+                            Some(computed) => computed.bound.kind.clone(),
+                            None => kind_of(&column.item, mappings)?.into(),
+                        },
+                        computed,
                     })
                 })
                 .collect::<Result<Vec<_>, SqlError>>()?;
@@ -104,20 +118,24 @@ pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<Column>, SqlE
 }
 
 /// The expression of a computed column, with the fields it reads.
-fn computed(item: &Item, mappings: &Mappings) -> Option<Computed> {
+fn computed(item: &Item, mappings: &Mappings) -> Result<Option<Computed>, SqlError> {
     let Item::Expression(expression) = item else {
-        return None;
+        return Ok(None);
     };
+    let bound = bind(&expression.expr, Dialect::Sql, &|name| {
+        field_kind(name, mappings).map(Kind::from)
+    })?;
     let mut names = Vec::new();
     expression.expr.fields(&mut names);
     let fields = names
         .into_iter()
         .filter_map(|name| Column::of_field(name, mappings))
         .collect();
-    Some(Computed {
+    Ok(Some(Computed {
         expr: expression.expr.clone(),
         fields,
-    })
+        bound,
+    }))
 }
 
 /// Refuses what Edgewit does not do with computed columns yet: group or aggregate beside them, or order by them.
@@ -145,38 +163,29 @@ fn refuse_computed(select: &Select, columns: &[Column]) -> Result<(), SqlError> 
     Ok(())
 }
 
+/// The type of the field `name`, of the ones the SQL plugin knows: the id and the index of a document, but no other
+/// metadata.
+fn field_kind(name: &str, mappings: &Mappings) -> Result<FieldType, SqlError> {
+    fields::lookup(mappings, name)
+        .filter(|_| name != fields::SEQ_NO)
+        .cloned()
+        .ok_or_else(|| SqlError::unknown_field(name))
+}
+
 /// The type of a column's values: the field's, or the aggregate's (`count` a `long`, `avg` a `double`, the others
 /// the field's).
 fn kind_of(item: &Item, mappings: &Mappings) -> Result<FieldType, SqlError> {
-    let field = |name: &str| {
-        // The SQL plugin knows the id and the index of a document alone.
-        fields::lookup(mappings, name)
-            .filter(|_| name != fields::SEQ_NO)
-            .cloned()
-            .ok_or_else(|| SqlError::unknown_field(name))
-    };
     match item {
-        Item::Field(name) => field(name),
-        Item::Expression(expression) => expression::kind(&expression.expr, Dialect::Sql, &field),
+        Item::Field(name) | Item::Expression(Expression { name, .. }) => field_kind(name, mappings),
         Item::Aggregate(aggregate) => {
-            let kind = aggregate.field.as_deref().map(field).transpose()?;
+            let field = aggregate.field.as_deref();
+            let kind = field.map(|name| field_kind(name, mappings)).transpose()?;
             Ok(match aggregate.function {
                 Function::Count => FieldType::Long,
                 Function::Avg => FieldType::Double,
                 Function::Sum | Function::Min | Function::Max => kind.unwrap_or(FieldType::Long),
             })
         }
-    }
-}
-
-/// The SQL type name OpenSearch's SQL gives a field type.
-#[must_use]
-pub fn type_name(kind: &FieldType) -> &'static str {
-    match kind {
-        FieldType::Date(_) | FieldType::DateNanos(_) => "timestamp",
-        FieldType::Object(_) => "object",
-        FieldType::Knn(_) => "nested",
-        other => other.name(),
     }
 }
 
@@ -189,24 +198,22 @@ pub fn hash_order(mut names: Vec<String>) -> Vec<String> {
 }
 
 /// One hit's row: each column's value in `source`, or `null`.
-#[must_use]
-pub fn row(columns: &[Column], source: &Value) -> Vec<Value> {
+///
+/// # Errors
+///
+/// Those of a computed column's value.
+pub fn row(columns: &[Column], source: &Value, context: &Context) -> Result<Vec<Value>, SqlError> {
+    let read = |column: &Column| {
+        value_at(source, &column.path).map_or(Value::Null, |value| cell(&column.kind, value))
+    };
     columns
         .iter()
         .map(|column| match &column.computed {
-            Some(computed) => {
-                let field = |name: &str| {
-                    computed
-                        .fields
-                        .iter()
-                        .find(|field| field.name == name)
-                        .and_then(|field| Some(cell(&field.kind, value_at(source, &field.path)?)))
-                        .unwrap_or(Value::Null)
-                };
-                expression::evaluate(&computed.expr, &column.kind, Dialect::Sql, &field)
-            }
-            None => value_at(source, &column.path)
-                .map_or(Value::Null, |value| cell(&column.kind, value)),
+            Some(computed) => computed.bound.evaluate(context, &|name| {
+                let field = computed.fields.iter().find(|field| field.name == name);
+                field.map_or(Value::Null, read)
+            }),
+            None => Ok(read(column)),
         })
         .collect()
 }
@@ -222,11 +229,22 @@ pub fn value_at<'a>(source: &'a Value, path: &str) -> Option<&'a Value> {
 }
 
 /// A source value as its column shows it.
-pub fn cell(kind: &FieldType, value: &Value) -> Value {
+#[must_use]
+pub fn cell(kind: &Kind, value: &Value) -> Value {
+    match kind {
+        Kind::Field(kind) => field_cell(kind, value),
+        _ => value.clone(),
+    }
+}
+
+/// A source value of a field of the type `kind`, as a column shows it.
+pub fn field_cell(kind: &FieldType, value: &Value) -> Value {
     if let Value::Array(items) = value
         && !matches!(kind, FieldType::GeoPoint | FieldType::Knn(_))
     {
-        return items.first().map_or(Value::Null, |first| cell(kind, first));
+        return items
+            .first()
+            .map_or(Value::Null, |first| field_cell(kind, first));
     }
     match kind {
         FieldType::Date(format) | FieldType::DateNanos(format) => {
@@ -265,7 +283,7 @@ pub fn cell(kind: &FieldType, value: &Value) -> Value {
         | FieldType::Completion(_)
         | FieldType::Knn(_)
         | FieldType::Alias(_) => value.clone(),
-        FieldType::Multi(_) => cell(kind.main(), value),
+        FieldType::Multi(_) => field_cell(kind.main(), value),
     }
 }
 
