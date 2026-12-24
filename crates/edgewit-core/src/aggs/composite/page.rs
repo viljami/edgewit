@@ -3,9 +3,9 @@
 
 use std::cmp::Ordering;
 
-use serde_json::Value;
+use serde_json::{Number, Value};
 
-use super::{CHAIN, Composite, SOURCE_BUCKETS, SourceSpec, value_order};
+use super::{CHAIN, Composite, SourceSpec, value_order};
 use crate::aggs::{
     keyed::Keyed,
     measure,
@@ -76,17 +76,9 @@ impl<'a> Levels<'a> {
         depth + 1 == self.levels.len()
     }
 
-    /// The buckets of source `depth` in `chain` that a result may show, by key.
-    fn buckets<'b>(
-        &self,
-        depth: usize,
-        chain: &'b Keyed,
-    ) -> impl Iterator<Item = (&'b Key, &'b Bucket)> + use<'b> {
-        let most = match self.levels[depth].0.kind {
-            AggKind::Terms { .. } => SOURCE_BUCKETS,
-            _ => usize::MAX,
-        };
-        chain.iter().filter(|(_, b)| b.count > 0).take(most)
+    /// The buckets of a source in `chain` that a result may show, by key.
+    fn buckets(chain: &Keyed) -> impl Iterator<Item = (&Key, &Bucket)> {
+        chain.iter().filter(|(_, b)| b.count > 0)
     }
 
     /// The value of source `depth` that a row shows for `key`, as `flatten` reads it.
@@ -107,14 +99,20 @@ impl<'a> Levels<'a> {
         }
     }
 
-    /// Orders two keys of source `depth` as the values they show.
-    fn compare(&self, depth: usize, a: &Key, b: &Key) -> Ordering {
-        match self.levels[depth].1.typed {
-            Typed::Keyword | Typed::Integer | Typed::Unsigned | Typed::Double | Typed::Float => {
-                a.cmp(b)
+    /// `value`, which [`shown`](Self::shown) gives or the request has in `after`, as source `depth` orders it: addresses by
+    /// their bytes, and a number may be given as text.
+    fn ordered(&self, depth: usize, value: Value) -> Value {
+        let Value::String(text) = &value else {
+            return value;
+        };
+        let read = match self.levels[depth].1.typed {
+            Typed::Ip => crate::ip::encode(text).map(Value::String),
+            Typed::Integer | Typed::Unsigned | Typed::Double | Typed::Float => {
+                text.parse::<Number>().ok().map(Value::Number)
             }
-            _ => value_order(Some(&self.shown(depth, a)), Some(&self.shown(depth, b))),
-        }
+            _ => None,
+        };
+        read.unwrap_or(value)
     }
 }
 
@@ -133,7 +131,8 @@ fn first(levels: &Levels<'_>, composite: &Composite, chain: &Keyed) -> Option<Ve
             let names = levels.levels.iter().map(|(spec, _)| &spec.name);
             Some(
                 names
-                    .map(|name| after.get(name))
+                    .enumerate()
+                    .map(|(depth, name)| Some(levels.ordered(depth, after.get(name)?.clone())))
                     .collect::<Option<Vec<_>>>()?,
             )
         }
@@ -150,7 +149,7 @@ fn first(levels: &Levels<'_>, composite: &Composite, chain: &Keyed) -> Option<Ve
 fn page(
     levels: &Levels<'_>,
     chains: &[(Vec<Key>, &Keyed)],
-    after: Option<&[&Value]>,
+    after: Option<&[Value]>,
     size: usize,
     rows: &mut Vec<Vec<Key>>,
 ) {
@@ -161,8 +160,11 @@ fn page(
     let mut found: Vec<(Value, &[Key], &Key, &Bucket)> = chains
         .iter()
         .flat_map(|(keys, chain)| {
-            let buckets = levels.buckets(depth, chain);
-            buckets.map(|(key, bucket)| (levels.shown(depth, key), keys.as_slice(), key, bucket))
+            let buckets = Levels::buckets(chain);
+            buckets.map(|(key, bucket)| {
+                let value = levels.ordered(depth, levels.shown(depth, key));
+                (value, keys.as_slice(), key, bucket)
+            })
         })
         .collect();
     found.sort_by(|a, b| spec.compare(Some(&a.0), Some(&b.0)));
@@ -171,7 +173,7 @@ fn page(
             return;
         }
         let past = after.map_or(Ordering::Greater, |after| {
-            spec.compare(Some(&same[0].0), Some(after[depth]))
+            spec.compare(Some(&same[0].0), Some(&after[depth]))
         });
         if past.is_lt() || past.is_eq() && levels.is_last(depth) {
             continue;
@@ -234,24 +236,23 @@ fn largest(
     // Each bucket of the sources before the last: the place of the one around it, and its key.
     let mut outers: Vec<(usize, &Key)> = Vec::new();
     let mut chains = vec![(usize::MAX, chain)];
-    for depth in 0..levels.levels.len() - 1 {
+    for _ in 1..levels.levels.len() {
         let mut inside = Vec::new();
         for (outer, chain) in chains {
-            for (key, bucket) in levels.buckets(depth, chain) {
+            for (key, bucket) in Levels::buckets(chain) {
                 inside.extend(below(bucket).map(|chain| (outers.len(), chain)));
                 outers.push((outer, key));
             }
         }
         chains = inside;
     }
-    let depth = levels.levels.len() - 1;
     let mut rows: Vec<Row<'_>> = Vec::new();
     for (outer, chain) in chains {
         if breaker::tripped() {
             // Past the memory searches may use: the search fails once this returns.
             return None;
         }
-        for (key, bucket) in levels.buckets(depth, chain) {
+        for (key, bucket) in Levels::buckets(chain) {
             if bucket.count >= multi.min_doc_count {
                 breaker::grew(size_of::<Row<'_>>() + multi.order.len() * size_of::<f64>());
                 rows.push(Row {
@@ -264,13 +265,7 @@ fn largest(
         }
     }
     let all: u64 = rows.iter().map(|row| row.bucket.count).sum();
-    let by_key = |a: &Row<'_>, b: &Row<'_>| {
-        let (a, b) = (row_keys(&outers, a), row_keys(&outers, b));
-        (0..a.len())
-            .map(|depth| levels.compare(depth, a[depth], b[depth]))
-            .find(|order| order.is_ne())
-            .unwrap_or(Ordering::Equal)
-    };
+    let by_key = |a: &Row<'_>, b: &Row<'_>| row_keys(&outers, a).cmp(&row_keys(&outers, b));
     let mut order: Vec<usize> = (0..rows.len()).collect();
     let compare = |x: &usize, y: &usize| {
         let (a, b) = (&rows[*x], &rows[*y]);

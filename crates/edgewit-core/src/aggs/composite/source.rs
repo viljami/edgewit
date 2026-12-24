@@ -4,7 +4,7 @@ use std::cmp::Ordering;
 
 use serde_json::Value;
 
-use super::{SOURCE_BUCKETS, value_order};
+use super::value_order;
 use crate::{
     aggs::{
         body,
@@ -82,13 +82,18 @@ impl SourceSpec {
     #[must_use]
     pub fn compare(&self, a: Option<&Value>, b: Option<&Value>) -> Ordering {
         let is_null = |value: Option<&Value>| value.is_none_or(Value::is_null);
-        let order = value_order(a, b);
+        self.directed(value_order(a, b), is_null(a) || is_null(b))
+    }
+
+    /// `order`, of two values from the least, none before any, as the buckets stand; `has_null` when one is none.
+    #[must_use]
+    pub fn directed(&self, order: Ordering, has_null: bool) -> Ordering {
         let nulls_first = match self.missing {
             Some(MissingOrder::First) => true,
             Some(MissingOrder::Last) => false,
             _ => !self.descending,
         };
-        let is_ascending = if is_null(a) || is_null(b) {
+        let is_ascending = if has_null {
             nulls_first
         } else {
             !self.descending
@@ -208,7 +213,7 @@ pub fn parse(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
             order,
             ..
         } => {
-            *size = SOURCE_BUCKETS;
+            *size = usize::MAX;
             *min_doc_count = 1;
             *order = vec![Order::Key { ascending: true }];
         }

@@ -298,6 +298,7 @@ fn show(
             global: found.global,
             target,
             rescored: 0,
+            group: None,
         })
         .collect();
     let request = SearchRequest {

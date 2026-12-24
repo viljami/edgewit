@@ -6,6 +6,7 @@ use tantivy::Searcher;
 
 use super::{
     aliased, boolean, clauses,
+    collapse::groups::Groups,
     collect::{
         Collected, TopHits,
         gate::{Gate, is_counted},
@@ -70,6 +71,11 @@ pub(super) fn collect_target(
     };
     limits::check_windows(request, &ctx)?;
     rescore::check(&request.rescore, &request.sort, &ctx)?;
+    let groups = request
+        .collapse
+        .as_ref()
+        .map(|collapse| Groups::of(meta, collapse).map(Arc::new))
+        .transpose()?;
     let narrow = &request.narrow;
     let hits_query = request.hits_query();
     inner_hits::named(&hits_query, ctx.limits.inner_result_window())?;
@@ -112,6 +118,7 @@ pub(super) fn collect_target(
             .unwrap_or(0)
             .saturating_add(uncounted),
         counted: Arc::default(),
+        groups: groups.clone(),
     };
     let aggregation = aggs
         .map(|aggs| {

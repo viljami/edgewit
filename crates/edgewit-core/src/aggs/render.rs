@@ -203,7 +203,7 @@ fn terms(
 }
 
 /// The `key` and `key_as_string` of a bucket.
-pub(super) fn shown_key(kind: &AggKind, plan: &Plan, key: &Key) -> (Value, Option<String>) {
+pub(crate) fn shown_key(kind: &AggKind, plan: &Plan, key: &Key) -> (Value, Option<String>) {
     if matches!(key, Key::Nothing) {
         return (Value::Null, None);
     }

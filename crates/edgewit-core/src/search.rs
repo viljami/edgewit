@@ -202,14 +202,12 @@ fn suggested(
 }
 
 fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchResult, IndexError> {
-    if let Some(collapse) = &request.collapse {
-        return collapse::search(targets, request, collapse);
-    }
     let charge = Arc::new(Charge::new());
     let now = now();
     let window = request.from.saturating_add(request.size);
     let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
     let specs = sort_specs(first, request)?;
+    collapse::check(first, request)?;
     let keep = usize::try_from(window).unwrap_or(usize::MAX);
     let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
     let scoring = !field_sorted || request.track_scores;
@@ -283,6 +281,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         .collect::<Result<Vec<_>, IndexError>>()?;
     inner_hits::add(targets, &request.hits_query(), &page, now, &mut rendered)?;
     annotate::add(targets, request, &page, now, &mut rendered)?;
+    collapse::add_groups(targets, request, &mut rendered)?;
     charge.check("inner_hits")?;
     let show_max = request.size > 0 && scoring;
     Ok(SearchResult {

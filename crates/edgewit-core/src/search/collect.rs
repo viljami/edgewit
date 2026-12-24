@@ -4,6 +4,7 @@
 
 use std::{
     cmp::Ordering,
+    collections::BTreeSet,
     ops::Bound,
     sync::{
         Arc,
@@ -18,12 +19,16 @@ use tantivy::{
 };
 
 use super::{
+    collapse::groups::{Groups, SegmentGroups},
     column::Test,
     request::Missing,
     sort::{Key, SegmentKeys, SortField, SortKind},
 };
 
-use crate::stop::{self, Pace};
+use crate::{
+    aggs::values::Key as Group,
+    stop::{self, Pace},
+};
 
 mod by_blocks;
 pub mod gate;
@@ -43,6 +48,8 @@ pub struct Hit {
     pub target: usize,
     /// The rescorers whose window it was in, one bit each.
     pub rescored: u32,
+    /// The group of a `collapse` it is in, of which only the best hit is kept.
+    pub group: Option<Group>,
 }
 
 #[derive(Debug, Default)]
@@ -75,6 +82,8 @@ pub struct TopHits {
     /// The matches counted by the segments already collected, so a later segment stops as soon as it holds its
     /// hits once the shard has counted `count`, as Lucene's shared total-hits threshold does.
     pub counted: Arc<AtomicU64>,
+    /// The groups of a `collapse`.
+    pub groups: Option<Arc<Groups>>,
 }
 
 impl TopHits {
@@ -117,9 +126,11 @@ fn compare_keys(fields: &[SortField], a: &[Key], b: &[Key]) -> Ordering {
         .unwrap_or(Ordering::Equal)
 }
 
-/// Keeps the best `keep` of `hits`, sorted.
+/// Keeps the best `keep` of `hits`, sorted, one of each group.
 pub fn best(fields: &[SortField], hits: &mut Vec<Hit>, keep: usize) {
     hits.sort_by(|a, b| order(fields, a, b));
+    let mut seen = BTreeSet::new();
+    hits.retain(|hit| hit.group.clone().is_none_or(|group| seen.insert(group)));
     hits.truncate(keep);
 }
 
@@ -144,6 +155,11 @@ impl Collector for TopHits {
             base,
             collected: Collected::default(),
             worst: None,
+            groups: self
+                .groups
+                .as_ref()
+                .map(|groups| SegmentGroups::open(groups, reader))
+                .transpose()?,
             max_doc: reader.max_doc(),
             block: None,
             lookup: true,
@@ -212,7 +228,8 @@ impl TopHits {
             return Ok(child.harvest());
         }
         let scoring = self.requires_scoring();
-        let early = self.in_doc_order();
+        // The first hits may all be of one group.
+        let early = self.in_doc_order() && self.groups.is_none();
         let alive = reader.alive_bitset();
         let mut scorer = weight.scorer(reader, 1.0)?;
         let mut doc = scorer.doc();
@@ -251,6 +268,7 @@ pub struct SegmentHits {
     collected: Collected,
     /// The keys of the last hit kept, once `keep` hits are kept: a later document must sort before them.
     worst: Option<Vec<Key>>,
+    groups: Option<SegmentGroups>,
     max_doc: DocId,
     /// The end of the current block of documents and those of its documents whose first sort value could still be
     /// kept, from the column's value-range lookup; `None` until a block is read or when the column has no lookup.
@@ -375,15 +393,26 @@ impl SegmentCollector for SegmentHits {
             global,
             target: self.target,
             rescored: 0,
+            group: self.groups.as_mut().map(|groups| groups.of(doc)),
         });
         if self.collected.hits.len() >= self.keep.saturating_mul(2).max(64) {
             best(&self.fields, &mut self.collected.hits, self.keep);
-            self.worst = self.collected.hits.last().map(|hit| hit.keys.clone());
+            // Fewer are left when several were of one group: any later one may be kept then.
+            let last = self
+                .keep
+                .checked_sub(1)
+                .and_then(|last| self.collected.hits.get(last));
+            self.worst = last.map(|hit| hit.keys.clone());
         }
     }
 
     fn harvest(mut self) -> Collected {
         best(&self.fields, &mut self.collected.hits, self.keep);
+        if let Some(groups) = &self.groups {
+            for hit in &mut self.collected.hits {
+                hit.group = hit.group.take().map(|group| groups.named(group));
+            }
+        }
         self.collected
     }
 }

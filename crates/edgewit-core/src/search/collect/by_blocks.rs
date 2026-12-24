@@ -36,6 +36,7 @@ impl TopHits {
         if self.scoring
             || self.keep == 0
             || self.after.is_some()
+            || self.groups.is_some()
             || !matches!(field.kind, SortKind::Long | SortKind::Int)
             || !field.by_best()
             // The spans are of the numbers as they are stored.
@@ -197,6 +198,7 @@ impl Reading<'_> {
                         global,
                         target: child.target,
                         rescored: 0,
+                        group: None,
                     });
                     if child.collected.hits.len() >= child.keep.saturating_mul(2).max(64) {
                         self.worst = prune(child);

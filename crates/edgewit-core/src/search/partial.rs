@@ -80,7 +80,6 @@ pub struct PartialHit {
 
 /// Whether `request` has a `top_hits` aggregation, which searches again per bucket. A search in one
 /// cluster runs it across its nodes; a point in time search in a cluster and a search across clusters refuse it.
-/// `collapse` runs per shard ([`super::collapse::shard_phase`]).
 #[must_use]
 pub fn needs_one_node(request: &SearchRequest) -> bool {
     request
@@ -99,10 +98,7 @@ pub fn shard_phase(
     request: &SearchRequest,
 ) -> Result<(Vec<ShardPartial>, bool), IndexError> {
     let places: Vec<usize> = (0..targets.len()).collect();
-    timed(targets, request, || match &request.collapse {
-        Some(collapse) => super::collapse::shard_phase(targets, request, collapse),
-        None => placed(targets, &places, request),
-    })
+    timed(targets, request, || placed(targets, &places, request))
 }
 
 /// The query phase of `request` on `targets`, each at its place in `places` among every shard the search reads,
@@ -205,6 +201,7 @@ fn placed(
     let window = request.from.saturating_add(request.size);
     let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
     let specs = sort_specs(first, request)?;
+    super::collapse::check(first, request)?;
     let keep = usize::try_from(window).unwrap_or(usize::MAX);
     let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
     let scoring = !field_sorted || request.track_scores;
@@ -345,6 +342,7 @@ fn reduced(
                 global: hit.global,
                 target,
                 rescored: 0,
+                group: None,
             });
         }
     }
