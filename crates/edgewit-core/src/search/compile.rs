@@ -113,7 +113,10 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
             }
         },
         Query::Shape(query) => super::shape_query::compile(ctx, query)?,
-        Query::MultiMatch(query) => super::multi_match::compile(ctx, query)?,
+        Query::MultiMatch(query) => {
+            check_boosts(ctx, &query.fields)?;
+            super::multi_match::compile(ctx, query)?
+        }
         Query::Blended(query) => super::cross_fields::compile(ctx, query)?,
         Query::Places(query) => super::places::compile(ctx, query)?,
         Query::Spans(query) => super::spans::compile(ctx, query)?,
@@ -123,10 +126,28 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::RankFeature(query) => super::rank_feature::compile(ctx, query)?,
         Query::ScriptScore(query) => super::script_score::compile(ctx, query)?,
         Query::Nested(query) => super::nested::compile(ctx, query)?,
+        Query::QueryString(query) => {
+            if query.listed {
+                check_boosts(ctx, &query.fields)?;
+            }
+            compile(&super::query_string::expand(ctx, query)?, ctx)?
+        }
         Query::Related(query) => super::related::compile(ctx, query)?,
         Query::ParentId(query) => super::related::children_of(ctx, query)?,
-        Query::QueryString(query) => compile(&super::query_string::expand(ctx, query)?, ctx)?,
     })
+}
+
+/// Refuses the boost of a field that is no number, which stays in the field's name.
+fn check_boosts(ctx: &Context<'_>, fields: &[(String, f32)]) -> Result<(), IndexError> {
+    let mut boosts = fields.iter().filter_map(|(name, _)| name.split_once('^'));
+    match boosts.next() {
+        Some((_, boost)) => {
+            let reason = IndexError::number_format(boost).reason;
+            let reason = format!("failed to create query: {reason}");
+            Err(shard_error(ctx, reason))
+        }
+        None => Ok(()),
+    }
 }
 
 fn constant(query: Compiled, score: f32) -> Compiled {

@@ -105,6 +105,7 @@ pub mod snapshot_create;
 pub mod snapshot_status;
 pub mod snapshot_takers;
 pub mod snapshots;
+pub mod spellings;
 pub mod sql;
 pub mod state;
 pub mod stats;

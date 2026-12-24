@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::{
     compile::text,
-    now,
+    multi_match, now,
     query::{Bool, Query, Range},
     term_pattern::{Kind, TermPattern},
 };
@@ -17,6 +17,7 @@ use crate::{
     catalog::{IndexMeta, glob_matches},
     fields::{ID, INDEX, SEQ_NO, SOURCE, VERSION},
     ingest::index_name,
+    settings::IndexSettings,
 };
 
 /// The fields that this module answers for.
@@ -29,6 +30,9 @@ pub struct Names<'a> {
     aliases: &'a BTreeMap<String, Alias>,
     /// The data stream it is an index of.
     stream: Option<&'a str>,
+    settings: &'a IndexSettings,
+    /// Whether queries are rewritten to be marked in the hits ([`Names::to_mark`]).
+    is_to_mark: bool,
 }
 
 impl<'a> Names<'a> {
@@ -38,7 +42,30 @@ impl<'a> Names<'a> {
             index: &meta.name,
             aliases: &meta.aliases,
             stream: meta.data_stream.as_ref().map(|of| of.stream.as_str()),
+            settings: &meta.settings,
+            is_to_mark: false,
         }
+    }
+
+    /// For a query whose words are marked in the hits: those on the metadata fields stay as they are.
+    #[must_use]
+    pub const fn to_mark(self) -> Self {
+        Self {
+            is_to_mark: true,
+            ..self
+        }
+    }
+
+    /// The fields to search for a query that names none; `None` for every field.
+    #[must_use]
+    pub fn default_fields(self) -> Option<Vec<(String, f32)>> {
+        let fields = self.settings.default_fields()?;
+        if fields.is_empty() {
+            // No field has this name, so nothing is found.
+            return Some(vec![(String::new(), 1.0)]);
+        }
+        let parsed = multi_match::weighted("query_string", fields.clone());
+        Some(parsed.unwrap_or_else(|_| fields.into_iter().map(|field| (field, 1.0)).collect()))
     }
 
     /// Whether `pattern`, in which `*` is any text, is one of them.
@@ -132,7 +159,7 @@ pub fn rewritten(names: Names<'_>, query: &Query) -> Result<Option<Query>, Strin
     let Some((field, asked, boost, is_lenient)) = asked(query) else {
         return Ok(None);
     };
-    if !is_known(field) {
+    if names.is_to_mark || !is_known(field) {
         return Ok(None);
     }
     match answer(names, field, &asked, boost) {

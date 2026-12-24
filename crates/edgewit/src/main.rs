@@ -129,7 +129,7 @@ async fn serve() -> ExitCode {
     background::spawn(&engine, &node, &config, cluster);
     // Outside users and roles, which check the documents it reads.
     let app = edgewit::indexed_shapes::layer(app);
-    let app = edgewit::wildcards::layer(app);
+    let app = edgewit::spellings::layer(edgewit::wildcards::layer(app));
     let app = edgewit::search_templates::layer(app);
     let app = edgewit::term_vectors::layer(app);
     // Outside users and roles, whose checks of a `_bulk`'s items read its body.

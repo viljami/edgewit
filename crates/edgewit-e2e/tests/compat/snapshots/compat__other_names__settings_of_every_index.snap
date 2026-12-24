@@ -1,0 +1,46 @@
+---
+source: crates/edgewit-e2e/tests/compat/other_names.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "{index}": {
+        "settings": {
+          "index": {
+            "max_result_window": "77"
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /_settings/index.max_result_window?filter_path={index}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "settings": {
+          "index.max_result_window": "77"
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /_settings/index.max_result_window,index.nope?filter_path={index}&flat_settings=true",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "settings": {
+          "index": {
+            "max_result_window": "77"
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /_settings?filter_path={index}.settings.index.max_result_window",
+    "status": 200
+  }
+]

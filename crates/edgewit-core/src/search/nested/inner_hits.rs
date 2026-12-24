@@ -351,7 +351,7 @@ impl Page<'_> {
         let inner = of(ctx, meta, &self.nested.query, &parents)?;
         let matched = annotate::matched(ctx, &self.request.named, &parents)?;
         let wanted = self.request.highlight.as_ref();
-        let marker = wanted.map(|wanted| Marker::new(wanted, &self.nested.query, &meta.mappings));
+        let marker = wanted.map(|wanted| Marker::of(wanted, &self.nested.query, meta));
         hits.iter()
             .map(|hit| {
                 let mut shown = self.hit(hit, &fields, marker.as_ref())?;
@@ -414,7 +414,7 @@ impl Page<'_> {
             }
         }
         if let Some(marker) = marker {
-            marker.mark(&alone, &mut out);
+            marker.mark((&alone, object), &mut out)?;
         }
         if !request.sort.is_empty() && !matches!(fields, [only] if only.kind == SortKind::Score) {
             let sort = fields.iter().zip(&hit.keys);

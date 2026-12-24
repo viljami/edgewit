@@ -1,0 +1,74 @@
+---
+source: crates/edgewit-e2e/tests/compat/other_names.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mappings {\"properties\":{\"a\":{\"type\":\"keyword\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "POST /{index}/_mapping {\"properties\":{\"b\":{\"type\":\"keyword\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "POST /{index}/_mappings {\"properties\":{\"c\":{\"type\":\"keyword\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "a": {
+              "type": "keyword"
+            },
+            "b": {
+              "type": "keyword"
+            },
+            "c": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mappings",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "a": {
+              "type": "keyword"
+            },
+            "b": {
+              "type": "keyword"
+            },
+            "c": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /_mappings?filter_path={index}",
+    "status": 200
+  }
+]

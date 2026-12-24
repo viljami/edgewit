@@ -1,0 +1,510 @@
+---
+source: crates/edgewit-e2e/tests/compat/highlight_length.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "offsets": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ],
+              "t": [
+                "<em>two</em> four five six seven eight"
+              ],
+              "vectors": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{},\"offsets\":{},\"t\":{},\"vectors\":{}},\"max_analyzer_offset\":2},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "t": [
+                "<em>two</em> four five six seven eight"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":2}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "offsets": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ],
+              "t": [
+                "<em>two</em> four five six seven eight",
+                "bb <em>two</em>"
+              ],
+              "vectors": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{},\"offsets\":{},\"t\":{},\"vectors\":{}},\"max_analyzer_offset\":3},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "t": [
+                "<em>two</em> four five six seven eight",
+                "bb <em>two</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":3}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "offsets": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ],
+              "t": [
+                "<em>two</em> four five six seven eight",
+                "bb <em>two</em>"
+              ],
+              "vectors": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{},\"offsets\":{},\"t\":{},\"vectors\":{}},\"max_analyzer_offset\":23},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "t": [
+                "<em>two</em> four five six seven eight",
+                "bb <em>two</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":23}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "offsets": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ],
+              "t": [
+                "<em>two</em> four five six seven <em>eight</em>",
+                "bb <em>two</em>"
+              ],
+              "vectors": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{},\"offsets\":{},\"t\":{},\"vectors\":{}},\"max_analyzer_offset\":24},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "t": [
+                "<em>two</em> four five six seven <em>eight</em>",
+                "bb <em>two</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":24}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "offsets": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ],
+              "t": [
+                "<em>two</em> four five six seven eight",
+                "bb <em>two</em>"
+              ],
+              "vectors": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{},\"offsets\":{},\"t\":{},\"vectors\":{}},\"max_analyzer_offset\":\"3\"},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "t": [
+                "<em>two</em> four five six seven eight",
+                "bb <em>two</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":\"3\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "offsets": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ],
+              "t": [
+                "<em>two</em> four five six seven eight"
+              ],
+              "vectors": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{},\"offsets\":{},\"t\":{},\"vectors\":{}},\"max_analyzer_offset\":2.9},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "t": [
+                "<em>two</em> four five six seven eight"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":2.9}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "the value [0] of max_analyzer_offset is invalid",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "the value [0] of max_analyzer_offset is invalid",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{},\"offsets\":{},\"t\":{},\"vectors\":{}},\"max_analyzer_offset\":0},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "the value [0] of max_analyzer_offset is invalid",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "the value [0] of max_analyzer_offset is invalid",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":0}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "the value [-1] of max_analyzer_offset is invalid",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "the value [-1] of max_analyzer_offset is invalid",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{},\"offsets\":{},\"t\":{},\"vectors\":{}},\"max_analyzer_offset\":-1},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "the value [-1] of max_analyzer_offset is invalid",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "the value [-1] of max_analyzer_offset is invalid",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":-1}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:88] [highlight] failed to parse field [max_analyzer_offset]",
+        "root_cause": [
+          {
+            "reason": "[1:88] [highlight] failed to parse field [max_analyzer_offset]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{},\"offsets\":{},\"t\":{},\"vectors\":{}},\"max_analyzer_offset\":\"x\"},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:52] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:52] [highlight_field] failed to parse field [max_analyzer_offset]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":\"x\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:88] [highlight] max_analyzer_offset doesn't support values of type: VALUE_BOOLEAN",
+        "root_cause": [
+          {
+            "reason": "[1:88] [highlight] max_analyzer_offset doesn't support values of type: VALUE_BOOLEAN",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{},\"offsets\":{},\"t\":{},\"vectors\":{}},\"max_analyzer_offset\":true},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:52] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:52] [highlight_field] max_analyzer_offset doesn't support values of type: VALUE_BOOLEAN",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":true}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:88] [highlight] max_analyzer_offset doesn't support values of type: VALUE_NULL",
+        "root_cause": [
+          {
+            "reason": "[1:88] [highlight] max_analyzer_offset doesn't support values of type: VALUE_NULL",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{},\"offsets\":{},\"t\":{},\"vectors\":{}},\"max_analyzer_offset\":null},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:52] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:52] [highlight_field] max_analyzer_offset doesn't support values of type: VALUE_NULL",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":null}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  }
+]

@@ -412,6 +412,16 @@ impl Mappings {
         self.param(path, NORMS) != Some(&Value::Bool(false))
     }
 
+    /// Whether OpenSearch keeps where each word of the `text` field at `path` stands in the text: it then highlights
+    /// without splitting the text again.
+    #[must_use]
+    pub fn keeps_offsets(&self, path: &str) -> bool {
+        self.param(path, INDEX_OPTIONS).and_then(Value::as_str) == Some("offsets")
+            || self
+                .term_vector(path)
+                .is_some_and(|kept| kept.contains("offsets"))
+    }
+
     /// What `term_vector` keeps of each word of the `text` field at `path`; `None` when it keeps nothing.
     #[must_use]
     pub fn term_vector(&self, path: &str) -> Option<&str> {

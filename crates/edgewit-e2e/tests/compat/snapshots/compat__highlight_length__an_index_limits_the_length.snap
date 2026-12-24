@@ -1,0 +1,529 @@
+---
+source: crates/edgewit-e2e/tests/compat/highlight_length.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "The length of [t] field of [0] doc of [{index}] index has exceeded [2] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "The length of [t] field of [0] doc of [{index}] index has exceeded [2] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "max_analyzer_offset has exceeded [2] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "max_analyzer_offset has exceeded [2] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":3}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "The length of [k] field of [0] doc of [{index}] index has exceeded [2] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "The length of [k] field of [0] doc of [{index}] index has exceeded [2] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "max_analyzer_offset has exceeded [2] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "max_analyzer_offset has exceeded [2] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{\"max_analyzer_offset\":3}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "offsets": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"offsets\":{}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "max_analyzer_offset has exceeded [2] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "max_analyzer_offset has exceeded [2] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"offsets\":{\"max_analyzer_offset\":3}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "vectors": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"vectors\":{}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "max_analyzer_offset has exceeded [2] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "max_analyzer_offset has exceeded [2] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"vectors\":{\"max_analyzer_offset\":3}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "The length of [t] field of [0] doc of [{index}] index has exceeded [35] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "The length of [t] field of [0] doc of [{index}] index has exceeded [35] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "t": [
+                "<em>two</em> four five six seven eight",
+                "bb <em>two</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":3}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{\"max_analyzer_offset\":3}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "offsets": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"offsets\":{}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "offsets": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"offsets\":{\"max_analyzer_offset\":3}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "vectors": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"vectors\":{}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "vectors": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"vectors\":{\"max_analyzer_offset\":3}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "t": [
+                "<em>two</em> four five six seven <em>eight</em>",
+                "bb <em>two</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "t": [
+                "<em>two</em> four five six seven eight",
+                "bb <em>two</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":3}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"k\":{\"max_analyzer_offset\":3}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "offsets": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"offsets\":{}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "offsets": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"offsets\":{\"max_analyzer_offset\":3}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "vectors": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"vectors\":{}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "highlight": {
+              "vectors": [
+                "<em>two</em> four five six seven <em>eight</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.highlight,error.root_cause {\"highlight\":{\"fields\":{\"vectors\":{\"max_analyzer_offset\":3}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\",\"offsets\",\"vectors\"],\"query\":\"two eight\"}}}",
+    "status": 200
+  }
+]

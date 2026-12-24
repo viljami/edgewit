@@ -26,9 +26,22 @@ curl 'localhost:9200/notes/_search?filter_path=hits.hits.highlight' -H 'content-
 | `number_of_fragments` | 5 | how many to show; 0 shows the whole value |
 | `require_field_match` | `true` | `false` marks the words in every field listed, not only in the one searched |
 | `encoder` | `default` | `html` escapes the text, so a page can show it as it is |
+| `max_analyzer_offset` | none | marks only words that start this far into a value or before (vNEXT) |
 | `offsets` | `false` | adds the places of the words, see below |
 
-`fragment_size`, `number_of_fragments` and `offsets` can also be set for one field, inside `fields`.
+`fragment_size`, `number_of_fragments`, `max_analyzer_offset` and `offsets` can also be set for one field, inside `fields`.
+
+## Long values
+
+To mark a word, Edgewit splits the whole value into words again. `index.highlight.max_analyzed_offset` keeps a search from doing that to a book
+(vNEXT):
+
+```bash
+curl -X PUT 'localhost:9200/notes/_settings' -H 'content-type: application/json' \
+  -d '{"index.highlight.max_analyzed_offset": 100000}'
+```
+
+A search that would highlight a longer value is a 400, unless it sets `max_analyzer_offset`.
 
 ## Places of the words
 

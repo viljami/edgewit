@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{
     compile::{Context, shard_error},
+    highlight::length,
     request::{Paging, SearchRequest},
 };
 use crate::{
@@ -154,6 +155,9 @@ fn check_top_hits(aggs: &[Agg], ctx: &Context<'_>) -> Result<(), IndexError> {
 }
 
 fn check_docvalue_fields(request: &SearchRequest, ctx: &Context<'_>) -> Result<(), IndexError> {
+    if let Some(highlight) = &request.highlight {
+        length::positive(highlight)?;
+    }
     let (fields, limit) = (request.docvalue_fields.len(), ctx.limits.docvalue_fields());
     if fields > limit {
         return Err(IndexError::illegal_argument(format!(

@@ -3,15 +3,17 @@
 use std::{borrow::Cow, collections::HashMap};
 
 use serde_json::{Map, Value, json};
+use tantivy::DocId;
 
 use super::{
-    super::{aliased, query::Query, request::SearchRequest},
-    FieldOptions, Highlight,
+    super::{aliased, metadata::Names, query::Query, request::SearchRequest},
+    FieldOptions, Highlight, length,
     terms::{self, Matcher},
     values::{self, Values},
 };
 use crate::{
-    catalog::glob_matches,
+    catalog::{IndexMeta, glob_matches},
+    error::IndexError,
     fields,
     mapping::{FieldType, Mappings, TextField},
 };
@@ -24,6 +26,8 @@ pub struct Marker<'a> {
     matchers: Vec<Matcher>,
     /// The field aliases, and the fields they stand for.
     aliases: Vec<(String, &'a str)>,
+    /// The longest value to split into words, and the index that says so.
+    longest: Option<(usize, &'a str)>,
 }
 
 /// The markers of a search, one for each target with a hit, made once.
@@ -42,9 +46,9 @@ impl<'a> Markers<'a> {
     }
 
     /// The marker of the target with the number `target`; `None` for a search without `highlight`.
-    pub fn on(&mut self, target: usize, mappings: &'a Mappings) -> Option<&Marker<'a>> {
+    pub fn on(&mut self, target: usize, meta: &'a IndexMeta) -> Option<&Marker<'a>> {
         let (highlight, query) = (self.request.highlight.as_ref()?, &self.request.query);
-        let new = || Marker::new(highlight, query, mappings);
+        let new = || Marker::of(highlight, query, meta);
         Some(self.found.entry(target).or_insert_with(new))
     }
 }
@@ -52,6 +56,7 @@ impl<'a> Markers<'a> {
 /// What a hit shows of its marked words, by field.
 #[derive(Default)]
 struct Shown {
+    doc: DocId,
     fragments: Map<String, Value>,
     offsets: Map<String, Value>,
 }
@@ -62,8 +67,8 @@ pub struct Token<'a> {
     pub text: Cow<'a, str>,
     pub position: usize,
     /// Which of the field's values it is in, and where.
-    value: usize,
-    start: usize,
+    pub(super) value: usize,
+    pub(super) start: usize,
     pub(super) end: usize,
 }
 
@@ -75,24 +80,48 @@ impl<'a> Marker<'a> {
             mappings,
             matchers: terms::of(&aliased::query(query, mappings, None), mappings),
             aliases: mappings.aliases(),
+            longest: None,
+        }
+    }
+
+    /// What marks the words of `query` in the hits of an index, by its settings too.
+    #[must_use]
+    pub fn of(highlight: &'a Highlight, query: &Query, meta: &'a IndexMeta) -> Self {
+        let names = Names::of(meta).to_mark();
+        let query = aliased::query(query, &meta.mappings, Some(names));
+        let longest = meta.settings.highlighted();
+        Self {
+            longest: longest.map(|longest| (longest, meta.name.as_str())),
+            ..Self::new(highlight, &query, &meta.mappings)
         }
     }
 
     /// Adds to `hit` its `highlight`, each field with a marked word and its fragments, and for the fields that ask for
-    /// `offsets` its `highlight_offsets`.
-    pub fn mark(&self, source: &Value, hit: &mut Map<String, Value>) {
-        let mut out = Shown::default();
+    /// `offsets` its `highlight_offsets`. `doc` is its number in its segment.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's for a value longer than the index allows.
+    pub fn mark(
+        &self,
+        (source, doc): (&Value, DocId),
+        hit: &mut Map<String, Value>,
+    ) -> Result<(), IndexError> {
+        let mut out = Shown {
+            doc,
+            ..Shown::default()
+        };
         for (path, values) in &values::of(source) {
             let Some(field) = fields::lookup(self.mappings, path) else {
                 continue;
             };
-            self.named(path, field, values, &mut out);
+            self.named(path, field, values, &mut out)?;
             // Its multi-fields have its values too.
             for (name, field) in fields::multi_fields(self.mappings, path)
                 .into_iter()
                 .flatten()
             {
-                self.named(&format!("{path}.{name}"), field.main(), values, &mut out);
+                self.named(&format!("{path}.{name}"), field.main(), values, &mut out)?;
             }
         }
         for (name, fields) in [
@@ -103,6 +132,7 @@ impl<'a> Marker<'a> {
                 hit.insert(name.to_owned(), fields.into());
             }
         }
+        Ok(())
     }
 
     /// The `values` of the `keyword` field at `path` that its index has, as it has them.
@@ -138,11 +168,18 @@ impl<'a> Marker<'a> {
     }
 
     /// Adds the fragments of the field at `path` to `out`, under its own name and those of its aliases.
-    fn named(&self, path: &str, field: &FieldType, values: &Values<'_>, out: &mut Shown) {
+    fn named(
+        &self,
+        path: &str,
+        field: &FieldType,
+        values: &Values<'_>,
+        out: &mut Shown,
+    ) -> Result<(), IndexError> {
         let aliases = self.aliases.iter().filter(|(_, target)| *target == path);
         for name in std::iter::once(path).chain(aliases.map(|(alias, _)| alias.as_str())) {
-            self.field((name, path), field, values, out);
+            self.field((name, path), field, values, out)?;
         }
+        Ok(())
     }
 
     /// Adds the fragments of the field at `path` to `out` as `name`, if it has any.
@@ -152,18 +189,18 @@ impl<'a> Marker<'a> {
         field: &FieldType,
         values: &Values<'_>,
         out: &mut Shown,
-    ) {
+    ) -> Result<(), IndexError> {
         let options = self
             .highlight
             .fields
             .iter()
             .find(|options| glob_matches(&options.pattern, name));
         let Some(options) = options.filter(|_| self.mappings.is_indexed(path)) else {
-            return;
+            return Ok(());
         };
         // OpenSearch highlights a field of this type only by its whole name.
         if options.pattern.contains('*') && self.mappings.typed_parts(path).is_some() {
-            return;
+            return Ok(());
         }
         let matchers: Vec<&Matcher> = self
             .matchers
@@ -171,8 +208,20 @@ impl<'a> Marker<'a> {
             .filter(|matcher| !self.highlight.require_field_match || matcher.field == path)
             .collect();
         if matchers.is_empty() {
-            return;
+            return Ok(());
         }
+        let last = if self.mappings.keeps_offsets(path) {
+            length::check(self.longest, options, None)?;
+            None
+        } else {
+            let read = length::Read {
+                name,
+                values: &values.texts,
+                doc: out.doc,
+            };
+            length::check(self.longest, options, Some(&read))?;
+            options.last_start
+        };
         let sent = values;
         let known: Values<'_>;
         let values = if matches!(field, FieldType::Keyword) {
@@ -185,7 +234,7 @@ impl<'a> Marker<'a> {
         let tokens = match field {
             FieldType::Text(field) => words(values, field),
             FieldType::Keyword => self.whole(path, values),
-            _ => return,
+            _ => return Ok(()),
         };
         let mut marked = vec![false; tokens.len()];
         for matcher in matchers {
@@ -195,7 +244,8 @@ impl<'a> Marker<'a> {
         let found = tokens
             .iter()
             .zip(marked)
-            .filter(|(token, marked)| *marked && token.start < token.end);
+            .filter(|(token, marked)| *marked && token.start < token.end)
+            .filter(|(token, _)| last.is_none_or(|last| length::is_within(token, values, last)));
         let mut found: Vec<&Token<'_>> = found.map(|(token, _)| token).collect();
         found.sort_by_key(|token| (token.value, token.start, token.end));
         for token in found {
@@ -238,6 +288,7 @@ impl<'a> Marker<'a> {
                 out.offsets.insert(name.to_owned(), found.collect());
             }
         }
+        Ok(())
     }
 
     fn escape(&self, piece: &str) -> String {
