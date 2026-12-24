@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 15.3.0
 ---
 
 [`collapse`](../../reference/compatibility/) reads the index once instead of searching for each value: 80,000 values take 0.2 s where they took
