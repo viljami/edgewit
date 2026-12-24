@@ -186,6 +186,7 @@ impl Bound {
                 Val::Whole(count) => Val::Interval(count, *unit),
                 _ => Val::Null,
             },
+            Node::Span(inner, step) => step.start(&of(inner)?),
             Node::Call(run, args) => {
                 let args = args.iter().map(of).collect::<Result<Vec<_>, _>>()?;
                 if args.iter().any(Val::is_null) {

@@ -13,7 +13,13 @@ use edgewit_core::{
     restrict::restrict_meta,
     search::{self, request::SearchRequest},
     settings::Level,
-    sql::{Failure, SqlError, dsl, expression::Context, grouped, parser::Select, rows::Column},
+    sql::{
+        Failure, SqlError, dsl,
+        expression::Context,
+        filter::filter,
+        grouped::{Grouping, Groups, hits::Hits, pushed::Pushed},
+        parser::Select,
+    },
 };
 use serde_json::Value;
 
@@ -116,40 +122,39 @@ impl Runner<'_> {
         Ok(sources(&answered))
     }
 
-    /// The rows of a grouped `select`: its groups, pass by pass and page by page.
+    /// The rows of a grouped `select`, typed as `grouping`: its groups as a search counts them, pass by pass and page by
+    /// page, or from the hits.
     pub async fn grouped(
         &self,
         select: &Select,
-        columns: &[Column],
-        (mappings, context): (&Mappings, &Context),
+        grouping: Grouping,
+        (mappings, context): (&Mappings, Context),
     ) -> Result<Vec<Vec<Value>>, SqlError> {
-        let aggregates = grouped::aggregates(select);
-        let mut groups = Vec::new();
-        for missing in grouped::passes(select) {
-            let mut after = None;
-            loop {
-                let body = grouped::body(
-                    select,
-                    &aggregates,
-                    (mappings, context),
-                    &missing,
-                    after.as_ref(),
-                )?;
-                let answered = self.search(&select.index, &body).await?;
-                let (page, next) = grouped::page(select, &aggregates, &missing, &answered);
-                groups.extend(page);
-                match next {
-                    Some(key) => after = Some(key),
-                    None => break,
+        let filter = filter(select.filter.as_ref(), mappings, &context)?;
+        let mut groups = Groups::default();
+        if let Some(pushed) = Pushed::new(&grouping, &filter, (mappings, &context))? {
+            for missing in pushed.passes() {
+                let mut after = None;
+                loop {
+                    let body = pushed.body(&missing, after.as_ref());
+                    let answered = self.search(&select.index, &body).await?;
+                    after = pushed.add(&grouping, &mut groups, &context, (&missing, &answered))?;
+                    if after.is_none() {
+                        break;
+                    }
                 }
             }
+        } else {
+            let (hits, body) = Hits::new(&grouping, filter, mappings);
+            self.each_page(&select.index, body, |page| {
+                hits.add(&grouping, &mut groups, (&page, &context))?;
+                Ok(false)
+            })
+            .await?;
         }
-        let (select, columns, mappings) = (select.clone(), columns.to_vec(), mappings.clone());
         // Sorting all groups takes its turn among the node's searches.
-        let rows =
-            listening(move || grouped::rows(&select, &columns, &aggregates, &mappings, &groups));
-        match rows.await {
-            Ok(rows) => Ok(rows),
+        match listening(move || grouping.rows(groups, &context)).await {
+            Ok(rows) => rows,
             Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
         }
     }

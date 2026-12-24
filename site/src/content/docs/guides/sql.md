@@ -30,7 +30,7 @@ curl 'localhost:9200/_plugins/_sql' -H 'Content-Type: application/json' -d '{
 
 - `?format=csv` and `?format=raw` answer with plain text.
 - `fetch_size` in the body pages the rows behind a `cursor`: send `{"cursor": "…"}` to the same address for the next page.
-- `GROUP BY` and `HAVING` work with `count`, `sum`, `avg`, `min` and `max`: `SELECT host, avg(bytes) FROM requests GROUP BY host`.
+- `GROUP BY` counts and sums: `SELECT host, avg(bytes) FROM requests GROUP BY host`. See [Groups](#groups).
 - `SHOW TABLES LIKE %` lists the indices, `DESCRIBE TABLES LIKE requests` the fields of one.
 
 ## Ask in PPL
@@ -47,7 +47,7 @@ The commands are `where`, `fields`, `eval`, `sort`, `head`, `rename`, `stats …
 
 ## Functions
 
-A column of `SELECT`, a condition, an order and a value of `eval` may be an expression of these:
+A column of `SELECT`, a condition, a group, an order and a value of `eval` may be an expression of these:
 
 | Kind | Functions |
 |---|---|
@@ -95,6 +95,37 @@ beside it.
   `NULLS LAST` choose.
 - `SELECT DISTINCT host, status` answers each pair once.
 
+## Groups
+
+```sql
+SELECT date_format(ts, '%Y-%m') AS month,
+       count(*) AS requests,
+       100.0 * count(*) FILTER(WHERE status >= 500) / count(*) AS failed_percent,
+       percentile(bytes, 95) AS large
+FROM requests
+WHERE ts >= '2024-01-01'
+GROUP BY month
+HAVING requests > 100
+ORDER BY failed_percent DESC
+```
+
+A group, an aggregate and a `HAVING` may be expressions, and an aggregate may be part of one.
+
+| Aggregates | |
+|---|---|
+| Both languages | `count`, `sum`, `avg`, `min`, `max`, `var_pop`, `var_samp`, `stddev_pop`, `stddev_samp`, `percentile(field, 95)` |
+| SQL | `count(DISTINCT …)`, `variance`, `std`, `stddev`, and `FILTER(WHERE …)` after any of them |
+| PPL | `distinct_count` or `dc`, `median`, `first`, `last`, `list`, `values`, `count(eval(status >= 500))` |
+
+In PPL, `span` makes steps of a number or a time: `ms`, `s`, `m`, `h`, `d`, `w`, `M`, `q` or `y`.
+
+```
+source=requests | eval kb = bytes / 1024 | stats avg(kb), count() by span(ts, 1h) as hour, host
+```
+
+`GROUP BY year(ts)` reads one bucket for each day, not each document. An aggregate of an expression, such as `sum(bytes / 1024)`, reads every
+document that the condition leaves; `sum(bytes) / 1024` does not. Groups come sorted by their keys, those without a value first.
+
 ## Mistakes answer with a reason
 
 A function given the wrong thing says what it takes:
@@ -107,13 +138,13 @@ An empty value makes an empty result, a division by zero too.
 
 ## What does not work yet
 
-- Expressions in `GROUP BY`, in `HAVING` and beside a `GROUP BY`; in PPL, in `stats`.
-- `JOIN`, subqueries, and the functions of full-text search (`match`, `query_string`). A [search](../../reference/compatibility/) does
+- `JOIN`, subqueries, window functions (`OVER`), and the functions of full-text search (`match`, `query_string`). A [search](../../reference/compatibility/) does
   the last.
-- Statements without `fetch_size` return up to 10,000 rows. One whose condition or order is computed ignores `fetch_size` and returns
+- Statements without `fetch_size` return up to 10,000 rows. Groups have no such limit. A statement whose condition or order is computed ignores `fetch_size` and returns
   its rows at once.
 
 With security on, a user needs `cluster:admin/opensearch/ql/sql/query` for SQL, `cluster:admin/opensearch/ppl` for PPL, and the right to
-search the index. Hidden documents and fields stay hidden. The [first](https://github.com/viljami/edgewit/blob/main/docs/adr/0236-expressions-in-sql-and-ppl.md) and
-[second](https://github.com/viljami/edgewit/blob/main/docs/adr/0238-expressions-in-conditions-and-orders.md) decision record
-list where answers differ from OpenSearch's.
+search the index. Hidden documents and fields stay hidden. Three decision records list where answers differ from OpenSearch's: for
+[functions](https://github.com/viljami/edgewit/blob/main/docs/adr/0236-expressions-in-sql-and-ppl.md),
+[conditions and orders](https://github.com/viljami/edgewit/blob/main/docs/adr/0238-expressions-in-conditions-and-orders.md) and
+[groups](https://github.com/viljami/edgewit/blob/main/docs/adr/0239-expressions-in-groups-and-aggregates.md).

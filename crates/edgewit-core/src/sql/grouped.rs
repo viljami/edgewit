@@ -1,372 +1,305 @@
-//! Statements with `GROUP BY` or aggregates (ADR 0047): run as a search of no hits whose aggregations are a
-//! `composite` of the group fields (paged by `after`) with the aggregates under it, or the aggregates alone without
-//! `GROUP BY`. `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET` then apply to the grouped rows.
+//! Statements with `GROUP BY`, `DISTINCT` or aggregates (ADR 0047, ADR 0239): what the rows are grouped by, the
+//! aggregates of each group, and the rows that `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET` leave of them. The groups
+//! come from the buckets of a search where it can count them ([`pushed`]), else from the hits ([`hits`]).
 
-use std::cmp::Ordering;
+use std::{
+    cmp::Ordering,
+    collections::{HashMap, HashSet},
+};
 
-use serde_json::{Map, Value, json};
+use serde_json::Value;
 
 use super::{
-    SqlError, catalog, dsl,
-    expression::Context,
-    filter::filter,
-    parser::{Aggregate, Columns, Condition, Function, Item, Op, Order, Select, aggregate_named},
-    rows::{self, Column},
+    SqlError,
+    expression::{Bound, Call, Context, Dialect, Expr, Tally, bind},
+    kind::Kind,
+    parser::{Columns, Order, Select},
+    rows::{Column, field_kind, hash_order},
 };
-use crate::{
-    aggs::composite::value_order,
-    fields,
-    mapping::{FieldType, Mappings},
-};
+use crate::{aggs::composite::value_order, mapping::Mappings};
 
-/// Groups asked for per page of the `composite`.
-pub const PAGE: u64 = 1000;
+pub mod hits;
+pub mod pushed;
 
-/// The aggregates a grouped statement computes: those of its columns, `HAVING` and `ORDER BY`, each once.
-#[must_use]
-pub fn aggregates(select: &Select) -> Vec<Aggregate> {
-    let mut found: Vec<Aggregate> = Vec::new();
-    let mut add = |aggregate: Aggregate| {
-        if !found.iter().any(|known| known.name == aggregate.name) {
-            found.push(aggregate);
-        }
-    };
-    if let Columns::Named(columns) = &select.columns {
-        for column in columns {
-            if let Item::Aggregate(aggregate) = &column.item {
-                add(aggregate.clone());
-            }
-        }
-    }
-    let mut names = Vec::new();
-    if let Some(having) = &select.having {
-        fields_of(having, &mut names);
-    }
-    names.extend(select.order.iter().map(|order| order.field.clone()));
-    for name in names {
-        if let Some(aggregate) = aggregate_named(&name) {
-            add(aggregate);
-        }
-    }
-    found
+/// What starts the names of a group's keys and aggregates, as no field's does.
+const KEY: &str = "\u{0}g";
+const CALL: &str = "\u{0}a";
+
+/// A grouped statement, typed on the fields it reads.
+#[derive(Debug, Clone)]
+pub struct Grouping {
+    /// The columns of the answer.
+    pub columns: Vec<Column>,
+    keys: Vec<(Expr, Bound)>,
+    calls: Vec<Call>,
+    shown: Vec<Bound>,
+    having: Option<Bound>,
+    order: Vec<(Bound, bool, bool)>,
+    distinct: bool,
+    offset: u64,
+    limit: Option<u64>,
 }
 
-/// The ways a group can lack its `GROUP BY` fields: one pass per subset of them, `true` where the field is missing.
-/// Each pass searches its own groups, as a `composite` cannot yet show a bucket for a missing value.
-#[must_use]
-pub fn passes(select: &Select) -> Vec<Vec<bool>> {
-    let fields = select.group.len();
-    (0..1_u64 << fields)
-        .map(|mask| (0..fields).map(|number| mask >> number & 1 == 1).collect())
-        .collect()
+/// The groups found so far: each by its keys, with a tally for each aggregate.
+#[derive(Debug, Default)]
+pub struct Groups {
+    places: HashMap<String, usize>,
+    found: Vec<(Vec<Value>, Vec<Tally>)>,
 }
 
-/// The search body of one page of the pass `missing`: no hits, the `WHERE` query with the missing fields absent,
-/// and the aggregations, after the key `after`.
-///
-/// # Errors
-///
-/// A field the index does not have.
-pub fn body(
-    select: &Select,
-    aggregates: &[Aggregate],
-    (mappings, context): (&Mappings, &Context),
-    missing: &[bool],
-    after: Option<&Value>,
-) -> Result<Value, SqlError> {
-    let mut metrics = Map::new();
-    for (number, aggregate) in aggregates.iter().enumerate() {
-        if let Some(metric) = metric(aggregate, mappings)? {
-            metrics.insert(format!("a{number}"), metric);
-        }
+impl Grouping {
+    /// `select` on an index with `mappings`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Grouping::new`].
+    pub fn of_index(
+        select: &Select,
+        mappings: &Mappings,
+        dialect: Dialect,
+    ) -> Result<Self, SqlError> {
+        let every = hash_order(mappings.properties.keys().cloned().collect());
+        Self::new(select, &every, dialect, &|name| {
+            field_kind(name, mappings).map(Kind::from)
+        })
     }
-    let filter = filter(select.filter.as_ref(), mappings, context)?;
-    if !filter.rest.is_empty() {
-        return Err(SqlError::unsupported(
-            "A condition on an expression beside GROUP BY or an aggregate",
-        ));
-    }
-    let mut query = filter.query;
-    let mut sources = Vec::new();
-    let mut absent = Vec::new();
-    for (number, (field, missing)) in select.group.iter().zip(missing).enumerate() {
-        let field = dsl::exact(field, mappings)?;
-        if *missing {
-            absent.push(json!({"exists": {"field": field}}));
-        } else {
-            sources.push(json!({format!("g{number}"): {"terms": {"field": field}}}));
-        }
-    }
-    if !absent.is_empty() {
-        query = json!({"bool": {"filter": [query], "must_not": absent}});
-    }
-    if sources.is_empty() {
-        return Ok(json!({"size": 0, "track_total_hits": true, "query": query, "aggs": metrics}));
-    }
-    let mut composite = json!({"size": PAGE, "sources": sources});
-    if let Some(after) = after {
-        composite["after"] = after.clone();
-    }
-    Ok(
-        json!({"size": 0, "query": query, "aggs": {"groups": {"composite": composite, "aggs": metrics}}}),
-    )
-}
 
-/// The aggregation of one aggregate, or `None` for `count(*)`, which a group's document count answers.
-fn metric(aggregate: &Aggregate, mappings: &Mappings) -> Result<Option<Value>, SqlError> {
-    let Some(field) = &aggregate.field else {
-        return Ok(None);
-    };
-    let field = dsl::exact(field, mappings)?;
-    let kind = match aggregate.function {
-        Function::Count if aggregate.distinct => "cardinality",
-        Function::Count => "value_count",
-        Function::Sum => "sum",
-        Function::Avg => "avg",
-        Function::Min => "min",
-        Function::Max => "max",
-    };
-    Ok(Some(json!({kind: {"field": field}})))
-}
-
-/// One group: its key values (in `GROUP BY` order), its document count, and each aggregate's value.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Group {
-    pub keys: Vec<Value>,
-    pub count: u64,
-    pub values: Vec<Value>,
-}
-
-/// The groups of one page's answer in the pass `missing`, and the key to ask the next page after, when there may be
-/// one.
-#[must_use]
-pub fn page(
-    select: &Select,
-    aggregates: &[Aggregate],
-    missing: &[bool],
-    answer: &Value,
-) -> (Vec<Group>, Option<Value>) {
-    let values = |bucket: &Value| -> Vec<Value> {
-        (0..aggregates.len())
-            .map(|number| bucket[format!("a{number}")]["value"].clone())
-            .collect()
-    };
-    let aggregations = &answer["aggregations"];
-    if missing.iter().all(|missing| *missing) {
-        let count = answer["hits"]["total"]["value"].as_u64().unwrap_or(0);
-        // Without `GROUP BY` the one group shows even when empty; a group of missing fields only when it has rows.
-        let found = (select.group.is_empty() || count > 0).then(|| Group {
-            keys: vec![Value::Null; select.group.len()],
-            count,
-            values: values(aggregations),
-        });
-        return (found.into_iter().collect(), None);
-    }
-    let groups = &aggregations["groups"];
-    let buckets = groups["buckets"].as_array().cloned().unwrap_or_default();
-    let found: Vec<Group> = buckets
-        .iter()
-        .map(|bucket| Group {
-            keys: (0..select.group.len())
-                .map(|number| bucket["key"][format!("g{number}")].clone())
+    /// `select` in `dialect` on rows whose fields have the types `field` gives; `*` is `every` field.
+    ///
+    /// # Errors
+    ///
+    /// What `field` answers for a field, a function or an aggregate given what it does not take, and a field that is
+    /// shown without being grouped by where there is no `GROUP BY`.
+    pub fn new(
+        select: &Select,
+        every: &[String],
+        dialect: Dialect,
+        field: &dyn Fn(&str) -> Result<Kind, SqlError>,
+    ) -> Result<Self, SqlError> {
+        let columns: Vec<(&str, Option<&str>, Expr)> = match &select.columns {
+            Columns::All => every
+                .iter()
+                .map(|name| (name.as_str(), None, Expr::Field(name.clone())))
                 .collect(),
-            count: bucket["doc_count"].as_u64().unwrap_or(0),
-            values: values(bucket),
-        })
-        .collect();
-    let more = u64::try_from(found.len()).unwrap_or(u64::MAX) >= PAGE;
-    let after = groups.get("after_key").filter(|_| more).cloned();
-    (found, after)
-}
-
-/// The rows of `groups`, in the order of their keys, missing first: each column's group key or aggregate, `null` for a field not grouped by; then `HAVING`,
-/// `ORDER BY`, `OFFSET` and `LIMIT`.
-#[must_use]
-pub fn rows(
-    select: &Select,
-    columns: &[Column],
-    aggregates: &[Aggregate],
-    mappings: &Mappings,
-    groups: &[Group],
-) -> Vec<Vec<Value>> {
-    let named: Vec<(Option<&str>, &Column)> = match &select.columns {
-        Columns::Named(items) => items
-            .iter()
-            .map(|item| item.alias.as_deref())
-            .zip(columns)
-            .collect(),
-        Columns::All => columns.iter().map(|column| (None, column)).collect(),
-    };
-    let mut groups: Vec<&Group> = groups.iter().collect();
-    groups.sort_by(|left, right| {
-        left.keys
-            .iter()
-            .zip(&right.keys)
-            .map(|(left, right)| value_order(Some(left), Some(right)))
-            .find(|ordering| ordering.is_ne())
-            .unwrap_or(Ordering::Equal)
-    });
-    let mut table: Vec<(Map<String, Value>, Vec<Value>)> = groups
-        .into_iter()
-        .map(|group| {
-            let mut by_name = Map::new();
-            for (field, key) in select.group.iter().zip(&group.keys) {
-                let shown = fields::lookup(mappings, field)
-                    .map_or_else(|| key.clone(), |kind| shown(kind, key));
-                by_name.insert(field.clone(), shown);
-            }
-            for (aggregate, value) in aggregates.iter().zip(&group.values) {
-                by_name.insert(
-                    aggregate.name.clone(),
-                    aggregate_value(aggregate, value, group.count, mappings),
-                );
-            }
-            let row: Vec<Value> = named
+            Columns::Named(columns) => columns
                 .iter()
-                .map(|(alias, column)| {
-                    let value = by_name.get(&column.name).cloned().unwrap_or(Value::Null);
-                    if let Some(alias) = alias {
-                        by_name.insert((*alias).to_owned(), value.clone());
-                    }
-                    value
+                .map(|column| {
+                    let name = column.item.name();
+                    (name, column.alias.as_deref(), column.item.expr())
                 })
-                .collect();
-            (by_name, row)
-        })
-        .collect();
-    if let Some(having) = &select.having {
-        table.retain(|(by_name, _)| holds(having, by_name));
-    }
-    if !select.order.is_empty() {
-        table.sort_by(|(left, _), (right, _)| compare_rows(&select.order, left, right));
-    }
-    let offset = usize::try_from(select.offset).unwrap_or(usize::MAX);
-    let limit = select.limit.map_or(usize::MAX, |limit| {
-        usize::try_from(limit).unwrap_or(usize::MAX)
-    });
-    table
-        .into_iter()
-        .skip(offset)
-        .take(limit)
-        .map(|(_, row)| row)
-        .collect()
-}
-
-/// A group key as its column shows it.
-fn shown(kind: &FieldType, key: &Value) -> Value {
-    match (kind, key) {
-        (FieldType::Date(_) | FieldType::DateNanos(_), Value::Number(millis)) => millis
-            .as_f64()
-            .map_or(Value::Null, |millis| rows::timestamp(whole(millis)).into()),
-        (_, Value::Null) => Value::Null,
-        // A `composite` shows a boolean key as 0 or 1.
-        (FieldType::Boolean, Value::Number(number)) => (number.as_i64() == Some(1)).into(),
-        _ => rows::field_cell(kind, key),
-    }
-}
-
-/// An aggregate's value as its column shows it: counts and integer sums whole, dates as timestamps.
-fn aggregate_value(aggregate: &Aggregate, value: &Value, count: u64, mappings: &Mappings) -> Value {
-    if aggregate.function == Function::Count {
-        return match aggregate.field {
-            None => count.into(),
-            Some(_) => value
-                .as_f64()
-                .map_or(Value::Null, |number| whole(number).into()),
+                .collect(),
         };
-    }
-    let Some(number) = value.as_f64() else {
-        return Value::Null;
-    };
-    if aggregate.function == Function::Avg {
-        return number.into();
-    }
-    let kind = aggregate
-        .field
-        .as_deref()
-        .and_then(|field| fields::lookup(mappings, field));
-    match kind {
-        Some(FieldType::Long | FieldType::Integer | FieldType::Short | FieldType::Byte) => {
-            whole(number).into()
+        let mut aggregates = Vec::new();
+        for expr in columns
+            .iter()
+            .map(|(.., expr)| expr)
+            .chain(&select.having)
+            .chain(select.order.iter().map(|order| &order.expr))
+        {
+            expr.aggregates(&mut aggregates);
         }
-        Some(FieldType::Date(_) | FieldType::DateNanos(_)) => rows::timestamp(whole(number)).into(),
-        _ => number.into(),
-    }
-}
+        let group: Vec<Expr> = if select.group.is_empty() && aggregates.is_empty() {
+            columns.iter().map(|(.., expr)| expr.clone()).collect()
+        } else {
+            select.group.clone()
+        };
+        let keys = group
+            .into_iter()
+            .map(|expr| Ok((expr.clone(), bind(&expr, dialect, field)?)))
+            .collect::<Result<Vec<_>, SqlError>>()?;
+        let calls = aggregates
+            .iter()
+            .map(|aggregate| Call::new(aggregate.clone(), dialect, field))
+            .collect::<Result<Vec<_>, _>>()?;
 
-fn whole(number: f64) -> i64 {
-    // Aggregates of whole numbers are whole; the cast saturates where an f64 is out of i64's range.
-    num_traits::AsPrimitive::<i64>::as_(number.round())
-}
-
-/// The names a condition reads.
-pub(crate) fn fields_of(condition: &Condition, names: &mut Vec<String>) {
-    match condition {
-        Condition::And(left, right) | Condition::Or(left, right) => {
-            fields_of(left, names);
-            fields_of(right, names);
+        // What is shown reads the keys and the aggregates of a group. A field that is no key has no value there.
+        let on_group = |expr: &Expr| {
+            expr.replaced(&|part| {
+                if let Some(at) = keys.iter().position(|(key, _)| key == part) {
+                    return Some(Expr::Field(format!("{KEY}{at}")));
+                }
+                let Expr::Aggregate(aggregate) = part else {
+                    return None;
+                };
+                let at = aggregates.iter().position(|known| *known == **aggregate)?;
+                Some(Expr::Field(format!("{CALL}{at}")))
+            })
+        };
+        let kind = |name: &str| match place(name) {
+            Some(Place::Key(at)) => Ok(keys[at].1.kind.clone()),
+            Some(Place::Call(at)) => Ok(calls[at].kind.clone()),
+            None => field(name),
+        };
+        let bound = |expr: &Expr| bind(&on_group(expr), dialect, &kind);
+        let mut shown = Vec::new();
+        let mut answered = Vec::new();
+        for (name, alias, expr) in &columns {
+            if keys.is_empty() {
+                let mut read = Vec::new();
+                on_group(expr).fields(&mut read);
+                if let Some(missing) = read.iter().find(|name| place(name).is_none()) {
+                    field(missing)?;
+                    return Err(SqlError::semantic(format!(
+                        "Explicit GROUP BY clause is required because expression [{name}] contains non-aggregated \
+                         column"
+                    )));
+                }
+            }
+            let bound = bound(expr)?;
+            answered.push(Column {
+                alias: alias.map(str::to_owned),
+                ..Column::plain(*name, bound.kind.clone())
+            });
+            shown.push(bound);
         }
-        Condition::Not(inner) => fields_of(inner, names),
-        Condition::Compare { field, .. }
-        | Condition::In { field, .. }
-        | Condition::Between { field, .. }
-        | Condition::Like { field, .. }
-        | Condition::Null { field, .. } => names.push(field.clone()),
-    }
-}
-
-/// Whether a grouped row, by column name, meets `condition`. A comparison with `null` is not met.
-pub(crate) fn holds(condition: &Condition, row: &Map<String, Value>) -> bool {
-    let value = |field: &str| row.get(field).cloned().unwrap_or(Value::Null);
-    match condition {
-        Condition::And(left, right) => holds(left, row) && holds(right, row),
-        Condition::Or(left, right) => holds(left, row) || holds(right, row),
-        Condition::Not(inner) => !holds(inner, row),
-        Condition::Compare {
-            field,
-            op,
-            value: wanted,
-        } => compare(&value(field), wanted).is_some_and(|ordering| match op {
-            Op::Eq => ordering == Ordering::Equal,
-            Op::Ne => ordering != Ordering::Equal,
-            Op::Lt => ordering == Ordering::Less,
-            Op::Le => ordering != Ordering::Greater,
-            Op::Gt => ordering == Ordering::Greater,
-            Op::Ge => ordering != Ordering::Less,
-        }),
-        Condition::In {
-            field,
-            values,
-            negated,
-        } => {
-            let found = values
+        let order = |order: &Order| Ok((bound(&order.expr)?, order.ascending, order.nulls_first));
+        Ok(Self {
+            shown,
+            having: select.having.as_ref().map(bound).transpose()?,
+            order: select
+                .order
                 .iter()
-                .any(|wanted| compare(&value(field), wanted) == Some(Ordering::Equal));
-            found != *negated
-        }
-        Condition::Between {
-            field,
-            low,
-            high,
-            negated,
-        } => {
-            let actual = value(field);
-            let within = compare(&actual, low).is_some_and(|ordering| ordering != Ordering::Less)
-                && compare(&actual, high).is_some_and(|ordering| ordering != Ordering::Greater);
-            within != *negated
-        }
-        Condition::Like {
-            field,
-            pattern,
-            negated,
-        } => {
-            let matched = value(field)
-                .as_str()
-                .is_some_and(|text| catalog::like(&text.to_lowercase(), &pattern.to_lowercase()));
-            matched != *negated
-        }
-        Condition::Null { field, negated } => value(field).is_null() != *negated,
+                .map(order)
+                .collect::<Result<_, SqlError>>()?,
+            columns: answered,
+            keys,
+            calls,
+            distinct: select.distinct,
+            offset: select.offset,
+            limit: select.limit,
+        })
     }
+
+    /// The grouping, on rows that were counted before: there the sum of no value is `NULL`.
+    #[must_use]
+    pub fn of_rows(mut self) -> Self {
+        for call in &mut self.calls {
+            call.is_zero = false;
+        }
+        self
+    }
+
+    /// Adds the row that `field` reads to its group.
+    ///
+    /// # Errors
+    ///
+    /// A value that cannot be computed.
+    pub fn add(
+        &self,
+        groups: &mut Groups,
+        context: &Context,
+        field: &dyn Fn(&str) -> Value,
+    ) -> Result<(), SqlError> {
+        let keys = self
+            .keys
+            .iter()
+            .map(|(_, key)| key.evaluate(context, field))
+            .collect::<Result<_, _>>()?;
+        let tallies = groups.at(keys, &self.calls);
+        for (tally, call) in tallies.iter_mut().zip(&self.calls) {
+            tally.add(call, context, field)?;
+        }
+        Ok(())
+    }
+
+    /// The rows of `groups`, in the order of their keys, `NULL` first, then as `HAVING`, `ORDER BY`, `OFFSET` and
+    /// `LIMIT` have them.
+    ///
+    /// # Errors
+    ///
+    /// A value that cannot be computed.
+    pub fn rows(&self, mut groups: Groups, context: &Context) -> Result<Vec<Vec<Value>>, SqlError> {
+        if self.keys.is_empty() {
+            // Without a `GROUP BY` the one group shows even when it has no rows.
+            groups.at(Vec::new(), &self.calls);
+        }
+        groups.found.sort_by(|(left, _), (right, _)| {
+            left.iter()
+                .zip(right)
+                .map(|(left, right)| value_order(Some(left), Some(right)))
+                .find(|ordering| ordering.is_ne())
+                .unwrap_or(Ordering::Equal)
+        });
+        let mut table: Vec<(Vec<Value>, Vec<Value>)> = Vec::new();
+        let mut seen = HashSet::new();
+        for (keys, tallies) in groups.found {
+            let values: Vec<Value> = tallies
+                .iter()
+                .zip(&self.calls)
+                .map(|(tally, call)| tally.value(call))
+                .collect();
+            let read = |name: &str| match place(name) {
+                Some(Place::Key(at)) => keys[at].clone(),
+                Some(Place::Call(at)) => values[at].clone(),
+                None => Value::Null,
+            };
+            if let Some(having) = &self.having
+                && !having.is_met(context, &read)?
+            {
+                continue;
+            }
+            let row = self
+                .shown
+                .iter()
+                .map(|shown| shown.evaluate(context, &read))
+                .collect::<Result<Vec<_>, _>>()?;
+            if self.distinct && !seen.insert(Value::Array(row.clone()).to_string()) {
+                continue;
+            }
+            let order = self
+                .order
+                .iter()
+                .map(|(by, ..)| by.evaluate(context, &read))
+                .collect::<Result<_, _>>()?;
+            table.push((order, row));
+        }
+        table.sort_by(|(left, _), (right, _)| {
+            self.order
+                .iter()
+                .zip(left.iter().zip(right))
+                .map(|((_, ascending, nulls_first), pair)| {
+                    compare_values(pair, *ascending, *nulls_first)
+                })
+                .find(|ordering| ordering.is_ne())
+                .unwrap_or(Ordering::Equal)
+        });
+        let count = |rows: u64| usize::try_from(rows).unwrap_or(usize::MAX);
+        Ok(table
+            .into_iter()
+            .skip(count(self.offset))
+            .take(self.limit.map_or(usize::MAX, count))
+            .map(|(_, row)| row)
+            .collect())
+    }
+}
+
+impl Groups {
+    /// The tallies of the group with `keys`, new ones for `calls` where there is none yet.
+    fn at(&mut self, keys: Vec<Value>, calls: &[Call]) -> &mut Vec<Tally> {
+        let place = Value::Array(keys);
+        let next = self.found.len();
+        let at = *self.places.entry(place.to_string()).or_insert(next);
+        if at == next
+            && let Value::Array(keys) = place
+        {
+            self.found
+                .push((keys, calls.iter().map(Tally::new).collect()));
+        }
+        &mut self.found[at].1
+    }
+}
+
+/// What a name stands for on a group.
+enum Place {
+    Key(usize),
+    Call(usize),
+}
+
+fn place(name: &str) -> Option<Place> {
+    let at = |prefix: &str| name.strip_prefix(prefix)?.parse().ok();
+    at(KEY)
+        .map(Place::Key)
+        .or_else(|| at(CALL).map(Place::Call))
 }
 
 /// How two values compare: numbers as numbers, strings and booleans as themselves; `None` with `null` or across
@@ -404,25 +337,6 @@ pub(crate) fn compare_values(
             }
         }
     }
-}
-
-/// The order of two grouped rows by `order`: `null` first or last as each order asks.
-pub(crate) fn compare_rows(
-    order: &[Order],
-    left: &Map<String, Value>,
-    right: &Map<String, Value>,
-) -> Ordering {
-    for by in order {
-        let (left, right) = (
-            left.get(&by.field).unwrap_or(&Value::Null),
-            right.get(&by.field).unwrap_or(&Value::Null),
-        );
-        let ordering = compare_values((left, right), by.ascending, by.nulls_first);
-        if ordering != Ordering::Equal {
-            return ordering;
-        }
-    }
-    Ordering::Equal
 }
 
 #[cfg(test)]

@@ -60,10 +60,10 @@ async fn every_node_answers_a_statement_from_all_shards() {
     }
 }
 
-/// A condition or an order that takes more than an index has goes through the hits of every shard, and leaves no scroll.
-#[tokio::test(flavor = "multi_thread")]
-async fn what_is_computed_goes_through_the_hits_of_all_shards() {
-    const MANY: i64 = 2_500;
+/// How many documents `many_logs` has: `n` counts them from 0.
+const MANY: i64 = 2_500;
+
+async fn many_logs() -> Cluster {
     let cluster = Cluster::start().await;
     let coordinator = cluster.logs(LOGS).await;
     let more: Vec<String> = (10..MANY)
@@ -74,6 +74,52 @@ async fn what_is_computed_goes_through_the_hits_of_all_shards() {
         .call(coordinator, Method::POST, bulk, Some(&more.concat()))
         .await;
     assert_eq!((status, &answer["errors"]), (StatusCode::OK, &json!(false)));
+    cluster
+}
+
+/// Groups by an expression are counted from every shard once, by the index or from the hits, and leave no scroll.
+#[tokio::test(flavor = "multi_thread")]
+async fn groups_by_expressions_count_all_shards() {
+    let cluster = many_logs().await;
+    for at in 0..cluster.nodes.len() {
+        for (path, query, expected) in [
+            // By the index: one bucket for each tag.
+            (
+                "_sql",
+                "SELECT length(tag) l, count(*), max(n) FROM logs GROUP BY l",
+                json!([[1, 2_490, 2_499], [2, 10, 9]]),
+            ),
+            // From the hits.
+            (
+                "_sql",
+                "SELECT n % 2, count(*), sum(n * 2), count(DISTINCT n % 100) FROM logs GROUP BY n % 2",
+                json!([[0, 1_250, 3_122_500, 50], [1, 1_250, 3_125_000, 50]]),
+            ),
+            (
+                "_sql",
+                "SELECT upper(tag), count(*) FROM logs WHERE n % 1000 = 999 GROUP BY upper(tag)",
+                json!([["T", 2]]),
+            ),
+            (
+                "_ppl",
+                "source=logs | stats count() by span(n, 1000)",
+                json!([[1_000, 0], [1_000, 1_000], [500, 2_000]]),
+            ),
+        ] {
+            let found = rows(&cluster, at, path, query).await;
+            assert_eq!(found, expected, "{query}");
+        }
+
+        let all = "/_search/scroll/_all";
+        let (_, freed) = cluster.call(at, Method::DELETE, all, None).await;
+        assert_eq!(freed["num_freed"], 0, "{freed}");
+    }
+}
+
+/// A condition or an order that takes more than an index has goes through the hits of every shard, and leaves no scroll.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_computed_goes_through_the_hits_of_all_shards() {
+    let cluster = many_logs().await;
     for at in 0..cluster.nodes.len() {
         let rarest = "SELECT n FROM logs WHERE n % 1000 = 999 ORDER BY abs(n - 2000), n";
         assert_eq!(
@@ -173,6 +219,28 @@ async fn a_restricted_user_selects_only_what_the_roles_leave() {
         let probe = json!({"query": "SELECT _id FROM people WHERE length(ssn) > 0"});
         let (status, answer) = ask(&cluster, at, "_sql", probe).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+        for (query, expected) in [
+            (
+                "SELECT count(*) FROM people GROUP BY length(ssn)",
+                StatusCode::BAD_REQUEST,
+            ),
+            (
+                "SELECT max(length(ssn)) FROM people",
+                StatusCode::BAD_REQUEST,
+            ),
+            (
+                "SELECT count(*) FROM people GROUP BY upper(note)",
+                StatusCode::FORBIDDEN,
+            ),
+        ] {
+            let (status, answer) = ask(&cluster, at, "_sql", json!({"query": query})).await;
+            assert_eq!(status, expected, "{query}: {answer}");
+        }
+        let grouped = "SELECT length(owner), count(*), sum(length(owner)) FROM people GROUP BY 1";
+        assert_eq!(
+            rows(&cluster, at, "_sql", grouped).await,
+            json!([[4, 3, 12]])
+        );
         let counted = "source=people | stats count() by owner";
         assert_eq!(
             rows(&cluster, at, "_ppl", counted).await,

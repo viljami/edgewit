@@ -72,11 +72,11 @@
 
 | `PUT`, `GET [/{index}]/_settings`, `GET [/{index}]/_settings/{name}` | Get and change index settings, with `flat_settings`; without an index, those of every index (14.11.0) |
 
-| `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, [expressions](../../guides/sql/#functions) (arithmetic, `CASE`, `CAST`, and 137 functions) or aggregates (`count`, `sum`, `avg`, `min`, `max`) with `WHERE` and `ORDER BY` on fields and [expressions](../../guides/sql/#conditions-and-orders), `DISTINCT`, `GROUP BY`, `HAVING`, `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
+| `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, [expressions](../../guides/sql/#functions) (arithmetic, `CASE`, `CAST`, and 137 functions) and [aggregates](../../guides/sql/#groups), with `DISTINCT`, `WHERE`, `GROUP BY`, `HAVING` and `ORDER BY` on fields and expressions, `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
 
 | `POST /_plugins/_sql/close` | Frees a cursor that `fetch_size` opened |
 
-| `POST /_plugins/_ppl` | PPL `source=` with `where`, `fields`, `sort`, `head`, `rename`, `stats ... by`, `eval`, `dedup`, `top` and `rare`, answered in `jdbc`, `csv` or `raw` |
+| `POST /_plugins/_ppl` | PPL `source=` with `where`, `fields`, `sort`, `head`, `rename`, `stats ... by` with [`span`](../../guides/sql/#groups), `eval`, `dedup`, `top` and `rare`, answered in `jdbc`, `csv` or `raw` |
 
 | `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query as Lucene shows it, without the `dls` filter of the user's roles (3.55.0). In a cluster too, on the shards' nodes (3.45.0) |
 

@@ -1,9 +1,9 @@
 //! What a statement's names stand for: a field written with its index's name or alias (`e.k`), a column by its alias or
-//! its number in `GROUP BY` and `ORDER BY`, and the columns that `DISTINCT` tells rows apart by.
+//! its number in `GROUP BY` and `ORDER BY`.
 
 use serde_json::Value;
 
-use super::{Column, Columns, Item, Order, Parser, Token, is_reserved, number};
+use super::{Column, Columns, Order, Parser, Token, is_reserved};
 use crate::sql::{SqlError, expression::Expr};
 
 /// `tokens` with the name or the alias of the index left out of the fields' names: `SELECT e.k FROM ex e` asks for `k`.
@@ -55,19 +55,14 @@ pub(super) fn unqualified(mut tokens: Vec<(Token, usize)>) -> Vec<(Token, usize)
     tokens
 }
 
-/// The fields of `columns`, by which `DISTINCT` tells rows apart.
-pub(super) fn distinct(columns: &Columns) -> Result<Vec<String>, SqlError> {
-    let fields = match columns {
-        Columns::Named(columns) => columns
-            .iter()
-            .map(|column| match &column.item {
-                Item::Field(name) => Some(name.clone()),
-                Item::Aggregate(_) | Item::Expression(_) => None,
-            })
-            .collect(),
-        Columns::All => None,
-    };
-    fields.ok_or_else(|| SqlError::unsupported("DISTINCT of more than fields"))
+/// `expr` with what each alias of `columns` stands for in its place.
+pub(super) fn unaliased(expr: &Expr, columns: &Columns) -> Expr {
+    expr.replaced(&|part| match part {
+        Expr::Field(_) => column(columns, part).map(|column| column.item.expr()),
+        // An aggregate is of the fields of the rows.
+        Expr::Aggregate(_) => Some(part.clone()),
+        _ => None,
+    })
 }
 
 /// The column that a name, its alias, or a number, its place from 1, stands for.
@@ -93,11 +88,7 @@ impl Order {
         let Some(column) = column(columns, &self.expr) else {
             return self;
         };
-        let field = column.item.name().to_owned();
-        let expr = match &column.item {
-            Item::Expression(expression) => expression.expr.clone(),
-            Item::Field(_) | Item::Aggregate(_) => Expr::Field(field.clone()),
-        };
+        let (field, expr) = (column.item.name().to_owned(), column.item.expr());
         Self {
             field,
             expr,
@@ -116,26 +107,23 @@ impl Parser {
         !names_a_column && self.take_keyword("DISTINCT")
     }
 
-    /// A field to group by, by its name, or as a column by its alias or its place.
-    pub(super) fn group(&mut self, columns: &Columns) -> Result<String, SqlError> {
-        let written = match self.tokens.get(self.at) {
-            Some((Token::Number(text), _)) => {
-                let place = number(text).ok_or_else(|| self.unexpected())?;
-                self.at += 1;
-                Expr::Literal(place)
-            }
-            _ => Expr::Field(self.name()?),
-        };
-        match (
-            column(columns, &written).map(|column| &column.item),
-            written,
-        ) {
-            (Some(Item::Field(name)), _) => Ok(name.clone()),
-            (None, Expr::Field(name)) => Ok(name),
-            (Some(Item::Expression(_)), _) => {
-                Err(SqlError::unsupported("An expression in GROUP BY"))
-            }
-            _ => Err(self.unexpected_before()),
+    /// What to group by: a field or an expression, or a column by its alias or its place.
+    pub(super) fn group(&mut self, columns: &Columns) -> Result<Expr, SqlError> {
+        let written = self.condition()?;
+        if let Some(column) = column(columns, &written) {
+            let expr = column.item.expr();
+            return if expr.has_aggregate() {
+                Err(self.unexpected_before())
+            } else {
+                Ok(expr)
+            };
+        }
+        match &written {
+            Expr::Literal(Value::Number(place)) => Err(SqlError::semantic(format!(
+                "Ordinal [{place}] is out of bound of select item list"
+            ))),
+            _ if written.has_aggregate() => Err(self.unexpected_before()),
+            _ => Ok(written),
         }
     }
 }

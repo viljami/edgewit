@@ -1,6 +1,7 @@
+use rstest::rstest;
 use serde_json::json;
 
-use super::{columns, plan};
+use super::{check, plan};
 use crate::{
     mapping::{FieldType, Mappings},
     ppl::{
@@ -8,13 +9,15 @@ use crate::{
         parser::{Command, parse},
     },
     sql::{
-        expression::{Expr, Join},
+        expression::{Dialect, Expr, Join},
+        grouped::Grouping,
         parser::{Columns, Op, compared},
     },
 };
 
 fn planned(query: &str) -> super::Plan {
-    plan(&parse(query).unwrap_or_else(|error| panic!("{error:?}")))
+    let query = parse(query).unwrap_or_else(|error| panic!("{error:?}"));
+    plan(&query).unwrap_or_else(|error| panic!("{error:?}"))
 }
 
 fn mappings() -> Mappings {
@@ -66,12 +69,14 @@ fn a_head_before_a_sort_leaves_the_sort_to_the_rows() {
 fn stats_runs_grouped_with_aggregates_first_and_sums_of_floats_as_doubles() {
     let found = planned("source=a | where n > 0 | stats sum(f), count() as c by k | sort c");
 
-    let typed = columns(&found.select, &mappings()).unwrap_or_default();
+    let typed = Grouping::of_index(&found.select, &mappings(), Dialect::Ppl);
 
-    assert_eq!(found.select.group, ["k"]);
+    assert_eq!(found.select.group, [Expr::Field("k".to_owned())]);
     assert_eq!(found.rest.len(), 1);
     assert_eq!(
         typed
+            .map(|grouping| grouping.columns)
+            .unwrap_or_default()
             .iter()
             .map(|column| (column.name.as_str(), column.kind.clone()))
             .collect::<Vec<_>>(),
@@ -84,11 +89,26 @@ fn stats_runs_grouped_with_aggregates_first_and_sums_of_floats_as_doubles() {
 }
 
 #[test]
-fn an_unknown_field_is_not_found() {
-    let found = planned("source=a | stats avg(nope)");
+fn a_stats_after_a_head_is_of_the_rows() {
+    let found = planned("source=a | where n > 0 | head 3 | stats count() by k");
 
     assert_eq!(
-        columns(&found.select, &mappings()),
+        (found.select.limit, found.select.is_grouped()),
+        (Some(3), false)
+    );
+    assert!(matches!(found.rest.as_slice(), [Command::Stats(_)]));
+}
+
+#[rstest]
+#[case::an_aggregate("stats avg(nope)")]
+#[case::a_group("stats count() by nope")]
+#[case::a_condition("where nope = 1")]
+#[case::an_order("sort nope")]
+fn an_unknown_field_is_not_found(#[case] commands: &str) {
+    let found = planned(&format!("source=a | {commands}"));
+
+    assert_eq!(
+        check(&found.select, &mappings()),
         Err(field_not_found("nope"))
     );
 }

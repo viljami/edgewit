@@ -6,8 +6,8 @@ use crate::{
     ppl::{syntax, unsupported},
     sql::{
         SqlError,
-        expression::{Expr, Join},
-        parser::{Aggregate, Function, Op, Order, compared},
+        expression::{Aggregate, Expr, Function, Join},
+        parser::{Column, Columns, Expression, Item, Op, Order, Select, compared},
     },
 };
 
@@ -21,6 +21,23 @@ fn field(name: &str) -> Expr {
 
 fn literal(value: Value) -> Expr {
     Expr::Literal(value)
+}
+
+/// A column that counts the rows, or the values of `field` once each.
+fn counted(of: Option<&str>, name: &str, alias: Option<&str>) -> Column {
+    let aggregate = Aggregate {
+        function: Function::Count,
+        argument: of.map(field),
+        distinct: of.is_some(),
+        filter: None,
+    };
+    Column {
+        item: Item::Expression(Expression {
+            expr: aggregate.into(),
+            name: owned(name),
+        }),
+        alias: alias.map(owned),
+    }
 }
 
 #[test]
@@ -64,29 +81,18 @@ fn a_pipeline_is_read() {
                 ]),
                 Command::Head { count: 5, from: 2 },
                 Command::Rename(vec![(owned("k"), owned("key"))]),
-                Command::Stats {
-                    aggregates: vec![
-                        (
-                            Aggregate {
-                                function: Function::Count,
-                                field: None,
-                                distinct: false,
-                                name: owned("count()")
-                            },
-                            Some(owned("c")),
-                        ),
-                        (
-                            Aggregate {
-                                function: Function::Count,
-                                field: Some(owned("k")),
-                                distinct: true,
-                                name: owned("dc(k)")
-                            },
-                            None,
-                        ),
-                    ],
-                    by: vec![owned("key")],
-                },
+                Command::Stats(Box::new(Select {
+                    columns: Columns::Named(vec![
+                        counted(None, "count()", Some("c")),
+                        counted(Some("k"), "dc(k)", None),
+                        Column {
+                            item: Item::Field(owned("key")),
+                            alias: None
+                        },
+                    ]),
+                    group: vec![field("key")],
+                    ..Select::default()
+                })),
             ],
         })
     );

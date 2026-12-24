@@ -1,8 +1,6 @@
 //! What a statement of SQL says, as the parser hands it on.
 
-use serde_json::Value;
-
-use crate::sql::expression::Expr;
+use crate::sql::expression::{Expr, Join};
 
 /// A statement.
 #[derive(Debug, Clone, PartialEq)]
@@ -31,16 +29,18 @@ impl Statement {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Select {
+    /// Whether rows that are the same are answered once.
+    pub distinct: bool,
     pub columns: Columns,
     /// Empty without a `FROM`: the one row of a `SELECT` of values.
     pub index: String,
     pub filter: Option<Expr>,
-    /// `GROUP BY` fields.
-    pub group: Vec<String>,
-    /// `HAVING`: a condition on the columns of the grouped rows, by name or alias.
-    pub having: Option<Condition>,
+    /// What `GROUP BY` tells rows apart by.
+    pub group: Vec<Expr>,
+    /// `HAVING`: a condition on the grouped rows.
+    pub having: Option<Expr>,
     pub order: Vec<Order>,
     pub limit: Option<u64>,
     pub offset: u64,
@@ -51,14 +51,21 @@ impl Select {
     pub(super) fn of_values(columns: Columns) -> Self {
         Self {
             columns,
-            index: String::new(),
-            filter: None,
-            group: Vec::new(),
-            having: None,
-            order: Vec::new(),
-            limit: None,
-            offset: 0,
+            ..Self::default()
         }
+    }
+
+    /// The statement with a `HAVING` that has no groups to choose from as a part of the `WHERE`.
+    pub(super) fn filtered(mut self) -> Self {
+        if !self.is_grouped()
+            && let Some(having) = self.having.take()
+        {
+            self.filter = Some(match self.filter {
+                Some(filter) => Expr::Join(Join::And, Box::new(filter), Box::new(having)),
+                None => having,
+            });
+        }
+        self
     }
 
     /// Whether the statement reads an index: it has a `FROM`.
@@ -67,18 +74,21 @@ impl Select {
         !self.index.is_empty()
     }
 
-    /// Whether the statement answers grouped rows: it has `GROUP BY` or an aggregate.
+    /// Whether the statement answers grouped rows: it has `DISTINCT`, `GROUP BY` or an aggregate.
     #[must_use]
     pub fn is_grouped(&self) -> bool {
-        !self.group.is_empty()
-            || matches!(&self.columns, Columns::Named(columns)
-                if columns.iter().any(|column| matches!(column.item, Item::Aggregate(_))))
+        self.distinct
+            || !self.group.is_empty()
+            || self.columns.have_aggregate()
+            || self.having.iter().any(Expr::has_aggregate)
+            || self.order.iter().any(|order| order.expr.has_aggregate())
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum Columns {
     /// `*`: every top-level field.
+    #[default]
     All,
     Named(Vec<Column>),
 }
@@ -88,6 +98,12 @@ impl Columns {
     pub(super) fn are_values(&self) -> bool {
         matches!(self, Self::Named(columns)
             if columns.iter().all(|column| matches!(column.item, Item::Expression(_))))
+            && !self.have_aggregate()
+    }
+
+    fn have_aggregate(&self) -> bool {
+        matches!(self, Self::Named(columns)
+            if columns.iter().any(|column| column.item.expr().has_aggregate()))
     }
 }
 
@@ -97,15 +113,14 @@ pub struct Column {
     pub alias: Option<String>,
 }
 
-/// What a column shows: a field, an aggregate of the rows of a group, or an expression (ADR 0050).
+/// What a column shows: a field, or an expression (ADR 0050), an aggregate too.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Item {
     Field(String),
-    Aggregate(Aggregate),
     Expression(Expression),
 }
 
-/// A computed column: the expression, and its name as written (`upper(k)`, `n + 1`).
+/// A computed column: the expression, and its name as written (`upper(k)`, `count(*)`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Expression {
     pub expr: Expr,
@@ -113,90 +128,34 @@ pub struct Expression {
 }
 
 impl Item {
-    /// The column's name: the field, or the aggregate or expression as written (`count(*)`).
+    /// The column's name: the field, or the expression as written (`count(*)`).
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
             Self::Field(field) => field,
-            Self::Aggregate(aggregate) => &aggregate.name,
             Self::Expression(expression) => &expression.name,
+        }
+    }
+
+    /// What the column shows, as an expression.
+    #[must_use]
+    pub fn expr(&self) -> Expr {
+        match self {
+            Self::Field(name) => Expr::Field(name.clone()),
+            Self::Expression(expression) => expression.expr.clone(),
         }
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Aggregate {
-    pub function: Function,
-    /// The field, or `None` for `count(*)`.
-    pub field: Option<String>,
-    pub distinct: bool,
-    /// As written: `count(*)`, `avg(n)`, `count(DISTINCT k)`.
-    pub name: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Function {
-    Count,
-    Sum,
-    Avg,
-    Min,
-    Max,
-}
-
-impl Function {
-    pub(super) fn named(name: &str) -> Option<Self> {
-        Some(match name.to_ascii_lowercase().as_str() {
-            "count" => Self::Count,
-            "sum" => Self::Sum,
-            "avg" => Self::Avg,
-            "min" => Self::Min,
-            "max" => Self::Max,
-            _ => return None,
-        })
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Order {
-    /// As written: a field, an aggregate, an alias or an expression.
+    /// As written: a field, an alias or an expression.
     pub field: String,
-    /// The same as an expression, an aggregate by its name.
+    /// The same as an expression.
     pub expr: Expr,
     pub ascending: bool,
     /// Whether rows without the field come first: by default first ascending and last descending.
     pub nulls_first: bool,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Condition {
-    And(Box<Condition>, Box<Condition>),
-    Or(Box<Condition>, Box<Condition>),
-    Not(Box<Condition>),
-    Compare {
-        field: String,
-        op: Op,
-        value: Value,
-    },
-    In {
-        field: String,
-        values: Vec<Value>,
-        negated: bool,
-    },
-    Between {
-        field: String,
-        low: Value,
-        high: Value,
-        negated: bool,
-    },
-    Like {
-        field: String,
-        pattern: String,
-        negated: bool,
-    },
-    Null {
-        field: String,
-        negated: bool,
-    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

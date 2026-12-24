@@ -1,13 +1,10 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{
-    Aggregate, Column, Columns, Condition, Function, Item, Op, Order, Select, Statement, compared,
-    parse,
-};
+use super::{Column, Columns, Expression, Item, Op, Order, Select, Statement, compared, parse};
 use crate::sql::{
     SqlError,
-    expression::{Expr, Join},
+    expression::{Aggregate, Expr, Function, Join},
 };
 
 fn field(name: &str) -> String {
@@ -50,6 +47,7 @@ fn a_full_select_is_read() {
     assert_eq!(
         select,
         Ok(Select {
+            distinct: false,
             columns: Columns::Named(vec![column("k", Some("key")), column("o.x", None),]),
             index: field("logs-*"),
             filter: Some(Expr::Join(
@@ -120,6 +118,12 @@ fn mysql_limit_takes_the_offset_first() {
 #[rstest]
 #[case::missing_columns("SELECT FROM sq", SqlError::parser("FROM", 11))]
 #[case::early_end("SELECT k FROM sq WHERE", SqlError::eof())]
+#[case::a_group_by_an_aggregate("SELECT count(*) FROM sq GROUP BY 1", SqlError::parser("1", 34))]
+#[case::a_place_past_the_columns(
+    "SELECT k FROM sq GROUP BY 2",
+    SqlError::semantic("Ordinal [2] is out of bound of select item list")
+)]
+#[case::a_percentile_without_a_percent("SELECT percentile(n) FROM sq", SqlError::parser(")", 20))]
 #[case::not_a_query("SELEC", SqlError::not_a_query("SELEC"))]
 #[case::trailing("SELECT k FROM sq sq sq", SqlError::parser("sq", 22))]
 #[case::show(
@@ -141,44 +145,112 @@ fn bad_statements_are_refused_as_opensearch_refuses_them(
 
 #[test]
 fn a_grouped_select_is_read() {
-    let read = select(
+    let read_select = select(
         "SELECT k, count(*) AS c, avg(n), COUNT(DISTINCT t) FROM sq GROUP BY k HAVING c > 1 ORDER BY count(*) DESC",
     );
 
-    let aggregate = |function, field: Option<&str>, distinct, name: &str| Column {
-        item: Item::Aggregate(Aggregate {
-            function,
-            field: field.map(str::to_owned),
-            distinct,
-            name: name.to_owned(),
-        }),
-        alias: None,
+    let aggregate = |function, argument: Option<&str>, distinct| Aggregate {
+        function,
+        argument: argument.map(read),
+        distinct,
+        filter: None,
     };
-    let mut counted = aggregate(Function::Count, None, false, "count(*)");
-    counted.alias = Some(field("c"));
+    let shown = |aggregate: Aggregate, name: &str, alias: Option<&str>| Column {
+        item: Item::Expression(Expression {
+            expr: aggregate.into(),
+            name: field(name),
+        }),
+        alias: alias.map(field),
+    };
+    let count = || aggregate(Function::Count, None, false);
     assert_eq!(
-        read.map(|select| (select.columns, select.group, select.having, select.order)),
-        Ok((
-            Columns::Named(vec![
+        read_select,
+        Ok(Select {
+            columns: Columns::Named(vec![
                 column("k", None),
-                counted,
-                aggregate(Function::Avg, Some("n"), false, "avg(n)"),
-                aggregate(Function::Count, Some("t"), true, "COUNT(DISTINCT t)"),
+                shown(count(), "count(*)", Some("c")),
+                shown(aggregate(Function::Avg, Some("n"), false), "avg(n)", None),
+                shown(
+                    aggregate(Function::Count, Some("t"), true),
+                    "COUNT(DISTINCT t)",
+                    None
+                ),
             ]),
-            vec![field("k")],
-            Some(Condition::Compare {
-                field: field("c"),
-                op: Op::Gt,
-                value: json!(1)
-            }),
-            vec![Order {
+            index: field("sq"),
+            group: vec![read("k")],
+            having: Some(Expr::Compare(
+                Op::Gt,
+                Box::new(count().into()),
+                Box::new(value(json!(1)))
+            )),
+            order: vec![Order {
                 field: field("count(*)"),
-                expr: Expr::Field(field("count(*)")),
+                expr: count().into(),
                 ascending: false,
                 nulls_first: false
             }],
-        ))
+            ..Select::default()
+        })
     );
+}
+
+#[rstest]
+#[case::of_an_expression("max( n + 1 )", Function::Max, Some("n + 1"), None)]
+#[case::of_some_rows("count(*) FILTER(WHERE n > 1)", Function::Count, None, Some("n > 1"))]
+#[case::another_name("STDDEV(n)", Function::StddevPop, Some("n"), None)]
+fn aggregates_are_read(
+    #[case] text: &str,
+    #[case] function: Function,
+    #[case] argument: Option<&str>,
+    #[case] filter: Option<&str>,
+) {
+    let expr = |text: &str| {
+        let select = select(&format!("SELECT * FROM a WHERE {text}"));
+        select
+            .unwrap_or_default()
+            .filter
+            .unwrap_or_else(|| panic!("{text}"))
+    };
+    let found = select(&format!("SELECT {text} FROM a"));
+
+    let column = Column {
+        item: Item::Expression(Expression {
+            expr: Aggregate {
+                function,
+                argument: argument.map(expr),
+                distinct: false,
+                filter: filter.map(expr),
+            }
+            .into(),
+            name: field(text),
+        }),
+        alias: None,
+    };
+    assert_eq!(
+        found.map(|select| select.columns),
+        Ok(Columns::Named(vec![column]))
+    );
+}
+
+#[test]
+fn a_having_without_groups_is_a_part_of_the_condition() {
+    let found = select("SELECT k AS z FROM a WHERE n > 1 HAVING z = 'a'");
+
+    assert_eq!(
+        found,
+        select("SELECT k AS z FROM a WHERE n > 1 AND k = 'a'")
+    );
+}
+
+#[rstest]
+#[case::rows("SELECT k FROM a", false)]
+#[case::distinct("SELECT DISTINCT k FROM a", true)]
+#[case::a_group("SELECT k FROM a GROUP BY k", true)]
+#[case::in_a_column("SELECT max(n) + 1 FROM a", true)]
+#[case::in_the_having("SELECT 1 FROM a HAVING count(*) > 1", true)]
+#[case::in_the_order("SELECT 1 FROM a ORDER BY count(*)", true)]
+fn a_statement_is_grouped(#[case] sql: &str, #[case] expected: bool) {
+    assert_eq!(select(sql).map(|select| select.is_grouped()), Ok(expected));
 }
 
 #[rstest]

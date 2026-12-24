@@ -1,0 +1,108 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_groups.rs
+expression: "lines.join(\"\\n\")"
+---
+SELECT year(ts), count(*) FROM $ GROUP BY year(ts)
+  year(ts): integer, count(*): long | [[null,1],[1999,1],[2023,1],[2024,2]]
+SELECT year(ts) + 1, count(*) FROM $ GROUP BY year(ts)
+  year(ts) + 1: integer, count(*): long | [[null,1],[2000,1],[2024,1],[2025,2]]
+SELECT year(ts) y, k FROM $ GROUP BY year(ts), k ORDER BY y DESC, k
+  y: integer, k: keyword | [[2024,"a"],[2024,"b"],[2023,"a"],[1999,"Ab"],[null,"c"]]
+SELECT date(ts), count(*) FROM $ GROUP BY date(ts)
+  date(ts): date, count(*): long | [[null,1],["1999-07-04",1],["2023-12-31",1],["2024-01-31",1],["2024-02-29",1]]
+SELECT time(ts), hour(ts), count(*) FROM $ GROUP BY time(ts), hour(ts)
+  time(ts): time, hour(ts): integer, count(*): long | [[null,null,1],["00:00:00",0,1],["10:15:30",10,1],["12:00:00",12,1],["23:59:59.123",23,1]]
+SELECT date_format(ts, '%Y-%m') m, count(*) FROM $ GROUP BY m
+  m: keyword, count(*): long | [[null,1],["1999-07",1],["2023-12",1],["2024-01",1],["2024-02",1]]
+SELECT upper(k), count(*) FROM $ GROUP BY 1
+  upper(k): keyword, count(*): long | [["A",2],["AB",1],["B",1],["C",1]]
+SELECT n % 2 AS m, sum(n) FROM $ GROUP BY m
+  m: integer, sum(n): integer | [[0,-2],[1,9]]
+SELECT not b, count(*) FROM $ GROUP BY not b
+  not b: boolean, count(*): long | [[null,1],[false,2],[true,2]]
+SELECT 'x' AS a, count(*) FROM $ GROUP BY a
+  a: keyword, count(*): long | [["x",5]]
+SELECT case when n > 1 then 'big' else 'small' end AS s, count(*) FROM $ GROUP BY s
+  s: keyword, count(*): long | [["big",3],["small",2]]
+SELECT cast(n AS string) s, count(*) FROM $ GROUP BY s
+  s: keyword, count(*): long | [["-4",1],["1",1],["2",1],["3",1],["5",1]]
+SELECT upper(k) FROM $ GROUP BY k ORDER BY k
+  upper(k): keyword | [["AB"],["A"],["B"],["C"]]
+SELECT k, n + 1 FROM $ GROUP BY k
+  k: keyword, n + 1: integer | [["Ab",null],["a",null],["b",null],["c",null]]
+SELECT count(*) FROM $ WHERE n + 1 > 2 GROUP BY k ORDER BY k NULLS LAST
+  count(*): long | [[1],[1],[1]]
+SELECT k, sum(n * 2), avg(f + n), sum(f + 1) FROM $ GROUP BY k
+  k: keyword, sum(n * 2): integer, avg(f + n): double, sum(f + 1): double | [["Ab",10,14.0,10.0],["a",8,2.5,2.5],["b",4,4.5,3.5],["c",-8,-3.5,1.5]]
+SELECT sum(n * 2), count(f + 1), max(abs(n)), avg(length(k)) FROM $
+  sum(n * 2): integer, count(f + 1): long, max(abs(n)): integer, avg(length(k)): double | [[14,4,5,1.2]]
+SELECT max(date(ts)), min(time(ts)), max(ts), min(ts) FROM $
+  max(date(ts)): date, min(time(ts)): time, max(ts): timestamp, min(ts): timestamp | [["2024-02-29","00:00:00","2024-02-29 23:59:59.123","1999-07-04 12:00:00"]]
+SELECT avg(ts), avg(date(ts)), avg(time(ts)) FROM $
+  avg(ts): timestamp, avg(date(ts)): date, avg(time(ts)): time | [["2017-12-08 17:33:52.28","2017-12-08","11:33:52.28"]]
+SELECT k, sum(n) / count(*), avg(n) + 1, abs(max(n)) FROM $ GROUP BY k
+  k: keyword, sum(n) / count(*): long, avg(n) + 1: double, abs(max(n)): integer | [["Ab",5,6.0,5],["a",2,3.0,3],["b",2,3.0,2],["c",-4,-3.0,4]]
+SELECT date_format(max(ts), '%Y') FROM $
+  date_format(max(ts), '%Y'): keyword | [["2024"]]
+SELECT stddev(n), std(n), variance(n), var_pop(n), var_samp(f), stddev_samp(f) FROM $
+  stddev(n): double, std(n): double, variance(n): double, var_pop(n): double, var_samp(f): double, stddev_samp(f): double | [[3.006659275674582,3.006659275674582,9.04,9.04,14.729166666666666,3.8378596465564847]]
+SELECT percentile(n, 50), percentile(f, 90) FROM $
+  percentile(n, 50): integer, percentile(f, 90): double | [[2,9.0]]
+SELECT k, percentile(n, 50) FROM $ GROUP BY k
+  k: keyword, percentile(n, 50): integer | [["Ab",5],["a",3],["b",2],["c",-4]]
+SELECT sum(case when n > 1 then 1 else 0 end) AS big, count(case when n > 1 then 1 end) FROM $
+  big: integer, count(case when n > 1 then 1 end): long | [[3,3]]
+SELECT count(DISTINCT upper(k)), count(DISTINCT  k), count( * ), MAX( n ) FROM $
+  count(DISTINCT upper(k)): long, count(DISTINCT  k): long, count( * ): long, MAX( n ): integer | [[4,4,5,5]]
+SELECT k, count(*) FILTER(WHERE f IS NULL) n0, count(DISTINCT n) FILTER(WHERE n > 0) FROM $ GROUP BY k
+  k: keyword, n0: long, count(DISTINCT n) FILTER(WHERE n > 0): long | [["Ab",0,1],["a",1,2],["b",0,1],["c",0,0]]
+SELECT count(*), max(n), sum(n), sum(f), avg(n), count(DISTINCT n), var_samp(n) FROM $ WHERE n + 1 > 100
+  count(*): long, max(n): integer, sum(n): integer, sum(f): double, avg(n): double, count(DISTINCT n): long, var_samp(n): double | [[0,null,0,0.0,null,0,null]]
+SELECT max(ts), max(n) + 1 FROM $ WHERE n > 100
+  max(ts): timestamp, max(n) + 1: integer | [[null,null]]
+SELECT count(1), sum(1), avg(2), max(3) FROM $
+  count(1): long, sum(1): integer, avg(2): double, max(3): integer | [[5,5,2.0,3]]
+SELECT k, count(*) c FROM $ GROUP BY k HAVING c + 1 > 2
+  k: keyword, c: long | [["a",2]]
+SELECT upper(k) u, count(*) FROM $ GROUP BY u HAVING u = 'A'
+  u: keyword, count(*): long | [["A",2]]
+SELECT k, count(*) FROM $ GROUP BY k HAVING k = 'a' OR NOT (sum(n) > 2)
+  k: keyword, count(*): long | [["a",2],["b",1],["c",1]]
+SELECT count(*) FROM $ HAVING count(*) > 100
+  count(*): long | []
+SELECT k FROM $ HAVING k = 'a'
+  k: keyword | [["a"],["a"]]
+SELECT k FROM $ GROUP BY k ORDER BY sum(n) DESC LIMIT 2
+  k: keyword | [["Ab"],["a"]]
+SELECT count(*) + 1 AS x, k FROM $ GROUP BY k ORDER BY x DESC, k
+  x: long, k: keyword | [[3,"a"],[2,"Ab"],[2,"b"],[2,"c"]]
+SELECT max(n) FROM $ LIMIT 1 OFFSET 1
+  max(n): integer | []
+SELECT DISTINCT upper(k) FROM $
+  upper(k): keyword | [["A"],["AB"],["B"],["C"]]
+SELECT DISTINCT k AS z, n % 2 AS m FROM $ ORDER BY z, m
+  z: keyword, m: integer | [["Ab",1],["a",1],["b",0],["c",0]]
+SELECT DISTINCT n + 1 FROM $ WHERE abs(n) > 1 LIMIT 2
+  n + 1: integer | [[-3],[3]]
+SELECT max(n), n FROM $
+  400 Bad Request "SemanticCheckException": Explicit GROUP BY clause is required because expression [n] contains non-aggregated column
+SELECT max(n), upper(k) FROM $
+  400 Bad Request "SemanticCheckException": Explicit GROUP BY clause is required because expression [upper(k)] contains non-aggregated column
+SELECT sum(k) FROM $ GROUP BY n
+  400 Bad Request "ExpressionEvaluationException": sum function expected {[INTEGER],[LONG],[FLOAT],[DOUBLE]}, but got [STRING]
+SELECT avg(b) FROM $
+  400 Bad Request "ExpressionEvaluationException": avg function expected {[DOUBLE],[DATE],[TIME],[TIMESTAMP]}, but got [BOOLEAN]
+SELECT max(b) FROM $
+  400 Bad Request "ExpressionEvaluationException": max function expected {[INTEGER],[LONG],[FLOAT],[DOUBLE],[STRING],[DATE],[TIME],[TIMESTAMP]}, but got [BOOLEAN]
+SELECT var_pop(k) FROM $
+  400 Bad Request "ExpressionEvaluationException": var_pop function expected {[DOUBLE]}, but got [STRING]
+SELECT percentile(k, 50) FROM $
+  400 Bad Request "ExpressionEvaluationException": percentile_approx function expected {[INTEGER,DOUBLE],[INTEGER,DOUBLE,DOUBLE],[LONG,DOUBLE],[LONG,DOUBLE,DOUBLE],[FLOAT,DOUBLE],[FLOAT,DOUBLE,DOUBLE],[DOUBLE,DOUBLE],[DOUBLE,DOUBLE,DOUBLE]}, but got [STRING,DOUBLE]
+SELECT max(ts) - interval 1 day FROM $
+  400 Bad Request "ExpressionEvaluationException": - function expected {[BYTE,BYTE],[SHORT,SHORT],[INTEGER,INTEGER],[LONG,LONG],[FLOAT,FLOAT],[DOUBLE,DOUBLE]}, but got [TIMESTAMP,INTERVAL]
+SELECT k, count(*) FROM $ GROUP BY 3
+  400 Bad Request "SemanticCheckException": Ordinal [3] is out of bound of select item list
+SELECT k FROM $ GROUP BY nope
+  400 Bad Request "SemanticCheckException": can't resolve Symbol(namespace=FIELD_NAME, name=nope) in type env
+SELECT k FROM $ GROUP BY k HAVING nope = 1
+  400 Bad Request "SemanticCheckException": can't resolve Symbol(namespace=FIELD_NAME, name=nope) in type env

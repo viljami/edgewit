@@ -7,10 +7,11 @@ use crate::sql::{
     SqlError,
     expression::Expr,
     lexer::{Token, tokens},
-    parser::{Aggregate, Function, Order},
+    parser::{Order, Select},
 };
 
 mod reduce;
+mod stats;
 
 /// A query: the index expression, the search's condition, and the commands after it.
 #[derive(Debug, Clone, PartialEq)]
@@ -35,11 +36,8 @@ pub enum Command {
     },
     /// `rename a as b, c as d`.
     Rename(Vec<(String, String)>),
-    /// `stats count() as c, avg(n) by k`: each aggregate with its alias, and the fields to group by.
-    Stats {
-        aggregates: Vec<(Aggregate, Option<String>)>,
-        by: Vec<String>,
-    },
+    /// `stats count() as c, avg(n) by span(ts, 1h), k`, as the statement its groups are of.
+    Stats(Box<Select>),
     /// `eval a = n + 1, b = upper(k)`: each field and its expression, in order.
     Eval(Vec<(String, Expr)>),
     /// `dedup [count] a, b [keepempty=true] [consecutive=true]`.
@@ -178,23 +176,7 @@ impl Parser {
                 parser.keyword("as")?;
                 Ok((from, parser.name()?))
             })?)),
-            "stats" => {
-                let aggregates = self.list(|parser| {
-                    let aggregate = parser.aggregate()?;
-                    let alias = if parser.take_keyword("as") {
-                        Some(parser.name()?)
-                    } else {
-                        None
-                    };
-                    Ok((aggregate, alias))
-                })?;
-                let by = if self.take_keyword("by") {
-                    self.list(Self::name)?
-                } else {
-                    Vec::new()
-                };
-                Ok(Command::Stats { aggregates, by })
-            }
+            "stats" => self.stats(),
             "eval" => self.eval(),
             "dedup" => self.dedup(),
             "top" | "rare" => self.top(word == "rare"),
@@ -222,38 +204,6 @@ impl Parser {
             field,
             ascending,
             nulls_first: ascending,
-        })
-    }
-
-    /// `count()`, `count(f)`, `sum(f)`, `avg(f)`, `min(f)`, `max(f)`, `dc(f)` or `distinct_count(f)`, named as
-    /// written.
-    fn aggregate(&mut self) -> Result<Aggregate, SqlError> {
-        let Some((Token::Name(word), _)) = self.tokens.get(self.at) else {
-            return Err(self.unexpected());
-        };
-        let written = word.clone();
-        let (function, distinct) = match written.to_ascii_lowercase().as_str() {
-            "count" => (Function::Count, false),
-            "sum" => (Function::Sum, false),
-            "avg" => (Function::Avg, false),
-            "min" => (Function::Min, false),
-            "max" => (Function::Max, false),
-            "dc" | "distinct_count" => (Function::Count, true),
-            _ => return Err(self.unexpected()),
-        };
-        self.at += 1;
-        self.symbol("(")?;
-        let field = if function == Function::Count && !distinct && self.peek_symbol(")") {
-            None
-        } else {
-            Some(self.name()?)
-        };
-        self.symbol(")")?;
-        Ok(Aggregate {
-            function,
-            name: format!("{written}({})", field.as_deref().unwrap_or_default()),
-            field,
-            distinct,
         })
     }
 

@@ -3,12 +3,13 @@
 
 use serde_json::Value;
 
-use super::{Arith, Dialect, Expr, Join, signature::Function};
+use super::{Aggregate, Arith, Dialect, Expr, Join, signature::Function};
 use crate::sql::{
     lexer::Token,
     parser::{Op, number},
 };
 
+mod aggregate;
 mod special;
 
 /// The functions that are no entry of a signature table.
@@ -45,6 +46,23 @@ pub fn parse(
     let expr = reader.expr()?;
     *at = reader.at;
     Ok(expr)
+}
+
+/// Reads the aggregate of a `stats` of PPL from `tokens` at `at`, and moves `at` past it.
+///
+/// # Errors
+///
+/// The index of the token it cannot read.
+pub fn aggregate(tokens: &[(Token, usize)], at: &mut usize) -> Result<Aggregate, usize> {
+    let mut reader = Reader {
+        tokens,
+        at: *at,
+        dialect: Dialect::Ppl,
+        reserved: |_| false,
+    };
+    let found = reader.aggregate()?.ok_or(*at)?;
+    *at = reader.at;
+    Ok(found)
 }
 
 struct Reader<'a> {
@@ -246,6 +264,11 @@ impl Reader<'_> {
                     return Ok(special);
                 }
                 if matches!(self.after(1), Some(Token::Symbol("("))) && !(self.reserved)(&word) {
+                    if self.dialect == Dialect::Sql
+                        && let Some(aggregate) = self.aggregate()?
+                    {
+                        return Ok(aggregate.into());
+                    }
                     return self.call(&word);
                 }
                 if (self.reserved)(&word) {

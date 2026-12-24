@@ -1,5 +1,5 @@
-//! The types of SQL's and PPL's columns and expressions (ADR 0236): those of an index's fields, and four that only
-//! expressions give, `date`, `time`, `interval` and `undefined` (of `NULL`).
+//! The types of SQL's and PPL's columns and expressions (ADR 0236): those of an index's fields, and five that only
+//! expressions give, `date`, `time`, `interval`, `undefined` (of `NULL`) and `array`.
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/datatypes/>
 
 use crate::mapping::FieldType;
@@ -11,6 +11,8 @@ pub enum Kind {
     Time,
     Interval,
     Undefined,
+    /// Several values, as `list` and `values` of PPL give them.
+    Array,
 }
 
 impl From<FieldType> for Kind {
@@ -41,6 +43,7 @@ impl Kind {
             Self::Time => "time",
             Self::Interval => "interval",
             Self::Undefined => "undefined",
+            Self::Array => "array",
         }
     }
 
@@ -53,6 +56,7 @@ impl Kind {
             Self::Time => return "TIME",
             Self::Interval => return "INTERVAL",
             Self::Undefined => return "UNDEFINED",
+            Self::Array => return "ARRAY",
         };
         match field.main() {
             FieldType::Keyword | FieldType::Text(_) => "STRING",
