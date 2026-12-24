@@ -2,5 +2,6 @@
 version: vNEXT
 ---
 
-Security fix: the `inner_hits` of a [`collapse`](../../reference/compatibility/) on a single node showed documents that the alias's
-`filter`, or the role of the user (document-level security), hides. Upgrade if you rely on either. Clusters were not affected
+Security fix for `collapse`. On a single node its `inner_hits` showed documents that the alias's `filter`, or the role of the user
+(document-level security), hides. On clusters too, a list of `inner_hits` could sort by a masked field, which shows its values; now that
+is a 403. Upgrade if you rely on one of them
