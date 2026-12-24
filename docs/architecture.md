@@ -154,6 +154,9 @@ Phrases with synonyms of several words (`search::spans`) are parts too.
 
 `search::combined_fields` turns a query into a word for each clause (ADR 0248), and `bm25::combined` scores such a word in several fields as if they were one.
 
+`search::more_like_this` turns a query into the words that tell what it likes from other documents (ADR 0249): `items` counts the words of documents, and `choose` picks the best on each
+shard. The server reads the documents before (`indexed_shapes::liked`).
+
 `search::percolate` runs saved queries on the documents of a request (ADR 0240): `check` refuses a query that would not run when it is
 saved, `words` says which words it needs, `documents` puts the documents into an index in memory (`store::memory`), `saved` reads
 the queries worth a try, and `shown` adds slots and highlights to the hits. `shape_query::indexed` finds the documents that a request
