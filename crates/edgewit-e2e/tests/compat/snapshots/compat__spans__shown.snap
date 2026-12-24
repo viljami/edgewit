@@ -1,0 +1,324 @@
+---
+source: crates/edgewit-e2e/tests/compat/spans.rs
+expression: all
+---
+{
+  "{span_containing:{big:{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:dog}}],in_order:true,slop:9}},little:{span_term:{t:fox}}}}": [
+    "SpanContaining(spanNear([t:quick, t:dog], 9, true), t:fox)",
+    [
+      {
+        "t": [
+          "the <em>quick</em> brown <em>fox</em> jumps over the lazy <em>dog</em>"
+        ]
+      }
+    ]
+  ],
+  "{span_first:{end:1,match:{span_term:{t:quick}}}}": [
+    "spanFirst(t:quick, 1)",
+    [
+      {
+        "t": [
+          "<em>quick</em> quick brown brown fox fox"
+        ]
+      }
+    ]
+  ],
+  "{span_multi:{match:{fuzzy:{t:colt}}}}": [
+    "SpanMultiTermQueryWrapper(t:colt~1)",
+    [
+      {
+        "t": [
+          "my favorite food is <em>cold</em> porridge"
+        ]
+      },
+      {
+        "t": [
+          "when it's <em>cold</em> my favorite food is porridge"
+        ]
+      },
+      {
+        "t": [
+          "<em>cold</em> <em>cold</em> porridge is <em>cold</em>"
+        ]
+      }
+    ]
+  ],
+  "{span_multi:{match:{prefix:{missing:qu}}}}": [
+    "SpanMatchNoDocsQuery(\"Inner query rewrote to match_none\")",
+    []
+  ],
+  "{span_multi:{match:{prefix:{prefixed:qu}}}}": [
+    "mask(prefixed._index_prefix:qu) as prefixed",
+    [
+      null,
+      null,
+      null,
+      null
+    ]
+  ],
+  "{span_multi:{match:{range:{t:{gte:c,lt:f}}}}}": [
+    "SpanMultiTermQueryWrapper(t:[c TO f})",
+    [
+      {
+        "t": [
+          "my favorite food is <em>cold</em> porridge"
+        ]
+      },
+      {
+        "t": [
+          "when it's <em>cold</em> my favorite food is porridge"
+        ]
+      },
+      {
+        "t": [
+          "the quick brown fox jumps over the lazy <em>dog</em>"
+        ]
+      },
+      {
+        "t": [
+          "fox quick the brown <em>dog</em>"
+        ]
+      },
+      {
+        "t": [
+          "new york is a <em>city</em> in new york state"
+        ]
+      },
+      {
+        "t": [
+          "ny <em>city</em>"
+        ]
+      },
+      {
+        "t": [
+          "<em>cold</em> <em>cold</em> porridge is <em>cold</em>"
+        ]
+      }
+    ]
+  ],
+  "{span_multi:{match:{wildcard:{t:*o*}}}}": [
+    "SpanMultiTermQueryWrapper(t:*o*)",
+    [
+      {
+        "t": [
+          "my <em>favorite</em> <em>food</em> is <em>cold</em> <em>porridge</em>"
+        ]
+      },
+      {
+        "t": [
+          "when it's <em>cold</em> my <em>favorite</em> <em>food</em> is <em>porridge</em>"
+        ]
+      },
+      {
+        "t": [
+          "the quick <em>brown</em> <em>fox</em> jumps <em>over</em> the lazy <em>dog</em>"
+        ]
+      },
+      {
+        "t": [
+          "<em>fox</em> quick the <em>brown</em> <em>dog</em>"
+        ]
+      },
+      {
+        "t": [
+          "quick quick <em>brown</em> <em>brown</em> <em>fox</em> <em>fox</em>"
+        ]
+      },
+      {
+        "t": [
+          "new <em>york</em> is a city in new <em>york</em> state"
+        ]
+      },
+      {
+        "t": [
+          "<em>cold</em> <em>cold</em> <em>porridge</em> is <em>cold</em>"
+        ]
+      },
+      {
+        "t": [
+          "<em>favorite</em> <em>of</em> my <em>food</em>"
+        ]
+      },
+      {
+        "t": [
+          "<em>brown</em> quick"
+        ]
+      },
+      {
+        "t": [
+          "<em>porridge</em>"
+        ]
+      }
+    ]
+  ],
+  "{span_near:{boost:2,clauses:[{span_term:{t:quick}},{span_term:{t:fox}}],in_order:false,slop:3}}": [
+    "(spanNear([t:quick, t:fox], 3, false))^2.0",
+    [
+      {
+        "t": [
+          "the <em>quick</em> brown <em>fox</em> jumps over the lazy dog"
+        ]
+      },
+      {
+        "t": [
+          "<em>fox</em> <em>quick</em> the brown dog"
+        ]
+      },
+      {
+        "t": [
+          "<em>quick</em> <em>quick</em> brown brown <em>fox</em> fox"
+        ]
+      }
+    ]
+  ],
+  "{span_near:{clauses:[{span_gap:{t:1}}],in_order:true,slop:0}}": [
+    "MatchNoDocsQuery(\"No query left after rewrite.\")",
+    []
+  ],
+  "{span_near:{clauses:[{span_term:{t:quick}},{field_masking_span:{field:t,query:{span_term:{stopped:fox}}}}],in_order:true,slop:3}}": [
+    "spanNear([t:quick, mask(stopped:fox) as t], 3, true)",
+    [
+      {
+        "stopped": [
+          "the quick brown <em>fox</em> jumps over the lazy dog"
+        ],
+        "t": [
+          "the <em>quick</em> brown fox jumps over the lazy dog"
+        ]
+      },
+      {
+        "stopped": [
+          "quick quick brown brown <em>fox</em> <em>fox</em>"
+        ],
+        "t": [
+          "<em>quick</em> <em>quick</em> brown brown fox fox"
+        ]
+      }
+    ]
+  ],
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_gap:{t:1}},{span_term:{t:fox}}],in_order:true,slop:0}}": [
+    "spanNear([t:quick, SpanGap(:1), t:fox], 0, true)",
+    [
+      {
+        "t": [
+          "the <em>quick</em> brown <em>fox</em> jumps over the lazy dog"
+        ]
+      }
+    ]
+  ],
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:fox}}],in_order:true,slop:1}}": [
+    "spanNear([t:quick, t:fox], 1, true)",
+    [
+      {
+        "t": [
+          "the <em>quick</em> brown <em>fox</em> jumps over the lazy dog"
+        ]
+      }
+    ]
+  ],
+  "{span_near:{clauses:[{span_term:{t:quick}}],in_order:true,slop:0}}": [
+    "t:quick",
+    [
+      {
+        "t": [
+          "the <em>quick</em> brown fox jumps over the lazy dog"
+        ]
+      },
+      {
+        "t": [
+          "fox <em>quick</em> the brown dog"
+        ]
+      },
+      {
+        "t": [
+          "<em>quick</em> <em>quick</em> brown brown fox fox"
+        ]
+      },
+      {
+        "t": [
+          "brown <em>quick</em>"
+        ]
+      }
+    ]
+  ],
+  "{span_not:{exclude:{span_term:{t:the}},include:{span_term:{t:quick}},pre:1}}": [
+    "spanNot(t:quick, t:the, 1, 0)",
+    [
+      {
+        "t": [
+          "fox <em>quick</em> the brown dog"
+        ]
+      },
+      {
+        "t": [
+          "<em>quick</em> <em>quick</em> brown brown fox fox"
+        ]
+      },
+      {
+        "t": [
+          "brown <em>quick</em>"
+        ]
+      }
+    ]
+  ],
+  "{span_or:{clauses:[{span_term:{t:quick}},{span_near:{clauses:[{span_term:{t:brown}},{span_term:{t:fox}}],in_order:true,slop:0}}]}}": [
+    "spanOr([t:quick, spanNear([t:brown, t:fox], 0, true)])",
+    [
+      {
+        "t": [
+          "the <em>quick</em> <em>brown</em> <em>fox</em> jumps over the lazy dog"
+        ]
+      },
+      {
+        "t": [
+          "fox <em>quick</em> the brown dog"
+        ]
+      },
+      {
+        "t": [
+          "<em>quick</em> <em>quick</em> brown <em>brown</em> <em>fox</em> fox"
+        ]
+      },
+      {
+        "t": [
+          "brown <em>quick</em>"
+        ]
+      }
+    ]
+  ],
+  "{span_term:{t:quick}}": [
+    "t:quick",
+    [
+      {
+        "t": [
+          "the <em>quick</em> brown fox jumps over the lazy dog"
+        ]
+      },
+      {
+        "t": [
+          "fox <em>quick</em> the brown dog"
+        ]
+      },
+      {
+        "t": [
+          "<em>quick</em> <em>quick</em> brown brown fox fox"
+        ]
+      },
+      {
+        "t": [
+          "brown <em>quick</em>"
+        ]
+      }
+    ]
+  ],
+  "{span_within:{big:{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:dog}}],in_order:true,slop:9}},little:{span_term:{t:fox}}}}": [
+    "SpanWithin(spanNear([t:quick, t:dog], 9, true), t:fox)",
+    [
+      {
+        "t": [
+          "the <em>quick</em> brown <em>fox</em> jumps over the lazy <em>dog</em>"
+        ]
+      }
+    ]
+  ]
+}

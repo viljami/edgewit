@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/spans/refused.rs
+expression: compared(queries).await
+---
+{
+  "{field_masking_span:{field:t,query:{span_term:{t:{boost:2,value:a}}}}}": "400 Bad Request parsing_exception parsing_exception span_field_masking [query] as a nested span clause can't have non-default boost value [2.0]",
+  "{span_containing:{big:{span_term:{t:{boost:2,value:a}}},little:{span_term:{t:a}}}}": "400 Bad Request parsing_exception parsing_exception span_containing [big] as a nested span clause can't have non-default boost value [2.0]",
+  "{span_first:{end:1,match:{span_term:{t:{boost:2,value:a}}}}}": "400 Bad Request parsing_exception parsing_exception span_first [match] as a nested span clause can't have non-default boost value [2.0]",
+  "{span_near:{clauses:[{span_term:{t:{boost:2,value:a}}}]}}": "400 Bad Request parsing_exception parsing_exception span_near [clauses] as a nested span clause can't have non-default boost value [2.0]",
+  "{span_not:{exclude:{span_term:{t:a}},include:{span_term:{t:{boost:2,value:a}}}}}": "400 Bad Request parsing_exception parsing_exception span_not [include] as a nested span clause can't have non-default boost value [2.0]",
+  "{span_not:{exclude:{span_term:{t:{boost:2,value:a}}},include:{span_term:{t:a}}}}": "400 Bad Request parsing_exception parsing_exception span_not [exclude] as a nested span clause can't have non-default boost value [2.0]",
+  "{span_or:{clauses:[{span_term:{t:{boost:2,value:a}}}]}}": "400 Bad Request parsing_exception parsing_exception span_or [clauses] as a nested span clause can't have non-default boost value [2.0]",
+  "{span_within:{big:{span_term:{t:a}},little:{span_term:{t:{boost:2,value:a}}}}}": "400 Bad Request parsing_exception parsing_exception span_within [little] as a nested span clause can't have non-default boost value [2.0]"
+}

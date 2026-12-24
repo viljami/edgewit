@@ -1,0 +1,10 @@
+---
+source: crates/edgewit-e2e/tests/compat/spans.rs
+expression: compared(queries).await
+---
+{
+  "{bool:{filter:[{span_near:{clauses:[{span_term:{t:cold}},{span_term:{t:porridge}}],in_order:true,slop:0}}],should:[{span_near:{clauses:[{span_term:{t:cold}},{span_term:{t:porridge}}],in_order:true,slop:0}},{term:{n:1}}]}}": "0: 1.0191048, 7: 1.1000932",
+  "{bool:{must:[{span_near:{clauses:[{span_term:{t:cold}},{span_term:{t:porridge}}],in_order:true,slop:0}}],must_not:[{span_term:{t:food}}]}}": "7: 1.1000932",
+  "{constant_score:{filter:{span_near:{clauses:[{span_term:{t:cold}},{span_term:{t:porridge}}],in_order:true,slop:0}}}}": "0: 1.0, 7: 1.0",
+  "{nested:{path:o,query:{span_near:{clauses:[{span_term:{o.t:cold}},{span_term:{o.t:porridge}}],in_order:true,slop:0}}}}": "0: 1.0191048, 7: 1.1000932"
+}

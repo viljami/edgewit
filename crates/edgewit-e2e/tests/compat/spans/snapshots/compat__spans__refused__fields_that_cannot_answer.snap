@@ -1,0 +1,23 @@
+---
+source: crates/edgewit-e2e/tests/compat/spans/refused.rs
+expression: compared(queries).await
+---
+{
+  "{span_containing:{big:{span_term:{t:quick}},little:{span_term:{stopped:fox}}}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: big and little not same field",
+  "{span_multi:{match:{fuzzy:{n:1}}}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Can only use fuzzy queries on keyword and text fields - not on [n] which is of type [long]",
+  "{span_multi:{match:{prefix:{k:a}}}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Can only use span prefix queries on text fields - not on [k] which is of type [keyword]",
+  "{span_multi:{match:{prefix:{n:1}}}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Can only use span prefix queries on text fields - not on [n] which is of type [long]",
+  "{span_multi:{match:{range:{k:{gte:a}}}}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: unsupported inner query, should be org.apache.lucene.search.MultiTermQuery but was org.apache.lucene.search.IndexOrDocValuesQuery",
+  "{span_multi:{match:{range:{n:{gte:1}}}}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: unsupported inner query, should be org.apache.lucene.search.MultiTermQuery but was org.opensearch.search.approximate.ApproximateScoreQuery",
+  "{span_near:{clauses:[{span_multi:{match:{prefix:{missing:a}}}},{span_term:{t:quick}}],in_order:true,slop:9}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Cannot add clause t:quick to SpanNearQuery for field missing",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_gap:{stopped:1}}],in_order:true,slop:9}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: [span_near] clauses must have same field",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_gap:{t:1}},{span_term:{t:fox}}],in_order:false,slop:9}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Gaps can only be added to ordered near queries",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_term:{stopped:fox}}],in_order:true,slop:9}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Cannot add clause stopped:fox to SpanNearQuery for field t",
+  "{span_not:{exclude:{span_term:{stopped:fox}},include:{span_term:{t:quick}}}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Clauses must have same field.",
+  "{span_or:{clauses:[{span_term:{t:quick}},{span_term:{stopped:fox}}]}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Clauses must have same field.",
+  "{span_term:{freqs:cold}}": "500 Internal Server Error search_phase_execution_exception illegal_state_exception field \\freqs\\ was indexed without position data; cannot run SpanTermQuery (term=cold)",
+  "{span_term:{k:porridge}}": "500 Internal Server Error search_phase_execution_exception illegal_state_exception field \\k\\ was indexed without position data; cannot run SpanTermQuery (term=porridge)",
+  "{span_term:{m:cold}}": "500 Internal Server Error search_phase_execution_exception illegal_state_exception field \\m\\ was indexed without position data; cannot run SpanTermQuery (term=cold)",
+  "{span_term:{off:cold}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Cannot search on field [off] since it is not indexed.",
+  "{span_within:{big:{span_term:{t:quick}},little:{span_term:{stopped:fox}}}}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: big and little not same field"
+}

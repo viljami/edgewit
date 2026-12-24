@@ -1,0 +1,25 @@
+---
+source: crates/edgewit-e2e/tests/compat/spans.rs
+expression: compared(queries).await
+---
+{
+  "{span_multi:{boost:2,match:{prefix:{t:qu}}}}": "2: 0.74634206, 3: 0.9835899, 4: 1.2748675, 9: 1.2914963",
+  "{span_multi:{match:{fuzzy:{t:colt}}}}": "0: 0.5635156, 1: 0.49119276, 7: 0.94693863",
+  "{span_multi:{match:{fuzzy:{t:{fuzziness:2,max_expansions:1,value:fod}}}}}": "0: 0.45558918, 1: 0.39711785, 8: 0.534252, 11: 0.63743377",
+  "{span_multi:{match:{prefix:{missing:q}}}}": "",
+  "{span_multi:{match:{prefix:{prefixed:qu}}}}": "2: 0.7778194, 3: 0.7778194, 4: 0.89755875, 9: 0.7778194",
+  "{span_multi:{match:{prefix:{prefixed:q}}}}": "2: 0.37317103, 3: 0.49179494, 4: 0.63743377, 9: 0.64574814",
+  "{span_multi:{match:{prefix:{t:qu}}}}": "2: 0.37317103, 3: 0.49179494, 4: 0.63743377, 9: 0.64574814",
+  "{span_multi:{match:{prefix:{t:{boost:3,value:qu}}}}}": "2: 0.37317103, 3: 0.49179494, 4: 0.63743377, 9: 0.64574814",
+  "{span_multi:{match:{prefix:{t:{case_insensitive:true,value:QU}}}}}": "",
+  "{span_multi:{match:{range:{t:{gte:c,lt:f}}}}}": "0: 1.9795415, 1: 1.7254827, 2: 1.6214335, 3: 2.136856, 5: 1.6214335, 6: 2.805785, 7: 3.326446",
+  "{span_multi:{match:{regexp:{t:f.*}}}}": "0: 2.0633059, 1: 1.8706235, 2: 1.2079153, 3: 1.5918882, 4: 2.0633059, 8: 2.3002405, 11: 2.3799517",
+  "{span_multi:{match:{wildcard:{t:*o*}}}}": "0: 11.256279, 1: 10.575798, 2: 10.265506, 3: 10.821114, 4: 11.256279, 5: 7.8040743, 7: 11.630448, 8: 11.286537, 9: 9.127374, 10: 10.190757, 11: 10.392553",
+  "{span_multi:{match:{wildcard:{t:{case_insensitive:true,value:F?X}}}}}": "2: 0.46157312, 3: 0.6082983, 4: 0.78843814",
+  "{span_term:{k:cold}}": "",
+  "{span_term:{missing:quick}}": "",
+  "{span_term:{t:Quick}}": "",
+  "{span_term:{t:quick}}": "2: 0.37317103, 3: 0.49179494, 4: 0.63743377, 9: 0.64574814",
+  "{span_term:{t:{_name:x,boost:2,value:quick}}}": "2: 0.74634206, 3: 0.9835899, 4: 1.2748675, 9: 1.2914963",
+  "{span_term:{t:{term:quick}}}": "2: 0.37317103, 3: 0.49179494, 4: 0.63743377, 9: 0.64574814"
+}

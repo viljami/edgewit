@@ -2,55 +2,21 @@
 //! scores and the text that OpenSearch 3.10.1 gave for each, and `tests/refused.json` what it refuses. More are
 //! in the compat tests (`intervals.rs`).
 
-use std::sync::Arc;
-
 use rstest::{fixture, rstest};
-use serde::Deserialize;
 use serde_json::{Value, json};
-use tempfile::TempDir;
 
-use crate::{
-    catalog::{Catalog, IndexMeta},
-    create_body::CreateBody,
-    engine::Engine,
-    json_tree,
-    search::{
-        Filters,
-        describe::describe,
-        explain::explain,
-        query::{self, Query},
-        request, search,
-    },
-    shard::Change,
+use crate::search::{
+    query::Query,
+    tests::recorded::{Recorded, Texts, check_refused, parsed},
 };
-
-#[derive(Deserialize)]
-struct Recorded {
-    texts: Vec<String>,
-    answers: Vec<Answer>,
-}
-
-#[derive(Deserialize)]
-struct Answer {
-    rule: Value,
-    /// The query as Lucene shows it; none for a `regexp`, whose pattern Edgewit shows as it is written.
-    shown: Option<String>,
-    scores: String,
-}
 
 fn recorded() -> Recorded {
     serde_json::from_str(include_str!("tests/found.json")).unwrap()
 }
 
-struct Texts {
-    _dir: TempDir,
-    engine: Engine,
-}
-
 /// The recorded texts, in one segment for every five of them.
 #[fixture]
 fn texts() -> Texts {
-    let dir = tempfile::tempdir().unwrap();
     let filters = json!({
         "sy": {"type": "synonym_graph", "synonyms": ["ab, a b", "cd, c d, d a b"]},
         "st": {"type": "stop", "stopwords": ["d"]},
@@ -72,137 +38,36 @@ fn texts() -> Texts {
         "settings": {"analysis": {"filter": filters, "analyzer": analyzers}},
         "mappings": {"properties": properties},
     });
-    let catalog = Arc::new(Catalog::open(dir.path()).unwrap());
-    let engine = Engine::new(catalog, dir.path(), 15 << 20);
-    engine.recover().unwrap();
-    let created = CreateBody::parse(body.to_string().as_bytes()).unwrap();
-    let mut meta = IndexMeta::new("i").unwrap();
-    (meta.settings, meta.mappings) = (created.settings, created.mappings);
-    engine.create_index(&meta).unwrap();
-    for (id, text) in recorded().texts.iter().enumerate() {
-        let source = json!({"t": text, "u": text, "p": text, "k": text, "f": text}).to_string();
-        let id = id.to_string();
-        let (_, shard) = engine.index_for("i", &id).unwrap();
-        shard.write(&id, |_| Ok(Change::Index(source))).unwrap();
-        if id.ends_with(['4', '9']) {
-            engine.refresh("i").unwrap();
-        }
-    }
-    engine.refresh("i").unwrap();
-    Texts { _dir: dir, engine }
+    Texts::new(&body, &recorded().texts, &["t", "u", "p", "k", "f"])
 }
 
-impl Texts {
-    fn write(&self, id: &str, source: &Value) {
-        let (_, shard) = self.engine.index_for("i", id).unwrap();
-        let source = source.to_string();
-        shard.write(id, |_| Ok(Change::Index(source))).unwrap();
-        self.engine.refresh("i").unwrap();
-    }
-
-    /// `id:score` for each hit of the `intervals` query `query`, or `! ` and an error's reason.
-    fn found(&self, query: &Value) -> String {
-        let body = json!({"query": {"intervals": query}, "size": 50});
-        let node = json_tree::parse(&body.to_string()).unwrap();
-        let request = request::search(Some(&node), None, None).unwrap();
-        let hits = match search(&self.engine.targets("i").unwrap(), &request) {
-            Ok(found) => found.hits,
-            Err(error) => {
-                let cause = error.detail.and_then(|detail| detail.cause).unwrap();
-                return format!("! {}", cause.reason);
-            }
-        };
-        let mut hits: Vec<(u32, f64)> = hits
-            .iter()
-            .map(|hit| {
-                let id = hit["_id"].as_str().unwrap().parse().unwrap();
-                (id, hit["_score"].as_f64().unwrap())
-            })
-            .collect();
-        hits.sort_by_key(|(id, _)| *id);
-        let hits: Vec<String> = hits
-            .iter()
-            .map(|(id, score)| format!("{id}:{score:.5}"))
-            .collect();
-        hits.join(" ")
-    }
-
-    /// `query` as Lucene shows it.
-    fn shown(&self, query: &Value) -> String {
-        let targets = self.engine.targets("i").unwrap();
-        describe(&parsed(query), &targets[0].0.mappings)
-    }
-
-    /// What `_explain` says of the document `id`.
-    fn explained(&self, query: &Value, id: &str) -> (bool, Value) {
-        let (meta, shard) = self.engine.index_for("i", id).unwrap();
-        let explained = explain(&meta, &shard, &parsed(query), &Filters::new(), id);
-        explained.unwrap().unwrap()
-    }
-
-    /// The text of the document `id` with the words marked that `rule` looks for.
-    fn marked(&self, rule: &Value, id: &str) -> Value {
-        let query = json!({"bool": {
-            "must": [{"intervals": {"t": rule}}], "filter": [{"ids": {"values": [id]}}],
-        }});
-        let highlight = json!({"pre_tags": "<", "post_tags": ">", "fields": {"t": {}}});
-        let body = json!({"query": query, "highlight": highlight});
-        let node = json_tree::parse(&body.to_string()).unwrap();
-        let request = request::search(Some(&node), None, None).unwrap();
-        let found = search(&self.engine.targets("i").unwrap(), &request).unwrap();
-        found.hits[0]["highlight"]["t"][0].clone()
-    }
-}
-
-fn parsed(query: &Value) -> Query {
-    query::parse(&json_tree::parse(&json!({"intervals": query}).to_string()).unwrap()).unwrap()
-}
-
-/// `scores` as [`Texts::found`] writes them.
-fn rounded(scores: &str) -> String {
-    let scores = scores.split_whitespace().map(|hit| {
-        let (id, score) = hit.split_once(':').unwrap();
-        format!("{id}:{:.5}", score.parse::<f64>().unwrap())
-    });
-    scores.collect::<Vec<_>>().join(" ")
+/// The `intervals` query of `field`s and their rules.
+fn asked(query: &Value) -> Value {
+    json!({"intervals": query})
 }
 
 #[rstest]
 fn rules_find_what_opensearch_finds(texts: Texts) {
-    for Answer {
-        rule,
-        shown,
-        scores,
-    } in recorded().answers
-    {
-        let query = json!({"t": rule});
-        assert_eq!(texts.found(&query), rounded(&scores), "{rule}");
-        if let Some(shown) = shown {
-            assert_eq!(texts.shown(&query), shown, "{rule}");
+    for answer in recorded().answers {
+        let query = asked(&json!({"t": answer.query}));
+        assert_eq!(texts.found(&query), answer.rounded(), "{query}");
+        if let Some(shown) = answer.shown {
+            assert_eq!(texts.shown(&query), shown, "{query}");
         }
     }
 }
 
 #[test]
 fn queries_are_refused_as_in_opensearch() {
-    let refused: Vec<(String, String)> =
-        serde_json::from_str(include_str!("tests/refused.json")).unwrap();
-    for (query, why) in refused {
-        let body = format!("{{\"query\": {{\"intervals\": {query}}}}}");
-        let body = json_tree::parse(&body).unwrap();
-        let error = request::search(Some(&body), None, None).unwrap_err();
-        let whole = json!(error.reason).to_string() + &format!("{:?}", error.detail);
-        assert!(
-            whole.contains(&why.replace('"', "\\\"")),
-            "{query}: {why}, not {whole}"
-        );
-    }
+    check_refused(include_str!("tests/refused.json"), |query| {
+        format!("{{\"intervals\": {query}}}")
+    });
 }
 
 #[rstest]
 fn a_score_is_explained(texts: Texts) {
     let query = json!({"t": {"match": {"query": "a b", "max_gaps": 0}, "boost": 2}});
-    let (matches, tree) = texts.explained(&query, "2");
+    let (matches, tree) = texts.explained(&asked(&query), "2");
 
     assert!(matches);
     assert_eq!(tree["value"], 1.5);
@@ -225,7 +90,7 @@ fn a_score_is_explained(texts: Texts) {
 #[case::without("1")]
 fn a_document_without_the_places_is_explained(texts: Texts, #[case] id: &str) {
     let query = json!({"t": {"match": {"query": "a b", "max_gaps": 0}}});
-    let (matches, tree) = texts.explained(&query, id);
+    let (matches, tree) = texts.explained(&asked(&query), id);
 
     assert!(!matches);
     assert_eq!(tree["description"], "no matching intervals");
@@ -248,7 +113,10 @@ fn the_words_are_marked(texts: Texts, #[case] rule: Value, #[case] id: usize, #[
             }
         })
         .collect();
-    assert_eq!(texts.marked(&rule, &id.to_string()), expected.join(" "));
+    assert_eq!(
+        texts.marked(&asked(&json!({"t": rule})), &id.to_string()),
+        expected.join(" ")
+    );
 }
 
 /// The starts of words that `index_prefixes` keeps find what a look at every word finds.
@@ -260,15 +128,15 @@ fn the_words_are_marked(texts: Texts, #[case] rule: Value, #[case] id: usize, #[
 fn a_prefix_is_found_among_the_kept_ones(texts: Texts, #[case] prefix: &str) {
     let rule = json!({"prefix": {"prefix": prefix}});
     assert_eq!(
-        texts.found(&json!({"p": rule})),
-        texts.found(&json!({"t": rule}))
+        texts.found(&asked(&json!({"p": rule}))),
+        texts.found(&asked(&json!({"t": rule})))
     );
 }
 
 /// As in OpenSearch, no text at all stands for the kept starts, which a word of one letter does not have.
 #[rstest]
 fn an_empty_prefix_is_that_of_longer_words(texts: Texts) {
-    let of = |rule: Value| texts.found(&json!({"p": rule}));
+    let of = |rule: Value| texts.found(&asked(&json!({"p": rule})));
     assert_eq!(
         of(json!({"prefix": {"prefix": ""}})),
         of(json!({"wildcard": {"pattern": "??*"}}))
@@ -280,7 +148,7 @@ fn a_query_names_every_field_it_reads() {
     let inner = json!({"match": {"query": "a", "use_field": "u"}});
     let prefix = json!({"prefix": {"prefix": "a", "use_field": "p"}});
     let query = json!({"t": {"all_of": {"intervals": [inner], "filter": {"before": prefix}}}});
-    let Query::Intervals(query) = parsed(&query) else {
+    let Query::Intervals(query) = parsed(&asked(&query)) else {
         panic!("no intervals");
     };
     assert_eq!(query.fields(), ["t", "u", "p"]);
@@ -288,11 +156,13 @@ fn a_query_names_every_field_it_reads() {
 
 #[rstest]
 fn an_alias_is_its_field(texts: Texts) {
-    let on = |field: &str| texts.found(&json!({field: {"match": {"query": "a bc"}}}));
+    let on = |field: &str| texts.found(&asked(&json!({field: {"match": {"query": "a bc"}}})));
     assert_eq!(on("al"), on("t"));
     let used = |field: &str| {
         let filter = json!({"after": {"match": {"query": "c", "use_field": field}}});
-        texts.found(&json!({"u": {"match": {"query": "a", "use_field": field, "filter": filter}}}))
+        texts.found(&asked(
+            &json!({"u": {"match": {"query": "a", "use_field": field, "filter": filter}}}),
+        ))
     };
     assert_ne!(used("t"), "");
     assert_eq!(used("al"), used("t"));
@@ -340,15 +210,15 @@ fn an_alias_is_its_field(texts: Texts) {
     "! failed to create query: maxExpansions [1025] cannot be greater than BooleanQuery.getMaxClauseCount [1024]"
 )]
 fn what_a_field_cannot_answer(texts: Texts, #[case] query: Value, #[case] found: &str) {
-    assert_eq!(texts.found(&query), found);
+    assert_eq!(texts.found(&asked(&query)), found);
 }
 
 #[rstest]
 fn as_many_expansions_as_clauses(texts: Texts) {
     let rule = json!({"wildcard": {"pattern": "a", "max_expansions": 1024}});
     assert_eq!(
-        texts.found(&json!({"t": rule})),
-        texts.found(&json!({"t": {"match": {"query": "a"}}}))
+        texts.found(&asked(&json!({"t": rule}))),
+        texts.found(&asked(&json!({"t": {"match": {"query": "a"}}})))
     );
 }
 
@@ -367,12 +237,12 @@ fn words_without_a_limit(texts: Texts, #[case] rule: Value, #[case] shown: &str)
     let mut words: Vec<String> = (0..128).map(word).collect();
     texts.write("50", &json!({"t": words}));
     let query = json!({"t": rule});
-    assert_eq!(texts.found(&query), "50:0.99225");
+    assert_eq!(texts.found(&asked(&query)), "50:0.99225");
 
     words.push(word(128));
     texts.write("50", &json!({"t": words}));
     assert_eq!(
-        texts.found(&query),
+        texts.found(&asked(&query)),
         format!("! Automaton [{shown}] expanded to too many terms (limit 128)")
     );
 }
@@ -390,7 +260,10 @@ fn words_of_several_segments(texts: Texts, #[case] rule: Value) {
     };
     texts.write("50", &json!({"t": words('a')}));
     texts.write("51", &json!({"t": words('k')}));
-    assert_eq!(texts.found(&json!({"t": rule})), "50:0.99010 51:0.99010");
+    assert_eq!(
+        texts.found(&asked(&json!({"t": rule}))),
+        "50:0.99010 51:0.99010"
+    );
 }
 
 /// `count` words, each its own.
@@ -409,7 +282,7 @@ const TOO_MANY_CLAUSES: &str =
 #[case::each_order(json!({"query": distinct(9), "mode": "unordered_no_overlap"}), "")]
 #[case::each_order_of_more(json!({"query": distinct(10), "mode": "unordered_no_overlap"}), TOO_MANY_CLAUSES)]
 fn many_words(texts: Texts, #[case] rule: Value, #[case] found: &str) {
-    assert_eq!(texts.found(&json!({"t": {"match": rule}})), found);
+    assert_eq!(texts.found(&asked(&json!({"t": {"match": rule}}))), found);
 }
 
 #[rstest]
@@ -426,5 +299,5 @@ fn alternatives_of_two_lengths(texts: Texts, #[case] parts: usize, #[case] found
     };
     let parts: Vec<Value> = (0..parts).map(part).collect();
     let rule = json!({"max_gaps": 0, "mode": "ordered", "intervals": parts});
-    assert_eq!(texts.found(&json!({"t": {"all_of": rule}})), found);
+    assert_eq!(texts.found(&asked(&json!({"t": {"all_of": rule}}))), found);
 }
