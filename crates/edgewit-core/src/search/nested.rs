@@ -24,6 +24,7 @@ use inner_hits::InnerHits;
 use joined::Joined;
 use objects::Objects;
 
+pub mod aligned;
 pub mod candidates;
 pub mod inner_hits;
 mod joined;
@@ -177,10 +178,21 @@ pub fn compile(ctx: &Context<'_>, query: &Nested) -> Result<Compiled, IndexError
             scored,
             shown: None,
         };
-        objects::each(ctx, &read, None, &mut |ctx, objects| {
+        let mut unread = None;
+        if let Some(plan) = aligned::plan(ctx, query, scored) {
+            let parents = objects::parents(ctx, query)?;
+            let told = plan.answer(ctx, query, &parents)?;
+            for (parent, score) in told.matches {
+                joined.push(parent, score);
+            }
+            unread = Some(told.unread);
+        }
+        // Without documents, for the errors of the inner query.
+        objects::each(ctx, &read, unread.as_deref(), &mut |ctx, objects| {
             joined.add(objects, &matches(ctx, &query.query)?);
             Ok(())
         })?;
+        joined.sort();
     }
     Ok(Box::new(joined))
 }

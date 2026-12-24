@@ -19,6 +19,7 @@ use tantivy::{
 use crate::store::FIELDS;
 
 mod dates;
+pub mod each;
 mod scan;
 pub mod spans;
 pub mod texts;
@@ -423,10 +424,7 @@ impl Columns {
     #[must_use]
     pub fn any(&self, doc: DocId, test: &Test) -> bool {
         match test {
-            Test::Between(lower, upper) => self.numbers(doc).any(|n| within(n, lower, upper)),
-            Test::AnyOf(wanted) => self
-                .numbers(doc)
-                .any(|n| wanted.iter().any(|w| n.compare(*w) == Ordering::Equal)),
+            Test::Between(..) | Test::AnyOf(_) => self.numbers(doc).any(|n| passes(n, test)),
             Test::Bool(wanted) => self.bools(doc).any(|b| b == *wanted),
             Test::Text(lower, upper) => self.texts(doc).iter().any(|text| {
                 above(text.as_str(), lower.as_ref().map(String::as_str), Ord::cmp)
@@ -452,6 +450,15 @@ impl Columns {
                         .is_some_and(|column| column.term_ords(doc).next().is_some())
             }
         }
+    }
+}
+
+/// Whether the number `n` passes `test`.
+fn passes(n: Num, test: &Test) -> bool {
+    match test {
+        Test::Between(lower, upper) => within(n, lower, upper),
+        Test::AnyOf(wanted) => wanted.iter().any(|w| n.compare(*w) == Ordering::Equal),
+        _ => false,
     }
 }
 

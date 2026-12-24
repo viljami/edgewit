@@ -449,8 +449,7 @@ fn terms(
         FieldType::Keyword => {
             let terms = values
                 .iter()
-                .map(|value| ctx.mappings.normalize(path, text(value)))
-                .map(|text| keyword_term(ctx, path, &text));
+                .map(|value| keyword_term(ctx, path, &ctx.mappings.normalize(path, text(value))));
             constant(Box::new(TermSetQuery::new(terms)), boost)
         }
         FieldType::Text(_) => {
@@ -490,6 +489,7 @@ pub mod completion;
 mod context;
 mod exists;
 mod range;
+pub mod tested;
 
 use access::searched;
 pub use context::Context;

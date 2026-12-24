@@ -63,10 +63,17 @@ struct Object {
 }
 
 /// A document that objects are read from.
-struct Whole {
+pub(super) struct Whole {
     id: String,
     /// The fields it ignored.
     conflicts: Conflicts,
+}
+
+impl Whole {
+    /// Whether it ignored no field.
+    pub(super) fn is_whole(&self) -> bool {
+        self.conflicts.is_empty()
+    }
 }
 
 impl Objects {
@@ -142,9 +149,7 @@ pub fn each(
             &found
         }
         (None, None) => {
-            let mut all = ctx.nesting.within.to_vec();
-            all.push(candidates::relaxed(ctx, &read.query.query)?);
-            found = candidates::find(ctx, all)?;
+            found = self::parents(ctx, read.query)?;
             &found
         }
     };
@@ -160,6 +165,17 @@ pub fn each(
             return Ok(());
         }
     }
+}
+
+/// The documents that may match `nested`, in order.
+///
+/// # Errors
+///
+/// Those of the inner query.
+pub fn parents(ctx: &Context<'_>, nested: &Nested) -> Result<Vec<DocAddress>, IndexError> {
+    let mut all = ctx.nesting.within.to_vec();
+    all.push(candidates::relaxed(ctx, &nested.query)?);
+    candidates::find(ctx, all)
 }
 
 /// Every object at `path` of `parents`, documents or objects of `ctx`, with the values of `fields` or of all, and
@@ -263,34 +279,11 @@ impl<'a> Batch<'a> {
                     &mut object.offsets.clone(),
                 )?;
             } else {
-                let (of, source) = self.document(*parent)?;
+                let (of, source) = document(self.ctx, *parent)?;
                 self.read(*parent, &of, &source, 0, &mut Vec::new())?;
             }
         }
         Ok(&[])
-    }
-
-    /// A document of the shard, and its `_source`.
-    fn document(&self, address: DocAddress) -> Result<(Arc<Whole>, Value), IndexError> {
-        let doc: TantivyDocument = self
-            .ctx
-            .searcher
-            .doc(address)
-            .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
-        let id = doc.get_first(self.ctx.schema.id);
-        let source = doc.get_first(self.ctx.schema.source);
-        let source: Value = source
-            .and_then(|source| source.as_bytes())
-            .and_then(|source| serde_json::from_slice(source).ok())
-            .unwrap_or_default();
-        let whole = Whole {
-            id: id.and_then(|id| id.as_str()).unwrap_or_default().to_owned(),
-            conflicts: source
-                .as_object()
-                .map(|document| Conflicts::of(self.ctx.mappings, document))
-                .unwrap_or_default(),
-        };
-        Ok((Arc::new(whole), source))
     }
 
     /// Adds the objects in `value`, an object `depth` `nested` fields down.
@@ -390,8 +383,37 @@ impl<'a> Batch<'a> {
     }
 }
 
+/// The document at `address`, and its `_source`.
+///
+/// # Errors
+///
+/// Any failure to read it.
+pub(super) fn document(
+    ctx: &Context<'_>,
+    address: DocAddress,
+) -> Result<(Arc<Whole>, Value), IndexError> {
+    let doc: TantivyDocument = ctx
+        .searcher
+        .doc(address)
+        .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
+    let id = doc.get_first(ctx.schema.id);
+    let source = doc.get_first(ctx.schema.source);
+    let source: Value = source
+        .and_then(|source| source.as_bytes())
+        .and_then(|source| serde_json::from_slice(source).ok())
+        .unwrap_or_default();
+    let whole = Whole {
+        id: id.and_then(|id| id.as_str()).unwrap_or_default().to_owned(),
+        conflicts: source
+            .as_object()
+            .map(|document| Conflicts::of(ctx.mappings, document))
+            .unwrap_or_default(),
+    };
+    Ok((Arc::new(whole), source))
+}
+
 /// The `nested` fields inside the one at `path`.
-fn nested_in(mappings: &Mappings, path: &str) -> Vec<String> {
+pub(super) fn nested_in(mappings: &Mappings, path: &str) -> Vec<String> {
     let fields = mappings.options.keys();
     fields
         .filter(|field| is_under(field, path) && mappings.is_nested(field))
@@ -400,7 +422,7 @@ fn nested_in(mappings: &Mappings, path: &str) -> Vec<String> {
 }
 
 /// The objects at the dotted `path` in `value`: those of an array one by one, a name with dots read as a path.
-fn objects_at<'v>(value: &'v Value, path: &str, out: &mut Vec<&'v Value>) {
+pub(super) fn objects_at<'v>(value: &'v Value, path: &str, out: &mut Vec<&'v Value>) {
     match value {
         Value::Array(items) => items.iter().for_each(|item| objects_at(item, path, out)),
         Value::Object(_) if path.is_empty() => out.push(value),

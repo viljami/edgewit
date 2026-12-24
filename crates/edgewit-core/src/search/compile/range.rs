@@ -63,16 +63,6 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
             return Ok(exists(ctx, path, range.boost));
         }
         FieldType::Text(_) => return Ok(term_pattern::between(ctx, range)),
-        FieldType::Keyword => {
-            let (lower, upper) = normalized::range(ctx.mappings, range).texts();
-            Test::Text(lower, upper)
-        }
-        FieldType::Ip => {
-            let (lower, upper) = bounds(range, |value, _| {
-                crate::ip::encode(&text(value)).ok_or_else(|| not_an_ip(ctx, value))
-            })?;
-            Test::Text(lower, upper)
-        }
         FieldType::Boolean => {
             let within = bounds(range, |value, _| boolean_value(ctx, value))?;
             let flags: Vec<bool> = [false, true]
@@ -97,6 +87,32 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
                     "failed to create query: Field [{path}] of type [{kind}] does not support range queries"
                 ),
             ));
+        }
+        _ => within(ctx, field, range)?,
+    };
+    Ok(column(path, test, range.boost))
+}
+
+/// What a value of `field`, neither a text nor a boolean, must be to lie in `range`.
+///
+/// # Errors
+///
+/// OpenSearch's for a bound that is no value of the field.
+pub(super) fn within(
+    ctx: &Context<'_>,
+    field: &FieldType,
+    range: &Range,
+) -> Result<Test, IndexError> {
+    Ok(match field {
+        FieldType::Keyword => {
+            let (lower, upper) = normalized::range(ctx.mappings, range).texts();
+            Test::Text(lower, upper)
+        }
+        FieldType::Ip => {
+            let (lower, upper) = bounds(range, |value, _| {
+                crate::ip::encode(&text(value)).ok_or_else(|| not_an_ip(ctx, value))
+            })?;
+            Test::Text(lower, upper)
         }
         FieldType::Date(_) | FieldType::DateNanos(_) => {
             let format = range.format.as_deref();
@@ -124,6 +140,5 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
             let (lower, upper) = bounds(range, |value, _| number(ctx, field, value))?;
             Test::Between(lower, upper)
         }
-    };
-    Ok(column(path, test, range.boost))
+    })
 }

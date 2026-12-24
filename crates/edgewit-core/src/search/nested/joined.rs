@@ -38,21 +38,29 @@ impl Joined {
     /// Adds the documents of `matches`, which are some of `objects` in order. All matches of a document come at once.
     pub fn add(&mut self, objects: &Objects, matches: &[(DocId, Score)]) {
         for of_one in matches.chunk_by(|a, b| objects.parent(a.0) == objects.parent(b.0)) {
-            let DocAddress {
-                segment_ord,
-                doc_id,
-            } = objects.parent(of_one[0].0);
             let score = self.score_mode.join(of_one.iter().map(|(_, score)| *score));
-            if let Some((_, docs)) = self.segments.get_mut(segment_ord as usize) {
-                Arc::make_mut(docs).push((doc_id, score * self.boost));
-            }
+            self.push(objects.parent(of_one[0].0), score);
+        }
+    }
+
+    /// Adds the document at `at`, whose objects score `score` together.
+    pub fn push(&mut self, at: DocAddress, score: Score) {
+        if let Some((_, docs)) = self.segments.get_mut(at.segment_ord as usize) {
+            Arc::make_mut(docs).push((at.doc_id, score * self.boost));
+        }
+    }
+
+    /// Puts the documents in order once all are added.
+    pub fn sort(&mut self) {
+        for (_, docs) in &mut self.segments {
+            Arc::make_mut(docs).sort_unstable_by_key(|(doc, _)| *doc);
         }
     }
 }
 
 impl ScoreMode {
     /// One score of those of a document's objects, of which there is at least one.
-    fn join(self, scores: impl ExactSizeIterator<Item = Score>) -> Score {
+    pub fn join(self, scores: impl ExactSizeIterator<Item = Score>) -> Score {
         let count = scores.len().to_string().parse().unwrap_or(1.0);
         match self {
             Self::Avg => f32_of(scores.map(f64::from).sum::<f64>() / count),
