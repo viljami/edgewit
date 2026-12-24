@@ -7,28 +7,23 @@ use crate::{
         values::Typed,
     },
     error::IndexError,
-    mapping::{DEFAULT_DATE_FORMAT, FieldType},
+    mapping::DEFAULT_DATE_FORMAT,
 };
 
-/// The type `agg` reads the values of `field` as: `typed`, or what a `missing` value stands for on a field without a
+/// The type `agg` reads the values of the field at `path`, mapped as a `kind`, as: `typed`, or what a `missing` value stands for on a field without a
 /// mapping.
 ///
 /// # Errors
 ///
 /// OpenSearch's `illegal_argument_exception` for a type the aggregation cannot use.
-pub fn check(
-    agg: &Agg,
-    path: &str,
-    field: Option<&FieldType>,
-    typed: Typed,
-) -> Result<Typed, IndexError> {
+pub fn check(agg: &Agg, path: &str, kind: &str, typed: Typed) -> Result<Typed, IndexError> {
     let given = match (&agg.kind, &typed) {
         (AggKind::Missing | AggKind::Metric(Metric::ValueCount), _) => return Ok(typed),
         (AggKind::GeoBounds { .. } | AggKind::GeoCentroid, Typed::GeoPoint | Typed::Unmapped) => {
             Typed::GeoPoint
         }
         (AggKind::WeightedAvg(_), Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape) => {
-            return Err(not_a_number(path, field));
+            return Err(not_a_number(path, kind));
         }
         (AggKind::Cardinality { .. } | AggKind::Terms { .. }, typing)
             if !matches!(typing, Typed::GeoPoint | Typed::Shape) =>
@@ -38,7 +33,6 @@ pub fn check(
         (AggKind::GeoBounds { .. } | AggKind::GeoCentroid, _)
         | (_, Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape)
         | (AggKind::MedianAbsoluteDeviation { .. }, Typed::Bool | Typed::Date(_)) => {
-            let kind = field.map_or("keyword", FieldType::name);
             return Err(IndexError::illegal_argument(format!(
                 "Field [{path}] of type [{kind}] is not supported for aggregation [{}]",
                 agg.kind.name()
@@ -54,22 +48,21 @@ pub fn check(
     Ok(if is_given { given } else { typed })
 }
 
-/// Refuses a `weighted_avg` whose weights, read from `field` at `path`, are not numbers.
+/// Refuses a `weighted_avg` whose weights, read as `typed` from the field at `path`, mapped as a `kind`, are not numbers.
 ///
 /// # Errors
 ///
 /// OpenSearch's `illegal_argument_exception`.
-pub fn check_weight(path: &str, field: Option<&FieldType>) -> Result<(), IndexError> {
-    match Typed::of(field, None) {
+pub fn check_weight(typed: &Typed, path: &str, kind: &str) -> Result<(), IndexError> {
+    match typed {
         Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape => {
-            Err(not_a_number(path, field))
+            Err(not_a_number(path, kind))
         }
         _ => Ok(()),
     }
 }
 
-fn not_a_number(path: &str, field: Option<&FieldType>) -> IndexError {
-    let kind = field.map_or("keyword", FieldType::name);
+fn not_a_number(path: &str, kind: &str) -> IndexError {
     IndexError::illegal_argument(format!(
         "Expected numeric type on field [{path}], but got [{kind}]"
     ))
@@ -83,21 +76,19 @@ fn not_a_number(path: &str, field: Option<&FieldType>) -> IndexError {
 pub fn decimal(
     agg: &Agg,
     path: &str,
-    field: Option<&FieldType>,
+    kind: &str,
     typed: &Typed,
 ) -> Result<Option<Decimal>, IndexError> {
     let Some(format) = &agg.source.format else {
         return Ok(None);
     };
-    match (typed, field) {
-        (
-            Typed::Bool | Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape,
-            Some(field),
-        ) => Err(IndexError::illegal_argument(format!(
-            "Field [{path}] of type [{}] does not support custom formats",
-            field.name()
-        ))),
-        (Typed::Date(_), _) if !matches!(agg.kind, AggKind::WeightedAvg(_)) => Ok(None),
+    match typed {
+        Typed::Bool | Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape => {
+            Err(IndexError::illegal_argument(format!(
+                "Field [{path}] of type [{kind}] does not support custom formats"
+            )))
+        }
+        Typed::Date(_) if !matches!(agg.kind, AggKind::WeightedAvg(_)) => Ok(None),
         _ if matches!(
             agg.kind,
             AggKind::DateHistogram { .. } | AggKind::Range { dates: Some(_), .. }
@@ -106,7 +97,7 @@ pub fn decimal(
             Ok(None)
         }
         // OpenSearch does not read the format of a field it has no mapping for.
-        (Typed::Unmapped, _) => Ok(Decimal::parse(format).ok()),
+        Typed::Unmapped => Ok(Decimal::parse(format).ok()),
         _ => Decimal::parse(format).map(Some),
     }
 }

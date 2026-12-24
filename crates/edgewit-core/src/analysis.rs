@@ -4,6 +4,7 @@
 use std::sync::{Arc, LazyLock};
 
 use chain::Chain;
+use kept::Kept;
 pub use token::Token;
 
 use crate::error::{ErrorKind, IndexError};
@@ -15,6 +16,7 @@ pub mod char_filter;
 pub mod definitions;
 pub mod differences;
 pub mod filter;
+pub mod kept;
 pub mod language;
 pub mod normalizer;
 pub mod offsets;
@@ -60,6 +62,10 @@ struct Built {
     /// Built from components that the index names, which `_analyze` shows one by one.
     custom: bool,
     gap: i32,
+    /// What an index keeps of its tokens.
+    kept: Kept,
+    /// Whether it keeps each word of a document once.
+    once: bool,
 }
 
 impl Analyzer {
@@ -97,6 +103,8 @@ impl Analyzer {
             patterns,
             custom: false,
             gap: POSITION_GAP,
+            kept: Kept::Words,
+            once: false,
         }))
     }
 
@@ -109,6 +117,8 @@ impl Analyzer {
             patterns: None,
             custom: true,
             gap,
+            kept: Kept::Words,
+            once: false,
         }))
     }
 
@@ -119,6 +129,22 @@ impl Analyzer {
             gap,
             ..Built::clone(&self.0)
         }))
+    }
+
+    /// This analyzer for an index that keeps `kept` of its tokens, and with `once` each word of a document once.
+    #[must_use]
+    pub fn keeping(&self, kept: Kept, once: bool) -> Self {
+        Self(Arc::new(Built {
+            kept,
+            once,
+            ..Built::clone(&self.0)
+        }))
+    }
+
+    /// Whether an index keeps each word of a document once.
+    #[must_use]
+    pub fn keeps_once(&self) -> bool {
+        self.0.once
     }
 
     /// The built-in analyzer OpenSearch names `name`.
@@ -223,6 +249,7 @@ impl Analyzer {
                 next = next.saturating_add(gap);
             }
             let mut found = self.0.chain.run(value.as_ref());
+            found.list = self.0.kept.of(found.list, found.end);
             for token in &mut found.list {
                 token.position = next.saturating_add(token.position).min(MAX_POSITION);
             }
@@ -242,9 +269,8 @@ impl Analyzer {
         if tokens.budget.is_spent() {
             return Some(TooLong::Tokens);
         }
-        tokens
-            .list
-            .into_iter()
+        let kept = self.0.kept.of(tokens.list, tokens.end);
+        kept.into_iter()
             .map(|token| token.text)
             .find(|token| token.len() > MAX_TERM_BYTES)
             .map(TooLong::Term)

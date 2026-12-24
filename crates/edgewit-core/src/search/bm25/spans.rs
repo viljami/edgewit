@@ -1,6 +1,8 @@
 //! The documents of a phrase whose parts may differ in length, scored as Lucene's `SpanWeight` does: by how often it is
 //! in a document, with the idf of all its words.
 
+use std::collections::BTreeSet;
+
 use tantivy::{
     DocId, DocSet, Score, SegmentReader, TERMINATED, Term,
     postings::{Postings, SegmentPostings},
@@ -11,7 +13,7 @@ use tantivy::{
 use super::{
     Norms, Stats,
     explain::{Scored, shown_part},
-    int_to_byte4, norm_cache, norms, u32_f32,
+    int_to_byte4, norms, u32_f32,
 };
 use crate::{
     search::spans::{Found, Of, any, near},
@@ -25,6 +27,23 @@ pub enum Part {
     Near(Vec<Part>),
     Any(Vec<Part>),
     Gap(u32),
+}
+
+impl Part {
+    /// Adds the terms in it to `terms`.
+    pub fn terms<'a>(&'a self, terms: &mut BTreeSet<&'a Term>) {
+        match self {
+            Self::Word(term) => {
+                terms.insert(term);
+            }
+            Self::Near(parts) | Self::Any(parts) => {
+                for part in parts {
+                    part.terms(terms);
+                }
+            }
+            Self::Gap(_) => {}
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -50,7 +69,7 @@ impl Weight for SpansQuery {
         let mut scorer = SpansScorer {
             part: self.places(reader, &self.part)?,
             norms: norms(reader, &self.path),
-            cache: norm_cache(self.stats.avgdl()),
+            cache: self.stats.norm_cache(),
             weight: boost * self.boost * self.idf,
             doc: 0,
             freq: 0.0,

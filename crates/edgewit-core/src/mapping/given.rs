@@ -1,27 +1,25 @@
 //! The parameters that fields of many types have (ADR 0203): `copy_to` ([`super::copies`]), `null_value` and `coerce`
-//! ([`super::values`]), `meta`, and those that OpenSearch reads and that change nothing here.
+//! ([`super::values`]), those of words ([`super::words`]), `meta`, and those that OpenSearch reads and that change nothing
+//! here.
 //! <https://docs.opensearch.org/3.10/mappings/mapping-parameters/index/>
 
 use serde_json::{Map, Value};
 
-use super::{FieldType, Mappings, Options, TextField, copies, values, wildcard};
+use super::{FieldType, Mappings, Options, copies, values, wildcard, words};
 use crate::{analysis::params, document::preview, error::IndexError, fields};
 
 const EAGER: &str = "eager_global_ordinals";
 const IGNORE_Z: &str = "ignore_z_value";
 const META: &str = "meta";
-const SIMILARITY: &str = "similarity";
 const SKIP_LIST: &str = "skip_list";
 
 /// Those that an update takes over, so that one it does not mention is gone.
-const UPDATED: [&str; 8] = [
+const UPDATED: [&str; 6] = [
     copies::PARAM,
     values::COERCE,
     EAGER,
     IGNORE_Z,
-    "index_options",
     META,
-    SIMILARITY,
     // Only that of a `geo_point` gets here with another value.
     values::NULL,
 ];
@@ -51,16 +49,10 @@ pub(super) fn set(
         IGNORE_Z if matches!(field, FieldType::GeoPoint) => Some(ignore_z(name, value)?),
         SKIP_LIST if has_skip_list(field) => flag(value)?.then_some(Value::Bool(true)),
         EAGER if is_text || is_keyword => flag(value)?.then_some(Value::Bool(true)),
-        SIMILARITY if is_text || is_keyword => similarity(name, value)?,
-        "index_options" if !is_match_only(field) && (is_text || is_keyword) => {
-            index_options(name, is_text, value)?
-        }
-        "boost" if is_text || is_keyword || is_date(field) || kind == "boolean" => {
-            boost(name, value)?
-        }
-        // OpenSearch warns that they have no effect, and forgets them.
-        "boost" | SIMILARITY | "index_options" if !is_match_only(field) => None,
-        _ => return Ok(false),
+        _ => match words::read(options, path, (name, field), param, value)? {
+            Some(read) => (!read.is_null()).then_some(read),
+            None => return Ok(false),
+        },
     };
     if let Some(stored) = stored {
         options
@@ -93,10 +85,6 @@ fn has_skip_list(field: &FieldType) -> bool {
 
 fn is_date(field: &FieldType) -> bool {
     matches!(field, FieldType::Date(_) | FieldType::DateNanos(_))
-}
-
-fn is_match_only(field: &FieldType) -> bool {
-    matches!(field, FieldType::Text(TextField { match_only, .. }) if *match_only)
 }
 
 fn null(param: &str, name: &str, kind: &str) -> IndexError {
@@ -166,54 +154,6 @@ fn java_class(value: &Value) -> &'static str {
     }
 }
 
-fn similarity(name: &str, value: &Value) -> Result<Option<Value>, IndexError> {
-    match value {
-        Value::Null => Ok(None),
-        _ if value == "BM25" => Ok(Some(value.clone())),
-        _ if value == "boolean" => Err(unsupported(SIMILARITY, "boolean", name)),
-        _ => Err(IndexError::mapper_parsing(format!(
-            "Unknown Similarity type [{}] for field [{name}]",
-            params::text(value)
-        ))),
-    }
-}
-
-/// What the index keeps of a word. Only the default can be asked for, and `offsets`, which make highlighting faster in
-/// OpenSearch.
-fn index_options(name: &str, is_text: bool, value: &Value) -> Result<Option<Value>, IndexError> {
-    let given = params::text(value);
-    let (default, others): (_, &[&str]) = if is_text {
-        ("positions", &["docs", "freqs"])
-    } else {
-        ("docs", &["freqs"])
-    };
-    match given.as_str() {
-        given if given == default => Ok(None),
-        "offsets" if is_text => Ok(Some(given.into())),
-        given if others.contains(&given) => Err(unsupported("index_options", given, name)),
-        given => {
-            let accepted = if is_text {
-                "positions, docs, freqs, offsets"
-            } else {
-                "docs, freqs"
-            };
-            Err(IndexError::mapper_parsing(format!(
-                "Unknown value [{given}] for field [index_options] - accepted values are [{accepted}]"
-            )))
-        }
-    }
-}
-
-/// The weight of the field in every query, of which only 1 is supported.
-fn boost(name: &str, value: &Value) -> Result<Option<Value>, IndexError> {
-    let given = params::text(value);
-    match crate::java_number::parse_float(&given) {
-        Some(1.0) => Ok(None),
-        Some(_) => Err(unsupported("boost", &given, name)),
-        None => Err(IndexError::number_format(&given)),
-    }
-}
-
 /// Whether a point may have an altitude, which nothing reads.
 fn ignore_z(name: &str, value: &Value) -> Result<Value, IndexError> {
     if super::shape::flag(name, IGNORE_Z, value)? {
@@ -223,10 +163,14 @@ fn ignore_z(name: &str, value: &Value) -> Result<Value, IndexError> {
     }
 }
 
+fn is_updated(param: &str) -> bool {
+    UPDATED.contains(&param) || words::UPDATED.contains(&param)
+}
+
 /// Forgets those of the field at `path` that an update takes over.
 pub(super) fn reset(options: &mut Options, path: &str) {
     if let Some(options) = options.get_mut(path) {
-        options.retain(|param, _| !UPDATED.contains(&param.as_str()));
+        options.retain(|param, _| !is_updated(param));
     }
 }
 
@@ -254,7 +198,7 @@ pub(super) fn fixed(
 pub(super) fn shown(given: &Map<String, Value>) -> impl Iterator<Item = (String, Value)> {
     given
         .iter()
-        .filter(|(param, _)| UPDATED.contains(&param.as_str()))
+        .filter(|(param, _)| is_updated(param))
         .map(|(param, value)| (param.clone(), value.clone()))
 }
 

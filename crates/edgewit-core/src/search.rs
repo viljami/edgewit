@@ -36,6 +36,7 @@ pub mod narrow;
 pub mod nested;
 mod normalized;
 mod one_shard;
+mod pairs;
 pub mod partial;
 pub mod phrase_prefix;
 pub mod pinned;

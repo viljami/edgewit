@@ -12,6 +12,7 @@ use super::{
     by_word::{self, by_word},
     compile::{self, Compiled, Context, shard_error},
     full_text::{Match, MatchPhrase, Operator},
+    pairs,
 };
 use crate::{
     analysis::{Analyzer, Token, builtin},
@@ -45,7 +46,8 @@ pub(super) fn scored(ctx: &Context<'_>, query: TextQuery, boost: f32) -> Compile
 
 /// What analyzing a full-text query's text gives: tokens to search a `text` field for, or the whole query already.
 enum Analyzed {
-    Tokens(Vec<Token>),
+    /// And the first position after the text.
+    Tokens(Vec<Token>, u32),
     Done(Compiled),
 }
 
@@ -98,7 +100,7 @@ fn analyze(ctx: &Context<'_>, query: &Analysis<'_>) -> Result<Analyzed, crate::e
         Seeks::Words
     };
     let analyzer = analyzer(ctx, query.name, query.analyzer, text_field, seeks)?;
-    let tokens = analyzer.analyze(&compile::text(query.query));
+    let (tokens, end) = analyzer.analyze_to_end(&compile::text(query.query));
     if !tokens.is_empty() {
         let phrase = if query.name == "match_phrase" {
             tokens.len()
@@ -107,7 +109,7 @@ fn analyze(ctx: &Context<'_>, query: &Analysis<'_>) -> Result<Analyzed, crate::e
         };
         return match compile::access::check_phrase(ctx, query.field, phrase) {
             Err(_) if query.lenient => Ok(Analyzed::Done(Box::new(EmptyQuery))),
-            checked => checked.map(|()| Analyzed::Tokens(tokens)),
+            checked => checked.map(|()| Analyzed::Tokens(tokens, end)),
         };
     }
     Ok(Analyzed::Done(if query.zero_terms_all {
@@ -139,11 +141,15 @@ pub fn match_phrase(
         zero_terms_all: query.zero_terms_all,
         lenient: query.lenient,
     };
-    let tokens = match analyze(ctx, &analysis)? {
-        Analyzed::Tokens(tokens) => tokens,
+    let (tokens, end) = match analyze(ctx, &analysis)? {
+        Analyzed::Tokens(tokens, end) => (tokens, end),
         Analyzed::Done(compiled) => return Ok(compiled),
     };
-    let path = query.field.as_str();
+    let pairs = pairs::of_words(ctx.mappings, (&query.field, query.slop), &tokens, end);
+    let (path, tokens) = match &pairs {
+        Some((path, pairs)) => (path.as_str(), pairs),
+        None => (query.field.as_str(), &tokens),
+    };
     let start = tokens.first().map_or(0, |token| token.position);
     let terms: Vec<(&str, u32)> = tokens
         .iter()
@@ -182,7 +188,7 @@ pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::
         lenient: query.lenient,
     };
     let tokens = match analyze(ctx, &analysis)? {
-        Analyzed::Tokens(tokens) => tokens,
+        Analyzed::Tokens(tokens, _) => tokens,
         Analyzed::Done(compiled) => return Ok(compiled),
     };
     super::limits::check_clauses(ctx, tokens.len())?;
@@ -375,9 +381,10 @@ fn clause(
         .map(|(text, position)| (text_term(ctx, path, text), *position))
         .collect();
     let doc_freqs: Vec<u64> = terms.iter().map(|(term, _)| doc_freq(ctx, term)).collect();
-    let idf = match doc_freqs.as_slice() {
-        [doc_freq] => stats.idf(*doc_freq),
-        _ => stats.phrase_idf(&doc_freqs),
+    // The boost of a field is that of its words, not of its phrases.
+    let (idf, boost) = match doc_freqs.as_slice() {
+        [doc_freq] => (stats.idf(*doc_freq), boost * ctx.mappings.boost(path)),
+        _ => (stats.phrase_idf(&doc_freqs), boost),
     };
     Clause {
         terms,
@@ -408,7 +415,7 @@ pub(super) fn term_among(
         clauses: vec![Clause {
             terms: vec![(text_term(ctx, path, word), 0)],
             others: Vec::new(),
-            boost,
+            boost: boost * ctx.mappings.boost(path),
             idf: stats.idf(doc_freq),
             doc_freqs: vec![doc_freq],
             slop: 0,
@@ -420,10 +427,15 @@ pub(super) fn term_among(
 
 /// The collection statistics text scores with: this shard's, or with `dfs_query_then_fetch` every shard's summed.
 pub(super) fn stats_of(ctx: &Context<'_>, path: &str) -> Stats {
+    let none = Stats {
+        weighing: ctx.mappings.weighing(path),
+        ..Stats::default()
+    };
     ctx.weighed_by()
         .iter()
         .map(|searcher| Stats::collect(searcher, path))
-        .fold(Stats::default(), |sum, stats| Stats {
+        .fold(none, |sum, stats| Stats {
+            weighing: sum.weighing,
             doc_count: sum.doc_count + stats.doc_count,
             sum_total_term_freq: sum.sum_total_term_freq + stats.sum_total_term_freq,
         })
@@ -437,8 +449,8 @@ pub(super) fn doc_freq(ctx: &Context<'_>, term: &Term) -> u64 {
         .sum()
 }
 
-/// The tokens of `text` for the `text` field at `path`, with their positions from the first: what a phrase query
-/// on it searches for.
+/// The tokens of `text` for the `text` field at `path`, with their positions: what a phrase query on it
+/// searches for.
 ///
 /// # Errors
 ///
@@ -454,11 +466,8 @@ pub(super) fn tokens(
         return Ok(Vec::new());
     };
     let tokens = analyzer(ctx, "match_phrase_prefix", analyzer_name, field, seeks)?.analyze(text);
-    let start = tokens.first().map_or(0, |token| token.position);
-    Ok(tokens
-        .into_iter()
-        .map(|token| (token.text, token.position - start))
-        .collect())
+    let tokens = tokens.into_iter();
+    Ok(tokens.map(|token| (token.text, token.position)).collect())
 }
 
 /// The `_text` term of `token` at `path`.

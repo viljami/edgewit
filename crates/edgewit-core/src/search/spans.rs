@@ -78,59 +78,48 @@ pub fn compile(ctx: &Context<'_>, query: &Spans) -> Result<Compiled, IndexError>
             ),
         ));
     }
-    let mut words = BTreeSet::new();
-    let part = part(ctx, path, &query.span, &mut words);
+    let part = part(ctx, path, &query.span);
+    Ok(of_part(ctx, path, part, query.boost))
+}
+
+/// Documents with `part` in the field `path`, weighed by the terms in it.
+#[must_use]
+pub fn of_part(ctx: &Context<'_>, path: &str, part: Part, boost: f32) -> Compiled {
+    let mut terms = BTreeSet::new();
+    part.terms(&mut terms);
     let stats = stats_of(ctx, path);
-    let mut doc_freqs: Vec<u64> = words
-        .iter()
-        .map(|word| doc_freq(ctx, &text_term(ctx, path, word)))
-        .collect();
+    let mut doc_freqs: Vec<u64> = terms.iter().map(|term| doc_freq(ctx, term)).collect();
     doc_freqs.retain(|doc_freq| *doc_freq > 0);
     if doc_freqs.is_empty() {
-        return Ok(Box::new(EmptyQuery));
+        return Box::new(EmptyQuery);
     }
-    Ok(Box::new(SpansQuery {
+    Box::new(SpansQuery {
         field: ctx.schema.text,
         path: path.to_owned(),
         part,
-        boost: query.boost,
+        boost,
         idf: stats.phrase_idf(&doc_freqs),
         doc_freqs,
         stats,
-    }))
+    })
 }
 
-/// `span` with the terms to look for, whose words are added to `words`.
-fn part(ctx: &Context<'_>, path: &str, span: &Span, words: &mut BTreeSet<String>) -> Part {
+/// `span` with the terms to look for.
+fn part(ctx: &Context<'_>, path: &str, span: &Span) -> Part {
     match span {
-        Span::Word(word) => {
-            words.insert(word.clone());
-            Part::Word(text_term(ctx, path, word))
-        }
+        Span::Word(word) => Part::Word(text_term(ctx, path, word)),
         Span::Start {
             start,
             max_expansions,
         } => {
             let found = expand(ctx, path, std::slice::from_ref(start), *max_expansions);
-            let found = found.into_iter().map(|word| {
-                let part = Part::Word(text_term(ctx, path, &word));
-                words.insert(word);
-                part
-            });
+            let found = found
+                .iter()
+                .map(|word| Part::Word(text_term(ctx, path, word)));
             Part::Any(found.collect())
         }
-        Span::Near(parts) => Part::Near(
-            parts
-                .iter()
-                .map(|span| part(ctx, path, span, words))
-                .collect(),
-        ),
-        Span::Any(parts) => Part::Any(
-            parts
-                .iter()
-                .map(|span| part(ctx, path, span, words))
-                .collect(),
-        ),
+        Span::Near(parts) => Part::Near(parts.iter().map(|span| part(ctx, path, span)).collect()),
+        Span::Any(parts) => Part::Any(parts.iter().map(|span| part(ctx, path, span)).collect()),
         Span::Gap(width) => Part::Gap(*width),
     }
 }

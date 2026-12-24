@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use super::{
     FieldType, Mappings, Options, Properties,
     match_only::{self, MATCH_ONLY},
-    multi, options,
+    multi, options, words,
 };
 use crate::{
     analysis::{
@@ -214,7 +214,7 @@ impl TextField {
     }
 
     /// The parameters that an existing field keeps, as OpenSearch shows them when they would change.
-    pub(super) fn fixed_params(&self) -> [(&'static str, String); 2] {
+    fn fixed_params(&self) -> [(&'static str, String); 2] {
         [
             ("analyzer", self.index_name().to_owned()),
             (
@@ -259,7 +259,7 @@ impl TextField {
     }
 }
 
-/// `field`, unless it has a `position_increment_gap` and its other parameters leave its positions out.
+/// `field`, unless its parameters do not go together.
 ///
 /// # Errors
 ///
@@ -269,17 +269,20 @@ pub(super) fn checked(
     path: &str,
     options: &Options,
 ) -> Result<FieldType, IndexError> {
-    let index = options.get(path).and_then(|options| options.get("index"));
-    if let FieldType::Text(text) = &field
-        && text.position_increment_gap.is_some()
-        && index == Some(&Value::Bool(false))
-    {
-        return Err(IndexError::illegal_argument(format!(
-            "Cannot set position_increment_gap on field [{}] without positions enabled",
-            last(path)
-        )));
+    if let FieldType::Text(text) = &field {
+        words::check(text, last(path), options.get(path))?;
     }
     Ok(field)
+}
+
+impl FieldType {
+    /// The analyzer of a `text` field and the places between its values, which it keeps; nothing for another field.
+    pub(super) fn analyzer_params(&self) -> Vec<(&'static str, String)> {
+        match self {
+            Self::Text(text) => text.fixed_params().into(),
+            _ => Vec::new(),
+        }
+    }
 }
 
 /// The analyzer `name` for a field.

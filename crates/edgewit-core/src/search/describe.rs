@@ -12,7 +12,7 @@ use super::{
     compile::Context,
     full_text::{Match, MatchPhrase, Operator},
     fuzzy::Fuzzy,
-    normalized,
+    normalized, pairs,
     phrase_prefix::PhrasePrefix,
     places::{Place, Places},
     query::{Bool, Query, Range},
@@ -205,14 +205,23 @@ fn points(field: &str, low: &str, high: &str) -> String {
 
 fn term(mappings: &Mappings, field: &str, value: &Value) -> String {
     let value = text(value);
-    match fields::lookup(mappings, field) {
-        Some(FieldType::Text(text)) if !text.match_only => format!("{field}:{value}"),
+    let of_field = mappings.boost(field);
+    let shown = match fields::lookup(mappings, field) {
+        Some(FieldType::Text(text)) => {
+            let shown = boosted(format!("{field}:{value}"), of_field);
+            return if text.match_only {
+                format!("ConstantScore({shown})")
+            } else {
+                shown
+            };
+        }
         Some(kind) if integer_bounds(kind).is_some() => points(field, &value, &value),
         _ => format!(
             "ConstantScore({field}:{})",
             mappings.normalize(field, value)
         ),
-    }
+    };
+    boosted(shown, of_field)
 }
 
 fn range(mappings: &Mappings, range: &Range) -> String {
@@ -352,7 +361,7 @@ fn matched(mappings: &Mappings, query: &Match) -> String {
     }
     let terms: Vec<String> = words
         .iter()
-        .map(|word| format!("{field}:{}", word.text))
+        .map(|word| boosted(format!("{field}:{}", word.text), mappings.boost(field)))
         .collect();
     let shown = match (terms.as_slice(), query.operator) {
         ([one], _) => one.clone(),
@@ -390,8 +399,17 @@ fn phrase(mappings: &Mappings, query: &MatchPhrase) -> String {
     };
     let shown = match words.as_slice() {
         [] => return wordless(query.zero_terms_all, query.boost),
-        [one] => constant(mappings, field, format!("{field}:{}", one.text)),
+        [one] => constant(
+            mappings,
+            field,
+            boosted(format!("{field}:{}", one.text), mappings.boost(field)),
+        ),
         _ => {
+            let pairs = pairs::of_words(mappings, (field, query.slop), &words, 0);
+            let (field, words) = match &pairs {
+                Some((path, pairs)) => (path, pairs),
+                None => (field, &words),
+            };
             let words = words.iter();
             let places: Vec<(Vec<&str>, u32)> = words
                 .map(|word| (vec![word.text.as_str()], word.position))

@@ -21,6 +21,7 @@ use crate::store::FIELDS;
 mod dates;
 mod scan;
 pub mod spans;
+mod words;
 
 use scan::ColumnScan;
 
@@ -263,13 +264,17 @@ where
 }
 
 impl Columns {
-    /// The columns of `path` (a dotted path inside `_fields`).
+    /// The columns of `path` (a dotted path inside `_fields`). Those of a `text` field are its words.
     ///
     /// # Errors
     ///
     /// Any tantivy failure.
     pub fn open(reader: &SegmentReader, path: &str) -> tantivy::Result<Self> {
-        Self::open_in(reader, FIELDS, path)
+        let mut columns = Self::open_in(reader, FIELDS, path)?;
+        if columns.numbers.is_empty() && columns.bools.is_empty() && columns.text.is_none() {
+            columns.text = words::column(reader, path)?;
+        }
+        Ok(columns)
     }
 
     /// The columns of `path` in the JSON field `root`.

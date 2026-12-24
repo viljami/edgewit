@@ -160,6 +160,10 @@ pub fn render(
             };
             let mut found = found.clone();
             if docvalues {
+                found = with_words(found);
+                if found.is_empty() {
+                    continue;
+                }
                 found.sort_by(|a, b| {
                     key(a)
                         .partial_cmp(&key(b))
@@ -192,6 +196,18 @@ pub fn render(
         }
     }
     Ok(out)
+}
+
+/// `values` with their words for the texts, which are the values of a `text` field with `fielddata`.
+fn with_words(values: Vec<Indexed>) -> Vec<Indexed> {
+    let words = values.into_iter().flat_map(|value| match value {
+        Indexed::Text(text, analyzer) => {
+            let words = analyzer.analyze(&text).into_iter();
+            words.map(|word| Indexed::Keyword(word.text)).collect()
+        }
+        value => vec![value],
+    });
+    words.collect()
 }
 
 /// The bytes of a `binary` field's value, whose order is not that of their Base64.

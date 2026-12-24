@@ -2,7 +2,7 @@
 //! the `_text` JSON field with their positions, through a tokenizer that only reads them back. Each path's length
 //! in tokens goes into the `_norms` JSON field's fast column, for BM25 as Lucene computes it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tantivy::{
     Index,
@@ -101,7 +101,11 @@ fn encode(values: &[&str], analyzer: &Analyzer) -> (String, u32, u32) {
     let mut encoded = String::new();
     let (mut length, mut shared) = (0_u32, 0_u32);
     let mut last = None;
+    let mut seen = BTreeSet::new();
     for token in analyzer.analyze_values(values).into_iter().flatten() {
+        if analyzer.keeps_once() && !seen.insert(token.text.clone()) {
+            continue;
+        }
         if !encoded.is_empty() {
             encoded.push(TOKEN_SEP);
         }
@@ -113,7 +117,8 @@ fn encode(values: &[&str], analyzer: &Analyzer) -> (String, u32, u32) {
                 .chars()
                 .filter(|&c| c != TOKEN_SEP && c != POSITION_SEP),
         );
-        if last == Some(token.position) {
+        // The length of a text whose words are kept once is how many it has, wherever they are.
+        if last == Some(token.position) && !analyzer.keeps_once() {
             shared += 1;
         } else {
             length += 1;
