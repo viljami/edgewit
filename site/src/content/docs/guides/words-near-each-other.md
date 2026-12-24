@@ -81,7 +81,7 @@ The closer the words, the higher the score, from 0 to the `boost`. How long the 
 
 ## Span queries
 
-The `span_*` queries (vNEXT) ask the same questions in smaller pieces, and score like `match`: rare words count more, and so does a short text. This one finds "cold" and
+The `span_*` queries (16.1.0) ask the same questions in smaller pieces, and score like `match`: rare words count more, and so does a short text. This one finds "cold" and
 "porridge" with one word between them at most, in any order, among the first five words:
 
 ```json
