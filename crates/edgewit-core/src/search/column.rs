@@ -20,6 +20,7 @@ use crate::{fields::SEQ_NO, store::FIELDS};
 
 mod dates;
 pub mod each;
+pub mod points;
 mod scan;
 pub mod spans;
 pub mod texts;
@@ -37,6 +38,16 @@ pub enum Num {
 }
 
 impl Num {
+    /// The number read as a long, as Java casts it.
+    #[must_use]
+    pub fn as_i64(self) -> i64 {
+        match self {
+            Self::Int(n) => n,
+            Self::Big(_) => i64::MAX,
+            Self::Float(n) => n.as_(),
+        }
+    }
+
     #[must_use]
     pub fn of(number: u64) -> Self {
         i64::try_from(number).map_or(Self::Big(number), Self::Int)

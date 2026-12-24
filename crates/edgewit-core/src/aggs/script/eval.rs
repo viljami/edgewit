@@ -8,7 +8,7 @@ use super::{
     Expr, Lang, Op, path,
 };
 use crate::{
-    aggs::moving,
+    aggs::{moving, render::java_double},
     error::ErrorKind,
     json_tree::{Kind, Node},
 };
@@ -34,6 +34,8 @@ pub enum Failure {
     Type,
     /// An integer divided by zero.
     Zero,
+    /// The value of a field that the document has none of.
+    Empty,
 }
 
 impl Failure {
@@ -50,6 +52,25 @@ impl Failure {
                 "a value in the script has the wrong type",
             ),
             Self::Zero => (ErrorKind::ArithmeticException, "/ by zero"),
+            Self::Empty => (
+                ErrorKind::IllegalStateException,
+                "A document doesn't have a value for a field! Use doc[<field>].size()==0 to check if a document is \
+                 missing a field!",
+            ),
+        }
+    }
+}
+
+/// As Java writes it.
+impl std::fmt::Display for Val {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Null => f.write_str("null"),
+            Self::Bool(value) => write!(f, "{value}"),
+            Self::Int(number) => write!(f, "{number}"),
+            Self::Num(number) => f.write_str(&java_double(*number)),
+            Self::Text(text) => f.write_str(text),
+            Self::Whole => f.write_str("..."),
         }
     }
 }
@@ -95,7 +116,7 @@ impl Scope<'_> {
     pub fn eval(&self, expr: &Expr) -> Result<Val, Failure> {
         Ok(match expr {
             Expr::Literal(value) => value.clone(),
-            Expr::Ctx(steps) => path::read(self.ctx, steps),
+            Expr::Ctx(steps) => path::read(self.ctx, steps)?,
             Expr::Param(name) => match self.params.get(name).cloned().unwrap_or(Val::Null) {
                 Val::Int(n) if self.lang == Lang::Expression => Val::Num(to_f64(n)),
                 Val::Null if self.lang == Lang::Expression => Val::Num(0.0),

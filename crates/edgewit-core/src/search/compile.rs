@@ -67,6 +67,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
             values,
             boost,
         } => terms(ctx, field, values, *boost)?,
+        Query::TermsSet(query) => super::covering::compile(ctx, query)?,
         Query::Range(range) => self::range(ctx, range)?,
         Query::Exists { field, boost } => exists(ctx, field, *boost),
         Query::Ids { values, boost } => {

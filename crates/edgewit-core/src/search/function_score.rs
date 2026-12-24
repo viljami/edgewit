@@ -140,7 +140,7 @@ pub fn compile(ctx: &Context<'_>, query: &FunctionScore) -> Result<Compiled, Ind
 
 mod decay;
 mod field_value;
-mod leaf;
+pub(super) mod leaf;
 mod parse;
 mod random;
 mod scorer;

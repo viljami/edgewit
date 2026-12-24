@@ -16,7 +16,7 @@ use super::{
     query::Query,
     request::SearchRequest,
     rescore, slice,
-    sort::{Key, SortField},
+    sort::{Documents, Key, SortField, pick},
     statistics::Peers,
 };
 use crate::{
@@ -95,7 +95,7 @@ pub(super) fn collect_target(
         hit_count::uncounted(&effective, &meta.mappings, &searcher)
     };
     let bases = Arc::new(bases);
-    let fields = Arc::new(plan.fields.to_vec());
+    let fields = Arc::new(pick(&ctx, plan.fields, Documents::Matching(&effective))?);
     let collector = TopHits {
         fields: Arc::clone(&fields),
         keep: rescore::needed(&request.rescore, plan.keep),

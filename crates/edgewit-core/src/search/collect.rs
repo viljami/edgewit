@@ -134,7 +134,7 @@ impl Collector for TopHits {
     ) -> tantivy::Result<SegmentHits> {
         let base = self.bases.get(ordinal as usize).copied().unwrap_or(0);
         Ok(SegmentHits {
-            keys: SegmentKeys::open(&self.fields, reader)?.for_target(self.place),
+            keys: SegmentKeys::open(&self.fields, reader, ordinal)?.for_target(self.place),
             fields: Arc::clone(&self.fields),
             keep: self.keep,
             after: self.after.clone(),

@@ -3,7 +3,7 @@
 //! otherwise.
 //! <https://docs.opensearch.org/3.10/search-plugins/searching-data/sort/>
 
-use std::cmp::Ordering;
+use std::{cmp::Ordering, sync::Arc};
 
 use serde_json::Value;
 
@@ -19,11 +19,15 @@ use crate::{
     moment::Unit,
 };
 
+mod distance;
 mod keys;
 mod mode;
+mod nested;
 mod resolve;
+mod values;
 
 pub use keys::SegmentKeys;
+pub use nested::{Documents, Picked, pick};
 
 /// One sort value of a hit.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -72,6 +76,8 @@ pub struct SortField {
     /// Whether the mappings have the field. One that they lack has no values, also when its column does: field-level
     /// security may hide it.
     pub is_mapped: bool,
+    /// The keys of a field that sorts by the values of some objects, made before the documents are collected.
+    pub picked: Option<Arc<Picked>>,
 }
 
 /// How a sort reads a field of dates.
@@ -120,6 +126,8 @@ pub enum SortKind {
     Double,
     /// A `float`: its values render at `f32` precision.
     Float,
+    /// How far a `geo_point` is from the places of [`SortSpec::away`].
+    Distance,
 }
 
 impl SortKind {
@@ -249,7 +257,7 @@ impl SortField {
             SortKind::Doc | SortKind::ShardDoc => {
                 Key::Doc(number().and_then(|n| n.as_u64()).ok_or_else(bad)?)
             }
-            SortKind::Double | SortKind::Float => match value.as_str() {
+            SortKind::Double | SortKind::Float | SortKind::Distance => match value.as_str() {
                 Some("Infinity") => Key::Double(f64::INFINITY),
                 Some("-Infinity") => Key::Double(f64::NEG_INFINITY),
                 Some("NaN") => Key::Double(f64::NAN),

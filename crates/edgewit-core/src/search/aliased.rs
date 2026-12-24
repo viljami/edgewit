@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 
 use super::{
+    covering::Needed,
     function_score::Rule,
     metadata::{self, Names},
     nested::candidates,
@@ -101,6 +102,12 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         | Query::Terms { field, .. }
         | Query::Exists { field, .. }
         | Query::Geo { field, .. } => field,
+        Query::TermsSet(query) => {
+            if let Needed::Field(field) = &mut query.needed {
+                rename_field(field, mappings);
+            }
+            &mut query.field
+        }
         Query::Range(query) => &mut query.field,
         Query::Shape(query) => &mut query.field,
         Query::Match(query) => &mut query.field,

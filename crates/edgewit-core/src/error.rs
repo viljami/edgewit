@@ -320,6 +320,8 @@ impl IndexError {
                         | ErrorKind::DateTimeException
                         | ErrorKind::ZoneRulesException
                         | ErrorKind::NullPointerException
+                        | ErrorKind::IllegalStateException
+                        | ErrorKind::InputCoercionException
                 ) =>
             {
                 error.with_caused_by(cause)

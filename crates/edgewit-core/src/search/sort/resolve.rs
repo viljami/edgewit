@@ -5,7 +5,7 @@
 use num_traits::AsPrimitive;
 use serde_json::{Number, Value};
 
-use super::{Dates, Key, SortField, SortKind};
+use super::{Dates, Key, SortField, SortKind, distance, nested};
 use crate::{
     aggs::render::java_double,
     error::{ErrorKind, IndexError},
@@ -25,7 +25,14 @@ pub(super) struct On<'a> {
 
 impl On<'_> {
     pub(super) fn field(&self, spec: &SortSpec) -> Result<SortField, IndexError> {
+        if let Some(away) = &spec.away {
+            return distance::field(self, spec, away);
+        }
         let (kind, dates) = self.kind(spec)?;
+        let is_mapped = fields::lookup(self.mappings, &spec.field).is_some();
+        if is_mapped {
+            nested::check(self, spec)?;
+        }
         Ok(SortField {
             spec: SortSpec {
                 field: self.mappings.target(&spec.field).into_owned(),
@@ -34,7 +41,8 @@ impl On<'_> {
             missing: missing(spec, kind)?,
             kind,
             dates,
-            is_mapped: fields::lookup(self.mappings, &spec.field).is_some(),
+            is_mapped,
+            picked: None,
         })
     }
 
@@ -134,7 +142,7 @@ impl On<'_> {
         Ok(())
     }
 
-    fn refuse(&self, reason: String) -> IndexError {
+    pub(super) fn refuse(&self, reason: String) -> IndexError {
         IndexError {
             index: Some(self.index.to_owned()),
             index_uuid: Some(self.uuid.to_owned()),
@@ -184,7 +192,7 @@ fn missing(spec: &SortSpec, kind: SortKind) -> Result<Key, IndexError> {
         SortKind::Long => Key::Long(if high { i64::MAX } else { i64::MIN }),
         SortKind::Int => Key::Long(if high { i32::MAX } else { i32::MIN }.into()),
         SortKind::Unsigned => Key::Unsigned(if high { u64::MAX } else { 0 }),
-        SortKind::Double | SortKind::Float => Key::Double(if high {
+        SortKind::Double | SortKind::Float | SortKind::Distance => Key::Double(if high {
             f64::INFINITY
         } else {
             f64::NEG_INFINITY
@@ -218,8 +226,10 @@ fn given(value: &Value, kind: SortKind) -> Result<Key, IndexError> {
         (SortKind::Unsigned, _) => {
             Key::Unsigned(unsigned_key(value, ErrorKind::NumberFormatException)?)
         }
-        (SortKind::Double, Some(number)) => Key::Double(double(number)),
-        (SortKind::Double, None) => Key::Double(decimal(java_number::parse_double(&text))?),
+        (SortKind::Double | SortKind::Distance, Some(number)) => Key::Double(double(number)),
+        (SortKind::Double | SortKind::Distance, None) => {
+            Key::Double(decimal(java_number::parse_double(&text))?)
+        }
         (SortKind::Float, Some(number)) => Key::Double(single(double(number))),
         (SortKind::Float, None) => {
             Key::Double(decimal(java_number::parse_float(&text).map(f64::from))?)
