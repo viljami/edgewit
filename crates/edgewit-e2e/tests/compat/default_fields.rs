@@ -1,4 +1,4 @@
-//! `index.query.default_field`, and the settings beside it that Edgewit keeps without need (ADR 0232).
+//! `index.query.default_field`, and the settings beside it that Edgewit keeps without need (ADR 0237).
 //! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/index-settings/>
 
 use insta::assert_json_snapshot;

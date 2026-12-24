@@ -165,7 +165,7 @@ pub async fn answer(
     let pick = if one_node {
         Pick::Primary
     } else {
-        preference.copy
+        preference.copy.clone()
     };
     let mut plan = plan(cluster, engine, index, &only, &pick).map_err(OpenSearchError::from)?;
     secured::prepare(&mut plan, reader, raw)?;
@@ -225,7 +225,7 @@ pub async fn answer(
     .await?;
     super::deferred::fill(
         (cluster, engine, reader),
-        (index, raw),
+        (index, raw, &preference),
         (aggs, &left),
         &mut body,
     )

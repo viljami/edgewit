@@ -6,25 +6,22 @@
 use axum::{
     Extension,
     body::Bytes,
-    extract::{Query, State},
+    extract::{FromRef, Query, State},
     http::{StatusCode, Uri, header::CONTENT_TYPE},
     response::{IntoResponse, Response},
 };
-use edgewit_core::{
-    engine::Engine,
-    sql::{
-        SqlError, catalog,
-        format::{self, Format},
-        parser::{self, Statement},
-        rows::{self, Column},
-    },
+use edgewit_core::sql::{
+    SqlError, catalog,
+    format::{self, Format},
+    parser::{self, Statement},
+    rows::{self, Column},
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::{
     params,
     ql::{self, Runner},
-    search::searching,
+    search::scroll::Holders,
     security::{Caller, restrictions::Reader, user_name},
     state::AppState,
 };
@@ -91,41 +88,44 @@ async fn run(
     let sanitize = params::boolean(query, "sanitize")?.unwrap_or(true);
     let format = Format::named(params::last(query, "format")).map_err(|error| refused(&error))?;
     let request = request(body).map_err(|error| refused(&error))?;
-    if state.cluster.is_some() {
-        return Err(refused(&SqlError::unsupported("SQL in a cluster")));
-    }
-    let (engine, contexts) = (state.engine, state.contexts);
-    let cluster = state.node.cluster_name.clone();
-    let answered = searching(move || {
-        let on = (engine.as_ref(), contexts.as_ref(), &reader);
-        Ok(match request {
-            Request::Cursor(text) => cursor::next(on, owner.as_deref(), &text).map(Answer::Page),
-            Request::Query { text, fetch } => match parser::parse(&text) {
-                Err(error) => Err(error),
-                // Pages need a scroll, which reads from the first hit: with an `OFFSET`, all rows come at once.
-                Ok(Statement::Select(select))
-                    if fetch > 0
-                        && format == Format::Jdbc
-                        && !select.is_grouped()
-                        && select.offset == 0 =>
+    let runner = Runner {
+        engine: &state.engine,
+        cluster: state.cluster.as_ref(),
+        reader: &reader,
+        wrap: SqlError::engine,
+    };
+    let held = Holders::from_ref(&state);
+    let answered = match request {
+        Request::Cursor(text) => cursor::next(&runner, &held, owner.as_deref(), &text)
+            .await
+            .map(Answer::Page),
+        Request::Query { text, fetch } => match parser::parse(&text) {
+            Err(error) => Err(error),
+            // Pages need a scroll, which reads from the first hit: with an `OFFSET`, all rows come at once.
+            Ok(Statement::Select(select))
+                if fetch > 0
+                    && format == Format::Jdbc
+                    && !select.is_grouped()
+                    && select.offset == 0 =>
+            {
+                cursor::first(&runner, held, owner, &select, (&text, fetch))
+                    .await
+                    .map(Answer::Page)
+            }
+            Ok(mut statement) => {
+                // `csv` and `raw` answer only the first page.
+                if let Statement::Select(select) = &mut statement
+                    && fetch > 0
+                    && !select.is_grouped()
                 {
-                    cursor::first(on, owner, &select, &text, fetch).map(Answer::Page)
+                    select.limit = Some(select.limit.map_or(fetch, |limit| limit.min(fetch)));
                 }
-                Ok(mut statement) => {
-                    // `csv` and `raw` answer only the first page.
-                    if let Statement::Select(select) = &mut statement
-                        && fetch > 0
-                        && !select.is_grouped()
-                    {
-                        select.limit = Some(select.limit.map_or(fetch, |limit| limit.min(fetch)));
-                    }
-                    execute(&engine, &reader, &statement, &cluster)
-                        .map(|(columns, rows)| Answer::Table(columns, rows))
-                }
-            },
-        })
-    })
-    .await?
+                execute(&runner, &statement, &state.node.cluster_name)
+                    .await
+                    .map(|(columns, rows)| Answer::Table(columns, rows))
+            }
+        },
+    }
     .map_err(|error| refused(&error))?;
     Ok(match (answered, format) {
         (Answer::Page(answer), _) => json_response(&answer),
@@ -167,8 +167,9 @@ pub async fn close(
         )));
     };
     let owner = user_name(caller.as_deref());
-    let answer =
-        cursor::close(&state.contexts, owner.as_deref(), &text).map_err(|error| refused(&error))?;
+    let answer = cursor::close(&Holders::from_ref(&state), owner.as_deref(), &text)
+        .await
+        .map_err(|error| refused(&error))?;
     Ok(json_response(&answer))
 }
 
@@ -209,19 +210,13 @@ fn request(body: &[u8]) -> Result<Request, SqlError> {
         .ok_or_else(payload)
 }
 
-/// Runs `statement` as `reader` may: a `SELECT` as searches on its index, `SHOW` and `DESCRIBE` from the catalog
-/// of the cluster `cluster`.
-fn execute(
-    engine: &Engine,
-    reader: &Reader,
+/// Runs `statement`: a `SELECT` as searches on its index, `SHOW` and `DESCRIBE` from the catalog of the cluster
+/// `cluster`.
+async fn execute(
+    runner: &Runner<'_>,
     statement: &Statement,
     cluster: &str,
 ) -> Result<(Vec<Column>, Vec<Vec<Value>>), SqlError> {
-    let runner = Runner {
-        engine,
-        reader,
-        wrap: SqlError::engine,
-    };
     let indices = runner.indices(&statement.index())?;
     match statement {
         Statement::ShowTables(_) => {
@@ -236,10 +231,11 @@ fn execute(
             let mappings = ql::merged(&indices);
             let columns = rows::columns(select, &mappings)?;
             let rows = if select.is_grouped() {
-                runner.grouped(select, &columns, &mappings)?
+                runner.grouped(select, &columns, &mappings).await?
             } else {
                 runner
-                    .sources(select, &mappings)?
+                    .sources(select, &mappings)
+                    .await?
                     .iter()
                     .map(|source| rows::row(&columns, source))
                     .collect()
@@ -247,6 +243,11 @@ fn execute(
             Ok((columns, rows))
         }
     }
+}
+
+/// The answer to closing a cursor.
+pub(crate) fn closed() -> Response {
+    json_response(&json!({"succeeded": true}))
 }
 
 pub(crate) fn text(body: String) -> Response {

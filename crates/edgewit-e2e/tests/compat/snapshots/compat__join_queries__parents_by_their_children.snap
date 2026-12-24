@@ -1,0 +1,762 @@
+---
+source: crates/edgewit-e2e/tests/compat/join_queries.rs
+expression: "queries(&name, asked).await"
+---
+[
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "match_all": {}
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "match_all": {}
+          },
+          "type": "note.short"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "match_all": {}
+          },
+          "type": "vote"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "3",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "match_all": {}
+          },
+          "type": "question"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "[has_child] join field [j] doesn't hold [question] as a child"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "match_all": {}
+          },
+          "type": "other"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "[has_child] join field [j] doesn't hold [other] as a child"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "match": {
+              "t": "oven"
+            }
+          },
+          "score_mode": "none",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "function_score": {
+              "field_value_factor": {
+                "field": "n"
+              }
+            }
+          },
+          "score_mode": "none",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "match": {
+              "t": "oven"
+            }
+          },
+          "score_mode": "min",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "2",
+          "_score": 0.32723686
+        },
+        {
+          "_id": "1",
+          "_score": 0.2602259
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "function_score": {
+              "field_value_factor": {
+                "field": "n"
+              }
+            }
+          },
+          "score_mode": "min",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "2",
+          "_score": 30.0
+        },
+        {
+          "_id": "1",
+          "_score": 10.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "match": {
+              "t": "oven"
+            }
+          },
+          "score_mode": "max",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 0.32723686
+        },
+        {
+          "_id": "2",
+          "_score": 0.32723686
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "function_score": {
+              "field_value_factor": {
+                "field": "n"
+              }
+            }
+          },
+          "score_mode": "max",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "2",
+          "_score": 50.0
+        },
+        {
+          "_id": "1",
+          "_score": 20.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "match": {
+              "t": "oven"
+            }
+          },
+          "score_mode": "sum",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 0.5874628
+        },
+        {
+          "_id": "2",
+          "_score": 0.32723686
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "function_score": {
+              "field_value_factor": {
+                "field": "n"
+              }
+            }
+          },
+          "score_mode": "sum",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "2",
+          "_score": 80.0
+        },
+        {
+          "_id": "1",
+          "_score": 30.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "match": {
+              "t": "oven"
+            }
+          },
+          "score_mode": "avg",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "2",
+          "_score": 0.32723686
+        },
+        {
+          "_id": "1",
+          "_score": 0.2937314
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "function_score": {
+              "field_value_factor": {
+                "field": "n"
+              }
+            }
+          },
+          "score_mode": "avg",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "2",
+          "_score": 40.0
+        },
+        {
+          "_id": "1",
+          "_score": 15.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "match": {
+              "t": "oven"
+            }
+          },
+          "score_mode": "other",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "No score mode for child query [other] found",
+      "illegal_argument_exception",
+      "No score mode for child query [other] found"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "function_score": {
+              "field_value_factor": {
+                "field": "n"
+              }
+            }
+          },
+          "score_mode": "other",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "No score mode for child query [other] found",
+      "illegal_argument_exception",
+      "No score mode for child query [other] found"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "min_children": 2,
+          "query": {
+            "match_all": {}
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "max_children": 1,
+          "query": {
+            "match_all": {}
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "min_children": 0,
+          "query": {
+            "match_all": {}
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "max_children": 0,
+          "min_children": 0,
+          "query": {
+            "match_all": {}
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "max_children": 2,
+          "min_children": 3,
+          "query": {
+            "match_all": {}
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "[has_child] 'max_children' is less than 'min_children'",
+      "illegal_argument_exception",
+      "[has_child] 'max_children' is less than 'min_children'"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "min_children": -1,
+          "query": {
+            "match_all": {}
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "[has_child] requires non-negative 'min_children' field",
+      "illegal_argument_exception",
+      "[has_child] requires non-negative 'min_children' field"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "max_children": -1,
+          "query": {
+            "match_all": {}
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "[has_child] requires non-negative 'max_children' field",
+      "illegal_argument_exception",
+      "[has_child] requires non-negative 'max_children' field"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "min_children": 2,
+          "query": {
+            "match_all": {}
+          },
+          "score_mode": "sum",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 2.0
+        },
+        {
+          "_id": "2",
+          "_score": 2.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "boost": 2,
+          "query": {
+            "match_all": {}
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 2.0
+        },
+        {
+          "_id": "2",
+          "_score": 2.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "boost": 2,
+          "query": {
+            "match_all": {}
+          },
+          "score_mode": "max",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 2.0
+        },
+        {
+          "_id": "2",
+          "_score": 2.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "_name": "x",
+          "query": {
+            "match_all": {}
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0,
+          "matched_queries": [
+            "x"
+          ]
+        },
+        {
+          "_id": "2",
+          "_score": 1.0,
+          "matched_queries": [
+            "x"
+          ]
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "ignore_unmapped": true,
+          "query": {
+            "match_all": {}
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "other": 1,
+          "query": {
+            "match_all": {}
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      "parsing_exception",
+      "[has_child] query does not support [other]",
+      "parsing_exception",
+      "[has_child] query does not support [other]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "ignore_unmapped": true,
+          "query": {
+            "match_all": {}
+          },
+          "type": "other"
+        }
+      }
+    },
+    [
+      [],
+      null
+    ]
+  ]
+]

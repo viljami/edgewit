@@ -1,4 +1,4 @@
-//! How far into a value highlighting looks: `max_analyzer_offset`, and `index.highlight.max_analyzed_offset` (ADR 0232).
+//! How far into a value highlighting looks: `max_analyzer_offset`, and `index.highlight.max_analyzed_offset` (ADR 0237).
 //! <https://docs.opensearch.org/3.10/search-plugins/searching-data/highlight/>
 
 use insta::assert_json_snapshot;

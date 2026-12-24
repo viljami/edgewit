@@ -12,7 +12,7 @@ use tantivy::{
 use super::{
     column::{Columns, Test, scan},
     compile::{Compiled, Context, shard_error},
-    describe::java_float,
+    describe::{boosted, java_float},
 };
 use crate::{
     error::IndexError,
@@ -135,7 +135,8 @@ pub fn describe(mappings: &Mappings, query: &RankFeature) -> String {
     };
     let (field, name) = feature.names();
     let function = query.function.name();
-    format!("FeatureQuery(field={field}, feature={name}, function={function})")
+    let shown = format!("FeatureQuery(field={field}, feature={name}, function={function})");
+    boosted(shown, query.boost)
 }
 
 impl RankFeature {

@@ -10,6 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::Member;
+use edgewit_core::sql::cursor::{self, Cursor};
 use serde_json::{Value, json};
 
 use crate::{
@@ -29,6 +30,32 @@ pub async fn search(context: &Arc<Context>, request: Request) -> Response {
         Some(id) => one(context, &parts, body.clone(), id).await,
         None => run_here(context, rebuild(&parts, body)).await,
     }
+}
+
+/// A SQL request: on the node of its cursor, if it has one, else here.
+pub async fn sql(context: &Arc<Context>, request: Request) -> Response {
+    let (parts, body) = request.into_parts();
+    let Ok(body) = to_bytes(body, usize::MAX).await else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let parsed: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    let cursor = parsed["cursor"]
+        .as_str()
+        .and_then(|text| Cursor::decode(text).ok());
+    let Some(id) = cursor.map(|cursor| cursor.scroll) else {
+        return run_here(context, rebuild(&parts, body)).await;
+    };
+    if let Some(node) = contexts::node_of(&id)
+        && member(context, &node).is_none()
+    {
+        // As the plugin answers a cursor whose scroll expired; one that is gone needs no closing.
+        return if parts.uri.path().ends_with("/close") {
+            crate::sql::closed()
+        } else {
+            crate::sql::refused(&cursor::expired(contexts::scroll_id(&id).unwrap_or(0)))
+        };
+    }
+    one(context, &parts, body, &id).await
 }
 
 /// Runs a request on scrolls or points in time where they are.

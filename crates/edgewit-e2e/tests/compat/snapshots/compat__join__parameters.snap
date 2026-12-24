@@ -1,0 +1,478 @@
+---
+source: crates/edgewit-e2e/tests/compat/join.rs
+expression: out
+---
+[
+  [
+    {
+      "j": {
+        "type": "join"
+      }
+    },
+    {
+      "j": {
+        "eager_global_ordinals": true,
+        "relations": {},
+        "type": "join"
+      }
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    {
+      "j": {
+        "eager_global_ordinals": true,
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      }
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {},
+        "type": "join"
+      }
+    },
+    {
+      "j": {
+        "eager_global_ordinals": true,
+        "relations": {},
+        "type": "join"
+      }
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "a": [
+            "b"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    {
+      "j": {
+        "eager_global_ordinals": true,
+        "relations": {
+          "a": "b"
+        },
+        "type": "join"
+      }
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "a": 1
+        },
+        "type": "join"
+      }
+    },
+    {
+      "j": {
+        "eager_global_ordinals": true,
+        "relations": {
+          "a": "1"
+        },
+        "type": "join"
+      }
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "a": []
+        },
+        "type": "join"
+      }
+    },
+    {
+      "j": {
+        "eager_global_ordinals": true,
+        "relations": {
+          "a": []
+        },
+        "type": "join"
+      }
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "a": "a"
+        },
+        "type": "join"
+      }
+    },
+    {
+      "j": {
+        "eager_global_ordinals": true,
+        "relations": {
+          "a": "a"
+        },
+        "type": "join"
+      }
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "a": "b",
+          "b": "a"
+        },
+        "type": "join"
+      }
+    },
+    {
+      "j": {
+        "eager_global_ordinals": true,
+        "relations": {
+          "a": "b",
+          "b": "a"
+        },
+        "type": "join"
+      }
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "a": "c",
+          "b": "c"
+        },
+        "type": "join"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: invalid definition for join field [j]:\n[[c] cannot have multiple parents]",
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: invalid definition for join field [j]:\n[[c] cannot have multiple parents]"
+    ]
+  ],
+  [
+    {
+      "j": {
+        "relations": [
+          "a"
+        ],
+        "type": "join"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: relations should be a hash but was of type: class java.util.ArrayList",
+      "parse_exception",
+      "relations should be a hash but was of type: class java.util.ArrayList"
+    ]
+  ],
+  [
+    {
+      "j": {
+        "relations": "a",
+        "type": "join"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: relations should be a hash but was of type: class java.lang.String",
+      "parse_exception",
+      "relations should be a hash but was of type: class java.lang.String"
+    ]
+  ],
+  [
+    {
+      "j": {
+        "relations": null,
+        "type": "join"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Cannot invoke \"Object.getClass()\" because \"node\" is null",
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Cannot invoke \"Object.getClass()\" because \"node\" is null"
+    ]
+  ],
+  [
+    {
+      "j": {
+        "eager_global_ordinals": false,
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    {
+      "j": {
+        "eager_global_ordinals": false,
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      }
+    }
+  ],
+  [
+    {
+      "j": {
+        "eager_global_ordinals": "x",
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Could not convert [eager_global_ordinals] to boolean",
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Could not convert [eager_global_ordinals] to boolean"
+    ]
+  ],
+  [
+    {
+      "j": {
+        "index": true,
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Mapping definition for [j] has unsupported parameters:  [index : true]",
+      "mapper_parsing_exception",
+      "Mapping definition for [j] has unsupported parameters:  [index : true]"
+    ]
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "store": true,
+        "type": "join"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Mapping definition for [j] has unsupported parameters:  [store : true]",
+      "mapper_parsing_exception",
+      "Mapping definition for [j] has unsupported parameters:  [store : true]"
+    ]
+  ],
+  [
+    {
+      "j": {
+        "doc_values": true,
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Mapping definition for [j] has unsupported parameters:  [doc_values : true]",
+      "mapper_parsing_exception",
+      "Mapping definition for [j] has unsupported parameters:  [doc_values : true]"
+    ]
+  ],
+  [
+    {
+      "j": {
+        "meta": {
+          "a": "b"
+        },
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Mapping definition for [j] has unsupported parameters:  [meta : {a=b}]",
+      "mapper_parsing_exception",
+      "Mapping definition for [j] has unsupported parameters:  [meta : {a=b}]"
+    ]
+  ],
+  [
+    {
+      "j": {
+        "copy_to": "x",
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Mapping definition for [j] has unsupported parameters:  [copy_to : x]",
+      "mapper_parsing_exception",
+      "Mapping definition for [j] has unsupported parameters:  [copy_to : x]"
+    ]
+  ],
+  [
+    {
+      "j": {
+        "boost": 1,
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Mapping definition for [j] has unsupported parameters:  [boost : 1]",
+      "mapper_parsing_exception",
+      "Mapping definition for [j] has unsupported parameters:  [boost : 1]"
+    ]
+  ],
+  [
+    {
+      "i": {
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      },
+      "j": {
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Field [_parent_join] is defined more than once",
+      "mapper_parsing_exception",
+      "Field [_parent_join] is defined more than once"
+    ]
+  ],
+  [
+    {
+      "o": {
+        "properties": {
+          "j": {
+            "relations": {
+              "answer": "vote",
+              "question": [
+                "answer",
+                "note.short"
+              ]
+            },
+            "type": "join"
+          }
+        }
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: join field [o.j] cannot be added inside an object or in a multi-field",
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: join field [o.j] cannot be added inside an object or in a multi-field"
+    ]
+  ],
+  [
+    {
+      "t": {
+        "fields": {
+          "j": {
+            "relations": {
+              "answer": "vote",
+              "question": [
+                "answer",
+                "note.short"
+              ]
+            },
+            "type": "join"
+          }
+        },
+        "type": "text"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: join field [t.j] cannot be added inside an object or in a multi-field",
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: join field [t.j] cannot be added inside an object or in a multi-field"
+    ]
+  ]
+]

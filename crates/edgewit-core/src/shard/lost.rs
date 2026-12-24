@@ -31,7 +31,7 @@ impl Inner {
         for (id, doc) in &self.live {
             match doc {
                 Some(doc) => {
-                    let values = fields::indexed(&self.mappings, &doc.source);
+                    let values = fields::indexed(&self.mappings, id, &doc.source);
                     self.store.put(id, doc, &values)?;
                 }
                 None => self.store.remove(id)?,

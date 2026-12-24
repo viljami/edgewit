@@ -1,4 +1,4 @@
-//! OpenSearch's other names for a request, before anything reads its path (ADR 0232): `_mappings` is `_mapping`, a `POST` to
+//! OpenSearch's other names for a request, before anything reads its path (ADR 0237): `_mappings` is `_mapping`, a `POST` to
 //! an index's `_mapping` is a `PUT`, and `/_settings` is `/_all/_settings`.
 
 use std::borrow::Cow;

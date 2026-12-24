@@ -10,6 +10,7 @@ mod bools;
 mod constants;
 mod decimals;
 mod features;
+mod joined;
 mod keyword_columns;
 mod nanos;
 mod narrowing;

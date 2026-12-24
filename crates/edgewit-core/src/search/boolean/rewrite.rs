@@ -29,6 +29,19 @@ use super::{
     SumBool,
 };
 
+/// The documents of `must`, with its scores, that `filter` has too.
+pub fn both(must: Compiled, filter: Compiled) -> Compiled {
+    Box::new(SumBool {
+        must: vec![must],
+        filter: vec![filter],
+        must_not: Vec::new(),
+        should: Vec::new(),
+        minimum: 0,
+        boost: 1.0,
+        is_lone_filter: false,
+    })
+}
+
 /// A `must` or `should` clause, with the clauses Lucene would inline when it is a pure disjunction.
 pub(super) struct Item {
     /// `None` for a `bool`, which is built from its parts where it is not inlined: to compile both would double the

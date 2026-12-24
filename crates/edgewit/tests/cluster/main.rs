@@ -34,6 +34,7 @@ mod import;
 mod inactive;
 mod index_blocks;
 mod ism_actions;
+mod joined;
 mod metrics;
 mod narrowing;
 mod next_copy;
@@ -66,6 +67,7 @@ mod silent_store;
 #[path = "../common/slow.rs"]
 mod slow;
 mod snapshots;
+mod sql;
 mod stats;
 mod stream_aliases;
 mod synonyms;

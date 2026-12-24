@@ -1,5 +1,5 @@
 //! How long a value may be to be marked, and how far into it words are: `max_analyzer_offset` and the setting
-//! `index.highlight.max_analyzed_offset` (ADR 0232). Both count as Java does, in UTF-16 units.
+//! `index.highlight.max_analyzed_offset` (ADR 0237). Both count as Java does, in UTF-16 units.
 
 use std::borrow::Cow;
 

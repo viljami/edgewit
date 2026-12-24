@@ -246,10 +246,7 @@ impl Found {
                 return;
             }
             let key = asked.round(at, start(&key));
-            let same = self
-                .buckets
-                .bucket(Key::Long(key), || Bucket::new(&agg.subs, false));
-            same.merge(bucket, agg);
+            self.buckets.add(Key::Long(key), bucket, agg);
         }
     }
 
@@ -266,10 +263,7 @@ impl Found {
                 return;
             }
             let key = asked.round(self.at, start(&key));
-            let same = self
-                .buckets
-                .bucket(Key::Long(key), || Bucket::new(&agg.subs, false));
-            same.merge(bucket, agg);
+            self.buckets.add(Key::Long(key), bucket, agg);
         }
     }
 }

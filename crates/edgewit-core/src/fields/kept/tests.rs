@@ -6,7 +6,7 @@ use super::*;
 fn kept(field: &Value, text: &str) -> Vec<(String, Vec<String>, bool)> {
     let mappings = Mappings::parse(&json!({"properties": {"f": field}})).unwrap();
     let source = json!({ "f": text }).to_string();
-    let values = crate::fields::indexed(&mappings, &source).into_iter();
+    let values = crate::fields::indexed(&mappings, "1", &source).into_iter();
     values
         .filter_map(|(path, value)| match value {
             Indexed::Text(text, analyzer) => {

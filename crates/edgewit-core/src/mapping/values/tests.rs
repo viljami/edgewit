@@ -84,7 +84,7 @@ fn what_the_fields_of_a_search_show() {
     let source = r#"{"l": [null, 1], "s": null, "g": null}"#;
 
     let shown = names(fields::of_source(&mappings, source));
-    let indexed = names(fields::extract(&mappings, source));
+    let indexed = names(fields::extract(&mappings, "1", source));
 
     assert_eq!(shown, ["l", "l"]);
     assert_eq!(indexed, ["copy", "g", "l", "l", "s"]);
@@ -101,7 +101,7 @@ fn what_an_index_skips_is_named() {
 
     assert_eq!(fields::ignored(&mappings, source), ["l"]);
     assert_eq!(
-        fields::extract(&mappings, source),
+        fields::extract(&mappings, "1", source),
         [
             ("l".to_owned(), Indexed::Long(2)),
             ("s".to_owned(), Indexed::Double(2.0)),

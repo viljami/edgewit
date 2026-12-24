@@ -14,7 +14,7 @@ use crate::{
     catalog::glob_matches,
     date_format, date_render, decimal,
     document::preview,
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     fields::{self, Indexed, SOURCE, VERSION},
     geo::shape,
     json_tree::{Field, Kind},
@@ -84,7 +84,7 @@ pub fn parse(field: &Field) -> Result<Vec<FieldSpec>, IndexError> {
         .collect()
 }
 
-/// The `fields` of one hit, from its `_source` text; empty when nothing matched.
+/// The `fields` of one hit, from its id and its `_source` text; empty when nothing matched.
 ///
 /// # Errors
 ///
@@ -92,7 +92,7 @@ pub fn parse(field: &Field) -> Result<Vec<FieldSpec>, IndexError> {
 /// is not a date.
 pub fn render(
     mappings: &Mappings,
-    source: &str,
+    (id, source): (&str, &str),
     requested: &[FieldSpec],
     docvalue: &[FieldSpec],
 ) -> Result<Map<String, Value>, IndexError> {
@@ -121,7 +121,7 @@ pub fn render(
             continue;
         }
         let values = by_field(if docvalues {
-            fields::extract(mappings, source)
+            fields::extract(mappings, id, source)
         } else {
             fields::of_source(mappings, source)
         });
@@ -221,6 +221,9 @@ fn given(
     (field, format): (&FieldType, Option<&str>),
     docvalues: bool,
 ) -> Result<Option<Vec<Value>>, IndexError> {
+    if !docvalues && mappings.join_at(target).is_some() {
+        return Ok(Some(as_given(mappings, source, target)));
+    }
     if mappings.flat(target) == Some(target) {
         let values = as_given(mappings, source, target);
         let values = values.iter().filter(|value| !value.is_null());
@@ -329,6 +332,15 @@ fn resolve<'a>(
         let Some(spec) = specs.iter().find(|spec| glob_matches(&spec.field, &leaf)) else {
             continue;
         };
+        if !docvalues && mappings.is_join_parent(&leaf) {
+            if spec.field.contains('*') {
+                continue;
+            }
+            return Err(IndexError::of(
+                ErrorKind::UnsupportedOperationException,
+                "Cannot fetch values for internal field [parent].",
+            ));
+        }
         let found = if docvalues {
             fields::with_doc_values(mappings, &leaf)?
         } else {

@@ -132,6 +132,7 @@ pub(super) fn own_buckets(
                 super::sample::collect(asked, plan, reader, sample, docs);
             }
         }
+        State::Joined(found) => super::joined::collect(reader, found, docs),
         State::Significant(found) => super::significant::collect(agg, plan, reader, found, docs),
         _ => return false,
     }

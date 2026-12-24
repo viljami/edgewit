@@ -11,6 +11,7 @@ use super::{
         keys::{self, Grid, goes_on},
         limits::Span,
     },
+    joined,
     keyed::Keyed,
     plan::Plan,
     points::Points,
@@ -92,6 +93,9 @@ pub enum State {
     /// A sampler while the search runs. What a shard sends is its bucket, as [`State::Ranges`].
     #[serde(skip)]
     Sample(Box<Sample>),
+    /// The same of a `children` or `parent`.
+    #[serde(skip)]
+    Joined(joined::Found),
 }
 
 /// A bucket: its document count and the states of the aggregations nested in it.
@@ -155,8 +159,10 @@ impl State {
             AggKind::Varied(_) => Self::Varied(Box::default()),
             AggKind::Significant(_) => Self::Significant(Box::default()),
             AggKind::Sampler(_) if shard => Self::Sample(Box::default()),
+            AggKind::Joined(_) if shard => Self::Joined(joined::Found::default()),
             AggKind::Filter(_)
             | AggKind::Sampler(_)
+            | AggKind::Joined(_)
             | AggKind::Missing
             | AggKind::Global
             | AggKind::Nested(_)
@@ -252,6 +258,7 @@ impl State {
             (Self::Points(points), Self::Points(more)) => points.merge(&more),
             (Self::Auto(found), Self::Auto(more)) => found.merge(*more, agg),
             (Self::Varied(found), Self::Varied(more)) => found.merge(*more, agg),
+            (Self::Joined(found), Self::Joined(more)) => found.merge(more),
             (Self::Sample(sample), Self::Sample(more)) => sample.merge(*more, agg),
             (Self::Significant(found), Self::Significant(more)) => found.merge(*more, agg),
             (Self::Buckets(buckets), Self::Buckets(more)) => {
@@ -259,9 +266,7 @@ impl State {
                     if breaker::tripped() {
                         return;
                     }
-                    buckets
-                        .bucket(key, || Bucket::new(&agg.subs, false))
-                        .merge(bucket, agg);
+                    buckets.add(key, bucket, agg);
                 }
             }
             (Self::Ranges(buckets), Self::Ranges(more)) => {
@@ -399,7 +404,8 @@ fn collect_one(
         | State::Auto(_)
         | State::Varied(_)
         | State::Significant(_)
-        | State::Sample(_) => {}
+        | State::Sample(_)
+        | State::Joined(_) => {}
         State::Weighted(weighted) => {
             if let (Some(weights), Some(plan)) = (reader.subs.first_mut(), plan.subs.first()) {
                 weights.read_values(plan, doc);

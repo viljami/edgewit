@@ -1,4 +1,4 @@
-# 0232. The fields searched by default, and three more index settings
+# 0237. The fields searched by default, and three more index settings
 
 Status: accepted. Spec §4 (settings, search).
 

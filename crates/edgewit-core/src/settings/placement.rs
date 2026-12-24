@@ -1,7 +1,11 @@
 //! Where an index's settings put its documents (ADR 0097).
 
 use super::IndexSettings;
-use crate::{catalog::IndexMeta, error::IndexError, routing::Placement};
+use crate::{
+    catalog::IndexMeta,
+    error::{ErrorKind, IndexError},
+    routing::Placement,
+};
 
 /// The first version whose nodes place documents by `index.number_of_routing_shards`,
 /// `index.routing_partition_size` and the routing of an alias.
@@ -41,6 +45,12 @@ pub fn check(meta: &IndexMeta) -> Result<(), IndexError> {
             "routing partition size [{partition}] should be a positive number less than the number of shards \
              [{routing_shards}] for [{name}]"
         )));
+    }
+    if let Some(join) = meta.mappings.join() {
+        let field = join.field;
+        let why = format!("cannot create join field [{field}] for the partitioned index [{name}]");
+        return Err(IndexError::of(ErrorKind::IllegalStateException, why)
+            .wrapped("Failed to parse mapping [_doc]: "));
     }
     if !meta.mappings.routing_required {
         return Err(IndexError::illegal_argument(format!(

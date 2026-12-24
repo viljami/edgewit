@@ -1,4 +1,4 @@
-//! `_mappings` and `/_settings`: other names of `_mapping` and `/_all/_settings` (ADR 0232).
+//! `_mappings` and `/_settings`: other names of `_mapping` and `/_all/_settings` (ADR 0237).
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-mapping/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-settings/>
 

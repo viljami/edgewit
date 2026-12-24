@@ -10,7 +10,6 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_core::{
-    engine::Engine,
     ppl::{
         self,
         parser::{self, Query as PplQuery},
@@ -29,7 +28,6 @@ use crate::{
     error::OpenSearchError,
     params,
     ql::{self, Runner},
-    search::searching,
     security::{Caller, restrictions::Reader},
     sql::{refused, text},
     state::AppState,
@@ -61,13 +59,15 @@ pub async fn post(
     let format = Format::named(params::last(&query, "format"))
         .map_err(|error| OpenSearchError::illegal_argument(error.details).into_response())?;
     let (text_query, fetch) = statement(&body).ok_or_else(payload)?;
-    if state.cluster.is_some() {
-        return Err(refused(&ppl::unsupported("PPL in a cluster")));
-    }
     let parsed = parser::parse(&text_query).map_err(|error| refused(&error))?;
-    let engine = state.engine;
-    let (columns, mut rows) = searching(move || Ok(execute(&engine, &reader, &parsed)))
-        .await?
+    let runner = Runner {
+        engine: &state.engine,
+        cluster: state.cluster.as_ref(),
+        reader: &reader,
+        wrap: ppl::engine,
+    };
+    let (columns, mut rows) = execute(&runner, &parsed)
+        .await
         .map_err(|error| refused(&error))?;
     // PPL reads `fetch_size` as the most rows to answer, without a cursor.
     if let Some(fetch) = fetch.filter(|fetch| *fetch > 0) {
@@ -114,26 +114,23 @@ fn payload() -> Response {
         .into_response()
 }
 
-/// Runs `query` as `reader` may: its search, then the rest of its commands on the rows.
-fn execute(
-    engine: &Engine,
-    reader: &Reader,
+/// Runs `query`: its search, then the rest of its commands on the rows.
+async fn execute(
+    runner: &Runner<'_>,
     query: &PplQuery,
 ) -> Result<(Vec<Column>, Vec<Vec<Value>>), SqlError> {
-    let runner = Runner {
-        engine,
-        reader,
-        wrap: ppl::engine,
-    };
     let planned = plan::plan(query);
     let mappings = ql::merged(&runner.indices(&planned.select.index)?);
     let columns = plan::columns(&planned.select, &mappings)?;
     let table = if planned.select.is_grouped() {
-        let rows = runner.grouped(&planned.select, &columns, &mappings)?;
+        let rows = runner.grouped(&planned.select, &columns, &mappings).await?;
         Table::of_groups(columns, rows)
     } else {
-        Table::of_sources(&mappings, &runner.sources(&planned.select, &mappings)?)
-            .sorted(!planned.select.order.is_empty())
+        Table::of_sources(
+            &mappings,
+            &runner.sources(&planned.select, &mappings).await?,
+        )
+        .sorted(!planned.select.order.is_empty())
     };
     let table = table.apply(&planned.rest)?;
     let rows = table.rows();

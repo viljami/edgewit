@@ -253,7 +253,7 @@ async fn of_document(
         let asked = &request.asked;
         if let Some(document) = &asked.document {
             let source = Value::Object(document.clone()).to_string();
-            let words = term_vectors::of((&meta, &shard), asked, &source)?;
+            let words = term_vectors::of((&meta, &shard), asked, (ONLY_ASKED, &source))?;
             return Ok(
                 json!({"_index": meta.name, "_version": 0, "found": true, "term_vectors": words}),
             );
@@ -262,7 +262,7 @@ async fn of_document(
             return Ok(json!({"_index": meta.name, "_id": id, "_version": 0, "found": false}));
         };
         expected.check(&meta, &id, document.version)?;
-        let words = term_vectors::of((&meta, &shard), asked, &document.source)?;
+        let words = term_vectors::of((&meta, &shard), asked, (&id, &document.source))?;
         Ok(json!({
             "_index": meta.name, "_id": id, "_version": document.version, "found": true, "term_vectors": words,
         }))

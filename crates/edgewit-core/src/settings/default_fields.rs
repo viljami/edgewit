@@ -1,5 +1,5 @@
 //! `index.query.default_field`: the fields that `query_string`, `simple_query_string` and `multi_match` search when they
-//! name none (ADR 0232).
+//! name none (ADR 0237).
 //! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/index-settings/>
 
 use serde_json::Value;

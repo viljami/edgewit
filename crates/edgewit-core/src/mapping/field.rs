@@ -3,9 +3,9 @@
 use serde_json::{Map, Value};
 
 use super::{
-    FieldType, Options, Properties, alias, binary, constant, date, feature, flat, given, malformed,
-    multi, normalizer, options, parse_properties, scaled, text, token_count, types, typing,
-    wildcard,
+    FieldType, Options, Properties, alias, binary, constant, date, feature, flat, given, join,
+    malformed, multi, normalizer, options, parse_properties, scaled, text, token_count, types,
+    typing, wildcard,
 };
 use crate::{analysis::params, error::IndexError};
 
@@ -68,6 +68,10 @@ pub(super) fn parse_field(
     }
     if constant::is_marked(options, path) {
         constant::read(options, path, name, params)?;
+        return Ok(field);
+    }
+    if join::is_marked(options, path) {
+        join::read(options, path, name, params)?;
         return Ok(field);
     }
     let mut fields = Properties::new();

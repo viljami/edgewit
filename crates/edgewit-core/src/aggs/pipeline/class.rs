@@ -7,33 +7,43 @@ use crate::{
     geo::cell::Grid,
 };
 
-/// The class that builds `kind`, below `org.opensearch.search.aggregations.`.
+/// The class that builds `kind`, below `org.opensearch.`.
 pub(super) fn builder(kind: &AggKind) -> &'static str {
     match kind {
-        AggKind::Metric(Metric::Avg) => "metrics.AvgAggregationBuilder",
-        AggKind::Metric(Metric::Min) => "metrics.MinAggregationBuilder",
-        AggKind::Metric(Metric::Max) => "metrics.MaxAggregationBuilder",
-        AggKind::Metric(Metric::Sum) => "metrics.SumAggregationBuilder",
-        AggKind::Metric(Metric::Stats) => "metrics.StatsAggregationBuilder",
-        AggKind::Metric(Metric::ExtendedStats) => "metrics.ExtendedStatsAggregationBuilder",
-        AggKind::Metric(Metric::ValueCount) => "metrics.ValueCountAggregationBuilder",
-        AggKind::Percentiles { is_ranks: true, .. } => "metrics.PercentileRanksAggregationBuilder",
-        AggKind::Percentiles { .. } => "metrics.PercentilesAggregationBuilder",
-        AggKind::MedianAbsoluteDeviation { .. } => {
-            "metrics.MedianAbsoluteDeviationAggregationBuilder"
+        AggKind::Metric(Metric::Avg) => "search.aggregations.metrics.AvgAggregationBuilder",
+        AggKind::Metric(Metric::Min) => "search.aggregations.metrics.MinAggregationBuilder",
+        AggKind::Metric(Metric::Max) => "search.aggregations.metrics.MaxAggregationBuilder",
+        AggKind::Metric(Metric::Sum) => "search.aggregations.metrics.SumAggregationBuilder",
+        AggKind::Metric(Metric::Stats) => "search.aggregations.metrics.StatsAggregationBuilder",
+        AggKind::Metric(Metric::ExtendedStats) => {
+            "search.aggregations.metrics.ExtendedStatsAggregationBuilder"
         }
-        AggKind::WeightedAvg(_) => "metrics.WeightedAvgAggregationBuilder",
-        AggKind::GeoBounds { .. } => "metrics.GeoBoundsAggregationBuilder",
-        AggKind::GeoCentroid => "metrics.GeoCentroidAggregationBuilder",
-        AggKind::Cardinality { .. } => "metrics.CardinalityAggregationBuilder",
-        AggKind::TopHits(_) => "metrics.TopHitsAggregationBuilder",
-        AggKind::Filter(_) => "bucket.filter.FilterAggregationBuilder",
-        AggKind::Missing => "bucket.missing.MissingAggregationBuilder",
-        AggKind::Global => "bucket.global.GlobalAggregationBuilder",
-        AggKind::Nested(_) => "bucket.nested.NestedAggregationBuilder",
-        AggKind::ReverseNested(_) => "bucket.nested.ReverseNestedAggregationBuilder",
-        AggKind::Composite(_) => "bucket.composite.CompositeAggregationBuilder",
-        _ => "AggregationBuilder",
+        AggKind::Metric(Metric::ValueCount) => {
+            "search.aggregations.metrics.ValueCountAggregationBuilder"
+        }
+        AggKind::Percentiles { is_ranks: true, .. } => {
+            "search.aggregations.metrics.PercentileRanksAggregationBuilder"
+        }
+        AggKind::Percentiles { .. } => "search.aggregations.metrics.PercentilesAggregationBuilder",
+        AggKind::MedianAbsoluteDeviation { .. } => {
+            "search.aggregations.metrics.MedianAbsoluteDeviationAggregationBuilder"
+        }
+        AggKind::WeightedAvg(_) => "search.aggregations.metrics.WeightedAvgAggregationBuilder",
+        AggKind::GeoBounds { .. } => "search.aggregations.metrics.GeoBoundsAggregationBuilder",
+        AggKind::GeoCentroid => "search.aggregations.metrics.GeoCentroidAggregationBuilder",
+        AggKind::Cardinality { .. } => "search.aggregations.metrics.CardinalityAggregationBuilder",
+        AggKind::TopHits(_) => "search.aggregations.metrics.TopHitsAggregationBuilder",
+        AggKind::Filter(_) => "search.aggregations.bucket.filter.FilterAggregationBuilder",
+        AggKind::Missing => "search.aggregations.bucket.missing.MissingAggregationBuilder",
+        AggKind::Global => "search.aggregations.bucket.global.GlobalAggregationBuilder",
+        AggKind::Nested(_) => "search.aggregations.bucket.nested.NestedAggregationBuilder",
+        AggKind::ReverseNested(_) => {
+            "search.aggregations.bucket.nested.ReverseNestedAggregationBuilder"
+        }
+        AggKind::Joined(joined) if joined.is_down => "join.aggregations.ChildrenAggregationBuilder",
+        AggKind::Joined(_) => "join.aggregations.ParentAggregationBuilder",
+        AggKind::Composite(_) => "search.aggregations.bucket.composite.CompositeAggregationBuilder",
+        _ => "search.aggregations.AggregationBuilder",
     }
 }
 
@@ -53,6 +63,8 @@ pub(in crate::aggs) fn factory(kind: &AggKind) -> &'static str {
         AggKind::Significant(_) => "SignificantTermsAggregatorFactory",
         AggKind::Sampler(sampler) if sampler.each.is_some() => "DiversifiedAggregatorFactory",
         AggKind::Sampler(_) => "SamplerAggregatorFactory",
+        AggKind::Joined(joined) if joined.is_down => "ChildrenAggregatorFactory",
+        AggKind::Joined(_) => "ParentAggregatorFactory",
         AggKind::AutoDates(_) => "AutoDateHistogramAggregatorFactory",
         AggKind::Varied(_) => "VariableWidthHistogramAggregatorFactory",
         AggKind::Adjacency(_) => "AdjacencyMatrixAggregatorFactory",
@@ -87,6 +99,8 @@ pub(super) fn result(agg: &Agg, result: &Value) -> &'static str {
             None => "UnmappedSignificantTerms",
         },
         AggKind::Sampler(_) => "InternalSampler",
+        AggKind::Joined(joined) if joined.is_down => "InternalChildren",
+        AggKind::Joined(_) => "InternalParent",
         AggKind::AutoDates(_) => "InternalAutoDateHistogram",
         AggKind::Varied(_) => "InternalVariableWidthHistogram",
         AggKind::IpRange(_) => "InternalBinaryRange",

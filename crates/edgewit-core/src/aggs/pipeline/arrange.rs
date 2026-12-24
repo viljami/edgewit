@@ -206,7 +206,7 @@ fn beside(name: &str, path: &str, aggs: &[Agg]) -> Option<String> {
     (!has_many).then(|| {
         format!(
             "The first aggregation in buckets_path must be a multi-bucket aggregation for aggregation [{name}] found \
-             :org.opensearch.search.aggregations.{} for buckets path: {path}",
+             :org.opensearch.{} for buckets path: {path}",
             class::builder(&found.kind)
         )
     })

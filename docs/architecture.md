@@ -139,6 +139,11 @@ again for the hits shown (ADR 0117). Where each object has one value of a field,
 instead, `aligned::proven` remembers where that is, and `aligned::worth` adds up the scores (ADR 0219). `aggs::nested` parses and checks the `nested` and `reverse_nested` aggregations, and
 `aggs::objects` runs them over the objects of each block of documents.
 
+`mapping::join` reads a `join` field and names its hidden fields, and `document::joined` checks the relation of a document (ADR 0232).
+`search::related` finds children by their parents and parents by their children: `ids` numbers the ids it meets over the segments, and
+`tally` counts and scores the matches of each. `aggs::joined` keeps the documents of a bucket while a search runs, and leads to their
+relatives once it has.
+
 `vector` holds what a vector is (ADR 0187): `space` the distances and their scores, `packed` its form in a column, `sketch` a
 short one with a bit for each number, `read` the
 values a document may give. `store::vectors` puts them in the columns of `_norms`, `mapping::knn` has the field's parameters,
@@ -173,7 +178,7 @@ matched words of each hit's `_source` (`highlight::terms` finds what the query l
 constant_score}` parse the queries Dashboards sends; `aggs::zone` gives `date_histogram` its `time_zone`
 and `aggs::meta` shows each aggregation's `meta`. `crates/edgewit` adds `filter_path` (a layer over every route),
 `resolve` (`_resolve/index`), `cat::{templates, plugins}`, `GET /_mapping`, `GET /_aliases`, `spellings` (a layer outside of all others
-that gives `_mappings` and `/_settings` their first names, ADR 0232), and
+that gives `_mappings` and `/_settings` their first names, ADR 0237), and
 the `_search` URL options in `search::options`.
 
 ## Index definitions (M7, ADR 0010)
@@ -348,7 +353,7 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 | Users, roles, audit log, API keys, tenants (ADR 0032, 0040, 0076, 0089, 0091) | `restrict` applies `dls`, `fls` and masks; the model is in `edgewit-security` | `security` and its modules |
 | Ingest pipelines (ADR 0042, 0043, 0153, 0154, 0157) | `ingest` | `ingest` |
 | Synonyms sets (ADR 0161) | `synonyms`, `catalog::synonyms` | `synonyms` |
-| SQL and PPL (ADR 0046 to 0050) | `sql`, `ppl` | `ql`, `sql`, `ppl` |
+| SQL and PPL (ADR 0046 to 0050, 0235) | `sql`, `ppl` | `ql`, `sql`, `ppl` |
 | Snapshot policies (ADR 0072) | `sm` | `sm`, `sm_jobs` |
 | Tasks (ADR 0041, 0098) | `progress` | `tasks`, `cluster::background`, `cluster::tasks` |
 | Remote clusters, search across them, replication (ADR 0085 to 0090, 0101) | | `remote`, `cluster::ccs`, `ccr` |

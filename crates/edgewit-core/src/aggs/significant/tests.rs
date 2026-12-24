@@ -2,6 +2,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::*;
+use crate::aggs::state::Bucket;
 use crate::aggs::tests::{agg, cause, kind_of};
 
 fn significant(options: &Value) -> Significant {

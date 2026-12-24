@@ -1,0 +1,36 @@
+---
+source: crates/edgewit-e2e/tests/compat/join.rs
+expression: out
+---
+[
+  [
+    "created",
+    {
+      "j": {
+        "eager_global_ordinals": true,
+        "relations": {
+          "question": "answer"
+        },
+        "type": "join"
+      }
+    }
+  ],
+  [
+    "created",
+    {
+      "j": {
+        "analyzer": "standard",
+        "type": "token_count"
+      }
+    }
+  ],
+  [
+    "created",
+    {
+      "j": {
+        "type": "constant_keyword",
+        "value": "question"
+      }
+    }
+  ]
+]

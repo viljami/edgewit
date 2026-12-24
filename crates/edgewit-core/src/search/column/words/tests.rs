@@ -19,7 +19,7 @@ fn segment(documents: &[Value]) -> SegmentReader {
     let searcher = store.searcher();
     let mut memory = Memory::new(searcher.schema(), store.schema_fields()).unwrap();
     for document in documents {
-        let values = indexed(&mappings, &document.to_string());
+        let values = indexed(&mappings, "1", &document.to_string());
         memory.add((None, None), &values).unwrap();
     }
     memory.searcher().unwrap().segment_reader(0).clone()

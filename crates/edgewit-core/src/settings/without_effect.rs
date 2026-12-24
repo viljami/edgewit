@@ -2,7 +2,7 @@
 //! checked and refused as OpenSearch does, stored, and shown again. None of them can change an answer: they tune how
 //! OpenSearch stores its files, or when. [`HIDDEN`] (ADR 0110), [`ROUTING_SHARDS`] (ADR 0097) and
 //! [`SEARCH_PIPELINE`] (ADR 0228) are kept with them, and do have an effect; so are those of vectors ([`knn`]), and
-//! [`DEFAULT_FIELD`] and [`HIGHLIGHTED`] (ADR 0232).
+//! [`DEFAULT_FIELD`] and [`HIGHLIGHTED`] (ADR 0237).
 
 use std::time::Duration;
 
@@ -46,7 +46,7 @@ impl IndexSettings {
             .is_some_and(|value| value == "true")
     }
 
-    /// `index.highlight.max_analyzed_offset`, if the index has it (ADR 0232).
+    /// `index.highlight.max_analyzed_offset`, if the index has it (ADR 0237).
     #[must_use]
     pub fn highlighted(&self) -> Option<usize> {
         self.without_effect.get(HIGHLIGHTED)?.parse().ok()

@@ -12,6 +12,7 @@ use super::{
     filter::Matching,
     histogram::limits::Span as Limits,
     include::Accept,
+    joined::Relations,
     marks::Marks,
     objects::{Source, Step},
     plan::Plan,
@@ -70,9 +71,11 @@ pub struct Reader {
     pub steps: Vec<Step>,
     /// The scores of the block, for a sampler.
     pub scored: Option<Arc<Scored>>,
+    /// Which documents a `children` or `parent` starts from.
+    pub relations: Option<Relations>,
     /// Where the texts of a `significant_text` are.
     pub source: Option<Arc<Source>>,
-    /// Empty for a sampler, and for `nested` and `reverse_nested` until their objects are read (`objects::prepare`).
+    /// Empty for a sampler, a `children` and a `parent`, and for `nested` and `reverse_nested` until their objects are read (`objects::prepare`).
     pub subs: Vec<Reader>,
 }
 
@@ -127,6 +130,10 @@ impl Reader {
                     picked: Vec::new(),
                     steps: Vec::new(),
                     scored: None,
+                    relations: match &plan.way {
+                        Some(way) => Relations::open(reader, way)?,
+                        None => None,
+                    },
                     source: None,
                     subs: if super::nested::is_apart(&agg.kind) {
                         Vec::new()
