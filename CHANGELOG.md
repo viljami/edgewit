@@ -8,6 +8,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [11.0.0](https://github.com/viljami/edgewit/compare/v10.0.0...v11.0.0) - 2026-12-24
+
+### Added
+
+- adaptive replica selection, weighted routing and zone decommission
+
+### Changed
+
+- acknowledging alerts looks each up once
+
+### Fixed
+
+- [**breaking**] a small request of metrics cannot take all memory
+- forwarding reads on after a page that ended early
+- a read of the change feed takes a bounded amount of memory
+- _msearch and _mget count the answers they keep
+- [**breaking**] messages and mail logins of alerting have limits
+- a sort with unmapped_type and an aggregation with missing read no hidden field
+- a nested query with terms no longer stops the node when no document can match
+- [**breaking**] one document or a small bulk cannot take all memory or hold a core
+- _delete_by_query and _update_by_query with refresh=true refresh the replicas
+- a replica whose primary dies during a copy of segments keeps its last commit
+
+### Other
+
+- alerting, metrics and notifications count towards releases
+
 ## [10.0.0](https://github.com/viljami/edgewit/compare/v9.0.1...v10.0.0) - 2026-12-24
 
 ### Added
