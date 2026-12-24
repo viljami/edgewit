@@ -50,6 +50,7 @@ mod cluster_state;
 mod cluster_stats;
 mod component_templates;
 mod composite;
+mod composite_missing;
 mod compound_queries;
 mod compound_queries_shown;
 mod create_body;

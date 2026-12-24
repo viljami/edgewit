@@ -17,6 +17,8 @@ fn spec(name: &str, descending: bool) -> SourceSpec {
         },
         source: Source::default(),
         descending,
+        missing: None,
+        is_order_alone: false,
     }
 }
 
@@ -97,18 +99,21 @@ fn after_pages_past_its_key_and_desc_reverses_a_source() {
     );
 }
 
-#[test]
-fn after_must_name_every_source() {
-    let aggs = [composite(
-        vec![spec("k", false), spec("n", false)],
-        10,
-        Some(json!({"k": "a"})),
-    )];
-    let mut rendered = chain();
+#[rstest]
+#[case::every_source(json!({"k": "a", "n": 1}), None)]
+#[case::too_few(json!({"k": "a"}), Some("[after] has 1 value(s) but [sources] has 2"))]
+#[case::too_many(json!({"k": "a", "n": 1, "x": 1}), Some("[after] has 3 value(s) but [sources] has 2"))]
+#[case::another_name(json!({"k": "a", "x": 1}), Some("Missing value for [after.n]"))]
+#[case::nothing(json!({"k": "a", "n": null}), Some("Invalid value for [after.n], expected comparable, got [null]"))]
+fn after_must_have_a_value_for_every_source(#[case] after: Value, #[case] why: Option<&str>) {
+    let agg = composite(vec![spec("k", false), spec("n", false)], 10, Some(after));
+    let AggKind::Composite(composite) = agg.kind else {
+        panic!("a composite");
+    };
 
-    let err = collapse(&aggs, &mut rendered).unwrap_err();
+    let refused = composite.check().err().map(|error| error.reason);
 
-    assert_eq!(err.reason, "Missing value for [after.n]");
+    assert_eq!(refused.as_deref(), why);
 }
 
 #[test]
