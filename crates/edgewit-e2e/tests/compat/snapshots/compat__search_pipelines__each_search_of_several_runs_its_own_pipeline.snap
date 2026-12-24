@@ -1,0 +1,86 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_pipelines.rs
+expression: "json!([status.as_u16(), answer])"
+---
+[
+  200,
+  {
+    "responses": [
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            }
+          ]
+        },
+        "status": 200
+      },
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            },
+            {
+              "_id": "2"
+            },
+            {
+              "_id": "3"
+            }
+          ]
+        },
+        "status": 200
+      },
+      {
+        "error": {
+          "reason": "Pipeline zz is not defined",
+          "root_cause": [
+            {
+              "reason": "Pipeline zz is not defined",
+              "type": "illegal_argument_exception"
+            }
+          ],
+          "type": "illegal_argument_exception"
+        },
+        "status": 400
+      },
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            },
+            {
+              "_id": "2"
+            }
+          ]
+        },
+        "status": 200
+      },
+      {
+        "error": {
+          "reason": "Must specify target_size unless an earlier processor set original_size",
+          "root_cause": [
+            {
+              "reason": "Must specify target_size unless an earlier processor set original_size",
+              "type": "illegal_state_exception"
+            }
+          ],
+          "type": "illegal_state_exception"
+        },
+        "status": 500
+      },
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "2"
+            }
+          ]
+        },
+        "status": 200
+      }
+    ]
+  }
+]

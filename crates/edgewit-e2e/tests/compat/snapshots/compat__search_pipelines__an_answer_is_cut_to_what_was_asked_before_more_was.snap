@@ -1,0 +1,189 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_pipelines.rs
+expression: shown
+---
+[
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "oversample": {
+              "sample_factor": 2
+            }
+          }
+        ],
+        "response_processors": [
+          {
+            "truncate_hits": {}
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "sort": [
+                1
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        },
+        "profile": {
+          "shards": []
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "oversample": {
+              "context_prefix": "p",
+              "sample_factor": 2
+            }
+          }
+        ],
+        "response_processors": [
+          {
+            "truncate_hits": {
+              "context_prefix": "p"
+            }
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "sort": [
+                1
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        },
+        "profile": {
+          "shards": []
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "oversample": {
+              "context_prefix": "p",
+              "sample_factor": 2
+            }
+          }
+        ],
+        "response_processors": [
+          {
+            "truncate_hits": {}
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        "n"
+      ]
+    },
+    "500 Internal Server Error illegal_state_exception: Must specify target_size unless an earlier processor set original_size"
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "oversample": {
+              "sample_factor": 2
+            }
+          }
+        ],
+        "response_processors": [
+          {
+            "truncate_hits": {
+              "target_size": 2
+            }
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "sort": [
+                1
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": null,
+              "sort": [
+                2
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ]
+]

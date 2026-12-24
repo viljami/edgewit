@@ -1,0 +1,346 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_pipelines.rs
+expression: "answers(&prefix, &requests).await"
+---
+[
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "bogus": 1
+    },
+    "400 Bad Request parse_exception: pipeline [P-a] doesn't support one or more provided configuration parameters [bogus]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "description": 3
+    },
+    "400 Bad Request parse_exception: [description] property isn't a string, but of type [java.lang.Integer]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "version": "a"
+    },
+    "400 Bad Request parse_exception: [version] property cannot be converted to an int [a]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "version": 1.5
+    },
+    "400 Bad Request parse_exception: [version] property cannot be converted to an int [1.5]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": {}
+    },
+    "400 Bad Request parse_exception: [request_processors] property isn't a list, but of type [java.util.HashMap]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "phase_results_processors": [
+        {
+          "a": {}
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Invalid processor type a"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "bogus": {}
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Invalid processor type bogus"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "truncate_hits": {}
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Invalid processor type truncate_hits"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "oversample": {
+            "sample_factor": 2
+          }
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Invalid processor type oversample"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "filter_query": {}
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Did not specify the query property in processor of type filter_query"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "filter_query": {
+            "query": 3
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [query] property isn't a map, but of type [java.lang.Integer]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "filter_query": {
+            "query": {
+              "term": 3
+            }
+          }
+        }
+      ]
+    },
+    "400 Bad Request parsing_exception: [term] query malformed, no start_object after query name"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "filter_query": {
+            "a": 1,
+            "query": {
+              "match_all": {}
+            },
+            "tag": "t"
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: processor [filter_query:t] doesn't support one or more provided configuration parameters: [a]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "filter_query": {
+            "ignore_failure": "x",
+            "query": {
+              "match_all": {}
+            }
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [ignore_failure] property isn't a boolean, but of type [java.lang.String]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "filter_query": {
+            "query": {
+              "match_all": {}
+            },
+            "tag": 3
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [tag] property isn't a string, but of type [java.lang.Integer]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "oversample": {}
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [sample_factor] required property is missing"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "oversample": {
+            "sample_factor": "a"
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [sample_factor] property cannot be converted to a double [a]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "oversample": {
+            "sample_factor": 0.5,
+            "tag": "t"
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [sample_factor] Value must be >= 1.0"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "oversample": {
+            "context_prefix": 3,
+            "sample_factor": 2
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [context_prefix] property isn't a string, but of type [java.lang.Integer]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "rename_field": {
+            "field": "a"
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [target_field] required property is missing"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "rename_field": {
+            "target_field": "a"
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [field] required property is missing"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "rename_field": {
+            "field": "a",
+            "ignore_missing": 3,
+            "target_field": "b"
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [ignore_missing] property isn't a boolean, but of type [java.lang.Integer]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "truncate_hits": {
+            "target_size": -1
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [target_size] Value must be >= 0"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "truncate_hits": {
+            "target_size": "a"
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [target_size] property cannot be converted to an int [a]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "collapse": {}
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [field] required property is missing"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "sort": {
+            "field": "a",
+            "order": "up"
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [order] Sort direction [up] not recognized. Valid values are: [asc, desc]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "split": {
+            "field": "a"
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [separator] required property is missing"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "split": {
+            "separator": "a",
+            "xx": 1
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [field] required property is missing"
+  ]
+]

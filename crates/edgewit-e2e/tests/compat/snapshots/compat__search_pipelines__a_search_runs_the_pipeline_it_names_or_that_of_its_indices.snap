@@ -1,0 +1,534 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_pipelines.rs
+expression: shown
+---
+[
+  [
+    "PUT /_search/pipeline/P-one",
+    {
+      "response_processors": [
+        {
+          "truncate_hits": {
+            "target_size": 1
+          }
+        }
+      ]
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /_search/pipeline/P-two",
+    {
+      "response_processors": [
+        {
+          "truncate_hits": {
+            "target_size": 2
+          }
+        }
+      ]
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error&search_pipeline=P-two",
+    {
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            },
+            {
+              "_id": "2"
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error&search_pipeline=P-x",
+    {
+      "sort": [
+        "n"
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Pipeline P-x is not defined"
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error&search_pipeline=P-x",
+    {
+      "query": {
+        "term": 3
+      }
+    },
+    "400 Bad Request parsing_exception: [term] query malformed, no start_object after query name"
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error&search_pipeline=P-two&scroll=1m",
+    {
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            },
+            {
+              "_id": "2"
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error",
+    {
+      "search_pipeline": "P-one",
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error&search_pipeline=P-two",
+    {
+      "search_pipeline": "P-one",
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            },
+            {
+              "_id": "2"
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error&search_pipeline=P-two",
+    {
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "truncate_hits": {
+              "target_size": 1
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Both named and inline search pipeline were specified. Please only specify one or the other."
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error&search_pipeline=_none",
+    {
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "truncate_hits": {
+              "target_size": 1
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Both named and inline search pipeline were specified. Please only specify one or the other."
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error",
+    {
+      "search_pipeline": 5,
+      "sort": [
+        "n"
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Pipeline 5 is not defined"
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error",
+    {
+      "search_pipeline": null,
+      "sort": [
+        "n"
+      ]
+    },
+    "400 Bad Request parsing_exception: Unknown key for a VALUE_NULL in [search_pipeline]."
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error",
+    {
+      "search_pipeline": [
+        "P-one"
+      ],
+      "sort": [
+        "n"
+      ]
+    },
+    "400 Bad Request parsing_exception: Unknown key for a START_ARRAY in [search_pipeline]."
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error",
+    {
+      "search_pipeline": {
+        "bogus": 1
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    "400 Bad Request parse_exception: pipeline [_ad_hoc_pipeline] doesn't support one or more provided configuration parameters [bogus]"
+  ],
+  [
+    "POST /P-a/_count?filter_path=hits.hits._id,status,error",
+    {
+      "search_pipeline": "P-one"
+    },
+    "400 Bad Request parsing_exception: request does not support [search_pipeline]"
+  ],
+  [
+    "PUT /P-a/_settings",
+    {
+      "index.search.default_pipeline": "P-one"
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /P-a/_settings?flat_settings=true&filter_path=*.settings.index.search*",
+    null,
+    [
+      200,
+      {}
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error",
+    {
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error&search_pipeline=P-two",
+    {
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            },
+            {
+              "_id": "2"
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error&search_pipeline=_none",
+    {
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            },
+            {
+              "_id": "2"
+            },
+            {
+              "_id": "3"
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error",
+    {
+      "search_pipeline": "_none",
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            },
+            {
+              "_id": "2"
+            },
+            {
+              "_id": "3"
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-b/_search?filter_path=hits.hits._id,status,error",
+    {
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "4"
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-*/_search?filter_path=hits.hits._id,status,error",
+    {
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    "PUT /P-b/_settings",
+    {
+      "index.search.default_pipeline": "P-two"
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "POST /P-*/_search?filter_path=hits.hits._id,status,error",
+    {
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            },
+            {
+              "_id": "2"
+            },
+            {
+              "_id": "3"
+            },
+            {
+              "_id": "4"
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    "PUT /P-b/_settings",
+    {
+      "index.search.default_pipeline": "P-one"
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "POST /P-*/_search?filter_path=hits.hits._id,status,error",
+    {
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    "PUT /P-a/_settings",
+    {
+      "index.search.default_pipeline": "P-x"
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error",
+    {
+      "sort": [
+        "n"
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Pipeline P-x is not defined"
+  ],
+  [
+    "PUT /P-a/_settings",
+    {
+      "index.search.default_pipeline": null
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /P-a/_settings?flat_settings=true&filter_path=*.settings.index.search*",
+    null,
+    [
+      200,
+      {}
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits.hits._id,status,error",
+    {
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1"
+            },
+            {
+              "_id": "2"
+            },
+            {
+              "_id": "3"
+            }
+          ]
+        }
+      }
+    ]
+  ]
+]
