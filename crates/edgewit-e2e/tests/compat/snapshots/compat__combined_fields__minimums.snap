@@ -1,0 +1,31 @@
+---
+source: crates/edgewit-e2e/tests/compat/combined_fields.rs
+expression: compared(queries).await
+---
+{
+  "{bool:{minimum_should_match:2<70%,should:[{term:{t:quick}},{term:{t:dog}},{term:{t:fox}}]}}": "0: 0.75152594, 5: 0.908551",
+  "{combined_fields:{fields:[t,u],minimum_should_match:-1,query:quick dog fox}}": "0: 1.2925276, 1: 0.81054604, 5: 1.2110984",
+  "{combined_fields:{fields:[t,u],minimum_should_match:-30%,query:quick dog fox}}": "0: 1.2925276, 5: 1.2110984",
+  "{combined_fields:{fields:[t,u],minimum_should_match:1,operator:and,query:quick dog fox}}": "",
+  "{combined_fields:{fields:[t,u],minimum_should_match:1<-1 2<3,query:quick dog fox}}": "0: 1.2925276, 5: 1.2110984",
+  "{combined_fields:{fields:[t,u],minimum_should_match:1<2<3,query:quick dog fox}}": "0: 1.2925276, 1: 0.81054604, 5: 1.2110984",
+  "{combined_fields:{fields:[t,u],minimum_should_match:2 < 1,query:quick dog fox}}": "0: 1.2925276, 1: 0.81054604, 2: 0.8041074, 3: 0.57287955, 4: 0.3344043, 5: 1.2110984",
+  "{combined_fields:{fields:[t,u],minimum_should_match:2,query:quick dog fox}}": "0: 1.2925276, 1: 0.81054604, 5: 1.2110984",
+  "{combined_fields:{fields:[t,u],minimum_should_match:2,query:quick}}": "",
+  "{combined_fields:{fields:[t,u],minimum_should_match:2<70%,query:quick dog fox}}": "0: 1.2925276, 1: 0.81054604, 5: 1.2110984",
+  "{combined_fields:{fields:[t,u],minimum_should_match:3<1,query:quick dog fox}}": "0: 1.2925276, 5: 1.2110984",
+  "{combined_fields:{fields:[t,u],minimum_should_match:5,query:quick dog fox}}": "",
+  "{combined_fields:{fields:[t,u],minimum_should_match:70%,query:quick dog fox}}": "0: 1.2925276, 1: 0.81054604, 5: 1.2110984",
+  "{combined_fields:{fields:[t,u],minimum_should_match:null,query:quick dog fox}}": "0: 1.2925276, 1: 0.81054604, 2: 0.8041074, 3: 0.57287955, 4: 0.3344043, 5: 1.2110984",
+  "{match:{t:{minimum_should_match:-1,query:quick dog fox}}}": "0: 0.75152594, 5: 0.908551",
+  "{match:{t:{minimum_should_match:-30%,query:quick dog fox}}}": "5: 0.908551",
+  "{match:{t:{minimum_should_match:1<-1 2<3,query:quick dog fox}}}": "5: 0.908551",
+  "{match:{t:{minimum_should_match:1<2<3,query:quick dog fox}}}": "0: 0.75152594, 5: 0.908551",
+  "{match:{t:{minimum_should_match:2 < 1,query:quick dog fox}}}": "0: 0.75152594, 1: 0.435094, 2: 0.72696924, 3: 0.5166741, 5: 0.908551",
+  "{match:{t:{minimum_should_match:2,query:quick dog fox}}}": "0: 0.75152594, 5: 0.908551",
+  "{match:{t:{minimum_should_match:2<70%,query:quick dog fox}}}": "0: 0.75152594, 5: 0.908551",
+  "{match:{t:{minimum_should_match:3<1,query:quick dog fox}}}": "5: 0.908551",
+  "{match:{t:{minimum_should_match:5,query:quick dog fox}}}": "",
+  "{match:{t:{minimum_should_match:70%,query:quick dog fox}}}": "0: 0.75152594, 5: 0.908551",
+  "{query_string:{default_field:t,minimum_should_match:2<70%,query:quick dog fox}}": "0: 0.75152594, 5: 0.908551"
+}

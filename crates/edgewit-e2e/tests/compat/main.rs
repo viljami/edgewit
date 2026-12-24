@@ -50,6 +50,7 @@ mod cluster_apis;
 mod cluster_state;
 mod cluster_stats;
 mod collapse_groups;
+mod combined_fields;
 mod component_templates;
 mod composite;
 mod composite_missing;

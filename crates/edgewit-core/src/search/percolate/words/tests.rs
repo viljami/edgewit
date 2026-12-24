@@ -15,7 +15,7 @@ fn mappings() -> Mappings {
         }},
         "mappings": {"properties": {
             "t": {"type": "text", "fields": {"raw": {"type": "keyword"}}},
-            "e": {"type": "text", "analyzer": "english"}, "s": {"type": "text", "analyzer": "colors"},
+            "u": {"type": "text"}, "e": {"type": "text", "analyzer": "english"}, "s": {"type": "text", "analyzer": "colors"},
             "k": {"type": "keyword"}, "n": {"type": "integer"}, "f": {"type": "float"}, "b": {"type": "boolean"},
             "ip": {"type": "ip"}, "al": {"type": "alias", "path": "k"}, "p": {"type": "search_as_you_type"},
             "o": {"type": "nested", "properties": {"k": {"type": "keyword"}}},
@@ -74,6 +74,9 @@ fn term(value: &str) -> Value {
 #[case::part_of_a_word(json!({"match": {"p": "fox"}}), &["any"])]
 #[case::fields(json!({"multi_match": {"query": "fox", "fields": ["t", "k"]}}), &["k=fox", "t=fox"])]
 #[case::text(json!({"query_string": {"query": "t:fox AND k:a"}}), &["t=fox"])]
+#[case::fields_as_one(json!({"combined_fields": {"query": "Fox", "fields": ["t"]}}), &["t=fox"])]
+#[case::any_word_in_any_field(json!({"combined_fields": {"query": "red fox", "fields": ["t", "u"]}}), &["t=fox", "t=red", "u=fox", "u=red"])]
+#[case::fields_that_do_not_go_together(json!({"combined_fields": {"query": "fox", "fields": ["t", "k"]}}), &["any"])]
 #[case::range(json!({"range": {"n": {"gte": 1}}}), &["any"])]
 #[case::every(json!({"match_all": {}}), &["any"])]
 #[case::constant(json!({"constant_score": {"filter": term("a")}}), &["k=a"])]

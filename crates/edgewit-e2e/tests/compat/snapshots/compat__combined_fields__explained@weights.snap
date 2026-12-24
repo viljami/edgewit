@@ -1,0 +1,63 @@
+---
+source: crates/edgewit-e2e/tests/compat/combined_fields.rs
+expression: "answer[\"explanation\"]"
+---
+{
+  "description": "weight(CombinedFieldQuery((t^2.0 u)(quick)) in 1), result of:",
+  "details": [
+    {
+      "description": "score(freq=4.0), computed as boost * idf * tf from:",
+      "details": [
+        {
+          "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+          "details": [
+            {
+              "description": "n, number of documents containing term",
+              "details": [],
+              "value": 3
+            },
+            {
+              "description": "N, total number of documents with field",
+              "details": [],
+              "value": 7
+            }
+          ],
+          "value": 0.8266786
+        },
+        {
+          "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+          "details": [
+            {
+              "description": "termFreq=4.0",
+              "details": [],
+              "value": 4.0
+            },
+            {
+              "description": "k1, term saturation parameter",
+              "details": [],
+              "value": 1.2
+            },
+            {
+              "description": "b, length normalization parameter",
+              "details": [],
+              "value": 0.75
+            },
+            {
+              "description": "dl, length of field",
+              "details": [],
+              "value": 16.0
+            },
+            {
+              "description": "avgdl, average length of field",
+              "details": [],
+              "value": 9.142858
+            }
+          ],
+          "value": 0.68085104
+        }
+      ],
+      "value": 0.562845
+    }
+  ],
+  "value": 0.562845
+}

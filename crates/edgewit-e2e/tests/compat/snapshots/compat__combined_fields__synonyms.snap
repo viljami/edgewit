@@ -1,0 +1,13 @@
+---
+source: crates/edgewit-e2e/tests/compat/combined_fields.rs
+expression: compared(queries).await
+---
+{
+  "{combined_fields:{fields:[g,h],operator:and,query:ny dog}}": "",
+  "{combined_fields:{fields:[g,h],operator:and,query:quick dog}}": "5: 1.5754365",
+  "{combined_fields:{fields:[g,h],operator:and,query:quick}}": "5: 1.0752816",
+  "{combined_fields:{fields:[g,h],query:new york dog}}": "0: 0.53378314, 1: 0.3470887, 2: 0.8041074, 4: 2.0314484, 5: 0.50015485",
+  "{combined_fields:{fields:[g,h],query:ny}}": "4: 2.0314484",
+  "{combined_fields:{fields:[g,h],query:quick dog}}": "0: 0.9131553, 1: 0.81054604, 2: 0.8041074, 4: 0.3344043, 5: 1.5754365",
+  "{combined_fields:{fields:[g,h],query:quick}}": "0: 0.3793722, 1: 0.46345732, 4: 0.3344043, 5: 1.0752816"
+}
