@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.13.0](https://github.com/viljami/edgewit/compare/v14.12.0...v14.13.0) - 2026-12-24
+
+### Added
+
+- saved queries with percolator and percolate ([#626](https://github.com/viljami/edgewit/pull/626))
+
 ## [14.12.0](https://github.com/viljami/edgewit/compare/v14.11.0...v14.12.0) - 2026-12-24
 
 ### Added
