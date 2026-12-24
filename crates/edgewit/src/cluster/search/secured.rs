@@ -31,7 +31,7 @@ use crate::{
 /// The transport endpoint of a restricted user's shard searches.
 pub const PATH: &str = "/_cluster_internal/search_as";
 
-/// The first version whose nodes mask the values that aggregations and sorts read (ADR 0245). With an older node in the
+/// The first version whose nodes mask the values that aggregations and sorts read (ADR 0247). With an older node in the
 /// cluster, those on a masked field are refused.
 const MASKS_SINCE: (u64, u64) = (16, 0);
 

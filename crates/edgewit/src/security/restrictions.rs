@@ -237,7 +237,7 @@ pub fn refuse_rollups<'a>(
 }
 
 /// Refuses a search whose aggregations, sorts, collapsing, suggestions or scripts read a field masked on one of
-/// the restricted `metas`, unless they get the values masked (ADR 0245). Refuses suggestions too where documents are
+/// the restricted `metas`, unless they get the values masked (ADR 0247). Refuses suggestions too where documents are
 /// hidden: they are words of all the documents (ADR 0164).
 ///
 /// # Errors

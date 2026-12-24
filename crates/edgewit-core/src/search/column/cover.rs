@@ -1,4 +1,4 @@
-//! The texts of a field that a user's roles mask (ADR 0245): read masked, so that whatever counts, orders or shows them
+//! The texts of a field that a user's roles mask (ADR 0247): read masked, so that whatever counts, orders or shows them
 //! never has the real ones. The ordinals of a column are in the order of the real texts, which would tell about them.
 
 use std::{cell::RefCell, collections::HashMap};
