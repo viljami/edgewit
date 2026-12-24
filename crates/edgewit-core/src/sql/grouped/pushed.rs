@@ -22,9 +22,6 @@ use crate::{
 /// Groups asked for per page of the `composite`.
 pub const PAGE: u64 = 1000;
 
-/// The most values that keys read: there are two searches for each more, one for the documents without it.
-const READS: usize = 4;
-
 /// The searches that count the groups of a statement.
 #[derive(Debug, Clone)]
 pub struct Pushed {
@@ -75,9 +72,6 @@ impl Pushed {
                     .ok_or_else(|| SqlError::unknown_field(name))
             })?);
         }
-        if reader.reads.len() > READS {
-            return Ok(None);
-        }
         let is_plain = grouping
             .keys
             .iter()
@@ -99,46 +93,26 @@ impl Pushed {
         }))
     }
 
-    /// The ways a document can lack the values that are read: one pass of searches for each, `true` where a value is
-    /// missing.
+    /// The search body of one page: no hits, and the aggregations, after the key `after`. A document without a value has
+    /// `null` in its key.
     #[must_use]
-    pub fn passes(&self) -> Vec<Vec<bool>> {
-        let count = self.reads.len();
-        (0..1_u64 << count)
-            .map(|mask| (0..count).map(|number| mask >> number & 1 == 1).collect())
-            .collect()
-    }
-
-    /// The search body of one page of the pass `missing`: no hits, the documents without the missing values, and the
-    /// aggregations, after the key `after`.
-    #[must_use]
-    pub fn body(&self, missing: &[bool], after: Option<&Value>) -> Value {
-        let mut sources = Vec::new();
-        let mut absent = Vec::new();
-        for (number, (read, missing)) in self.reads.iter().zip(missing).enumerate() {
-            if *missing {
-                absent.push(json!({"exists": {"field": read.field}}));
-            } else {
-                sources.push(json!({format!("g{number}"): read.source}));
-            }
+    pub fn body(&self, after: Option<&Value>) -> Value {
+        if self.reads.is_empty() {
+            return json!({"size": 0, "track_total_hits": true, "query": self.query, "aggs": self.metrics});
         }
-        let query = if absent.is_empty() {
-            self.query.clone()
-        } else {
-            json!({"bool": {"filter": [self.query], "must_not": absent}})
-        };
-        if sources.is_empty() {
-            return json!({"size": 0, "track_total_hits": true, "query": query, "aggs": self.metrics});
-        }
+        let sources: Vec<Value> = (0..)
+            .zip(&self.reads)
+            .map(|(number, read)| json!({format!("g{number}"): read.source}))
+            .collect();
         let mut composite = json!({"size": PAGE, "sources": sources});
         if let Some(after) = after {
             composite["after"] = after.clone();
         }
-        json!({"size": 0, "query": query, "aggs": {"groups": {"composite": composite, "aggs": self.metrics}}})
+        json!({"size": 0, "query": self.query, "aggs": {"groups": {"composite": composite, "aggs": self.metrics}}})
     }
 
-    /// Adds the groups of one page's answer in the pass `missing` to `groups`, and gives the key to ask the next page
-    /// after, when there may be one.
+    /// Adds the groups of one page's `answer` to `groups`, and gives the key to ask the next page after, when there may
+    /// be one.
     ///
     /// # Errors
     ///
@@ -148,10 +122,10 @@ impl Pushed {
         grouping: &Grouping,
         groups: &mut Groups,
         context: &Context,
-        (missing, answer): (&[bool], &Value),
+        answer: &Value,
     ) -> Result<Option<Value>, SqlError> {
         let aggregations = &answer["aggregations"];
-        if missing.iter().all(|missing| *missing) {
+        if self.reads.is_empty() {
             let count = answer["hits"]["total"]["value"].as_u64().unwrap_or(0);
             if count > 0 {
                 let read = |_: usize| Value::Null;
@@ -216,11 +190,12 @@ impl Reader<'_> {
         match expr {
             Expr::Field(name) => {
                 let field = dsl::exact(name, self.mappings)?;
-                if self.dialect == Dialect::Ppl && self.has_no_buckets(&field) {
+                let is_text = matches!(bound.kind, Kind::Field(FieldType::Text(_)));
+                if (is_text || self.dialect == Dialect::Ppl) && self.has_no_buckets(&field) {
                     return Ok(None);
                 }
                 let kind = bound.kind.clone();
-                let source = json!({"terms": {"field": field}});
+                let source = json!({"terms": {"field": field, "missing_bucket": true}});
                 return Ok(Some(self.read(Read {
                     field,
                     kind,
@@ -232,7 +207,7 @@ impl Reader<'_> {
                     return Ok(None);
                 };
                 let field = dsl::exact(name, self.mappings)?;
-                let source = json!({"histogram": {"field": field, "interval": step.size}});
+                let source = json!({"histogram": {"field": field, "interval": step.size, "missing_bucket": true}});
                 let kind = bound.kind.clone();
                 return Ok(Some(self.read(Read {
                     field,
@@ -251,7 +226,9 @@ impl Reader<'_> {
             let field = dsl::exact(&name, self.mappings)?;
             let kind = dsl::known(&field, self.mappings)?.clone();
             let source = match &kind {
-                FieldType::Keyword | FieldType::Boolean => json!({"terms": {"field": field}}),
+                FieldType::Keyword | FieldType::Boolean => {
+                    json!({"terms": {"field": field, "missing_bucket": true}})
+                }
                 FieldType::Date(_) => {
                     let interval = match finest_unit(expr, &name) {
                         Some(Unit::Second) => "1s",
@@ -260,7 +237,7 @@ impl Reader<'_> {
                         Some(Unit::Microsecond) | None => return Ok(None),
                         Some(_) => "1d",
                     };
-                    json!({"date_histogram": {"field": field, "fixed_interval": interval}})
+                    json!({"date_histogram": {"field": field, "fixed_interval": interval, "missing_bucket": true}})
                 }
                 _ => return Ok(None),
             };

@@ -122,8 +122,8 @@ impl Runner<'_> {
         Ok(sources(&answered))
     }
 
-    /// The rows of a grouped `select`, typed as `grouping`: its groups as a search counts them, pass by pass and page by
-    /// page, or from the hits.
+    /// The rows of a grouped `select`, typed as `grouping`: its groups as a search counts them, page by page, or from the
+    /// hits.
     pub async fn grouped(
         &self,
         select: &Select,
@@ -133,15 +133,14 @@ impl Runner<'_> {
         let filter = filter(select.filter.as_ref(), mappings, &context)?;
         let mut groups = Groups::default();
         if let Some(pushed) = Pushed::new(&grouping, &filter, (mappings, &context))? {
-            for missing in pushed.passes() {
-                let mut after = None;
-                loop {
-                    let body = pushed.body(&missing, after.as_ref());
-                    let answered = self.search(&select.index, &body).await?;
-                    after = pushed.add(&grouping, &mut groups, &context, (&missing, &answered))?;
-                    if after.is_none() {
-                        break;
-                    }
+            let mut after = None;
+            loop {
+                let answered = self
+                    .search(&select.index, &pushed.body(after.as_ref()))
+                    .await?;
+                after = pushed.add(&grouping, &mut groups, &context, &answered)?;
+                if after.is_none() {
+                    break;
                 }
             }
         } else {

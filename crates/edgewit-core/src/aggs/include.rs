@@ -320,6 +320,7 @@ fn hash(key: &Key, is_ip: bool) -> i64 {
             Some(octets) => murmur3(&octets, SEED).into(),
             None => murmur3(text.as_bytes(), SEED).into(),
         },
+        Key::Nothing => 0,
         Key::Long(n) => mix(*n),
         Key::Big(n) => mix(n.cast_signed()),
         Key::Double(x) => {
