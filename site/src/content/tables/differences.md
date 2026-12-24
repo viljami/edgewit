@@ -129,6 +129,8 @@
 
 | `query_string` | Lucene's classic syntax, regular expressions and fuzzy terms included | the same syntax, `/regex/` and `term~` included; the same documents match, scores can differ where Lucene rewrites a query differently; `ts:>"2026-01-01"`, `ts:>10:30` and `ts:>now/d` are read as bounds, which OpenSearch refuses or takes for further clauses |
 
+| `exists` with `*` | a 400, for a field of OpenSearch's own (`_feature`) | every document (vNEXT) |
+
 | `simple_query_string` | `+` and `\|` that change 1,000 times end the process | a 400 past 1000 changes or nested groups (7.0.0) |
 
 | `GET /_prometheus/metrics` | the exporter plugin's every gauge, the whole cluster's index statistics | the gauges Edgewit has figures for (no JVM, thread pool or cache gauges); index statistics of the shards on the scraped node; the plugin's settings are not read |
