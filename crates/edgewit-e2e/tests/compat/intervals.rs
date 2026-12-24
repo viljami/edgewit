@@ -42,7 +42,7 @@ const RELATIONS: [&str; 8] = [
 ];
 
 /// Each of [`TEXTS`] in `t`, in fields that index it otherwise, and in an object of its own.
-async fn texts() -> String {
+pub async fn texts() -> String {
     let name = unique_name("intervals");
     let analysis = json!({
         "filter": {
@@ -88,7 +88,7 @@ async fn texts() -> String {
 }
 
 /// The score of each document that `query` finds in the index `name`, or why it is refused.
-async fn found(name: &str, query: &Value) -> Value {
+pub async fn found(name: &str, query: &Value) -> Value {
     let body = json!({"query": query, "_source": false, "size": 20});
     let path = format!("/{name}/_search");
     let (status, answer) = call("POST", &path, Some(&body.to_string())).await;

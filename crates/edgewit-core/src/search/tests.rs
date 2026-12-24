@@ -20,6 +20,7 @@ mod objects;
 mod pages;
 mod percolator;
 mod range_fields;
+pub mod recorded;
 mod shapes;
 mod sorting;
 mod stop_words;
@@ -478,23 +479,4 @@ fn query_string_scores_the_best_field(
         .collect();
     assert_eq!(scores.len(), 1, "{:?}", found.hits);
     assert!((scores[0] - expected).abs() < 1e-6, "{scores:?}");
-}
-
-/// Lucene's doc ids follow the order segments were written in, and `_doc` and full ties sort by them: so documents of
-/// later refreshes come after earlier ones, whatever order tantivy lists the segments in (#134).
-#[rstest]
-fn doc_order_follows_the_order_segments_were_written(items: Items) {
-    for id in 6..=10 {
-        items.put(&id.to_string(), &json!({"k": "z"}));
-        items.engine.refresh("items").unwrap();
-    }
-    let segments = items.targets()[0].1.searcher().segment_readers().len();
-
-    let by_doc = items.ids(&json!({"size": 10, "sort": ["_doc"]}));
-    let ties =
-        items.ids(&json!({"size": 5, "query": {"term": {"k": "z"}}, "sort": [{"k": "asc"}]}));
-
-    assert!(segments > 1, "{segments} segments");
-    assert_eq!(by_doc, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
-    assert_eq!(ties, ["6", "7", "8", "9", "10"]);
 }

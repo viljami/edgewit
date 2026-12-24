@@ -220,6 +220,7 @@ mod simple_query_string;
 mod slice;
 mod small_field_types;
 mod sort_parameters;
+mod spans;
 mod sql;
 mod sql_conditions;
 mod sql_cursor;

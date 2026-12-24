@@ -76,6 +76,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::PreferenceBasedSearchNotAllowedException
         | ErrorKind::DecommissioningFailedException
         | ErrorKind::IllegalStateException
+        | ErrorKind::RuntimeException
         | ErrorKind::ResourceNotFoundException
         | ErrorKind::IndexTemplateMissingException
         | ErrorKind::InvalidIndexTemplateException
@@ -177,6 +178,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::invalid_template(ErrorKind::InvalidIndexTemplateException, StatusCode::BAD_REQUEST)]
 #[case::index_management(ErrorKind::IndexManagementException, StatusCode::BAD_REQUEST)]
 #[case::illegal_state(ErrorKind::IllegalStateException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::runtime(ErrorKind::RuntimeException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::repository(ErrorKind::RepositoryException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::repository_verification(
     ErrorKind::RepositoryVerificationException,

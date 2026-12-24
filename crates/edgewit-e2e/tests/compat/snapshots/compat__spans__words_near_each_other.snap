@@ -1,0 +1,24 @@
+---
+source: crates/edgewit-e2e/tests/compat/spans.rs
+expression: compared(queries).await
+---
+{
+  "{span_near:{boost:3,clauses:[{span_term:{t:quick}},{span_term:{t:fox}}],in_order:true,slop:1}}": "2: 1.5193362",
+  "{span_near:{clauses:[{span_gap:{t:2}},{span_term:{t:fox}}],in_order:true,slop:0}}": "2: 0.46157312, 4: 0.78843814",
+  "{span_near:{clauses:[{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:fox}}],in_order:true,slop:1}},{span_term:{t:dog}}],in_order:true,slop:6}}": "2: 0.3937347",
+  "{span_near:{clauses:[{span_or:{clauses:[{span_term:{t:quick}},{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:brown}}],in_order:true,slop:0}}]}},{span_term:{t:fox}}],in_order:true,slop:0}}": "2: 1.2079153",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_gap:{t:0}},{span_term:{t:brown}}],in_order:true,slop:0}}": "2: 0.74634206, 4: 0.91117835",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_gap:{t:1}},{span_term:{t:fox}}],in_order:true,slop:0}}": "2: 0.8347441",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_gap:{t:1}},{span_term:{t:fox}}],in_order:true,slop:2}}": "2: 0.8347441, 4: 0.9147252",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_gap:{t:1}}],in_order:true,slop:0}}": "2: 0.37317103, 3: 0.49179494, 4: 0.63743377, 9: 0.64574814",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:brown}}],in_order:false,slop:1}}": "2: 0.3249935, 3: 0.37695968, 4: 0.6473565, 9: 0.7244979",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:brown}}]}}": "2: 0.74634206, 4: 0.91117835",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:fox}}],in_order:false,slop:1}}": "2: 0.2834711, 3: 0.53071606",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:fox}}],in_order:true,slop:-1}}": "",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:fox}}],in_order:true,slop:1}}": "2: 0.5064454",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:fox}}],in_order:true,slop:9}}": "2: 0.5064454, 4: 0.72403395",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:quick}}],in_order:false,slop:0}}": "2: 0.22640562, 3: 0.32009065, 4: 0.5313848, 9: 0.46413147",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:quick}}],in_order:true,slop:0}}": "4: 0.45558918",
+  "{span_near:{clauses:[{span_term:{t:quick}},{span_term:{t:zzz}}],in_order:true,slop:9}}": "",
+  "{span_near:{clauses:[{span_term:{t:quick}}],in_order:true,slop:0}}": "2: 0.37317103, 3: 0.49179494, 4: 0.63743377, 9: 0.64574814"
+}

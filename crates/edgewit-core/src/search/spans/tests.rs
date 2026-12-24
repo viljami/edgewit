@@ -1,24 +1,28 @@
 use rstest::rstest;
 
-use super::{Found, Of, Span, any, near};
+use super::{
+    Span,
+    found::{Found, Of, any, containing, first, ordered, unordered, within, without},
+};
 
 /// Spans by their first position and the one after their last, each marked with its first position.
-fn at(places: &[(u32, u32)]) -> Vec<Found<Vec<usize>>> {
+fn at(places: &[(i32, i32)]) -> Vec<Found<Vec<usize>>> {
     let places = places.iter();
     places
         .map(|&(start, end)| Found {
             start,
             end,
+            width: 0,
             marks: vec![usize::try_from(start).unwrap()],
         })
         .collect()
 }
 
-fn places(found: &[Found<Vec<usize>>]) -> Vec<(u32, u32)> {
+fn places(found: &[Found<Vec<usize>>]) -> Vec<(i32, i32)> {
     found.iter().map(|found| (found.start, found.end)).collect()
 }
 
-fn part(places: &[(u32, u32)]) -> Of<Vec<usize>> {
+fn part(places: &[(i32, i32)]) -> Of<Vec<usize>> {
     Of::Found(at(places))
 }
 
@@ -34,13 +38,13 @@ fn part(places: &[(u32, u32)]) -> Of<Vec<usize>> {
 #[case::only_a_gap(vec![Of::Gap(2)], &[])]
 #[case::nothing(vec![], &[])]
 #[case::three(vec![part(&[(0, 1), (2, 3)]), part(&[(1, 2), (3, 4)]), part(&[(4, 5)])], &[(2, 5)])]
-fn parts_in_order(#[case] parts: Vec<Of<Vec<usize>>>, #[case] expected: &[(u32, u32)]) {
-    assert_eq!(places(&near(&parts)), expected);
+fn parts_in_order(#[case] parts: Vec<Of<Vec<usize>>>, #[case] expected: &[(i32, i32)]) {
+    assert_eq!(places(&ordered(&parts, 0)), expected);
 }
 
 #[test]
 fn a_span_marks_the_words_of_all_its_parts() {
-    let found = near(&[part(&[(0, 1)]), Of::Gap(1), part(&[(2, 3)])]);
+    let found = ordered(&[part(&[(0, 1)]), Of::Gap(1), part(&[(2, 3)])], 0);
 
     assert_eq!(found[0].marks, [0, 2]);
 }
@@ -50,6 +54,68 @@ fn one_of_several_is_in_order() {
     let found = any(vec![at(&[(4, 5), (1, 3)]), at(&[(1, 2)])]);
 
     assert_eq!(places(&found), [(1, 2), (1, 3), (4, 5)]);
+}
+
+/// The width is what a score goes by: the words between the parts.
+#[rstest]
+#[case::none_between(0, &[])]
+#[case::one_between(1, &[(0, 3, 1)])]
+#[case::more_between(3, &[(0, 3, 1), (3, 8, 3)])]
+fn parts_in_order_with_words_between(#[case] slop: i32, #[case] expected: &[(i32, i32, i32)]) {
+    let found = ordered(&[part(&[(0, 1), (3, 4)]), part(&[(2, 3), (7, 8)])], slop);
+    let found: Vec<_> = found
+        .iter()
+        .map(|at| (at.start, at.end, at.width))
+        .collect();
+
+    assert_eq!(found, expected);
+}
+
+#[rstest]
+#[case::either_order(vec![at(&[(1, 2)]), at(&[(0, 1), (2, 3)])], 0, &[(0, 2), (1, 3)])]
+#[case::over_each_other(vec![at(&[(0, 3)]), at(&[(1, 2)])], 0, &[(0, 3)])]
+#[case::the_same_word_twice(vec![at(&[(4, 5)]), at(&[(4, 5)])], 0, &[(4, 5)])]
+#[case::apart(vec![at(&[(0, 1)]), at(&[(3, 4)])], 1, &[])]
+#[case::with_words_between(vec![at(&[(0, 1)]), at(&[(3, 4)])], 2, &[(0, 4)])]
+#[case::one_is_nowhere(vec![at(&[(0, 1)]), at(&[])], 9, &[])]
+// A long part that is left behind still counts as the end.
+#[case::the_last_end_stays(vec![at(&[(0, 9), (1, 2)]), at(&[(2, 3), (4, 5)])], 9, &[(0, 9), (1, 9)])]
+fn parts_in_any_order(
+    #[case] parts: Vec<Vec<Found<Vec<usize>>>>,
+    #[case] slop: i32,
+    #[case] expected: &[(i32, i32)],
+) {
+    assert_eq!(places(&unordered(&parts, slop)), expected);
+}
+
+#[rstest]
+#[case::over_one((0, 0), &[(0, 1), (3, 4), (6, 7)])]
+#[case::before((1, 0), &[(0, 1), (3, 4)])]
+#[case::side_by_side((0, 1), &[(0, 1), (3, 4), (6, 7)])]
+#[case::after((0, 2), &[(0, 1), (6, 7)])]
+#[case::far_after((0, 9), &[(6, 7)])]
+fn spans_without_others(#[case] apart: (i32, i32), #[case] expected: &[(i32, i32)]) {
+    let spans = at(&[(0, 1), (3, 4), (5, 6), (6, 7)]);
+
+    assert_eq!(places(&without(spans, &at(&[(5, 6)]), apart)), expected);
+}
+
+#[test]
+fn spans_that_are_over_early() {
+    assert_eq!(
+        places(&first(at(&[(0, 1), (0, 3), (2, 4)]), 3)),
+        [(0, 1), (0, 3)]
+    );
+}
+
+#[test]
+fn spans_around_others() {
+    let (big, little) = (at(&[(0, 3), (2, 5), (4, 9)]), at(&[(2, 3), (3, 4)]));
+
+    assert_eq!(places(&containing(big.clone(), &little)), [(0, 3), (2, 5)]);
+    let found = within(little, &big);
+    assert_eq!(places(&found), [(2, 3), (3, 4)]);
+    assert_eq!(found[1].marks, [3, 2]);
 }
 
 /// Lucene counts every word against `indices.query.bool.max_clause_count`, and each list by itself.
