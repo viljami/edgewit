@@ -1,0 +1,181 @@
+---
+source: crates/edgewit-e2e/tests/compat/terms_set.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "_score": 0.0
+          },
+          {
+            "_id": "5",
+            "_score": 0.0
+          },
+          {
+            "_id": "6",
+            "_score": 0.0
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"bool\":{\"must_not\":{\"terms_set\":{\"k\":{\"minimum_should_match_field\":\"need\",\"terms\":[\"java\",\"php\"]}}}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_score": 0.0
+          },
+          {
+            "_id": "4",
+            "_score": 0.0
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"bool\":{\"filter\":{\"terms_set\":{\"k\":{\"minimum_should_match_field\":\"need\",\"terms\":[\"java\",\"php\"]}}},\"should\":{\"term\":{\"k\":\"c++\"}}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 3.0
+          },
+          {
+            "_id": "2",
+            "_score": 3.0
+          },
+          {
+            "_id": "4",
+            "_score": 3.0
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"query\":{\"constant_score\":{\"boost\":3,\"filter\":{\"terms_set\":{\"k\":{\"minimum_should_match_field\":\"need\",\"terms\":[\"java\",\"php\"]}}}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_score": 0.6222801,
+            "highlight": {
+              "t": [
+                "<em>java</em> <em>php</em> <em>php</em>"
+              ]
+            }
+          },
+          {
+            "_id": "1",
+            "_score": 0.5037769,
+            "highlight": {
+              "t": [
+                "c <em>java</em> <em>php</em>"
+              ]
+            }
+          },
+          {
+            "_id": "4",
+            "_score": 0.27313298,
+            "highlight": {
+              "t": [
+                "<em>java</em>"
+              ]
+            }
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,hits.hits.highlight,error.root_cause.type,error.root_cause.reason {\"highlight\":{\"fields\":{\"t\":{}}},\"query\":{\"terms_set\":{\"t\":{\"minimum_should_match_field\":\"need\",\"terms\":[\"java\",\"php\"]}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "explanation": {
+        "description": "2 matches for 2 required matches, sum of:",
+        "details": [
+          {
+            "description": "ConstantScore(k:java)",
+            "details": [],
+            "value": 1.0
+          },
+          {
+            "description": "ConstantScore(k:php)",
+            "details": [],
+            "value": 1.0
+          }
+        ],
+        "value": 2.0
+      },
+      "matched": true
+    },
+    "location": null,
+    "request": "POST /{index}/_explain/1?filter_path=matched,explanation {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_field\":\"need\",\"terms\":[\"java\",\"php\"]}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "explanation": {
+        "description": "2 matches for 1 required matches, sum of:",
+        "details": [
+          {
+            "description": "ConstantScore(k:java)",
+            "details": [],
+            "value": 1.0
+          },
+          {
+            "description": "ConstantScore(k:php)",
+            "details": [],
+            "value": 1.0
+          }
+        ],
+        "value": 2.0
+      },
+      "matched": true
+    },
+    "location": null,
+    "request": "POST /{index}/_explain/2?filter_path=matched,explanation {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_field\":\"need\",\"terms\":[\"java\",\"php\"]}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "count": 3
+    },
+    "location": null,
+    "request": "POST /{index}/_count?filter_path=count {\"query\":{\"terms_set\":{\"k\":{\"minimum_should_match_field\":\"need\",\"terms\":[\"java\",\"php\"]}}}}",
+    "status": 200
+  }
+]
