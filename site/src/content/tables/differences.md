@@ -23,7 +23,7 @@
 
 | Normalizers | `normalizer` and `split_queries_on_whitespace` on `keyword` fields | the same (7.12.0), errors included (see [Normalizers](../../guides/custom-analyzers/#normalizers)). `collapse` leaves groups out when a normalizer changes its own output again, such as `a => aa` |
 
-| `_id`, `_index`, `_seq_no` | fields to query, sort and aggregate on; an empty `_index` is a 503 | the same (vNEXT), errors included; an empty `_index` is a 400; `_seq_no` has values in every index made from 9.0.0 on, in an older one after you reindex it |
+| `_id`, `_index`, `_seq_no` | fields to query, sort and aggregate on; an empty `_index` is a 503 | the same (14.2.0), errors included; an empty `_index` is a 400; `_seq_no` has values in every index made from 9.0.0 on, in an older one after you reindex it |
 
 | `sort` | `missing`, `mode`, `unmapped_type`, `numeric_type`, `nested`; `_geo_distance` and `_script` | `missing`, `mode`, `unmapped_type` and `numeric_type` do the same (7.13.0), errors included; `nested`, `_geo_distance` and `_script` are refused; a field that one of the indices lacks fails the search unless `unmapped_type` gives its type, where OpenSearch answers with the other indices' hits |
 
