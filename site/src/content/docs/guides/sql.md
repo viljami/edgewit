@@ -47,7 +47,7 @@ The commands are `where`, `fields`, `eval`, `sort`, `head`, `rename`, `stats …
 
 ## Functions
 
-A column of `SELECT` and a value of `eval` may be an expression of these:
+A column of `SELECT`, a condition, an order and a value of `eval` may be an expression of these:
 
 | Kind | Functions |
 |---|---|
@@ -77,6 +77,24 @@ FROM requests
 
 A statement without `FROM` computes one row: `SELECT last_day('2024-02-10')` answers `2024-02-29`.
 
+## Conditions and orders
+
+```sql
+SELECT e.host, e.status FROM requests e
+WHERE e.ts > date_sub(now(), INTERVAL 1 DAY) AND lower(e.host) LIKE 'web%' AND hour(e.ts) BETWEEN 0 AND 5
+ORDER BY length(e.host) DESC, 2
+```
+
+The first condition compares a field with one value, so the index answers it. The other two are computed on each document that it leaves:
+of a year of requests, those of one day. A statement whose only condition is `hour(ts) < 6` reads every document. Put a range on a field
+beside it.
+
+- `ts <= '2024-01-31'` ends at midnight, at the start of that day. Write `ts < '2024-02-01'` for all of January.
+- `NOT status > 400` finds documents without a `status` in SQL. In PPL it does not.
+- An order may name a column by its alias or its place: `ORDER BY 2`. Missing values come first, with `DESC` last; `NULLS FIRST` and
+  `NULLS LAST` choose.
+- `SELECT DISTINCT host, status` answers each pair once.
+
 ## Mistakes answer with a reason
 
 A function given the wrong thing says what it takes:
@@ -89,11 +107,13 @@ An empty value makes an empty result, a division by zero too.
 
 ## What does not work yet
 
-- Functions in `WHERE`, `GROUP BY`, `HAVING` and `ORDER BY`, or beside a `GROUP BY`; in PPL, in `where` and `stats`.
+- Expressions in `GROUP BY`, in `HAVING` and beside a `GROUP BY`; in PPL, in `stats`.
 - `JOIN`, subqueries, and the functions of full-text search (`match`, `query_string`). A [search](../../reference/compatibility/) does
   the last.
-- Statements without `fetch_size` return up to 10,000 rows.
+- Statements without `fetch_size` return up to 10,000 rows. One whose condition or order is computed ignores `fetch_size` and returns
+  its rows at once.
 
 With security on, a user needs `cluster:admin/opensearch/ql/sql/query` for SQL, `cluster:admin/opensearch/ppl` for PPL, and the right to
-search the index. Hidden documents and fields stay hidden. The [ADR](https://github.com/viljami/edgewit/blob/main/docs/adr/0236-expressions-in-sql-and-ppl.md)
-lists where answers differ from OpenSearch's.
+search the index. Hidden documents and fields stay hidden. The [first](https://github.com/viljami/edgewit/blob/main/docs/adr/0236-expressions-in-sql-and-ppl.md) and
+[second](https://github.com/viljami/edgewit/blob/main/docs/adr/0238-expressions-in-conditions-and-orders.md) decision record
+list where answers differ from OpenSearch's.
