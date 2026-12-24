@@ -2,13 +2,17 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use tantivy::columnar::StrColumn;
+use tantivy::{DocId, columnar::StrColumn};
 
-use crate::{breaker, stop::Pace};
+use crate::{aggs::values::Val, breaker, stop::Pace};
 
 /// All texts are read once one in so many of them has been asked for. A text read alone takes about as long as 50 in a
 /// row, but those that no bucket needs take memory.
 const PART: usize = 8;
+/// Reading one text alone takes about as long as reading so many in a row.
+const ALONE: usize = 50;
+/// The texts of a column with more of them are read as documents have them, and not kept for the next document.
+const KEPT: usize = 1 << 20;
 
 #[derive(Debug, Default)]
 pub(super) struct Texts {
@@ -21,6 +25,19 @@ pub(super) struct Texts {
 }
 
 impl Texts {
+    /// Replaces `values` with the texts of `doc`, each once and in order. False when the column has too many to keep.
+    pub(super) fn read(&mut self, column: &StrColumn, doc: DocId, values: &mut Vec<Val>) -> bool {
+        if column.num_terms() > KEPT {
+            return false;
+        }
+        let mut ords: Vec<u64> = column.term_ords(doc).collect();
+        ords.sort_unstable();
+        ords.dedup();
+        values.clear();
+        values.extend(ords.into_iter().map(|ord| Val::Text(self.get(column, ord))));
+        true
+    }
+
     /// The text of the ordinal `ord` of `column`.
     pub(super) fn get(&mut self, column: &StrColumn, ord: u64) -> Arc<str> {
         let place = usize::try_from(ord).unwrap_or(usize::MAX);
@@ -41,6 +58,40 @@ impl Texts {
         let text: Arc<str> = text.into();
         self.some.insert(ord, Arc::clone(&text));
         text
+    }
+}
+
+/// Gives `take` the text of each ordinal that `counts` has a count for, with the count, in order.
+pub fn each(column: &StrColumn, counts: &[u32], mut take: impl FnMut(&str, u32)) {
+    if counts.is_empty() {
+        return;
+    }
+    let counted = counts.iter().filter(|count| **count > 0).count();
+    if counted < counts.len() / ALONE {
+        let mut text = String::new();
+        for (ord, count) in (0..).zip(counts) {
+            if *count > 0 {
+                text.clear();
+                // A text that cannot be read is empty.
+                let _ = column.ord_to_str(ord, &mut text);
+                take(&text, *count);
+            }
+        }
+        return;
+    }
+    let Ok(mut stream) = column.dictionary().stream() else {
+        return;
+    };
+    for count in counts {
+        if !stream.advance() {
+            return;
+        }
+        if *count > 0 {
+            take(
+                std::str::from_utf8(stream.key()).unwrap_or_default(),
+                *count,
+            );
+        }
     }
 }
 

@@ -5,8 +5,10 @@
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/missing/>
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/global/>
 
+use std::sync::Arc;
+
 use tantivy::{
-    DocId, SegmentReader, TERMINATED,
+    DocId, SegmentReader,
     query::{EnableScoring, Scorer, Weight},
 };
 
@@ -14,6 +16,7 @@ use super::{
     adjacency::{self, Matrix},
     block,
     keyed::Keyed,
+    marks::{self, Marks, Places},
     nested::is_apart,
     plan::Plan,
     reader::Reader,
@@ -130,8 +133,6 @@ pub fn compile(aggs: &[Agg], ctx: &Context<'_>) -> Result<Vec<Box<dyn Weight>>, 
 /// One query over a segment.
 pub struct Matching {
     scorer: Box<dyn Scorer>,
-    /// The documents of the block it matches, in order.
-    found: Vec<DocId>,
 }
 
 /// Gives `readers`, those of `aggs` in `segment`, their queries from `weights`, which [`compile`] made for `aggs`.
@@ -152,7 +153,6 @@ pub fn open<'a>(
             .map(|weight| {
                 Ok(Matching {
                     scorer: weight.scorer(segment, 1.0)?,
-                    found: Vec::new(),
                 })
             })
             .collect::<tantivy::Result<_>>()?;
@@ -165,56 +165,25 @@ pub fn open<'a>(
 
 /// Finds which of `docs`, the next block in order, the queries of `readers` match.
 pub fn mark(aggs: &[Agg], readers: &mut [Reader], docs: &[DocId]) {
+    mark_block(aggs, readers, &Arc::from(docs));
+}
+
+fn mark_block(aggs: &[Agg], readers: &mut [Reader], block: &Arc<[DocId]>) {
     for (agg, reader) in aggs.iter().zip(readers) {
-        for matching in &mut reader.matching {
-            matching.advance(docs);
-        }
+        let queries = reader.matching.iter_mut();
+        let met = queries.map(|query| marks::bits(block, |doc| query.has(doc)));
+        reader.marks = Marks::new(block, met.collect());
         if !is_apart(&agg.kind) {
-            mark(&agg.subs, &mut reader.subs, docs);
+            mark_block(&agg.subs, &mut reader.subs, block);
         }
     }
 }
 
 impl Matching {
-    fn advance(&mut self, docs: &[DocId]) {
-        self.found.clear();
-        for &doc in docs {
-            let mut at = self.scorer.doc();
-            if at < doc {
-                at = self.scorer.seek(doc);
-            }
-            if at == TERMINATED {
-                break;
-            }
-            if at == doc {
-                self.found.push(doc);
-            }
-        }
-    }
-
-    fn has(&self, doc: DocId) -> bool {
-        self.found.binary_search(&doc).is_ok()
-    }
-
-    /// Which of `docs`, in order, the query matches: a bit for each.
-    fn bits(&self, docs: &[DocId]) -> Vec<u64> {
-        let mut bits = vec![0; docs.len().div_ceil(64)];
-        let mut place = 0;
-        let first = docs.first().copied().unwrap_or_default();
-        let from = self.found.partition_point(|doc| *doc < first);
-        for &doc in &self.found[from..] {
-            if place == docs.len() {
-                break;
-            }
-            place += docs[place..]
-                .iter()
-                .take_while(|other| **other < doc)
-                .count();
-            if docs.get(place) == Some(&doc) {
-                bits[place / 64] |= 1 << (place % 64);
-            }
-        }
-        bits
+    /// Whether it matches `doc`, which comes after those asked before.
+    fn has(&mut self, doc: DocId) -> bool {
+        let at = self.scorer.doc();
+        at == doc || at < doc && self.scorer.seek(doc) == doc
     }
 }
 
@@ -242,12 +211,8 @@ pub fn collect(
         AggKind::Missing if plan.missing.is_some() || plan.path == "_id" => vec![Vec::new()],
         AggKind::Missing => vec![of(&|doc| !reader.columns.any(doc, &Test::Exists))],
         AggKind::Filter(_) | AggKind::Filters(_) => {
-            let matching = &reader.matching;
-            let mut groups: Vec<_> = matching.iter().map(|one| of(&|doc| one.has(doc))).collect();
-            if groups.len() < buckets.len() {
-                groups.push(of(&|doc| !matching.iter().any(|one| one.has(doc))));
-            }
-            groups
+            marks::share(agg, plan, reader, buckets, docs);
+            return true;
         }
         _ => return false,
     };
@@ -281,27 +246,29 @@ fn shared(
     buckets: &mut Keyed,
     docs: &[DocId],
 ) {
-    let each: Vec<Vec<u64>> = reader.matching.iter().map(|one| one.bits(docs)).collect();
-    for (one, other) in matrix.pairs() {
-        let both =
-            |place: usize| each[one][place] & other.map_or(u64::MAX, |other| each[other][place]);
-        let count: u32 = (0..each[one].len())
-            .map(|place| both(place).count_ones())
-            .sum();
-        if count == 0 {
+    let Some(here) = reader.marks.places(docs) else {
+        return;
+    };
+    let marks = std::mem::take(&mut reader.marks);
+    let each = marks.each(&here);
+    let counts: Vec<usize> = each.iter().map(Places::count).collect();
+    let (segment, count) = (reader.segment, matrix.pairs().count());
+    for (slot, (one, other)) in matrix.pairs().enumerate() {
+        let shared = other.map_or(counts[one], |other| each[one].shared(&each[other]));
+        if shared == 0 {
             continue;
         }
-        let key = Key::Text(matrix.key((one, other)).into());
-        let bucket = buckets.bucket(key, || Bucket::new(&agg.subs, true));
-        if agg.subs.is_empty() {
-            bucket.count += u64::from(count);
-            continue;
+        let key = || Key::Text(matrix.key((one, other)).into());
+        let bucket = buckets.slot(segment, count, slot, key, || Bucket::new(&agg.subs, true));
+        bucket.count += u64::try_from(shared).unwrap_or(u64::MAX);
+        if !agg.subs.is_empty() {
+            let both = other.map(|other| each[one].and(&each[other]));
+            let docs = marks.docs(both.as_ref().unwrap_or(&each[one]));
+            let (subs, plans, readers) = (&agg.subs, &plan.subs, &mut reader.subs);
+            block::collect(subs, plans, readers, &mut bucket.subs, &docs);
         }
-        let is_in = |place: usize| both(place / 64) >> (place % 64) & 1 == 1;
-        let group = docs.iter().enumerate().filter(|(place, _)| is_in(*place));
-        let group: Vec<DocId> = group.map(|(_, doc)| *doc).collect();
-        add(agg, plan, reader, bucket, &group);
     }
+    reader.marks = marks;
 }
 
 #[cfg(test)]

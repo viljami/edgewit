@@ -27,7 +27,7 @@ use super::{
     sample::{self, Scored},
     significant::text,
     state::State,
-    weighted,
+    tally, weighted,
 };
 use crate::{
     breaker::Charge, catalog::IndexMeta, error::IndexError, search::compile::Context, stop,
@@ -293,6 +293,7 @@ impl Collector for Aggregating {
             let mut readers = Reader::open(aggs, plans, reader, segment, true)?;
             let weights = self.weights.iter().skip(part.start).take(aggs.len());
             filter::open(aggs, &mut readers, &mut weights.flatten(), reader)?;
+            tally::start(aggs, &mut readers);
             Ok::<_, tantivy::TantivyError>(readers)
         };
         let readers = match &self.clocks {
@@ -396,6 +397,14 @@ impl SegmentCollector for SegmentAggregating {
 
     fn harvest(mut self) -> u64 {
         self.flush();
+        let mut shared = self.states.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Ok(states) = &mut *shared {
+            tally::settle(&mut self.readers, &mut states[self.part.clone()]);
+            if let Err(error) = self.charge.check("aggregations") {
+                *shared = Err(error);
+            }
+        }
+        drop(shared);
         self.count
     }
 }

@@ -124,12 +124,11 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
     let (field, typed, analyzer) = if let Some(words) = text::plan(agg, mappings, &path)? {
         (None, words.0, words.1)
     } else {
-        let field = fields::with_doc_values(mappings, &path)?;
-        let typed = Typed::of(field, agg.source.format.as_deref());
-        (field, kinds::check(agg, &path, field, typed)?, None)
+        let (field, typed) = field_of(agg, mappings, &path)?;
+        (field, typed, None)
     };
-    check_fields(agg, mappings, &path)?;
-    let decimal = kinds::decimal(agg, &path, field, &typed)?;
+    check_searchable(agg, mappings, &path)?;
+    let decimal = kinds::decimal(agg, (&path, mappings), field, &typed)?;
     let date_format = match field {
         Some(field @ (FieldType::Date(_) | FieldType::DateNanos(_))) => {
             Some(fields::date_format(field).to_owned())
@@ -222,20 +221,37 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
     })
 }
 
-/// Refuses a weight that is no number, and significant values of a field at `path` that no query finds.
-fn check_fields(agg: &Agg, mappings: &Mappings, path: &str) -> Result<(), IndexError> {
-    match &agg.kind {
-        AggKind::WeightedAvg(weight) => {
-            let path = weight.field.as_deref().unwrap_or_default();
-            kinds::check_weight(path, fields::with_doc_values(mappings, path)?)
-        }
-        AggKind::Significant(_) if !mappings.is_indexed(path) => {
-            Err(IndexError::illegal_argument(format!(
-                "SignificantText aggregation requires fields to be searchable, but [{path}] is not"
-            )))
-        }
-        _ => Ok(()),
+/// The field at `path` that `agg` reads, and what as.
+fn field_of<'a>(
+    agg: &Agg,
+    mappings: &'a Mappings,
+    path: &str,
+) -> Result<(Option<&'a FieldType>, Typed), IndexError> {
+    let weight = match &agg.kind {
+        AggKind::WeightedAvg(weight) => weight.field.as_deref().unwrap_or_default(),
+        _ => "",
+    };
+    let weight = (weight, fields::with_doc_values(mappings, weight)?);
+    let check_weight = || kinds::check_weight((weight.0, mappings), weight.1);
+    // OpenSearch refuses a weight that is no number before it looks at the value, but a point after.
+    if !matches!(weight.1, Some(FieldType::GeoPoint)) {
+        check_weight()?;
     }
+    let field = fields::with_doc_values(mappings, path)?;
+    let typed = Typed::of(field, agg.source.format.as_deref());
+    let typed = kinds::check(agg, (path, mappings), field, typed)?;
+    check_weight()?;
+    Ok((field, typed))
+}
+
+/// Refuses significant values of a field at `path` that no query finds.
+fn check_searchable(agg: &Agg, mappings: &Mappings, path: &str) -> Result<(), IndexError> {
+    if matches!(agg.kind, AggKind::Significant(_)) && !mappings.is_indexed(path) {
+        return Err(IndexError::illegal_argument(format!(
+            "SignificantText aggregation requires fields to be searchable, but [{path}] is not"
+        )));
+    }
+    Ok(())
 }
 
 /// Refuses a histogram without a usable interval.

@@ -11,12 +11,14 @@ use tantivy::{
 use super::{
     filter::Matching,
     include::Accept,
+    marks::Marks,
     objects::{Source, Step},
     plan::Plan,
     request::{Agg, AggKind},
     sample::Scored,
     state::bucket_key,
-    values::{Key, Val},
+    tally::Tally,
+    values::{Key, Typed, Val},
 };
 use known::Known;
 use slotting::{Rule, Slotting, slotting};
@@ -40,6 +42,8 @@ pub struct Reader {
     pub slots: Vec<(usize, i64)>,
     /// Documents counted per slot while a block is added, zero between blocks.
     pub tally: Vec<u64>,
+    /// Counts for the whole segment, when it has any ([`super::tally`]).
+    pub whole: Option<Tally>,
     /// The slots a counted block reached, in the order it first reached them, each with a value in it.
     pub touched: Vec<(usize, i64)>,
     /// A block's first values, one per document.
@@ -55,6 +59,8 @@ pub struct Reader {
     pub gathers: bool,
     /// The queries of a `filter` or `filters` (`filter::open`).
     pub matching: Vec<Matching>,
+    /// Which documents of the last block meet its conditions.
+    pub marks: Marks,
     /// Whether only some values get a bucket (`include`, `exclude`).
     picks: bool,
     /// Whether each ordinal gets one, once known.
@@ -107,6 +113,7 @@ impl Reader {
                     values: Vec::new(),
                     slots: Vec::new(),
                     tally: Vec::new(),
+                    whole: None,
                     touched: Vec::new(),
                     firsts: Vec::new(),
                     raws: Vec::new(),
@@ -114,6 +121,7 @@ impl Reader {
                     texts: RefCell::default(),
                     gathers: super::nested::has_reverse(&agg.subs),
                     matching: Vec::new(),
+                    marks: Marks::default(),
                     picks: plan.accept.is_some(),
                     picked: Vec::new(),
                     steps: Vec::new(),
@@ -133,6 +141,10 @@ impl Reader {
     pub fn read_values(&mut self, plan: &Plan, doc: DocId) {
         let texts = self.columns.only_text();
         if self.known.read(texts, doc, &mut self.values) {
+            plan.finish(&mut self.values);
+        } else if let (Typed::Keyword | Typed::Ip, Some(texts)) = (&plan.typed, texts)
+            && self.texts.get_mut().read(texts, doc, &mut self.values)
+        {
             plan.finish(&mut self.values);
         } else {
             plan.values(&self.columns, doc, &mut self.values);
@@ -384,6 +396,12 @@ impl Reader {
         Some(&self.firsts)
     }
 
+    /// Whether each text of a keyword column gets a bucket.
+    #[must_use]
+    pub fn has_ordinals(&self) -> bool {
+        matches!(self.slotting, Slotting::Ordinals { .. }) && !self.picks
+    }
+
     /// How many slots this segment has (0 without slots).
     #[must_use]
     pub fn slot_count(&self) -> usize {
@@ -420,7 +438,7 @@ fn single<T: PartialOrd + Copy + std::fmt::Debug + Send + Sync + 'static>(
 
 mod known;
 mod slotting;
-mod texts;
+pub mod texts;
 
 #[cfg(test)]
 mod tests;

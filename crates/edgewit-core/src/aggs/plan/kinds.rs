@@ -7,7 +7,7 @@ use crate::{
         values::Typed,
     },
     error::{ErrorKind, IndexError},
-    mapping::{DEFAULT_DATE_FORMAT, FieldType},
+    mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings},
 };
 
 /// The type `agg` reads the values of `field` as: `typed`, or what a `missing` value stands for on a field without a
@@ -18,7 +18,7 @@ use crate::{
 /// OpenSearch's `illegal_argument_exception` for a type the aggregation cannot use.
 pub fn check(
     agg: &Agg,
-    path: &str,
+    (path, mappings): (&str, &Mappings),
     field: Option<&FieldType>,
     typed: Typed,
 ) -> Result<Typed, IndexError> {
@@ -38,7 +38,7 @@ pub fn check(
         }
         (AggKind::IpRange(_), Typed::Ip | Typed::Unmapped) => Typed::Ip,
         (AggKind::WeightedAvg(_), Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape) => {
-            return Err(not_a_number(path, field));
+            return Err(not_a_number((path, mappings), field));
         }
         (
             AggKind::Cardinality { .. }
@@ -68,7 +68,7 @@ pub fn check(
             _,
         )
         | (_, Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape) => {
-            let kind = field.map_or("keyword", FieldType::name);
+            let kind = type_name(mappings, path, field);
             return Err(IndexError::illegal_argument(format!(
                 "Field [{path}] of type [{kind}] is not supported for aggregation [{}]",
                 agg.kind.name()
@@ -89,10 +89,13 @@ pub fn check(
 /// # Errors
 ///
 /// OpenSearch's `illegal_argument_exception`.
-pub fn check_weight(path: &str, field: Option<&FieldType>) -> Result<(), IndexError> {
+pub fn check_weight(
+    (path, mappings): (&str, &Mappings),
+    field: Option<&FieldType>,
+) -> Result<(), IndexError> {
     match Typed::of(field, None) {
         Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape => {
-            Err(not_a_number(path, field))
+            Err(not_a_number((path, mappings), field))
         }
         _ => Ok(()),
     }
@@ -117,8 +120,13 @@ pub fn check_whole(agg: &Agg, typed: &Typed) -> Result<(), IndexError> {
     }
 }
 
-fn not_a_number(path: &str, field: Option<&FieldType>) -> IndexError {
-    let kind = field.map_or("keyword", FieldType::name);
+/// The type of the field at `path`, as OpenSearch names it.
+fn type_name(mappings: &Mappings, path: &str, field: Option<&FieldType>) -> &'static str {
+    field.map_or("keyword", |field| mappings.type_name(path, field))
+}
+
+fn not_a_number((path, mappings): (&str, &Mappings), field: Option<&FieldType>) -> IndexError {
+    let kind = type_name(mappings, path, field);
     IndexError::illegal_argument(format!(
         "Expected numeric type on field [{path}], but got [{kind}]"
     ))
@@ -131,7 +139,7 @@ fn not_a_number(path: &str, field: Option<&FieldType>) -> IndexError {
 /// OpenSearch's `illegal_argument_exception` for a type without formats and for a malformed pattern.
 pub fn decimal(
     agg: &Agg,
-    path: &str,
+    (path, mappings): (&str, &Mappings),
     field: Option<&FieldType>,
     typed: &Typed,
 ) -> Result<Option<Decimal>, IndexError> {
@@ -139,13 +147,12 @@ pub fn decimal(
         return Ok(None);
     };
     match (typed, field) {
-        (
-            Typed::Bool | Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape,
-            Some(field),
-        ) => Err(IndexError::illegal_argument(format!(
-            "Field [{path}] of type [{}] does not support custom formats",
-            field.name()
-        ))),
+        (Typed::Bool | Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape, Some(_)) => {
+            Err(IndexError::illegal_argument(format!(
+                "Field [{path}] of type [{}] does not support custom formats",
+                type_name(mappings, path, field)
+            )))
+        }
         (Typed::Date(_), _) if !matches!(agg.kind, AggKind::WeightedAvg(_)) => Ok(None),
         _ if matches!(
             agg.kind,
