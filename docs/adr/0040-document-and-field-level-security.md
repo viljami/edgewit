@@ -84,14 +84,11 @@ field's values, hashed or rewritten, instead of hiding them.
   stay as they are, as in OpenSearch. Where the mapping has a value and a document an object, which
   `index.mapping.ignore_conflicts` takes (ADR 0163), every string in the object is masked. The masks travel with the index's metadata in the search's targets, beside the
   `fls` rule.
-- **What still reads the real values**, as in OpenSearch: queries. A term query on a masked field's real value matches,
-  so a user can test a guess; give masked fields to users who may know the values exist, and hide with `fls` what
-  they may not probe.
+- **Queries** do not find documents by a masked field (ADR 0245). Until vNEXT they found them by the real value.
 - **Refused rather than answered with real values** (403 `security_exception`, **documented divergence:** OpenSearch
-  masks a field's doc values too, so it answers them masked): aggregations, sorts, `collapse` and suggesters on a
-  masked field, and scripts (`script_fields`, `runtime_mappings`, script sorts and aggregation scripts) for a user with
-  masks on the index, because they read the indexed values, which Edgewit does not mask. SQL and PPL queries that
-  group or sort on a masked field are refused the same way. A sort counts wherever hits show it, in `top_hits` and `inner_hits` too.
+  masks a field's doc values too, so it answers them masked): `collapse` and suggesters on a
+  masked field, aggregations and sorts that ADR 0245 does not mask, and scripts (`script_fields`, `runtime_mappings`, script sorts and aggregation scripts) for a user with
+  masks on the index, because they read the indexed values, which Edgewit does not mask.
 - **`explain` is refused for a user with masks on the index** as well: it names the words that a query found, so
   `{"fuzzy": {"ssn": "123-45-6780"}}` would tell the real value next to a guess.
 - **Suggestions are refused where documents are hidden** (ADR 0164): `suggest` reads the words of all documents.
