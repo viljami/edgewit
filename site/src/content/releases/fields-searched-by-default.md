@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 14.11.0
 ---
 
 `index.query.default_field` says which fields a search without field names looks in, so an index template that has it, such as

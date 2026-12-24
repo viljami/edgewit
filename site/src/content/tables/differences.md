@@ -29,7 +29,7 @@
 
 | Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same words of a `text` value, those of a phrase only inside the phrase (7.0.0), and a `keyword` value as a whole (6.0.1), but cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch. `offsets: true`, which OpenSearch refuses, adds the place of each marked word (9.0.0, see [Highlighting](../../guides/highlighting/)) |
 
-| Highlighting long values | a value past 1,000,000 characters is a 400; `index.highlight.max_analyzed_offset` changes the limit | no limit until an index sets that one (vNEXT) |
+| Highlighting long values | a value past 1,000,000 characters is a 400; `index.highlight.max_analyzed_offset` changes the limit | no limit until an index sets that one (14.11.0) |
 
 | `terminate_after` with `top_hits` or `collapse` | all of them see the documents before the stop | the counts do; the best hit is that of the whole bucket or group |
 
@@ -82,7 +82,7 @@
 
 | Closed indices | `_recovery` shows them; `_validate/query` checks nothing when it names one | `_recovery` leaves them out; `_validate/query` checks the open ones |
 
-| Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.priority`, `index.append_only.enabled`, `index.max_script_fields` and `index.max_refresh_listeners` tune storage, recovery and limits | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0; the last two vNEXT) |
+| Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.priority`, `index.append_only.enabled`, `index.max_script_fields` and `index.max_refresh_listeners` tune storage, recovery and limits | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0; the last two 14.11.0) |
 
 | Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits, settings and errors (3.47.0), counted over the whole query (3.54.0); clauses that OpenSearch drops because of a shard's values count, and the last word of a `match_phrase_prefix` counts as one instead of as the terms it expands to |
 
