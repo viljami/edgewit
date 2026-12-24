@@ -84,7 +84,7 @@ field's values, hashed or rewritten, instead of hiding them.
   stay as they are, as in OpenSearch. Where the mapping has a value and a document an object, which
   `index.mapping.ignore_conflicts` takes (ADR 0163), every string in the object is masked. The masks travel with the index's metadata in the search's targets, beside the
   `fls` rule.
-- **Queries** do not find documents by a masked field (ADR 0247). Until vNEXT they found them by the real value.
+- **Queries** do not find documents by a masked field (ADR 0247). Until 16.0.0 they found them by the real value.
 - **Refused rather than answered with real values** (403 `security_exception`, **documented divergence:** OpenSearch
   masks a field's doc values too, so it answers them masked): `collapse` and suggesters on a
   masked field, aggregations and sorts that ADR 0247 does not mask, and scripts (`script_fields`, `runtime_mappings`, script sorts and aggregation scripts) for a user with

@@ -70,7 +70,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 
 | Missing | Note |
 |---|---|
-| Masked doc values | `terms`, `composite` and five more aggregations and sorts have the masks of a `keyword` (vNEXT, ADR 0247); significance aggregations, `top_hits` in the buckets of a masked field, `collapse`, suggesters and scripts get a 403 |
+| Masked doc values | `terms`, `composite` and five more aggregations and sorts have the masks of a `keyword` (16.0.0, ADR 0247); significance aggregations, `top_hits` in the buckets of a masked field, `collapse`, suggesters and scripts get a 403 |
 | `_update_by_query` for a user whose roles hide or mask fields | Refused with a 403, because OpenSearch's loses the hidden values; point in time, `_reindex` and `_delete_by_query` apply the roles, and `_update_by_query` applies `dls` (15.1.0, ADR 0243) |
 | `plugins.security.dfm_empty_overrides_all`, `plugins.security.dls.write_blocked` | OpenSearch's defaults (`false`) only |
 | Changing Dashboards multitenancy through the REST API | Tenants and saved objects per tenant are in (3.45.0, ADR 0091); `PUT api/tenancy/config` is refused, as the settings come from `security.dashboards.*`; `preferred_tenants` and `sign_in_options` are always empty |

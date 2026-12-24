@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 16.0.0
 ---
 
 **Breaking:** queries no longer find documents by the real value of a [masked field](../../guides/users-and-roles/#field-masking), as in OpenSearch: [Upgrading to 16.0](../../project/upgrading-to-16/). A user could find out a masked value with 20
