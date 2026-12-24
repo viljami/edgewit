@@ -1,4 +1,4 @@
-# 0205. Samples, and what is significant in them
+# 0207. Samples, and what is significant in them
 
 - Status: Accepted
 - Date: 2026-12-23

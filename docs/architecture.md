@@ -114,7 +114,11 @@ once, and `top_hits::condition` writes the query of a bucket's documents.
 `auto_dates` widens the buckets of an `auto_date_histogram` while it collects, `varied` clusters the numbers of a
 `variable_width_histogram`, and the `reduce` of each brings the shards' buckets together (ADR 0188).
 
-`finish` runs once a shard's search is over (ADR 0205): `significant::background` counts how many documents have each
+`tally` counts the values of a whole segment by their numbers, and `marks` keeps a bit for each document of a block that a
+range or a filter takes, so that buckets which overlap read a value once (ADR 0208). `search::column::texts` turns a range
+of texts into one of numbers.
+
+`finish` runs once a shard's search is over (ADR 0207): `significant::background` counts how many documents have each
 value of a `significant_terms` or `significant_text`, `significant::heuristic` scores them, and `sample` runs the
 aggregations inside a `sampler` or `diversified_sampler` on its best documents. `significant::text` reads the words.
 
