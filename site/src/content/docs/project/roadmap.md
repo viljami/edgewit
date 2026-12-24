@@ -14,8 +14,8 @@ on the [releases page](../releases/).
 
 ## Smaller steps
 
-- **`nested` queries on large results:** one that matches 226,084 of a million documents takes 6 seconds today, because
-  the objects are read from `_source`.
+- **`nested` queries for text on large results:** one that may match 42,526 of 200,000 documents takes 3.2 seconds, because
+  the objects are read from `_source`. The same query without text takes 44 ms (vNEXT).
 
 ## Later, if you need it
 
