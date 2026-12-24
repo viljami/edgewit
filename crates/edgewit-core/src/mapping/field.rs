@@ -3,8 +3,8 @@
 use serde_json::{Map, Value};
 
 use super::{
-    FieldType, Options, Properties, alias, binary, date, flat, given, malformed, multi, normalizer,
-    options, parse_properties, scaled, text, types, wildcard,
+    FieldType, Options, Properties, alias, binary, constant, date, flat, given, malformed, multi,
+    normalizer, options, parse_properties, scaled, text, token_count, types, wildcard,
 };
 use crate::{analysis::params, error::IndexError};
 
@@ -34,9 +34,8 @@ fn field_type(
             if kind == options::NESTED {
                 options::mark_nested(options, path);
                 FieldType::Object(Properties::new())
-            } else if kind == wildcard::WILDCARD {
-                wildcard::mark(options, path);
-                FieldType::Keyword
+            } else if let Some(field) = wildcard::mark(options, path, &kind) {
+                field
             } else {
                 FieldType::named(&kind).ok_or_else(|| types::unsupported(&kind, name))?
             }
@@ -64,6 +63,10 @@ pub(super) fn parse_field(
     let mut field = field_type(name, path, params, options)?;
     if let FieldType::FlatObject = field {
         flat::read(options, path, name, params)?;
+        return Ok(field);
+    }
+    if constant::is_marked(options, path) {
+        constant::read(options, path, name, params)?;
         return Ok(field);
     }
     let mut fields = Properties::new();
@@ -104,6 +107,7 @@ pub(super) fn parse_field(
     if let FieldType::Binary(kept) = &mut field {
         *kept = binary::settle(options, path);
     }
+    token_count::check(options, path, name)?;
     date::settle(&mut field, path, options);
     if fields.is_empty() {
         text::checked(field, path, options)
@@ -122,6 +126,9 @@ fn set_param(
 ) -> Result<bool, IndexError> {
     Ok(match (param, &mut *field) {
         ("type", _) => true,
+        _ if token_count::is_marked(options, path) => {
+            token_count::set(options, path, name, param, value)?
+        }
         (_, field)
             if !matches!(field, FieldType::Object(_))
                 && given::set(options, path, (name, field), param, value)? =>

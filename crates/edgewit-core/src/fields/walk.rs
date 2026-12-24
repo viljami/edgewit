@@ -67,6 +67,12 @@ impl<'a> Found<'a> {
             Reads::Source => Cow::Borrowed(document),
         };
         object(&mappings.properties, "", &document, &mut found);
+        if reads == Reads::Index {
+            let constants = mappings.constants();
+            let constants = constants
+                .map(|(path, value)| (path.to_owned(), Indexed::Keyword(value.to_owned())));
+            found.values.extend(constants);
+        }
         found.conflicts = Conflicts::of(mappings, &document);
         found.leave_out_conflicts();
         found
@@ -207,6 +213,13 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
 
 /// Adds what `field` indexes of `value`, which is no array, and the multi-fields of `text`.
 fn scalar(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
+    if let Some(counter) = out.mappings.counter(field, path) {
+        let count = counter.count(value).map(Indexed::Long);
+        out.values
+            .extend(count.map(|count| (path.to_owned(), count)));
+        sub_fields(field, path, value, out);
+        return;
+    }
     if let FieldType::Range(ends) = field {
         match ranges::read(ends, path, value, out.mappings.coerces(path)) {
             Ok(range) => out.values.push((path.to_owned(), Indexed::Range(range))),
@@ -214,6 +227,10 @@ fn scalar(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
             Err(_) => {}
         }
         sub_fields(field, path, value, out);
+        return;
+    }
+    if out.reads == Reads::Index && out.mappings.constant(field, path).is_some() {
+        // Every document has it already.
         return;
     }
     if is_number(field) && !out.mappings.coerces(path) && uncoerced(field, value).is_some() {

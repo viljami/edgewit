@@ -10,7 +10,7 @@ use crate::{analysis::params, document::preview, error::IndexError, fields};
 
 const EAGER: &str = "eager_global_ordinals";
 const IGNORE_Z: &str = "ignore_z_value";
-const META: &str = "meta";
+pub(super) const META: &str = "meta";
 const SKIP_LIST: &str = "skip_list";
 
 /// Those that an update takes over, so that one it does not mention is gone.

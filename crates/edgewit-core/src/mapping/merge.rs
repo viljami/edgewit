@@ -28,6 +28,7 @@ impl Mappings {
         }
         self.detection.merge(&update.detection);
         self.check_normalizers(&update.options)?;
+        self.check_counters(&update.options)?;
         self.merge_access(update)?;
         for (path, given) in &update.options {
             let current = self.options.entry(path.clone()).or_default();
@@ -50,6 +51,7 @@ impl Mappings {
         self.analyzers = Arc::clone(analyzers);
         bind_properties(&mut self.properties, analyzers, self.knn)?;
         contexts::check(self)?;
+        self.check_counters(&self.options)?;
         self.check_normalizers(&self.options)
     }
 }

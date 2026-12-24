@@ -16,7 +16,7 @@ use crate::{
     data_stream::{Backing, check_timestamp},
     error::IndexError,
     fields::{self, Conflicts},
-    mapping::{Dynamic, FieldType, Mappings, Properties, alias, flat, uncoerced},
+    mapping::{Dynamic, FieldType, Mappings, Properties, alias, flat, misfit, uncoerced},
 };
 
 /// The body of an index request as a JSON object.
@@ -242,6 +242,11 @@ impl Walk<'_> {
         if let FieldType::Knn(field) = field {
             return self.vector(field, full, value);
         }
+        if let Some(constant) = self.mappings.constant(field, full)
+            && !value.is_array()
+        {
+            return self.constant(field, full, constant, value);
+        }
         match value {
             Value::Null => Ok(()),
             Value::Array(items) => {
@@ -249,6 +254,12 @@ impl Walk<'_> {
                 items
                     .iter()
                     .try_for_each(|item| self.leaf(field, full, at, item))
+            }
+            _ if let Some(counter) = self.mappings.counter(field, full) => {
+                match counter.count(value) {
+                    Some(_) => Ok(()),
+                    None => self.no_text(field, full, value),
+                }
             }
             _ if let FieldType::Range(ends) = field => self.range(field, ends, full, value),
             _ if let FieldType::GeoShape(field) = field => self.shape(field, full, value),
@@ -314,6 +325,33 @@ impl Walk<'_> {
                 _ => self.leaf(sub, &join(full, name), at, value),
             }),
         }
+    }
+
+    /// Checks a `value` for the field at `full`, which is `constant` in every document.
+    fn constant(
+        &self,
+        field: &FieldType,
+        full: &str,
+        constant: &str,
+        value: &Value,
+    ) -> Result<(), IndexError> {
+        if value.is_object() {
+            return self.no_text(field, full, value);
+        }
+        let kind = self.mappings.type_name(full, field);
+        match misfit(full, constant, value) {
+            Some(why) => Err(self.refusal(full, kind, value).with_caused_by(why)),
+            None => Ok(()),
+        }
+    }
+
+    /// The error for a `value` that has no text.
+    fn no_text(&self, field: &FieldType, full: &str, value: &Value) -> Result<(), IndexError> {
+        let error = self.refusal(full, self.mappings.type_name(full, field), value);
+        Err(match cause::of(&FieldType::Keyword, value) {
+            Some(cause) => error.with_caused_by(cause),
+            None => error,
+        })
     }
 
     /// The error for a `value` that the field at `full`, of the type `kind`, refuses.
