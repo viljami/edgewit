@@ -147,15 +147,15 @@
 
 | Scripts in pipeline aggregations | Painless | numbers, `params.name`, `+ - * / %`, comparisons, `&&`, `\|\|`, `!`, `?:`, `if`, `return`, `Math` and `MovingFunctions` (7.13.0); anything else is a 400 |
 
-| `rare_terms`, `geohash_grid` and `geotile_grid` | approximate: a filter may miss a rare value, and `shard_size` cells of each shard are added up | exact; `precision` of `rare_terms` and `shard_size` have no effect (vNEXT) |
+| `rare_terms`, `geohash_grid` and `geotile_grid` | approximate: a filter may miss a rare value, and `shard_size` cells of each shard are added up | exact; `precision` of `rare_terms` and `shard_size` have no effect (13.0.0) |
 
-| `variable_width_histogram` | puts metrics into the wrong buckets when a shard's first numbers are not sorted | the metrics of a bucket are those of its documents; `top_hits` inside is a 400 (vNEXT) |
+| `variable_width_histogram` | puts metrics into the wrong buckets when a shard's first numbers are not sorted | the metrics of a bucket are those of its documents; `top_hits` inside is a 400 (13.0.0) |
 
-| `significant_terms`, `significant_text` | `bg_count` also counts the hidden documents of `nested` objects; values with equal scores come in no set order; a 500 for a date with a `format`, for `missing` on a `keyword` and for the words of a field that no index maps | `bg_count` counts documents, those the user may see; equal scores in the order of the values; a result in place of the 500 (vNEXT) |
+| `significant_terms`, `significant_text` | `bg_count` also counts the hidden documents of `nested` objects; values with equal scores come in no set order; a 500 for a date with a `format`, for `missing` on a `keyword` and for the words of a field that no index maps | `bg_count` counts documents, those the user may see; equal scores in the order of the values; a result in place of the 500 (13.0.0) |
 
-| `sampler` under `terms` | on each shard, buckets past the first `size * 1.5 + 10` are left out, their documents too | every bucket is counted; those past the first `size * 10`, at least 1,000, have no sample (vNEXT) |
+| `sampler` under `terms` | on each shard, buckets past the first `size * 1.5 + 10` are left out, their documents too | every bucket is counted; those past the first `size * 10`, at least 1,000, have no sample (13.0.0) |
 
-| `auto_date_histogram` with `minimum_interval: year` | a 500 | works (vNEXT) |
+| `auto_date_histogram` with `minimum_interval: year` | a 500 | works (13.0.0) |
 
 | `bucket_sort` in a keyed aggregation | the buckets of the JSON object in the order of the sort | in the order of their keys; `from` and `size` cut as in OpenSearch (7.13.0) |
 
