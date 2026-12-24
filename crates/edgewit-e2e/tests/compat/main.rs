@@ -193,6 +193,7 @@ mod shards;
 mod significant_aggs;
 mod simple_query_string;
 mod slice;
+mod small_field_types;
 mod sort_parameters;
 mod sql;
 mod sql_cursor;

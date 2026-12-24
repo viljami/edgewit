@@ -1,0 +1,285 @@
+---
+source: crates/edgewit-e2e/tests/compat/small_field_types.rs
+expression: "json!([shown, after[&name][\"mappings\"], caps[\"fields\"]])"
+---
+[
+  [
+    [
+      {
+        "a": {
+          "type": "integer"
+        }
+      },
+      [
+        "illegal_argument_exception",
+        "mapper [a] cannot be changed from type [token_count] to [integer]",
+        "illegal_argument_exception"
+      ]
+    ],
+    [
+      {
+        "a": {
+          "type": "token_count"
+        }
+      },
+      [
+        "mapper_parsing_exception",
+        "Analyzer must be set for field [a] but wasn't.",
+        "mapper_parsing_exception"
+      ]
+    ],
+    [
+      {
+        "a": {
+          "analyzer": "nope",
+          "type": "token_count"
+        }
+      },
+      [
+        "illegal_argument_exception",
+        "analyzer [nope] has not been configured in mappings",
+        "illegal_argument_exception"
+      ]
+    ],
+    [
+      {
+        "a": {
+          "analyzer": "stop",
+          "enable_position_increments": false,
+          "type": "token_count"
+        }
+      },
+      [
+        "illegal_argument_exception",
+        "Mapper for [a] conflicts with existing mapper:\n\tCannot update parameter [enable_position_increments] from [true] to [false]",
+        "illegal_argument_exception"
+      ]
+    ],
+    [
+      {
+        "a": {
+          "analyzer": "stop",
+          "null_value": 4,
+          "type": "token_count"
+        }
+      },
+      [
+        "illegal_argument_exception",
+        "Mapper for [a] conflicts with existing mapper:\n\tCannot update parameter [null_value] from [null] to [4]",
+        "illegal_argument_exception"
+      ]
+    ],
+    [
+      {
+        "z": {
+          "analyzer": "standard",
+          "type": "token_count"
+        }
+      },
+      [
+        "illegal_argument_exception",
+        "Mapper for [z] conflicts with existing mapper:\n\tCannot update parameter [null_value] from [-3] to [null]",
+        "illegal_argument_exception"
+      ]
+    ],
+    [
+      {
+        "a": {
+          "analyzer": "stop",
+          "index": false,
+          "type": "token_count"
+        }
+      },
+      [
+        "illegal_argument_exception",
+        "Mapper for [a] conflicts with existing mapper:\n\tCannot update parameter [index] from [true] to [false]",
+        "illegal_argument_exception"
+      ]
+    ],
+    [
+      {
+        "a": {
+          "analyzer": "stop",
+          "store": true,
+          "type": "token_count"
+        }
+      },
+      [
+        "illegal_argument_exception",
+        "Mapper for [a] conflicts with existing mapper:\n\tCannot update parameter [store] from [false] to [true]",
+        "illegal_argument_exception"
+      ]
+    ],
+    [
+      {
+        "a": {
+          "analyzer": "standard",
+          "type": "token_count"
+        }
+      },
+      "ok"
+    ],
+    [
+      {
+        "c": {
+          "type": "constant_keyword"
+        }
+      },
+      [
+        "parse_exception",
+        "Field [c] is missing required parameter [value]",
+        "parse_exception"
+      ]
+    ],
+    [
+      {
+        "c": {
+          "type": "constant_keyword",
+          "value": "z"
+        }
+      },
+      [
+        "illegal_argument_exception",
+        "Mapper for [c] conflicts with existing mapper:\n\tCannot update parameter [value] from [Prod Env] to [z]",
+        "illegal_argument_exception"
+      ]
+    ],
+    [
+      {
+        "c": {
+          "type": "keyword"
+        }
+      },
+      [
+        "illegal_argument_exception",
+        "mapper [c] cannot be changed from type [constant_keyword] to [keyword]",
+        "illegal_argument_exception"
+      ]
+    ],
+    [
+      {
+        "k": {
+          "type": "constant_keyword",
+          "value": "z"
+        }
+      },
+      [
+        "illegal_argument_exception",
+        "mapper [k] cannot be changed from type [keyword] to [constant_keyword]",
+        "illegal_argument_exception"
+      ]
+    ],
+    [
+      {
+        "c": {
+          "type": "constant_keyword",
+          "value": "Prod Env"
+        }
+      },
+      "ok"
+    ],
+    [
+      {
+        "new": {
+          "type": "constant_keyword",
+          "value": "later"
+        }
+      },
+      "ok"
+    ]
+  ],
+  {
+    "properties": {
+      "a": {
+        "analyzer": "standard",
+        "type": "token_count"
+      },
+      "b": {
+        "analyzer": "stop",
+        "enable_position_increments": false,
+        "type": "token_count"
+      },
+      "c": {
+        "type": "constant_keyword",
+        "value": "Prod Env"
+      },
+      "k": {
+        "fields": {
+          "n": {
+            "analyzer": "english",
+            "type": "token_count"
+          }
+        },
+        "type": "keyword"
+      },
+      "new": {
+        "type": "constant_keyword",
+        "value": "later"
+      },
+      "o": {
+        "properties": {
+          "c": {
+            "type": "constant_keyword",
+            "value": "x"
+          }
+        }
+      },
+      "t": {
+        "fields": {
+          "c": {
+            "type": "constant_keyword",
+            "value": "q"
+          }
+        },
+        "type": "text"
+      },
+      "x": {
+        "analyzer": "standard",
+        "index": false,
+        "type": "token_count"
+      },
+      "z": {
+        "analyzer": "standard",
+        "null_value": -3,
+        "type": "token_count"
+      }
+    }
+  },
+  {
+    "a": {
+      "integer": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "integer"
+      }
+    },
+    "c": {
+      "constant_keyword": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "constant_keyword"
+      }
+    },
+    "k.n": {
+      "integer": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "integer"
+      }
+    },
+    "new": {
+      "constant_keyword": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "constant_keyword"
+      }
+    },
+    "z": {
+      "integer": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "integer"
+      }
+    }
+  }
+]
