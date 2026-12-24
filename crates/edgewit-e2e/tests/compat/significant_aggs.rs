@@ -23,7 +23,8 @@ const WORDS: [&str; 11] = [
 pub async fn reports(shards: u32) -> String {
     let index = unique_name("reports");
     let body = json!({
-        "settings": {"number_of_shards": shards, "number_of_replicas": 0},
+        // A refresh amid the documents would make two segments, and OpenSearch looks for duplicate text in each alone.
+        "settings": {"number_of_shards": shards, "number_of_replicas": 0, "refresh_interval": -1},
         "mappings": {"properties": {
             "about": {"type": "text"}, "kind": {"type": "keyword"}, "causes": {"type": "keyword"},
             "level": {"type": "long"}, "x": {"type": "double"}, "ok": {"type": "boolean"}, "ip": {"type": "ip"},
