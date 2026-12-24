@@ -9,10 +9,10 @@ OpenSearch's own `config.yml`, so a file you have works here too (9.0.0).
 | Way to sign in | `http_authenticator` | `authentication_backend` |
 |---|---|---|
 | User name and password in Edgewit | `basic` | `intern` |
-| [OpenID Connect](#openid-connect): Keycloak, Entra ID, Okta (vNEXT) | `openid` | `noop` |
-| [SAML](#saml): ADFS, Okta, Entra ID, Keycloak, with OpenSearch Dashboards (vNEXT) | `saml` | `noop` |
+| [OpenID Connect](#openid-connect): Keycloak, Entra ID, Okta (10.0.0) | `openid` | `noop` |
+| [SAML](#saml): ADFS, Okta, Entra ID, Keycloak, with OpenSearch Dashboards (10.0.0) | `saml` | `noop` |
 | [JSON Web Token](#json-web-tokens) with a key you copy | `jwt` | `noop` |
-| [LDAP or Active Directory](#ldap-and-active-directory): the password they have there (vNEXT) | `basic` | `ldap` |
+| [LDAP or Active Directory](#ldap-and-active-directory): the password they have there (10.0.0) | `basic` | `ldap` |
 
 What an identity may do still comes from [roles and role mappings](../users-and-roles/).
 
@@ -178,7 +178,7 @@ curl -H "Authorization: Bearer $TOKEN" localhost:9200/logs/_search
 - **Signatures:** HS256, HS384, HS512, RS256, RS384, RS512, PS256, PS384, PS512, ES256 and ES384.
 - **Roles:** map the backend roles of the token in [role mappings](../users-and-roles/), as you do for internal users.
 - **Unusable public keys:** Edgewit does not start with a `signing_key` of another kind, such as Ed25519, P-521 or a
-  certificate. Before vNEXT, such a key without its `BEGIN PUBLIC KEY` line was taken for a shared secret, so anyone with the public
+  certificate. Before 10.0.0, such a key without its `BEGIN PUBLIC KEY` line was taken for a shared secret, so anyone with the public
   key could sign tokens: update, and use a key of a kind above.
 - **Claims in roles:** each claim is an attribute. `${attr.jwt.department}` works in index patterns and in
   document-level security.

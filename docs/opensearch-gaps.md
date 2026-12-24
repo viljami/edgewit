@@ -42,9 +42,9 @@ Still missing:
 
 | Missing | Note |
 |---|---|
-| `knn_vector` | `flat_object`, `binary`, `match_only_text`, `wildcard` and `geo_shape` are done in vNEXT (ADRs 0195 to 0199) |
+| `knn_vector` | `flat_object`, `binary`, `match_only_text`, `wildcard` and `geo_shape` are done in 10.0.0 (ADRs 0195 to 0199) |
 | Zone ids and localized offsets in date patterns, `locale` | All 83 built-in names are read since 9.0.0 (ADR 0179), Java patterns since 3.35.0 (ADR 0075) |
-| The filters `condition`, `min_hash`, `delimited_payload`, `hunspell` and `hyphenation_decompounder`, word lists from files | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155); every stemmer and `dictionary_decompounder` in vNEXT (ADR 0201) |
+| The filters `condition`, `min_hash`, `delimited_payload`, `hunspell` and `hyphenation_decompounder`, word lists from files | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155); every stemmer and `dictionary_decompounder` in 10.0.0 (ADR 0201) |
 | Queries: `terms_set`, `script_score`, `more_like_this`, `span_*`, `intervals`, `distance_feature`, `rank_feature`, `hybrid`, `neural`, `knn` | |
 | Aggregations: `significant_terms`, `rare_terms`, `auto_date_histogram`, `variable_width_histogram`, `ip_range`, `geohash_grid`, `geotile_grid`, `geo_distance`, `children`, `sampler`, `diversified_sampler`, `scripted_metric`, `adjacency_matrix` | `composite` with `missing_bucket` leaves documents without a value out |
 | `routing` on `_delete_by_query`, `_update_by_query` and point in time, `dest.routing` other than `keep`, `routing_partition_size`, queries on `_routing` | Custom `routing` for documents, `_bulk`, `_mget` and searches is done (3.45.0, ADR 0097) |
@@ -56,7 +56,7 @@ Still missing:
 | Plugin | Endpoints | Edge relevance |
 |---|---|---|
 | More SQL and PPL functions; PPL's other commands | `_plugins/_sql` beyond `SELECT` with expression columns, `GROUP BY` and the catalog (ADR 0046, ADR 0047, ADR 0050), `_plugins/_ppl` beyond `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare` (ADR 0048, ADR 0050), `_plugins/_query` | Dashboards' Query Workbench, PPL in Discover |
-| Alerting: document-level, PPL and composite monitors, comments | `_plugins/_alerting/workflows`, `…/findings`, `…/comments` | Query, bucket and cluster metrics monitors are there since vNEXT (ADR 0195), with notification channels (ADR 0194) |
+| Alerting: document-level, PPL and composite monitors, comments | `_plugins/_alerting/workflows`, `…/findings`, `…/comments` | Query, bucket and cluster metrics monitors are there since 10.0.0 (ADR 0195), with notification channels (ADR 0194) |
 | Anomaly detection, k-NN, neural search, ML Commons, learning to rank | | Heavy for a Pi |
 | `cluster.indices.replication.strategy` | The default replication of new indices | Segment replication itself is done (3.46.0, ADR 0100) |
 | Observability, reporting, index transforms, async search | `_plugins/_transform`, `_plugins/_asynchronous_search` | Transforms overlap rollups |
@@ -74,7 +74,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | Changing Dashboards multitenancy through the REST API | Tenants and saved objects per tenant are in (3.45.0, ADR 0091); `PUT api/tenancy/config` is refused, as the settings come from `security.dashboards.*`; `preferred_tenants` and `sign_in_options` are always empty |
 | LDAP, Active Directory, OIDC, SAML, JWT, proxy and client-certificate authentication | Basic with internal users only |
 | On-behalf-of tokens | API keys are in (3.45.0, ADR 0089), in a cluster too (3.45.0, ADR 0099) |
-| `resolve_bulk_requests`, and the data stream and `kafka` audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in 3.45.0, and `COMPLIANCE_EXTERNAL_CONFIG` in vNEXT (ADR 0076) |
+| `resolve_bulk_requests`, and the data stream and `kafka` audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in 3.45.0, and `COMPLIANCE_EXTERNAL_CONFIG` in 10.0.0 (ADR 0076) |
 | `api/securityconfig`, `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/cache`, `api/migrate`, `api/validate` | 404 like any unknown path |
 | `do_not_fail_on_forbidden` | A wildcard that reaches a forbidden index refuses the whole request, as OpenSearch does by default |
 | Searching a point in time with permissions on its own indices only | A `pit` search runs on `/_search` and needs `indices:data/read/search` on every index; OpenSearch checks the point in time's indices (ADR 0039) |

@@ -3,8 +3,8 @@ title: Metrics from devices
 description: Send OpenTelemetry and Prometheus metrics straight to Edgewit, with no Data Prepper or Logstash in between.
 ---
 
-Edgewit takes metrics from anything that speaks [OpenTelemetry](https://opentelemetry.io/) (vNEXT), and from a
-[Prometheus](#from-a-prometheus) (vNEXT). Each measurement
+Edgewit takes metrics from anything that speaks [OpenTelemetry](https://opentelemetry.io/) (10.0.0), and from a
+[Prometheus](#from-a-prometheus) (10.0.0). Each measurement
 becomes a document that you search, aggregate and chart like any other. OpenSearch needs Data Prepper for this, a service
 of its own.
 
@@ -47,7 +47,7 @@ service:
 
 ## From a Prometheus
 
-Add this to `prometheus.yml` (vNEXT):
+Add this to `prometheus.yml` (10.0.0):
 
 ```yaml
 remote_write:

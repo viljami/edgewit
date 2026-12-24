@@ -20,7 +20,7 @@ The rest of the security plugin, in milestones, each usable alone:
 2. **Compliance audit**, in three parts. First, reads and writes of watched indices and fields (`COMPLIANCE_DOC_*`,
    below, in 3.44.0). Second, changes to the security configuration (`COMPLIANCE_INTERNAL_CONFIG_WRITE`) and to
    cluster and index settings (`CLUSTER_SETTINGS_CHANGED`, `INDEX_SETTINGS_CHANGED`), below. Third, the `webhook` and
-   `external_opensearch` sinks (below, in 3.45.0), and `COMPLIANCE_EXTERNAL_CONFIG` (below, in vNEXT); `resolve_bulk_requests` is left for
+   `external_opensearch` sinks (below, in 3.45.0), and `COMPLIANCE_EXTERNAL_CONFIG` (below, in 10.0.0); `resolve_bulk_requests` is left for
    later.
 3. **Field masking**: `masked_fields`, hashed or replaced by regular expression (3.45.0, ADR 0040).
 4. **API keys**: `_plugins/_security/api/apitokens` and `Authorization: ApiKey` (OpenSearch 3.7; 3.45.0, ADR 0089).

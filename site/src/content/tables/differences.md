@@ -54,7 +54,7 @@
 
 | Reindex from a remote | reads from Elasticsearch 0.90 on; an allowed name may lead to any address | reads from Elasticsearch 7 on; an allowed name that leads to the node's own machine or link is refused unless the address is allowed too; `source.sort`, `source.slice` and `dest.version_type` are refused, and errors within `source.remote` leave out `[line:column]` |
 
-| Snapshots | incremental copies of Lucene segment files; restored documents keep their versions | incremental copies of the documents in chunks shared between snapshots, restored through indexing, so `_version` starts again at 1; OpenSearch's snapshots cannot be restored into Edgewit, nor Edgewit's into OpenSearch; ISM policies and rollup jobs are not part of the global state; a restore that fails deletes the indices it began, where OpenSearch leaves them red (vNEXT); repository credentials come from environment variables, not from client settings or a keystore; in a cluster an `fs` repository must be a directory every node sees at the same path |
+| Snapshots | incremental copies of Lucene segment files; restored documents keep their versions | incremental copies of the documents in chunks shared between snapshots, restored through indexing, so `_version` starts again at 1; OpenSearch's snapshots cannot be restored into Edgewit, nor Edgewit's into OpenSearch; ISM policies and rollup jobs are not part of the global state; a restore that fails deletes the indices it began, where OpenSearch leaves them red (10.0.0); repository credentials come from environment variables, not from client settings or a keystore; in a cluster an `fs` repository must be a directory every node sees at the same path |
 
 | Routing | `_id` or a custom `routing` value | the same, with `_routing.required` (3.45.0); scroll and point in time follow `routing` and `preference` (7.1.0); `_delete_by_query`, `_update_by_query`, `dest.routing` in `_reindex` and, on a single node, pipelines take it (7.6.0); `routing_partition_size` and `number_of_routing_shards` (7.9.0); queries on `_routing` and alias routing (7.9.0). A query on `_routing` scores 1.0, where OpenSearch uses BM25, and finds documents written before 7.9.0 once they are written again |
 
@@ -73,7 +73,7 @@
 
 | Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error (3.51.0; `terms` 7.13.0) |
 
-| `boost` below 0 | a 400 that writes the whole query | a 400 that names the query (vNEXT) |
+| `boost` below 0 | a 400 that writes the whole query | a 400 that names the query (10.0.0) |
 
 | Mapping limits | 1000 fields, 20 levels, 50 `nested` fields, 10,000 `nested` objects per document (`index.mapping.*.limit`) | the same limits, settings and errors (3.52.0); an index from an older release that is over a limit keeps working and refuses only new fields; restored indices and followers get limits that fit them; no `ignore_dynamic_beyond_limit` |
 
@@ -103,15 +103,15 @@
 
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed. A cluster reads the whole body first, so it refuses all of a malformed one (7.2.3) |
 
-| OpenTelemetry metrics | through Data Prepper, into `metrics-otel-v1` | `/_otlp/v1/metrics` takes them, into a data stream of that name with the same fields, without those that are empty; no gRPC, logs or traces (vNEXT) |
+| OpenTelemetry metrics | through Data Prepper, into `metrics-otel-v1` | `/_otlp/v1/metrics` takes them, into a data stream of that name with the same fields, without those that are empty; no gRPC, logs or traces (10.0.0) |
 
-| Prometheus remote write | through Data Prepper, which puts a histogram's series together per request | `/_prometheus/api/v1/write` takes it, a document for each sample; no PromQL (vNEXT) |
+| Prometheus remote write | through Data Prepper, which puts a histogram's series together per request | `/_prometheus/api/v1/write` takes it, a document for each sample; no PromQL (10.0.0) |
 
 | `cardinality` past `precision_threshold` | HyperLogLog++ with bias tables | a sketch of the same size read with Ertl's estimator: the same accuracy, a slightly different number |
 
 | `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |
 
-| Errors | include `caused_by` from the JVM parser | leave `caused_by` out, except for a refused mapping (vNEXT), a setting that is not a number and a few others; malformed JSON gets Edgewit's own message |
+| Errors | include `caused_by` from the JVM parser | leave `caused_by` out, except for a refused mapping (10.0.0), a setting that is not a number and a few others; malformed JSON gets Edgewit's own message |
 
 | Unknown route or method | a plain string error | the structured error shape, with OpenSearch's wording in `reason` |
 
@@ -148,7 +148,7 @@
 
 | Remote-backed storage | replicas download from the repository; the log is uploaded every 650 ms (`translog.buffer_interval`); a node may join with other attributes in `mixed` mode | replicas copy from their primary and are not in `_remotestore/stats`; the log is uploaded at once, and writes that wait share the next upload; every node needs the same attributes; health is green while a restored shard downloads, and requests to it wait |
 
-| Search replicas | `index.auto_expand_search_replicas`; a lost copy waits a minute before it starts elsewhere; copies move to a search node that joins | that setting is refused; a lost copy starts elsewhere at once; copies stay where they are (vNEXT) |
+| Search replicas | `index.auto_expand_search_replicas`; a lost copy waits a minute before it starts elsewhere; copies move to a search node that joins | that setting is refused; a lost copy starts elsewhere at once; copies stay where they are (10.0.0) |
 
 | Searchable snapshots | search the snapshot's own Lucene files; without a warm node the shards stay unassigned; the snapshots may be 5 times the size of the cache | the first restore of a snapshot makes its segments, kept beside it in the repository; without a warm node the restore is a 400; no limit relative to the cache |
 

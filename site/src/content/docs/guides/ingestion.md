@@ -8,7 +8,7 @@ API. This page is the contract for anything that streams into it: how big a requ
 when to retry, and how to make a retry harmless. An example sidecar in the repository follows it, for
 [NATS JetStream](https://docs.nats.io/nats-concepts/jetstream) and [Apache Iggy](https://iggy.apache.org/).
 
-Metrics need none of this: an OpenTelemetry client [sends them straight to Edgewit](../metrics/) (vNEXT).
+Metrics need none of this: an OpenTelemetry client [sends them straight to Edgewit](../metrics/) (10.0.0).
 
 ## The `_bulk` contract
 
@@ -336,7 +336,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT 'localhost:9200/sensors/_doc/m1?pipelin
   what became of each.
 - **Limits:** 10,000 documents and 64 MiB of repeated fields for a message (a 400), 256 MiB for a request (a 429: send fewer
   messages at a time). The repeated fields also count towards `indexing_pressure.memory.limit`, 10% of the node's memory for all
-  writes together (vNEXT), so a node with 1 GB has room for about 100 MB. `if_seq_no` is a 400, and `foreach` cannot contain the processor.
+  writes together (10.0.0), so a node with 1 GB has room for about 100 MB. `if_seq_no` is a 400, and `foreach` cannot contain the processor.
 - **In a cluster,** every node must run 9.0.0 or later first.
 
 ### Parsing log lines

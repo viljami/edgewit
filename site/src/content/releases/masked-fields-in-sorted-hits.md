@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 10.0.0
 ---
 
 Security fix: a user whose role [masks a field](../../guides/users-and-roles/#field-masking) could read its real values with a

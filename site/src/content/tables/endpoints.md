@@ -51,7 +51,7 @@
 
 | `POST /{index}/_close`, `POST /{index}/_open` | Close and open indices |
 
-| `POST /{index}/_scale` | Leave an index only its [search replicas](../../guides/clustering/#nodes-that-only-search), or bring the other copies back (vNEXT) |
+| `POST /{index}/_scale` | Leave an index only its [search replicas](../../guides/clustering/#nodes-that-only-search), or bring the other copies back (10.0.0) |
 
 | `PUT /{index}/_block/{block}` | Turn on a [block](../../guides/configuration/#block-an-index): `write`, `read`, `read_only` or `metadata` (7.9.0) |
 | `POST`, `PUT /{index}/_clone/{target}`, `/_split/{target}`, `/_shrink/{target}` | [A new index of a finished one](../../guides/configuration/#change-the-number-of-shards), with as many, more or fewer shards (7.9.0) |
@@ -84,7 +84,7 @@
 
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_component_template/{name}` | Component templates |
 
-| `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_template/{name}`, `GET /_template` | [Legacy index templates](../../guides/clients/#legacy-templates), for an index that no composable one matches (vNEXT) |
+| `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_template/{name}`, `GET /_template` | [Legacy index templates](../../guides/clients/#legacy-templates), for an index that no composable one matches (10.0.0) |
 
 | `PUT`, `GET`, `DELETE /_synonyms/{set}` and `/_synonyms/{set}/{rule}`, `GET /_synonyms` | [Synonyms](../../guides/custom-analyzers/#change-synonyms-with-a-request) that change without closing an index (8.0.0); OpenSearch does not have them |
 
@@ -122,9 +122,9 @@
 
 | `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0) |
 
-| `POST [/{index}]/_otlp/v1/metrics` | [OpenTelemetry metrics](../../guides/metrics/), a document for each data point (vNEXT). Not in OpenSearch |
+| `POST [/{index}]/_otlp/v1/metrics` | [OpenTelemetry metrics](../../guides/metrics/), a document for each data point (10.0.0). Not in OpenSearch |
 
-| `POST [/{index}]/_prometheus/api/v1/write` | [Prometheus remote write](../../guides/metrics/#from-a-prometheus) 1.0, a document for each sample (vNEXT). Not in OpenSearch |
+| `POST [/{index}]/_prometheus/api/v1/write` | [Prometheus remote write](../../guides/metrics/#from-a-prometheus) 1.0, a document for each sample (10.0.0). Not in OpenSearch |
 
 | `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...), `search_type=dfs_query_then_fetch`, and `sort`, `version`, `seq_no_primary_term`, `track_scores` and `allow_partial_search_results` in the URL (7.4.0) |
 
@@ -144,8 +144,8 @@
 
 | `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions; `read_only`, `read_write`, `force_merge`, `replica_count`, `index_priority`, `close` and `open` (7.11.0); the conditions `max_total_size` and `min_free_disk` (7.14.0) |
 
-| `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (vNEXT) |
-| `/_plugins/_notifications/…` | [Notification channels](../../guides/notifications/): Slack, Microsoft Teams, Amazon Chime, webhooks and email, with test messages (vNEXT) |
+| `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (10.0.0) |
+| `/_plugins/_notifications/…` | [Notification channels](../../guides/notifications/): Slack, Microsoft Teams, Amazon Chime, webhooks and email, with test messages (10.0.0) |
 
 | `/_plugins/_sm/policies/…` | Snapshot management policies: snapshots on a cron schedule or interval, deleted by `max_age`, `max_count` and `min_count` |
 

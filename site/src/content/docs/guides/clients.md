@@ -24,7 +24,7 @@ The examples below leave out `-u "admin:$EDGEWIT_PASSWORD"` to stay short; add i
   A refused write is a `404` `index_not_found_exception` that names the pattern.
 - **Fields nobody mapped** get a type from their first value. Give the index or its template `"dynamic": false` to keep
   them in `_source` without indexing them, or `"strict"` to refuse them. See [Mappings](../mappings/).
-- **Templates of both kinds work:** composable ones (`_index_template`) and, since vNEXT, the
+- **Templates of both kinds work:** composable ones (`_index_template`) and, since 10.0.0, the
   [legacy `_template`](#legacy-templates) of older shippers. Storage settings that change nothing in
   Edgewit, such as `index.codec`, are accepted.
 - **Index lifecycle** is ISM (`_plugins/_ism`), as in OpenSearch, not Elasticsearch's ILM. Turn ILM off in the shipper.
@@ -48,7 +48,7 @@ The examples below leave out `-u "admin:$EDGEWIT_PASSWORD"` to stay short; add i
 
 ## Legacy templates
 
-Older shippers write `PUT /_template/{name}`, the kind of template that came before `_index_template`. Since vNEXT these
+Older shippers write `PUT /_template/{name}`, the kind of template that came before `_index_template`. Since 10.0.0 these
 work as in OpenSearch:
 
 ```bash
@@ -101,7 +101,7 @@ Visualizations (area, bar, line, pie, metric, gauge, table, tag cloud and the ot
 Timeline and dashboards work, and every saved object lives in Edgewit.
 
 Edgewit answers `_plugins/_sql` and `_plugins/_ppl` on a single node, but **Query Workbench** is not tested.
-[Alerting](../alerting/) and [notifications](../notifications/) have the plugins' APIs (vNEXT); their pages in Dashboards
+[Alerting](../alerting/) and [notifications](../notifications/) have the plugins' APIs (10.0.0); their pages in Dashboards
 are not tested. Anomaly detection and the other plugins need OpenSearch plugins that Edgewit does not have.
 
 A test in Edgewit's CI starts this Dashboards in Docker, waits until it is green, saves and loads index patterns,

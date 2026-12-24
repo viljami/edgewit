@@ -48,9 +48,9 @@ data, and as much free space as the largest file. A start that is stopped goes o
 deleted, but flash memory keeps deleted blocks for a while: for data that must not be found there, start with an empty disk and
 [restore a snapshot](../backups/).
 
-**A link in the data directory,** such as `indices` that leads to a larger disk, is followed. Before vNEXT, the first start with a
+**A link in the data directory,** such as `indices` that leads to a larger disk, is followed. Before 10.0.0, the first start with a
 key left the files behind it readable, and their indices could not be searched any more. If that happened to you, start once with
-[`encryption.decrypt`](#turn-it-off) on vNEXT or later, and then with the key alone. Do not decrypt such a node before vNEXT:
+[`encryption.decrypt`](#turn-it-off) on 10.0.0 or later, and then with the key alone. Do not decrypt such a node before 10.0.0:
 earlier releases leave newer files behind the link encrypted and remove their key.
 
 **In a cluster** each node has its own setting, and they may differ. Turn it on one node at a time, as in

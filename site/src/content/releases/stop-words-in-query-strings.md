@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 10.0.0
 ---
 
 `query_string` and `simple_query_string` drop a clause that the analyzer leaves no words of, as OpenSearch does: on an `english`

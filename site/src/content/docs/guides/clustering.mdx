@@ -94,7 +94,7 @@ others, which makes it a good place to point clients and load balancers.
 
 A node with `warm` holds the indices that are
 [searched from a snapshot](../backups/#search-a-snapshot-without-restoring-it), and no others (7.13.0). A node with `search`
-holds [copies that only search](#nodes-that-only-search), and takes no other role (vNEXT).
+holds [copies that only search](#nodes-that-only-search), and takes no other role (10.0.0).
 
 ## Replicas and failover
 
@@ -178,7 +178,7 @@ curl -s 'localhost:9200/_cat/segment_replication/logs?v'
 
 ## Nodes that only search
 
-Search replicas (vNEXT) keep heavy searches away from the nodes that write. They need indices that are
+Search replicas (10.0.0) keep heavy searches away from the nodes that write. They need indices that are
 [kept in a repository](#keep-shards-in-object-storage): the primary uploads its segments there, and nodes with the
 `search` role download and search them.
 
