@@ -43,6 +43,9 @@ curl -X POST "http://<host>:9200/places/_update_by_query?conflicts=proceed"
 As in OpenSearch, a `geo_point` refuses a geohash with capital letters, and a `null` in a list of points. The answer
 [names the reason](../../guides/mappings/#one-bad-value) in `caused_by`. To keep such documents without the value, set `ignore_malformed`.
 
+A document whose sub-fields and copies take more than 32 MiB and 4 times its own size is refused too: one text of 1 MB can have about
+35 sub-fields.
+
 ## Query strings
 
 | `query_string` | 11.x | 12.0 |

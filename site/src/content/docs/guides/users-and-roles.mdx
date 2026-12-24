@@ -283,6 +283,8 @@ A user with this role sees `"ssn": "b1adc969…e090"`, the hash of the real valu
 - **Entries:** `field` hashes with the default, `field::ALGORITHM` with a named digest (`MD5`, `SHA-1`, `SHA-256`,
   `SHA-512`, `SHA3-256` and the other Java names), and `field::/regex/::replacement` rewrites, with as many regex and
   replacement pairs as you like. Field names take wildcards, and `name.keyword` is masked with `name`.
+  Another sub-field, such as `name.raw`, and a field that `copy_to` fills from `name` need an entry of their own, as in
+  OpenSearch.
 - **The hash** is OpenSearch's: `BLAKE2b`, salted with `security.compliance.salt`, so the same value gives the same
   hash in both. Set your own salt of at least 16 bytes through `EDGEWIT_SECURITY__COMPLIANCE__SALT`: the default salt
   is public, so a hash of a guessable value (a phone number, a birth date) can be guessed. Edgewit logs a warning while
