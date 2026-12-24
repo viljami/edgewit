@@ -1,0 +1,416 @@
+---
+source: crates/edgewit-e2e/tests/compat/metadata_queries.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "POST /_aliases?filter_path=acknowledged {\"actions\":[{\"add\":{\"index\":\"{index}\",\"alias\":\"{index}-alias\"}}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_seq_no": 0,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":1}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2",
+    "request": "PUT /{index}/_doc/2?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":2}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 2,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/3",
+    "request": "PUT /{index}/_doc/3?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":3}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 3,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/Ab",
+    "request": "PUT /{index}/_doc/Ab?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":4}",
+    "status": 201
+  },
+  {
+    "body": {
+      "aggregations": {
+        "sterms#a": {
+          "buckets": [
+            {
+              "doc_count": 3,
+              "key": "{index}"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"terms\":{\"field\":\"_index\"}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "sterms#a": {
+          "buckets": [],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"terms\":{\"field\":\"_index\",\"include\":\"other\"}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "sterms#a": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": "3"
+            },
+            {
+              "doc_count": 1,
+              "key": "2"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"terms\":{\"field\":\"_id\",\"order\":{\"_key\":\"desc\"},\"size\":2}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "lterms#a": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": 0
+            },
+            {
+              "doc_count": 1,
+              "key": 1
+            },
+            {
+              "doc_count": 1,
+              "key": 2
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"terms\":{\"field\":\"_seq_no\"}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "cardinality#a": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"cardinality\":{\"field\":\"_index\"}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "value_count#a": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"value_count\":{\"field\":\"_id\"}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "missing#a": {
+          "doc_count": 0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"missing\":{\"field\":\"_index\"}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "stats#a": {
+          "avg": 1.0,
+          "count": 3,
+          "max": 2.0,
+          "min": 0.0,
+          "sum": 3.0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"stats\":{\"field\":\"_seq_no\"}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "histogram#a": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "key": 0.0
+            },
+            {
+              "doc_count": 1,
+              "key": 2.0
+            }
+          ]
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"histogram\":{\"field\":\"_seq_no\",\"interval\":2}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "filter#a": {
+          "doc_count": 2,
+          "sterms#i": {
+            "buckets": [
+              {
+                "doc_count": 2,
+                "key": "{index}"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"aggs\":{\"i\":{\"terms\":{\"field\":\"_index\"}}},\"filter\":{\"terms\":{\"_id\":[\"1\",\"2\"]}}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "composite#a": {
+          "after_key": {
+            "d": "2",
+            "i": "{index}"
+          },
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": {
+                "d": "1",
+                "i": "{index}"
+              }
+            },
+            {
+              "doc_count": 1,
+              "key": {
+                "d": "2",
+                "i": "{index}"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"composite\":{\"size\":2,\"sources\":[{\"i\":{\"terms\":{\"field\":\"_index\"}}},{\"d\":{\"terms\":{\"field\":\"_id\"}}}]}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "multi_terms#a": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": [
+                "{index}",
+                1
+              ],
+              "key_as_string": "{index}|1"
+            },
+            {
+              "doc_count": 1,
+              "key": [
+                "{index}",
+                2
+              ],
+              "key_as_string": "{index}|2"
+            },
+            {
+              "doc_count": 1,
+              "key": [
+                "{index}",
+                3
+              ],
+              "key_as_string": "{index}|3"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"multi_terms\":{\"terms\":[{\"field\":\"_index\"},{\"field\":\"n\"}]}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "nested#a": {
+          "doc_count": 3,
+          "max#s": {
+            "value": 2.0
+          },
+          "sterms#i": {
+            "buckets": [
+              {
+                "doc_count": 3,
+                "key": "{index}"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"aggs\":{\"i\":{\"terms\":{\"field\":\"_index\"}},\"s\":{\"max\":{\"field\":\"_seq_no\"}}},\"nested\":{\"path\":\"c\"}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Field [_id] of type [_id] is not supported for aggregation [avg]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Field [_id] of type [_id] is not supported for aggregation [avg]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"avg\":{\"field\":\"_id\"}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Fielddata is not supported on field [_version] of type [_version]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Fielddata is not supported on field [_version] of type [_version]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"terms\":{\"field\":\"_version\"}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Fielddata is not supported on field [_source] of type [_source]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Fielddata is not supported on field [_source] of type [_source]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?typed_keys&filter_path=aggregations,error.root_cause.type,error.root_cause.reason {\"aggs\":{\"a\":{\"terms\":{\"field\":\"_source\"}}},\"query\":{\"range\":{\"n\":{\"lte\":3}}},\"size\":0}",
+    "status": 400
+  }
+]

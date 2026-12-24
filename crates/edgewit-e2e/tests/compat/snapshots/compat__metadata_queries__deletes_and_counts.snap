@@ -1,0 +1,102 @@
+---
+source: crates/edgewit-e2e/tests/compat/metadata_queries.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "POST /_aliases?filter_path=acknowledged {\"actions\":[{\"add\":{\"index\":\"{index}\",\"alias\":\"{index}-alias\"}}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_seq_no": 0,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":1}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2",
+    "request": "PUT /{index}/_doc/2?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":2}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 2,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/3",
+    "request": "PUT /{index}/_doc/3?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":3}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 3,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/Ab",
+    "request": "PUT /{index}/_doc/Ab?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":4}",
+    "status": 201
+  },
+  {
+    "body": {
+      "count": 3
+    },
+    "location": null,
+    "request": "POST /{index}/_count?filter_path=count {\"query\":{\"bool\":{\"must_not\":[{\"term\":{\"_id\":\"1\"}}]}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "deleted": 3
+    },
+    "location": null,
+    "request": "POST /{index}/_delete_by_query?refresh=true&filter_path=deleted {\"query\":{\"bool\":{\"must_not\":[{\"term\":{\"_id\":\"1\"}}]}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_search?filter_path=hits.hits._id",
+    "status": 200
+  },
+  {
+    "body": {
+      "deleted": 0
+    },
+    "location": null,
+    "request": "POST /{index}/_delete_by_query?refresh=true&filter_path=deleted {\"query\":{\"term\":{\"_index\":\"other\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_search?filter_path=hits.hits._id",
+    "status": 200
+  }
+]

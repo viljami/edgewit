@@ -129,6 +129,7 @@ mod mappings;
 mod match_fuzziness;
 mod match_only_text;
 mod metadata_fields;
+mod metadata_queries;
 mod metric_aggs;
 mod mget;
 mod msearch;
