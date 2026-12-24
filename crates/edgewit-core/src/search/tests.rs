@@ -15,6 +15,7 @@ mod sorting;
 mod stop_words;
 mod stopping;
 mod unsigned;
+mod words_and_values;
 
 use super::*;
 use crate::{

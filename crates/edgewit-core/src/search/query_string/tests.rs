@@ -35,6 +35,9 @@ fn occurs(text: &str, operator: Operator) -> Vec<Occur> {
 #[case::modifiers("+a -b c", Operator::Or, vec![Occur::Must, Occur::MustNot, Occur::Should])]
 #[case::not_word("a NOT b", Operator::Or, vec![Occur::Should, Occur::MustNot])]
 #[case::bang("a !b", Operator::Or, vec![Occur::Should, Occur::MustNot])]
+#[case::alone("a", Operator::And, vec![Occur::Alone])]
+#[case::alone_in_a_group("(+a)", Operator::Or, vec![Occur::Alone])]
+#[case::alone_with_an_operator("+a", Operator::Or, vec![Occur::Must])]
 #[case::and_not("a AND NOT b", Operator::Or, vec![Occur::Must, Occur::MustNot])]
 fn clauses_combine_as_lucenes_classic_parser(
     #[case] text: &str,
@@ -82,8 +85,10 @@ fn fields_groups_phrases_ranges_and_boosts_parse() {
     assert_eq!(nodes[4], term(Some("n"), ">=10"));
     assert_eq!(
         nodes[5],
-        Node::Exists {
-            field: "tag".into()
+        Node::Term {
+            field: Some("_exists_".into()),
+            text: "tag".into(),
+            boost: None
         }
     );
     assert_eq!(
@@ -100,13 +105,17 @@ fn fields_groups_phrases_ranges_and_boosts_parse() {
 #[test]
 fn a_star_is_everything_or_an_existing_field() {
     assert_eq!(
-        parse("*", Operator::Or, &|_, _| false).unwrap()[0].1,
-        Node::All
+        parse("*^2", Operator::Or, &|_, _| false).unwrap()[0].1,
+        Node::Exists {
+            field: None,
+            boost: Some(2.0)
+        }
     );
     assert_eq!(
         parse("tag:*", Operator::Or, &|_, _| false).unwrap()[0].1,
         Node::Exists {
-            field: "tag".into()
+            field: Some("tag".into()),
+            boost: None
         }
     );
     let range = parse("n:[* TO 3]", Operator::Or, &|_, _| false).unwrap();
@@ -204,7 +213,7 @@ fn a_tilde_makes_a_term_fuzzy_before_or_after_its_boost() {
 #[case::modifier_between("a b +c d e", vec![words(&["a", "b"]), term(None, "c"), words(&["d", "e"])])]
 #[case::not_between("a b NOT c d", vec![words(&["a", "b"]), term(None, "c"), term(None, "d")])]
 #[case::field_after("a b f:c d", vec![words(&["a", "b"]), term(Some("f"), "c"), term(None, "d")])]
-#[case::star_after("a b *", vec![term(None, "a"), term(None, "b"), Node::All])]
+#[case::star_after("a b *", vec![term(None, "a"), term(None, "b"), Node::Exists { field: None, boost: None }])]
 fn neighbouring_words_parse_as_one_run(#[case] text: &str, #[case] expected: Vec<Node>) {
     let parsed = parse(text, Operator::Or, &|_, _| false).unwrap();
     let nodes: Vec<Node> = parsed.into_iter().map(|(_, node)| node).collect();
