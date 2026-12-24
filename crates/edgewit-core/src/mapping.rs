@@ -13,6 +13,7 @@ use crate::{
 };
 
 pub use completion::{CompletionField, ContextField, ContextKind};
+pub(crate) use constant::misfit;
 use field::parse_field;
 pub use knn::{KnnField, SearchedBy, has_direction, has_length};
 pub use malformed::Skips;
@@ -310,6 +311,7 @@ pub(crate) mod alias;
 pub(crate) mod binary;
 pub mod by_field;
 mod completion;
+mod constant;
 mod copies;
 mod date;
 mod dynamic;
@@ -333,6 +335,7 @@ mod templates;
 #[cfg(test)]
 mod tests;
 mod text;
+mod token_count;
 mod types;
 mod values;
 mod wildcard;

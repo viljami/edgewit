@@ -4,8 +4,8 @@
 use serde_json::Value;
 
 use super::{
-    FieldType, MappingUpdate, Mappings, given as shared, malformed, normalizer, shape, wildcard,
-    words,
+    FieldType, MappingUpdate, Mappings, constant, given as shared, malformed, normalizer, shape,
+    token_count, wildcard, words,
 };
 use crate::{error::IndexError, fields};
 
@@ -96,8 +96,13 @@ impl Mappings {
                     [self.options.get(&path), update.options.get(&path)],
                     [field, given].map(FieldType::analyzer_params),
                 ));
-                let [from, to] = [&self.options, &update.options]
-                    .map(|options| shared::fixed(options, &path, field));
+                let [from, to] = [&self.options, &update.options].map(|options| {
+                    let mut fixed = shared::fixed(options, &path, field);
+                    fixed.extend(token_count::fixed(options, &path));
+                    let constant = constant::value_of(options, &path);
+                    fixed.extend(constant.map(|value| ("value", value.to_owned())));
+                    fixed
+                });
                 let pairs = from.into_iter().zip(to);
                 fixed.extend(pairs.map(|((param, from), (_, to))| (param, from, to)));
             }

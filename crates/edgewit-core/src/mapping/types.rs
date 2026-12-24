@@ -12,7 +12,6 @@ use crate::{decimal::Factor, error::IndexError};
 /// OpenSearch 3.10's field types that Edgewit does not support.
 /// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
 pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
-    "constant_keyword",
     "derived",
     "join",
     "percolator",
@@ -22,7 +21,6 @@ pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
     "semantic",
     "sparse_vector",
     "star_tree",
-    "token_count",
     "xy_point",
     "xy_shape",
 ];

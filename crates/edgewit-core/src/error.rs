@@ -84,6 +84,9 @@ impl IndexError {
                 | ErrorKind::ValidationException
         );
         let mut error = Self::mapper_parsing(reason);
+        if self.kind == ErrorKind::ParseException {
+            return error.with_caused_by(self.clone()).rooted_in(self);
+        }
         if !is_plain {
             error.kind = self.kind;
             error.root_cause = Some(

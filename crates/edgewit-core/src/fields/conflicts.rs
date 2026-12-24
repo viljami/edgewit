@@ -78,10 +78,20 @@ impl Walk<'_> {
             (Some(FieldType::Object(inner)), Some(rest)) => self.field(inner, &full, rest, value),
             (Some(FieldType::Object(inner)), None) => self.objects(inner, &full, value),
             (Some(leaf), None)
-                if self.mappings.skips_malformed(&full) || takes(leaf.main(), value) => {}
+                if self.mappings.skips_malformed(&full)
+                    || takes(self.seen(&full, leaf.main()), value) => {}
             (Some(_), _) => {
                 self.found.insert(full);
             }
+        }
+    }
+
+    /// What the field at `path` takes: any text, for one that counts words.
+    fn seen<'a>(&self, path: &str, field: &'a FieldType) -> &'a FieldType {
+        if self.mappings.counter(field, path).is_some() {
+            &FieldType::Keyword
+        } else {
+            field
         }
     }
 

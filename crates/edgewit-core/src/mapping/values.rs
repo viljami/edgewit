@@ -55,6 +55,26 @@ pub(super) fn null_value(field: &FieldType, value: &Value) -> Result<Option<Valu
     }))
 }
 
+/// The `null_value` of a `token_count`, which OpenSearch reads as any setting that is a whole number.
+///
+/// # Errors
+///
+/// OpenSearch's for a value that is none.
+pub(super) fn null_count(value: &Value) -> Result<Option<Value>, IndexError> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let text = preview(value);
+    if let Ok(whole) = text.parse::<i32>() {
+        return Ok(Some(whole.into()));
+    }
+    Err(if value.is_f64() {
+        IndexError::illegal_argument(format!("{text} is not an integer value"))
+    } else {
+        IndexError::number_format(&text)
+    })
+}
+
 /// The `value` of a query as `field`, a number, reads it exactly: a fraction is no integer.
 ///
 /// # Errors

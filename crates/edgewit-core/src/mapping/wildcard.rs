@@ -8,34 +8,50 @@ use serde_json::Value;
 
 use super::{
     FieldType, Mappings,
+    constant::CONSTANT,
     flat::FLAT,
     normalizer,
     options::{self, Options},
+    token_count::{self, TOKEN_COUNT},
 };
 use crate::error::IndexError;
 
 pub(super) const WILDCARD: &str = "wildcard";
 
-/// Marks the `keyword` at `path` as a `wildcard`. `GET` shows its `doc_values` always, as OpenSearch does.
-pub(super) fn mark(options: &mut Options, path: &str) {
+/// The field that a type kept in the options, `kind`, is one of, marked at `path`; `None` for the other types.
+pub(super) fn mark(options: &mut Options, path: &str, kind: &str) -> Option<FieldType> {
+    let field = match kind {
+        WILDCARD | CONSTANT => FieldType::Keyword,
+        TOKEN_COUNT => FieldType::Integer,
+        _ => return None,
+    };
     let given = options.entry(path.to_owned()).or_default();
-    given.insert("type".to_owned(), WILDCARD.into());
-    given.insert("doc_values".to_owned(), true.into());
+    given.insert("type".to_owned(), kind.into());
+    if kind == WILDCARD {
+        // `GET` shows it always, as OpenSearch does.
+        given.insert("doc_values".to_owned(), true.into());
+    }
+    Some(field)
 }
 
 /// The type of `field`, at `path`, as OpenSearch spells it.
 pub(super) fn name_of(options: &Options, path: &str, field: &FieldType) -> &'static str {
-    if is_marked(options, path) {
-        WILDCARD
-    } else {
-        field.name()
+    match marker(options, path) {
+        Some(WILDCARD) => WILDCARD,
+        Some(TOKEN_COUNT) => TOKEN_COUNT,
+        Some(CONSTANT) => CONSTANT,
+        _ => field.name(),
     }
+}
+
+/// The name of a type that the options of the field at `path` keep.
+pub(super) fn marker<'a>(options: &'a Options, path: &str) -> Option<&'a str> {
+    options.get(path)?.get("type")?.as_str()
 }
 
 /// Whether the field at `path` is one.
 pub(super) fn is_marked(options: &Options, path: &str) -> bool {
-    let kind = options.get(path).and_then(|given| given.get("type"));
-    kind.is_some_and(|kind| kind == WILDCARD)
+    marker(options, path) == Some(WILDCARD)
 }
 
 /// Reads `param` into `options`; `false` for one that the type does not have.
@@ -56,11 +72,13 @@ pub(super) fn set(
 }
 
 impl Mappings {
-    /// The type of the field at `path` as OpenSearch spells it.
+    /// The type of the field at `path` as OpenSearch spells it to those who search it: a `token_count` is an `integer`.
     #[must_use]
     pub fn type_name(&self, path: &str, field: &FieldType) -> &'static str {
         if self.flat(path).is_some() {
             FLAT
+        } else if token_count::is_marked(&self.options, path) {
+            field.name()
         } else {
             name_of(&self.options, path, field)
         }
