@@ -21,9 +21,12 @@ could move, and scores differed from OpenSearch's on fields without `norms`.
   same, and an exact phrase scores by how rare its pairs are, so only the same words give the same scores. Queries read them where
   OpenSearch does: a `match_phrase` without `slop` and without a missing word before or between its words, and starts of a length that is kept.
 - **`fielddata: true` builds a column from the postings** the first time a sort, an aggregation or `docvalue_fields` reads the
-  field in a segment. Up to 256 columns, one per segment and field, stay in memory; the next one empties the cache. Nothing is
-  written to disk, so `fielddata` can be turned on for an index that exists. A search that runs out of time while it
+  field in a segment. Its memory counts towards `indices.breaker.request.limit`, so a search that needs too much is a 429 and not
+  the end of the node. Columns, one per segment and field, stay in memory while they take a quarter of that limit at most; one more
+  empties the cache. Nothing is written to disk, so `fielddata` can be turned on for an index that exists. A search that runs out of time while it
   builds one uses the part it has and does not keep it.
+- **What a document becomes is counted before anything is copied.** With `copy_to` to 900 fields, 2 MB took the memory of a node. The
+  copies, multi-fields, pairs and starts of a document may take 32 MiB, and 4 times its own size besides; more is a 400.
 - **A `terms` or `range` on a `boolean` field that leaves one flag is a `term` of it**, with its BM25 score, as in OpenSearch.
 
 ## Checked
@@ -37,7 +40,7 @@ fuzzy clauses below.
 - **Breaking:** `norms` is an unknown parameter on types other than `text`, `match_only_text` and `keyword`, and turning it on,
   or changing `store`, on a mapped field is refused, all as in OpenSearch. `norms: false` changes scores, not matches.
 - **Documented divergences** (spec §4): `fielddata_frequency_filter` that leaves words out, `index_options: freqs` on `keyword`
-  and an infinite `boost` are refused; `norms: true` on `keyword` does not change the score of a `fuzzy`; two words of a fuzzy
+  and an infinite `boost` are refused; so is a document whose copies take more than 32 MiB and 4 times its size; `norms: true` on `keyword` does not change the score of a `fuzzy`; two words of a fuzzy
   `match` that stand for the same word are scored apart; `value_type` is ignored on a field with `fielddata`; `_explain` and
   `_validate` show an `index_prefixes` query under other names.
 - `index_prefixes` with its defaults (2 to 5) adds up to 4 words to the index for each word of a text, `index_phrases` one.
