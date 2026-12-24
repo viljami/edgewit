@@ -1,0 +1,74 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "gte": 9223372036854775807
+    },
+    [
+      {
+        "gte": 9223372036854775807
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": 9223372036854775808
+    },
+    "failed to parse field [r] of type [long_range] in document with id '1'. Preview of field's value: '9223372036854775808' <- input_coercion_exception: Numeric value (9223372036854775808) out of range of `long` (-9223372036854775808 - 9223372036854775807)"
+  ],
+  [
+    {
+      "gt": 9223372036854775807
+    },
+    [
+      {
+        "gt": 9223372036854775807
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "lt": -9223372036854775808
+    },
+    [
+      {
+        "lt": -9223372036854775808
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": 1.5
+    },
+    [
+      {
+        "gte": 1
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": "9007199254740993",
+      "lte": 9007199254740993
+    },
+    [
+      {
+        "gte": 9007199254740993,
+        "lte": 9007199254740993
+      }
+    ],
+    null,
+    1
+  ]
+]

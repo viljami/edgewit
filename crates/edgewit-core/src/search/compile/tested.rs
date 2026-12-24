@@ -35,6 +35,7 @@ pub fn tests<'a>(ctx: &Context<'_>, query: &'a Query) -> Option<(&'a str, Vec<Te
         FieldType::Text(_)
             | FieldType::GeoPoint
             | FieldType::GeoShape(_)
+            | FieldType::Range(_)
             | FieldType::Completion(_)
             | FieldType::Binary(_)
             | FieldType::Object(_)

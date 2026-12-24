@@ -10,6 +10,7 @@ use super::{
 use crate::{
     completion::contexts::Contexts,
     mapping::{FieldType, Mappings, Properties, flat, uncoerced},
+    ranges::{self, Skips},
 };
 
 /// What reads the values: the index, or the `fields` of a search, which show what `_source` has. Those are without
@@ -206,6 +207,15 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
 
 /// Adds what `field` indexes of `value`, which is no array, and the multi-fields of `text`.
 fn scalar(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
+    if let FieldType::Range(ends) = field {
+        match ranges::read(ends, path, value, out.mappings.coerces(path)) {
+            Ok(range) => out.values.push((path.to_owned(), Indexed::Range(range))),
+            Err(unfit) if unfit.skips == Skips::Named => out.malformed.push(path.to_owned()),
+            Err(_) => {}
+        }
+        sub_fields(field, path, value, out);
+        return;
+    }
     if is_number(field) && !out.mappings.coerces(path) && uncoerced(field, value).is_some() {
         if !matches!(field, FieldType::ScaledFloat(_)) {
             out.malformed.push(path.to_owned());

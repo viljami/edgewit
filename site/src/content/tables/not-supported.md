@@ -11,7 +11,7 @@
 
 | Metric aggregations | `scripted_metric`; `hdr` in `percentiles` and `percentile_ranks`; `script` in `weighted_avg`; the `holt` models of `moving_avg` |
 
-| Field types | trained models (`model_id`) in `knn_vector` |
+| Field types | trained models (`model_id`) in `knn_vector`; sorting, `docvalue_fields` and histograms on ranges such as `date_range`; `constant_keyword`, `derived`, `join`, `percolator`, `rank_feature`, `rank_features`, `search_as_you_type`, `semantic`, `sparse_vector`, `star_tree`, `token_count`, `xy_point`, `xy_shape` |
 
 | Mapping parameters | a `fielddata_frequency_filter` that leaves words out; `index_options: freqs` on `keyword` |
 

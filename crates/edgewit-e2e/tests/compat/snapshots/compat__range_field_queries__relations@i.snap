@@ -1,0 +1,294 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_field_queries.rs
+expression: shown
+---
+[
+  [
+    "{\"range\":{\"i\":{\"gte\":7,\"lte\":8}}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":7,\"lte\":8,\"relation\":\"within\"}}}",
+    "point^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":7,\"lte\":8,\"relation\":\"contains\"}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":7,\"lte\":8,\"relation\":\"intersects\"}}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":10,\"lt\":11}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":10,\"lt\":11,\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":10,\"lt\":11,\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":10,\"lt\":11,\"relation\":\"intersects\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":10}}}",
+    "two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":10,\"relation\":\"within\"}}}",
+    "two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":10,\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":10,\"relation\":\"intersects\"}}}",
+    "two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"lt\":20}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"lt\":20,\"relation\":\"within\"}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"lt\":20,\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"lt\":20,\"relation\":\"intersects\"}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":3,\"lte\":30}}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":3,\"lte\":30,\"relation\":\"within\"}}}",
+    "point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":3,\"lte\":30,\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":3,\"lte\":30,\"relation\":\"intersects\"}}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":8,\"lte\":7}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Range query `from` value (8) is greater than `to` value (7)\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":8,\"lte\":7,\"relation\":\"within\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Range query `from` value (8) is greater than `to` value (7)\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":8,\"lte\":7,\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Range query `from` value (8) is greater than `to` value (7)\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":8,\"lte\":7,\"relation\":\"intersects\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Range query `from` value (8) is greater than `to` value (7)\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":7,\"lt\":7}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":7,\"lt\":7,\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":7,\"lt\":7,\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":7,\"lt\":7,\"relation\":\"intersects\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":7,\"lt\":8}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":7,\"lt\":8,\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":7,\"lt\":8,\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":7,\"lt\":8,\"relation\":\"intersects\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"relation\":\"within\"}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"relation\":\"contains\"}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"relation\":\"intersects\"}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":1.5}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Value [1.5] has a decimal part\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":1.5,\"relation\":\"within\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Value [1.5] has a decimal part\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":1.5,\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Value [1.5] has a decimal part\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":1.5,\"relation\":\"intersects\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Value [1.5] has a decimal part\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":\"7\",\"lte\":\"7\"}}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":\"7\",\"lte\":\"7\",\"relation\":\"within\"}}}",
+    "point^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":\"7\",\"lte\":\"7\",\"relation\":\"contains\"}}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":\"7\",\"lte\":\"7\",\"relation\":\"intersects\"}}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":\"a\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: For input string: \\\"a\\\"\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":\"a\",\"relation\":\"within\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: For input string: \\\"a\\\"\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":\"a\",\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: For input string: \\\"a\\\"\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":\"a\",\"relation\":\"intersects\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: For input string: \\\"a\\\"\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":3000000000}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Value [3000000000] is out of range for an integer\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":3000000000,\"relation\":\"within\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Value [3000000000] is out of range for an integer\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":3000000000,\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Value [3000000000] is out of range for an integer\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":3000000000,\"relation\":\"intersects\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Value [3000000000] is out of range for an integer\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":2147483647}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":2147483647,\"relation\":\"within\"}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":2147483647,\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":2147483647,\"relation\":\"intersects\"}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":\"\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: empty String\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":\"\",\"relation\":\"within\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: empty String\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":\"\",\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: empty String\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":\"\",\"relation\":\"intersects\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: empty String\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"from\":7,\"include_lower\":false,\"to\":8}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"from\":7,\"include_lower\":false,\"relation\":\"within\",\"to\":8}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"from\":7,\"include_lower\":false,\"relation\":\"contains\",\"to\":8}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"from\":7,\"include_lower\":false,\"relation\":\"intersects\",\"to\":8}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"from\":6,\"include_upper\":false,\"to\":7}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"from\":6,\"include_upper\":false,\"relation\":\"within\",\"to\":7}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"from\":6,\"include_upper\":false,\"relation\":\"contains\",\"to\":7}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"from\":6,\"include_upper\":false,\"relation\":\"intersects\",\"to\":7}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"i\":{\"boost\":2,\"gte\":7}}}",
+    "one^2 point^2 two^2"
+  ],
+  [
+    "{\"range\":{\"i\":{\"boost\":2,\"gte\":7,\"relation\":\"within\"}}}",
+    "point^2 two^2"
+  ],
+  [
+    "{\"range\":{\"i\":{\"boost\":2,\"gte\":7,\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"boost\":2,\"gte\":7,\"relation\":\"intersects\"}}}",
+    "one^2 point^2 two^2"
+  ]
+]

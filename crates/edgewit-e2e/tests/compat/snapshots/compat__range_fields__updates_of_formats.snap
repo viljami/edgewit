@@ -1,0 +1,68 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [r] conflicts with existing mapper:\n\tCannot update parameter [format] from [strict_date_optional_time||epoch_millis] to [yyyy]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [r] conflicts with existing mapper:\n\tCannot update parameter [format] from [strict_date_optional_time||epoch_millis] to [yyyy]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"r\":{\"format\":\"yyyy\",\"type\":\"date_range\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [r] conflicts with existing mapper:\n\tCannot update parameter [locale] from [] to [fi]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [r] conflicts with existing mapper:\n\tCannot update parameter [locale] from [] to [fi]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"r\":{\"locale\":\"fi\",\"type\":\"date_range\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [y] conflicts with existing mapper:\n\tCannot update parameter [format] from [yyyy] to [strict_date_optional_time||epoch_millis]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [y] conflicts with existing mapper:\n\tCannot update parameter [format] from [yyyy] to [strict_date_optional_time||epoch_millis]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"y\":{\"type\":\"date_range\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"y\":{\"format\":\"yyyy\",\"type\":\"date_range\"}}}",
+    "status": 200
+  }
+]

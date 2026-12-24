@@ -1,0 +1,294 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_field_queries.rs
+expression: "json!({\"fields\": shown, \"field_caps\": caps[\"fields\"]})"
+---
+{
+  "field_caps": {
+    "i": {
+      "integer_range": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "integer_range"
+      }
+    },
+    "i_columns": {
+      "integer_range": {
+        "aggregatable": true,
+        "searchable": false,
+        "type": "integer_range"
+      }
+    },
+    "i_index": {
+      "integer_range": {
+        "aggregatable": false,
+        "searchable": true,
+        "type": "integer_range"
+      }
+    },
+    "i_neither": {
+      "integer_range": {
+        "aggregatable": false,
+        "searchable": false,
+        "type": "integer_range"
+      }
+    },
+    "p": {
+      "ip_range": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "ip_range"
+      }
+    },
+    "t": {
+      "date_range": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "date_range"
+      }
+    }
+  },
+  "fields": [
+    [
+      [
+        "i",
+        "l",
+        "f",
+        "d",
+        "t",
+        "p"
+      ],
+      [
+        {
+          "_id": "one",
+          "fields": {
+            "d": [
+              {
+                "gt": 1.5,
+                "lt": 2.5
+              }
+            ],
+            "f": [
+              {
+                "gte": 1.5,
+                "lte": 2.5
+              }
+            ],
+            "i": [
+              {
+                "gte": 1,
+                "lte": 10
+              }
+            ],
+            "l": [
+              {
+                "gte": 1,
+                "lt": 10
+              }
+            ],
+            "p": [
+              "10.0.0.0/8"
+            ],
+            "t": [
+              {
+                "gte": "2020-01-10T00:00:00.000Z",
+                "lte": "2020-03-05T00:00:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "_id": "two",
+          "fields": {
+            "d": [
+              {
+                "gte": -3.0
+              }
+            ],
+            "f": [
+              {
+                "lte": 0.0
+              }
+            ],
+            "i": [
+              {
+                "gte": 3,
+                "lte": 4
+              },
+              {
+                "gte": 20,
+                "lte": 30
+              }
+            ],
+            "l": [
+              {
+                "gte": 5
+              }
+            ],
+            "p": [
+              "::/120"
+            ],
+            "t": [
+              {
+                "gt": "2020-02-01T10:00:00.000Z",
+                "lt": "2020-02-01T20:00:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "_id": "open",
+          "fields": {
+            "d": [
+              {}
+            ],
+            "f": [
+              {}
+            ],
+            "i": [
+              {
+                "lt": 0
+              }
+            ],
+            "l": [
+              {}
+            ],
+            "p": [
+              "0.0.0.0/0"
+            ],
+            "t": [
+              {
+                "gte": "2021-01-01T00:00:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "_id": "none"
+        },
+        {
+          "_id": "point",
+          "fields": {
+            "d": [
+              {
+                "gte": 2.0,
+                "lte": 2.0
+              }
+            ],
+            "f": [
+              {
+                "gte": 2.0,
+                "lte": 2.0
+              }
+            ],
+            "i": [
+              {
+                "gte": 7,
+                "lte": 7
+              }
+            ],
+            "l": [
+              {
+                "gte": 7,
+                "lte": 7
+              }
+            ],
+            "p": [
+              "10.0.0.5/32"
+            ],
+            "t": [
+              {
+                "gte": "2020-02-01T00:00:00.000Z",
+                "lte": "2020-02-01T00:00:00.000Z"
+              }
+            ]
+          }
+        }
+      ]
+    ],
+    [
+      [
+        {
+          "field": "t",
+          "format": "dd.MM.yyyy"
+        }
+      ],
+      [
+        {
+          "_id": "one",
+          "fields": {
+            "t": [
+              {
+                "gte": "10.01.2020",
+                "lte": "05.03.2020"
+              }
+            ]
+          }
+        },
+        {
+          "_id": "two",
+          "fields": {
+            "t": [
+              {
+                "gt": "01.02.2020",
+                "lt": "01.02.2020"
+              }
+            ]
+          }
+        },
+        {
+          "_id": "open",
+          "fields": {
+            "t": [
+              {
+                "gte": "01.01.2021"
+              }
+            ]
+          }
+        },
+        {
+          "_id": "none"
+        },
+        {
+          "_id": "point",
+          "fields": {
+            "t": [
+              {
+                "gte": "01.02.2020",
+                "lte": "01.02.2020"
+              }
+            ]
+          }
+        }
+      ]
+    ],
+    [
+      [
+        "months"
+      ],
+      [
+        {
+          "_id": "one",
+          "fields": {
+            "months": [
+              {
+                "gte": "helmikuuta 2020"
+              }
+            ]
+          }
+        },
+        {
+          "_id": "two"
+        },
+        {
+          "_id": "open"
+        },
+        {
+          "_id": "none"
+        },
+        {
+          "_id": "point"
+        }
+      ]
+    ]
+  ]
+}

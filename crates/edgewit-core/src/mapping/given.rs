@@ -44,7 +44,7 @@ pub(super) fn set(
         values::NULL if values::has_null(field) => values::null_value(field, value)?,
         _ if value.is_null() && has(kind, field, param) => return Err(null(param, name, kind)),
         copies::PARAM => copies::parse(value),
-        values::COERCE if fields::is_number(field) => Some(flag(value)?.into()),
+        values::COERCE if has_coerce(field) => Some(flag(value)?.into()),
         META => meta(name, value)?,
         IGNORE_Z if matches!(field, FieldType::GeoPoint) => Some(ignore_z(name, value)?),
         SKIP_LIST if has_skip_list(field) => flag(value)?.then_some(Value::Bool(true)),
@@ -65,6 +65,7 @@ pub(super) fn set(
 
 /// Whether a field of the type `kind` has `param`, and refuses `null` for it.
 fn has(kind: &str, field: &FieldType, param: &str) -> bool {
+    let is_range = matches!(field, FieldType::Range(_));
     let is_word = kind == "keyword" || matches!(field, FieldType::Text(_));
     match param {
         copies::PARAM | META => true,
@@ -72,12 +73,17 @@ fn has(kind: &str, field: &FieldType, param: &str) -> bool {
         _ if ["geo_point", "geo_shape"].contains(&kind) => {
             !["coerce", "ignore_malformed", IGNORE_Z, "orientation"].contains(&param)
         }
-        values::COERCE => fields::is_number(field),
+        values::COERCE => has_coerce(field),
         SKIP_LIST => has_skip_list(field),
-        "locale" => is_date(field),
-        "boost" | "index_options" | EAGER => is_word,
+        "locale" | "format" => is_date(field) || is_range,
+        "boost" => is_word || is_range,
+        "index_options" | EAGER => is_word,
         _ => false,
     }
+}
+
+fn has_coerce(field: &FieldType) -> bool {
+    fields::is_number(field) || matches!(field, FieldType::Range(_))
 }
 
 fn has_skip_list(field: &FieldType) -> bool {

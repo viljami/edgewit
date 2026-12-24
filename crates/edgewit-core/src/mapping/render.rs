@@ -3,7 +3,7 @@
 use serde_json::{Map, Value, json};
 
 use super::{DEFAULT_DATE_FORMAT, FieldType, Options, Properties, binary, given as shared};
-use crate::date_format::split_locale;
+use crate::{date_format::split_locale, fields::date_format};
 
 /// `properties` as `GET` shows them, each field with its parameters from `options`; `prefix` is their parent's path
 /// and a dot, or empty at the root.
@@ -18,8 +18,8 @@ pub(super) fn render_properties(properties: &Properties, prefix: &str, options: 
                 FieldType::Object(inner) => {
                     json!({ "properties": render_properties(inner, &format!("{path}."), options) })
                 }
-                FieldType::Date(Some(format)) | FieldType::DateNanos(Some(format)) => {
-                    match split_locale(format).1 {
+                date @ (FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Range(_)) => {
+                    match split_locale(date_format(date)).1 {
                         DEFAULT_DATE_FORMAT => json!({ "type": field.name() }),
                         format => json!({ "type": field.name(), "format": format }),
                     }

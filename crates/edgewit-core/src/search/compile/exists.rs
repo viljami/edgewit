@@ -52,7 +52,7 @@ fn any_of(ctx: &Context<'_>, leaves: Vec<(String, &'static str)>, boost: f32) ->
         .into_iter()
         .filter(|(leaf, _)| {
             fields::lookup(ctx.mappings, leaf)
-                .is_some_and(|field| is_searchable(ctx.mappings, leaf, field))
+                .is_some_and(|field| has_trace(ctx.mappings, leaf, field))
         })
         .map(|(leaf, root)| {
             let query: Compiled = Box::new(ColumnQuery {
@@ -64,6 +64,13 @@ fn any_of(ctx: &Context<'_>, leaves: Vec<(String, &'static str)>, boost: f32) ->
         })
         .collect();
     constant(Box::new(BooleanQuery::new(clauses)), boost)
+}
+
+/// Whether the documents with a value of `field`, mapped at `path`, can be told: ranges by their doc values too, though
+/// queries do not search those alone.
+fn has_trace(mappings: &Mappings, path: &str, field: &FieldType) -> bool {
+    let is_range = matches!(field, FieldType::Range(_));
+    is_searchable(mappings, path, field) || is_range && mappings.has_doc_values(path)
 }
 
 fn collect_leaves(

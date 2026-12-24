@@ -1,0 +1,54 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_field_queries.rs
+expression: answers(&queries).await
+---
+[
+  [
+    "{\"range\":{\"i\":{\"gte\":7,\"relation\":\"CONTAINS\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"number\":{\"gte\":7,\"relation\":\"CONTAINS\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":7,\"relation\":\"Within\"}}}",
+    "point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"number\":{\"gte\":7,\"relation\":\"Within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":7,\"relation\":\"disjoint\"}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"[range] query does not support relation [disjoint]\""
+  ],
+  [
+    "{\"range\":{\"number\":{\"gte\":7,\"relation\":\"disjoint\"}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"[range] query does not support relation [disjoint]\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":7,\"relation\":\"crosses\"}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"crosses is not a valid relation\""
+  ],
+  [
+    "{\"range\":{\"number\":{\"gte\":7,\"relation\":\"crosses\"}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"crosses is not a valid relation\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":7,\"relation\":\"x\"}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"x is not a valid relation\""
+  ],
+  [
+    "{\"range\":{\"number\":{\"gte\":7,\"relation\":\"x\"}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"x is not a valid relation\""
+  ],
+  [
+    "{\"range\":{\"i\":{\"gte\":7,\"relation\":1}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"1 is not a valid relation\""
+  ],
+  [
+    "{\"range\":{\"number\":{\"gte\":7,\"relation\":1}}}",
+    "400 Bad Request \"illegal_argument_exception\": \"1 is not a valid relation\""
+  ]
+]

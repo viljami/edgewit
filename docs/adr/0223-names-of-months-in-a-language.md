@@ -1,4 +1,4 @@
-# 0215. Names of months in a language
+# 0223. Names of months in a language
 
 Status: accepted. Spec §4 (field types) and §5 (ingest pipelines). Continues ADR 0075, 0179 and 0043.
 

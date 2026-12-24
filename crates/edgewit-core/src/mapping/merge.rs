@@ -165,6 +165,9 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
             &date::shown(current.as_deref()),
             &date::shown(added.as_deref()),
         ),
+        (FieldType::Range(current), FieldType::Range(added)) if current.name() == added.name() => {
+            merge_field(current, added, path)
+        }
         (FieldType::ScaledFloat(current), FieldType::ScaledFloat(added)) if current != added => {
             Err(IndexError::illegal_argument(format!(
                 "Mapper for [{path}] conflicts with existing mapper:\n\tCannot update parameter [scaling_factor] from \

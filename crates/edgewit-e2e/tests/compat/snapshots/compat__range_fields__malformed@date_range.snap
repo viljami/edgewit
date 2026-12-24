@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "gte": "x"
+    },
+    "failed to parse <- illegal_argument_exception: Malformed content, found extra data after parsing: END_OBJECT"
+  ],
+  [
+    {
+      "gte": "2020-01-02",
+      "lte": "2020-01-01"
+    },
+    [
+      {
+        "gte": "2020-01-02T00:00:00.000Z",
+        "lte": "2020-01-01T00:00:00.000Z"
+      }
+    ],
+    null,
+    0
+  ]
+]

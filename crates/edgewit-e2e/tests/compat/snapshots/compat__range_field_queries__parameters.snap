@@ -1,0 +1,366 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_field_queries.rs
+expression: answers(&queries).await
+---
+[
+  [
+    "{\"range\":{\"i_columns\":{\"gte\":7,\"lte\":8}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [i_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"i_columns\":{\"gte\":7,\"lte\":8,\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [i_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"i_columns\":{}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"exists\":{\"field\":\"i_columns\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"i_columns\":7}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [i_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"i_index\":{\"gte\":7,\"lte\":8}}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"range\":{\"i_index\":{\"gte\":7,\"lte\":8,\"relation\":\"contains\"}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"i_index\":{}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"exists\":{\"field\":\"i_index\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"i_index\":7}}",
+    "one^1 point^1"
+  ],
+  [
+    "{\"range\":{\"i_neither\":{\"gte\":7,\"lte\":8}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [i_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"i_neither\":{\"gte\":7,\"lte\":8,\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [i_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"i_neither\":{}}}",
+    ""
+  ],
+  [
+    "{\"exists\":{\"field\":\"i_neither\"}}",
+    ""
+  ],
+  [
+    "{\"term\":{\"i_neither\":7}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [i_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"l_columns\":{\"gte\":7,\"lte\":8}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [l_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"l_columns\":{\"gte\":7,\"lte\":8,\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [l_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"l_columns\":{}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"exists\":{\"field\":\"l_columns\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"l_columns\":7}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [l_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"l_index\":{\"gte\":7,\"lte\":8}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"l_index\":{\"gte\":7,\"lte\":8,\"relation\":\"contains\"}}}",
+    "one^1 open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"l_index\":{}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"exists\":{\"field\":\"l_index\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"l_index\":7}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"l_neither\":{\"gte\":7,\"lte\":8}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [l_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"l_neither\":{\"gte\":7,\"lte\":8,\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [l_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"l_neither\":{}}}",
+    ""
+  ],
+  [
+    "{\"exists\":{\"field\":\"l_neither\"}}",
+    ""
+  ],
+  [
+    "{\"term\":{\"l_neither\":7}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [l_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"f_columns\":{\"gte\":2.5}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [f_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"f_columns\":{\"gte\":2.5,\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [f_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"f_columns\":{}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"exists\":{\"field\":\"f_columns\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"f_columns\":2.5}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [f_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"f_index\":{\"gte\":2.5}}}",
+    "one^1 open^1"
+  ],
+  [
+    "{\"range\":{\"f_index\":{\"gte\":2.5,\"relation\":\"contains\"}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"f_index\":{}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"exists\":{\"field\":\"f_index\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"f_index\":2.5}}",
+    "one^1 open^1"
+  ],
+  [
+    "{\"range\":{\"f_neither\":{\"gte\":2.5}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [f_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"f_neither\":{\"gte\":2.5,\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [f_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"f_neither\":{}}}",
+    ""
+  ],
+  [
+    "{\"exists\":{\"field\":\"f_neither\"}}",
+    ""
+  ],
+  [
+    "{\"term\":{\"f_neither\":2.5}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [f_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"d_columns\":{\"gte\":2.5}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [d_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"d_columns\":{\"gte\":2.5,\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [d_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"d_columns\":{}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"exists\":{\"field\":\"d_columns\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"d_columns\":2.5}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [d_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"d_index\":{\"gte\":2.5}}}",
+    "open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"d_index\":{\"gte\":2.5,\"relation\":\"contains\"}}}",
+    "open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"d_index\":{}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"exists\":{\"field\":\"d_index\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"d_index\":2.5}}",
+    "open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"d_neither\":{\"gte\":2.5}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [d_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"d_neither\":{\"gte\":2.5,\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [d_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"d_neither\":{}}}",
+    ""
+  ],
+  [
+    "{\"exists\":{\"field\":\"d_neither\"}}",
+    ""
+  ],
+  [
+    "{\"term\":{\"d_neither\":2.5}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [d_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"t_columns\":{\"gte\":\"2020-02-01\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [t_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"t_columns\":{\"gte\":\"2020-02-01\",\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [t_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"t_columns\":{}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"exists\":{\"field\":\"t_columns\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"t_columns\":\"2020-02-01\"}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [t_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"t_index\":{\"gte\":\"2020-02-01\"}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"t_index\":{\"gte\":\"2020-02-01\",\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"t_index\":{}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"exists\":{\"field\":\"t_index\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"t_index\":\"2020-02-01\"}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"t_neither\":{\"gte\":\"2020-02-01\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [t_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"t_neither\":{\"gte\":\"2020-02-01\",\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [t_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"t_neither\":{}}}",
+    ""
+  ],
+  [
+    "{\"exists\":{\"field\":\"t_neither\"}}",
+    ""
+  ],
+  [
+    "{\"term\":{\"t_neither\":\"2020-02-01\"}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [t_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"p_columns\":{\"gte\":\"10.0.0.5\",\"lte\":\"10.0.0.6\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [p_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"p_columns\":{\"gte\":\"10.0.0.5\",\"lte\":\"10.0.0.6\",\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [p_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"p_columns\":{}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"exists\":{\"field\":\"p_columns\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"p_columns\":\"10.0.0.5\"}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [p_columns] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"p_index\":{\"gte\":\"10.0.0.5\",\"lte\":\"10.0.0.6\"}}}",
+    "one^1 open^1 point^1"
+  ],
+  [
+    "{\"range\":{\"p_index\":{\"gte\":\"10.0.0.5\",\"lte\":\"10.0.0.6\",\"relation\":\"contains\"}}}",
+    "one^1 open^1"
+  ],
+  [
+    "{\"range\":{\"p_index\":{}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"exists\":{\"field\":\"p_index\"}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"term\":{\"p_index\":\"10.0.0.5\"}}",
+    "one^1 open^1 point^1"
+  ],
+  [
+    "{\"range\":{\"p_neither\":{\"gte\":\"10.0.0.5\",\"lte\":\"10.0.0.6\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [p_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"p_neither\":{\"gte\":\"10.0.0.5\",\"lte\":\"10.0.0.6\",\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [p_neither] since it is not indexed.\""
+  ],
+  [
+    "{\"range\":{\"p_neither\":{}}}",
+    ""
+  ],
+  [
+    "{\"exists\":{\"field\":\"p_neither\"}}",
+    ""
+  ],
+  [
+    "{\"term\":{\"p_neither\":\"10.0.0.5\"}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Cannot search on field [p_neither] since it is not indexed.\""
+  ]
+]

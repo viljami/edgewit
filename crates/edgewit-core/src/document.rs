@@ -250,6 +250,7 @@ impl Walk<'_> {
                     .iter()
                     .try_for_each(|item| self.leaf(field, full, at, item))
             }
+            _ if let FieldType::Range(ends) = field => self.range(field, ends, full, value),
             _ if let FieldType::GeoShape(field) = field => self.shape(field, full, value),
             _ if fields::is_number(field)
                 && !self.mappings.coerces(full)
@@ -273,13 +274,7 @@ impl Walk<'_> {
                 FieldType::FlatObject => self.paths.borrow_mut().add(full, value),
                 _ => Ok(()),
             },
-            Value::Object(_) if matches!(field, FieldType::Binary(false)) => Err(
-                IndexError::mapper_parsing("failed to parse").with_caused_by(
-                    IndexError::illegal_argument(
-                        "Malformed content, found extra data after parsing: END_OBJECT",
-                    ),
-                ),
-            ),
+            Value::Object(_) if matches!(field, FieldType::Binary(false)) => Err(cut_short()),
             // OpenSearch's `scaled_float` skips a bad number, and refuses an object all the same.
             Value::Object(_)
                 if matches!(field, FieldType::ScaledFloat(_))
@@ -361,6 +356,13 @@ impl Walk<'_> {
     }
 }
 
+/// OpenSearch's error where it gives up in the middle of an object.
+fn cut_short() -> IndexError {
+    IndexError::mapper_parsing("failed to parse").with_caused_by(IndexError::illegal_argument(
+        "Malformed content, found extra data after parsing: END_OBJECT",
+    ))
+}
+
 /// The error for a field `rest` under the field at `full`, whose type `kind` has none.
 fn not_an_object(full: &str, rest: &str, kind: &str) -> IndexError {
     IndexError::mapper_parsing(format!(
@@ -423,11 +425,13 @@ pub(crate) fn preview(value: &Value) -> String {
 mod cause;
 mod fits;
 mod level;
+mod ranges;
 mod shapes;
 pub(crate) mod spread;
 mod too_long;
 mod vectors;
 
+pub(crate) use cause::of_number_or_text as cause_of;
 pub(crate) use fits::fits;
 use level::Level;
 

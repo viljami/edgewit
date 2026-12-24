@@ -1,0 +1,322 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "type": "integer_range"
+    },
+    {
+      "type": "integer_range"
+    }
+  ],
+  [
+    {
+      "type": "long_range"
+    },
+    {
+      "type": "long_range"
+    }
+  ],
+  [
+    {
+      "type": "float_range"
+    },
+    {
+      "type": "float_range"
+    }
+  ],
+  [
+    {
+      "type": "double_range"
+    },
+    {
+      "type": "double_range"
+    }
+  ],
+  [
+    {
+      "type": "date_range"
+    },
+    {
+      "type": "date_range"
+    }
+  ],
+  [
+    {
+      "type": "ip_range"
+    },
+    {
+      "type": "ip_range"
+    }
+  ],
+  [
+    {
+      "index": false,
+      "type": "integer_range"
+    },
+    {
+      "index": false,
+      "type": "integer_range"
+    }
+  ],
+  [
+    {
+      "doc_values": false,
+      "type": "integer_range"
+    },
+    {
+      "doc_values": false,
+      "type": "integer_range"
+    }
+  ],
+  [
+    {
+      "store": true,
+      "type": "integer_range"
+    },
+    {
+      "store": true,
+      "type": "integer_range"
+    }
+  ],
+  [
+    {
+      "coerce": false,
+      "type": "integer_range"
+    },
+    {
+      "coerce": false,
+      "type": "integer_range"
+    }
+  ],
+  [
+    {
+      "coerce": true,
+      "type": "integer_range"
+    },
+    {
+      "coerce": true,
+      "type": "integer_range"
+    }
+  ],
+  [
+    {
+      "boost": 2,
+      "type": "integer_range"
+    },
+    {
+      "boost": 2.0,
+      "type": "integer_range"
+    }
+  ],
+  [
+    {
+      "meta": {
+        "a": "b"
+      },
+      "type": "integer_range"
+    },
+    {
+      "meta": {
+        "a": "b"
+      },
+      "type": "integer_range"
+    }
+  ],
+  [
+    {
+      "ignore_malformed": true,
+      "type": "integer_range"
+    },
+    {
+      "ignore_malformed": true,
+      "type": "integer_range"
+    }
+  ],
+  [
+    {
+      "copy_to": "z",
+      "type": "integer_range"
+    },
+    {
+      "copy_to": [
+        "z"
+      ],
+      "type": "integer_range"
+    }
+  ],
+  [
+    {
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "integer_range"
+    },
+    {
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "integer_range"
+    }
+  ],
+  [
+    {
+      "locale": "fi",
+      "type": "integer_range"
+    },
+    {
+      "type": "integer_range"
+    }
+  ],
+  [
+    {
+      "index": false,
+      "type": "date_range"
+    },
+    {
+      "index": false,
+      "type": "date_range"
+    }
+  ],
+  [
+    {
+      "doc_values": false,
+      "type": "date_range"
+    },
+    {
+      "doc_values": false,
+      "type": "date_range"
+    }
+  ],
+  [
+    {
+      "store": true,
+      "type": "date_range"
+    },
+    {
+      "store": true,
+      "type": "date_range"
+    }
+  ],
+  [
+    {
+      "coerce": false,
+      "type": "date_range"
+    },
+    {
+      "coerce": false,
+      "type": "date_range"
+    }
+  ],
+  [
+    {
+      "coerce": true,
+      "type": "date_range"
+    },
+    {
+      "coerce": true,
+      "type": "date_range"
+    }
+  ],
+  [
+    {
+      "boost": 2,
+      "type": "date_range"
+    },
+    {
+      "boost": 2.0,
+      "type": "date_range"
+    }
+  ],
+  [
+    {
+      "meta": {
+        "a": "b"
+      },
+      "type": "date_range"
+    },
+    {
+      "meta": {
+        "a": "b"
+      },
+      "type": "date_range"
+    }
+  ],
+  [
+    {
+      "ignore_malformed": true,
+      "type": "date_range"
+    },
+    {
+      "ignore_malformed": true,
+      "type": "date_range"
+    }
+  ],
+  [
+    {
+      "copy_to": "z",
+      "type": "date_range"
+    },
+    {
+      "copy_to": [
+        "z"
+      ],
+      "type": "date_range"
+    }
+  ],
+  [
+    {
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "date_range"
+    },
+    {
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "date_range"
+    }
+  ],
+  [
+    {
+      "format": "yyyy",
+      "type": "date_range"
+    },
+    {
+      "format": "yyyy",
+      "type": "date_range"
+    }
+  ],
+  [
+    {
+      "format": "strict_date_optional_time||epoch_millis",
+      "type": "date_range"
+    },
+    {
+      "type": "date_range"
+    }
+  ],
+  [
+    {
+      "format": "MMMM yyyy",
+      "locale": "fi",
+      "type": "date_range"
+    },
+    {
+      "format": "MMMM yyyy",
+      "locale": "fi",
+      "type": "date_range"
+    }
+  ]
+]

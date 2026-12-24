@@ -15,7 +15,7 @@ use super::{
     normalized, pairs,
     phrase_prefix::PhrasePrefix,
     places::{Place, Places},
-    query::{Bool, Query, Range},
+    query::{Bool, Query},
     term_pattern::{Kind, TermPattern},
 };
 use crate::{
@@ -25,6 +25,8 @@ use crate::{
 };
 
 pub mod places;
+mod range;
+mod ranges;
 
 const MATCH_ALL: &str =
     "ApproximateScoreQuery(originalQuery=*:*, approximationQuery=Approximate(*:*))";
@@ -55,15 +57,18 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             field,
             values,
             boost,
-        } => boosted(terms(mappings, field, values), *boost),
-        Query::Range(range) => {
-            let range = normalized::range(mappings, range);
-            boosted(self::range(mappings, &range), range.boost)
+        } => {
+            let shown = ranges::terms(mappings, field, values);
+            boosted(
+                shown.unwrap_or_else(|| terms(mappings, field, values)),
+                *boost,
+            )
         }
-        Query::Exists { field, boost } => boosted(
-            format!("ConstantScore(FieldExistsQuery [field={field}])"),
-            *boost,
-        ),
+        Query::Range(asked) => {
+            let asked = normalized::range(mappings, asked);
+            boosted(range::range(mappings, &asked), asked.boost)
+        }
+        Query::Exists { field, boost } => boosted(constant_exists(mappings, field), *boost),
         Query::Ids { values, boost } => boosted(format!("_id:({})", values.join(" ")), *boost),
         Query::Bool(query) => boolean(mappings, query),
         Query::Match(query) => matched(mappings, query),
@@ -141,6 +146,16 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
     }
 }
 
+/// An `exists` query, which looks for the field's name in a document where the field keeps no doc values.
+fn constant_exists(mappings: &Mappings, field: &str) -> String {
+    let is_text = matches!(fields::lookup(mappings, field), Some(FieldType::Text(_)));
+    if is_text || mappings.has_doc_values(field) {
+        format!("ConstantScore(FieldExistsQuery [field={field}])")
+    } else {
+        format!("ConstantScore(_field_names:{field})")
+    }
+}
+
 /// A `dis_max` query's.
 fn best(mappings: &Mappings, queries: &[Query], tie_breaker: f32) -> String {
     let queries = queries.iter();
@@ -197,26 +212,12 @@ fn text(value: &Value) -> String {
         .map_or_else(|| value.to_string(), str::to_owned)
 }
 
-/// The integer range a numeric field holds, for its open bounds.
-fn integer_bounds(field: &FieldType) -> Option<(i64, i64)> {
-    Some(match field {
-        FieldType::Long => (i64::MIN, i64::MAX),
-        FieldType::Integer => (i32::MIN.into(), i32::MAX.into()),
-        FieldType::Short => (i16::MIN.into(), i16::MAX.into()),
-        FieldType::Byte => (i8::MIN.into(), i8::MAX.into()),
-        _ => return None,
-    })
-}
-
-fn points(field: &str, low: &str, high: &str) -> String {
-    format!(
-        "IndexOrDocValuesQuery(indexQuery={field}:[{low} TO {high}], dvQuery={field}:[{low} TO {high}])"
-    )
-}
-
 fn term(mappings: &Mappings, field: &str, value: &Value) -> String {
-    let value = text(value);
     let of_field = mappings.boost(field);
+    if let Some(shown) = ranges::term(mappings, field, value) {
+        return boosted(shown, of_field);
+    }
+    let value = text(value);
     let shown = match fields::lookup(mappings, field) {
         Some(FieldType::Text(text)) => {
             let shown = boosted(format!("{field}:{value}"), of_field);
@@ -226,49 +227,13 @@ fn term(mappings: &Mappings, field: &str, value: &Value) -> String {
                 shown
             };
         }
-        Some(kind) if integer_bounds(kind).is_some() => points(field, &value, &value),
+        Some(kind) if range::integer_bounds(kind).is_some() => range::points(field, &value, &value),
         _ => format!(
             "ConstantScore({field}:{})",
             mappings.normalize(field, value)
         ),
     };
     boosted(shown, of_field)
-}
-
-fn range(mappings: &Mappings, range: &Range) -> String {
-    let field = &range.field;
-    let bound = |value: &Option<Value>| value.as_ref().map(text);
-    if let Some((min, max)) = fields::lookup(mappings, field).and_then(integer_bounds) {
-        let number =
-            |value: &Option<Value>| value.as_ref().and_then(|v| text(v).parse::<i64>().ok());
-        let low = number(&range.gte)
-            .or_else(|| number(&range.gt).map(|gt| gt.saturating_add(1)))
-            .unwrap_or(min);
-        let high = number(&range.lte)
-            .or_else(|| number(&range.lt).map(|lt| lt.saturating_sub(1)))
-            .unwrap_or(max);
-        let (low, high) = (low.to_string(), high.to_string());
-        return format!(
-            "ApproximateScoreQuery(originalQuery={}, approximationQuery=Approximate({field}:[{low} TO {high}]))",
-            points(field, &low, &high)
-        );
-    }
-    let low = bound(&range.gte).or_else(|| bound(&range.gt));
-    let high = bound(&range.lte).or_else(|| bound(&range.lt));
-    let (open, close) = (
-        if range.gt.is_some() { '{' } else { '[' },
-        if range.lt.is_some() { '}' } else { ']' },
-    );
-    let shown = format!(
-        "{field}:{open}{} TO {}{close}",
-        low.as_deref().unwrap_or("*"),
-        high.as_deref().unwrap_or("*")
-    );
-    let is_text = matches!(fields::lookup(mappings, field), Some(FieldType::Text(_)));
-    if is_text || !mappings.has_doc_values(field) {
-        return shown;
-    }
-    format!("IndexOrDocValuesQuery(indexQuery={shown}, dvQuery={shown})")
 }
 
 /// Lucene's `BooleanQuery`: `must` as `+`, `must_not` as `-`, `should` bare and `filter` as `#`, in OpenSearch's

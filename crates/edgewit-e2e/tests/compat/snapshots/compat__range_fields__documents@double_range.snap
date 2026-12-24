@@ -1,0 +1,51 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "gte": 1.1,
+      "lt": 2.2
+    },
+    [
+      {
+        "gte": 1.1,
+        "lt": 2.2
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0
+    },
+    [
+      {
+        "gte": 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": "1e309"
+    },
+    "failed to parse field [r] of type [double_range] in document with id '1'. Preview of field's value: '1e309' <- illegal_argument_exception: [double] supports only finite values, but got [Infinity]"
+  ],
+  [
+    {
+      "gt": "x"
+    },
+    "failed to parse field [r] of type [double_range] in document with id '1'. Preview of field's value: 'x' <- number_format_exception: For input string: \"x\""
+  ],
+  [
+    {
+      "gte": 2,
+      "lte": 1.5
+    },
+    "failed to parse field [r] of type [double_range] in document with id '1'. Preview of field's value: 'null' <- illegal_argument_exception: min value (2.0) is greater than max value (1.5)"
+  ]
+]

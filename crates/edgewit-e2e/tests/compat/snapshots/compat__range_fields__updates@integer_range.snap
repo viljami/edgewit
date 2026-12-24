@@ -1,0 +1,181 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [r] conflicts with existing mapper:\n\tCannot update parameter [index] from [true] to [false]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [r] conflicts with existing mapper:\n\tCannot update parameter [index] from [true] to [false]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"r\":{\"index\":false,\"type\":\"integer_range\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [r] conflicts with existing mapper:\n\tCannot update parameter [doc_values] from [true] to [false]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [r] conflicts with existing mapper:\n\tCannot update parameter [doc_values] from [true] to [false]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"r\":{\"doc_values\":false,\"type\":\"integer_range\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [r] conflicts with existing mapper:\n\tCannot update parameter [store] from [false] to [true]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [r] conflicts with existing mapper:\n\tCannot update parameter [store] from [false] to [true]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"r\":{\"store\":true,\"type\":\"integer_range\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"r\":{\"coerce\":false,\"type\":\"integer_range\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"r\":{\"boost\":3,\"type\":\"integer_range\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"r\":{\"meta\":{\"a\":\"b\"},\"type\":\"integer_range\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"r\":{\"ignore_malformed\":true,\"type\":\"integer_range\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"r\":{\"type\":\"integer_range\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "mapper [r] cannot be changed from type [integer_range] to [long_range]",
+        "root_cause": [
+          {
+            "reason": "mapper [r] cannot be changed from type [integer_range] to [long_range]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"r\":{\"type\":\"long_range\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "mapper [r] cannot be changed from type [integer_range] to [date]",
+        "root_cause": [
+          {
+            "reason": "mapper [r] cannot be changed from type [integer_range] to [date]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"r\":{\"type\":\"date\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "mapper [r] cannot be changed from type [integer_range] to [keyword]",
+        "root_cause": [
+          {
+            "reason": "mapper [r] cannot be changed from type [integer_range] to [keyword]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"r\":{\"type\":\"keyword\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"strict\":{\"type\":\"integer_range\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "r": {
+              "type": "integer_range"
+            },
+            "strict": {
+              "type": "integer_range"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  }
+]

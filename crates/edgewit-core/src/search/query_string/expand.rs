@@ -13,6 +13,7 @@ use crate::{
     analysis::Analyzer,
     fields,
     mapping::{FieldType, Mappings, TextField},
+    ranges::Relation,
     search::{
         cross_fields,
         full_text::{Match, Operator as MatchOperator},
@@ -277,6 +278,7 @@ impl Expander<'_> {
                     lte: upper.clone().filter(|_| *include_upper),
                     format: None,
                     zone: self.query.zone.clone().unwrap_or_default(),
+                    relation: Relation::default(),
                     boost: boost * weight,
                 })
             })
