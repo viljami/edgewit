@@ -118,7 +118,7 @@
 
 | `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (3.50.0) |
 
-| `POST /{index}/_delete_by_query` | Delete by query; `routing` and `preference` choose the shards (7.6.0). A document written since the last refresh is a version conflict, here and in `_update_by_query` (vNEXT) |
+| `POST /{index}/_delete_by_query` | Delete by query; `routing` and `preference` choose the shards (7.6.0). A document written since the last refresh is a version conflict, here and in `_update_by_query` (15.1.0) |
 
 | `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source and routing; `routing` and `preference` choose the shards (7.6.0) |
 
@@ -146,7 +146,7 @@
 
 | `?scroll=` on `_search`, `GET`, `POST`, `DELETE /_search/scroll` | Scroll: pages over the index as it was when the scroll opened, with an exact total (5.2.0) and `slice` for parallel reads (3.45.0); in a cluster too, continued or freed through any node (3.45.0) |
 
-| `POST /{index}/_search/point_in_time`, `GET`, `DELETE /_search/point_in_time/_all`, `DELETE /_search/point_in_time` | Point in time; search it with `pit` in a `/_search` body. In a cluster too, used or freed through any node (3.45.0). Each search applies the roles of its own user (vNEXT) |
+| `POST /{index}/_search/point_in_time`, `GET`, `DELETE /_search/point_in_time/_all`, `DELETE /_search/point_in_time` | Point in time; search it with `pit` in a `/_search` body. In a cluster too, used or freed through any node (3.45.0). Each search applies the roles of its own user (15.1.0) |
 
 | `GET`, `POST [/{index}]/_msearch` | Multi-search, with `typed_keys`, `rest_total_hits_as_int` and `search_type` in the URL, and `ignore_unavailable` and `allow_no_indices` in a header (13.2.0) |
 

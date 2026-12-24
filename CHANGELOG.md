@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [15.1.0](https://github.com/viljami/edgewit/compare/v15.0.1...v15.1.0) - 2026-12-24
+
+### Added
+
+- point in time, _reindex and by-query requests for users with restricted roles
+
 ## [15.0.1](https://github.com/viljami/edgewit/compare/v15.0.0...v15.0.1) - 2026-12-24
 
 ### Fixed

@@ -255,9 +255,9 @@ A user with this role finds only the tickets whose `owner` is their own name, an
   showed the names and types of hidden fields, never their values.
 - **The filter stays private:** `_validate/query?explain=true` shows a user their query without the role's
   `dls`, as in OpenSearch.
-- **Copying and deleting by query** (vNEXT): `_reindex` copies the documents the user can read, without hidden fields and
+- **Copying and deleting by query** (15.1.0): `_reindex` copies the documents the user can read, without hidden fields and
   with masked values masked. `_delete_by_query` deletes only documents the user can read.
-- **Point in time** (vNEXT): each search of a point in time shows what its own user can read, whoever opened it. The user
+- **Point in time** (15.1.0): each search of a point in time shows what its own user can read, whoever opened it. The user
   needs `indices:data/read/search` on the indices of the point in time, not on every index.
 - **Refused for a restricted index**, with a 403, rather than answered in full: `_update` and updates in `_bulk` (as
   OpenSearch refuses them). `suggest` is refused for a role with `dls`: its words come from all documents.
