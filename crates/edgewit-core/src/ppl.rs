@@ -6,8 +6,9 @@
 use serde_json::{Value, json};
 
 use crate::{
-    error::IndexError, mapping::FieldType, search::validate::java_name, sql::SqlError,
-    sql::rows::Column,
+    mapping::FieldType,
+    search::validate::java_name,
+    sql::{Failure, SqlError, rows::Column},
 };
 
 pub mod parser;
@@ -50,12 +51,12 @@ pub fn unsupported(what: &str) -> SqlError {
     }
 }
 
-/// An error of the search the query ran as, answered with `status`.
+/// An error of the search the query ran as.
 #[must_use]
-pub fn engine(error: &IndexError, status: u16) -> SqlError {
+pub fn engine(error: &Failure) -> SqlError {
     SqlError {
-        status,
-        kind: java_name(error.kind.as_str()),
+        status: error.status,
+        kind: java_name(&error.kind),
         reason: error.reason.clone(),
         details: error.reason.clone(),
     }
