@@ -121,6 +121,11 @@ impl Pressure {
         &self.configured
     }
 
+    /// Counts what a client's request takes beyond its body, once bytes are added to it.
+    pub(crate) fn hold(self: &Arc<Self>) -> Held {
+        Held::new(Arc::clone(self), Stage::Coordinating)
+    }
+
     fn counts(&self) -> std::sync::MutexGuard<'_, Both> {
         self.counts.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -297,7 +302,8 @@ async fn discard(chunks: &mut BodyDataStream) {
     while let Some(Ok(_)) = chunks.next().await {}
 }
 
-/// Whether a request writes documents its body holds: `_bulk`, or `_doc`, `_create` or `_update` in an index.
+/// Whether a request writes documents its body holds: `_bulk`, metrics (ADR 0175), or `_doc`, `_create` or `_update`
+/// in an index.
 fn is_write(method: &Method, path: &str) -> bool {
     if !matches!(*method, Method::PUT | Method::POST) {
         return false;
@@ -305,7 +311,13 @@ fn is_write(method: &Method, path: &str) -> bool {
     let parts: Vec<&str> = path.trim_matches('/').split('/').collect();
     matches!(
         parts[..],
-        ["_bulk"] | [_, "_bulk" | "_doc"] | [_, "_doc" | "_create" | "_update", _]
+        ["_bulk"]
+            | [_, "_bulk" | "_doc"]
+            | [_, "_doc" | "_create" | "_update", _]
+            | ["_otlp", "v1", "metrics"]
+            | [_, "_otlp", "v1", "metrics"]
+            | ["_prometheus", "api", "v1", "write"]
+            | [_, "_prometheus", "api", "v1", "write"]
     )
 }
 

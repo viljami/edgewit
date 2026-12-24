@@ -297,3 +297,21 @@ fn an_endpoint_missing_from_the_table_is_closed(#[case] method: &str, #[case] pa
 fn path_segments_are_percent_decoded(#[case] segment: &str, #[case] decoded: &str) {
     assert_eq!(percent_decode(segment), decoded);
 }
+
+/// As the `_bulk` they are written with.
+#[rstest]
+#[case::otlp("/_otlp/v1/metrics", "metrics-otel-v1")]
+#[case::otlp_into("/logs/_otlp/v1/metrics", "logs")]
+#[case::prometheus("/_prometheus/api/v1/write", "metrics-otel-v1")]
+#[case::prometheus_into("/logs/_prometheus/api/v1/write", "logs")]
+fn metrics_need_the_permissions_of_a_bulk(#[case] path: &str, #[case] target: &str) {
+    assert_eq!(
+        classify("POST", path),
+        Access::Check(Required {
+            cluster: vec!["indices:data/write/bulk"],
+            indices: vec![("indices:data/write/bulk[s]", target.to_owned())],
+            creates: true,
+            ..Required::default()
+        })
+    );
+}

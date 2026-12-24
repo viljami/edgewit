@@ -62,9 +62,12 @@ changelog_include = [
 
 # New crates under crates/ must be added here too. release-plz looks for every `git_only` crate in the last release's tag
 # and fails when one is not there, so a new crate starts with `release = false` and `git_only = false` (`release = false`
-# alone does not stop the look). After the first release that has it, a crate that ships changes to
-# `version_group = "edgewit"`, or its changes do not count towards a release; a test helper stays as it is. Its
-# version is the workspace's either way.
+# alone does not stop the look). It also starts with `version = "0.0.0"` in its Cargo.toml, not the workspace's version:
+# a release that merges while the PR of the new crate is open would leave the workspace's old version in the PR's lock
+# file, and main would not build with `--locked`.
+# After the first release that has it, a crate that ships changes to `version_group = "edgewit"` here and to
+# `version.workspace = true` in its Cargo.toml, in a PR that merges before the next release does. Without that its
+# changes do not count towards a release. A test helper stays as it is.
 [[package]]
 name = "edgewit-cluster"
 version_group = "edgewit"
@@ -109,6 +112,11 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-testkit-mmdb"
+release = false
+git_only = false
+
+[[package]]
+name = "edgewit-metrics"
 release = false
 git_only = false
 

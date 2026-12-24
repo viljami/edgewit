@@ -24,12 +24,15 @@ edgewit-core = { path = "../edgewit-core" }
 # Notification channels: their configuration, messages and mail (ADR 0194).
 edgewit-alerting = { path = "../edgewit-alerting" }
 edgewit-notifications = { path = "../edgewit-notifications" }
+edgewit-metrics = { path = "../edgewit-metrics" }
 edgewit-objectstore = { path = "../edgewit-objectstore" }
 edgewit-crypto = { path = "../edgewit-crypto" }
 # Users, roles and permissions when `security.enabled` is on (ADR 0030).
 edgewit-security = { path = "../edgewit-security" }
 # Joins the fan-out of a search or a bulk over the nodes of a cluster (ADR 0022). Already in the tree through axum.
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
+# Metrics that a client sent with `Content-Encoding: gzip` (ADR 0175): Rust only, no zlib.
+flate2 = "1.1"
 # Already in the tree through tantivy: the file system sizes `_nodes/stats` reports, without unsafe code.
 fs4 = { version = "0.13.1", default-features = false }
 http-body-util = "0.1.5"
@@ -49,6 +52,10 @@ mimalloc = { version = "0.1.52", default-features = false }
 # The shard phase of a search between nodes (ADR 0022): a compact serde format that, unlike JSON, carries the
 # infinities aggregation states hold.
 postcard = { version = "1.1", default-features = false, features = ["alloc"] }
+# What a Prometheus sends by remote write (ADR 0190).
+snap = "1.1"
+# The ids of metrics (ADR 0175), a SHA-256 of what they say. Already in the tree through rustls.
+ring = "0.17.14"
 # Users and roles in LDAP and Active Directory (ADR 0192): the protocol alone, over the rustls below.
 ldap3 = { version = "0.12.1", default-features = false, features = ["tls-rustls-ring"] }
 # HTTPS (ADR 0021): rustls with ring, both already in the tree; no OpenSSL, no C toolchain for aws-lc.

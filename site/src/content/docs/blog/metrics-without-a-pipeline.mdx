@@ -1,0 +1,74 @@
+---
+title: 'Metrics without a pipeline'
+description: 'Edgewit takes OpenTelemetry metrics and Prometheus remote write itself, so a small device needs no Data Prepper beside its search server.'
+date: 2026-12-23T22:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'We killed Edgewit while a Prometheus was writing to it. When it came back, all 5,449 samples were there, each once.'
+---
+
+A pump controller measures its flow, a Raspberry Pi its temperature. Both speak OpenTelemetry or Prometheus. OpenSearch
+speaks neither, so its answer is Data Prepper, a Java service that runs beside the server. On a device with a gigabyte of
+memory there is no room for it.
+
+Edgewit now takes both itself.
+
+## One setting
+
+For anything with an OpenTelemetry SDK, it is an environment variable:
+
+```sh
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:9200/_otlp
+```
+
+For a Prometheus, it is a URL in `prometheus.yml`:
+
+```yaml
+remote_write:
+  - url: http://localhost:9200/_prometheus/api/v1/write
+```
+
+The first request creates the data stream `metrics-otel-v1` with its mapping. The
+[guide](../../guides/metrics/) adds the password, a user that may only send, and a policy that keeps a month.
+
+## Pull the plug
+
+Devices lose power. We let Prometheus 3.8 scrape itself and a small test target every three seconds and send everything to
+Edgewit, then stopped Edgewit with `kill -9`, waited six seconds and started it again.
+
+| | Samples |
+|---|---|
+| Scraped by Prometheus | 5,773 |
+| Of those `NaN` or infinite, which are left out | 324 |
+| Sent more than once, because no answer came | 7,836 |
+| **Stored in Edgewit** | **5,449** |
+
+5,773 less 324 is 5,449: nothing is lost, and nothing is there twice. Edgewit answers only when a sample is safe on disk, so
+Prometheus knows what to send again. And a document's `_id` is made of what it says, so a second copy is recognized.
+
+## Next to your logs
+
+A measurement is a document like any other:
+
+```json
+{
+  "@timestamp": "2026-12-23T15:58:24.227000000Z",
+  "name": "temperature_celsius",
+  "kind": "GAUGE",
+  "value": 21.5,
+  "serviceName": "greenhouse",
+  "attributes": {"room": "north", "instance": "127.0.0.1:9777", "job": "greenhouse"}
+}
+```
+
+So the search, the aggregations, the Grafana dashboards and the [forwarding to a central
+OpenSearch](../../guides/forwarding/) that you have for logs work for metrics too. The field names are those of
+Data Prepper, so a dashboard made for its OpenTelemetry metrics fits.
+
+## What it is not
+
+Edgewit is no time series database. A sample is a document and takes about a hundred bytes, where Prometheus needs one or two,
+and there is no PromQL. That is fine for the metrics of a device or a site, kept for weeks. For a thousand servers, keep your
+Prometheus.
+
+Logs and traces do not come this way yet. If you need them, [tell us](https://github.com/viljami/edgewit/discussions).

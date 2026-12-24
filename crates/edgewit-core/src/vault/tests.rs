@@ -1,4 +1,10 @@
-use std::{fs, path::Path, sync::Arc};
+use std::{
+    fs,
+    path::Path,
+    sync::Arc,
+    thread,
+    time::{Duration, Instant},
+};
 
 use tempfile::TempDir;
 
@@ -87,6 +93,25 @@ fn fill(dir: &Path) {
     put(&engine, "committed");
     engine.commit_all().unwrap();
     put(&engine, "logged");
+    drop(engine);
+    wait_for_stores(dir);
+}
+
+/// Waits until tantivy has written every document store under `dir`. A writer that is dropped with a document it has
+/// not committed leaves that to a thread nobody joins, which would write a plain file after the others are sealed.
+fn wait_for_stores(dir: &Path) {
+    let is_unwritten = |path: &PathBuf| {
+        path.extension().is_some_and(|end| end == "store") && fs::metadata(path).unwrap().len() == 0
+    };
+    let start = Instant::now();
+    while files(dir).iter().any(is_unwritten) {
+        assert!(
+            start.elapsed() < Duration::from_secs(60),
+            "{:?}",
+            files(dir)
+        );
+        thread::sleep(Duration::from_millis(1));
+    }
 }
 
 fn assert_filled(dir: &Path) {

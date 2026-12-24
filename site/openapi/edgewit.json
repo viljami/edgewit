@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "8.4.0"
+    "version": "9.0.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2244,6 +2244,34 @@
         "summary": "Handles `GET /_nodes/{target}`: `target` is a comma list of metrics when every entry is one, else of node ids,\nnames or patterns (`_all`, `_local`, `_cluster_manager`), as OpenSearch reads it."
       }
     },
+    "/_otlp/v1/metrics": {
+      "post": {
+        "description": "# Errors\n\nThose of OTLP over HTTP: 415 for a body that is neither protobuf nor JSON, 400 for one that cannot be read, and 429\nor 503 for one to send again. Data points that cannot be stored are counted in a 200.",
+        "operationId": "otlp_metrics",
+        "requestBody": {
+          "content": {
+            "application/x-protobuf": {
+              "schema": {
+                "items": {
+                  "format": "int32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "description": "An OTLP `ExportMetricsServiceRequest`, in protobuf or (`application/json`) JSON, as it is or with `Content-Encoding: gzip`.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "An OTLP `ExportMetricsServiceResponse`; `partial_success` counts the data points that were not stored."
+          }
+        },
+        "summary": "Handles `POST /_otlp/v1/metrics`: stores OpenTelemetry metrics in the data stream `metrics-otel-v1`."
+      }
+    },
     "/_plugins/_alerting/monitors": {
       "post": {
         "description": "# Errors\n\n400 for a monitor that cannot be used, 404 for an index that is not there, 403 when the user may not search it.",
@@ -3546,6 +3574,34 @@
         "summary": "Handles `POST /_plugins/_sql/close`: frees a cursor's scroll."
       }
     },
+    "/_prometheus/api/v1/write": {
+      "post": {
+        "description": "# Errors\n\n400 when a sample cannot be stored, though the others are; 415 for remote write 2.0; and 503 when the request is to\nbe sent again.",
+        "operationId": "remote_write",
+        "requestBody": {
+          "content": {
+            "application/x-protobuf": {
+              "schema": {
+                "items": {
+                  "format": "int32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "description": "A `prometheus.WriteRequest` of Prometheus remote write 1.0, with `Content-Encoding: snappy`.",
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Every sample is stored."
+          }
+        },
+        "summary": "Handles `POST /_prometheus/api/v1/write`: stores the samples of a Prometheus in the data stream `metrics-otel-v1`."
+      }
+    },
     "/_prometheus/metrics": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter; the indices cannot be read.",
@@ -4587,16 +4643,143 @@
     "/_template": {
       "get": {
         "description": "# Errors\n\n400 for an unrecognized parameter.",
-        "operationId": "legacy",
+        "operationId": "get_all",
         "responses": {
           "200": {
             "content": {
               "application/json": {}
             },
-            "description": "An empty object: no legacy templates."
+            "description": "Every legacy template, by name."
           }
         },
-        "summary": "Handles `GET /_template`: the legacy templates. Edgewit keeps only composable ones (`_index_template`), so there\nare none, as on an OpenSearch cluster that never had one."
+        "summary": "Handles `GET /_template`: every legacy template."
+      }
+    },
+    "/_template/{name}": {
+      "delete": {
+        "description": "# Errors\n\n404 `index_template_missing_exception`.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The template's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The template was deleted."
+          }
+        },
+        "summary": "Handles `DELETE /_template/{name}`: `name` may have `*` globs."
+      },
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "Template names or `*` globs.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The matching templates, by name."
+          },
+          "404": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "An empty object: no template matches."
+          }
+        },
+        "summary": "Handles `GET /_template/{name}`: `name` is a comma list of names and `*` globs. Without a match it is a 404 with an empty\nobject."
+      },
+      "head": {
+        "operationId": "head",
+        "parameters": [
+          {
+            "description": "The template's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It exists."
+          },
+          "404": {
+            "description": "It does not."
+          }
+        },
+        "summary": "Handles `HEAD /_template/{name}`: 200 when it exists, else 404, without a body."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `PUT`.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The template's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The template was stored."
+          }
+        },
+        "summary": "Handles `POST /_template/{name}`, the same as `PUT`."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a refused body, or an existing name with `create`.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The template's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The template was stored."
+          }
+        },
+        "summary": "Handles `PUT /_template/{name}`: creates or replaces the template; with `?create=true` only creates."
       }
     },
     "/_validate/query": {
@@ -5956,6 +6139,84 @@
         "summary": "Handles `POST /{index}/_open`."
       }
     },
+    "/{index}/_otlp/v1/metrics": {
+      "post": {
+        "description": "# Errors\n\nThose of `POST /_otlp/v1/metrics`.",
+        "operationId": "otlp_metrics_into",
+        "parameters": [
+          {
+            "description": "The index, alias or data stream to write to. A missing one is created as a data stream.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-protobuf": {
+              "schema": {
+                "items": {
+                  "format": "int32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "description": "An OTLP `ExportMetricsServiceRequest`, in protobuf or (`application/json`) JSON, as it is or with `Content-Encoding: gzip`.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "An OTLP `ExportMetricsServiceResponse`; `partial_success` counts the data points that were not stored."
+          }
+        },
+        "summary": "Handles `POST /{index}/_otlp/v1/metrics`: stores OpenTelemetry metrics in the index or data stream of the path."
+      }
+    },
+    "/{index}/_prometheus/api/v1/write": {
+      "post": {
+        "description": "# Errors\n\nThose of `POST /_prometheus/api/v1/write`.",
+        "operationId": "remote_write_into",
+        "parameters": [
+          {
+            "description": "The index, alias or data stream to write to. A missing one is created as a data stream.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-protobuf": {
+              "schema": {
+                "items": {
+                  "format": "int32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "description": "A `prometheus.WriteRequest` of Prometheus remote write 1.0, with `Content-Encoding: snappy`.",
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Every sample is stored."
+          }
+        },
+        "summary": "Handles `POST /{index}/_prometheus/api/v1/write`: stores the samples of a Prometheus in the index or data stream of\nthe path."
+      }
+    },
     "/{index}/_recovery": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value, a 404 for a missing index.",
@@ -6030,6 +6291,38 @@
           }
         },
         "summary": "Handles `POST /{index}/_refresh` for a multi-target expression."
+      }
+    },
+    "/{index}/_scale": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad body, an index that is not remote-backed or a node outside a cluster, 404 for a missing index, 500\nwhen the index is that way already.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The name of an index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`acknowledged`."
+          },
+          "400": {
+            "description": "A bad body, or an index that is not remote-backed."
+          },
+          "404": {
+            "description": "No such index."
+          }
+        },
+        "summary": "Handles `POST /{index}/_scale`: a step of it on the cluster manager."
       }
     },
     "/{index}/_search": {
