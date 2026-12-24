@@ -1,8 +1,10 @@
-//! The parameters of `combined_fields` and of the rules of `intervals`, read as OpenSearch's object parsers read them.
+//! The parameters of `combined_fields`, of `more_like_this` and of the rules of `intervals`, read as OpenSearch's object parsers read them.
+
+use std::str::FromStr;
 
 use crate::{
     error::{ErrorKind, IndexError},
-    json_tree::{Field, Kind, Node},
+    json_tree::{Field, Kind, Node, Pos},
 };
 
 /// The parameters of the rule `name`.
@@ -26,14 +28,19 @@ pub fn whole(rule: &str, param: &Field) -> Result<i32, IndexError> {
     let (Kind::Number(_) | Kind::String(_)) = &param.value.kind else {
         return Err(refused(rule, param));
     };
-    let text = param.value.as_text();
+    number(&param.value).map_err(|why| failed(rule, param, why))
+}
+
+/// What Java's `intValue` or `longValue` makes of a number, or of a text of one.
+pub fn number<T: FromStr>(node: &Node) -> Result<T, IndexError> {
+    let text = node.as_text();
     let number = text
         .trim()
         .parse::<f64>()
         .ok()
         .filter(|number| number.is_finite());
     let cut = number.and_then(|number| format!("{:.0}", number.trunc()).parse().ok());
-    cut.ok_or_else(|| failed(rule, param, IndexError::number_format(&text)))
+    cut.ok_or_else(|| IndexError::number_format(&text))
 }
 
 /// `true` or `false`, also as text.
@@ -43,14 +50,28 @@ pub fn flag(rule: &str, param: &Field) -> Result<bool, IndexError> {
         Kind::String(text) => match text.as_str() {
             "true" => Ok(true),
             "false" | "" => Ok(false),
-            other => {
-                let why = format!(
-                    "Failed to parse value [{other}] as only [true] or [false] are allowed."
-                );
-                Err(failed(rule, param, IndexError::illegal_argument(why)))
-            }
+            other => Err(failed(rule, param, not_a_flag(other))),
         },
         _ => Err(refused(rule, param)),
+    }
+}
+
+/// OpenSearch's error for `text`, which is neither `true` nor `false`.
+pub fn not_a_flag(text: &str) -> IndexError {
+    IndexError::illegal_argument(format!(
+        "Failed to parse value [{text}] as only [true] or [false] are allowed."
+    ))
+}
+
+/// A value that is no object and no list, as text.
+pub fn text(node: &Node) -> Result<String, IndexError> {
+    match node.kind {
+        Kind::Null | Kind::Array(_) | Kind::Object(_) => {
+            let Pos { line, col } = node.pos;
+            let why = format!("Can't get text on a {} at {line}:{col}", node.token());
+            Err(IndexError::of(ErrorKind::IllegalStateException, why))
+        }
+        _ => Ok(node.as_text()),
     }
 }
 

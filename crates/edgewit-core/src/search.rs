@@ -39,6 +39,7 @@ pub mod lucene_regex;
 pub mod match_none;
 pub mod metadata;
 pub mod minimum;
+pub mod more_like_this;
 pub mod multi_match;
 pub mod named;
 pub mod narrow;

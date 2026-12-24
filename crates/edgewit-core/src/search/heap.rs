@@ -34,12 +34,27 @@ impl<K: PartialOrd, V> Heap<K, V> {
         }
     }
 
+    /// Takes the first entry out.
+    pub fn pop(&mut self) -> Option<(K, V)> {
+        let last = self.0.pop()?;
+        if self.0.is_empty() {
+            return Some(last);
+        }
+        let first = std::mem::replace(&mut self.0[0], last);
+        self.sift_down();
+        Some(first)
+    }
+
     /// Puts `entry` in the place of the first one.
     pub fn replace_first(&mut self, entry: (K, V)) {
         let Some(first) = self.0.first_mut() else {
             return;
         };
         *first = entry;
+        self.sift_down();
+    }
+
+    fn sift_down(&mut self) {
         let mut at = 0;
         loop {
             let (left, right) = (2 * at + 1, 2 * at + 2);

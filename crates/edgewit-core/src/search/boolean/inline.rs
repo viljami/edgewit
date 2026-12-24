@@ -87,6 +87,9 @@ pub(super) fn pure_disjunction(
                 Err(_) => Ok(None),
             }
         }
+        Query::MoreLikeThis(inner) => {
+            pure_disjunction(&super::super::more_like_this::rewrite(ctx, inner)?, ctx)
+        }
         Query::MultiMatch(inner) if inner.kind == Type::CrossFields => pure_disjunction(
             &super::super::cross_fields::rewrite(ctx.mappings, inner),
             ctx,

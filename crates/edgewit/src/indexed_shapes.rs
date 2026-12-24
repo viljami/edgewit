@@ -1,5 +1,5 @@
 //! `indexed_shape` (ADR 0199), a `geo_shape` query whose shape is in a document, and `percolate` with the `id` of a document
-//! (ADR 0240). The document is read before the search runs, by a `GET` of its own that goes the way of any other:
+//! (ADR 0240), and the documents in a `more_like_this` ([`liked`]). A document is read before the search runs, by a `GET` of its own that goes the way of any other:
 //! whichever node has the document, and only as far as the caller may read it. What was found then goes with the request.
 
 use std::sync::Arc;
@@ -16,10 +16,13 @@ use edgewit_core::{
     error::{ErrorKind, IndexError},
     search::shape_query::indexed::{self, Place},
 };
+use edgewit_security::action::percent_decode;
 use serde_json::Value;
 use tower::ServiceExt;
 
 use crate::{limits::is_too_large, sm_jobs::encode};
+
+mod liked;
 
 /// `router` behind this module. It goes outside users and roles, which check each `GET` too.
 pub fn layer(router: Router) -> Router {
@@ -43,17 +46,23 @@ async fn take(State(reads): State<Arc<Router>>, request: Request, next: Next) ->
         Ok(text) if indexed::may_be_in(&body) => text,
         _ => return next.run(Request::from_parts(parts, body.into())).await,
     };
+    let mut target = target(parts.uri.path());
     let filled = if parts.uri.path().ends_with("/_msearch") {
+        let of_all = target.clone();
         let mut lines = Vec::new();
-        for line in text.split('\n') {
-            match fill(&reads, &parts, line).await {
+        for (at, line) in text.split('\n').enumerate() {
+            // The line before a search names its indices.
+            if at % 2 == 0 {
+                target = named_by(line).unwrap_or_else(|| of_all.clone());
+            }
+            match fill(&reads, &parts, &target, line).await {
                 Ok(line) => lines.push(line),
                 Err(refused) => return refused,
             }
         }
         lines.join("\n")
     } else {
-        match fill(&reads, &parts, text).await {
+        match fill(&reads, &parts, &target, text).await {
             Ok(text) => text,
             Err(refused) => return refused,
         }
@@ -75,11 +84,35 @@ fn has_query(path: &str) -> bool {
     )
 }
 
-/// `text`, a search, with what it asks of documents; the answer to a caller who is not known.
-async fn fill(reads: &Router, parts: &Parts, text: &str) -> Result<String, Response> {
+/// The indices that a request to `path` is for; empty for all.
+fn target(path: &str) -> String {
+    let first = path.trim_matches('/').split('/').next().unwrap_or_default();
+    if first.starts_with('_') && first != "_all" {
+        return String::new();
+    }
+    percent_decode(first)
+}
+
+/// The indices that `header`, a line of a `_msearch`, names.
+fn named_by(header: &str) -> Option<String> {
+    let header: Value = serde_json::from_str(header).ok()?;
+    match header.get("index")? {
+        Value::Array(names) => {
+            let names: Vec<&str> = names.iter().filter_map(Value::as_str).collect();
+            Some(names.join(","))
+        }
+        name => name.as_str().map(str::to_owned),
+    }
+}
+
+/// `text`, a search of `target`, with what it asks of documents; the answer to a caller who is not known.
+async fn fill(reads: &Router, parts: &Parts, target: &str, text: &str) -> Result<String, Response> {
     let mut found = Vec::new();
     for place in indexed::places(text) {
-        let shape = read(reads, parts, &place).await?;
+        let shape = match place.words() {
+            Some(request) => liked::read(reads, parts, (&place, request), target).await?,
+            None => read(reads, parts, &place).await?,
+        };
         found.push((place, shape));
     }
     Ok(indexed::fill(text, &found))

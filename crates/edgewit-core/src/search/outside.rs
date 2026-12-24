@@ -76,6 +76,10 @@ fn is_held(leaf: &Query, mappings: &Mappings) -> bool {
             query.fields.is_empty() || all(&multi_match::expand(mappings, &query.fields))
         }
         Query::CombinedWord(query) => all(&query.fields),
+        Query::MoreLikeThis(query) => {
+            let mut named = query.fields.iter().flatten();
+            named.all(|field| mappings.holds("", field))
+        }
         Query::Blended(query) => all(&query.fields),
         Query::Fuzzy(query) => all(&query.fields),
         Query::Exists { field, .. } if is_group(mappings, field) => {
@@ -130,6 +134,11 @@ fn held(leaf: &Query, mappings: &Mappings) -> Option<Query> {
         Query::CombinedFields(query) => {
             query.fields = multi_match::expand(mappings, &query.fields);
             &mut query.fields
+        }
+        Query::MoreLikeThis(query) => {
+            let fields = query.fields.as_mut()?;
+            fields.retain(|field| mappings.holds("", field));
+            return (!fields.is_empty()).then_some(left);
         }
         Query::CombinedWord(query) => &mut query.fields,
         Query::Blended(query) => &mut query.fields,

@@ -300,7 +300,12 @@ fn whole<T: std::str::FromStr>(value: &Node, kind: &str) -> Result<T, IndexError
     })
 }
 
-fn analyzers(value: &Node) -> Result<BTreeMap<String, String>, IndexError> {
+/// The analyzers of a `per_field_analyzer`, by field.
+///
+/// # Errors
+///
+/// OpenSearch's for a value that is no object of texts.
+pub fn analyzers(value: &Node) -> Result<BTreeMap<String, String>, IndexError> {
     let Some(fields) = value.fields() else {
         return Err(refused("field [per_field_analyzer] must be an object"));
     };
@@ -309,10 +314,26 @@ fn analyzers(value: &Node) -> Result<BTreeMap<String, String>, IndexError> {
         None => Err(IndexError::parse(format!(
             "expecting the analyzer at [{}] to be a String, but found [{}] instead",
             field.name,
-            field.value.token()
+            java_class(&field.value)
         ))),
     };
     fields.iter().map(read).collect()
+}
+
+/// How Java names what OpenSearch reads `value` into.
+fn java_class(value: &Node) -> &'static str {
+    match &value.kind {
+        Kind::Null => "null",
+        Kind::Bool(_) => "class java.lang.Boolean",
+        Kind::String(_) => "class java.lang.String",
+        Kind::Array(_) => "class java.util.ArrayList",
+        Kind::Object(_) => "class java.util.HashMap",
+        Kind::Number(_) => match value.as_text() {
+            text if text.parse::<i32>().is_ok() => "class java.lang.Integer",
+            text if text.parse::<i64>().is_ok() => "class java.lang.Long",
+            _ => "class java.lang.Double",
+        },
+    }
 }
 
 fn filter(value: &Node) -> Result<Filter, IndexError> {
