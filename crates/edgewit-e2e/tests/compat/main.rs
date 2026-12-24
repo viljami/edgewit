@@ -16,6 +16,7 @@ mod response;
 #[path = "../common/transcript.rs"]
 mod transcript;
 
+mod address_order;
 mod aggregations;
 mod aliases;
 mod analysis_char_filters;
@@ -48,6 +49,7 @@ mod cat_tables;
 mod cluster_apis;
 mod cluster_state;
 mod cluster_stats;
+mod collapse_groups;
 mod component_templates;
 mod composite;
 mod composite_missing;

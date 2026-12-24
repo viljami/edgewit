@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/collapse_groups.rs
+expression: shown
+---
+[
+  500,
+  "search_exception",
+  "cannot use `collapse` in conjunction with `rescore`"
+]

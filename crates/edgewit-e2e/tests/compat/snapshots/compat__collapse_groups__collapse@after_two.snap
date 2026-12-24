@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/collapse_groups.rs
+expression: shown
+---
+[
+  500,
+  "search_exception",
+  "collapse field and sort field must be the same when use `collapse` in conjunction with `search_after`"
+]

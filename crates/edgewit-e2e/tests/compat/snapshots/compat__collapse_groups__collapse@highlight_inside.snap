@@ -1,0 +1,105 @@
+---
+source: crates/edgewit-e2e/tests/compat/collapse_groups.rs
+expression: shown
+---
+[
+  {
+    "hits": [
+      {
+        "_id": "0",
+        "_index": "INDEX",
+        "_score": null,
+        "fields": {
+          "k": [
+            "a"
+          ]
+        },
+        "inner_hits": {
+          "x": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "INDEX",
+                  "_score": null,
+                  "highlight": {
+                    "t": [
+                      "<em>red</em> fox"
+                    ]
+                  },
+                  "sort": [
+                    0
+                  ]
+                },
+                {
+                  "_id": "1",
+                  "_index": "INDEX",
+                  "_score": null,
+                  "highlight": {
+                    "t": [
+                      "<em>red</em>"
+                    ]
+                  },
+                  "sort": [
+                    1
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          }
+        },
+        "sort": [
+          0
+        ]
+      },
+      {
+        "_id": "2",
+        "_index": "INDEX",
+        "_score": null,
+        "inner_hits": {
+          "x": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "2",
+                  "_index": "INDEX",
+                  "_score": null,
+                  "sort": [
+                    2
+                  ]
+                },
+                {
+                  "_id": "4",
+                  "_index": "INDEX",
+                  "_score": null,
+                  "sort": [
+                    4
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          }
+        },
+        "sort": [
+          2
+        ]
+      }
+    ],
+    "max_score": null,
+    "total": {
+      "relation": "eq",
+      "value": 6
+    }
+  },
+  null
+]

@@ -1,0 +1,159 @@
+---
+source: crates/edgewit-e2e/tests/compat/collapse_groups.rs
+expression: shown
+---
+[
+  {
+    "hits": [
+      {
+        "_id": "0",
+        "_index": "INDEX",
+        "_score": null,
+        "fields": {
+          "k": [
+            "a"
+          ]
+        },
+        "inner_hits": {
+          "x": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_index": "INDEX",
+                  "_score": null,
+                  "_source": {
+                    "dd": 1.5,
+                    "f": 1.5,
+                    "hf": 1.5,
+                    "k": "a",
+                    "l": 5,
+                    "n": 0,
+                    "s": 2,
+                    "t": "red fox",
+                    "u": 18446744073709551615
+                  },
+                  "sort": [
+                    0
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          },
+          "y": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_index": "INDEX",
+                  "_score": null,
+                  "_source": {
+                    "n": 1
+                  },
+                  "sort": [
+                    1
+                  ]
+                },
+                {
+                  "_id": "0",
+                  "_index": "INDEX",
+                  "_score": null,
+                  "_source": {
+                    "n": 0
+                  },
+                  "sort": [
+                    0
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          }
+        },
+        "sort": [
+          0
+        ]
+      },
+      {
+        "_id": "2",
+        "_index": "INDEX",
+        "_score": null,
+        "inner_hits": {
+          "x": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "2",
+                  "_index": "INDEX",
+                  "_score": null,
+                  "_source": {
+                    "n": 2
+                  },
+                  "sort": [
+                    2
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          },
+          "y": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "4",
+                  "_index": "INDEX",
+                  "_score": null,
+                  "_source": {
+                    "n": 4
+                  },
+                  "sort": [
+                    4
+                  ]
+                },
+                {
+                  "_id": "2",
+                  "_index": "INDEX",
+                  "_score": null,
+                  "_source": {
+                    "n": 2
+                  },
+                  "sort": [
+                    2
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          }
+        },
+        "sort": [
+          2
+        ]
+      }
+    ],
+    "max_score": null,
+    "total": {
+      "relation": "eq",
+      "value": 6
+    }
+  },
+  null
+]

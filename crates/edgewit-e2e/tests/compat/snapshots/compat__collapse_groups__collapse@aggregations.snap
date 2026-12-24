@@ -1,0 +1,51 @@
+---
+source: crates/edgewit-e2e/tests/compat/collapse_groups.rs
+expression: shown
+---
+[
+  {
+    "hits": [
+      {
+        "_id": "5",
+        "_index": "INDEX",
+        "_score": null,
+        "fields": {
+          "k": [
+            "c"
+          ]
+        },
+        "sort": [
+          5
+        ]
+      }
+    ],
+    "max_score": null,
+    "total": {
+      "relation": "eq",
+      "value": 6
+    }
+  },
+  {
+    "k": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": "a"
+        },
+        {
+          "doc_count": 1,
+          "key": "b"
+        },
+        {
+          "doc_count": 1,
+          "key": "c"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    },
+    "n": {
+      "value": 2.5
+    }
+  }
+]

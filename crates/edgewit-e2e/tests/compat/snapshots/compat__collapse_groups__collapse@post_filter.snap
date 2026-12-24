@@ -1,0 +1,50 @@
+---
+source: crates/edgewit-e2e/tests/compat/collapse_groups.rs
+expression: shown
+---
+[
+  {
+    "hits": [
+      {
+        "_id": "3",
+        "_index": "INDEX",
+        "_score": null,
+        "fields": {
+          "k": [
+            "b"
+          ]
+        },
+        "sort": [
+          3
+        ]
+      },
+      {
+        "_id": "2",
+        "_index": "INDEX",
+        "_score": null,
+        "sort": [
+          2
+        ]
+      },
+      {
+        "_id": "1",
+        "_index": "INDEX",
+        "_score": null,
+        "fields": {
+          "k": [
+            "a"
+          ]
+        },
+        "sort": [
+          1
+        ]
+      }
+    ],
+    "max_score": null,
+    "total": {
+      "relation": "eq",
+      "value": 4
+    }
+  },
+  null
+]

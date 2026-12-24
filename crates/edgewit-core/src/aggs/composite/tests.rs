@@ -3,7 +3,7 @@ use std::cmp::Ordering;
 use rstest::rstest;
 use serde_json::{Map, Value, json};
 
-use super::{Composite, SourceSpec, collapse, compare, value_order};
+use super::{Composite, SourceSpec, collapse, value_order};
 use crate::aggs::request::{Agg, AggKind, Source};
 
 fn spec(name: &str, descending: bool) -> SourceSpec {
@@ -77,12 +77,8 @@ fn the_chain_becomes_buckets_keyed_by_every_source() {
 }
 
 #[test]
-fn after_pages_past_its_key_and_desc_reverses_a_source() {
-    let aggs = [composite(
-        vec![spec("k", true), spec("n", false)],
-        10,
-        Some(json!({"k": "b", "n": 2})),
-    )];
+fn desc_reverses_a_source() {
+    let aggs = [composite(vec![spec("k", true), spec("n", false)], 10, None)];
     let mut rendered = chain();
 
     collapse(&aggs, &mut rendered).unwrap();
@@ -95,7 +91,11 @@ fn after_pages_past_its_key_and_desc_reverses_a_source() {
         .collect();
     assert_eq!(
         keys,
-        [&json!({"k": "a", "n": 1}), &json!({"k": "a", "n": 3})]
+        [
+            &json!({"k": "b", "n": 2}),
+            &json!({"k": "a", "n": 1}),
+            &json!({"k": "a", "n": 3})
+        ]
     );
 }
 
@@ -128,14 +128,7 @@ fn no_documents_give_no_buckets_and_no_after_key() {
 
 #[test]
 fn numbers_compare_as_numbers_and_text_as_bytes() {
-    let only = Composite {
-        sources: vec![spec("x", false)],
-        size: 10,
-        after: None,
-        multi: None,
-    };
-    let order =
-        |a: Value, b: Value| compare(&only, &object(json!({"x": a})), &object(json!({"x": b})));
+    let order = |a: Value, b: Value| spec("x", false).compare(Some(&a), Some(&b));
     assert_eq!(order(json!(9), json!(10)), std::cmp::Ordering::Less);
     assert_eq!(order(json!("B"), json!("a")), std::cmp::Ordering::Less);
 }
