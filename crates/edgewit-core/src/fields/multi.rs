@@ -8,11 +8,11 @@ use super::{Indexed, walk::read_points};
 use crate::{completion, geo, mapping::FieldType};
 
 /// The value that the multi-fields of `field`, a type other than `text`, read for its `value`: the same one, but for the
-/// geohash of a point and the texts of a `completion` field; `None` when there is none, as for a shape.
+/// geohash of a point and the texts of a `completion` field; `None` when they read nothing, as for a shape.
 #[must_use]
 pub(crate) fn seen<'a>(field: &FieldType, value: &'a Value) -> Option<Cow<'a, Value>> {
     let texts = match field {
-        FieldType::GeoShape(_) => return None,
+        FieldType::GeoShape(_) | FieldType::RankFeatures => return None,
         FieldType::GeoPoint => {
             let mut points = Vec::new();
             if !read_points(field, value, &mut points) {

@@ -10,6 +10,7 @@ use super::{
     chain::{Chain, Component},
     char_filter::CharFilter,
     filter::defined::Defined,
+    kept::Kept,
     offsets::unit_of_byte,
     params::{Params, text as setting},
     refusal::Refusal,
@@ -35,6 +36,8 @@ struct Analysis {
     name: Option<String>,
     /// The positions between two texts. OpenSearch has none for components with `explain`.
     gap: i32,
+    /// What an index keeps of the tokens.
+    kept: Kept,
 }
 
 /// Answers `request` on an index with `mappings`, or on none.
@@ -48,7 +51,7 @@ pub fn analyze(request: &Request, mappings: Option<&Mappings>) -> Result<Value, 
     let texts: Vec<Stages<'_>> = request
         .texts
         .iter()
-        .map(|text| Stages::of(&analysis.chain, text, request.explain))
+        .map(|text| Stages::of(&analysis, text, request.explain))
         .collect();
     if texts.iter().any(Stages::is_spent) {
         return Err(IndexError::illegal_argument(format!(
@@ -103,11 +106,16 @@ struct Stages<'a> {
 }
 
 impl<'a> Stages<'a> {
-    fn of(chain: &Chain, text: &'a str, explain: bool) -> Self {
+    fn of(analysis: &Analysis, text: &'a str, explain: bool) -> Self {
+        let chain = &analysis.chain;
+        let kept = |mut tokens: Tokens<'a>| {
+            tokens.list = analysis.kept.of(tokens.list, tokens.end);
+            tokens
+        };
         if !explain {
             return Self {
                 filtered: Vec::new(),
-                stages: vec![chain.run(text)],
+                stages: vec![kept(chain.run(text))],
             };
         }
         let mut filtered = Vec::new();
@@ -117,7 +125,7 @@ impl<'a> Stages<'a> {
             stages.push(tokens.clone());
             filter.part.apply(&mut tokens);
         }
-        stages.push(tokens);
+        stages.push(kept(tokens));
         Self { filtered, stages }
     }
 
@@ -257,6 +265,7 @@ fn of(name: &str, analyzer: &Analyzer, indexed: bool) -> Analysis {
         chain: analyzer.chain().clone(),
         name: (!analyzer.is_custom()).then(|| name.to_owned()),
         gap: if indexed { analyzer.gap() } else { 0 },
+        kept: analyzer.kept(),
     }
 }
 
@@ -328,6 +337,7 @@ impl Parts<'_> {
             chain,
             name: None,
             gap: if request.explain { 0 } else { POSITION_GAP },
+            kept: Kept::default(),
         })
     }
 

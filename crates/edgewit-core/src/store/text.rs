@@ -102,9 +102,9 @@ fn encode(values: &[&str], analyzer: &Analyzer) -> (String, u32, u32) {
     let (mut length, mut shared) = (0_u32, 0_u32);
     let mut last = None;
     let mut seen = BTreeSet::new();
-    for token in analyzer.analyze_values(values).into_iter().flatten() {
+    analyzer.each_of_values(values, |_, token| {
         if analyzer.keeps_once() && !seen.insert(token.text.clone()) {
-            continue;
+            return;
         }
         if !encoded.is_empty() {
             encoded.push(TOKEN_SEP);
@@ -124,7 +124,7 @@ fn encode(values: &[&str], analyzer: &Analyzer) -> (String, u32, u32) {
             length += 1;
         }
         last = Some(token.position);
-    }
+    });
     (encoded, length, shared)
 }
 

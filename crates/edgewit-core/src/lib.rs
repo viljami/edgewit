@@ -23,6 +23,7 @@ pub mod delete_by_query;
 pub mod document;
 pub mod engine;
 pub mod error;
+pub mod features;
 pub mod field_caps;
 pub mod fields;
 pub mod geo;

@@ -1,0 +1,347 @@
+---
+source: crates/edgewit-e2e/tests/compat/rank_features.rs
+expression: said
+---
+[
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "saturation": null
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:52] [feature] saturation doesn't support values of type: VALUE_NULL",
+      "x_content_parse_exception",
+      "[1:52] [feature] saturation doesn't support values of type: VALUE_NULL"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "saturation": {
+            "pivot": null
+          }
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:61] [feature] failed to parse field [saturation]",
+      "x_content_parse_exception",
+      "[1:61] [saturation] pivot doesn't support values of type: VALUE_NULL"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "saturation": {
+            "pivot": "x"
+          }
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:61] [feature] failed to parse field [saturation]",
+      "x_content_parse_exception",
+      "[1:61] [saturation] failed to parse field [pivot]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "saturation": {
+            "x": 1
+          }
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:57] [feature] failed to parse field [saturation]",
+      "x_content_parse_exception",
+      "[1:53] [saturation] unknown field [x]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "log": 3
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:45] [feature] log doesn't support values of type: VALUE_NUMBER",
+      "x_content_parse_exception",
+      "[1:45] [feature] log doesn't support values of type: VALUE_NUMBER"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "log": {}
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:46] [feature] failed to parse field [log]",
+      "x_content_parse_exception",
+      "[1:46] [feature] failed to parse field [log]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "sigmoid": {}
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:50] [feature] failed to parse field [sigmoid]",
+      "x_content_parse_exception",
+      "[1:50] [feature] failed to parse field [sigmoid]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "sigmoid": {
+            "pivot": 7
+          }
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:59] [feature] failed to parse field [sigmoid]",
+      "x_content_parse_exception",
+      "[1:59] [feature] failed to parse field [sigmoid]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "sigmoid": {
+            "exponent": 7
+          }
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:62] [feature] failed to parse field [sigmoid]",
+      "x_content_parse_exception",
+      "[1:62] [feature] failed to parse field [sigmoid]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "linear": {
+            "a": 1
+          }
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:53] [feature] failed to parse field [linear]",
+      "x_content_parse_exception",
+      "[1:49] [linear] unknown field [a]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "linear": {},
+          "log": {
+            "scaling_factor": 2
+          }
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "Failed to build [feature] after last required field arrived",
+      "x_content_parse_exception",
+      "Failed to build [feature] after last required field arrived"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "boost": "x",
+          "field": "f"
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:35] [feature] failed to parse field [boost]",
+      "x_content_parse_exception",
+      "[1:35] [feature] failed to parse field [boost]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "boost": true,
+          "field": "f"
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:35] [feature] boost doesn't support values of type: VALUE_BOOLEAN",
+      "x_content_parse_exception",
+      "[1:35] [feature] boost doesn't support values of type: VALUE_BOOLEAN"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "_name": 5,
+          "field": "f"
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:35] [feature] _name doesn't support values of type: VALUE_NUMBER",
+      "x_content_parse_exception",
+      "[1:35] [feature] _name doesn't support values of type: VALUE_NUMBER"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "bogus": 1,
+          "field": "f"
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:27] [feature] unknown field [bogus]",
+      "x_content_parse_exception",
+      "[1:27] [feature] unknown field [bogus]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": 5
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:35] [feature] field doesn't support values of type: VALUE_NUMBER",
+      "x_content_parse_exception",
+      "[1:35] [feature] field doesn't support values of type: VALUE_NUMBER"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": null
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:35] [feature] field doesn't support values of type: VALUE_NULL",
+      "x_content_parse_exception",
+      "[1:35] [feature] field doesn't support values of type: VALUE_NULL"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": [
+            "f"
+          ]
+        }
+      }
+    },
+    [
+      "x_content_parse_exception",
+      "[1:35] [feature] field doesn't support values of type: START_ARRAY",
+      "x_content_parse_exception",
+      "[1:35] [feature] field doesn't support values of type: START_ARRAY"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {}
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Required [field]",
+      "illegal_argument_exception",
+      "Required [field]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": []
+      }
+    },
+    [
+      "parsing_exception",
+      "[rank_feature] query malformed, no start_object after query name",
+      "parsing_exception",
+      "[rank_feature] query malformed, no start_object after query name"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": "f"
+      }
+    },
+    [
+      "parsing_exception",
+      "[rank_feature] query malformed, no start_object after query name",
+      "parsing_exception",
+      "[rank_feature] query malformed, no start_object after query name"
+    ]
+  ]
+]

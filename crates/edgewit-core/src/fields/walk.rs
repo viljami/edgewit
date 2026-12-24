@@ -9,6 +9,7 @@ use super::{
 };
 use crate::{
     completion::contexts::Contexts,
+    features,
     mapping::{FieldType, Mappings, Properties, flat, uncoerced},
     ranges::{self, Skips},
 };
@@ -181,6 +182,18 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
                 }
             });
         }
+        Value::Object(features) if matches!(field, FieldType::RankFeatures) => {
+            // A query takes what is after the last dot of its field for the name.
+            let named = features.iter().filter(|(name, _)| !name.contains('.'));
+            for (name, value) in named {
+                feature(
+                    &format!("{path}.{name}"),
+                    out.mappings.is_inverse(path),
+                    value,
+                    out,
+                );
+            }
+        }
         // [`crate::document`] refuses what is no vector.
         _ if let FieldType::Knn(field) = field => {
             let vector = field.read(path, value).ok();
@@ -233,6 +246,11 @@ fn scalar(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
         // Every document has it already.
         return;
     }
+    if matches!(field, FieldType::RankFeature) && out.reads == Reads::Index {
+        feature(path, out.mappings.is_inverse(path), value, out);
+        sub_fields(field, path, value, out);
+        return;
+    }
     if is_number(field) && !out.mappings.coerces(path) && uncoerced(field, value).is_some() {
         if !matches!(field, FieldType::ScaledFloat(_)) {
             out.malformed.push(path.to_owned());
@@ -249,6 +267,15 @@ fn scalar(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
         None => {}
     }
     sub_fields(field, path, value, out);
+}
+
+/// Adds what the index keeps of the number `value` at `path`; [`crate::document`] refuses one that it cannot keep.
+fn feature(path: &str, is_inverse: bool, value: &Value, out: &mut Found<'_>) {
+    let kept =
+        features::read(value).and_then(|number| features::kept(number, is_inverse, path, path));
+    let kept = kept.ok().filter(|_| !value.is_null());
+    out.values
+        .extend(kept.map(|kept| (path.to_owned(), Indexed::Long(kept))));
 }
 
 /// Calls `read` with `value`, or with every item of it when it is a list: a multi-field gets one item at a time.

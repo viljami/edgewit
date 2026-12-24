@@ -16,7 +16,7 @@ use crate::{
     data_stream::{Backing, check_timestamp},
     error::IndexError,
     fields::{self, Conflicts},
-    mapping::{Dynamic, FieldType, Mappings, Properties, alias, flat, misfit, uncoerced},
+    mapping::{Dynamic, FieldType, Mappings, Properties, alias, flat, misfit, typing, uncoerced},
 };
 
 /// The body of an index request as a JSON object.
@@ -91,7 +91,7 @@ pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Resu
         rules,
         id,
         nested: Cell::new(0),
-        shapes: RefCell::default(),
+        single: RefCell::default(),
         paths: RefCell::default(),
         vectors: RefCell::default(),
     };
@@ -111,8 +111,8 @@ struct Walk<'a> {
     id: &'a str,
     /// The objects seen in `nested` fields.
     nested: Cell<u64>,
-    /// The `geo_shape` fields with a shape, in the object of the nearest `nested` field.
-    shapes: RefCell<BTreeSet<String>>,
+    /// The fields of one value that have it, such as a `geo_shape`, in the object of the nearest `nested` field.
+    single: RefCell<BTreeSet<String>>,
     /// The paths in `flat_object` fields.
     paths: RefCell<flat::Paths>,
     /// The paths of the vectors seen outside of `nested` fields.
@@ -242,6 +242,9 @@ impl Walk<'_> {
         if let FieldType::Knn(field) = field {
             return self.vector(field, full, value);
         }
+        if matches!(field, FieldType::RankFeatures) && !value.is_array() {
+            return self.features(full, value);
+        }
         if let Some(constant) = self.mappings.constant(field, full)
             && !value.is_array()
         {
@@ -261,6 +264,7 @@ impl Walk<'_> {
                     None => self.no_text(field, full, value),
                 }
             }
+            _ if matches!(field, FieldType::RankFeature) => self.feature(full, value),
             _ if let FieldType::Range(ends) = field => self.range(field, ends, full, value),
             _ if let FieldType::GeoShape(field) = field => self.shape(field, full, value),
             _ if fields::is_number(field)
@@ -276,6 +280,15 @@ impl Walk<'_> {
             }
             Value::String(text) if text.is_empty() && fields::is_number(field) => Ok(()),
             _ if fits(field, value) => match field {
+                FieldType::Text(text) if typing::keeps_nothing(self.mappings, full, text) => {
+                    let parts = self.mappings.typed_parts(full);
+                    let shown = parts.as_ref().map_or(full, typing::Parts::whole);
+                    let why =
+                        "it doesn't make sense to have a field that is neither indexed nor stored";
+                    Err(self
+                        .refusal(shown, field.name(), value)
+                        .with_caused_by(IndexError::illegal_argument(why)))
+                }
                 FieldType::Text(text) => {
                     if let Some(value) = value.as_str() {
                         too_long::check(self.mappings, full, text, value)?;
@@ -359,7 +372,7 @@ impl Walk<'_> {
         let shown = match value.as_f64() {
             // Java has made it a `float` by then.
             Some(number)
-                if ["float", "half_float"].contains(&kind)
+                if ["float", "half_float", "rank_feature"].contains(&kind)
                     && number.abs() > f64::from(f32::MAX) =>
             {
                 let sign = if number < 0.0 { "-" } else { "" };
@@ -461,6 +474,7 @@ pub(crate) fn preview(value: &Value) -> String {
 }
 
 mod cause;
+mod features;
 mod fits;
 mod level;
 mod ranges;

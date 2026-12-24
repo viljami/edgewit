@@ -9,6 +9,7 @@ use crate::{json_tree, mapping::Mappings, search::query};
 fn shown(body: &Value) -> String {
     let mappings = Mappings::parse(&json!({"properties": {
         "t": {"type": "text"},
+        "y": {"type": "search_as_you_type"},
         "m": {"type": "match_only_text"},
         "k": {"type": "keyword"},
         "n": {"type": "long"},
@@ -29,6 +30,9 @@ fn shown(body: &Value) -> String {
 #[case(json!({"term": {"m": "Quick"}}), "ConstantScore(m:Quick)")]
 #[case(json!({"match": {"m": "quick fox"}}), "ConstantScore(m:quick) ConstantScore(m:fox)")]
 #[case(json!({"match_phrase": {"m": "quick fox"}}), "ConstantScore(m:\"quick fox\")")]
+#[case(json!({"match_phrase": {"y": "quick fox"}}), "y._2gram:\"quick fox\"")]
+#[case(json!({"match_phrase": {"y": "a quick red fox"}}), "y._3gram:\"a quick red quick red fox\"")]
+#[case(json!({"prefix": {"y": "quick f"}}), "ConstantScore(y._index_prefix:quick f)")]
 #[case(json!({"term": {"n": 5}}), "IndexOrDocValuesQuery(indexQuery=n:[5 TO 5], dvQuery=n:[5 TO 5])")]
 #[case(json!({"term": {"k": {"value": "a", "boost": 2}}}), "(ConstantScore(k:a))^2.0")]
 #[case(json!({"terms": {"k": ["a", "b"]}}), "k:(a b)")]

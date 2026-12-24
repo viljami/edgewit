@@ -4,7 +4,9 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{FieldType, Mappings, Options, TextField, given::flag, match_only, options, wildcard};
+use super::{
+    FieldType, Mappings, Options, TextField, given::flag, match_only, options, typing, wildcard,
+};
 use crate::{analysis::params, document::preview, error::IndexError, fields, java_number};
 
 const BOOST: &str = "boost";
@@ -67,6 +69,10 @@ pub(super) fn read(
         _ => (false, false),
     };
     let is_keyword = kind == "keyword";
+    let is_typed = matches!(field, FieldType::Text(text) if text.typed.is_some());
+    if is_typed && typing::is_unknown(param) {
+        return Ok(None);
+    }
     if value.is_null() && has(is_text, param) {
         return Err(IndexError::mapper_parsing(format!(
             "[{param}] on mapper [{name}] of type [{kind}] must not have a [null] value"
@@ -98,7 +104,7 @@ pub(super) fn read(
         FIELDDATA if is_text => only_true(value)?,
         FILTER if is_text => filter(name, value)?,
         BOOST
-            if is_text
+            if (is_text && !is_typed)
                 || is_keyword
                 || kind == "boolean"
                 || matches!(
@@ -117,6 +123,15 @@ pub(super) fn read(
 /// Whether a `text` field has `param`, and refuses `null` for it.
 fn has(is_text: bool, param: &str) -> bool {
     is_text && [TERM_VECTOR, FIELDDATA, FILTER, PHRASES].contains(&param)
+}
+
+/// Those of `options` that the hidden fields of a `search_as_you_type` field have from it.
+pub(super) fn kept_by_parts(options: &Map<String, Value>) -> Map<String, Value> {
+    let kept = |param: &str| ["index", INDEX_OPTIONS, NORMS, SIMILARITY].contains(&param);
+    let options = options.iter().filter(|(param, _)| kept(param));
+    options
+        .map(|(param, value)| (param.clone(), value.clone()))
+        .collect()
 }
 
 fn only_true(value: &Value) -> Result<Value, IndexError> {
@@ -207,7 +222,7 @@ fn object<'v>(
 }
 
 /// A whole number, as OpenSearch reads one from a number or a text.
-fn whole(value: Option<&Value>, default: i32) -> Result<i32, IndexError> {
+pub(super) fn whole(value: Option<&Value>, default: i32) -> Result<i32, IndexError> {
     match value {
         None | Some(Value::Null) => Ok(default),
         Some(Value::Number(number)) if number.is_f64() => {
@@ -355,7 +370,8 @@ pub(super) fn fixed(
     out.extend(own.next());
     out.push(compared(SIMILARITY, "null"));
     out.extend(own);
-    if is_text && !match_only {
+    let is_typed = matches!(field, FieldType::Text(text) if text.typed.is_some());
+    if is_text && !match_only && !is_typed {
         out.push(compared(PHRASES, "false"));
         out.push(compared(PREFIXES, "null"));
     }
@@ -388,6 +404,12 @@ impl Mappings {
     #[must_use]
     pub fn keeps_words_once(&self, path: &str) -> bool {
         self.param(path, INDEX_OPTIONS).and_then(Value::as_str) == Some("docs")
+    }
+
+    /// Whether the index has the length of each value of the `text` field at `path`.
+    #[must_use]
+    pub fn has_norms(&self, path: &str) -> bool {
+        self.param(path, NORMS) != Some(&Value::Bool(false))
     }
 
     /// What `term_vector` keeps of each word of the `text` field at `path`; `None` when it keeps nothing.
