@@ -148,6 +148,10 @@ relatives once it has.
 `search::intervals` finds words by where they are (ADR 0245): `parse` reads the rules, `build` turns them into `source`s with the analyzers and the
 words of a shard, `places` walks the places of a source in a document, and `query` scores them.
 
+`search::span_query` does so for the `span_*` queries (ADR 0246): `parse` reads the rules, `words` finds the words that a pattern stands for, and `compile` turns the
+rules into a `spans::part::Part`. `spans::found` says where such a part is in a document, for `bm25::spans`, which scores it, and for `highlight::spans`, which marks it.
+Phrases with synonyms of several words (`search::spans`) are parts too.
+
 `search::percolate` runs saved queries on the documents of a request (ADR 0240): `check` refuses a query that would not run when it is
 saved, `words` says which words it needs, `documents` puts the documents into an index in memory (`store::memory`), `saved` reads
 the queries worth a try, and `shown` adds slots and highlights to the hits. `shape_query::indexed` finds the documents that a request
