@@ -36,8 +36,9 @@ values in one template, several searches in one request. 168 more requests compa
 ## Consequences
 
 - In a cluster, upgrade every node before storing a script: an older manager does not know the file.
-- Messages of alerts change in three places, to what OpenSearch writes: `{{#join}}` around the name of a value that is no list
-  writes the name, a comment alone on its line keeps the end of the line, and `{{#url}}` works.
+- Messages of alerts change in four places, to what OpenSearch writes: `{{#join}}` around the name of a value that is no list
+  writes the name, a comment alone on its line keeps the end of the line, `{{#url}}` works, and
+  a message that reads `ctx.results.0` after a search that failed is refused, not sent with a gap.
 - **Documented divergences:**
   - `painless` and `expression` scripts cannot be stored, and `/_script_language` and `/_script_context` are not there.
   - 400 where OpenSearch answers 500: a missing `source`. Malformed JSON is described in Edgewit's words.
