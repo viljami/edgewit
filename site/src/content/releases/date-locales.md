@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 13.0.0
 ---
 
 [`locale`](../../guides/mappings/#months-in-another-language) on date fields and in the ingest processors `date` and

@@ -264,7 +264,7 @@ A pattern Java would refuse gets OpenSearch's error, such as `Invalid format: [y
 
 ### Months in another language
 
-`locale` names the language of months and weekdays (vNEXT):
+`locale` names the language of months and weekdays (13.0.0):
 
 ```json
 PUT /laskut
@@ -502,7 +502,7 @@ These parameters decide what a field can be used for. They work as in OpenSearch
 | `"normalizer": "lowercase"` on a `keyword` | `Foo` and `foo` are one value to queries, sorting and aggregations (7.12.0, see [Normalizers](../custom-analyzers/#normalizers)) |
 | `"index": false` | the field is searched through its doc values, which is slower on large indices; a `text` field cannot be searched at all |
 | `"doc_values": false` | no sorting or aggregating on the field |
-| `"coerce": false` on a number | `"5"` is refused, and so is `1.5` in an integer field; without it they are read as 5 and 1 (12.0.0). `"index.mapping.coerce": false` in the settings does so for every number field (vNEXT) |
+| `"coerce": false` on a number | `"5"` is refused, and so is `1.5` in an integer field; without it they are read as 5 and 1 (12.0.0). `"index.mapping.coerce": false` in the settings does so for every number field (13.0.0) |
 | `"meta": {"unit": "ms"}` | nothing in Edgewit; `_field_caps` shows it to your tools (12.0.0) |
 
 For large strings that you only read back, such as an original log line, set both to `false`: the value then costs no

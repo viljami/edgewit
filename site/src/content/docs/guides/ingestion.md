@@ -289,7 +289,7 @@ Edgewit runs 34 processors:
 | Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail` |
 
 `date` reads every [format of a date field](../mappings/#date-formats). The names of months are `Jan` to `Dec`, for `MMMM` too, unless `locale` names
-a language. A date without a year, as syslog sends them, is of this year (vNEXT):
+a language. A date without a year, as syslog sends them, is of this year (13.0.0):
 
 ```json
 { "date": { "field": "when", "formats": ["d MMMM yyyy", "MMM d HH:mm:ss"], "locale": "en", "timezone": "Europe/Helsinki" } }
