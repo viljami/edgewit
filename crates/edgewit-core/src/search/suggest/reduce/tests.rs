@@ -136,3 +136,18 @@ fn texts_split_in_different_ways_do_not_go_together(
         )
     );
 }
+
+/// With `prune`, a text is found by `collate` when it is on any shard.
+#[rstest]
+#[case::on_one([1, 0], true)]
+#[case::on_both([1, 1], true)]
+#[case::on_none([0, 0], false)]
+fn a_phrase_says_whether_any_shard_finds_it(#[case] found: [u64; 2], #[case] expected: bool) {
+    let phrase = json!({"phrase": {"field": "t"}});
+    let on = |found| vec![entry("x", 0.0, &[("a", 0.5, Some(found))])];
+
+    let shown = reduced(&phrase, found.map(on).to_vec()).unwrap();
+
+    let option = json!({"text": "a", "score": 0.5, "collate_match": expected});
+    assert_eq!(shown[0]["options"], json!([option]));
+}

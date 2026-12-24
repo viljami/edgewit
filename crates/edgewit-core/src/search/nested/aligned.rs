@@ -59,13 +59,15 @@ enum Resolved {
 }
 
 /// What the columns told.
-#[derive(Default)]
 pub struct Told {
     /// The documents that match, with the scores of their objects made one.
     pub matches: Vec<(DocAddress, Score)>,
     /// The documents whose objects must be read.
     pub unread: Vec<DocAddress>,
 }
+
+/// Documents with their objects that match, a bit for each, and the documents whose objects must be read.
+pub type Places = (Vec<(DocAddress, u64)>, Vec<DocAddress>);
 
 /// How columns answer `nested`; `None` when they cannot, or when it has an error.
 #[must_use]
@@ -161,13 +163,53 @@ impl Plan {
         nested: &Nested,
         parents: &[DocAddress],
     ) -> Result<Told, IndexError> {
-        let mut told = Told::default();
+        let mut matches = Vec::new();
+        let unread = self.each(ctx, nested, parents, &mut |segment, at, count| {
+            if let Some(score) = self.score(segment, at.doc_id, count, nested.score_mode) {
+                matches.push((at, score));
+            }
+        })?;
+        Ok(Told { matches, unread })
+    }
+
+    /// Which objects of each of `parents` match, a bit for each, for the documents where one does; and the documents
+    /// whose objects must be read.
+    ///
+    /// # Errors
+    ///
+    /// Any failure to read a column.
+    pub fn places(
+        &self,
+        ctx: &Context<'_>,
+        nested: &Nested,
+        parents: &[DocAddress],
+    ) -> Result<Places, IndexError> {
+        let mut found = Vec::new();
+        let unread = self.each(ctx, nested, parents, &mut |segment, at, count| {
+            let every = u64::MAX >> (64 - count);
+            let met = segment.met(&segment.checks[0], at.doc_id, every) & every;
+            if met != 0 {
+                found.push((at, met));
+            }
+        })?;
+        Ok((found, unread))
+    }
+
+    /// Calls `visit` with each of `parents` that columns tell of and how many objects it has, and gives the others.
+    fn each(
+        &self,
+        ctx: &Context<'_>,
+        nested: &Nested,
+        parents: &[DocAddress],
+        visit: &mut dyn FnMut(&Segment, DocAddress, usize),
+    ) -> Result<Vec<DocAddress>, IndexError> {
+        let mut unread = Vec::new();
         let mut pace = Pace::default();
         for docs in parents.chunk_by(|a, b| a.segment_ord == b.segment_ord) {
             let segment = Segment::open(self, ctx.searcher.segment_reader(docs[0].segment_ord))?;
             for &at in docs {
                 if pace.late() {
-                    return Ok(told);
+                    return Ok(unread);
                 }
                 let doc = at.doc_id;
                 if segment
@@ -182,19 +224,16 @@ impl Plan {
                     .iter()
                     .all(|proven| proven.known(doc) == Some(true))
                 {
-                    told.unread.push(at);
+                    unread.push(at);
                     continue;
                 }
-                let Some(count) = segment.objects(doc) else {
-                    told.unread.push(at);
-                    continue;
-                };
-                if let Some(score) = self.score(&segment, doc, count, nested.score_mode) {
-                    told.matches.push((at, score));
+                match segment.objects(doc) {
+                    Some(count) => visit(&segment, at, count),
+                    None => unread.push(at),
                 }
             }
         }
-        Ok(told)
+        Ok(unread)
     }
 
     /// The score of `doc`, which has `count` objects, or `None` when none of them matches.

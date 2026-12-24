@@ -10,6 +10,7 @@ pub mod distance;
 pub mod hash;
 mod object;
 pub mod shape;
+mod sloppy;
 
 use std::sync::Arc;
 
@@ -99,11 +100,7 @@ impl Point {
     /// The great-circle distance to `other` in metres, as Lucene's `SloppyMath` reckons it: 0 below some centimetres.
     #[must_use]
     pub fn distance(&self, other: &Self) -> f64 {
-        let (lat, lon) = (self.lat - other.lat, self.lon - other.lon);
-        let (lat1, lat2) = (self.lat.to_radians(), other.lat.to_radians());
-        let versed = |degrees: f64| 1.0 - degrees.to_radians().cos();
-        let h = versed(lat) + lat1.cos() * lat2.cos() * versed(lon);
-        2.0 * EARTH_RADIUS * (h * 0.5).sqrt().min(1.0).asin()
+        sloppy::metres((self.lat, self.lon), (other.lat, other.lon))
     }
 }
 

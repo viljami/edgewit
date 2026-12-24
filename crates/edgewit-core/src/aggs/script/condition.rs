@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 use super::{
-    Expr, Lang,
+    Expr, Lang, document,
     eval::{Failure, Scope, Val},
     parse::Parser,
     path::Step,
@@ -83,7 +83,7 @@ impl Parser<'_> {
         let before = self.parts;
         let value = self.eat("=").then(|| self.choice())??;
         let parts = self.parts - before;
-        if !self.eat(";") || TYPES.contains(&name) || name == "ctx" {
+        if !self.eat(";") || TYPES.contains(&name) || name == self.root {
             return None;
         }
         self.variables
@@ -98,7 +98,7 @@ impl Parser<'_> {
         let (first, rest) = word.split_once('.').unwrap_or((word, ""));
         let (expr, parts) = match self.variables.as_ref()?.get(first) {
             Some(known) => known.clone(),
-            None if first == "ctx" => (Expr::Ctx(Vec::new()), 0),
+            None if first == self.root => (Expr::Ctx(Vec::new()), 0),
             None => return None,
         };
         Some((expr, parts, rest))
@@ -129,6 +129,9 @@ impl Parser<'_> {
         match expr {
             Expr::Ctx(mut before) => {
                 before.append(&mut steps);
+                if self.root == "doc" {
+                    return document::steps(before).map(Expr::Ctx);
+                }
                 let is_there = |name: &String| CTX.contains(&name.as_str());
                 let known = matches!(before.first(), Some(Step::Key(name)) if is_there(name));
                 known.then_some(Expr::Ctx(before))

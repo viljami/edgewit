@@ -84,6 +84,17 @@ impl<'a> Nesting<'a> {
         self.scope
     }
 
+    /// For queries on `objects`, which are inside those that its own run on.
+    #[must_use]
+    pub fn inside(self, objects: &'a Objects) -> Self {
+        Self {
+            scope: Some(objects),
+            within: &[],
+            candidates: false,
+            ..self
+        }
+    }
+
     #[must_use]
     pub fn near(&self) -> Option<&'a Near<'a>> {
         self.near
@@ -277,7 +288,11 @@ pub fn levels<'a>(mappings: &Mappings, outer: &str, path: &'a str) -> Vec<&'a st
 }
 
 /// The objects of `ctx` that `query` matches, with their scores.
-fn matches(ctx: &Context<'_>, query: &Query) -> Result<Vec<(DocId, Score)>, IndexError> {
+///
+/// # Errors
+///
+/// Those of the query.
+pub(super) fn matches(ctx: &Context<'_>, query: &Query) -> Result<Vec<(DocId, Score)>, IndexError> {
     let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
     let weight = super::compile::compile(query, ctx)?
         .weight(EnableScoring::enabled_from_searcher(ctx.searcher))

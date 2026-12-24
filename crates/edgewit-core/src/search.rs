@@ -15,6 +15,7 @@ pub mod collect;
 pub mod column;
 pub mod compile;
 pub mod constant_score;
+mod covering;
 pub mod cross_fields;
 pub mod describe;
 pub mod dis_max;

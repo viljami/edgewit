@@ -9,9 +9,16 @@ use crate::{
     json_tree::{Field, Kind, Node},
     suggest,
 };
+use nested::Given;
+
+mod distance;
+mod nested;
+
+pub use distance::{Away, Validation};
+pub use nested::Among;
 
 /// One `sort` entry as given: a field (or `_doc`, `_score`, `_index`), its order and how its values are read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SortSpec {
     pub field: String,
     pub descending: bool,
@@ -21,6 +28,10 @@ pub struct SortSpec {
     /// `unmapped_type`: what an index without the field reads it as.
     pub unmapped_type: Option<String>,
     pub numeric_type: Option<NumericType>,
+    /// For `_geo_distance`, what the places of the field are measured from.
+    pub away: Option<Away>,
+    /// The objects whose values count, for a field inside a `nested` one.
+    pub among: Option<Among>,
 }
 
 /// Where a document without a value goes.
@@ -62,6 +73,8 @@ impl SortSpec {
             mode: None,
             unmapped_type: None,
             numeric_type: None,
+            away: None,
+            among: None,
         }
     }
 
@@ -106,19 +119,25 @@ pub fn parse(field: &Field) -> Result<Vec<SortSpec>, IndexError> {
 /// The entries of one object, a field each.
 fn entries(fields: &[Field], object: &Node, specs: &mut Vec<SortSpec>) -> Result<(), IndexError> {
     for (at, field) in fields.iter().enumerate() {
-        if matches!(
-            field.name.as_str(),
-            "_geo_distance" | "_geoDistance" | "_script"
-        ) {
-            return Err(unsupported(&field.name));
+        match (field.name.as_str(), &field.value.kind) {
+            // A name with only an order is a field's.
+            ("_geo_distance" | "_geoDistance", Kind::String(_)) => {}
+            ("_geo_distance" | "_geoDistance", _) => {
+                specs.push(distance::parse(field)?);
+                continue;
+            }
+            ("_script", _) => return Err(unsupported(&field.name)),
+            _ => {}
         }
         let mut spec = SortSpec::named(&field.name);
         match &field.value.kind {
             Kind::String(order) => spec.descending = descending(order)?,
             Kind::Object(params) => {
+                let mut given = Given::default();
                 for param in params {
-                    parameter(&mut spec, param)?;
+                    parameter(&mut spec, &mut given, param)?;
                 }
+                spec.among = given.among();
             }
             _ => {
                 let (pos, token) = after(&field.value, fields.get(at + 1), object);
@@ -170,7 +189,7 @@ const PARAMETERS: [&str; 8] = [
     "numeric_type",
 ];
 
-fn parameter(spec: &mut SortSpec, param: &Field) -> Result<(), IndexError> {
+fn parameter(spec: &mut SortSpec, given: &mut Given, param: &Field) -> Result<(), IndexError> {
     let parser = parser(&spec.field).to_owned();
     let name = param.name.as_str();
     let candidates = if parser == "field_sort" {
@@ -204,8 +223,17 @@ fn parameter(spec: &mut SortSpec, param: &Field) -> Result<(), IndexError> {
         };
         return Ok(());
     }
-    if name.starts_with("nested") {
-        return Err(unsupported(name));
+    match (name, &param.value.kind) {
+        ("nested" | "nested_filter", Kind::Object(_)) | ("nested_path", Kind::String(_)) => {
+            given.take(param, nested::filter).map_err(|refused| {
+                let (pos, cause) = *refused;
+                let what = format!("failed to parse field [{name}]");
+                IndexError::x_content(pos, &parser, &what, Some(cause))
+            })?;
+            return Ok(());
+        }
+        ("nested" | "nested_filter" | "nested_path", _) => return Err(wrong_type()),
+        _ => {}
     }
     let text = param.value.as_str().ok_or_else(wrong_type)?;
     match name {

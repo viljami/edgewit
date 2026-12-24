@@ -42,6 +42,7 @@ pub fn reduce(
             completion.entry(suggestion, completed)
         } else {
             let entries = suggestion.together(entries)?;
+            let shown = |entry| shown(entry, &suggestion.suggester);
             Value::Array(entries.into_iter().map(shown).collect())
         };
         Ok((suggestion.name.clone(), entries))
@@ -86,7 +87,12 @@ impl Suggestion {
                 btree_map::Entry::Occupied(mut same) => {
                     let same = same.get_mut();
                     same.score = same.score.max(choice.score);
-                    same.freq = same.freq.zip(choice.freq).map(|(a, b)| a + b);
+                    let either = same.freq.max(choice.freq);
+                    let both = same.freq.zip(choice.freq).map(|(a, b)| a + b);
+                    same.freq = match self.suggester {
+                        Suggester::Phrase(_) => either,
+                        _ => both,
+                    };
                 }
             }
         }
@@ -127,7 +133,7 @@ fn apart(
     .in_reduce()
 }
 
-fn shown(entry: Entry) -> Value {
+fn shown(entry: Entry, suggester: &Suggester) -> Value {
     let choices = entry.choices.into_iter().map(|choice| {
         let mut shown = Map::new();
         shown.insert("text".into(), choice.text.into());
@@ -136,7 +142,11 @@ fn shown(entry: Entry) -> Value {
         }
         shown.insert("score".into(), score_value(choice.score));
         if let Some(freq) = choice.freq {
-            shown.insert("freq".into(), freq.into());
+            if let Suggester::Phrase(_) = suggester {
+                shown.insert("collate_match".into(), (freq > 0).into());
+            } else {
+                shown.insert("freq".into(), freq.into());
+            }
         }
         Value::Object(shown)
     });

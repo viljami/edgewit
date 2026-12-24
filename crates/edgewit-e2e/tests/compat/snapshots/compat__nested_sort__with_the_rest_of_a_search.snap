@@ -1,0 +1,286 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_sort.rs
+expression: "answers(\"nested-sort-search\", &searches).await"
+---
+[
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "sort": [
+              3.0,
+              3
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4.0,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"size\":2,\"sort\":[{\"offers.price\":{\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"x\"}},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "6",
+            "sort": [
+              5.0,
+              6
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              10.0,
+              1
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              "Infinity",
+              5
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"search_after\":[4.0,2],\"sort\":[{\"offers.price\":{\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"x\"}},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "sort": [
+              10.0,
+              1
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              "Infinity",
+              5
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"query\":{\"nested\":{\"path\":\"offers\",\"query\":{\"term\":{\"offers.shop\":\"y\"}}}},\"sort\":[{\"offers.price\":{\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"x\"}},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "sort": [
+              3.0,
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              "Infinity",
+              5
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"post_filter\":{\"range\":{\"n\":{\"lte\":5}}},\"query\":{\"range\":{\"n\":{\"gte\":3}}},\"sort\":[{\"offers.price\":{\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"x\"}},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "inner_hits": {
+              "offers": {
+                "hits": {
+                  "hits": [
+                    {
+                      "sort": [
+                        3
+                      ]
+                    },
+                    {
+                      "sort": [
+                        100
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "sort": [
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "inner_hits": {
+              "offers": {
+                "hits": {
+                  "hits": [
+                    {
+                      "sort": [
+                        1
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "sort": [
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "inner_hits": {
+              "offers": {
+                "hits": {
+                  "hits": [
+                    {
+                      "sort": [
+                        2147483647
+                      ]
+                    },
+                    {
+                      "sort": [
+                        2147483647
+                      ]
+                    },
+                    {
+                      "sort": [
+                        2147483647
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "sort": [
+              3
+            ]
+          },
+          {
+            "_id": "5",
+            "inner_hits": {
+              "offers": {
+                "hits": {
+                  "hits": [
+                    {
+                      "sort": [
+                        2147483647
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "sort": [
+              5
+            ]
+          },
+          {
+            "_id": "6",
+            "inner_hits": {
+              "offers": {
+                "hits": {
+                  "hits": [
+                    {
+                      "sort": [
+                        2147483647
+                      ]
+                    },
+                    {
+                      "sort": [
+                        2147483647
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "sort": [
+              6
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"query\":{\"nested\":{\"inner_hits\":{\"sort\":[{\"offers.stock.count\":{\"nested\":{\"path\":\"offers.stock\"}}}]},\"path\":\"offers\",\"query\":{\"match_all\":{}}}},\"sort\":[\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "best": {
+          "hits": {
+            "hits": [
+              {
+                "sort": [
+                  3.0,
+                  3
+                ]
+              },
+              {
+                "sort": [
+                  4.0,
+                  2
+                ]
+              },
+              {
+                "sort": [
+                  5.0,
+                  6
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"aggs\":{\"best\":{\"top_hits\":{\"sort\":[{\"offers.price\":{\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"x\"}},\"path\":\"offers\"}}},\"n\"]}}},\"size\":0}",
+    "status": 200
+  }
+]

@@ -1,0 +1,224 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest_collate.rs
+expression: "suggested(\"collate-refused\", &collates).await"
+---
+[
+  {
+    "body": {
+      "error": {
+        "col": 56,
+        "line": 1,
+        "reason": "suggester[phrase][collate] prune must be either 'true' or 'false'",
+        "root_cause": [
+          {
+            "col": 56,
+            "line": 1,
+            "reason": "suggester[phrase][collate] prune must be either 'true' or 'false'",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"prune\":1},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 52,
+        "line": 1,
+        "reason": "suggester[phrase][collate] doesn't support field [x]",
+        "root_cause": [
+          {
+            "col": 52,
+            "line": 1,
+            "reason": "suggester[phrase][collate] doesn't support field [x]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"x\":1},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "must specify either [source] for an inline script or [id] for a stored script",
+        "root_cause": [
+          {
+            "reason": "must specify either [source] for an inline script or [id] for a stored script",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:57] [script] unknown field [match_all]",
+        "root_cause": [
+          {
+            "reason": "[1:57] [script] unknown field [match_all]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"match_all\":{}}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "col": 9,
+              "line": 1,
+              "reason": "unknown query [nope]",
+              "type": "parsing_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "col": 9,
+            "line": 1,
+            "reason": "unknown query [nope]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"source\":{\"nope\":{}}}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Failed to derive xcontent",
+              "type": "x_content_parse_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Failed to derive xcontent",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"source\":\"no json\"}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "lang": "mustache",
+              "reason": "Failed to close 'a' tag @[query-template:1]",
+              "script": "{{#a}}",
+              "script_stack": [],
+              "type": "script_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "lang": "mustache",
+            "reason": "Failed to close 'a' tag @[query-template:1]",
+            "script": "{{#a}}",
+            "script_stack": [],
+            "type": "script_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"source\":\"{{#a}}\"}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: For input string: \"nobel prize\"",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: For input string: \"nobel prize\"",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"source\":{\"range\":{\"n\":{\"gt\":\"{{suggestion}}\"}}}}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  }
+]

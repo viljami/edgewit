@@ -65,6 +65,7 @@ export default defineConfig({
 						{ label: 'Mappings', slug: 'guides/mappings' },
 						{ label: 'Parents and children', slug: 'guides/parents-and-children' },
 						{ label: 'Custom analyzers', slug: 'guides/custom-analyzers' },
+						{ label: 'Sorting', slug: 'guides/sorting' },
 						{ label: 'Search templates', slug: 'guides/search-templates' },
 						{ label: 'Search pipelines', slug: 'guides/search-pipelines' },
 						{ label: 'Search as you type', slug: 'guides/search-as-you-type' },

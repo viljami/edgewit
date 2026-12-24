@@ -66,6 +66,8 @@ pub(super) struct Parser<'a> {
     /// The variables of a condition, each with how many parts it has; `None` in the scripts of aggregations, which have
     /// neither variables nor texts nor `ctx`.
     pub(super) variables: Option<HashMap<String, (Expr, usize)>>,
+    /// What a condition or a script over a document looks at: `ctx` or `doc`.
+    pub(super) root: &'static str,
 }
 
 impl<'a> Parser<'a> {
@@ -77,6 +79,7 @@ impl<'a> Parser<'a> {
             depth: 0,
             open: 0,
             variables: None,
+            root: "ctx",
         }
     }
 

@@ -277,18 +277,7 @@ impl IndexError {
         );
         match cause {
             // A plain Java exception to OpenSearch, which does not look into it for the root cause.
-            Some(cause)
-                if matches!(
-                    cause.kind,
-                    ErrorKind::IllegalArgumentException
-                        | ErrorKind::NumberFormatException
-                        | ErrorKind::DateTimeException
-                        | ErrorKind::ZoneRulesException
-                        | ErrorKind::NullPointerException
-                ) =>
-            {
-                error.with_caused_by(cause)
-            }
+            Some(cause) if cause.kind.is_plain() => error.with_caused_by(cause),
             cause => Self {
                 detail: cause.map(|cause| {
                     // The innermost parser that failed is the root cause.

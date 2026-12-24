@@ -1,0 +1,391 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_sort.rs
+expression: "answers(\"nested-sort-distance\", &searches).await"
+---
+[
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "sort": [
+              0.0,
+              1
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              78.6173141301875,
+              5
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              157.2256429377288,
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              "Infinity",
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              "Infinity",
+              6
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"_geo_distance\":{\"nested\":{\"path\":\"offers\"},\"offers.at\":\"1,1\",\"unit\":\"km\"}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "5",
+            "sort": [
+              78.6173141301875,
+              5
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              7140.276537531337,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              "Infinity",
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              "Infinity",
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              "Infinity",
+              6
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"_geo_distance\":{\"nested\":{\"filter\":{\"term\":{\"offers.shop\":\"y\"}},\"path\":\"offers\"},\"offers.at\":\"1,1\",\"unit\":\"km\"}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "3",
+            "sort": [
+              "Infinity",
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              "Infinity",
+              6
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              8248.597117973946,
+              2
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              78.6173141301875,
+              5
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              0.0,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"_geo_distance\":{\"nested\":{\"max_children\":1,\"path\":\"offers\"},\"offers.at\":\"1,1\",\"order\":\"desc\",\"unit\":\"km\"}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "5",
+            "sort": [
+              78.6173141301875,
+              5
+            ]
+          },
+          {
+            "_id": "1",
+            "sort": [
+              3570.1382687656687,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              4202.911380455837,
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              "Infinity",
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              "Infinity",
+              6
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"_geo_distance\":{\"mode\":\"avg\",\"nested\":{\"path\":\"offers\"},\"offers.at\":\"1,1\",\"unit\":\"km\"}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "sort": [
+              0.0,
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "sort": [
+              157.2256429377288,
+              2
+            ]
+          },
+          {
+            "_id": "3",
+            "sort": [
+              "Infinity",
+              3
+            ]
+          },
+          {
+            "_id": "4",
+            "sort": [
+              "Infinity",
+              4
+            ]
+          },
+          {
+            "_id": "5",
+            "sort": [
+              "Infinity",
+              5
+            ]
+          },
+          {
+            "_id": "6",
+            "sort": [
+              "Infinity",
+              6
+            ]
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"_geo_distance\":{\"nested_filter\":{\"term\":{\"offers.shop\":\"x\"}},\"nested_path\":\"offers\",\"offers.at\":\"1,1\",\"unit\":\"km\"}},\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Unsupported sort mode: MEDIAN",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Unsupported sort mode: MEDIAN",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"_geo_distance\":{\"mode\":\"median\",\"nested\":{\"path\":\"offers\"},\"offers.at\":\"1,1\",\"unit\":\"km\"}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Setting both nested_path/nested_filter and nested not allowed",
+        "root_cause": [
+          {
+            "reason": "Setting both nested_path/nested_filter and nested not allowed",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"_geo_distance\":{\"nested\":{\"path\":\"offers\"},\"nested_path\":\"offers\",\"offers.at\":\"1,1\",\"unit\":\"km\"}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "[nested] failed to find nested object under path [gone]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[nested] failed to find nested object under path [gone]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"_geo_distance\":{\"nested\":{\"path\":\"gone\"},\"offers.at\":\"1,1\",\"unit\":\"km\"}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "malformed nested sort format, unknown field name [filters]",
+        "root_cause": [
+          {
+            "reason": "malformed nested sort format, unknown field name [filters]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"_geo_distance\":{\"nested\":{\"filters\":{}},\"offers.at\":\"1,1\",\"unit\":\"km\"}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "query malformed, empty clause found at [1:45]",
+        "root_cause": [
+          {
+            "reason": "query malformed, empty clause found at [1:45]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"_geo_distance\":{\"nested_filter\":{},\"offers.at\":\"1,1\",\"unit\":\"km\"}},\"n\"]}",
+    "status": 400
+  }
+]

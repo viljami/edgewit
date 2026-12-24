@@ -1,0 +1,485 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_sort.rs
+expression: "answers(\"nested-sort-refused\", &searches).await"
+---
+[
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "[nested] failed to find nested object under path [gone]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[nested] failed to find nested object under path [gone]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested\":{\"path\":\"gone\"}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "[nested] failed to find nested object under path [n]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[nested] failed to find nested object under path [n]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested\":{\"path\":\"n\"}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "[nested] nested object under path [box] is not of nested type",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[nested] nested object under path [box] is not of nested type",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"box.x\":{\"nested\":{\"path\":\"box\"}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "max_children is only supported on top level of nested sort",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "max_children is only supported on top level of nested sort",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested\":{\"nested\":{\"max_children\":1,\"path\":\"offers.stock\"},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Unsupported sort mode: MEDIAN",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Unsupported sort mode: MEDIAN",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"mode\":\"median\",\"nested\":{\"path\":\"offers\"}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "we only support AVG, MEDIAN and SUM on number based fields",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "we only support AVG, MEDIAN and SUM on number based fields",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.shop\":{\"mode\":\"sum\",\"nested\":{\"path\":\"offers\"}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:36] [field_sort] nested doesn't support values of type: VALUE_STRING",
+        "root_cause": [
+          {
+            "reason": "[1:36] [field_sort] nested doesn't support values of type: VALUE_STRING",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested\":\"offers\"}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:36] [field_sort] nested doesn't support values of type: START_ARRAY",
+        "root_cause": [
+          {
+            "reason": "[1:36] [field_sort] nested doesn't support values of type: START_ARRAY",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested\":[]}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:46] [field_sort] failed to parse field [nested]",
+        "root_cause": [
+          {
+            "reason": "[1:46] [field_sort] failed to parse field [nested]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested\":{\"nested\":\"x\",\"path\":\"offers\"}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:44] [field_sort] failed to parse field [nested]",
+        "root_cause": [
+          {
+            "reason": "[1:44] [field_sort] failed to parse field [nested]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested\":{\"path\":null}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:47] [field_sort] failed to parse field [nested]",
+        "root_cause": [
+          {
+            "reason": "[1:47] [field_sort] failed to parse field [nested]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested\":{\"filters\":{},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:52] [field_sort] failed to parse field [nested]",
+        "root_cause": [
+          {
+            "reason": "[1:52] [field_sort] failed to parse field [nested]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested\":{\"max_children\":\"x\",\"path\":\"offers\"}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:47] [field_sort] failed to parse field [nested]",
+        "root_cause": [
+          {
+            "col": 47,
+            "line": 1,
+            "reason": "Expected nested_filter element.",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested\":{\"filter\":{},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:54] [field_sort] failed to parse field [nested]",
+        "root_cause": [
+          {
+            "col": 54,
+            "line": 1,
+            "reason": "unknown query [nope]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested\":{\"filter\":{\"nope\":{}},\"path\":\"offers\"}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:41] [field_sort] nested_path doesn't support values of type: VALUE_NUMBER",
+        "root_cause": [
+          {
+            "reason": "[1:41] [field_sort] nested_path doesn't support values of type: VALUE_NUMBER",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested_path\":1}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:43] [field_sort] nested_filter doesn't support values of type: VALUE_STRING",
+        "root_cause": [
+          {
+            "reason": "[1:43] [field_sort] nested_filter doesn't support values of type: VALUE_STRING",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested_filter\":\"x\",\"nested_path\":\"offers\"}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:68] [field_sort] failed to parse field [nested_path]",
+        "root_cause": [
+          {
+            "reason": "[1:68] [field_sort] failed to parse field [nested_path]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested\":{\"path\":\"offers\"},\"nested_path\":\"offers\"}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:97] [field_sort] failed to parse field [nested_filter]",
+        "root_cause": [
+          {
+            "reason": "[1:97] [field_sort] failed to parse field [nested_filter]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.price\":{\"nested\":{\"path\":\"offers\"},\"nested_filter\":{\"term\":{\"offers.shop\":\"x\"}}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:21] [_score] unknown field [nested]",
+        "root_cause": [
+          {
+            "reason": "[1:21] [_score] unknown field [nested]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"_score\":{\"nested\":{\"path\":\"offers\"}}},\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "No mapping found for [offers.gone] in order to sort on",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "No mapping found for [offers.gone] in order to sort on",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.inner_hits.*.hits.hits.sort,aggregations.*.hits.hits.sort,error.root_cause.type,error.root_cause.reason,error.caused_by.reason {\"sort\":[{\"offers.gone\":{\"nested\":{\"path\":\"offers\"}}},\"n\"]}",
+    "status": 400
+  }
+]

@@ -415,6 +415,7 @@ impl Counter<'_> {
             Query::Term { field, .. } | Query::Terms { field, .. } | Query::Geo { field, .. } => {
                 self.values(field)
             }
+            Query::TermsSet(query) => query.values.len() * self.values(&query.field),
             Query::Range(range) => self.values(&range.field),
             Query::Shape(query) => self.values(&query.field),
             Query::Exists { field, .. } => self.values(field).min(1),

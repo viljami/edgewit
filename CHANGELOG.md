@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.7.0](https://github.com/viljami/edgewit/compare/v14.6.0...v14.7.0) - 2026-12-24
+
+### Added
+
+- sort by distance and by the objects of a list, terms_set, and collate ([#610](https://github.com/viljami/edgewit/pull/610))
+
 ## [14.6.0](https://github.com/viljami/edgewit/compare/v14.5.0...v14.6.0) - 2026-12-24
 
 ### Added

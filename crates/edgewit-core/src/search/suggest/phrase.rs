@@ -3,6 +3,7 @@
 //! <https://docs.opensearch.org/3.10/search-plugins/searching-data/did-you-mean/#phrase-suggester>
 
 mod candidates;
+mod collate;
 mod corrections;
 mod generator;
 mod likelihood;
@@ -11,6 +12,7 @@ mod parse;
 pub use self::parse::parse;
 use self::{
     candidates::{Slot, Source},
+    collate::{Check, Collate},
     corrections::Search,
     generator::Generator,
     likelihood::{Likelihood, Smoothing},
@@ -45,6 +47,7 @@ pub struct Phrase {
     tags: Option<(String, String)>,
     smoothing: Smoothing,
     generators: Vec<Generator>,
+    collate: Collate,
 }
 
 /// The lowest cutoff: Java's `Double.MIN_VALUE`.
@@ -57,6 +60,7 @@ pub struct Ready<'a> {
     /// The words of the field, and where candidates come from; `None` when either has no words.
     from: Option<(Words<'a>, Vec<Source<'a>>)>,
     gram_size: usize,
+    check: Option<Check<'a>>,
 }
 
 impl Phrase {
@@ -67,7 +71,7 @@ impl Phrase {
     /// OpenSearch's `illegal_argument_exception` for a generator that cannot work.
     pub fn on<'a>(
         &'a self,
-        ctx: &Context<'a>,
+        ctx: &'a Context<'a>,
         path: &'a str,
         reading: &'a Reading<'a>,
     ) -> Result<Ready<'a>, IndexError> {
@@ -86,7 +90,12 @@ impl Phrase {
             sources.extend(Source::of_field(ctx, path, self.likelihood)?);
         }
         let words = Words::of(ctx, path)?.filter(|_| !sources.is_empty());
+        let check = match &words {
+            Some(_) => self.collate.on(ctx)?,
+            None => None,
+        };
         Ok(Ready {
+            check,
             phrase: self,
             reading,
             from: words.map(|words| (words, sources)),
@@ -133,7 +142,7 @@ impl Ready<'_> {
     /// # Errors
     ///
     /// OpenSearch's `illegal_state_exception` for a text that is only joined words, and any tantivy failure.
-    pub fn entry(&self, text: &str, count: usize) -> Result<Entry, IndexError> {
+    pub fn entry(&mut self, text: &str, count: usize) -> Result<Entry, IndexError> {
         let mut entry = Entry {
             text: text.to_owned(),
             offset: 0,
@@ -161,10 +170,18 @@ impl Ready<'_> {
             entry.cutoff = search.score_of_the_text()? * phrase.confidence;
         }
         for found in search.best(entry.cutoff, phrase.max_errors)? {
+            let text = found.text(None);
+            let finds = match &mut self.check {
+                Some(check) => Some(check.finds(&text)?),
+                None => None,
+            };
+            if finds == Some(false) && !phrase.collate.prune {
+                continue;
+            }
             let choice = Choice {
-                text: found.text(None),
+                text,
                 score: found.shown_score(),
-                freq: None,
+                freq: finds.filter(|_| phrase.collate.prune).map(u64::from),
                 highlighted: phrase.tags.as_ref().map(|tags| found.text(Some(tags))),
             };
             if f64::from(choice.score) > entry.cutoff {

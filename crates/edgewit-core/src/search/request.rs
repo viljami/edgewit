@@ -24,7 +24,7 @@ const DEFAULT_TRACK_TOTAL_HITS: u64 = 10_000;
 
 mod sort;
 
-pub use sort::{Missing, NumericType, SortMode, SortSpec};
+pub use sort::{Among, Away, Missing, NumericType, SortMode, SortSpec, Validation};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SearchRequest {
