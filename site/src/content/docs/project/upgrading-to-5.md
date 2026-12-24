@@ -27,7 +27,7 @@ search for a red hat.
   `path` that is not a `nested` field is an error, as in OpenSearch.
 - **Broad `nested` queries take longer,** because the objects of every document that may match are read. On a million
   documents with five objects each, a query that matches 226,084 of them takes 6 s, where 4.x took 0.05 s; one narrowed
-  to 1,000 documents by a `filter` beside it takes 18 ms.
+  to 1,000 documents by a `filter` beside it takes 18 ms. vNEXT answers most such queries without reading the objects.
 
 New in 5.0 for these fields: `inner_hits` shows which objects matched, and the `nested` and `reverse_nested` aggregations
 count objects. See [Lists of objects](../../blog/lists-of-objects/) and [Mappings](../../guides/mappings/).

@@ -5,7 +5,7 @@
 
 | Vector search | builds a graph over each segment, held in memory, that finds most of the nearest vectors; with `faiss`, `k` for each segment of a shard | compares every vector (12.1.0), so it finds all of the nearest, `k` for each shard, builds nothing and holds nothing in memory; time grows with the number of vectors. With `mode: on_disk` it compares sketches first, and finds nearly all. `method`, `engine` and `index.knn.*` are checked and shown, and tune nothing. A vector may have multi-fields or be copied to a number field, where OpenSearch refuses the document (see [Vector search](../../guides/vector-search/)) |
 
-| `nested` fields | each object a hidden document; `nested` queries match within one object | the same documents, `score_mode` and `inner_hits` (5.0.0), with the objects read from `_source`, so a query that most documents may match is slower; on a shard of more than 10,000 documents text scores count documents, not objects; outside a `nested` query, fields of the objects match their document |
+| `nested` fields | each object a hidden document; `nested` queries match within one object | the same documents, `score_mode` and `inner_hits` (5.0.0), with the objects read from `_source` when the query has text or an object has several values, so such a query that most documents may match is slower; on a shard of more than 10,000 documents text scores count documents, not objects; outside a `nested` query, fields of the objects match their document |
 
 | `index: false`, `doc_values: false`, `ignore_above` | a field with `index: false` is searched through its doc values, and not at all without those; `doc_values: false` refuses sorts and aggregations; `ignore_above` skips long values | the same, errors included (3.52.1), in every index created from 3.52.1 on; an older index keeps every value searchable until you reindex it (see [Mappings](../../guides/mappings/#fields-you-do-not-search)). `store` is kept and shown and changes nothing |
 
@@ -146,6 +146,16 @@
 | `_cat` APIs | dozens of cache, merge and JVM columns; a column in `h` that does not exist is left out | the columns `help` lists; any other in `h` is a 400; JVM gauges in `_cat/nodes` are `-` |
 
 | Scripts in pipeline aggregations | Painless | numbers, `params.name`, `+ - * / %`, comparisons, `&&`, `\|\|`, `!`, `?:`, `if`, `return`, `Math` and `MovingFunctions` (7.13.0); anything else is a 400 |
+
+| `rare_terms`, `geohash_grid` and `geotile_grid` | approximate: a filter may miss a rare value, and `shard_size` cells of each shard are added up | exact; `precision` of `rare_terms` and `shard_size` have no effect (vNEXT) |
+
+| `variable_width_histogram` | puts metrics into the wrong buckets when a shard's first numbers are not sorted | the metrics of a bucket are those of its documents; `top_hits` inside is a 400 (vNEXT) |
+
+| `significant_terms`, `significant_text` | `bg_count` also counts the hidden documents of `nested` objects; values with equal scores come in no set order; a 500 for a date with a `format`, for `missing` on a `keyword` and for the words of a field that no index maps | `bg_count` counts documents, those the user may see; equal scores in the order of the values; a result in place of the 500 (vNEXT) |
+
+| `sampler` under `terms` | on each shard, buckets past the first `size * 1.5 + 10` are left out, their documents too | every bucket is counted; those past the first `size * 10`, at least 1,000, have no sample (vNEXT) |
+
+| `auto_date_histogram` with `minimum_interval: year` | a 500 | works (vNEXT) |
 
 | `bucket_sort` in a keyed aggregation | the buckets of the JSON object in the order of the sort | in the order of their keys; `from` and `size` cut as in OpenSearch (7.13.0) |
 
