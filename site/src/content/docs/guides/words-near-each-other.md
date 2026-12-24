@@ -4,7 +4,7 @@ description: Find texts by the order of their words and the gaps between them wi
 ---
 
 "Dog bites man" and "man bites dog" have the same words. `match` finds both, and `match_phrase` only what is written word for word.
-The query `intervals` (vNEXT) finds texts by where their words are.
+The query `intervals` (15.4.0) finds texts by where their words are.
 
 ```bash
 curl -X PUT 'localhost:9200/recipes' -H 'content-type: application/json' -d '{
