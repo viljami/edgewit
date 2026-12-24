@@ -10,7 +10,12 @@
 //! The writer exists only between the first write after a commit and that commit: a tantivy writer holds an
 //! indexing thread and a merge pool, too much to keep for every idle index.
 
-use std::{collections::HashMap, fs, io, ops::Bound, path::Path};
+use std::{
+    collections::{BTreeSet, HashMap},
+    fs, io,
+    ops::Bound,
+    path::Path,
+};
 
 use serde::{Deserialize, Serialize};
 use tantivy::{
@@ -34,6 +39,7 @@ const SEQ_NO: &str = "_seq_no";
 /// The JSON field of mapped values.
 pub const FIELDS: &str = "_fields";
 
+use files::Files;
 pub use segments::CommitPoint;
 pub use text::{NORMS, SHARED, SIDES, TEXT};
 pub use view::View;
@@ -87,6 +93,10 @@ pub struct Store {
     committed: u64,
     /// Whether the writer went away with writes no commit holds ([`Store::lost_writes`]).
     lost: bool,
+    /// What replaces a file of the index, when plain files of a directory hold it.
+    files: Option<Files>,
+    /// The files of the last commit that a copy brought anew, until [`Store::install`] puts them in place.
+    staged: BTreeSet<String>,
 }
 
 impl Store {
@@ -136,7 +146,10 @@ impl Store {
 
     fn open_dir(dir: &Path, memory: usize) -> io::Result<(Self, u64)> {
         crate::atomic_file::create_dir_all(dir)?;
-        Self::over(sealed::open(dir)?, memory)
+        let files = Files::open(dir)?;
+        let (mut store, committed) = Self::over(sealed::over(files.clone(), dir), memory)?;
+        store.files = Some(files);
+        Ok((store, committed))
     }
 
     /// The store of the tantivy index in `directory`, created if missing; and as [`Store::open`].
@@ -186,6 +199,8 @@ impl Store {
             newest_seq_nos: HashMap::new(),
             committed: next_seq_no,
             lost: false,
+            files: None,
+            staged: BTreeSet::new(),
         };
         Ok((store, next_seq_no))
     }

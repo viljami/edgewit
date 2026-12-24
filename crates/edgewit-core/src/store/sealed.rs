@@ -26,11 +26,15 @@ use crate::vault::{
 ///
 /// `dir` cannot be opened.
 pub fn open(dir: &Path) -> io::Result<Box<dyn Directory>> {
-    let files = Files::open(dir)?;
-    Ok(match vault::of(dir) {
+    Ok(over(Files::open(dir)?, dir))
+}
+
+/// The directory at `dir`, whose `files` are open.
+pub fn over(files: Files, dir: &Path) -> Box<dyn Directory> {
+    match vault::of(dir) {
         Some(vault) => Box::new(SealedDirectory { files, vault }),
         None => Box::new(files),
-    })
+    }
 }
 
 /// A directory whose files are sealed.

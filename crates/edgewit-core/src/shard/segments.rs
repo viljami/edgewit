@@ -74,7 +74,7 @@ impl Shard {
     /// much as `point`, or must be repaired by that primary first.
     #[must_use]
     pub fn missing_files(&self, point: &CommitPoint, term: u64) -> Option<Vec<String>> {
-        let inner = self.lock();
+        let mut inner = self.lock();
         if !inner.follows_to(point, term) {
             return None;
         }
@@ -105,7 +105,9 @@ impl Shard {
         while let Some(part) = next()? {
             file.write_all(&part)?;
         }
-        file.terminate()
+        file.terminate()?;
+        self.lock().store.copied(name);
+        Ok(())
     }
 
     /// Makes `point`, a commit of the primary of `term` whose files are all here, this copy's: searches see it, and the

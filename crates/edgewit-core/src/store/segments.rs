@@ -1,5 +1,6 @@
 //! Segment replication (ADR 0100): a primary's last commit as its files, and a replica that takes them. Segment files
-//! never change once written, so a replica copies only the ones it lacks, then the commit's `meta.json`.
+//! never change once written, so a replica copies only the ones it lacks, then the commit's `meta.json`. The files of
+//! deletes of another primary may have the names of its own: they wait beside those until the commit is installed.
 
 use std::{
     collections::HashSet,
@@ -17,6 +18,11 @@ use super::{Payload, Store};
 
 /// The file that names a commit's segments.
 const META: &str = "meta.json";
+
+/// The name `name` waits under while the last commit has a file of that name.
+fn staged(name: &str) -> PathBuf {
+    PathBuf::from(format!("{name}.new"))
+}
 
 /// A commit as a replica copies it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,9 +86,10 @@ impl Store {
         Ok(file.read_bytes_slice(start..end)?.as_slice().to_vec())
     }
 
-    /// The files of `point` this index lacks, or holds with another size.
-    #[must_use]
-    pub fn missing_files(&self, point: &CommitPoint) -> Vec<String> {
+    /// The files of `point` this index lacks, or holds with another size. Begins a copy of `point`: what an earlier copy
+    /// brought and did not install is not taken.
+    pub fn missing_files(&mut self, point: &CommitPoint) -> Vec<String> {
+        self.staged.clear();
         let directory = self.index.directory();
         point
             .files
@@ -96,7 +103,9 @@ impl Store {
             .collect()
     }
 
-    /// A new segment file `name`, which the index's directory keeps track of, to copy a primary's into.
+    /// A new segment file `name`, which the index's directory keeps track of, to copy a primary's into. Tell
+    /// [`Store::copied`] once it is whole. A file of that name that is here already stays as it is until
+    /// [`Store::install`], since the last commit may need it.
     ///
     /// # Errors
     ///
@@ -105,12 +114,35 @@ impl Store {
         if name == META || !crate::name::is_plain_dir(name) {
             return Err(io::Error::other(format!("[{name}] is not a segment file")));
         }
-        let path = Path::new(name);
         let directory = self.index.directory();
-        if directory.exists(path).map_err(io::Error::other)? {
-            directory.delete(path).map_err(io::Error::other)?;
+        let exists = |path: &Path| directory.exists(path).map_err(io::Error::other);
+        let (path, new) = (PathBuf::from(name), staged(name));
+        if exists(&new)? {
+            directory.delete(&new).map_err(io::Error::other)?;
         }
-        directory.open_write(path).map_err(io::Error::other)
+        let path = if exists(&path)? { new } else { path };
+        directory.open_write(&path).map_err(io::Error::other)
+    }
+
+    /// Segment file `name`, which [`Store::create_segment_file`] created, is whole.
+    pub fn copied(&mut self, name: &str) {
+        self.staged.insert(name.to_owned());
+    }
+
+    /// Puts the files of `point` that waited beside those of the last commit in their place.
+    fn unstage(&mut self, point: &CommitPoint) -> io::Result<()> {
+        let copied = std::mem::take(&mut self.staged);
+        let Some(files) = &self.files else {
+            return Ok(());
+        };
+        let directory = self.index.directory();
+        for (name, _) in &point.files {
+            let new = staged(name);
+            if copied.contains(name) && directory.exists(&new).map_err(io::Error::other)? {
+                files.replace(Path::new(name), &new)?;
+            }
+        }
+        directory.sync_directory()
     }
 
     /// Makes `point`, whose files are all here, this index's last commit: searches see it, and the files no commit
@@ -134,6 +166,7 @@ impl Store {
             .transpose()
             .map_err(io::Error::other)?
             .unwrap_or(0);
+        self.unstage(point)?;
         self.index
             .directory()
             .atomic_write(Path::new(META), point.meta.as_bytes())
