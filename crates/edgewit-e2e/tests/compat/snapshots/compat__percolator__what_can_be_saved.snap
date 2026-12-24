@@ -1,0 +1,356 @@
+---
+source: crates/edgewit-e2e/tests/compat/percolator.rs
+expression: "without(index.finish().await, &[\"line\", \"col\"])"
+---
+[
+  {
+    "body": {
+      "_id": "0",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/0",
+    "request": "PUT /{index}/_doc/0 {\"q\":{\"term\":{\"k\":\"a\"}}}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1 {\"q\":[{\"term\":{\"k\":\"a\"}}]}",
+    "status": 201
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/2 {\"q\":[{\"term\":{\"k\":\"a\"}},{\"match_all\":{}}]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "3",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/3",
+    "request": "PUT /{index}/_doc/3 {\"q\":[]}",
+    "status": 201
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "[_na] query malformed, must start with start_object",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/4 {\"q\":null}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "[_na] query malformed, must start with start_object",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/5 {\"q\":\"k:a\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "[_na] query malformed, must start with start_object",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/6 {\"q\":5}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/7 {\"q\":{}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "unknown query [foo]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/8 {\"q\":{\"foo\":{}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "No field mapping can be found for the field with name [new]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/9 {\"q\":{\"match\":{\"new\":\"a\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "No field mapping can be found for the field with name [new]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/10 {\"q\":{\"exists\":{\"field\":\"new\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "No field mapping can be found for the field with name [new]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/11 {\"q\":{\"bool\":{\"filter\":[{\"range\":{\"new\":{\"gt\":1}}}]}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "No field mapping can be found for the field with name [new]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/12 {\"q\":{\"query_string\":{\"query\":\"new:a\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/13 {\"q\":{\"term\":{\"n\":\"x\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/14 {\"q\":{\"regexp\":{\"k\":\"a[\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/15 {\"q\":{\"nested\":{\"path\":\"k\",\"query\":{\"match_all\":{}}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/16 {\"q\":{\"has_child\":{\"query\":{\"match_all\":{}},\"type\":\"c\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse",
+        "root_cause": [
+          {
+            "reason": "failed to parse",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/17 {\"q\":{\"bool\":{\"must\":{\"has_parent\":{\"parent_type\":\"p\",\"query\":{\"match_all\":{}}}}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "18",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 3,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/18",
+    "request": "PUT /{index}/_doc/18 {\"q\":{\"percolate\":{\"document\":{\"k\":\"a\"},\"field\":\"q\"}}}",
+    "status": 201
+  }
+]

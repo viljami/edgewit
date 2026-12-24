@@ -93,6 +93,7 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
         | FieldType::Binary(_)
         | FieldType::RankFeature
         | FieldType::RankFeatures
+        | FieldType::Percolator
         | FieldType::Knn(_) => {
             let kind = field.name();
             return Err(shard_error(

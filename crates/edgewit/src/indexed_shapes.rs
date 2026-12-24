@@ -1,6 +1,6 @@
-//! `indexed_shape` (ADR 0199): a `geo_shape` query whose shape is in a document. The document is read before the search
-//! runs, by a `GET` of its own that goes the way of any other: whichever node has the document, and only as far as the
-//! caller may read it. The shape then goes with the request.
+//! `indexed_shape` (ADR 0199), a `geo_shape` query whose shape is in a document, and `percolate` with the `id` of a document
+//! (ADR 0240). The document is read before the search runs, by a `GET` of its own that goes the way of any other:
+//! whichever node has the document, and only as far as the caller may read it. What was found then goes with the request.
 
 use std::sync::Arc;
 
@@ -75,7 +75,7 @@ fn has_query(path: &str) -> bool {
     )
 }
 
-/// `text`, a search, with the shapes it asks for; the answer to a caller who is not known.
+/// `text`, a search, with what it asks of documents; the answer to a caller who is not known.
 async fn fill(reads: &Router, parts: &Parts, text: &str) -> Result<String, Response> {
     let mut found = Vec::new();
     for place in indexed::places(text) {
@@ -114,7 +114,7 @@ async fn read(
     if let Some(error) = answer.get("error") {
         return Ok(Err(refusal(error, place)));
     }
-    Ok(place.shape_in(answer.get("_source")))
+    Ok(place.found_in(&answer))
 }
 
 /// The headers of a request that has no body.

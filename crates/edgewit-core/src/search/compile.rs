@@ -132,6 +132,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
             }
             compile(&super::query_string::expand(ctx, query)?, ctx)?
         }
+        Query::Percolate(query) => super::percolate::compile(ctx, query)?,
         Query::Related(query) => super::related::compile(ctx, query)?,
         Query::ParentId(query) => super::related::children_of(ctx, query)?,
     })
@@ -296,7 +297,8 @@ pub(super) fn term(
         | FieldType::Knn(_)
         | FieldType::Binary(_)
         | FieldType::RankFeature
-        | FieldType::RankFeatures => {
+        | FieldType::RankFeatures
+        | FieldType::Percolator => {
             return Err(not_exact(ctx, path, field));
         }
         FieldType::Completion(_) => completion::lines(ctx, path, &[text(value)], boost),
@@ -383,6 +385,10 @@ fn not_exact(ctx: &Context<'_>, path: &str, field: &FieldType) -> IndexError {
                 field.name()
             )
         }
+        FieldType::Percolator => {
+            "Percolator fields are not searchable directly, use a percolate query instead"
+                .to_owned()
+        }
         FieldType::Knn(_) => {
             format!("KNN vector do not support exact searching, use KNN queries instead: [{path}]")
         }
@@ -432,7 +438,8 @@ fn terms(
         | FieldType::Knn(_)
         | FieldType::Binary(_)
         | FieldType::RankFeature
-        | FieldType::RankFeatures => {
+        | FieldType::RankFeatures
+        | FieldType::Percolator => {
             return Err(not_exact(ctx, path, field));
         }
         FieldType::Completion(_) => {
@@ -477,7 +484,7 @@ pub mod ranges;
 pub mod tested;
 
 use access::searched;
-pub use context::Context;
+pub use context::{Context, Place};
 use exists::exists;
 use number::indexed_number;
 use range::range;

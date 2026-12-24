@@ -6,6 +6,60 @@ use serde_json::{Value, json};
 use super::indexed::{fill, may_be_in, places};
 use crate::{error::IndexError, json_tree, search::query};
 
+/// What a `percolate` with the parameters `more` is given of the document that `answer` shows.
+fn percolated(more: &Value, answer: &Value) -> Value {
+    let mut query = json!({"field": "q", "index": "i", "id": "x"});
+    for (name, value) in more.as_object().unwrap() {
+        query[name] = value.clone();
+    }
+    let request =
+        json!({"query": {"nested": {"path": "o", "query": {"percolate": query}}}}).to_string();
+    assert!(may_be_in(request.as_bytes()));
+    let place = places(&request).remove(0);
+    let found = place.found_in(answer);
+    let filled: Value = serde_json::from_str(&fill(&request, &[(place, found)])).unwrap();
+    filled["query"]["nested"]["query"]["percolate"].clone()
+}
+
+#[rstest]
+#[case::any_version(json!({}))]
+#[case::this_version(json!({"version": 2}))]
+#[case::written_as_text(json!({"version": "2"}))]
+fn a_percolate_is_given_the_whole_document(#[case] more: Value) {
+    let answer = json!({"found": true, "_version": 2, "_source": {"shape": 1}});
+    assert_eq!(
+        percolated(&more, &answer)["_edgewit_shape"],
+        json!({"shape": 1})
+    );
+}
+
+#[rstest]
+#[case::missing(json!({"found": false}), "resource_not_found_exception", "indexed document [i/x] couldn't be found")]
+#[case::without_source(json!({"found": true, "_version": 1}), "illegal_argument_exception", "indexed document [i/x] source disabled")]
+#[case::other_version(
+    json!({"found": true, "_version": 2, "_source": {}}),
+    "version_conflict_engine_exception",
+    "[x]: version conflict, current version [2] is different than the one provided [1]"
+)]
+fn a_percolate_is_given_why_there_is_no_document(
+    #[case] answer: Value,
+    #[case] kind: &str,
+    #[case] reason: &str,
+) {
+    let filled = percolated(&json!({"version": 1}), &answer);
+    assert_eq!(filled["_edgewit_refused"], json!([kind, reason]));
+    let request = json!({ "percolate": filled }).to_string();
+    let error = query::parse(&json_tree::parse(&request).unwrap()).unwrap_err();
+    assert_eq!((error.kind.as_str(), &*error.reason), (kind, reason));
+}
+
+#[rstest]
+#[case::given(json!({"percolate": {"field": "q", "document": {"id": "1", "index": "i"}}}))]
+#[case::without_an_index(json!({"percolate": {"field": "q", "id": "1"}}))]
+fn a_percolate_that_names_no_document_has_no_place(#[case] query: Value) {
+    assert!(places(&json!({ "query": query }).to_string()).is_empty());
+}
+
 #[test]
 fn each_place_is_found_and_filled() {
     let request = "{\"query\": {\"bool\": {\"filter\": [\n  {\"geo_shape\": {\"é\": {\"indexed_shape\": {\"id\": 1}}}},\n\
@@ -23,8 +77,8 @@ fn each_place_is_found_and_filled() {
         .collect();
     assert_eq!(shown, [("shapes", "1", None), ("i", "x", Some("r"))]);
     let answers = [
-        found[0].shape_in(Some(&json!({"shape": "POINT (1 2)"}))),
-        found[1].shape_in(None),
+        found[0].found_in(&json!({"_source": {"shape": "POINT (1 2)"}})),
+        found[1].found_in(&json!({"found": false})),
     ];
     let filled = fill(request, &found.into_iter().zip(answers).collect::<Vec<_>>());
     let filled: Value = serde_json::from_str(&filled).unwrap();

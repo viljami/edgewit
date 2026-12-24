@@ -16,6 +16,7 @@ mod nanos;
 mod narrowing;
 mod new_types;
 mod objects;
+mod percolator;
 mod range_fields;
 mod shapes;
 mod sorting;

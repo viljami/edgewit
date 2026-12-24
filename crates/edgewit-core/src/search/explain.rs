@@ -124,9 +124,11 @@ fn io(err: tantivy::TantivyError) -> IndexError {
 fn shown(query: &Query, mappings: &Mappings, mut tree: Value) -> Value {
     let details = tree["details"].as_array();
     // Lucene shows nothing for a `knn`, so what found it is said.
-    // And for a query of related documents, the id they share.
-    if matches!(query, Query::Knn(_) | Query::Related(_))
-        || details.is_some_and(|details| !details.is_empty())
+    // And for a query of related documents, the id they share; for a `percolate`, its name.
+    if matches!(
+        query,
+        Query::Knn(_) | Query::Related(_) | Query::Percolate(_)
+    ) || details.is_some_and(|details| !details.is_empty())
     {
         return tree;
     }

@@ -90,6 +90,12 @@ pub fn is_reserved(path: &str) -> bool {
     RESERVED.contains(&path)
 }
 
+/// Whether queries find a metadata field at `path`.
+#[must_use]
+pub fn is_metadata(path: &str) -> bool {
+    is_reserved(path) || metadata(path).is_some()
+}
+
 /// The metadata field at `path`.
 #[must_use]
 pub fn metadata(path: &str) -> Option<&'static str> {

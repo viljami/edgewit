@@ -204,14 +204,12 @@ impl Walk<'_> {
                 cause::geo_point(full, value)
             };
         }
-        if let FieldType::Completion(field) = field {
-            return completion::check(field, full, value);
-        }
-        if let FieldType::Knn(field) = field {
-            return self.vector(field, full, value);
-        }
-        if matches!(field, FieldType::RankFeatures) && !value.is_array() {
-            return self.features(full, value);
+        match field {
+            FieldType::Completion(field) => return completion::check(field, full, value),
+            FieldType::Knn(field) => return self.vector(field, full, value),
+            FieldType::RankFeatures if !value.is_array() => return self.features(full, value),
+            FieldType::Percolator if !value.is_array() => return self.saved_query(full, value),
+            _ => {}
         }
         if let Some(join) = self.mappings.join_at(full) {
             return self.relation(&join, value);
@@ -449,6 +447,7 @@ mod features;
 mod fits;
 mod joined;
 mod level;
+mod percolator;
 mod ranges;
 mod rules;
 mod shapes;

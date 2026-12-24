@@ -38,7 +38,63 @@ pub struct Context<'a> {
     pub profile: Option<&'a Clauses>,
 }
 
+/// The index a query runs on.
+#[derive(Debug, Clone, Copy)]
+pub struct Place<'a> {
+    pub index: &'a str,
+    pub uuid: &'a str,
+    pub names: Names<'a>,
+    pub limits: &'a Limits,
+}
+
+impl<'a> Place<'a> {
+    #[must_use]
+    pub fn of(meta: &'a IndexMeta) -> Self {
+        Self {
+            index: &meta.name,
+            uuid: &meta.uuid,
+            names: Names::of(meta),
+            limits: &meta.settings.limits,
+        }
+    }
+
+    /// For a query on `searcher`, whose documents have the fields of `mappings` and are in no shard of the index.
+    #[must_use]
+    pub fn context(
+        self,
+        mappings: &'a Mappings,
+        (searcher, schema): (&'a Searcher, SchemaFields),
+        now: i64,
+    ) -> Context<'a> {
+        Context {
+            mappings,
+            searcher,
+            schema,
+            now,
+            index: self.index,
+            uuid: self.uuid,
+            names: self.names,
+            limits: self.limits,
+            peers: Peers::default(),
+            nesting: Nesting::default(),
+            role: None,
+            shard: 0,
+            profile: None,
+        }
+    }
+}
+
 impl<'a> Context<'a> {
+    #[must_use]
+    pub fn place(&self) -> Place<'a> {
+        Place {
+            index: self.index,
+            uuid: self.uuid,
+            names: self.names,
+            limits: self.limits,
+        }
+    }
+
     /// For a query that runs on `shard` of an index alone, through `searcher`.
     #[must_use]
     pub fn of((meta, shard): (&'a IndexMeta, &Shard), searcher: &'a Searcher, now: i64) -> Self {

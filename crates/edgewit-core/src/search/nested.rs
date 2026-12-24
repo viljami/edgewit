@@ -112,6 +112,12 @@ impl<'a> Nesting<'a> {
         Self { within, ..self }
     }
 
+    /// The queries that every document the search takes matches.
+    #[must_use]
+    pub fn all_match(self) -> &'a [Query] {
+        self.within
+    }
+
     /// For queries whose scores decide what matches.
     #[must_use]
     pub fn scored(self) -> Self {

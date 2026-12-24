@@ -1,0 +1,473 @@
+---
+source: crates/edgewit-e2e/tests/compat/percolator.rs
+expression: index.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?refresh=true {\"q\":{\"term\":{\"k\":\"a\"}}}",
+    "status": 201
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "k": {
+              "type": "keyword"
+            },
+            "n": {
+              "type": "integer"
+            },
+            "o": {
+              "properties": {
+                "k": {
+                  "type": "keyword"
+                },
+                "q": {
+                  "type": "percolator"
+                }
+              },
+              "type": "nested"
+            },
+            "q": {
+              "type": "percolator"
+            },
+            "t": {
+              "type": "text"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "fields": {
+        "q": {
+          "percolator": {
+            "aggregatable": false,
+            "searchable": false,
+            "type": "percolator"
+          }
+        }
+      },
+      "indices": [
+        "{index}"
+      ]
+    },
+    "location": null,
+    "request": "GET /{index}/_field_caps?fields=q",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapping definition for [other] has unsupported parameters:  [index : false]",
+        "root_cause": [
+          {
+            "reason": "Mapping definition for [other] has unsupported parameters:  [index : false]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"other\":{\"index\":false,\"type\":\"percolator\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapping definition for [other] has unsupported parameters:  [doc_values : true]",
+        "root_cause": [
+          {
+            "reason": "Mapping definition for [other] has unsupported parameters:  [doc_values : true]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"other\":{\"doc_values\":true,\"type\":\"percolator\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapping definition for [other] has unsupported parameters:  [meta : {a=b}]",
+        "root_cause": [
+          {
+            "reason": "Mapping definition for [other] has unsupported parameters:  [meta : {a=b}]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"other\":{\"meta\":{\"a\":\"b\"},\"type\":\"percolator\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapping definition for [other] has unsupported parameters:  [copy_to : k]",
+        "root_cause": [
+          {
+            "reason": "Mapping definition for [other] has unsupported parameters:  [copy_to : k]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"other\":{\"copy_to\":\"k\",\"type\":\"percolator\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapping definition for [other] has unsupported parameters:  [fields : {x={type=keyword}}]",
+        "root_cause": [
+          {
+            "reason": "Mapping definition for [other] has unsupported parameters:  [fields : {x={type=keyword}}]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"other\":{\"fields\":{\"x\":{\"type\":\"keyword\"}},\"type\":\"percolator\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "Percolator fields are not searchable directly, use a percolate query instead",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "Percolator fields are not searchable directly, use a percolate query instead",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error.root_cause.type,error.root_cause.reason {\"query\":{\"term\":{\"q\":\"x\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "Percolator fields are not searchable directly, use a percolate query instead",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "Percolator fields are not searchable directly, use a percolate query instead",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error.root_cause.type,error.root_cause.reason {\"query\":{\"terms\":{\"q\":[\"x\"]}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "Percolator fields are not searchable directly, use a percolate query instead",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "Percolator fields are not searchable directly, use a percolate query instead",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error.root_cause.type,error.root_cause.reason {\"query\":{\"match\":{\"q\":\"x\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: Field [q] of type [percolator] does not support range queries",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: Field [q] of type [percolator] does not support range queries",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error.root_cause.type,error.root_cause.reason {\"query\":{\"range\":{\"q\":{\"gte\":1}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "Can only use prefix queries on keyword and text fields - not on [q] which is of type [percolator]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "Can only use prefix queries on keyword and text fields - not on [q] which is of type [percolator]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error.root_cause.type,error.root_cause.reason {\"query\":{\"prefix\":{\"q\":\"x\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "Can only use wildcard queries on keyword and text fields - not on [q] which is of type [percolator]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "Can only use wildcard queries on keyword and text fields - not on [q] which is of type [percolator]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error.root_cause.type,error.root_cause.reason {\"query\":{\"wildcard\":{\"q\":\"x\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Fielddata is not supported on field [q] of type [percolator]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Fielddata is not supported on field [q] of type [percolator]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error.root_cause.type,error.root_cause.reason {\"sort\":[\"q\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Fielddata is not supported on field [q] of type [percolator]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Fielddata is not supported on field [q] of type [percolator]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error.root_cause.type,error.root_cause.reason {\"aggs\":{\"x\":{\"terms\":{\"field\":\"q\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Fielddata is not supported on field [q] of type [percolator]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Fielddata is not supported on field [q] of type [percolator]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error.root_cause.type,error.root_cause.reason {\"docvalue_fields\":[\"q\"]}",
+    "status": 400
+  }
+]

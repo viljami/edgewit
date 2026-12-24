@@ -74,6 +74,11 @@ pub(super) fn parse_field(
         join::read(options, path, name, params)?;
         return Ok(field);
     }
+    if let FieldType::Percolator = field
+        && params.len() > 1
+    {
+        return Err(options::unsupported(name, params, &["type"]));
+    }
     let mut fields = Properties::new();
     for (param, value) in params {
         let known = match (param.as_str(), &mut field) {

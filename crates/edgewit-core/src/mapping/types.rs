@@ -14,7 +14,6 @@ use crate::{decimal::Factor, error::IndexError};
 /// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
 pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
     "derived",
-    "percolator",
     "semantic",
     "sparse_vector",
     "star_tree",
@@ -58,6 +57,7 @@ impl FieldType {
             "ip_range" => Self::Range(Box::new(Self::Ip)),
             "rank_feature" => Self::RankFeature,
             "rank_features" => Self::RankFeatures,
+            "percolator" => Self::Percolator,
             "knn_vector" => Self::Knn(Box::default()),
             "object" => Self::Object(Properties::new()),
             _ => return None,
@@ -92,6 +92,7 @@ impl FieldType {
             Self::GeoShape(_) => SHAPE,
             Self::RankFeature => "rank_feature",
             Self::RankFeatures => "rank_features",
+            Self::Percolator => "percolator",
             Self::Alias(_) => super::alias::ALIAS,
             Self::Range(ends) => match **ends {
                 Self::Integer => "integer_range",

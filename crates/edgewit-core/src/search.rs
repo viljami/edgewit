@@ -44,6 +44,7 @@ mod normalized;
 mod one_shard;
 mod pairs;
 pub mod partial;
+pub mod percolate;
 pub mod phrase_prefix;
 pub mod pinned;
 pub mod places;

@@ -22,6 +22,7 @@ type Matches = Vec<(DocId, Score)>;
 pub struct Gathering {
     by: &'static str,
     ids: Option<String>,
+    unboosted: bool,
     segments: Vec<(SegmentId, Matches)>,
     charge: Charge,
 }
@@ -32,6 +33,8 @@ pub struct Gathered {
     by: &'static str,
     /// The field of the id that joined them with other documents.
     ids: Option<String>,
+    /// Whether boosts leave the scores as they are.
+    unboosted: bool,
     /// The documents of each segment, in order.
     segments: Vec<(SegmentId, Arc<Matches>)>,
     /// The memory they take.
@@ -46,6 +49,7 @@ impl Gathering {
         Self {
             by,
             ids: None,
+            unboosted: false,
             segments: segments
                 .map(|reader| (reader.segment_id(), Vec::new()))
                 .collect(),
@@ -57,6 +61,13 @@ impl Gathering {
     #[must_use]
     pub fn joined(mut self, path: &str) -> Self {
         self.ids = Some(path.to_owned());
+        self
+    }
+
+    /// For scores that no boost around them changes.
+    #[must_use]
+    pub const fn unboosted(mut self) -> Self {
+        self.unboosted = true;
         self
     }
 
@@ -89,6 +100,7 @@ impl Gathering {
         Ok(Gathered {
             by: self.by,
             ids: self.ids,
+            unboosted: self.unboosted,
             segments: segments.map(|(id, docs)| (id, Arc::new(docs))).collect(),
             _held: Arc::new(self.charge.keep()),
         })
@@ -104,6 +116,7 @@ impl Query for Gathered {
 impl Weight for Gathered {
     fn scorer(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Box<dyn Scorer>> {
         let segment = reader.segment_id();
+        let boost = if self.unboosted { 1.0 } else { boost };
         let docs = self.segments.iter().find(|(id, _)| *id == segment);
         let docs = docs.into_iter().flat_map(|(_, docs)| docs.iter());
         Ok(Box::new(Scored::new(
