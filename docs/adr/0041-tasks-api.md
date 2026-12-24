@@ -31,6 +31,9 @@ its response or error, and `POST /_tasks/{task_id}/_cancel` stops it.
 - **Permissions:** `cluster:monitor/tasks/lists`, `cluster:monitor/task/get` and `cluster:admin/tasks/cancel`, as in
   OpenSearch.
 
+- **`X-Opaque-Id`** (vNEXT): what a client calls its request comes back in the headers of the answer, a refusal by the
+  security layer too, and is in the task's `headers`, on every node that runs a part.
+
 ## Consequences
 
 - **Documented divergences.** Results are kept in memory, the last 1000, not in a `.tasks` index, so a restart forgets
