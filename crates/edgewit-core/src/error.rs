@@ -312,7 +312,11 @@ impl IndexError {
             Some(cause)
                 if matches!(
                     cause.kind,
-                    ErrorKind::IllegalArgumentException | ErrorKind::NumberFormatException
+                    ErrorKind::IllegalArgumentException
+                        | ErrorKind::NumberFormatException
+                        | ErrorKind::DateTimeException
+                        | ErrorKind::ZoneRulesException
+                        | ErrorKind::NullPointerException
                 ) =>
             {
                 error.with_caused_by(cause)

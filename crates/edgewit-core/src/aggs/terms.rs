@@ -4,6 +4,7 @@
 use super::{
     body::{flag, orders, text, unknown, whole},
     include::{self, IncludeExclude},
+    rare_terms::Rare,
     request::{Agg, AggKind, Order},
 };
 use crate::{
@@ -29,28 +30,41 @@ impl Options {
     ///
     /// Its `illegal_argument_exception` for an unknown `execution_hint`, or a regular expression that is too long.
     pub fn check(&self, limits: &Limits) -> Result<(), IndexError> {
-        if let Some(hint) = &self.hint
-            && !matches!(hint.as_str(), "map" | "global_ordinals")
-        {
-            return Err(IndexError::illegal_argument(format!(
-                "Unknown `execution_hint`: [{hint}], expected any of [map, global_ordinals]"
-            )));
-        }
+        check_hint(self.hint.as_deref())?;
         self.picks
             .as_ref()
             .map_or(Ok(()), |picks| picks.check_length(limits))
     }
 }
 
-/// [`Options::check`] of every `terms` in `aggs`, at any depth.
+/// Refuses an `execution_hint` that OpenSearch does not know.
 ///
 /// # Errors
 ///
-/// The same.
+/// Its `illegal_argument_exception`.
+pub(super) fn check_hint(hint: Option<&str>) -> Result<(), IndexError> {
+    match hint {
+        None | Some("map" | "global_ordinals") => Ok(()),
+        Some(hint) => Err(IndexError::illegal_argument(format!(
+            "Unknown `execution_hint`: [{hint}], expected any of [map, global_ordinals]"
+        ))),
+    }
+}
+
+/// Refuses what the limits of an index do not allow in `aggs`, at any depth.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception`.
 pub fn check(aggs: &[Agg], limits: &Limits) -> Result<(), IndexError> {
     for agg in aggs {
-        if let AggKind::Terms { options, .. } = &agg.kind {
-            options.check(limits)?;
+        match &agg.kind {
+            AggKind::Terms { options, .. } => options.check(limits)?,
+            AggKind::RareTerms(Rare {
+                picks: Some(picks), ..
+            }) => picks.check_length(limits)?,
+            AggKind::Significant(asked) => asked.check(limits)?,
+            _ => super::adjacency::check(agg, limits)?,
         }
         check(&agg.subs, limits)?;
     }
@@ -72,7 +86,9 @@ pub fn parse(fields: &[&Field]) -> Result<AggKind, IndexError> {
             "size" => size = usize::try_from(whole("terms", field, 1)?).unwrap_or(usize::MAX),
             "min_doc_count" => min_doc_count = whole("terms", field, 0)?,
             "order" => order = orders(field)?,
-            "include" | "exclude" => options.picks = include::parse(options.picks.take(), field)?,
+            "include" | "exclude" => {
+                options.picks = include::parse("terms", options.picks.take(), field)?;
+            }
             "show_term_doc_count_error" => options.shows_error = flag("terms", field)?,
             "execution_hint" => options.hint = Some(text("terms", field)?),
             "collect_mode" => {

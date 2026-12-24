@@ -1,0 +1,207 @@
+//! The query that selects the documents of a bucket, for the `top_hits` inside it.
+
+use num_traits::AsPrimitive;
+use serde_json::{Map, Value, json};
+
+use crate::{
+    aggs::{
+        calendar,
+        request::{Agg, AggKind},
+    },
+    date_format,
+    geo::{self, Point, bounds::Bounds},
+    ip, json_tree,
+    mapping::DEFAULT_DATE_FORMAT,
+    search::{self, query::Query},
+};
+
+/// The query that selects the documents of the bucket at `place`, from what made it or from its rendered key.
+pub(super) fn condition(
+    agg: &Agg,
+    place: usize,
+    bucket: &Value,
+    length: Option<&str>,
+) -> Option<Query> {
+    match &agg.kind {
+        AggKind::Filter(query) => return Some((**query).clone()),
+        AggKind::Filters(filters) => return Some(filters.query(place)),
+        AggKind::Adjacency(matrix) => return Some(matrix.query(bucket.get("key")?.as_str()?)),
+        _ => {}
+    }
+    let dsl = condition_dsl(agg, bucket, length)?;
+    let node = json_tree::parse(&dsl.to_string()).ok()?;
+    search::query::parse(&node).ok()
+}
+
+/// The query, as query DSL, that selects the documents of `bucket`, from its rendered key: a `term` for a `terms` bucket,
+/// a `range` for a histogram or range bucket, no value for a `missing`. The bucket of the `missing` value has the
+/// documents without one too. `length` is how long each bucket of an `auto_date_histogram` is ([`length`]).
+#[must_use]
+pub fn condition_dsl(agg: &Agg, bucket: &Value, length: Option<&str>) -> Option<Value> {
+    let field = agg.source.field.as_deref()?;
+    let found = with_value(agg, field, bucket, length)?;
+    let missing = agg.source.missing.as_ref();
+    Some(
+        if missing.is_some_and(|missing| holds(agg, bucket, length, missing)) {
+            json!({"bool": {"should": [found, without(field)]}})
+        } else {
+            found
+        },
+    )
+}
+
+/// How long each bucket of the rendered aggregation `shown` is, such as `30m`, if it says so.
+#[must_use]
+pub fn length(shown: Option<&Value>) -> Option<String> {
+    Some(shown?.get("interval")?.as_str()?.to_owned())
+}
+
+/// The documents without a value in `field`.
+fn without(field: &str) -> Value {
+    json!({"bool": {"must_not": [{"exists": {"field": field}}]}})
+}
+
+/// The documents with a value of `field` in `bucket`.
+fn with_value(agg: &Agg, field: &str, bucket: &Value, length: Option<&str>) -> Option<Value> {
+    if matches!(agg.kind, AggKind::Missing) {
+        return Some(if agg.source.missing.is_some() {
+            json!({"match_none": {}})
+        } else {
+            without(field)
+        });
+    }
+    let key = bucket.get("key");
+    let range = |gte: Option<Value>, lt: Option<Value>, format: Option<&str>| {
+        let mut bounds = Map::new();
+        bounds.extend(gte.map(|gte| ("gte".to_owned(), gte)));
+        bounds.extend(lt.map(|lt| ("lt".to_owned(), lt)));
+        bounds.extend(format.map(|format| ("format".to_owned(), json!(format))));
+        json!({"range": {field: bounds}})
+    };
+    Some(match &agg.kind {
+        AggKind::Terms { .. } | AggKind::RareTerms(_) | AggKind::Significant(_) => {
+            let value = match (bucket.get("key_as_string"), key?) {
+                // Boolean keys show as 0 and 1, with the value as text.
+                (Some(Value::String(text)), Value::Number(_))
+                    if text == "true" || text == "false" =>
+                {
+                    json!(text == "true")
+                }
+                (_, key) => key.clone(),
+            };
+            json!({"term": {field: {"value": value}}})
+        }
+        AggKind::Histogram { interval, .. } => {
+            let start = key?.as_f64()?;
+            range(Some(json!(start)), Some(json!(start + interval)), None)
+        }
+        AggKind::DateHistogram { interval, zone, .. } => {
+            let start = key?.as_i64()?;
+            let end = interval.map_or(start, |interval| calendar::next_in(interval, zone, start));
+            range(Some(json!(start)), Some(json!(end)), Some("epoch_millis"))
+        }
+        AggKind::AutoDates(asked) => {
+            let start = key?.as_i64()?;
+            let end = asked.end(start, length?)?;
+            range(Some(json!(start)), Some(json!(end)), Some("epoch_millis"))
+        }
+        AggKind::GeoDistance(rings) => rings.condition(field, bucket),
+        AggKind::Grid(cells) => {
+            let bounds = cells.bounds.map(|bounds| {
+                let Bounds {
+                    top,
+                    left,
+                    bottom,
+                    right,
+                } = bounds;
+                json!({"top": top, "left": left, "bottom": bottom, "right": right})
+            });
+            json!({"_geo_bucket": {
+                "field": field, "cell": {"grid": cells.name(), "key": key?, "bounds": bounds},
+            }})
+        }
+        AggKind::IpRange(_) => range(bucket.get("from").cloned(), bucket.get("to").cloned(), None),
+        AggKind::Range { .. } => range(
+            bucket.get("from").cloned(),
+            bucket.get("to").cloned(),
+            bucket
+                .get("from_as_string")
+                .or(bucket.get("to_as_string"))
+                .map(|_| "epoch_millis"),
+        ),
+        _ => return None,
+    })
+}
+
+/// Whether the value `missing`, which documents without one count as, is in `bucket`.
+fn holds(agg: &Agg, bucket: &Value, length: Option<&str>, missing: &Value) -> bool {
+    let text = missing
+        .as_str()
+        .map_or_else(|| missing.to_string(), str::to_owned);
+    let number = || text.parse().ok().or_else(|| moment(&text));
+    let between = |number: f64| {
+        let bound = |name: &str| bucket[name].as_f64();
+        bound("from").is_none_or(|from| number >= from) && bound("to").is_none_or(|to| number < to)
+    };
+    let key = &bucket["key"];
+    let place = || geo::parse_any(&text.as_str().into()).ok();
+    match &agg.kind {
+        AggKind::Terms { .. } | AggKind::RareTerms(_) | AggKind::Significant(_) => match key {
+            Value::String(key) => {
+                *key == text || ip::encode(key).is_some_and(|key| ip::encode(&text) == Some(key))
+            }
+            _ => bucket["key_as_string"] == text.as_str() || number() == key.as_f64(),
+        },
+        AggKind::Histogram { interval, .. } => {
+            let start = key.as_f64();
+            let is_in = |start: f64, number: f64| number >= start && number < start + interval;
+            start
+                .zip(number())
+                .is_some_and(|(start, number)| is_in(start, number))
+        }
+        AggKind::DateHistogram { interval, zone, .. } => {
+            let end =
+                |start| interval.map_or(start, |interval| calendar::next_in(interval, zone, start));
+            let is_in = |(start, number): (i64, f64)| {
+                number >= as_f64(start) && number < as_f64(end(start))
+            };
+            key.as_i64().zip(number()).is_some_and(is_in)
+        }
+        AggKind::AutoDates(asked) => {
+            let start = key.as_i64();
+            let end = start
+                .zip(length)
+                .and_then(|(start, length)| asked.end(start, length));
+            start
+                .zip(end)
+                .zip(number())
+                .is_some_and(|((start, end), number)| {
+                    number >= as_f64(start) && number < as_f64(end)
+                })
+        }
+        AggKind::Range { .. } => number().is_some_and(between),
+        AggKind::IpRange(_) => {
+            let bound = |name: &str| bucket[name].as_str().and_then(ip::encode);
+            ip::encode(&text).is_some_and(|missing| {
+                bound("from").is_none_or(|from| missing >= from)
+                    && bound("to").is_none_or(|to| missing < to)
+            })
+        }
+        AggKind::GeoDistance(rings) => {
+            place().is_some_and(|place| between(rings.distance.to(&place)))
+        }
+        AggKind::Grid(cells) => place().is_some_and(|place: Point| {
+            *key == cells.grid.name(cells.grid.cell(&place, cells.precision))
+        }),
+        _ => false,
+    }
+}
+
+/// The date `text` in milliseconds.
+fn moment(text: &str) -> Option<f64> {
+    date_format::millis(DEFAULT_DATE_FORMAT, &text.into()).map(as_f64)
+}
+
+fn as_f64(millis: i64) -> f64 {
+    millis.as_()
+}

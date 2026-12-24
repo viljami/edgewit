@@ -4,6 +4,8 @@
 //! shards' states as OpenSearch's coordinating node does.
 //! <https://docs.opensearch.org/3.10/aggregations/>
 
+pub mod adjacency;
+pub mod auto_dates;
 pub mod block;
 pub mod body;
 pub mod calendar;
@@ -17,9 +19,14 @@ pub mod empty_terms;
 pub mod extended;
 pub mod filter;
 pub mod filters;
+pub mod finish;
+pub mod geo_distance;
+pub mod grid;
 pub mod include;
+pub mod ip_range;
 pub mod keyed;
 pub mod limit;
+pub mod marks;
 pub mod measure;
 pub mod meta;
 pub mod moving;
@@ -29,15 +36,20 @@ pub mod objects;
 pub mod pipeline;
 pub mod plan;
 pub mod points;
+pub mod rare_terms;
 pub mod reader;
 pub mod render;
 pub mod request;
+pub mod sample;
 pub mod script;
+pub mod significant;
 pub mod state;
+pub mod tally;
 pub mod tdigest;
 pub mod terms;
 pub mod top_hits;
 pub mod values;
+pub mod varied;
 pub mod weighted;
 pub mod zone;
 

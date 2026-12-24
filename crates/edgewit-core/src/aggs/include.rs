@@ -36,12 +36,13 @@ pub enum IncludeExclude {
     },
 }
 
-/// Adds `field`, an `include` or an `exclude`, to `given`, the other one if it came first.
+/// Adds `field`, an `include` or an `exclude` of an aggregation of type `name`, to `given`, the other one if it came first.
 ///
 /// # Errors
 ///
 /// OpenSearch's `x_content_parse_exception` for a value of another type, a bad partition, and two that do not go together.
 pub fn parse(
+    name: &str,
     given: Option<IncludeExclude>,
     field: &Field,
 ) -> Result<Option<IncludeExclude>, IndexError> {
@@ -52,20 +53,20 @@ pub fn parse(
             exclude: (!is_include).then(|| regex.clone()),
         },
         Kind::Array(items) => {
-            let values = values(field, items)?;
+            let values = values(name, field, items)?;
             IncludeExclude::Set {
                 include: is_include.then(|| values.clone()),
                 exclude: (!is_include).then_some(values),
             }
         }
-        Kind::Object(fields) if is_include => partition(field, fields)?,
+        Kind::Object(fields) if is_include => partition(name, field, fields)?,
         _ => {
             let what = format!(
                 "{} doesn't support values of type: {}",
                 field.name,
                 field.value.token()
             );
-            return Err(IndexError::x_content(field.value.pos, "terms", &what, None));
+            return Err(IndexError::x_content(field.value.pos, name, &what, None));
         }
     };
     let Some(given) = given else {
@@ -82,7 +83,7 @@ pub fn parse(
     };
     merge(include, exclude)
         .map(Some)
-        .map_err(|why| refused(field, at, IndexError::illegal_argument(why)))
+        .map_err(|why| refused(name, field, at, IndexError::illegal_argument(why)))
 }
 
 fn merge(include: IncludeExclude, exclude: IncludeExclude) -> Result<IncludeExclude, String> {
@@ -107,12 +108,12 @@ fn merge(include: IncludeExclude, exclude: IncludeExclude) -> Result<IncludeExcl
     })
 }
 
-fn refused(field: &Field, at: crate::json_tree::Pos, cause: IndexError) -> IndexError {
+fn refused(name: &str, field: &Field, at: crate::json_tree::Pos, cause: IndexError) -> IndexError {
     let what = format!("failed to parse field [{}]", field.name);
-    IndexError::x_content(at, "terms", &what, Some(cause))
+    IndexError::x_content(at, name, &what, Some(cause))
 }
 
-fn values(field: &Field, items: &[Node]) -> Result<Vec<String>, IndexError> {
+fn values(name: &str, field: &Field, items: &[Node]) -> Result<Vec<String>, IndexError> {
     let text = |item: &Node| match &item.kind {
         Kind::String(text) => Ok(text.clone()),
         Kind::Number(_) | Kind::Bool(_) => Ok(item.to_value().to_string()),
@@ -121,24 +122,24 @@ fn values(field: &Field, items: &[Node]) -> Result<Vec<String>, IndexError> {
                 ErrorKind::ParseException,
                 "Array elements in include/exclude clauses should be string values",
             );
-            Err(refused(field, item.pos, cause.clone()).rooted_in(cause))
+            Err(refused(name, field, item.pos, cause.clone()).rooted_in(cause))
         }
     };
     items.iter().map(text).collect()
 }
 
-fn partition(field: &Field, fields: &[Field]) -> Result<IncludeExclude, IndexError> {
+fn partition(name: &str, field: &Field, fields: &[Field]) -> Result<IncludeExclude, IndexError> {
     let (mut partition, mut of) = (None, None);
     for part in fields {
         let place = match part.name.as_str() {
             "partition" => &mut partition,
             "num_partitions" => &mut of,
-            name => {
+            other => {
                 let cause = IndexError::of(
                     ErrorKind::ParseException,
-                    format!("Unknown parameter in Include/Exclude clause: {name}"),
+                    format!("Unknown parameter in Include/Exclude clause: {other}"),
                 );
-                return Err(refused(field, part.value.pos, cause.clone()).rooted_in(cause));
+                return Err(refused(name, field, part.value.pos, cause.clone()).rooted_in(cause));
             }
         };
         *place = match &part.value.kind {
@@ -147,18 +148,24 @@ fn partition(field: &Field, fields: &[Field]) -> Result<IncludeExclude, IndexErr
             _ => None,
         };
         if place.is_none() {
-            return Err(super::body::invalid("terms", field));
+            return Err(super::body::invalid(name, field));
         }
     }
-    let missing = |name| {
-        let why = format!("Missing [{name}] parameter for partition-based include");
-        refused(field, field.value.end, IndexError::illegal_argument(why))
+    let missing = |part| {
+        let why = format!("Missing [{part}] parameter for partition-based include");
+        refused(
+            name,
+            field,
+            field.value.end,
+            IndexError::illegal_argument(why),
+        )
     };
     let partition = partition.ok_or_else(|| missing("partition"))?;
     let of = of.ok_or_else(|| missing("num_partitions"))?;
     if !(0..of).contains(&partition) {
         let why = format!("Partition must be >=0 and < numPartition which is {of}");
         return Err(refused(
+            name,
             field,
             field.value.end,
             IndexError::illegal_argument(why),

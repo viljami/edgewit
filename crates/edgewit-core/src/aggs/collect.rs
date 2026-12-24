@@ -10,7 +10,7 @@ use std::{
 };
 
 use tantivy::{
-    COLLECT_BLOCK_BUFFER_LEN, DocId, DocSet, Score, SegmentOrdinal, SegmentReader,
+    COLLECT_BLOCK_BUFFER_LEN, DocId, DocSet, Score, SegmentOrdinal, SegmentReader, TERMINATED,
     collector::{Collector, SegmentCollector},
     query::Weight,
 };
@@ -24,8 +24,10 @@ use super::{
     plan::Plan,
     reader::Reader,
     request::AggKind,
+    sample::{self, Scored},
+    significant::text,
     state::State,
-    weighted,
+    tally, weighted,
 };
 use crate::{
     breaker::Charge, catalog::IndexMeta, error::IndexError, search::compile::Context, stop,
@@ -50,6 +52,8 @@ pub struct Aggregating {
     part: Range<usize>,
     /// With `profile`, what times each aggregation.
     clocks: Option<Arc<Clocks>>,
+    /// For a sampler, where the documents of each segment start in the order they were written in.
+    bases: Option<Arc<Vec<u64>>>,
 }
 
 type Weights = Vec<Vec<Box<dyn Weight>>>;
@@ -67,7 +71,15 @@ impl Aggregating {
             weights: Arc::default(),
             part: 0..globals_at(aggs),
             clocks: None,
+            bases: None,
         }
+    }
+
+    /// With the `bases` of the shard's segments ([`crate::shard::Shard::bases`]), which a sampler breaks ties by.
+    #[must_use]
+    pub fn numbered(mut self, bases: &Arc<Vec<u64>>) -> Self {
+        self.bases = sample::is_in(&self.aggs).then(|| Arc::clone(bases));
+        self
     }
 
     /// With `clocks` on the aggregations, which then run one after the other and share no work.
@@ -83,7 +95,8 @@ impl Aggregating {
     ///
     /// Those of the queries.
     pub fn on(mut self, meta: &IndexMeta, ctx: &Context<'_>) -> Result<Self, IndexError> {
-        self.source = nested::is_in(&self.aggs).then(|| Arc::new(Source::new(meta, ctx)));
+        self.source = (nested::is_in(&self.aggs) || text::is_in(&self.aggs))
+            .then(|| Arc::new(Source::new(meta, ctx)));
         let weights = self.aggs.iter();
         let weights = weights.map(|agg| filter::compile(std::slice::from_ref(agg), ctx));
         self.weights = Arc::new(weights.collect::<Result<_, _>>()?);
@@ -143,6 +156,9 @@ pub struct SegmentAggregating {
     /// The segment, and its shard, for the aggregations that read objects.
     objects: Option<(Arc<Source>, Arc<Level>)>,
     docs: Vec<DocId>,
+    /// The scores of `docs`, and where the segment's documents start ([`sample::Scored`]), for a sampler. Those that no
+    /// query scores have none.
+    scores: Option<(Vec<Score>, u64)>,
     count: u64,
 }
 
@@ -189,6 +205,12 @@ impl SegmentAggregating {
         if self.docs.is_empty() {
             return;
         }
+        let scored = self.scores.as_mut().map(|(scores, base)| {
+            let mut scores = std::mem::take(scores);
+            scores.resize(self.docs.len(), 1.0);
+            let (docs, base) = (self.docs.clone(), *base);
+            Arc::new(Scored { docs, scores, base })
+        });
         let mut shared = self.states.lock().unwrap_or_else(PoisonError::into_inner);
         if let Ok(states) = &mut *shared {
             let read = match &self.clocks {
@@ -197,6 +219,7 @@ impl SegmentAggregating {
                     plans: &self.plans[self.part.clone()],
                     objects: self.objects.as_ref(),
                     docs: &self.docs,
+                    scored: scored.as_ref(),
                 }
                 .collect(&mut self.readers, &mut states[self.part.clone()]),
                 Some(clocks) => {
@@ -208,6 +231,7 @@ impl SegmentAggregating {
                             plans: &self.plans[agg..=agg],
                             objects: self.objects.as_ref(),
                             docs: &self.docs,
+                            scored: scored.as_ref(),
                         };
                         let started = Instant::now();
                         let read = block.collect(reader, &mut states[agg..=agg]);
@@ -232,13 +256,21 @@ struct Block<'a> {
     plans: &'a [Plan],
     objects: Option<&'a (Arc<Source>, Arc<Level>)>,
     docs: &'a [DocId],
+    scored: Option<&'a Arc<Scored>>,
 }
 
 impl Block<'_> {
     fn collect(&self, readers: &mut [Reader], states: &mut [State]) -> Result<(), IndexError> {
         let (aggs, plans, docs) = (self.aggs, self.plans, self.docs);
         filter::mark(aggs, readers, docs);
+        if stop::late() {
+            return Ok(());
+        }
+        if let Some(scored) = self.scored {
+            sample::mark(aggs, readers, scored);
+        }
         let read = self.objects.map_or(Ok(()), |(source, level)| {
+            text::prepare(aggs, readers, source);
             objects::prepare(aggs, plans, readers, source, level, docs)
         });
         if read.is_ok() {
@@ -264,6 +296,7 @@ impl Collector for Aggregating {
             let mut readers = Reader::open(aggs, plans, reader, segment, true)?;
             let weights = self.weights.iter().skip(part.start).take(aggs.len());
             filter::open(aggs, &mut readers, &mut weights.flatten(), reader)?;
+            tally::start(aggs, &mut readers);
             Ok::<_, tantivy::TantivyError>(readers)
         };
         let readers = match &self.clocks {
@@ -288,12 +321,16 @@ impl Collector for Aggregating {
                 .as_ref()
                 .map(|source| (Arc::clone(source), Arc::new(Level::root(reader, segment)))),
             docs: Vec::with_capacity(BLOCK),
+            scores: self.bases.as_ref().map(|bases| {
+                let base = bases.get(segment as usize).copied();
+                (Vec::with_capacity(BLOCK), base.unwrap_or_default())
+            }),
             count: 0,
         })
     }
 
     fn requires_scoring(&self) -> bool {
-        false
+        self.bases.is_some()
     }
 
     /// Takes the matches a block at a time, as the query finds them, rather than one call per document, and stops
@@ -314,6 +351,16 @@ impl Collector for Aggregating {
         }
         let alive = reader.alive_bitset();
         let mut scorer = weight.scorer(reader, 1.0)?;
+        if child.scores.is_some() {
+            while scorer.doc() != TERMINATED && !stop::late() {
+                let doc = scorer.doc();
+                if alive.is_none_or(|alive| alive.is_alive(doc)) {
+                    child.collect(doc, scorer.score());
+                }
+                scorer.advance();
+            }
+            return Ok(child.harvest());
+        }
         let mut found = [0; COLLECT_BLOCK_BUFFER_LEN];
         while !stop::late() {
             let count = scorer.fill_buffer(&mut found);
@@ -344,12 +391,23 @@ impl Collector for Aggregating {
 impl SegmentCollector for SegmentAggregating {
     type Fruit = u64;
 
-    fn collect(&mut self, doc: DocId, _: Score) {
+    fn collect(&mut self, doc: DocId, score: Score) {
+        if let Some((scores, _)) = &mut self.scores {
+            scores.push(score);
+        }
         self.add(&[doc]);
     }
 
     fn harvest(mut self) -> u64 {
         self.flush();
+        let mut shared = self.states.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Ok(states) = &mut *shared {
+            tally::settle(&mut self.readers, &mut states[self.part.clone()]);
+            if let Err(error) = self.charge.check("aggregations") {
+                *shared = Err(error);
+            }
+        }
+        drop(shared);
         self.count
     }
 }

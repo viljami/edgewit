@@ -41,7 +41,9 @@ impl Gate {
         hits: &TopHits,
         aggs: Option<&Aggregating>,
     ) -> tantivy::Result<Collected> {
-        let scoring = self.min_score.is_some() || hits.requires_scoring();
+        let scoring = self.min_score.is_some()
+            || hits.requires_scoring()
+            || aggs.is_some_and(Aggregating::requires_scoring);
         let plain = EnableScoring::disabled_from_searcher(searcher);
         let weight = query.weight(if scoring {
             EnableScoring::enabled_from_searcher(searcher)

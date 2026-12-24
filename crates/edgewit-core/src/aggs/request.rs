@@ -100,6 +100,18 @@ pub enum AggKind {
         keyed: bool,
         dates: Option<super::zone::Zone>,
     },
+    IpRange(super::ip_range::IpRanges),
+    GeoDistance(Box<super::geo_distance::Rings>),
+    /// `geohash_grid` or `geotile_grid`.
+    Grid(super::grid::Cells),
+    RareTerms(super::rare_terms::Rare),
+    /// `significant_terms` or `significant_text`.
+    Significant(Box<super::significant::Significant>),
+    /// `sampler` or `diversified_sampler`.
+    Sampler(super::sample::Sampler),
+    AutoDates(super::auto_dates::AutoDates),
+    Varied(super::varied::Varied),
+    Adjacency(Box<super::adjacency::Matrix>),
     /// The best documents of the bucket (T-153). The aggregation engine never sees it: `top_hits::strip` takes it
     /// out, and `top_hits::fill` runs it as a search of the bucket's documents.
     TopHits(Box<crate::search::request::SearchRequest>),
@@ -145,6 +157,16 @@ impl AggKind {
             Self::DateHistogram { .. } => "date_histogram",
             Self::Range { dates: None, .. } => "range",
             Self::Range { dates: Some(_), .. } => "date_range",
+            Self::IpRange(_) => "ip_range",
+            Self::GeoDistance(_) => "geo_distance",
+            Self::Grid(cells) => cells.name(),
+            Self::RareTerms(_) => "rare_terms",
+            Self::Significant(asked) => asked.name(),
+            Self::Sampler(sampler) if sampler.each.is_none() => super::sample::NAME,
+            Self::Sampler(_) => super::sample::DIVERSIFIED,
+            Self::AutoDates(_) => super::auto_dates::NAME,
+            Self::Varied(_) => super::varied::NAME,
+            Self::Adjacency(_) => "adjacency_matrix",
             Self::Composite(composite) if composite.multi.is_some() => "multi_terms",
             Self::Composite(_) => "composite",
             Self::TopHits(_) => "top_hits",
@@ -161,12 +183,22 @@ impl AggKind {
     /// Whether the aggregation has buckets, and so may nest others.
     #[must_use]
     pub fn has_buckets(&self) -> bool {
+        if let Self::Significant(asked) = self {
+            return asked.texts.is_none();
+        }
         matches!(
             self,
             Self::Terms { .. }
                 | Self::Histogram { .. }
                 | Self::DateHistogram { .. }
                 | Self::Range { .. }
+                | Self::IpRange(_)
+                | Self::GeoDistance(_)
+                | Self::Grid(_)
+                | Self::RareTerms(_)
+                | Self::AutoDates(_)
+                | Self::Varied(_)
+                | Self::Adjacency(_)
                 | Self::Filters(_)
                 | Self::Composite(_)
         ) || self.is_single()
@@ -193,6 +225,7 @@ impl AggKind {
         matches!(
             self,
             Self::Filter(_)
+                | Self::Sampler(_)
                 | Self::Missing
                 | Self::Global
                 | Self::Nested(_)
@@ -319,6 +352,8 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
                         Source::default(),
                     )
                 } else if let Some(kind) = super::filter::parse(name, &entry.name, &part.value)? {
+                    (kind, Source::default())
+                } else if let Some(kind) = super::sample::parse(name, &entry.name, &part.value)? {
                     (kind, Source::default())
                 } else if let Some(kind) = super::pipeline::parse(name, &entry.name, &part.value)? {
                     (kind, Source::default())

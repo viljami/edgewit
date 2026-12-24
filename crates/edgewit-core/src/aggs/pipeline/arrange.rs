@@ -176,7 +176,7 @@ fn check(agg: &Agg, aggs: &[Agg], parent: Option<&AggKind>, failures: &mut Vec<S
                         "parent histogram of {kind} aggregation [{name}] must have min_doc_count of 0"
                     ));
                 }
-            } else {
+            } else if !matches!(parent, Some(AggKind::AutoDates(_))) {
                 let tail = if parent.is_none() {
                     " but doesn't have a parent"
                 } else {

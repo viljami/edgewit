@@ -6,11 +6,12 @@ use serde_json::{Map, Value, json};
 
 use self::{fill::fill, ranges::range};
 use super::{
+    auto_dates::AutoDates,
     calendar, composite, measure,
     plan::Plan,
     request::{Agg, AggKind, Order},
     state::{Bucket, State},
-    values::{Key, to_f64, to_i64},
+    values::{Key, Typed, to_f64, to_i64},
 };
 use crate::{
     breaker::{self, Charge},
@@ -54,20 +55,46 @@ fn one(agg: &Agg, plan: &Plan, mut state: State, charge: &Charge) -> Result<Valu
             },
             State::Ranges(buckets),
         ) => range(agg, plan, ranges, buckets, *keyed, dates.as_ref(), charge)?,
+        (AggKind::IpRange(ranges), State::Ranges(buckets)) => {
+            let rows = ranges.shown().zip(buckets);
+            ranges::listed(agg, plan, rows, ranges.keyed, charge)?
+        }
+        (AggKind::GeoDistance(rings), State::Ranges(buckets)) => {
+            let rows = rings.shown().zip(buckets);
+            ranges::listed(agg, plan, rows, rings.keyed, charge)?
+        }
         (AggKind::Composite(_), State::Ranges(found)) => composite::page::noted(&found),
         (AggKind::Filters(filters), State::Ranges(found)) => {
             buckets::filters(agg, plan, filters, found, charge)?
+        }
+        (AggKind::Sampler(_), State::Ranges(found)) if is_unmapped(agg, plan, &found) => {
+            json!({"doc_count": 0})
         }
         (kind, State::Ranges(mut found)) if kind.is_single() => match found.pop() {
             Some(one) => buckets::bucket(agg, plan, one, charge)?,
             None => Value::Null,
         },
+        (AggKind::AutoDates(asked), State::Auto(found)) => {
+            found::auto_dates(agg, plan, asked, *found, charge)?
+        }
+        (AggKind::Varied(asked), State::Varied(found)) => {
+            found::varied(agg, plan, asked, *found, charge)?
+        }
+        (AggKind::Significant(asked), State::Significant(found)) => {
+            significant::shown(agg, plan, asked, *found, charge)?
+        }
         (_, State::Buckets(buckets)) => bucketed(agg, plan, buckets.into_sorted(), charge)?,
         _ => Value::Null,
     })
 }
 
-/// `terms`, `histogram` and `date_histogram`.
+/// Whether `found` is that of a `diversified_sampler` on a field that the index does not have.
+fn is_unmapped(agg: &Agg, plan: &Plan, found: &[Bucket]) -> bool {
+    let is_unknown = agg.source.field.is_some() && plan.typed == Typed::Unmapped;
+    is_unknown && found.iter().all(|bucket| bucket.count == 0)
+}
+
+/// `terms`, `histogram`, `date_histogram`, and the others that find their buckets.
 fn bucketed(
     agg: &Agg,
     plan: &Plan,
@@ -90,6 +117,9 @@ fn bucketed(
                 }
             }
             Ok(shown)
+        }
+        AggKind::RareTerms(_) | AggKind::Grid(_) | AggKind::Adjacency(_) => {
+            found::shown(agg, plan, buckets, charge)
         }
         AggKind::Histogram {
             interval,
@@ -154,13 +184,10 @@ fn terms(
     charge: &Charge,
 ) -> Result<Value, IndexError> {
     buckets.retain(|(_, bucket)| bucket.count >= min_doc_count);
-    let mut buckets = sorted(agg, order, buckets);
-    let other: u64 = buckets
-        .iter()
-        .skip(size)
-        .map(|(_, bucket)| bucket.count)
-        .sum();
-    buckets.truncate(size);
+    let count = |buckets: &[(Key, Bucket)]| buckets.iter().map(|(_, one)| one.count).sum::<u64>();
+    let all = count(&buckets);
+    let buckets = first(agg, order, buckets, size);
+    let other = all - count(&buckets);
     let entries = buckets.into_iter().map(|(key, bucket)| {
         let (shown, text) = shown_key(&agg.kind, plan, &key);
         (shown, text, bucket)
@@ -173,24 +200,42 @@ fn terms(
     Ok(Value::Object(out))
 }
 
-/// The `key` and `key_as_string` of a bucket of `terms`, `histogram` or `date_histogram`.
+/// The `key` and `key_as_string` of a bucket.
 pub(super) fn shown_key(kind: &AggKind, plan: &Plan, key: &Key) -> (Value, Option<String>) {
     let text = match (kind, key) {
-        (AggKind::DateHistogram { zone, .. }, _) => plan.typed.text_in(as_f64(key), zone),
-        (AggKind::Terms { .. } | AggKind::Histogram { .. }, Key::Long(_) | Key::Double(_)) => {
-            plan.text(as_f64(key))
+        (AggKind::DateHistogram { zone, .. } | AggKind::AutoDates(AutoDates { zone, .. }), _) => {
+            plan.typed.text_in(as_f64(key), zone)
         }
+        (
+            AggKind::Terms { .. }
+            | AggKind::RareTerms(_)
+            | AggKind::Significant(_)
+            | AggKind::Histogram { .. },
+            Key::Long(_) | Key::Double(_),
+        ) => plan.text(as_f64(key)),
         _ => None,
     };
     let shown = match kind {
-        AggKind::Terms { .. } => plan.typed.key_value(key),
+        AggKind::Terms { .. } | AggKind::RareTerms(_) | AggKind::Significant(_) => {
+            plan.typed.key_value(key)
+        }
+        AggKind::Grid(cells) => match key {
+            Key::Long(cell) => Some(cells.grid.name(*cell).into()),
+            _ => None,
+        },
         _ => None,
     };
     (shown.unwrap_or_else(|| key_value(key)), text)
 }
 
-/// `buckets` in OpenSearch's order, with the key ascending to break ties; a metric without a value sorts last.
-fn sorted(agg: &Agg, order: &[Order], mut buckets: Vec<(Key, Bucket)>) -> Vec<(Key, Bucket)> {
+/// The first `size` of `buckets` in OpenSearch's order, with the key ascending to break ties; a metric without a value
+/// sorts last.
+fn first(
+    agg: &Agg,
+    order: &[Order],
+    mut buckets: Vec<(Key, Bucket)>,
+    size: usize,
+) -> Vec<(Key, Bucket)> {
     let paths: Vec<&String> = order
         .iter()
         .filter_map(|entry| match entry {
@@ -206,6 +251,11 @@ fn sorted(agg: &Agg, order: &[Order], mut buckets: Vec<(Key, Bucket)>) -> Vec<(K
             measure::value(&agg.subs, states, path)
         });
         rows.push((values.collect(), bucket));
+    }
+    if size < rows.len() {
+        // Few of many are shown: the others need no order among themselves.
+        rows.select_nth_unstable_by(size, |a, b| compare(order, a, b));
+        rows.truncate(size);
     }
     rows.sort_by(|a, b| compare(order, a, b));
     rows.into_iter().map(|(_, bucket)| bucket).collect()
@@ -330,8 +380,10 @@ pub fn java_double(value: f64) -> String {
 
 mod buckets;
 pub mod fill;
+mod found;
 pub(super) mod metrics;
 mod ranges;
+mod significant;
 
 #[cfg(test)]
 mod tests;

@@ -468,7 +468,8 @@ pub(super) fn tokens(
 }
 
 /// The `_text` term of `token` at `path`.
-pub(super) fn text_term(ctx: &Context<'_>, path: &str, token: &str) -> Term {
+#[must_use]
+pub fn text_term(ctx: &Context<'_>, path: &str, token: &str) -> Term {
     let mut term = Term::from_field_json_path(ctx.schema.text, path, true);
     term.append_type_and_str(token);
     term

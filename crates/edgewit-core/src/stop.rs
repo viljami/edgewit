@@ -196,12 +196,18 @@ impl Pace {
     /// Whether the loop must stop at this step: always once the search is [`late`].
     #[inline]
     pub fn late(&mut self) -> bool {
-        self.0 += 1;
-        if self.0 < Self::STEPS {
-            return late();
-        }
-        self.0 = 0;
-        now()
+        if self.is_due() { now() } else { late() }
+    }
+
+    /// Whether a loop that reduces or shows what a search found must stop at this step ([`shown`]).
+    #[inline]
+    pub fn shown(&mut self) -> bool {
+        self.is_due() && shown()
+    }
+
+    fn is_due(&mut self) -> bool {
+        self.0 = (self.0 + 1) % Self::STEPS;
+        self.0 == 0
     }
 }
 

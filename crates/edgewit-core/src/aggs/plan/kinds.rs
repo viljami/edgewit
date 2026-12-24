@@ -6,7 +6,7 @@ use crate::{
         request::{Agg, AggKind, Metric},
         values::Typed,
     },
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     mapping::DEFAULT_DATE_FORMAT,
 };
 
@@ -22,20 +22,50 @@ pub fn check(agg: &Agg, path: &str, kind: &str, typed: Typed) -> Result<Typed, I
     }
     let given = match (&agg.kind, &typed) {
         (AggKind::Missing | AggKind::Metric(Metric::ValueCount), _) => return Ok(typed),
-        (AggKind::GeoBounds { .. } | AggKind::GeoCentroid, Typed::GeoPoint | Typed::Unmapped) => {
-            Typed::GeoPoint
+        (
+            AggKind::GeoBounds { .. }
+            | AggKind::GeoCentroid
+            | AggKind::GeoDistance(_)
+            | AggKind::Grid(_),
+            Typed::GeoPoint | Typed::Unmapped,
+        ) => Typed::GeoPoint,
+        (AggKind::Sampler(_), typed)
+            if !matches!(typed, Typed::Ip | Typed::GeoPoint | Typed::Shape) =>
+        {
+            return Ok(typed.clone());
         }
+        (AggKind::IpRange(_), Typed::Ip | Typed::Unmapped) => Typed::Ip,
         (AggKind::WeightedAvg(_), Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape) => {
             return Err(not_a_number(path, kind));
         }
-        (AggKind::Cardinality { .. } | AggKind::Terms { .. }, typing)
-            if !matches!(typing, Typed::GeoPoint | Typed::Shape) =>
-        {
+        (
+            AggKind::Cardinality { .. }
+            | AggKind::Terms { .. }
+            | AggKind::RareTerms(_)
+            | AggKind::Significant(_),
+            typing,
+        ) if !matches!(typing, Typed::GeoPoint | Typed::Shape) => {
             return Ok(typed);
         }
-        (AggKind::GeoBounds { .. } | AggKind::GeoCentroid, _)
-        | (_, Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape)
-        | (AggKind::MedianAbsoluteDeviation { .. }, Typed::Bool | Typed::Date(_)) => {
+        (
+            AggKind::GeoBounds { .. }
+            | AggKind::GeoCentroid
+            | AggKind::GeoDistance(_)
+            | AggKind::Grid(_)
+            | AggKind::IpRange(_)
+            | AggKind::Varied(_)
+            | AggKind::MedianAbsoluteDeviation { .. },
+            Typed::Date(_) | Typed::Bool,
+        )
+        | (
+            AggKind::GeoBounds { .. }
+            | AggKind::GeoCentroid
+            | AggKind::GeoDistance(_)
+            | AggKind::Grid(_)
+            | AggKind::IpRange(_),
+            _,
+        )
+        | (_, Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape) => {
             return Err(unsupported(agg, path, kind));
         }
         (AggKind::DateHistogram { .. } | AggKind::Range { dates: Some(_), .. }, _) => {
@@ -65,6 +95,25 @@ pub fn check_weight(typed: &Typed, path: &str, kind: &str) -> Result<(), IndexEr
         Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape => {
             Err(not_a_number(path, kind))
         }
+        _ => Ok(()),
+    }
+}
+
+/// Refuses a `rare_terms` or `significant_terms` whose values, read as `typed`, may be fractions.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` and `unsupported_operation_exception`.
+pub fn check_whole(agg: &Agg, typed: &Typed) -> Result<(), IndexError> {
+    match agg.kind {
+        _ if !matches!(typed, Typed::Double | Typed::Float) => Ok(()),
+        AggKind::RareTerms(_) => Err(IndexError::illegal_argument(
+            "RareTerms aggregation does not support floating point fields.",
+        )),
+        AggKind::Significant(_) => Err(IndexError::of(
+            ErrorKind::UnsupportedOperationException,
+            "No support for examining floating point numerics",
+        )),
         _ => Ok(()),
     }
 }

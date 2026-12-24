@@ -1,8 +1,11 @@
-//! The Java classes OpenSearch names in the errors of pipeline aggregations.
+//! The Java classes OpenSearch names in the errors of aggregations.
 
 use serde_json::Value;
 
-use crate::aggs::request::{Agg, AggKind, Metric};
+use crate::{
+    aggs::request::{Agg, AggKind, Metric},
+    geo::cell::Grid,
+};
 
 /// The class that builds `kind`, below `org.opensearch.search.aggregations.`.
 pub(super) fn builder(kind: &AggKind) -> &'static str {
@@ -34,6 +37,36 @@ pub(super) fn builder(kind: &AggKind) -> &'static str {
     }
 }
 
+/// The Java factory OpenSearch names for a parent aggregation in its error.
+pub(in crate::aggs) fn factory(kind: &AggKind) -> &'static str {
+    match kind {
+        AggKind::Terms { .. } => "TermsAggregatorFactory",
+        AggKind::Histogram { .. } => "HistogramAggregatorFactory",
+        AggKind::DateHistogram { .. } => "DateHistogramAggregatorFactory",
+        AggKind::Range { dates: None, .. } => "RangeAggregatorFactory",
+        AggKind::Range { .. } => "DateRangeAggregatorFactory",
+        AggKind::IpRange(_) => "BinaryRangeAggregatorFactory",
+        AggKind::GeoDistance(_) => "GeoDistanceRangeAggregatorFactory",
+        AggKind::Grid(cells) if cells.grid == Grid::Geohash => "GeoHashGridAggregatorFactory",
+        AggKind::Grid(_) => "GeoTileGridAggregatorFactory",
+        AggKind::RareTerms(_) => "RareTermsAggregatorFactory",
+        AggKind::Significant(_) => "SignificantTermsAggregatorFactory",
+        AggKind::Sampler(sampler) if sampler.each.is_some() => "DiversifiedAggregatorFactory",
+        AggKind::Sampler(_) => "SamplerAggregatorFactory",
+        AggKind::AutoDates(_) => "AutoDateHistogramAggregatorFactory",
+        AggKind::Varied(_) => "VariableWidthHistogramAggregatorFactory",
+        AggKind::Adjacency(_) => "AdjacencyMatrixAggregatorFactory",
+        AggKind::Filters(_) => "FiltersAggregatorFactory",
+        AggKind::Composite(composite) if composite.multi.is_some() => {
+            "MultiTermsAggregationFactory"
+        }
+        AggKind::Composite(_) => "CompositeAggregationFactory",
+        AggKind::Missing => "MissingAggregatorFactory",
+        AggKind::Global => "GlobalAggregatorFactory",
+        _ => "AggregatorFactory",
+    }
+}
+
 /// The class of `result`, the result of `agg`, which has buckets or hits.
 pub(super) fn result(agg: &Agg, result: &Value) -> &'static str {
     match &agg.kind {
@@ -43,6 +76,24 @@ pub(super) fn result(agg: &Agg, result: &Value) -> &'static str {
             Some(_) => "StringTerms",
             None => "UnmappedTerms",
         },
+        AggKind::RareTerms(_) => match first_key(result) {
+            Some(Value::Number(_)) => "LongRareTerms",
+            Some(_) => "StringRareTerms",
+            None => "UnmappedRareTerms",
+        },
+        AggKind::Significant(_) => match first_key(result) {
+            Some(Value::Number(_)) => "SignificantLongTerms",
+            Some(_) => "SignificantStringTerms",
+            None => "UnmappedSignificantTerms",
+        },
+        AggKind::Sampler(_) => "InternalSampler",
+        AggKind::AutoDates(_) => "InternalAutoDateHistogram",
+        AggKind::Varied(_) => "InternalVariableWidthHistogram",
+        AggKind::IpRange(_) => "InternalBinaryRange",
+        AggKind::GeoDistance(_) => "InternalGeoDistance",
+        AggKind::Adjacency(_) => "InternalAdjacencyMatrix",
+        AggKind::Grid(cells) if cells.grid == Grid::Geohash => "GeoHashGrid",
+        AggKind::Grid(_) => "GeoTileGrid",
         AggKind::Histogram { .. } => "InternalHistogram",
         AggKind::DateHistogram { .. } => "InternalDateHistogram",
         AggKind::Range { dates: None, .. } => "InternalRange",
