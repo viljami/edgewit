@@ -147,6 +147,7 @@ fn timed(
                     states.push(State::Profiled(profiled.to_string()));
                 }
             }
+            stop::check()?;
             Ok::<_, IndexError>(partials)
         })
     });

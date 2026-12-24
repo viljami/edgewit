@@ -134,6 +134,7 @@ pub fn compile(ctx: &Context<'_>, query: &FunctionScore) -> Result<Compiled, Ind
         max_boost: query.max_boost,
         min_score: query.min_score,
         boost: query.boost,
+        is_filter: ctx.nesting.is_unscored(),
         searcher: ctx.searcher.clone(),
     }))
 }

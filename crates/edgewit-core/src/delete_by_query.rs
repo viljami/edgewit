@@ -170,6 +170,7 @@ pub(crate) fn matching_ids(
     let compiled = clauses::compile(&effective, &ctx).map_err(|err| err.on_shard(&meta.name))?;
     let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
     let addresses = searcher.search(&*compiled, &DocSetCollector).map_err(io)?;
+    crate::stop::check()?;
     let limit = usize::try_from(limit).unwrap_or(usize::MAX);
     let mut ids = Vec::with_capacity(addresses.len().min(limit));
     for address in addresses.into_iter().take(limit) {

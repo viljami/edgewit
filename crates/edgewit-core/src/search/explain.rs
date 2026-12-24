@@ -23,7 +23,7 @@ use super::{
     related::Related,
     sort::score_value,
 };
-use crate::{catalog::IndexMeta, error::IndexError, mapping::Mappings, shard::Shard};
+use crate::{catalog::IndexMeta, error::IndexError, mapping::Mappings, shard::Shard, stop};
 
 /// Document `id` of `shard` against `query` (through `meta`'s alias filter): `None` when the document is not
 /// there, else whether it matches and the explanation.
@@ -76,7 +76,10 @@ pub fn at(
     let query = &*expanded(query, ctx);
     let reader = searcher.segment_reader(address.segment_ord);
     let doc = address.doc_id;
-    Ok(match weight.explain(reader, doc) {
+    let explained = weight.explain(reader, doc);
+    // It matches, but its score cannot be told.
+    stop::check()?;
+    Ok(match explained {
         Ok(explanation) => (true, shown(query, mappings, tree(&explanation))),
         Err(_) => (
             false,

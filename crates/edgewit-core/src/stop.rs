@@ -39,6 +39,8 @@ thread_local! {
     static SIGNAL: RefCell<Signal> = RefCell::default();
     static CLOCK: Cell<Option<Clock>> = const { Cell::new(None) };
     static LATE: Cell<bool> = const { Cell::new(false) };
+    /// Why the search failed where it could not say so, and whether it was late before.
+    static FAILED: RefCell<Option<(IndexError, bool)>> = const { RefCell::new(None) };
 }
 
 /// The least time a late search gets to show what it found.
@@ -55,6 +57,7 @@ struct Before {
     signal: Option<Signal>,
     clock: Option<Clock>,
     late: bool,
+    failed: Option<(IndexError, bool)>,
 }
 
 impl Drop for Before {
@@ -64,6 +67,7 @@ impl Drop for Before {
         }
         CLOCK.set(self.clock);
         LATE.set(self.late);
+        FAILED.set(self.failed.take());
     }
 }
 
@@ -73,6 +77,7 @@ pub fn listening<T>(signal: &Signal, search: impl FnOnce() -> T) -> T {
         signal: Some(SIGNAL.replace(signal.clone())),
         clock: CLOCK.take(),
         late: LATE.take(),
+        failed: FAILED.take(),
     };
     search()
 }
@@ -120,9 +125,14 @@ fn run<T>(clock: Option<Clock>, search: impl FnOnce() -> T) -> (T, bool) {
         signal: None,
         clock: CLOCK.replace(clock),
         late: LATE.take(),
+        failed: FAILED.take(),
     };
     let result = search();
     let stopped = late();
+    // Whoever checks next learns why it failed.
+    if let Some((error, _)) = FAILED.take() {
+        before.failed.get_or_insert((error, before.late));
+    }
     // What stopped a search inside another left the other's answer short too.
     before.late |= stopped && before.clock.is_some();
     drop(before);
@@ -170,12 +180,25 @@ pub fn shown() -> bool {
     over
 }
 
-/// Whether anybody still waits for this thread's search.
+/// Ends this thread's search with `error`, from where no error can be returned, such as the score of a document: the
+/// search takes no more documents, and the next [`check`] returns the first such error.
+pub fn fail(error: IndexError) {
+    FAILED.with_borrow_mut(|failed| {
+        failed.get_or_insert((error, late()));
+    });
+    LATE.set(true);
+}
+
+/// Whether this thread's search goes on: somebody still waits for it, and it did not [`fail`].
 ///
 /// # Errors
 ///
-/// OpenSearch's `task_cancelled_exception` when nobody does.
+/// The error it failed with, or OpenSearch's `task_cancelled_exception` when nobody waits.
 pub fn check() -> Result<(), IndexError> {
+    if let Some((error, was_late)) = FAILED.take() {
+        LATE.set(was_late);
+        return Err(error);
+    }
     if cancelled() {
         return Err(IndexError::of(
             ErrorKind::TaskCancelledException,

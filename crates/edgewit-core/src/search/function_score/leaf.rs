@@ -80,25 +80,27 @@ pub enum Source {
 }
 
 /// A [`Source`] on a segment.
-pub enum Leaf<'a> {
+pub enum Leaf {
     One,
-    FieldValue(&'a FieldValue, Numbers),
-    Random(&'a random::OnShard, random::OnSegment),
-    Decay(&'a decay::OnShard, decay::OnSegment),
+    FieldValue(FieldValue, Numbers),
+    Random(random::OnShard, random::OnSegment),
+    Decay(decay::OnShard, decay::OnSegment),
 }
 
 impl Source {
-    pub fn open(&self, reader: &SegmentReader) -> tantivy::Result<Leaf<'_>> {
+    pub fn open(&self, reader: &SegmentReader) -> tantivy::Result<Leaf> {
         Ok(match self {
             Self::One => Leaf::One,
-            Self::FieldValue(value) => Leaf::FieldValue(&value.function, value.open(reader)?),
-            Self::Random(random) => Leaf::Random(random, random.open(reader)?),
-            Self::Decay(decay) => Leaf::Decay(decay, decay.open(reader)?),
+            Self::FieldValue(value) => {
+                Leaf::FieldValue(value.function.clone(), value.open(reader)?)
+            }
+            Self::Random(random) => Leaf::Random(random.clone(), random.open(reader)?),
+            Self::Decay(decay) => Leaf::Decay(decay.clone(), decay.open(reader)?),
         })
     }
 }
 
-impl Leaf<'_> {
+impl Leaf {
     /// What the function gives `doc`.
     ///
     /// # Errors
