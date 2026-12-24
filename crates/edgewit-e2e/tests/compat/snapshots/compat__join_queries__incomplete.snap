@@ -1,0 +1,149 @@
+---
+source: crates/edgewit-e2e/tests/compat/join_queries.rs
+expression: "queries(&name, asked).await"
+---
+[
+  [
+    {
+      "query": {
+        "has_child": {}
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "[has_child] requires 'type' field",
+      "illegal_argument_exception",
+      "[has_child] requires 'type' field"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "match_all": {}
+          }
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "[has_child] requires 'type' field",
+      "illegal_argument_exception",
+      "[has_child] requires 'type' field"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "type": "answer"
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "[has_child] requires 'query' field",
+      "illegal_argument_exception",
+      "[has_child] requires 'query' field"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {},
+          "type": "answer"
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "query malformed, empty clause found at [1:33]",
+      "illegal_argument_exception",
+      "query malformed, empty clause found at [1:33]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "query": {
+            "match_all": {}
+          },
+          "score_mode": 3,
+          "type": "answer"
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "No score mode for child query [3] found",
+      "illegal_argument_exception",
+      "No score mode for child query [3] found"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {}
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "[has_parent] requires 'parent_type' field",
+      "illegal_argument_exception",
+      "[has_parent] requires 'parent_type' field"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "query": {
+            "match_all": {}
+          }
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "[has_parent] requires 'parent_type' field",
+      "illegal_argument_exception",
+      "[has_parent] requires 'parent_type' field"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "parent_type": "question"
+        }
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "[has_parent] requires 'query' field",
+      "illegal_argument_exception",
+      "[has_parent] requires 'query' field"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "query": {
+            "match_all": {}
+          },
+          "type": "question"
+        }
+      }
+    },
+    [
+      "parsing_exception",
+      "[has_parent] query does not support [type]",
+      "parsing_exception",
+      "[has_parent] query does not support [type]"
+    ]
+  ]
+]

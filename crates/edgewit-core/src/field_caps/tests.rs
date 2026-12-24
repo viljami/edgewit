@@ -88,13 +88,21 @@ fn conflicting_types_and_unmapped_indices_name_their_indices() {
 
 #[test]
 fn a_star_includes_the_metadata_fields() {
-    let body = render(&[index("logs", &json!({}))], &["*"], false);
+    let mapped = json!({"properties": {"k": {"type": "keyword"}}});
+    let body = render(&[index("logs", &mapped)], &["*"], false);
     assert_eq!(
         body["fields"]["_id"],
         json!({"_id": {"type": "_id", "searchable": true, "aggregatable": true}})
     );
     assert_eq!(body["fields"]["_doc_count"]["long"]["type"], "long");
-    assert_eq!(body["fields"].as_object().unwrap().len(), 11);
+    assert_eq!(body["fields"].as_object().unwrap().len(), 13);
+}
+
+#[test]
+fn an_index_without_a_mapping_has_no_metadata_fields() {
+    let body = render(&[index("logs", &json!({}))], &["*"], false);
+
+    assert_eq!(body["fields"], json!({}));
 }
 
 #[test]

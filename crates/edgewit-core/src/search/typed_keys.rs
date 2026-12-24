@@ -123,6 +123,7 @@ fn kind<'a>(agg: &Agg, mappings: &(impl Iterator<Item = &'a Mappings> + Clone)) 
         AggKind::Percentiles { is_ranks: true, .. } => "tdigest_percentile_ranks",
         AggKind::Percentiles { .. } => "tdigest_percentiles",
         AggKind::Sampler(_) => "sampler",
+        AggKind::Joined(joined) => joined.name(),
         AggKind::Terms { .. } => match values() {
             Values::Unmapped | Values::Text => "sterms",
             Values::Whole => "lterms",

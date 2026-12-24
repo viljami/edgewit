@@ -23,6 +23,7 @@ use crate::{
 };
 
 mod condition;
+mod related;
 pub use condition::{condition_dsl, length};
 
 /// OpenSearch's default `size` for `top_hits`.
@@ -150,6 +151,17 @@ fn fill_level(
             };
             if let Some(Value::Object(bucket)) = rendered.get_mut(&agg.name) {
                 fill_level(targets, &every, &[], &agg.subs, bucket, charge)?;
+            }
+            continue;
+        }
+        if let AggKind::Joined(joined) = &agg.kind {
+            let related = SearchRequest {
+                query: joined.query(related::matches(base, scoped(base, filters))),
+                filters: related::roles(targets),
+                ..SearchRequest::default()
+            };
+            if let Some(Value::Object(bucket)) = rendered.get_mut(&agg.name) {
+                fill_level(targets, &related, &[], &agg.subs, bucket, charge)?;
             }
             continue;
         }

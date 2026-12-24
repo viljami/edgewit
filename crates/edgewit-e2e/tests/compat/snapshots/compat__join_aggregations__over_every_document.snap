@@ -1,0 +1,1115 @@
+---
+source: crates/edgewit-e2e/tests/compat/join_aggregations.rs
+expression: "aggregated(&name, asked).await"
+---
+[
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "k": {
+              "terms": {
+                "field": "k"
+              }
+            },
+            "n": {
+              "sum": {
+                "field": "n"
+              }
+            }
+          },
+          "children": {
+            "type": "answer"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "x": {
+          "doc_count": 4,
+          "k": {
+            "buckets": [
+              {
+                "doc_count": 2,
+                "key": "a"
+              },
+              {
+                "doc_count": 2,
+                "key": "b"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "n": {
+            "value": 110.0
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "k": {
+              "terms": {
+                "field": "k"
+              }
+            },
+            "n": {
+              "sum": {
+                "field": "n"
+              }
+            }
+          },
+          "children": {
+            "type": "note.short"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "x": {
+          "doc_count": 1,
+          "k": {
+            "buckets": [],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "n": {
+            "value": 5.0
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "k": {
+              "terms": {
+                "field": "k"
+              }
+            },
+            "n": {
+              "sum": {
+                "field": "n"
+              }
+            }
+          },
+          "children": {
+            "type": "vote"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "x": {
+          "doc_count": 2,
+          "k": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "a"
+              },
+              {
+                "doc_count": 1,
+                "key": "z"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "n": {
+            "value": 3.0
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "k": {
+              "terms": {
+                "field": "k"
+              }
+            },
+            "n": {
+              "sum": {
+                "field": "n"
+              }
+            }
+          },
+          "children": {
+            "type": "question"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "x": {
+          "doc_count": 0,
+          "k": {
+            "buckets": [],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "n": {
+            "value": 0.0
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "k": {
+              "terms": {
+                "field": "k"
+              }
+            },
+            "n": {
+              "sum": {
+                "field": "n"
+              }
+            }
+          },
+          "children": {
+            "type": "other"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "x": {
+          "doc_count": 0,
+          "k": {
+            "buckets": [],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "n": {
+            "value": 0.0
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "children": {}
+        }
+      },
+      "size": 0
+    },
+    [
+      "parsing_exception",
+      "Missing [child_type] field for children aggregation [x]",
+      "parsing_exception",
+      "Missing [child_type] field for children aggregation [x]"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "children": {
+            "type": null
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "parsing_exception",
+      "Unexpected token VALUE_NULL in [x].",
+      "parsing_exception",
+      "Unexpected token VALUE_NULL in [x]."
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "children": {
+            "type": 1
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "parsing_exception",
+      "Unexpected token VALUE_NUMBER in [x].",
+      "parsing_exception",
+      "Unexpected token VALUE_NUMBER in [x]."
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "children": {
+            "type": "answer",
+            "x": "y"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "parsing_exception",
+      "Unknown key for a VALUE_STRING in [x]: [x].",
+      "parsing_exception",
+      "Unknown key for a VALUE_STRING in [x]: [x]."
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "children": {
+            "type": [
+              "answer"
+            ]
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "parsing_exception",
+      "Unexpected token START_ARRAY in [x].",
+      "parsing_exception",
+      "Unexpected token START_ARRAY in [x]."
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "k": {
+              "terms": {
+                "field": "k"
+              }
+            },
+            "n": {
+              "sum": {
+                "field": "n"
+              }
+            }
+          },
+          "parent": {
+            "type": "answer"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "x": {
+          "doc_count": 2,
+          "k": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "a"
+              },
+              {
+                "doc_count": 1,
+                "key": "b"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "n": {
+            "value": 3.0
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "k": {
+              "terms": {
+                "field": "k"
+              }
+            },
+            "n": {
+              "sum": {
+                "field": "n"
+              }
+            }
+          },
+          "parent": {
+            "type": "note.short"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "x": {
+          "doc_count": 1,
+          "k": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "a"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "n": {
+            "value": 1.0
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "k": {
+              "terms": {
+                "field": "k"
+              }
+            },
+            "n": {
+              "sum": {
+                "field": "n"
+              }
+            }
+          },
+          "parent": {
+            "type": "vote"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "x": {
+          "doc_count": 1,
+          "k": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "a"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "n": {
+            "value": 10.0
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "k": {
+              "terms": {
+                "field": "k"
+              }
+            },
+            "n": {
+              "sum": {
+                "field": "n"
+              }
+            }
+          },
+          "parent": {
+            "type": "question"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "x": {
+          "doc_count": 0,
+          "k": {
+            "buckets": [],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "n": {
+            "value": 0.0
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "aggs": {
+            "k": {
+              "terms": {
+                "field": "k"
+              }
+            },
+            "n": {
+              "sum": {
+                "field": "n"
+              }
+            }
+          },
+          "parent": {
+            "type": "other"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "x": {
+          "doc_count": 0,
+          "k": {
+            "buckets": [],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "n": {
+            "value": 0.0
+          }
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "parent": {}
+        }
+      },
+      "size": 0
+    },
+    [
+      "parsing_exception",
+      "Missing [child_type] field for parent aggregation [x]",
+      "parsing_exception",
+      "Missing [child_type] field for parent aggregation [x]"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "parent": {
+            "type": null
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "parsing_exception",
+      "Unexpected token VALUE_NULL in [x].",
+      "parsing_exception",
+      "Unexpected token VALUE_NULL in [x]."
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "parent": {
+            "type": 1
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "parsing_exception",
+      "Unexpected token VALUE_NUMBER in [x].",
+      "parsing_exception",
+      "Unexpected token VALUE_NUMBER in [x]."
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "parent": {
+            "type": "answer",
+            "x": "y"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "parsing_exception",
+      "Unknown key for a VALUE_STRING in [x]: [x].",
+      "parsing_exception",
+      "Unknown key for a VALUE_STRING in [x]: [x]."
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "parent": {
+            "type": [
+              "answer"
+            ]
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "parsing_exception",
+      "Unexpected token START_ARRAY in [x].",
+      "parsing_exception",
+      "Unexpected token START_ARRAY in [x]."
+    ]
+  ]
+]

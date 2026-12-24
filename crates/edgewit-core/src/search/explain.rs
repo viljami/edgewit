@@ -5,19 +5,22 @@
 use num_traits::AsPrimitive;
 use serde_json::{Map, Value, json};
 use tantivy::{
-    DocAddress, DocSet, TERMINATED, Term,
+    DocAddress, DocId, DocSet, SegmentReader, TERMINATED, Term,
     query::{EnableScoring, Explanation},
     schema::IndexRecordOption,
 };
 
 use super::{
-    Filters, aliased, clauses, compile,
+    Filters, aliased, clauses,
+    column::Columns,
+    compile,
     describe::{describe, expanded},
     filtered,
     match_none::REASON,
     nested::Nesting,
     now,
     query::Query,
+    related::Related,
     sort::score_value,
 };
 use crate::{catalog::IndexMeta, error::IndexError, mapping::Mappings, shard::Shard};
@@ -81,12 +84,32 @@ pub fn at(
                 "value": 0.0,
                 "description": match query {
                     Query::MatchNone => REASON.to_owned(),
+                    Query::Related(related) => unrelated(related, ctx, reader, doc)?,
                     _ => format!("{} doesn't match id {doc}", describe(query, mappings)),
                 },
                 "details": [],
             }),
         ),
     })
+}
+
+/// Why Lucene says that `doc` is none of those that `related` finds.
+fn unrelated(
+    related: &Related,
+    ctx: &compile::Context<'_>,
+    reader: &SegmentReader,
+    doc: DocId,
+) -> Result<String, IndexError> {
+    let join = ctx.mappings.join();
+    let ids = join.and_then(|join| Some(join.ids(related.parent(&join)?)));
+    let id = match ids {
+        Some(ids) => Columns::open(reader, &ids).map_err(io)?.texts(doc).pop(),
+        None => None,
+    };
+    Ok(id.map_or_else(
+        || "Not a match".to_owned(),
+        |id| format!("Not a match, join value {id}"),
+    ))
 }
 
 fn io(err: tantivy::TantivyError) -> IndexError {
@@ -98,7 +121,10 @@ fn io(err: tantivy::TantivyError) -> IndexError {
 fn shown(query: &Query, mappings: &Mappings, mut tree: Value) -> Value {
     let details = tree["details"].as_array();
     // Lucene shows nothing for a `knn`, so what found it is said.
-    if matches!(query, Query::Knn(_)) || details.is_some_and(|details| !details.is_empty()) {
+    // And for a query of related documents, the id they share.
+    if matches!(query, Query::Knn(_) | Query::Related(_))
+        || details.is_some_and(|details| !details.is_empty())
+    {
         return tree;
     }
     tree["description"] = match query {

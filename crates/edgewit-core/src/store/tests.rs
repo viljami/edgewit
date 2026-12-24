@@ -123,7 +123,7 @@ fn mapped_values_are_indexed_by_path() {
     };
 
     store
-        .put("1", &doc, &fields::extract(&mappings(), &doc.source))
+        .put("1", &doc, &fields::extract(&mappings(), "1", &doc.source))
         .unwrap();
     store.commit(1).unwrap();
 
@@ -147,7 +147,7 @@ fn a_keyword_without_an_index_is_in_a_column_alone() {
         seq_no: 0,
         routing: None,
     };
-    let values = fields::indexed(&mappings, &doc.source);
+    let values = fields::indexed(&mappings, "1", &doc.source);
     store.put("1", &doc, &values).unwrap();
     store.commit(1).unwrap();
 
@@ -269,7 +269,7 @@ fn an_abandoned_store_writes_nothing_more() {
             seq_no: 0,
             routing: None,
         };
-        let values = fields::extract(&mappings(), source);
+        let values = fields::extract(&mappings(), "1", source);
         store.put("1", &doc, &values).unwrap();
     };
     put(&mut store, r#"{"k":"a"}"#);

@@ -8,7 +8,7 @@ use tantivy::{
     query::{EnableScoring, Explanation, Query, Scorer, Weight},
 };
 
-use super::bm25::Scored;
+use super::{bm25::Scored, column::Columns};
 use crate::{
     breaker::{self, Charge, Held},
     error::IndexError,
@@ -21,6 +21,7 @@ type Matches = Vec<(DocId, Score)>;
 #[derive(Debug)]
 pub struct Gathering {
     by: &'static str,
+    ids: Option<String>,
     segments: Vec<(SegmentId, Matches)>,
     charge: Charge,
 }
@@ -29,6 +30,8 @@ pub struct Gathering {
 pub struct Gathered {
     /// What found them, as `explain` shows it.
     by: &'static str,
+    /// The field of the id that joined them with other documents.
+    ids: Option<String>,
     /// The documents of each segment, in order.
     segments: Vec<(SegmentId, Arc<Matches>)>,
     /// The memory they take.
@@ -42,11 +45,19 @@ impl Gathering {
         let segments = searcher.segment_readers().iter();
         Self {
             by,
+            ids: None,
             segments: segments
                 .map(|reader| (reader.segment_id(), Vec::new()))
                 .collect(),
             charge: Charge::new(),
         }
+    }
+
+    /// For documents that others joined by the id at `path`.
+    #[must_use]
+    pub fn joined(mut self, path: &str) -> Self {
+        self.ids = Some(path.to_owned());
+        self
     }
 
     /// Adds a document. Those of a segment come in order, or [`Self::sort`] puts them there.
@@ -77,6 +88,7 @@ impl Gathering {
         let segments = self.segments.into_iter();
         Ok(Gathered {
             by: self.by,
+            ids: self.ids,
             segments: segments.map(|(id, docs)| (id, Arc::new(docs))).collect(),
             _held: Arc::new(self.charge.keep()),
         })
@@ -106,7 +118,14 @@ impl Weight for Gathered {
                 "document {doc} does not match"
             )));
         }
-        Ok(Explanation::new(self.by, scorer.score()))
+        let Some(ids) = &self.ids else {
+            return Ok(Explanation::new(self.by, scorer.score()));
+        };
+        let id = Columns::open(reader, ids)?.texts(doc).pop();
+        Ok(Explanation::new_with_string(
+            format!("A match, join value {}", id.unwrap_or_default()),
+            scorer.score(),
+        ))
     }
 }
 

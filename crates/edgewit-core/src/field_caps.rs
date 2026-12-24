@@ -21,6 +21,7 @@ const METADATA: &[(&str, &str, bool, bool)] = &[
         false,
     ),
     ("_doc_count", "long", false, false),
+    ("_feature", "_feature", false, false),
     ("_field_names", "_field_names", true, false),
     ("_id", "_id", true, true),
     ("_ignored", "_ignored", true, false),
@@ -140,9 +141,14 @@ fn metas<'a>(
 /// The matching fields of one index: metadata fields, mapped leaves, and the objects above those leaves.
 fn index_caps(meta: &IndexMeta, patterns: &[&str]) -> Vec<(String, Caps)> {
     let matches = |name: &str| patterns.iter().any(|pattern| glob_matches(pattern, name));
+    let join = ("_parent_join", "parent_join", false, false);
+    let join = meta.mappings.join().map(|_| &join);
+    let is_mapped = meta.mappings.render() != json!({});
     let mut out: BTreeMap<String, Caps> = METADATA
         .iter()
-        .filter(|(name, ..)| matches(name))
+        .chain(join)
+        // An index without a mapping has none.
+        .filter(|(name, ..)| matches(name) && is_mapped)
         .map(|&(name, family, searchable, aggregatable)| {
             (
                 name.to_owned(),

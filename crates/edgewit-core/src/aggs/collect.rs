@@ -122,6 +122,24 @@ impl Aggregating {
         self
     }
 
+    /// For documents of `segment` that go to many buckets.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn many(
+        &self,
+        segment: SegmentOrdinal,
+        reader: &SegmentReader,
+    ) -> Result<Many, IndexError> {
+        let mut open = self.for_segment(segment, reader);
+        if let Ok(open) = &mut open {
+            // These count for the states of one bucket only.
+            tally::end(&mut open.readers);
+        }
+        Ok(Many(open.map_err(std::io::Error::other)?))
+    }
+
     /// The shard's states, once the search has run.
     ///
     /// # Errors
@@ -247,6 +265,39 @@ impl SegmentAggregating {
             }
         }
         self.docs.clear();
+    }
+}
+
+/// One segment for aggregations inside many buckets, whose states are elsewhere.
+pub struct Many(SegmentAggregating);
+
+impl Many {
+    /// Adds `docs`, in order, to `states`, those of one bucket. No query scored them.
+    ///
+    /// # Errors
+    ///
+    /// The memory limit's, and any failure reading objects.
+    pub fn add_to(&mut self, states: &mut [State], docs: &[DocId]) -> Result<(), IndexError> {
+        let open = &mut self.0;
+        for docs in docs.chunks(BLOCK) {
+            let scored = open.scores.as_ref().map(|(_, base)| {
+                Arc::new(Scored {
+                    docs: docs.to_vec(),
+                    scores: vec![1.0; docs.len()],
+                    base: *base,
+                })
+            });
+            let block = Block {
+                aggs: &open.aggs,
+                plans: &open.plans,
+                objects: open.objects.as_ref(),
+                docs,
+                scored: scored.as_ref(),
+            };
+            block.collect(&mut open.readers, states)?;
+            open.charge.check("aggregations")?;
+        }
+        Ok(())
     }
 }
 

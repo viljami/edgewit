@@ -234,12 +234,12 @@ pub fn ignored(mappings: &Mappings, source: &str) -> Vec<String> {
     }
 }
 
-/// Every mapped value of a document `source` that passed [`crate::document::check`], with its dotted path.
+/// Every mapped value of the document `id` with a `source` that passed [`crate::document::check`], with its dotted path.
 /// Unmapped fields (`dynamic: false`) are left out, as OpenSearch does not index them, and so are `keyword` values
 /// longer than `ignore_above`.
 #[must_use]
-pub fn extract(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
-    Found::read(mappings, source, Reads::Index).kept(mappings)
+pub fn extract(mappings: &Mappings, id: &str, source: &str) -> Vec<(String, Indexed)> {
+    Found::indexed(mappings, id, source).kept(mappings)
 }
 
 /// The values of [`extract`] that `_source` has itself, for the `fields` of a search.
@@ -267,8 +267,8 @@ fn is_ignored(mappings: &Mappings, path: &str, value: &Indexed) -> bool {
 /// `keyword` field without an index and doc values, which nothing reads. A keyword's terms are what a commit takes
 /// longest to write. [`IGNORED`] comes last.
 #[must_use]
-pub fn indexed(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
-    let mut found = Found::read(mappings, source, Reads::Index);
+pub fn indexed(mappings: &Mappings, id: &str, source: &str) -> Vec<(String, Indexed)> {
+    let mut found = Found::indexed(mappings, id, source);
     let skipped = found.skipped(mappings);
     let mut out = found.kept(mappings);
     out.retain(|(path, value)| is_indexed(mappings, path, value));

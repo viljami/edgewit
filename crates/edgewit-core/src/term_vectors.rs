@@ -59,7 +59,7 @@ struct Field {
 
 type Fields = BTreeMap<String, Field>;
 
-/// The `term_vectors` of the document `source` of `shard`, as `asked`.
+/// The `term_vectors` of the document `id` of `shard` with this `source`, as `asked`.
 ///
 /// # Errors
 ///
@@ -67,7 +67,7 @@ type Fields = BTreeMap<String, Field>;
 pub fn of(
     (meta, shard): (&IndexMeta, &Arc<Shard>),
     asked: &Asked,
-    source: &str,
+    (id, source): (&str, &str),
 ) -> Result<Value, IndexError> {
     let mappings = &meta.mappings;
     let chosen = asked.fields.as_ref().map(|patterns| {
@@ -80,7 +80,7 @@ pub fn of(
             document::check(&Rules::of(meta), ONLY_ASKED, document)?;
             only_asked(mappings, asked, chosen.as_deref(), source)
         }
-        None => stored(mappings, asked, chosen.as_deref(), source),
+        None => stored(mappings, asked, chosen.as_deref(), (id, source)),
     };
     // One that the document lacks has no words.
     found.retain(|_, field| !field.words.is_empty());
@@ -96,11 +96,16 @@ pub fn of(
 
 /// The fields of a document of the index: those that keep their words, and those that `chosen` or another analyzer asks
 /// for, which are split again.
-fn stored(mappings: &Mappings, asked: &Asked, chosen: Option<&[String]>, source: &str) -> Fields {
+fn stored(
+    mappings: &Mappings,
+    asked: &Asked,
+    chosen: Option<&[String]>,
+    (id, source): (&str, &str),
+) -> Fields {
     let is_chosen = |path: &String| chosen.is_none_or(|chosen| chosen.contains(path));
     let mut found = Fields::new();
     let mut again = Vec::new();
-    for (path, (texts, split)) in in_index(mappings, source) {
+    for (path, (texts, split)) in in_index(mappings, id, source) {
         let Some(kept) = mappings.term_vector(&path).filter(|_| is_chosen(&path)) else {
             continue;
         };
@@ -143,7 +148,7 @@ fn only_asked(
     chosen: Option<&[String]>,
     source: &str,
 ) -> Fields {
-    in_index(mappings, source)
+    in_index(mappings, ONLY_ASKED, source)
         .into_iter()
         .filter(|(path, _)| chosen.is_none_or(|chosen| chosen.contains(path)))
         .map(|(path, (texts, split))| {
@@ -163,10 +168,11 @@ fn only_asked(
 /// The texts that the index has of `source` in each field, and how it splits them.
 fn in_index<'a>(
     mappings: &'a Mappings,
+    id: &str,
     source: &str,
 ) -> BTreeMap<String, (Vec<String>, Split<'a>)> {
     let mut found: BTreeMap<String, (Vec<String>, Split<'a>)> = BTreeMap::new();
-    for (path, value) in fields::indexed(mappings, source) {
+    for (path, value) in fields::indexed(mappings, id, source) {
         let (text, split) = match value {
             Indexed::Text(text, analyzer) => (text, Split::Analyzed(analyzer)),
             // It is normalized already.

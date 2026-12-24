@@ -760,6 +760,9 @@ GET /orders/_search
 
 Each color shows how many items have it, their average price, and in how many orders they are.
 
+Objects that change on their own, such as the offers of a product, are better off as
+[documents with a parent](../parents-and-children/).
+
 **Upgrading:** before 5.0.0 the conditions could hold on different objects of a document, so a search may now find fewer
 documents. Nothing has to be reindexed.
 

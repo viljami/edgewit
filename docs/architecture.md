@@ -139,6 +139,11 @@ again for the hits shown (ADR 0117). Where each object has one value of a field,
 instead, `aligned::proven` remembers where that is, and `aligned::worth` adds up the scores (ADR 0219). `aggs::nested` parses and checks the `nested` and `reverse_nested` aggregations, and
 `aggs::objects` runs them over the objects of each block of documents.
 
+`mapping::join` reads a `join` field and names its hidden fields, and `document::joined` checks the relation of a document (ADR 0232).
+`search::related` finds children by their parents and parents by their children: `ids` numbers the ids it meets over the segments, and
+`tally` counts and scores the matches of each. `aggs::joined` keeps the documents of a bucket while a search runs, and leads to their
+relatives once it has.
+
 `vector` holds what a vector is (ADR 0187): `space` the distances and their scores, `packed` its form in a column, `sketch` a
 short one with a bit for each number, `read` the
 values a document may give. `store::vectors` puts them in the columns of `_norms`, `mapping::knn` has the field's parameters,

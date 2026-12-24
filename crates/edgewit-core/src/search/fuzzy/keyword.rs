@@ -125,7 +125,11 @@ pub fn stats(searcher: &Searcher, field: Field, base: &[u8], path: &str) -> tant
 }
 
 /// How many documents of the segment have a keyword at `path`, read once per segment and path.
-fn with_value(reader: &SegmentReader, path: &str) -> tantivy::Result<u64> {
+///
+/// # Errors
+///
+/// Any tantivy failure.
+pub fn with_value(reader: &SegmentReader, path: &str) -> tantivy::Result<u64> {
     static CACHE: Mutex<Option<HashMap<(SegmentId, String), u64>>> = Mutex::new(None);
     let key = (reader.segment_id(), path.to_owned());
     if let Some(found) = CACHE

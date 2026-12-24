@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{DEFAULT_DATE_FORMAT, FieldType, Options, Properties, binary, given as shared};
+use super::{DEFAULT_DATE_FORMAT, FieldType, Options, Properties, binary, given as shared, join};
 use crate::{date_format::split_locale, fields::date_format};
 
 /// `properties` as `GET` shows them, each field with its parameters from `options`; `prefix` is their parent's path
@@ -10,7 +10,9 @@ use crate::{date_format::split_locale, fields::date_format};
 pub(super) fn render_properties(properties: &Properties, prefix: &str, options: &Options) -> Value {
     let fields: Map<String, Value> = properties
         .iter()
-        .filter(|(_, field)| !field.is_hidden())
+        .filter(|(name, field)| {
+            !field.is_hidden() && !join::is_parent(options, &format!("{prefix}{name}"))
+        })
         .map(|(name, field)| {
             let path = format!("{prefix}{name}");
             let given = options.get(&path);

@@ -33,6 +33,13 @@ pub fn start(aggs: &[Agg], readers: &mut [Reader]) {
     }
 }
 
+/// Lets none of `readers` count.
+pub fn end(readers: &mut [Reader]) {
+    for reader in readers {
+        reader.whole = None;
+    }
+}
+
 /// Counts `docs`. False, having counted nothing, when they need another way to their buckets.
 pub(super) fn count(plan: &Plan, reader: &mut Reader, docs: &[DocId]) -> bool {
     let texts = reader.slot_count();

@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/join_aggregations.rs
+expression: "typed[\"aggregations\"]"
+---
+{
+  "children#x": {
+    "doc_count": 4,
+    "sum#n": {
+      "value": 110.0
+    }
+  },
+  "parent#y": {
+    "doc_count": 2,
+    "sum#n": {
+      "value": 3.0
+    }
+  }
+}

@@ -25,6 +25,7 @@ pub mod grid;
 pub mod histogram;
 pub mod include;
 pub mod ip_range;
+pub mod joined;
 pub mod keyed;
 pub mod limit;
 pub mod marks;

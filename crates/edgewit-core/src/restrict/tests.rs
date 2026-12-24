@@ -18,6 +18,7 @@ use crate::{
 };
 
 mod aggregated;
+mod joined;
 
 /// The rule of `fls` lists separated by `|`, their entries by `,`.
 fn rule(fls: &str) -> FieldRule {

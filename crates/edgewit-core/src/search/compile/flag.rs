@@ -1,8 +1,8 @@
-//! The score of a boolean match.
+//! The score of a match in a field of few values, of which a document has one: a boolean, or a relation.
 
 use std::convert::Infallible;
 
-use tantivy::Searcher;
+use tantivy::{Searcher, Term};
 
 use super::Context;
 use crate::{
@@ -10,8 +10,9 @@ use crate::{
     search::{
         bm25::Stats,
         column::Columns,
-        fuzzy::keyword::KeywordTerms,
+        fuzzy::keyword::{KeywordTerms, with_value},
         statistics::{Counts, Key},
+        text::doc_freq,
     },
 };
 
@@ -39,11 +40,27 @@ pub(super) fn score(ctx: &Context<'_>, path: &str, flag: bool) -> f32 {
     let read = |searcher: &Searcher| Ok::<_, Infallible>(flags(searcher, path, flag));
     let Ok([doc_count, sum_total_term_freq, with_value]) =
         ctx.counted(|| Key::Flag(path.to_owned(), flag), read);
+    weight([doc_count, sum_total_term_freq, with_value], 1.0)
+}
+
+/// The same of a match of `term` at `path`, where each document has one text at most.
+pub(super) fn of_term(ctx: &Context<'_>, path: &str, term: &Term, boost: f32) -> f32 {
+    let read = |searcher: &Searcher| {
+        let readers = searcher.segment_readers().iter();
+        let held = readers.map(|reader| with_value(reader, path).unwrap_or(0));
+        let held = held.sum();
+        Ok::<_, Infallible>([held, held, 0])
+    };
+    let Ok([doc_count, held, _]) = ctx.counted(|| Key::Keyword(path.to_owned()), read);
+    weight([doc_count, held, doc_freq(ctx, term)], boost)
+}
+
+fn weight([doc_count, sum_total_term_freq, with_value]: Counts, boost: f32) -> f32 {
     let stats = Stats {
         doc_count,
         sum_total_term_freq,
         weighing: Weighing::AnyLength,
     };
-    let idf = stats.idf(with_value);
+    let idf = boost * stats.idf(with_value);
     idf - idf / (1.0 + KeywordTerms::norm_inverse(stats))
 }

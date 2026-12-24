@@ -142,6 +142,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             &mut query.field
         }
         Query::Nested(query) => return rename(&mut query.query, mappings, names),
+        Query::Related(query) => return rename(&mut query.query, mappings, names),
         Query::ScriptScore(query) => return rename(&mut query.query, mappings, names),
         Query::AllFields(query) => return rename(query, mappings.all_fields(), names),
         Query::Boosting(query) => {
@@ -171,6 +172,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         | Query::MatchNone
         | Query::Ids { .. }
         | Query::MultiMatch(_)
+        | Query::ParentId(_)
         | Query::QueryString(_) => return,
     };
     rename_field(field, mappings);

@@ -24,14 +24,20 @@ use super::{
 };
 use crate::{error::OpenSearchError, preference::Preference, security::restrictions::Reader};
 
-/// What every search of one request shares: the cluster, the index pattern, the request and
-/// the time left.
-type Scope<'a> = (
-    (&'a Arc<Cluster>, &'a Arc<Engine>, &'a Reader),
-    &'a str,
-    &'a Value,
-    &'a Left,
-);
+mod related;
+
+type Nodes<'a> = (&'a Arc<Cluster>, &'a Arc<Engine>, &'a Reader);
+
+/// What the searches for the buckets of one request share.
+#[derive(Clone, Copy)]
+struct Scope<'a> {
+    nodes: Nodes<'a>,
+    /// The index pattern, and the shards of it that the request reads.
+    index: &'a str,
+    preference: &'a Preference,
+    request: &'a Value,
+    left: &'a Left,
+}
 
 /// Adds each `top_hits` of `aggs` to the `aggregations` of `body`, the reduced answer of `raw`, and runs the pipelines
 /// that waited for them.
@@ -40,8 +46,8 @@ type Scope<'a> = (
 ///
 /// Those of the searches and the pipelines.
 pub async fn fill(
-    context: (&Arc<Cluster>, &Arc<Engine>, &Reader),
-    (index, raw): (&str, &[u8]),
+    nodes: Nodes<'_>,
+    (index, raw, preference): (&str, &[u8], &Preference),
     (aggs, left): (Option<Vec<Agg>>, &Left),
     body: &mut Value,
 ) -> Result<(), Response> {
@@ -52,7 +58,13 @@ pub async fn fill(
     let Some(Value::Object(rendered)) = body.get_mut("aggregations") else {
         return Ok(());
     };
-    let scope = (context, index, &raw, left);
+    let scope = Scope {
+        nodes,
+        index,
+        preference,
+        request: &raw,
+        left,
+    };
     level(scope, &[], &aggs, subs(&raw), rendered).await?;
     edgewit_core::aggs::pipeline::run(&aggs, rendered)
         .map_err(|err| OpenSearchError::from(err).into())
@@ -85,8 +97,23 @@ async fn level(
             _ if !has_deferred(&agg.subs) => {}
             AggKind::Global => {
                 let every = json!({});
-                let scope = (scope.0, scope.1, &every, scope.3);
+                let scope = Scope {
+                    request: &every,
+                    ..scope
+                };
                 if let Some(Value::Object(bucket)) = rendered.get_mut(&agg.name) {
+                    Box::pin(level(scope, &[], &agg.subs, subs(raw), bucket)).await?;
+                }
+            }
+            AggKind::Joined(joined) => {
+                if let Some(Value::Object(bucket)) = rendered.get_mut(&agg.name) {
+                    let related = related::of(scope, joined, conditions);
+                    let scope = Scope {
+                        index: &related.index,
+                        preference: &related.preference,
+                        request: &related.request,
+                        ..scope
+                    };
                     Box::pin(level(scope, &[], &agg.subs, subs(raw), bucket)).await?;
                 }
             }
@@ -118,7 +145,7 @@ async fn level(
                 };
                 let mut filled = 0;
                 for (place, bucket) in buckets.into_iter().enumerate() {
-                    if scope.3.over() {
+                    if scope.left.over() {
                         break;
                     }
                     filled += 1;
@@ -155,7 +182,7 @@ async fn top_hits(
     let sorted = body
         .get("sort")
         .is_some_and(|sort| sort.as_array().is_none_or(|sorts| !sorts.is_empty()));
-    if let Some(rescore) = scope.2.get("rescore").filter(|_| !sorted) {
+    if let Some(rescore) = scope.request.get("rescore").filter(|_| !sorted) {
         body.insert("rescore".to_owned(), rescore.clone());
     }
     let found = search(scope, conditions, body).await?;
@@ -196,13 +223,12 @@ fn shared_at(matrix: &Matrix, raw: &Value, bucket: &Value) -> Option<Value> {
 
 /// `body` searched over the cluster, with the request's query limited by `conditions` and every hit counted.
 async fn search(
-    (context, index, request, left): Scope<'_>,
+    scope: Scope<'_>,
     conditions: &[Value],
     mut body: Map<String, Value>,
 ) -> Result<Value, Response> {
-    let every = json!({"match_all": {}});
-    let query = request.get("query").unwrap_or(&every);
-    body.insert("query".to_owned(), scoped(query, conditions));
+    let (request, left) = (scope.request, scope.left);
+    body.insert("query".to_owned(), scoped(request, conditions));
     // What the aggregations see of the matches, and with which scores.
     for key in ["min_score", "indices_boost"] {
         if let Some(value) = request.get(key) {
@@ -213,14 +239,17 @@ async fn search(
     let raw = left.limit(Value::Object(body).to_string().into_bytes());
     let node = request::body(&raw).map_err(OpenSearchError::from)?;
     let parsed = request::search(node.as_ref(), None, None).map_err(OpenSearchError::from)?;
-    let preference = Preference::default();
-    let found = whole(Box::pin(answer(context, index, parsed, &raw, preference)).await?)?;
+    let preference = scope.preference.clone();
+    let found = Box::pin(answer(scope.nodes, scope.index, parsed, &raw, preference)).await?;
+    let found = whole(found)?;
     left.stopped(found["timed_out"] == true);
     Ok(found)
 }
 
-/// `query`, limited to the documents that match every one of `conditions`.
-fn scoped(query: &Value, conditions: &[Value]) -> Value {
+/// The query of `request`, limited to the documents that match every one of `conditions`.
+fn scoped(request: &Value, conditions: &[Value]) -> Value {
+    let every = json!({"match_all": {}});
+    let query = request.get("query").unwrap_or(&every);
     if conditions.is_empty() {
         query.clone()
     } else {
