@@ -8,6 +8,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [12.0.0](https://github.com/viljami/edgewit/compare/v11.0.0...v12.0.0) - 2026-12-24
+
+### Added
+
+- [**breaking**] expand_wildcards, ignore_unavailable and allow_no_indices work as in OpenSearch
+- GET _mapping/field, and mappings leave out the fields a role hides
+- [**breaking**] norms, similarity, boost, index options, pairs, starts and fielddata of text fields
+- fields on every field type
+- null_value, copy_to, coerce and meta in mappings
+
+### Fixed
+
+- [**breaking**] a refused document says why, and a geohash is the corner of its cell
+- a monitor's run is in the statistics before its alerts can be found
+- taking voters out cannot leave the cluster unable to decide
+- a small document and fielddata cannot take all memory
+- words across fields with stop words, and a lone star without points on a map
+- [**breaking**] a lone star, exists with a pattern, and the words and numbers in a query's text as in OpenSearch
+- a point with multi-fields is copied whole
+
 ## [11.0.0](https://github.com/viljami/edgewit/compare/v10.0.0...v11.0.0) - 2026-12-24
 
 ### Added
