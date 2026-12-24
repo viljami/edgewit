@@ -5,6 +5,8 @@
 //! Each value in the object is a `keyword` twice: of the field itself, and of its own path in the object. A search
 //! therefore asks both as it asks any `keyword` ([`crate::fields::lookup`]).
 
+use std::collections::HashSet;
+
 use serde_json::{Map, Value};
 
 use super::{
@@ -15,6 +17,12 @@ use crate::{
     error::{ErrorKind, IndexError},
     fields,
 };
+
+/// How many paths one document may have. Each is a column of its own.
+const MAX_PATHS: usize = 100_000;
+
+/// How many bytes the paths of all values of one document may have: each value is kept with its path.
+const MAX_BYTES: usize = 16 * 1024 * 1024;
 
 pub(super) const FLAT: &str = "flat_object";
 
@@ -61,6 +69,43 @@ pub fn walk(path: &str, value: &Value, add: &mut impl FnMut(&str, String)) {
         }
         Value::String(text) => add(path, text.clone()),
         Value::Number(_) | Value::Bool(_) => add(path, value.to_string()),
+    }
+}
+
+/// The paths in the `flat_object` fields of one document.
+#[derive(Debug, Default)]
+pub struct Paths {
+    seen: HashSet<String>,
+    bytes: usize,
+}
+
+impl Paths {
+    /// Adds those of `value`, given to the field at `path`.
+    ///
+    /// # Errors
+    ///
+    /// The document has too many, or they are too long.
+    pub fn add(&mut self, path: &str, value: &Value) -> Result<(), IndexError> {
+        match value {
+            Value::Object(object) => object
+                .iter()
+                .try_for_each(|(key, value)| self.add(&format!("{path}.{key}"), value)),
+            Value::Array(items) => items.iter().try_for_each(|item| self.add(path, item)),
+            Value::Null => Ok(()),
+            _ => {
+                self.bytes += path.len();
+                if !self.seen.contains(path) {
+                    self.seen.insert(path.to_owned());
+                }
+                if self.seen.len() > MAX_PATHS || self.bytes > MAX_BYTES {
+                    return Err(IndexError::mapper_parsing(format!(
+                        "The flat_object fields of a document can have {MAX_PATHS} different paths, and the paths of \
+                         all their values {MAX_BYTES} bytes. This document has more."
+                    )));
+                }
+                Ok(())
+            }
+        }
     }
 }
 

@@ -85,6 +85,7 @@ pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Resu
         id,
         nested: Cell::new(0),
         shapes: RefCell::default(),
+        paths: RefCell::default(),
     };
     walk.object(&rules.mappings.properties, "", Level::default(), document)?;
     fields::check_contexts(rules.mappings, document)?;
@@ -104,6 +105,8 @@ struct Walk<'a> {
     nested: Cell<u64>,
     /// The `geo_shape` fields with a shape, in the object of the nearest `nested` field.
     shapes: RefCell<BTreeSet<String>>,
+    /// The paths in `flat_object` fields.
+    paths: RefCell<flat::Paths>,
 }
 
 impl Walk<'_> {
@@ -244,6 +247,7 @@ impl Walk<'_> {
                         _ => self.leaf(sub, &join(full, name), at, value),
                     })
                 }
+                FieldType::FlatObject => self.paths.borrow_mut().add(full, value),
                 _ => Ok(()),
             },
             Value::Object(_) if matches!(field, FieldType::Binary(false)) => Err(

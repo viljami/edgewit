@@ -15,6 +15,7 @@ use std::{
     fs, io,
     ops::Bound,
     path::Path,
+    sync::Arc,
 };
 
 use serde::{Deserialize, Serialize};
@@ -40,6 +41,7 @@ const SEQ_NO: &str = "_seq_no";
 pub const FIELDS: &str = "_fields";
 
 use files::Files;
+use queue::{Queue, Queued};
 pub use segments::CommitPoint;
 pub use text::{NORMS, SHARED, SIDES, TEXT};
 pub use view::View;
@@ -76,7 +78,9 @@ struct Payload {
 pub struct Store {
     index: Index,
     /// `None` until the first write after a commit.
-    writer: Option<IndexWriter>,
+    writer: Option<IndexWriter<Queued>>,
+    /// The documents the writer has not taken yet.
+    queue: Arc<Queue>,
     /// The writer's memory budget in bytes.
     memory: usize,
     reader: IndexReader,
@@ -187,6 +191,7 @@ impl Store {
         let store = Self {
             index,
             writer: None,
+            queue: Arc::default(),
             memory,
             reader,
             id,
@@ -305,8 +310,11 @@ impl Store {
         document.add_u64(self.version, doc.version);
         document.add_u64(self.seq_no, doc.seq_no);
         memory::add_values(&mut document, &self.schema_fields(), values);
+        let size = id.len() + doc.source.len() + queue::size(values);
+        self.writer()?;
+        let queued = self.queue.enter(document, size, self.memory);
         self.writer()?
-            .add_document(document)
+            .add_document(queued)
             .map(drop)
             .map_err(io::Error::other)
     }
@@ -405,9 +413,9 @@ impl Store {
         self.writer.is_some()
     }
 
-    fn writer(&mut self) -> io::Result<&mut IndexWriter> {
+    fn writer(&mut self) -> io::Result<&mut IndexWriter<Queued>> {
         if self.writer.is_none() {
-            let writer: IndexWriter = self
+            let writer: IndexWriter<Queued> = self
                 .index
                 .writer_with_num_threads(1, self.memory)
                 .map_err(io::Error::other)?;
@@ -461,6 +469,7 @@ mod lost;
 pub mod memory;
 mod merge;
 mod order;
+mod queue;
 mod schema;
 pub(crate) mod sealed;
 mod segments;

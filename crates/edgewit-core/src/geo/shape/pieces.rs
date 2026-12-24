@@ -15,6 +15,8 @@ pub type Spot = [i32; 2];
 
 /// The degrees of a step of longitude and of latitude.
 const STEP: [f64; 2] = [360.0 / 4_294_967_296.0, 180.0 / 4_294_967_296.0];
+/// The most corners of an area. A comb of so many takes seconds to cut, and one of twice as many four times as long.
+const CORNERS: u64 = 100_000;
 /// The steps around the Earth.
 const AROUND: i64 = 1 << 32;
 
@@ -67,8 +69,13 @@ impl Indexable {
     ///
     /// # Errors
     ///
-    /// OpenSearch's cause for a shape it cannot index.
+    /// OpenSearch's cause for a shape it cannot index, and an area with too many corners.
     pub fn of(shape: &Geometry, right: bool) -> Result<Self, IndexError> {
+        if work(shape) > CORNERS * CORNERS {
+            return Err(IndexError::illegal_argument(format!(
+                "The areas of a shape can have {CORNERS} corners, or more when they are many small ones"
+            )));
+        }
         let mut pieces = Vec::new();
         cut(shape, right, &mut pieces)?;
         let mut bounds = [i32::MAX, i32::MIN, i32::MAX, i32::MIN];
@@ -80,6 +87,21 @@ impl Indexable {
             code: code::encode(&pieces),
             bounds,
         })
+    }
+}
+
+/// How long it takes at worst to cut the areas of `shape`: that grows with the square of an area's corners.
+fn work(shape: &Geometry) -> u64 {
+    let of = |edges: &[Path]| {
+        let corners = edges.iter().map(Vec::len).sum::<usize>();
+        u64::try_from(corners).map_or(u64::MAX, |corners| corners.saturating_mul(corners))
+    };
+    let sum = |works: &mut dyn Iterator<Item = u64>| works.fold(0, u64::saturating_add);
+    match shape {
+        Geometry::Polygon(edges) => of(edges),
+        Geometry::MultiPolygon(polygons) => sum(&mut polygons.iter().map(|edges| of(edges))),
+        Geometry::Collection(shapes) => sum(&mut shapes.iter().map(work)),
+        _ => 0,
     }
 }
 
