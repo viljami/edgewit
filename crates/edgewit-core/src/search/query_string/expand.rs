@@ -115,12 +115,10 @@ impl Expander<'_> {
             return false;
         }
         let mut searched = self.weighted(field, |_| true);
-        if self.query.kind != Type::CrossFields {
-            searched.retain(|(name, _)| match fields::lookup(self.mappings, name) {
-                Some(FieldType::Text(kind)) => !self.analyzer(kind).analyze(text).is_empty(),
-                _ => true,
-            });
-        }
+        searched.retain(|(name, _)| match fields::lookup(self.mappings, name) {
+            Some(FieldType::Text(kind)) => !self.analyzer(kind).analyze(text).is_empty(),
+            _ => true,
+        });
         match searched.as_slice() {
             [(name, _)] => {
                 matches!(
