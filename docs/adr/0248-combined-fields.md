@@ -18,7 +18,7 @@ any one word was enough.
   the lengths is rounded and encoded as one length. The document frequency is that of the field with the most documents, and the average length comes from the words of all fields.
 - **Refused as in OpenSearch:** fields that are not `text`, fields with different search analyzers, a weight below 1, and fields of which only some have `norms`.
 - **Synonyms score one by one**, not as one word, and `operator: and` asks for each of them, as in OpenSearch. With synonyms at search time only, `and` therefore finds little there too.
-- **`minimum` reads `minimum_should_match`** for all queries, with conditions. `combined_fields` refuses one that is no number; the other queries still take it as 0, which a later major version will change.
+- **`minimum` reads `minimum_should_match`** for all queries, with conditions. One that is no number is a 400 in `combined_fields`, and since ADR 0250 in the other queries too.
 
 ## Where Edgewit differs
 
