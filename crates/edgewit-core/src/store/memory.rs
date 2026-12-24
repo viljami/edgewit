@@ -7,7 +7,7 @@ use tantivy::{
     directory::RamDirectory, indexer::SingleSegmentIndexWriter, schema::Schema, store::Compressor,
 };
 
-use super::{SchemaFields, fields_value, text, vectors};
+use super::{SchemaFields, columns, fields_value, text, vectors};
 use crate::fields::Indexed;
 
 /// The least memory tantivy's writer takes.
@@ -25,6 +25,9 @@ pub(super) fn add_values(
     if let Some((text, norms)) = text::json_objects(values) {
         document.add_field_value(schema.text, &text);
         document.add_field_value(schema.norms, &norms);
+    }
+    if let Some(columns) = columns::json_object(values) {
+        document.add_field_value(schema.norms, &columns);
     }
     if let Some(vectors) = vectors::json_object(values) {
         document.add_field_value(schema.norms, &vectors);

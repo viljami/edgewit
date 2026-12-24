@@ -1,0 +1,40 @@
+---
+source: crates/edgewit-e2e/tests/compat/term_vectors.rs
+expression: shown
+---
+# _termvectors {"doc":{"empty":"some words","nested":{"text":"q"},"number":3,"shut":"x","shut_tag":"x","tag":["AB","TOOLONG",null],"title":"Running cats","unknown":"new"},"term_statistics":true}
+_id null _version 0 found true
+copy {"doc_count":1,"sum_doc_freq":2,"sum_ttf":3}
+  ab: 1 [0:0-2] doc_freq 1 ttf 2
+  toolong: 1 [101:3-10] doc_freq 1 ttf 1
+empty {"doc_count":0,"sum_doc_freq":0,"sum_ttf":0}
+  some: 1 [0:0-4] doc_freq 0 ttf 0
+  words: 1 [1:5-10] doc_freq 0 ttf 0
+tag {"doc_count":1,"sum_doc_freq":2,"sum_ttf":2}
+  ab: 1 [0:0-2] doc_freq 1 ttf 1
+  none: 1 [1:3-7] doc_freq 1 ttf 1
+title {"doc_count":2,"sum_doc_freq":7,"sum_ttf":7}
+  cats: 1 [1:8-12] doc_freq 0 ttf 0
+  running: 1 [0:0-7] doc_freq 1 ttf 1
+title.en {"doc_count":2,"sum_doc_freq":6,"sum_ttf":6}
+  cat: 1 [1:8-12] doc_freq 0 ttf 0
+  run: 1 [0:0-7] doc_freq 1 ttf 1
+title.raw {"doc_count":2,"sum_doc_freq":5,"sum_ttf":5}
+  Running cats: 1 [0:0-12] doc_freq 0 ttf 0
+
+# _termvectors?fields=title* {"doc":{"title":["a","b"]},"per_field_analyzer":{"title":"keyword"}}
+_id null _version 0 found true
+title {"doc_count":2,"sum_doc_freq":7,"sum_ttf":7}
+  a: 1 [0:0-1]
+  b: 1 [101:2-3]
+title.en {"doc_count":2,"sum_doc_freq":6,"sum_ttf":6}
+  b: 1 [0:0-1]
+title.raw {"doc_count":2,"sum_doc_freq":5,"sum_ttf":5}
+  a: 1 [0:0-1]
+  b: 1 [1:2-3]
+
+# _termvectors {"doc":{"empty":"one zebra zebra"},"filter":{"min_term_freq":1}}
+_id null _version 0 found true
+empty {"doc_count":0,"sum_doc_freq":0,"sum_ttf":0}
+  one: 1 [0:0-3] score 1.0
+  zebra: 2 [1:4-9 2:10-15] score 2.0

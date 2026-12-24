@@ -13,13 +13,11 @@ fn open(data: &Path) -> TestServer {
     TestServer::new(edgewit::app(Arc::new(engine)))
 }
 
-/// Creates the index `old` as an older release left it: its catalog entry does not say that it follows the parameters.
-async fn from_an_older_release(data: &Path) -> TestServer {
+/// Creates the index `old` with the fields `properties` as an older release left it: its catalog entry does not say
+/// `flag`.
+async fn from_an_older_release(data: &Path, properties: Value, flag: &str) -> TestServer {
     let server = open(data);
-    let mappings = json!({"properties": {
-        "k": {"type": "keyword", "ignore_above": 3},
-        "n": {"type": "long", "index": false, "doc_values": false},
-    }});
+    let mappings = json!({ "properties": properties });
     server
         .put("/old")
         .json(&json!({ "mappings": mappings }))
@@ -29,7 +27,7 @@ async fn from_an_older_release(data: &Path) -> TestServer {
     let path = data.join("catalog.json");
     let mut catalog: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     let mappings = catalog["indices"][0]["mappings"].as_object_mut().unwrap();
-    assert_eq!(mappings.remove("follows_options"), Some(json!(true)));
+    assert!(mappings.remove(flag).is_some());
     fs::write(&path, catalog.to_string()).unwrap();
     open(data)
 }
@@ -46,7 +44,11 @@ async fn total(server: &TestServer, index: &str, query: Value) -> (StatusCode, V
 #[tokio::test]
 async fn an_old_index_keeps_every_value_searchable_until_it_is_reindexed() {
     let data = tempfile::tempdir().unwrap();
-    let server = from_an_older_release(data.path()).await;
+    let properties = json!({
+        "k": {"type": "keyword", "ignore_above": 3},
+        "n": {"type": "long", "index": false, "doc_values": false},
+    });
+    let server = from_an_older_release(data.path(), properties, "follows_options").await;
     server
         .put("/old/_doc/1?refresh=true")
         .json(&json!({"k": "abcdef", "n": 1}))
@@ -119,4 +121,28 @@ async fn retention_reads_a_timestamp_that_cannot_be_searched() {
         .await
         .assert_status(StatusCode::NOT_FOUND);
     server.get("/logs/_doc/new").await.assert_status_ok();
+}
+
+#[tokio::test]
+async fn an_old_index_finds_the_keywords_without_an_index_that_it_kept_as_terms() {
+    let data = tempfile::tempdir().unwrap();
+    let properties = json!({"k": {"type": "keyword", "index": false}});
+    let server = from_an_older_release(data.path(), properties, "unindexed").await;
+    for (id, value) in [("1", "alpha"), ("2", "beta")] {
+        server
+            .put(&format!("/old/_doc/{id}?refresh=true"))
+            .json(&json!({ "k": value }))
+            .await
+            .assert_status(StatusCode::CREATED);
+    }
+    for query in [
+        json!({"term": {"k": "alpha"}}),
+        json!({"terms": {"k": ["alpha", "gamma"]}}),
+        json!({"prefix": {"k": "al"}}),
+        json!({"fuzzy": {"k": "alphe"}}),
+        json!({"range": {"k": {"lt": "b"}}}),
+    ] {
+        let found = total(&server, "old", query.clone()).await;
+        assert_eq!(found, (StatusCode::OK, json!(1)), "{query}");
+    }
 }

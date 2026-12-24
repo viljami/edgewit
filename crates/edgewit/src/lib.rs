@@ -111,6 +111,7 @@ pub mod stats;
 pub mod synonyms;
 pub mod tasks;
 pub mod templates;
+pub mod term_vectors;
 pub mod tls;
 pub mod update;
 pub mod update_by_query;

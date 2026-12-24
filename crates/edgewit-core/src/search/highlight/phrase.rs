@@ -2,7 +2,10 @@
 //! them, with a span query (`SpanNearQuery`) in place of the phrase.
 
 use super::{
-    super::spans::{Found, Of, Span, any, near},
+    super::{
+        heap::Heap,
+        spans::{Found, Of, Span, any, near},
+    },
     marker::Token,
     terms::Word,
 };
@@ -63,12 +66,13 @@ impl Phrase {
     fn in_any_order(&self, tokens: &[Token<'_>], places: &[Vec<usize>], marked: &mut [bool]) {
         let position = |word: usize, at: usize| places[word].get(at).map(|&at| tokens[at].position);
         let mut window = vec![0; places.len()];
-        let mut queue = Queue::default();
+        // Which of two words at one position comes first decides what is marked.
+        let mut queue = Heap::default();
         for word in 0..places.len() {
             queue.add(position(word, 0).unwrap_or(0), word);
         }
-        let mut last = queue.0.iter().map(|(at, _)| *at).max().unwrap_or(0);
-        while let Some(&(first, word)) = queue.0.first() {
+        let mut last = queue.entries().iter().map(|(at, _)| *at).max().unwrap_or(0);
+        while let Some(&(first, word)) = queue.first() {
             if last < first + places.len() + self.slop {
                 for (word, &at) in places.iter().zip(&window) {
                     marked[word[at]] = true;
@@ -79,7 +83,7 @@ impl Phrase {
                 return;
             };
             last = last.max(next);
-            queue.move_first(next);
+            queue.replace_first((next, word));
         }
     }
 }
@@ -143,43 +147,4 @@ fn matching(tokens: &[Token<'_>], is: impl Fn(&str) -> bool) -> Vec<usize> {
         }
     }
     found
-}
-
-/// Words by position, the first one first, as a binary heap. Which of two words at one position comes first decides
-/// what is marked, so it is Lucene's `PriorityQueue` step by step.
-#[derive(Default)]
-struct Queue(Vec<(usize, usize)>);
-
-impl Queue {
-    fn before(&self, a: usize, b: usize) -> bool {
-        self.0[a].0 < self.0[b].0
-    }
-
-    fn add(&mut self, position: usize, word: usize) {
-        let mut at = self.0.len();
-        self.0.push((position, word));
-        while at > 0 && self.before(at, (at - 1) / 2) {
-            self.0.swap(at, (at - 1) / 2);
-            at = (at - 1) / 2;
-        }
-    }
-
-    /// The first word is at `position` now.
-    fn move_first(&mut self, position: usize) {
-        self.0[0].0 = position;
-        let mut at = 0;
-        loop {
-            let (left, right) = (2 * at + 1, 2 * at + 2);
-            let next = if right < self.0.len() && self.before(right, left) {
-                right
-            } else {
-                left
-            };
-            if next >= self.0.len() || !self.before(next, at) {
-                return;
-            }
-            self.0.swap(at, next);
-            at = next;
-        }
-    }
 }

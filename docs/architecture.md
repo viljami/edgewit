@@ -88,7 +88,8 @@ benchmark (spec §8a, `docs/benchmarks.md`); it is never shipped.
 ## Search (M5, ADR 0008)
 
 Every document's mapped values are indexed in one tantivy JSON field, `_fields`, by dotted path (`fields`); an index
-from before M5 is rebuilt from `_source` when it opens (`store`). `edgewit-core::search` parses the body
+from before M5 is rebuilt from `_source` when it opens (`store`). A `keyword` with `index: false` goes to the columns of
+`_norms` instead, which has no terms (`store::columns`, ADR 0231); `search::column` finds it there. `edgewit-core::search` parses the body
 (`request`, `query`, `source`, with positions from `json_tree`), compiles a query per shard (`compile`, with fast
 column scans in `column`), collects and orders hits (`collect`, `sort`) and counts (`count`). `date_math` resolves
 `now-7d/d` style dates. `crates/edgewit` adds `search` (`_search`, `_count`).
@@ -152,6 +153,10 @@ as a `_search` or `_msearch`.
 
 `search_pipeline` has the processors of search pipelines (ADR 0228), `request` and `response`, and `store` keeps the pipelines. In
 `crates/edgewit`, `search::piped` runs one around a search, on the body as JSON and on the rendered answer.
+
+`term_vectors` lists the words of a document (ADR 0227): `request` reads what is asked, `values` finds the values of a field, `split`
+analyzes them, and `best` keeps the words that `filter` wants. In `crates/edgewit`, `term_vectors::layer` sends each of several
+documents to its node.
 
 `search::{match_none, dis_max, boosting, function_score}` are the compound queries besides `bool` (ADR 0146).
 `function_score::parse` reads the request, `field_value`, `random` and `decay` each hold one kind of function, `leaf` opens

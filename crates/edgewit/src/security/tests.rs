@@ -466,5 +466,6 @@ mod sign_in;
 mod sweep;
 mod templates;
 mod tenants;
+mod term_vectors;
 
 use fixture::{Fixture, fixture};

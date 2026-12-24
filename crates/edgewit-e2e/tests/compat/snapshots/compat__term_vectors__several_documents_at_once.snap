@@ -1,0 +1,47 @@
+---
+source: crates/edgewit-e2e/tests/compat/term_vectors.rs
+expression: shown
+---
+# _mtermvectors {"docs":[{"_id":"1","_index":"[index]","fields":["offsets"]},{"_id":"nope","_index":"[index]"},{"_id":"1","_index":"no-such-index"},{"_id":"1","_index":"[routed]"},{"_id":"1","_index":"[routed]","fields":["title"],"routing":"a"},{"_index":"[index]","doc":{"places":"x y"},"term_statistics":true}]}
+_id "1" _version 1 found true
+offsets {"doc_count":2,"sum_doc_freq":3,"sum_ttf":4}
+  a: 2 [:0-1 :4-5]
+  b: 1 [:2-3]
+_id "nope" _version 0 found false
+_id "1" index_not_found_exception: no such index [no-such-index]
+_id "1" routing_missing_exception: routing is required for [[routed]]/[1]
+_id "1" _version 1 found true
+title {"doc_count":1,"sum_doc_freq":1,"sum_ttf":1}
+  routed: 1 [0:0-6]
+_id null _version 0 found true
+places {"doc_count":1,"sum_doc_freq":3,"sum_ttf":3}
+  x: 1 [0:0-1] doc_freq 0 ttf 0
+  y: 1 [1:2-3] doc_freq 0 ttf 0
+
+# [index]/_mtermvectors {"ids":["1","2","1"],"parameters":{"fields":["offsets"],"offsets":false}}
+_id "1" _version 1 found true
+offsets {"doc_count":2,"sum_doc_freq":3,"sum_ttf":4}
+  a: 2 []
+  b: 1 []
+_id "2" _version 1 found true
+offsets {"doc_count":2,"sum_doc_freq":3,"sum_ttf":4}
+  a: 1 []
+
+# [index]/_mtermvectors?ids=2,1&fields=offsets&offsets=false&term_statistics=true 
+_id "1" _version 1 found true
+offsets {"doc_count":2,"sum_doc_freq":3,"sum_ttf":4}
+  a: 2 [] doc_freq 2 ttf 3
+  b: 1 [] doc_freq 1 ttf 1
+_id "2" _version 1 found true
+offsets {"doc_count":2,"sum_doc_freq":3,"sum_ttf":4}
+  a: 1 [] doc_freq 2 ttf 3
+
+# [index]/_mtermvectors?fields=offsets {"docs":[{"_id":"1"},{"_id":"1","field_statistics":false,"fields":["docs"]}]}
+_id "1" _version 1 found true
+offsets {"doc_count":2,"sum_doc_freq":3,"sum_ttf":4}
+  a: 2 [:0-1 :4-5]
+  b: 1 [:2-3]
+_id "1" _version 1 found true
+docs 
+  one: 2 [0:0-3 1:4-7]
+  two: 1 [2:8-11]

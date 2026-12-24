@@ -3,7 +3,7 @@
 use std::{borrow::Cow, cell::RefCell, collections::HashMap, sync::Mutex};
 
 use tantivy::{
-    DocSet, Searcher, TERMINATED, Term,
+    DocSet, Searcher, SegmentReader, TERMINATED, Term,
     index::SegmentId,
     postings::Postings,
     schema::{Field, IndexRecordOption},
@@ -33,6 +33,8 @@ pub struct Words<'a> {
     path: Cow<'a, str>,
     /// How many words the documents have in all, repeated ones too.
     pub total: u64,
+    /// How many documents have a word.
+    pub documents_with_any: u64,
     /// How often each word looked up is in the documents.
     seen: RefCell<HashMap<String, u64>>,
 }
@@ -48,7 +50,8 @@ impl<'a> Words<'a> {
         let path = ctx.mappings.target(path);
         let (field, stats) = match fields::lookup(ctx.mappings, &path) {
             Some(FieldType::Text(_)) => (ctx.schema.text, Stats::collect(searcher, &path)),
-            Some(FieldType::Keyword) => {
+            // As in Lucene, a field without an index has no words.
+            Some(FieldType::Keyword) if ctx.mappings.is_indexed(&path) => {
                 let field = ctx.schema.fields;
                 let base = term(field, &path, "");
                 let base = base.serialized_value_bytes();
@@ -64,6 +67,7 @@ impl<'a> Words<'a> {
             field,
             path,
             total: stats.sum_total_term_freq,
+            documents_with_any: stats.doc_count,
             seen: RefCell::default(),
         }))
     }
@@ -117,20 +121,37 @@ impl<'a> Words<'a> {
     ///
     /// Any tantivy failure.
     pub fn different(&self) -> Result<u64, IndexError> {
-        static CACHE: Mutex<Vec<((SegmentId, String), u64)>> = Mutex::new(Vec::new());
+        match self.searcher.segment_readers() {
+            [segment] => Ok(self.of_segment(segment)?.different),
+            _ => Ok(self.documents()),
+        }
+    }
+
+    /// In how many documents each word is, summed.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn occurrences(&self) -> Result<u64, IndexError> {
+        let segments = self.searcher.segment_readers().iter();
+        segments
+            .map(|segment| Ok(self.of_segment(segment)?.occurrences))
+            .sum()
+    }
+
+    /// Counts the words of a segment, once for each segment and field.
+    fn of_segment(&self, segment: &SegmentReader) -> Result<Counts, IndexError> {
+        static CACHE: Mutex<Vec<((SegmentId, String), Counts)>> = Mutex::new(Vec::new());
         /// How many fields' counts are kept.
         const KEPT: usize = 256;
-        let [segment] = self.searcher.segment_readers() else {
-            return Ok(self.documents());
-        };
         let key = (segment.segment_id(), self.path.to_string());
         let lock = || {
             CACHE
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
         };
-        if let Some((_, count)) = lock().iter().find(|(of, _)| *of == key) {
-            return Ok(*count);
+        if let Some((_, counts)) = lock().iter().find(|(of, _)| *of == key) {
+            return Ok(*counts);
         }
         let base = term(self.field, &self.path, "");
         let base = base.serialized_value_bytes();
@@ -141,16 +162,20 @@ impl<'a> Words<'a> {
             .ge(base)
             .into_stream()
             .map_err(|err| io(err.into()))?;
-        let (mut count, mut pace) = (0, Pace::default());
-        while !pace.late() && stream.advance() && stream.key().starts_with(base) {
-            count += 1;
+        let (mut counts, mut pace) = (Counts::default(), Pace::default());
+        while stream.advance() && stream.key().starts_with(base) {
+            if pace.late() {
+                return Ok(counts);
+            }
+            counts.different += 1;
+            counts.occurrences += u64::from(stream.value().doc_freq);
         }
         let mut cache = lock();
         if cache.len() >= KEPT {
             cache.remove(0);
         }
-        cache.push((key, count));
-        Ok(count)
+        cache.push((key, counts));
+        Ok(counts)
     }
 
     /// The words that `rule` lets be near `word`, in their order.
@@ -161,8 +186,23 @@ impl<'a> Words<'a> {
     pub fn near(&self, word: &str, rule: terms::Rule) -> Result<Vec<terms::Expanded>, IndexError> {
         let base = term(self.field, &self.path, "");
         let base = base.serialized_value_bytes();
-        terms::expand(self.searcher, self.field, base, word, rule, None).map_err(io)
+        terms::expand(
+            self.searcher,
+            terms::From::Terms(self.field, base),
+            word,
+            rule,
+            None,
+        )
+        .map_err(io)
     }
+}
+
+/// The words of a field in one segment.
+#[derive(Debug, Clone, Copy, Default)]
+struct Counts {
+    different: u64,
+    /// In how many documents each is, summed.
+    occurrences: u64,
 }
 
 fn term(field: Field, path: &str, word: &str) -> Term {
@@ -204,6 +244,7 @@ impl<'a> Reading<'a> {
         analyzer(ctx, "keyword", "analyzer").map(Self::Analyzed)
     }
 
+    #[must_use]
     pub fn words(&self, text: &str) -> Vec<Token> {
         match self {
             Self::Analyzed(analyzer) => analyzer.analyze(text),
@@ -220,6 +261,7 @@ impl<'a> Reading<'a> {
     }
 
     /// The filter that joins neighbouring words, if there is one.
+    #[must_use]
     pub fn shingles(&self) -> Option<&Shingles> {
         let Self::Analyzed(analyzer) = self else {
             return None;

@@ -383,13 +383,20 @@ jobs:
         env:
           EDGEWIT_URL: http://localhost:9200
           EDGEWIT_IMAGE: edgewit:ci
+        # Every connection to the container goes through Docker's proxy, and Linux keeps the port of a closed one for a
+        # minute. A suite that opens more than 28,232 in that time runs out of ports, and sees a healthy server reset
+        # its connections. `tcp_tw_reuse` lets new connections take the kept ports.
         run: |
+          sudo sysctl -w net.ipv4.tcp_tw_reuse=1
           docker run -d --name edgewit -p 9200:9200 --memory 1g -e DISABLE_SECURITY_PLUGIN=true edgewit:ci
           cargo fetch --locked
           cargo insta test -p edgewit-e2e --check --unreferenced=reject
       - name: Container logs
         if: always()
-        run: docker logs edgewit 2>&1 | tail -200 || true
+        run: |
+          docker inspect -f 'running: {{.State.Running}}, out of memory: {{.State.OOMKilled}}, exit code: {{.State.ExitCode}}' edgewit || true
+          grep '^TCP:' /proc/net/sockstat || true
+          docker logs edgewit 2>&1 | tail -200 || true
       - name: Image size
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

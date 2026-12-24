@@ -69,6 +69,7 @@ pub mod store;
 pub mod suggest;
 pub mod synonyms;
 pub mod template;
+pub mod term_vectors;
 pub mod units;
 pub mod unsigned;
 pub mod update;

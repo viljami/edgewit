@@ -7,6 +7,7 @@ use tantivy::{
 };
 
 use super::*;
+use crate::{mapping::Unindexed, search::column::Columns};
 
 const MEMORY: usize = 15 << 20;
 
@@ -129,6 +130,37 @@ fn mapped_values_are_indexed_by_path() {
     assert_eq!(keyword_hits(&store, "k", "x"), 1);
     assert_eq!(keyword_hits(&store, "k", "y"), 1);
     assert_eq!(keyword_hits(&store, "k", "z"), 0);
+}
+
+#[test]
+fn a_keyword_without_an_index_is_in_a_column_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut mappings = Mappings::parse(&json!({"properties": {
+        "k": {"type": "keyword"}, "bare": {"type": "keyword", "index": false},
+    }}))
+    .unwrap();
+    mappings.unindexed = Unindexed::Columns;
+    let (mut store, _) = Store::open(dir.path(), MEMORY, &mappings).unwrap();
+    let doc = StoredDoc {
+        source: r#"{"k":"x","bare":["y","x"]}"#.to_owned(),
+        version: 1,
+        seq_no: 0,
+        routing: None,
+    };
+    let values = fields::indexed(&mappings, &doc.source);
+    store.put("1", &doc, &values).unwrap();
+    store.commit(1).unwrap();
+
+    assert_eq!(keyword_hits(&store, "k", "x"), 1);
+    let searcher = store.searcher();
+    let reader = searcher.segment_reader(0);
+    for (name, terms) in [(FIELDS, 1), (NORMS, 0)] {
+        let field = reader.schema().get_field(name).unwrap();
+        let index = reader.inverted_index(field).unwrap();
+        assert_eq!(index.terms().num_terms(), terms, "{name}");
+    }
+    let columns = Columns::open(reader, "bare").unwrap();
+    assert_eq!(columns.texts(0), ["y", "x"]);
 }
 
 fn copy_dir(from: &Path, to: &Path) {

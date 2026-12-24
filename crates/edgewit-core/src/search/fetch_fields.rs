@@ -386,7 +386,9 @@ fn key(value: &Indexed) -> (f64, String) {
         Indexed::Double(number) => (*number, String::new()),
         Indexed::Half(number) => (f64::from(*number), String::new()),
         Indexed::Bool(flag) => (if *flag { 1.0 } else { 0.0 }, String::new()),
-        Indexed::Keyword(text) | Indexed::Text(text, _) => (0.0, text.clone()),
+        Indexed::Keyword(text) | Indexed::Column(text) | Indexed::Text(text, _) => {
+            (0.0, text.clone())
+        }
         Indexed::Shape(_) | Indexed::Range(_) | Indexed::Vector { .. } => (0.0, String::new()),
     }
 }
@@ -418,7 +420,9 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
         }
         // Shown as given, before this.
         Indexed::Shape(_) | Indexed::Range(_) => Value::Null,
-        Indexed::Keyword(text) | Indexed::Text(text, _) => Value::String(text.clone()),
+        Indexed::Keyword(text) | Indexed::Column(text) | Indexed::Text(text, _) => {
+            Value::String(text.clone())
+        }
         Indexed::Vector {
             data_type, vector, ..
         } => encode(*data_type, vector).into(),

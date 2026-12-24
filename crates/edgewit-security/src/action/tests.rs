@@ -249,6 +249,18 @@ fn resize() -> Access {
     "/logs/_explain/1",
     index("indices:data/read/explain", "logs", false)
 )]
+#[case::term_vectors(
+    "GET",
+    "/logs/_termvectors/1",
+    index("indices:data/read/tv", "logs", false)
+)]
+#[case::term_vectors_of_a_body(
+    "POST",
+    "/logs/_termvectors",
+    index("indices:data/read/tv", "logs", false)
+)]
+#[case::several_term_vectors("GET", "/_mtermvectors", cluster(&["indices:data/read/mtv"]))]
+#[case::several_term_vectors_of_an_index("POST", "/logs/_mtermvectors", cluster(&["indices:data/read/mtv"]))]
 #[case::grok_patterns("GET", "/_ingest/processor/grok", cluster(&["cluster:admin/ingest/processor/grok/get"]))]
 #[case::put_pipeline("PUT", "/_ingest/pipeline/logs", cluster(&["cluster:admin/ingest/pipeline/put"]))]
 #[case::get_synonyms("GET", "/_synonyms", cluster(&["cluster:admin/synonyms/get"]))]
@@ -352,7 +364,7 @@ fn security_endpoints_go_to_the_security_layer(#[case] path: &str, #[case] rest:
 
 #[rstest]
 #[case::unknown_system("GET", "/_no_such_api")]
-#[case::unknown_endpoint("GET", "/logs/_termvectors")]
+#[case::unknown_endpoint("GET", "/logs/_no_such_api")]
 #[case::trailing_slash("GET", "/logs/_search/")]
 #[case::unknown_cat("GET", "/_cat/pit_segments")]
 fn an_endpoint_missing_from_the_table_is_closed(#[case] method: &str, #[case] path: &str) {
