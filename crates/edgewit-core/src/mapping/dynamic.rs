@@ -10,7 +10,7 @@ use super::{
     Dynamic, FieldType, MappingUpdate, Mappings, Properties, options::NESTED,
     types::UNSUPPORTED_OPENSEARCH_TYPES,
 };
-use crate::{date_format, error::IndexError, fields, java_number};
+use crate::{date_format, document::spread, error::IndexError, fields, java_number};
 
 /// The dynamic date format a detected `date` gets no `format` for: OpenSearch shows it as a plain `date`.
 const PLAIN_DATE: &str = "strict_date_optional_time";
@@ -24,7 +24,8 @@ impl Mappings {
     ///
     /// # Errors
     ///
-    /// Those of [`MappingUpdate::parse`], for a dynamic template whose mapping is not a valid field.
+    /// Those of [`MappingUpdate::parse`], for a dynamic template whose mapping is not a valid field, and those of
+    /// [`spread::check`].
     pub fn dynamic_fields(&self, document: &Object) -> Result<Option<MappingUpdate>, IndexError> {
         if !self.may_add_fields() {
             return Ok(None);
@@ -34,6 +35,7 @@ impl Mappings {
             mappings: self,
             error: None,
         };
+        spread::check(self, document)?;
         let document = self.with_copies(document);
         walk.object(&self.properties, "", self.dynamic, &mut added, &document);
         if let Some(error) = walk.error {
