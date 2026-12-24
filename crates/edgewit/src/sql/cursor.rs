@@ -27,8 +27,6 @@ const KEEP_ALIVE: &str = "1m";
 /// answers in all, not those of the page.
 pub(super) async fn first(
     runner: &Runner<'_>,
-    held: Holders,
-    owner: Option<String>,
     select: &Select,
     (query, fetch): (&str, u64),
 ) -> Result<Value, SqlError> {
@@ -36,13 +34,24 @@ pub(super) async fn first(
     let columns = rows::columns(select, &mappings)?;
     let mut paged = select.clone();
     paged.limit = Some(select.limit.map_or(fetch, |limit| limit.min(fetch)));
-    let mut body = dsl::body(&paged, &mappings)?;
+    let context = Context::new(Dialect::Sql);
+    let search = dsl::search(&paged, &mappings, &context)?;
+    if !search.is_whole() {
+        // Its rows are known once the hits are gone through, so they come at once.
+        let sources = runner.sources(select, &mappings, &context).await?;
+        let rows = sources
+            .iter()
+            .map(|source| rows::row(&columns, source, &context))
+            .collect::<Result<_, _>>()?;
+        return Ok(format::jdbc(&columns, rows));
+    }
+    let mut body = search.body;
     // A scroll counts all it finds, and `LIMIT` may ask for more than a search counts otherwise.
     body["track_total_hits"] = true.into();
     let request = runner.request(&body)?;
     let opened = scroll::start(
-        held.clone(),
-        (owner, runner.reader.clone()),
+        runner.held.clone(),
+        (runner.owner.clone(), runner.reader.clone()),
         (select.index.clone(), body.to_string().into()),
         request,
         (KEEP_ALIVE, Preference::default()),
@@ -62,7 +71,7 @@ pub(super) async fn first(
         fetch,
         left: select.limit.map(|limit| limit.min(found)),
     };
-    let (rows, next) = page(&held, &start, &columns, &answered).await?;
+    let (rows, next) = page(&runner.held, &start, &columns, &answered).await?;
     let mut answer = format::jdbc(&columns, rows);
     if let Some(total) = start.left {
         answer["total"] = total.into();
@@ -72,15 +81,13 @@ pub(super) async fn first(
 
 /// The next page of the cursor `text`, for `owner`. A statement with `LIMIT` answers only `datarows`, as the plugin
 /// does.
-pub(super) async fn next(
-    runner: &Runner<'_>,
-    held: &Holders,
-    owner: Option<&str>,
-    text: &str,
-) -> Result<Value, SqlError> {
+pub(super) async fn next(runner: &Runner<'_>, text: &str) -> Result<Value, SqlError> {
+    let held = &runner.held;
     let cursor = Cursor::decode(text)?;
     let number = scroll_number(&cursor)?;
-    if !held.contexts.belongs_to(number, owner) || held.contexts.touch(number, None).is_none() {
+    if !held.contexts.belongs_to(number, runner.owner.as_deref())
+        || held.contexts.touch(number, None).is_none()
+    {
         return Err(cursor::expired(number));
     }
     let Ok(Statement::Select(select)) = parser::parse(&cursor.query) else {

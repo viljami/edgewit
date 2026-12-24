@@ -9,7 +9,7 @@ use crate::{
     mapping::FieldType,
     sql::{
         SqlError,
-        expression::{Context, Dialect, Expr, bind},
+        expression::{Context, Dialect, Expr},
         grouped,
     },
 };
@@ -20,9 +20,7 @@ impl Table {
     pub(super) fn eval(mut self, assignments: &[(String, Expr)]) -> Result<Self, SqlError> {
         let context = Context::new(Dialect::Ppl);
         for (name, expr) in assignments {
-            let bound = bind(expr, Dialect::Ppl, &|field| {
-                self.field(field).map(|found| found.kind)
-            })?;
+            let bound = self.bound(expr)?;
             for row in &mut self.rows {
                 let field = |field: &str| row.get(field).cloned().unwrap_or(Value::Null);
                 let value = bound.evaluate(&context, &field)?;

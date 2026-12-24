@@ -10,8 +10,9 @@ use crate::{
     fields,
     mapping::{FieldType, Mappings},
     sql::{
-        SqlError, grouped,
-        parser::{Column, Columns, Condition, Function, Item, Select},
+        SqlError,
+        expression::{Expr, Join},
+        parser::{Column, Columns, Function, Item, Select},
         rows,
     },
 };
@@ -30,7 +31,7 @@ pub fn plan(query: &Query) -> Plan {
     let mut filter = query.filter.clone();
     while let Some(Command::Where(condition)) = commands.peek() {
         filter = Some(match filter {
-            Some(before) => Condition::And(Box::new(before), Box::new(condition.clone())),
+            Some(before) => Expr::Join(Join::And, Box::new(before), Box::new(condition.clone())),
             None => condition.clone(),
         });
         commands.next();
@@ -86,7 +87,7 @@ pub fn plan(query: &Query) -> Plan {
 pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<rows::Column>, SqlError> {
     let mut named = select.group.clone();
     if let Some(filter) = &select.filter {
-        grouped::fields_of(filter, &mut named);
+        filter.fields(&mut named);
     }
     named.extend(select.order.iter().map(|order| order.field.clone()));
     let mut sums = Vec::new();

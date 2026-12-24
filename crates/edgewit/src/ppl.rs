@@ -5,7 +5,7 @@
 use axum::{
     Extension,
     body::Bytes,
-    extract::{Query, State},
+    extract::{FromRef, Query, State},
     http::{StatusCode, Uri, header::CONTENT_TYPE},
     response::{IntoResponse, Response},
 };
@@ -18,6 +18,7 @@ use edgewit_core::{
     },
     sql::{
         SqlError,
+        expression::{Context, Dialect},
         format::{self, Format},
         rows::Column,
     },
@@ -28,7 +29,8 @@ use crate::{
     error::OpenSearchError,
     params,
     ql::{self, Runner},
-    security::{Caller, restrictions::Reader},
+    search::scroll::Holders,
+    security::{Caller, restrictions::Reader, user_name},
     sql::{refused, text},
     state::AppState,
 };
@@ -65,6 +67,8 @@ pub async fn post(
         cluster: state.cluster.as_ref(),
         reader: &reader,
         wrap: ppl::engine,
+        held: Holders::from_ref(&state),
+        owner: user_name(caller.as_deref()),
     };
     let (columns, mut rows) = execute(&runner, &parsed)
         .await
@@ -122,13 +126,16 @@ async fn execute(
     let planned = plan::plan(query);
     let mappings = ql::merged(&runner.indices(&planned.select.index)?);
     let columns = plan::columns(&planned.select, &mappings)?;
+    let context = Context::new(Dialect::Ppl);
     let table = if planned.select.is_grouped() {
-        let rows = runner.grouped(&planned.select, &columns, &mappings).await?;
+        let rows = runner
+            .grouped(&planned.select, &columns, (&mappings, &context))
+            .await?;
         Table::of_groups(columns, rows)
     } else {
         Table::of_sources(
             &mappings,
-            &runner.sources(&planned.select, &mappings).await?,
+            &runner.sources(&planned.select, &mappings, &context).await?,
         )
         .sorted(!planned.select.order.is_empty())
     };

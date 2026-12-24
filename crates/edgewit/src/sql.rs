@@ -94,12 +94,11 @@ async fn run(
         cluster: state.cluster.as_ref(),
         reader: &reader,
         wrap: SqlError::engine,
+        held: Holders::from_ref(&state),
+        owner,
     };
-    let held = Holders::from_ref(&state);
     let answered = match request {
-        Request::Cursor(text) => cursor::next(&runner, &held, owner.as_deref(), &text)
-            .await
-            .map(Answer::Page),
+        Request::Cursor(text) => cursor::next(&runner, &text).await.map(Answer::Page),
         Request::Query { text, fetch } => match parser::parse(&text) {
             Err(error) => Err(error),
             // Pages need a scroll, which reads from the first hit: with an `OFFSET`, all rows come at once.
@@ -110,7 +109,7 @@ async fn run(
                     && select.reads()
                     && select.offset == 0 =>
             {
-                cursor::first(&runner, held, owner, &select, (&text, fetch))
+                cursor::first(&runner, &select, (&text, fetch))
                     .await
                     .map(Answer::Page)
             }
@@ -235,16 +234,18 @@ async fn execute(
         Statement::Select(select) => {
             let mappings = ql::merged(&indices);
             let columns = rows::columns(select, &mappings)?;
+            let context = Context::new(Dialect::Sql);
             if select.is_grouped() {
-                let rows = runner.grouped(select, &columns, &mappings).await?;
+                let rows = runner
+                    .grouped(select, &columns, (&mappings, &context))
+                    .await?;
                 return Ok((columns, rows));
             }
             let sources = if select.reads() {
-                runner.sources(select, &mappings).await?
+                runner.sources(select, &mappings, &context).await?
             } else {
                 vec![json!({})]
             };
-            let context = Context::new(Dialect::Sql);
             let rows = sources
                 .iter()
                 .map(|source| rows::row(&columns, source, &context))

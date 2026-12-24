@@ -3,7 +3,7 @@
 use super::{Command, Parser};
 use crate::sql::{
     SqlError,
-    expression::{self, Dialect},
+    expression::{self, Dialect, Expr},
     lexer::Token,
 };
 
@@ -12,16 +12,17 @@ impl Parser {
         self.list(|parser| {
             let name = parser.name()?;
             parser.symbol("=")?;
-            let mut at = parser.at;
-            let expr = expression::parse(&parser.tokens, &mut at, Dialect::Ppl, |_| false)
-                .map_err(|bad| {
-                    parser.at = bad;
-                    parser.unexpected()
-                })?;
-            parser.at = at;
-            Ok((name, expr))
+            Ok((name, parser.expression()?))
         })
         .map(Command::Eval)
+    }
+
+    /// An expression: the value of an `eval`, or the condition of a `where`.
+    pub(super) fn expression(&mut self) -> Result<Expr, SqlError> {
+        let mut at = self.at;
+        let read = expression::parse(&self.tokens, &mut at, Dialect::Ppl, |_| false);
+        self.at = read.as_ref().map_or_else(|bad| *bad, |_| at);
+        read.map_err(|_| self.unexpected())
     }
 
     pub(super) fn dedup(&mut self) -> Result<Command, SqlError> {
