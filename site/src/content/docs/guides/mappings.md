@@ -435,6 +435,40 @@ GET /tickets/_search
 It works on numbers, dates, `boolean`, `ip`, `keyword`, `wildcard` and `geo_point`, and is fixed once the field is mapped. A document
 without the field, or with an empty list, has no value still.
 
+## How words count
+
+A `text` field finds words, and scores a document by how often they occur, how rare they are and how long the text is. These
+parameters change that, with the scores of OpenSearch (vNEXT):
+
+| Parameter | Effect | Use it for |
+|---|---|---|
+| `"norms": false` | the length of the text does not count | tags, titles and names, where longer is not worse |
+| `"index_options": "docs"` | how often a word occurs does not count either; phrases are refused | lists of words |
+| `"similarity": "boolean"` | each word that is found counts 1, or its boost | filters that need no ranking |
+| `"boost": 2` | a match on the field counts twice as much | a title next to a body |
+| `"index_phrases": true` | each pair of neighbouring words is indexed as one word more, so an exact phrase reads one list of documents in place of two | phrases of frequent words |
+| `"index_prefixes": {}` | the first 2 to 5 letters of each word are indexed too (`min_chars`, `max_chars`), so `prefix` reads one word in place of all that begin so | search as you type |
+| `"fielddata": true` | the field can be sorted by and aggregated on, word by word | the words that most documents have |
+
+```json
+PUT /articles
+{ "mappings": { "properties": {
+  "title": { "type": "text", "norms": false, "boost": 2 },
+  "body":  { "type": "text", "index_phrases": true, "fielddata": true } } } }
+
+PUT /articles/_doc/1?refresh=true
+{ "title": "Brown bears", "body": "the quick brown fox" }
+
+GET /articles/_search
+{ "size": 0, "aggs": { "words": { "terms": { "field": "body" } } } }
+```
+
+The answer counts `brown`, `fox`, `quick` and `the` once each. To count whole texts instead, use a `keyword`
+[sub-field](#one-value-read-in-several-ways): it reads from disk, while `fielddata` keeps the words in memory from the
+first search on.
+
+`boost`, `fielddata` and `norms: false` can be set on a field that exists. The others are fixed once the field is mapped.
+
 ## Fields you do not search
 
 These parameters decide what a field can be used for. They work as in OpenSearch (3.52.1):
