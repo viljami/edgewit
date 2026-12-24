@@ -1,4 +1,4 @@
-//! `percolate` (ADR 0238): the documents whose saved query, in a `percolator` field, matches a document that the request
+//! `percolate` (ADR 0240): the documents whose saved query, in a `percolator` field, matches a document that the request
 //! gives. <https://docs.opensearch.org/3.10/query-dsl/specialized/percolate/>
 
 use std::sync::Arc;

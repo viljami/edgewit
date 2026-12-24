@@ -1,5 +1,5 @@
 //! `indexed_shape` (ADR 0199), a `geo_shape` query whose shape is in a document, and `percolate` with the `id` of a document
-//! (ADR 0238). The document is read before the search runs, by a `GET` of its own that goes the way of any other:
+//! (ADR 0240). The document is read before the search runs, by a `GET` of its own that goes the way of any other:
 //! whichever node has the document, and only as far as the caller may read it. What was found then goes with the request.
 
 use std::sync::Arc;
