@@ -13,6 +13,7 @@ use super::{
     request::{Agg, AggKind},
     state::{Bucket, State},
 };
+use crate::stop;
 
 /// What the conditions of one aggregation say about the last block.
 #[derive(Default)]
@@ -205,7 +206,7 @@ fn add(
 ) {
     let count = places.count();
     bucket.count += u64::try_from(count).unwrap_or(u64::MAX);
-    if count == 0 || agg.subs.is_empty() {
+    if count == 0 || agg.subs.is_empty() || stop::now() {
         return;
     }
     let docs = marks.docs(places);

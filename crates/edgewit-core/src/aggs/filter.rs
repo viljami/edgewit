@@ -33,6 +33,7 @@ use crate::{
         compile::Context,
         query::{self, Query},
     },
+    stop,
 };
 
 /// The aggregation of type `kind` called `name` with the body `node`, or `None` when it is none of `filter`, `global` and
@@ -163,16 +164,21 @@ pub fn open<'a>(
     Ok(())
 }
 
-/// Finds which of `docs`, the next block in order, the queries of `readers` match.
+/// Finds which of `docs`, the next block in order, the queries of `readers` match; not of all once the search is late.
 pub fn mark(aggs: &[Agg], readers: &mut [Reader], docs: &[DocId]) {
     mark_block(aggs, readers, &Arc::from(docs));
 }
 
 fn mark_block(aggs: &[Agg], readers: &mut [Reader], block: &Arc<[DocId]>) {
     for (agg, reader) in aggs.iter().zip(readers) {
-        let queries = reader.matching.iter_mut();
-        let met = queries.map(|query| marks::bits(block, |doc| query.has(doc)));
-        reader.marks = Marks::new(block, met.collect());
+        let mut met = Vec::with_capacity(reader.matching.len());
+        for query in &mut reader.matching {
+            if stop::now() {
+                return;
+            }
+            met.push(marks::bits(block, |doc| query.has(doc)));
+        }
+        reader.marks = Marks::new(block, met);
         if !is_apart(&agg.kind) {
             mark_block(&agg.subs, &mut reader.subs, block);
         }
@@ -262,6 +268,9 @@ fn shared(
         let bucket = buckets.slot(segment, count, slot, key, || Bucket::new(&agg.subs, true));
         bucket.count += u64::try_from(shared).unwrap_or(u64::MAX);
         if !agg.subs.is_empty() {
+            if stop::now() {
+                break;
+            }
             let both = other.map(|other| each[one].and(&each[other]));
             let docs = marks.docs(both.as_ref().unwrap_or(&each[one]));
             let (subs, plans, readers) = (&agg.subs, &plan.subs, &mut reader.subs);

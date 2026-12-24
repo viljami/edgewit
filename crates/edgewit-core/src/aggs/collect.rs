@@ -263,6 +263,9 @@ impl Block<'_> {
     fn collect(&self, readers: &mut [Reader], states: &mut [State]) -> Result<(), IndexError> {
         let (aggs, plans, docs) = (self.aggs, self.plans, self.docs);
         filter::mark(aggs, readers, docs);
+        if stop::late() {
+            return Ok(());
+        }
         if let Some(scored) = self.scored {
             sample::mark(aggs, readers, scored);
         }

@@ -19,6 +19,7 @@ use super::{
 use crate::{
     error::IndexError,
     search::{clauses, column::Columns, compile::Context, query::Query},
+    stop::Pace,
 };
 
 /// Adds the empty buckets to `states`, those of the shard `ctx` is on, where only what `filter` matches may show.
@@ -143,11 +144,12 @@ pub(super) fn values(plan: &Plan, (ctx, shown): Shown<'_>) -> Result<BTreeSet<Ke
         keys.extend(found.iter().map(Val::key));
     };
     let mut texts = BTreeSet::new();
+    let mut pace = Pace::default();
     for reader in ctx.searcher.segment_readers() {
         let columns = plan.columns(reader).map_err(std::io::Error::other)?;
         if let Some(shown) = shown {
             let mut docs = shown.scorer(reader, 1.0).map_err(std::io::Error::other)?;
-            while docs.doc() != TERMINATED {
+            while docs.doc() != TERMINATED && !pace.shown() {
                 add(&columns, docs.doc());
                 docs.advance();
             }
@@ -157,12 +159,18 @@ pub(super) fn values(plan: &Plan, (ctx, shown): Shown<'_>) -> Result<BTreeSet<Ke
             Some(column) if matches!(plan.typed, Typed::Keyword | Typed::Ip) => {
                 let mut text = String::new();
                 for ord in 0..column.num_terms() {
+                    if pace.shown() {
+                        break;
+                    }
                     text.clear();
                     column.ord_to_str(u64::try_from(ord).unwrap_or(u64::MAX), &mut text)?;
                     texts.insert(Key::Text(text.as_str().into()));
                 }
             }
-            _ => (0..reader.max_doc()).for_each(|doc| add(&columns, doc)),
+            _ => {
+                let docs = (0..reader.max_doc()).take_while(|_| !pace.shown());
+                docs.for_each(|doc| add(&columns, doc));
+            }
         }
     }
     keys.append(&mut texts);

@@ -9,6 +9,7 @@ use super::{Significant, heuristic::Counts, text};
 use crate::{
     aggs::{
         empty_terms::{matching, rows, values},
+        keyed::Keyed,
         nested::is_apart,
         plan::Plan,
         request::{Agg, AggKind},
@@ -18,10 +19,10 @@ use crate::{
     breaker,
     error::IndexError,
     search::{
-        column::Columns,
         compile::{Context, keyword_term, number_term},
         query::{Bool, Query},
     },
+    stop::{self, Pace},
 };
 
 /// About what the count of one value takes.
@@ -109,6 +110,11 @@ fn choose(
     let (background, counts) = counted(asked, plan, wanted, ctx, visible)?;
     for found in founds {
         found.background = Some(background);
+        if stop::shown() {
+            // Counts of a part of the background make no score.
+            found.buckets = Keyed::default();
+            continue;
+        }
         let mut scored = Vec::new();
         if fills {
             for key in counts.keys() {
@@ -213,7 +219,7 @@ fn tally(
     let mut all = 0;
     let mut found: Vec<Val> = Vec::new();
     for segment in ctx.searcher.segment_readers() {
-        let columns = Columns::in_millis(segment, &plan.path, plan.dates)?;
+        let columns = plan.columns(segment)?;
         each(segment, weight, |doc| {
             all += 1;
             plan.typed.values_into(&columns, doc, &mut found);
@@ -231,12 +237,13 @@ fn tally(
     Ok(all)
 }
 
-/// Gives `take` the live documents of `segment` that `weight` matches, or all of them.
-pub(super) fn each(
+/// Gives `take` the live documents of `segment` that `weight` matches, or all of them, until the search must stop.
+pub(in crate::aggs) fn each(
     segment: &SegmentReader,
     weight: Option<&dyn Weight>,
     mut take: impl FnMut(DocId),
 ) -> tantivy::Result<()> {
+    let mut pace = Pace::default();
     let alive = segment.alive_bitset();
     let mut take = |doc| {
         if alive.is_none_or(|alive| alive.is_alive(doc)) {
@@ -244,11 +251,12 @@ pub(super) fn each(
         }
     };
     let Some(weight) = weight else {
-        (0..segment.max_doc()).for_each(take);
+        let docs = (0..segment.max_doc()).take_while(|_| !pace.shown());
+        docs.for_each(take);
         return Ok(());
     };
     let mut docs = weight.scorer(segment, 1.0)?;
-    while docs.doc() != TERMINATED {
+    while docs.doc() != TERMINATED && !pace.shown() {
         take(docs.doc());
         docs.advance();
     }
