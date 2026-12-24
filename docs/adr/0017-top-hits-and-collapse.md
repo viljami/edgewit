@@ -1,6 +1,6 @@
 # 0017. `top_hits` and `collapse` run as searches over the documents of each group
 
-Status: accepted (#153, T-153). Spec §5 (aggregations, field collapsing).
+Status: accepted (#153, T-153). Spec §5 (aggregations, field collapsing). [ADR 0242](0242-collapse-in-one-pass.md) replaces what it says about `collapse`.
 
 ## Context
 
