@@ -23,8 +23,8 @@ Lucene finds them with a tree of points in 2 to 32 dimensions. tantivy has no su
   the query. The documents of the values that hold come from the column. No side structure is written.
 - **`relation` is read by `range` on every field**, and counts on ranges alone. `term`, `terms` and `match` ask for the ranges with a value in
   them.
-- **Aggregations that count take ranges**: `value_count`, `cardinality` and `missing`. `histogram` and `date_histogram` follow in a step
-  of their own.
+- **Aggregations that count take ranges**: `value_count`, `cardinality` and `missing`. `histogram` and `date_histogram` follow in
+  ADR 0225.
 
 ## Checked
 
@@ -50,4 +50,3 @@ Lucene finds them with a tree of points in 2 to 32 dimensions. tantivy has no su
   - `"NaN"` as an end of an `integer_range` is refused. OpenSearch reads 0.
   - `value_count` and `cardinality` count a document with more than 2,000 ranges once for every 2,000. OpenSearch counts it once.
   - IPv6 addresses with a zone (`fe80::1%eth0`) are refused.
-  - `histogram` and `date_histogram` on ranges are refused.
