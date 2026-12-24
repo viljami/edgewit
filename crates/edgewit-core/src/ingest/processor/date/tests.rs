@@ -57,3 +57,74 @@ fn formats_must_be_a_list() {
         "[formats] required property is missing"
     );
 }
+
+#[rstest]
+#[case::none(None, "2 Feb 2024", Some("2024-02-02"))]
+#[case::none_is_the_root(None, "2 February 2024", None)]
+#[case::french(Some("fr-FR"), "2 février 2024", Some("2024-02-02"))]
+#[case::its_own_names(Some("fr"), "2 Feb 2024", None)]
+#[case::unknown(Some("zz"), "2 Feb 2024", None)]
+#[case::template(Some("{{l}}"), "2 Februar 2024", Some("2024-02-02"))]
+fn months_are_those_of_the_locale(
+    #[case] locale: Option<&str>,
+    #[case] text: &str,
+    #[case] date: Option<&str>,
+) {
+    let mut options =
+        json!({"field": "a", "formats": ["d MMMM yyyy"], "output_format": "yyyy-MM-dd"});
+    if let Some(locale) = locale {
+        options["locale"] = json!(locale);
+    }
+    let out = run(&json!({"date": options}), &json!({"a": text, "l": "de"}));
+    let expected = match date {
+        Some(date) => Ok(json!({"a": text, "l": "de", "@timestamp": date})),
+        None => Err(format!("unable to parse date [{text}]")),
+    };
+    assert_eq!(out, expected);
+}
+
+/// The date keeps its offset in a zone, but for `ISO8601`, and the names it is written with are those of the root.
+#[rstest]
+#[case::no_zone("strict_date_time", None, "2024-02-02T22:00:00.123456Z Fri")]
+#[case::zone(
+    "strict_date_time",
+    Some("Asia/Tokyo"),
+    "2024-02-03T00:00:00.123456+02:00 Sat"
+)]
+#[case::iso("ISO8601", Some("Asia/Tokyo"), "2024-02-03T07:00:00.123456+09:00 Sat")]
+#[case::iso_without_a_zone("ISO8601", None, "2024-02-02T22:00:00.123456Z Fri")]
+fn offsets(#[case] format: &str, #[case] zone: Option<&str>, #[case] date: &str) {
+    let mut options = json!({
+        "field": "a",
+        "formats": [format],
+        "locale": "fr",
+        "output_format": "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX EEEE",
+    });
+    if let Some(zone) = zone {
+        options["timezone"] = json!(zone);
+    }
+    let text = "2024-02-03T00:00:00.123456+02:00";
+    let out = run(&json!({"date": options}), &json!({"a": text}));
+    assert_eq!(out, Ok(json!({"a": text, "@timestamp": date})));
+}
+
+#[test]
+fn a_date_without_a_year_is_one_of_this_year() {
+    let read = |options: Value| {
+        let out = run(&json!({"date": options}), &json!({"a": "Mar 3 04:05"})).unwrap();
+        out["@timestamp"].as_str().unwrap().to_owned()
+    };
+    let options = json!({"field": "a", "formats": ["MMM d HH:mm"]});
+    let this_year = jiff::Timestamp::now().strftime("%Y").to_string();
+    assert_eq!(read(options), format!("{this_year}-03-03T04:05:00.000Z"));
+}
+
+#[rstest]
+#[case("formats", json!({"field": "a", "formats": ["yyyy G"]}), "yyyy G")]
+#[case("output_format", json!({"field": "a", "formats": ["yyyy"], "output_format": "J"}), "J")]
+fn patterns_that_are_refused(#[case] option: &str, #[case] options: Value, #[case] pattern: &str) {
+    assert_eq!(
+        refusal(&json!({"date": options})),
+        format!("[{option}] the date pattern [{pattern}] is not supported by Edgewit")
+    );
+}

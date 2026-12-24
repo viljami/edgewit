@@ -243,6 +243,61 @@ async fn numbers_that_are_not_coerced() {
     assert_json_snapshot!(written(json!({ "properties": properties }), &documents, &columns).await);
 }
 
+/// `index.mapping.coerce` is for the number fields that do not say it themselves.
+#[tokio::test]
+async fn numbers_in_an_index_that_does_not_coerce() {
+    let mut t = Transcript::create(
+        "index-coerce",
+        &json!({
+            "settings": {"index.mapping.coerce": false},
+            "mappings": {"properties": {
+                "whole": {"type": "integer"},
+                "scaled": {"type": "scaled_float", "scaling_factor": 10},
+                "coerced": {"type": "integer", "coerce": true},
+                "skipped": {"type": "integer", "ignore_malformed": true},
+                "text": {"type": "text", "fields": {"n": {"type": "long", "ignore_malformed": true}}},
+                "area": {"type": "geo_shape"},
+            }},
+        }),
+    )
+    .await;
+    t.send("GET", "/{index}/_settings?filter_path=*.*.*.mapping", None)
+        .await;
+    t.send("GET", "/{index}/_mapping", None).await;
+    let open = json!({"type": "Polygon", "coordinates": [[[0, 0], [0, 1], [1, 1]]]});
+    for document in [
+        json!({"whole": "5"}),
+        json!({"whole": 1.5}),
+        json!({"whole": 1.0}),
+        json!({"scaled": "1.5"}),
+        json!({"coerced": "5"}),
+        json!({"coerced": 1.5}),
+        json!({"skipped": "5"}),
+        json!({"text": "5"}),
+        json!({"area": open}),
+        json!({"new": 5}),
+        json!({"new": "5"}),
+    ] {
+        t.send("PUT", "/{index}/_doc/1", Some(&document.to_string()))
+            .await;
+    }
+    let setting = |value: Value| json!({"index.mapping.coerce": value}).to_string();
+    t.send("PUT", "/{index}/_settings", Some(&setting(json!("x"))))
+        .await;
+    t.setup("POST", "/{index}/_close", "").await;
+    t.send("PUT", "/{index}/_settings", Some(&setting(json!(true))))
+        .await;
+    t.setup("POST", "/{index}/_open?wait_for_active_shards=1", "")
+        .await;
+    t.send(
+        "PUT",
+        "/{index}/_doc/2?filter_path=result",
+        Some(r#"{"whole": "5"}"#),
+    )
+    .await;
+    assert_json_snapshot!(t.finish().await);
+}
+
 /// `_field_caps` lists the texts of every index.
 #[tokio::test]
 async fn meta_in_field_caps() {

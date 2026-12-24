@@ -119,3 +119,21 @@ fn decimals_show_in_two_ways() {
         json!({"half": [80.0], "tenths": [0.300_000_000_000_000_04]})
     );
 }
+
+#[test]
+fn dates_show_in_the_locale_of_their_field() {
+    let mappings = Mappings::parse(&json!({"properties": {
+        "d": {"type": "date", "format": "d MMMM yyyy", "locale": "fr"},
+        "n": {"type": "date_nanos", "locale": "de"},
+    }}))
+    .unwrap();
+    let specs = [spec("d", None), spec("n", Some("EEEE d MMMM"))];
+    let source = r#"{"d": "15 août 2024", "n": "2024-03-02"}"#;
+    let shown = render(&mappings, source, &specs, &[]).unwrap();
+    assert_eq!(
+        serde_json::Value::Object(shown),
+        json!({"d": ["15 août 2024"], "n": ["Samstag 2 März"]})
+    );
+    let shown = render(&mappings, source, &[spec("d", Some("MMM"))], &[]).unwrap();
+    assert_eq!(shown["d"], json!(["août"]));
+}

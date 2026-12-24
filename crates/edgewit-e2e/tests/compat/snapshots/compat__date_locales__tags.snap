@@ -1,0 +1,601 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_locales.rs
+expression: "json!({\"taken\": shown, \"refused\": t.finish().await})"
+---
+{
+  "refused": [
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Unknown language: zz",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Unknown language: zz",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"zz\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Unknown language: sh",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Unknown language: sh",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"sh\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Unknown language: abcd",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Unknown language: abcd",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"abcd\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed language: f [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed language: f [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"f\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed language: 5 [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed language: 5 [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"5\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed language: a b [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed language: a b [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"a b\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed language:  fr [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed language:  fr [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\" fr\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed language: abcdefghi [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed language: abcdefghi [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"abcdefghi\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Unknown country: XX",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Unknown country: XX",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"fr-XX\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Unknown country: 419",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Unknown country: 419",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"fr-419\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed region: 1 [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed region: 1 [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"fr-1\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed region: FRA [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed region: FRA [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"fr-FRA\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed region: Latn [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed region: Latn [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"sr-Latn-RS\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed variant: abcd [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed variant: abcd [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"fr-FR-abcd\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed variant: ä1234 [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed variant: ä1234 [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"fr-FR-ä1234\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed variant: abcdefghi [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed variant: abcdefghi [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"fr-FR-abcdefghi\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed variant: #Latn [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed variant: #Latn [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"sr__#Latn\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed region: FR-x [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed region: FR-x [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"fr_FR-x\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Locales can have at most 3 parts but got 4: [a, b, c, d]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Locales can have at most 3 parts but got 4: [a, b, c, d]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"a-b-c-d\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Unknown language: zz",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Unknown language: zz",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"zz-ZZ\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed region: é [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed region: é [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"fr-é\",\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: [locale] on mapper [d] of type [date] must not have a [null] value",
+          "root_cause": [
+            {
+              "reason": "[locale] on mapper [d] of type [date] must not have a [null] value",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":null,\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: Ill-formed language: 5 [at index 0]",
+          "root_cause": [
+            {
+              "reason": "Failed to parse mapping [_doc]: Ill-formed language: 5 [at index 0]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":5,\"type\":\"date\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "error": {
+          "reason": "Failed to parse mapping [_doc]: unknown parameter [locale] on mapper [d] of type [long]",
+          "root_cause": [
+            {
+              "reason": "unknown parameter [locale] on mapper [d] of type [long]",
+              "type": "mapper_parsing_exception"
+            }
+          ],
+          "type": "mapper_parsing_exception"
+        },
+        "status": 400
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"properties\":{\"d\":{\"locale\":\"fr\",\"type\":\"long\"}}}}",
+      "status": 400
+    },
+    {
+      "body": {
+        "acknowledged": true,
+        "index": "{index}-refused",
+        "shards_acknowledged": true
+      },
+      "location": null,
+      "request": "PUT /{index}-refused {\"mappings\":{\"dynamic_templates\":[{\"t\":{\"mapping\":{\"locale\":\"zz\",\"type\":\"date\"},\"match\":\"d*\"}}]}}",
+      "status": 200
+    }
+  ],
+  "taken": [
+    [
+      "fr",
+      {
+        "locale": "fr",
+        "type": "date"
+      }
+    ],
+    [
+      "fr-FR",
+      {
+        "locale": "fr_FR",
+        "type": "date"
+      }
+    ],
+    [
+      "fr_FR",
+      {
+        "locale": "fr_FR",
+        "type": "date"
+      }
+    ],
+    [
+      "FR",
+      {
+        "locale": "fr",
+        "type": "date"
+      }
+    ],
+    [
+      "fr-ca",
+      {
+        "locale": "fr_CA",
+        "type": "date"
+      }
+    ],
+    [
+      "iw",
+      {
+        "locale": "he",
+        "type": "date"
+      }
+    ],
+    [
+      "in-ID",
+      {
+        "locale": "id_ID",
+        "type": "date"
+      }
+    ],
+    [
+      "ji",
+      {
+        "locale": "yi",
+        "type": "date"
+      }
+    ],
+    [
+      "fra",
+      {
+        "locale": "fra",
+        "type": "date"
+      }
+    ],
+    [
+      "zzz",
+      {
+        "locale": "zzz",
+        "type": "date"
+      }
+    ],
+    [
+      "und",
+      {
+        "locale": "und",
+        "type": "date"
+      }
+    ],
+    [
+      "no",
+      {
+        "locale": "no",
+        "type": "date"
+      }
+    ],
+    [
+      "",
+      {
+        "type": "date"
+      }
+    ],
+    [
+      "root",
+      {
+        "type": "date"
+      }
+    ],
+    [
+      "ROOT",
+      {
+        "type": "date"
+      }
+    ],
+    [
+      "-",
+      {
+        "type": "date"
+      }
+    ],
+    [
+      "_",
+      {
+        "type": "date"
+      }
+    ],
+    [
+      "fr_",
+      {
+        "locale": "fr",
+        "type": "date"
+      }
+    ],
+    [
+      "_fi",
+      {
+        "locale": "_FI",
+        "type": "date"
+      }
+    ],
+    [
+      "fr__valencia",
+      {
+        "locale": "fr__valencia",
+        "type": "date"
+      }
+    ],
+    [
+      "ca-ES-valencia",
+      {
+        "locale": "ca_ES_valencia",
+        "type": "date"
+      }
+    ],
+    [
+      "de-CH-1996",
+      {
+        "locale": "de_CH_1996",
+        "type": "date"
+      }
+    ]
+  ]
+}

@@ -2,7 +2,7 @@
 
 use rstest::rstest;
 
-use super::{Names, Parsed, Pattern, PatternError};
+use super::{Locale, Parsed, Pattern, PatternError};
 
 #[rstest]
 #[case(
@@ -22,7 +22,7 @@ use super::{Names, Parsed, Pattern, PatternError};
     "EEE, d MMMM yy hh:mm a",
     1_700_000_000_000,
     0,
-    "Tue, 14 November 23 10:13 PM"
+    "Tue, 14 Nov 23 10:13 PM"
 )]
 fn dates_are_written_as_java_writes_them(
     #[case] pattern: &str,
@@ -66,16 +66,17 @@ fn dates_are_read_as_java_reads_them(
 
 #[rstest]
 #[case::quarter("yyyy QQQ")]
-#[case::week_year("YYYY")]
-#[case::week("ww")]
-#[case::weekday("e")]
+#[case::week_year("YYY")]
+#[case::weekday("ee")]
+#[case::offset_with_seconds("XXXX")]
+#[case::offset_with_seconds_and_no_zulu("xxxx")]
 fn letters_edgewit_does_not_handle_are_refused(#[case] pattern: &str) {
     assert!(Pattern::new(pattern).is_none());
 }
 
 /// Epoch milliseconds of `text` read with `pattern` as a mapping reads it; `None` when it does not match.
 fn root(pattern: &str, text: &str) -> Option<i64> {
-    Pattern::compile(pattern, Names::Root)
+    Pattern::compile(pattern, Locale::ROOT)
         .unwrap()
         .parse(text)
         .map(Parsed::utc)
@@ -161,7 +162,7 @@ fn dates_are_written_as_mappings_write_them(
     #[case] millis: i64,
     #[case] text: &str,
 ) {
-    let pattern = Pattern::compile(pattern, Names::Root).unwrap();
+    let pattern = Pattern::compile(pattern, Locale::ROOT).unwrap();
     assert_eq!(pattern.format(millis, 0), text);
 }
 
@@ -181,7 +182,7 @@ fn dates_are_written_as_mappings_write_them(
 #[case::era("yyyy G", PatternError::Unsupported)]
 #[case::zone_name("yyyy z", PatternError::Unsupported)]
 fn patterns_java_refuses_or_edgewit_lacks(#[case] pattern: &str, #[case] error: PatternError) {
-    assert_eq!(Pattern::compile(pattern, Names::Root), Err(error));
+    assert_eq!(Pattern::compile(pattern, Locale::ROOT), Err(error));
 }
 
 #[rstest]
@@ -198,14 +199,88 @@ fn numbers_have_their_letters_width(
     assert_eq!(root(pattern, text), millis);
 }
 
+/// The locale of a tag as a mapping gives it.
+fn locale(tag: &str) -> Locale {
+    Locale::of(&super::tag(tag).unwrap())
+}
+
+// As OpenSearch 3.10.1 shows them in `docvalue_fields`.
 #[rstest]
-#[case("am", 1)]
-#[case("Am", 1)]
-#[case("AM", 1)]
-#[case("pm", 13)]
-#[case("PM", 13)]
-fn ingest_reads_half_days_in_any_case(#[case] half: &str, #[case] hour: i64) {
-    let pattern = Pattern::compile("yyyy-MM-dd hh a", Names::English).unwrap();
-    let read = pattern.parse(&format!("1970-01-01 01 {half}"));
-    assert_eq!(read.unwrap().utc(), hour * 3_600_000);
+#[case::root("", "Aug Aug Sun Sun PM")]
+#[case::unknown("zzz", "Aug Aug Sun Sun PM")]
+#[case::no_language("_FI", "Aug Aug Sun Sun PM")]
+#[case::french("fr", "août août dim. dimanche PM")]
+#[case::country("fr-CA", "août août dim. dimanche p.m.")]
+#[case::country_like_its_language("fr-FR", "août août dim. dimanche PM")]
+#[case::british("en-GB", "Aug August Sun Sunday pm")]
+#[case::japanese("ja", "8月 8月 日 日曜日 午後")]
+#[case::variant("ca-ES-valencia", "d’ag. d’agost dg. diumenge p.\u{a0}m.")]
+fn names_are_those_of_the_locale(#[case] tag: &str, #[case] shown: &str) {
+    let pattern = Pattern::compile("MMM MMMM EEE EEEE a", locale(tag)).unwrap();
+    // 2024-08-04T12:00:00Z
+    assert_eq!(pattern.format(1_722_772_800_000, 0), shown);
+}
+
+#[rstest]
+#[case::short("fr", "d MMM yyyy", "4 août 2024", true)]
+#[case::long("fr", "d MMMM yyyy", "4 février 2024", true)]
+#[case::its_case("fr", "d MMMM yyyy", "4 Février 2024", false)]
+#[case::other_width("fr", "d MMMM yyyy", "4 févr. 2024", false)]
+#[case::english("fr", "d MMMM yyyy", "4 February 2024", false)]
+#[case::weekday("de", "EEEE d.M.yyyy", "Sonntag 4.8.2024", true)]
+#[case::half("ja", "yyyy-M-d a h", "2024-8-4 午後 3", true)]
+#[case::half_of_the_root("ja", "yyyy-M-d a h", "2024-8-4 PM 3", false)]
+fn names_are_read_in_the_locale(
+    #[case] tag: &str,
+    #[case] pattern: &str,
+    #[case] text: &str,
+    #[case] is_read: bool,
+) {
+    let pattern = Pattern::compile(pattern, locale(tag)).unwrap();
+    assert_eq!(pattern.parse(text).is_some(), is_read);
+}
+
+/// `thg 1` is January, and the start of the names of the last three months.
+#[test]
+fn the_longest_name_is_read() {
+    let pattern = Pattern::compile("d MMM yyyy", locale("vi")).unwrap();
+    let months = [1, 10, 11, 12].map(|month| {
+        let millis = pattern.parse(&format!("2 thg {month} 2024")).unwrap().utc();
+        Pattern::new("M").unwrap().format(millis, 0)
+    });
+    assert_eq!(months, ["1", "10", "11", "12"]);
+}
+
+// As OpenSearch 3.10.1 shows them.
+#[rstest]
+#[case::monday_of_four_days("fr-FR", "2023-52-7 2020-53-5 2024-52-7 2024-01-1")]
+#[case::sunday_of_one_day("fr", "2024-01-1 2021-01-6 2025-01-1 2024-01-2")]
+#[case::sunday_of_one_day_here("en-US", "2024-01-1 2021-01-6 2025-01-1 2024-01-2")]
+#[case::saturday("ar-EG", "2024-01-2 2021-01-7 2025-01-2 2024-01-3")]
+#[case::monday_of_one_day("tr-TR", "2023-53-7 2021-01-5 2024-52-7 2024-01-1")]
+fn weeks_are_those_of_the_country(#[case] tag: &str, #[case] shown: &str) {
+    let pattern = Pattern::compile("YYYY-ww-e", locale(tag)).unwrap();
+    let days = Pattern::new("yyyy-MM-dd").unwrap();
+    let weeks = ["2023-12-31", "2021-01-01", "2024-12-29", "2024-01-01"].map(|day| {
+        let millis = days.parse(day).unwrap().utc();
+        let week = pattern.format(millis, 0);
+        assert_eq!(pattern.parse(&week).unwrap().utc(), millis, "{week}");
+        week
+    });
+    assert_eq!(weeks.join(" "), shown);
+}
+
+#[rstest]
+#[case::sunday("en-US", "2024-02", Some("2024-01-07"))]
+#[case::monday("de-DE", "2024-02", Some("2024-01-08"))]
+#[case::saturday("ar-EG", "2024-02", Some("2024-01-06"))]
+#[case::past_the_last("en-US", "2024-53", Some("2024-12-29"))]
+#[case::no_week("en-US", "2024-54", None)]
+fn a_week_is_its_first_day(#[case] tag: &str, #[case] week: &str, #[case] day: Option<&str>) {
+    let pattern = Pattern::compile("YYYY-ww", locale(tag)).unwrap();
+    let days = Pattern::new("yyyy-MM-dd").unwrap();
+    let read = pattern
+        .parse(week)
+        .map(|parsed| days.format(parsed.utc(), 0));
+    assert_eq!(read.as_deref(), day);
 }

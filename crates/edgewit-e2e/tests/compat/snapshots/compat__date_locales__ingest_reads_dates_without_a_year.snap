@@ -1,0 +1,150 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_locales.rs
+expression: answers
+---
+[
+  [
+    "MMM d HH:mm:ss",
+    "Mar 3 04:05:06",
+    "UTC",
+    "{year}-03-03T04:05:06.000Z"
+  ],
+  [
+    "MMM d HH:mm:ss",
+    "Mar 3 04:05:06",
+    "Europe/Helsinki",
+    "{year}-03-03T04:05:06.000+02:00"
+  ],
+  [
+    "MMM d HH:mm Z",
+    "Mar 3 04:05 -0500",
+    "UTC",
+    "{year}-03-03T04:05:00.000Z"
+  ],
+  [
+    "MMM d HH:mm Z",
+    "Mar 3 04:05 -0500",
+    "Europe/Helsinki",
+    "{year}-03-03T04:05:00.000+02:00"
+  ],
+  [
+    "MMM d",
+    "Feb 31",
+    "UTC",
+    "{year}-02-28T00:00:00.000Z"
+  ],
+  [
+    "MMM d",
+    "Feb 31",
+    "Europe/Helsinki",
+    "{year}-02-28T00:00:00.000+02:00"
+  ],
+  [
+    "MMM d",
+    "Apr 32",
+    "UTC",
+    "unable to parse date [Apr 32]"
+  ],
+  [
+    "MMM d",
+    "Apr 32",
+    "Europe/Helsinki",
+    "unable to parse date [Apr 32]"
+  ],
+  [
+    "d",
+    "31",
+    "UTC",
+    "{year}-01-31T00:00:00.000Z"
+  ],
+  [
+    "d",
+    "31",
+    "Europe/Helsinki",
+    "{year}-01-31T00:00:00.000+02:00"
+  ],
+  [
+    "HH:mm",
+    "10:11",
+    "UTC",
+    "{year}-01-01T10:11:00.000Z"
+  ],
+  [
+    "HH:mm",
+    "10:11",
+    "Europe/Helsinki",
+    "{year}-01-01T10:11:00.000+02:00"
+  ],
+  [
+    "h a",
+    "3 PM",
+    "UTC",
+    "{year}-01-01T15:00:00.000Z"
+  ],
+  [
+    "h a",
+    "3 PM",
+    "Europe/Helsinki",
+    "{year}-01-01T15:00:00.000+02:00"
+  ],
+  [
+    "DDD",
+    "060",
+    "UTC",
+    "{year}-01-01T00:00:00.000Z"
+  ],
+  [
+    "DDD",
+    "060",
+    "Europe/Helsinki",
+    "{year}-01-01T00:00:00.000+02:00"
+  ],
+  [
+    "YYYY",
+    "2020",
+    "UTC",
+    "{year}-01-01T00:00:00.000Z"
+  ],
+  [
+    "YYYY",
+    "2020",
+    "Europe/Helsinki",
+    "{year}-01-01T00:00:00.000+02:00"
+  ],
+  [
+    "YYYY-ww",
+    "2020-05",
+    "UTC",
+    "2020-01-27T00:00:00.000Z"
+  ],
+  [
+    "YYYY-ww",
+    "2020-05",
+    "Europe/Helsinki",
+    "2020-01-27T00:00:00.000+02:00"
+  ],
+  [
+    "YYYY MMM",
+    "2020 Mar",
+    "UTC",
+    "{year}-03-01T00:00:00.000Z"
+  ],
+  [
+    "YYYY MMM",
+    "2020 Mar",
+    "Europe/Helsinki",
+    "{year}-03-01T00:00:00.000+02:00"
+  ],
+  [
+    "hour_minute_second",
+    "04:05:06",
+    "UTC",
+    "{year}-01-01T04:05:06.000Z"
+  ],
+  [
+    "hour_minute_second",
+    "04:05:06",
+    "Europe/Helsinki",
+    "{year}-01-01T04:05:06.000+02:00"
+  ]
+]
