@@ -1,0 +1,119 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_scope.rs
+expression: "found[\"aggregations\"]"
+---
+{
+  "alias": {
+    "buckets": [],
+    "doc_count_error_upper_bound": 0,
+    "sum_other_doc_count": 0
+  },
+  "count": {
+    "value": 0
+  },
+  "dates": {
+    "buckets": []
+  },
+  "distinct": {
+    "value": 0
+  },
+  "filter": {
+    "doc_count": 0
+  },
+  "grid": {
+    "buckets": []
+  },
+  "histogram": {
+    "buckets": []
+  },
+  "missing": {
+    "doc_count": 3
+  },
+  "missing value": {
+    "buckets": [
+      {
+        "doc_count": 3,
+        "key": "z"
+      }
+    ],
+    "doc_count_error_upper_bound": 0,
+    "sum_other_doc_count": 0
+  },
+  "nested": {
+    "back": {
+      "doc_count": 2,
+      "objects'": {
+        "buckets": [],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "own": {
+        "buckets": [
+          {
+            "doc_count": 2,
+            "key": "root"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      }
+    },
+    "deeper": {
+      "buckets": [],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    },
+    "doc_count": 3,
+    "document's": {
+      "buckets": [],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    },
+    "own": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": "a"
+        },
+        {
+          "doc_count": 1,
+          "key": "b"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "pairs": {
+    "buckets": [],
+    "doc_count_error_upper_bound": 0,
+    "sum_other_doc_count": 0
+  },
+  "ranges": {
+    "buckets": [
+      {
+        "doc_count": 0,
+        "from": 0.0,
+        "key": "0.0-*"
+      }
+    ]
+  },
+  "rare": {
+    "buckets": []
+  },
+  "stats": {
+    "avg": null,
+    "count": 0,
+    "max": null,
+    "min": null,
+    "sum": 0.0
+  },
+  "terms": {
+    "buckets": [],
+    "doc_count_error_upper_bound": 0,
+    "sum_other_doc_count": 0
+  },
+  "weighted": {
+    "value": null
+  }
+}

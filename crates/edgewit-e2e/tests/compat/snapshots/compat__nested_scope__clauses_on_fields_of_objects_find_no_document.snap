@@ -1,0 +1,98 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_scope.rs
+expression: found
+---
+{
+  "alias": [],
+  "any in a text": [
+    [
+      "2",
+      "other",
+      1.0
+    ]
+  ],
+  "bad number": "failed to create query: For input string: \"x\"",
+  "bad number of several": "failed to create query: For input string: \"x\"",
+  "bool prefix": [],
+  "both": [
+    [
+      "1",
+      "root",
+      1.0
+    ]
+  ],
+  "copied to the document": [
+    [
+      "0",
+      "root",
+      1.0
+    ]
+  ],
+  "crossed": [
+    [
+      "1",
+      "root",
+      1.0
+    ]
+  ],
+  "dates": [],
+  "deeper": [],
+  "distance": [],
+  "exists": [],
+  "feature": [],
+  "flat": [],
+  "fuzzy": [],
+  "hidden ones": [],
+  "in a range": [],
+  "ip": [],
+  "match": [],
+  "named in a text": [
+    [
+      "2",
+      "other",
+      1.0
+    ]
+  ],
+  "object": [],
+  "object with objects": [
+    [
+      "1",
+      "root",
+      1.0
+    ]
+  ],
+  "objects": [],
+  "pattern": [],
+  "pattern of both": [
+    [
+      "1",
+      "root",
+      1.0
+    ]
+  ],
+  "phrase": [],
+  "phrase prefix": [],
+  "prefix": [],
+  "range": [],
+  "regexp": [],
+  "shape": [],
+  "simple text": [
+    [
+      "2",
+      "other",
+      1.0
+    ]
+  ],
+  "sub-field": [],
+  "summed": [
+    [
+      "1",
+      "root",
+      1.0
+    ]
+  ],
+  "term": [],
+  "terms": [],
+  "terms set": [],
+  "wildcard": []
+}

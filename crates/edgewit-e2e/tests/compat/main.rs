@@ -144,6 +144,7 @@ mod multi_match;
 mod multi_terms;
 mod nested_aggs;
 mod nested_query;
+mod nested_scope;
 mod nested_sort;
 mod nodes_stats;
 mod normalizer_queries;

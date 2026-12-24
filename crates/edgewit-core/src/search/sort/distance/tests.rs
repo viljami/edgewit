@@ -30,6 +30,7 @@ fn resolved(spec: &SortSpec, away: &Away) -> Result<SortField, IndexError> {
         mappings: &mappings,
         index: "i",
         uuid: "u",
+        documents: true,
     };
     field(&on, spec, away)
 }
