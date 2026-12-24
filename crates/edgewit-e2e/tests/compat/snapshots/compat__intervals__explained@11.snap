@@ -1,0 +1,25 @@
+---
+source: crates/edgewit-e2e/tests/compat/intervals.rs
+expression: "answer[\"explanation\"]"
+---
+{
+  "description": "Saturation function on interval frequency, computed as w * S / (S + k) from:",
+  "details": [
+    {
+      "description": "w, weight of this function",
+      "details": [],
+      "value": 2.0
+    },
+    {
+      "description": "k, pivot feature value that would give a score contribution equal to w/2",
+      "details": [],
+      "value": 1.0
+    },
+    {
+      "description": "S, the sloppy frequency of the interval query t:UNORDERED(my,food)",
+      "details": [],
+      "value": 3.5
+    }
+  ],
+  "value": 1.5555556
+}

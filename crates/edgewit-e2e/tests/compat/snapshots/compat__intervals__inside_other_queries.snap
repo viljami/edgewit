@@ -1,0 +1,10 @@
+---
+source: crates/edgewit-e2e/tests/compat/intervals.rs
+expression: all
+---
+[
+  "0: 0.5, 1: 0.16666669, 7: 0.5",
+  "7: 0.6",
+  "0: 0.5, 1: 1.1666667, 7: 0.6",
+  "0: 1.0, 1: 1.0, 7: 1.0"
+]

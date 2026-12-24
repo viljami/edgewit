@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/intervals.rs
+expression: all
+---
+{
+  "{t:{all_of:{filter:{after:{match:{query:brown}}},intervals:[{match:{query:quick}},{match:{query:fox}}]}}}": "",
+  "{t:{all_of:{filter:{before:{match:{query:brown}}},intervals:[{match:{query:quick}},{match:{query:fox}}]}}}": "3: 0.5",
+  "{t:{all_of:{filter:{contained_by:{match:{query:brown}}},intervals:[{match:{query:quick}},{match:{query:fox}}]}}}": "",
+  "{t:{all_of:{filter:{containing:{match:{query:brown}}},intervals:[{match:{query:quick}},{match:{query:fox}}]}}}": "2: 0.3333333, 4: 0.25",
+  "{t:{all_of:{filter:{not_contained_by:{match:{query:brown}}},intervals:[{match:{query:quick}},{match:{query:fox}}]}}}": "2: 0.3333333, 3: 0.5, 4: 0.25",
+  "{t:{all_of:{filter:{not_containing:{match:{query:brown}}},intervals:[{match:{query:quick}},{match:{query:fox}}]}}}": "3: 0.5",
+  "{t:{all_of:{filter:{not_overlapping:{match:{query:brown}}},intervals:[{match:{query:quick}},{match:{query:fox}}]}}}": "3: 0.5",
+  "{t:{all_of:{filter:{overlapping:{match:{query:brown}}},intervals:[{match:{query:quick}},{match:{query:fox}}]}}}": "2: 0.3333333, 4: 0.25"
+}
