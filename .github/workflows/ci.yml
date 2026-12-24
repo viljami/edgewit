@@ -31,6 +31,9 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  # A PR in GitHub's merge queue, tested on top of main and the PRs ahead of it. Nothing is published from here.
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 concurrency:
@@ -83,7 +86,8 @@ jobs:
         with:
           # Push: compare with the last commit that passed, else with the commit before the push on this branch.
           # Pull request: compares with the PR base automatically (this input is ignored).
-          base: ${{ steps.passed.outputs.sha || github.ref_name }}
+          # Merge queue: compare with the commit the queued PR goes on top of.
+          base: ${{ github.event.merge_group.base_sha || steps.passed.outputs.sha || github.ref_name }}
           # rust: code, toolchain and build inputs, this workflow, and the scripts the Rust jobs run.
           # manifests: the root Cargo.toml and Cargo.lock. On a PR they count only when more than the workspace
           #   version changed (the `decide` step below), so the release PR skips the build. On main they always
@@ -114,14 +118,18 @@ jobs:
         id: decide
         env:
           RUST: ${{ steps.filter.outputs.rust == 'true' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') }}
-          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
+          # What a PR goes on top of: HEAD is the PR merged into main, and HEAD^1 is that main. A queued PR can be
+          # several commits, so the merge queue names its base. Empty on main and on tags.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha }}
           MANIFESTS: ${{ steps.filter.outputs.manifests }}
         run: |
           rust=$RUST
           if [ "$rust" != true ] && [ "$MANIFESTS" = true ]; then
-            # On a PR a bare version bump does not change what the Rust jobs test. HEAD is
-            # the PR merged into main, and HEAD^1 is that main.
-            if [ "$PULL_REQUEST" = true ] && [ "$(python3 .github/scripts/version_bump_only.py HEAD^1 HEAD)" = true ]; then
+            # On a PR, queued or not, a bare version bump does not change what the Rust jobs test.
+            if [ -n "$BASE" ] && [ "$BASE" != 'HEAD^1' ]; then
+              git fetch --quiet --depth=1 origin "$BASE"
+            fi
+            if [ -n "$BASE" ] && [ "$(python3 .github/scripts/version_bump_only.py "$BASE" HEAD)" = true ]; then
               echo "Cargo.toml and Cargo.lock changed only by the workspace version: Rust jobs skipped."
             else
               rust=true
@@ -395,15 +403,20 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          base_tag=${{ github.base_ref || github.ref_name }}
+          # The merge queue's branch is gh-readonly-queue/main/pr-<number>-<sha>. Its approval label is on that PR.
+          queued=${GITHUB_REF_NAME#gh-readonly-queue/*/pr-}
+          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then export PR_NUMBER=${queued%%-*}; fi
+          base_ref=${{ github.base_ref || github.event.merge_group.base_ref || github.ref_name }}
+          base_tag=${base_ref#refs/heads/}
           .github/scripts/size-gate.sh ${{ matrix.arch }} edgewit:ci "${REGISTRY}/${IMAGE_NAME}:${base_tag//\//-}"
 
-  # Pushes each architecture's image by digest. Only on main and release tags, never on pull requests, so the
-  # write token is never in a job that runs untrusted code.
+  # Pushes each architecture's image by digest. Only on main and release tags, never on pull requests, queued or
+  # not, so the write token is never in a job that runs untrusted code.
   push:
     needs: [changes, image]
     if: >-
-      always() && github.event_name != 'pull_request' && needs.changes.outputs.rust == 'true'
+      always() && github.event_name != 'pull_request' && github.event_name != 'merge_group'
+      && needs.changes.outputs.rust == 'true'
       && needs.image.result == 'success'
     strategy:
       fail-fast: false
@@ -458,7 +471,8 @@ jobs:
   publish:
     needs: [changes, secrets, lint, deny, test, oracle, image, push]
     if: >-
-      always() && github.event_name != 'pull_request' && needs.changes.outputs.rust == 'true'
+      always() && github.event_name != 'pull_request' && github.event_name != 'merge_group'
+      && needs.changes.outputs.rust == 'true'
       && needs.push.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
