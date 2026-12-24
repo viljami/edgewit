@@ -35,7 +35,7 @@ inbox issue ──► product owner (triage) ──► ready ──────�
 | 3 | Specify | `test-writer` | `test-driven-development`, `rust-testing` | Task only | Failing tests | **roles** (test paths only); **red** (reviewer); **oracle** |
 | 4 | Build | `builder` | `test-driven-development` (GREEN), `verification-before-completion` | Task + branch | Implementation commits | **roles** (no test paths); **lint**, **deny**, **test** (amd64 + arm64), **image** (e2e, size) |
 | 5 | Review | `reviewer` | `requesting-code-review`, `systematic-debugging` | Task, diff, CI | Review comment; verdict | Comment-only; the conductor acts on the verdict |
-| 6 | Merge | conductor, or GitHub auto-merge | — | Green PR | Merge into `main` | every check green, `ci-ok` included, + CODEOWNERS (see below) |
+| 6 | Merge | conductor, or the agent whose PR it is | — | Green PR | Merge into `main` | every check green, `ci-ok` included, and `quick-check` when `main` has moved, + CODEOWNERS (see below) |
 
 The reviewer also does what the red team used to: it attacks the PR (durability, OpenSearch divergence, input edges, resource limits, mutants) and turns confirmed findings into change requests or inbox issues.
 
@@ -87,7 +87,18 @@ Every piece of work is a GitHub issue. Its **state** is its label; its **spec** 
 | `objective` / `quick` | Work you filed with `studio objective` or `studio task` | `studio` |
 | `studio-digest` / `studio-scrum` | The "Studio digest" and "Daily scrum" issues; never triaged | `studio setup` |
 
-**A PR merges as soon as CI is green.** Every check green, `ci-ok` included, is enough: no approval and no reviewer verdict is waited for, `high-risk` PRs included. The gates in CI are the guard rails. The conductor merges, or GitHub's auto-merge does when it is turned on for the PR.
+**A PR merges as soon as CI is green.** Every check green, `ci-ok` included, is enough: no approval and no reviewer verdict is waited for, `high-risk` PRs included. The gates in CI are the guard rails. The conductor merges, or the agent whose PR it is.
+
+**Merging: a quick check on the newest `main`.** Two PRs that each passed alone can break `main` together. A full CI run after every move of `main` would cost about 25 minutes each time, so CI runs once per PR, and a check of about 2 minutes comes right before the merge:
+
+1. Every check on the PR is green.
+2. If `main` has moved since that CI run, start the quick check on the PR's branch: `gh api -X POST repos/viljami/edgewit/actions/workflows/quick-check.yml/dispatches -f ref=<branch>`. It merges the newest `main` into the PR in CI only, and builds and lints the whole workspace (`.github/workflows/quick-check.yml`). Its result is listed on the PR as `quick-check`.
+3. When it passes, merge right away. When it fails, bring `main` into the branch (`git merge origin/main`, no force push), fix the clash, push, and wait for CI again.
+
+- **No quick check needed**: a PR for which CI skipped the Rust jobs (docs, the site, the release PR), or a PR whose CI ran on the current `main`.
+- **A branch from before `quick-check.yml`** cannot start it: bring `main` in and let CI run once more.
+- **What it misses**: a clash that only a test notices. `main`'s own CI run finds that one. Whoever merged last fixes it, or reverts, before merging anything else.
+- Leave GitHub's auto-merge off: it does not wait for the quick check. GitHub's merge queue exists only for repositories an organization owns.
 
 **Only the conductor changes labels and closes issues.** The hook blocks agents from doing either.
 
