@@ -10,9 +10,12 @@ use crate::{
     aggs::{
         calendar::{self, DAY, HOUR},
         keyed::MAX_SLOTS,
+        plan,
         request::{Calendar, Interval},
         values::{Typed, to_f64, to_i64},
     },
+    mapping::Mappings,
+    ranges::End,
     store::FIELDS,
 };
 
@@ -80,15 +83,15 @@ fn a_span_holds_exactly_the_values_of_its_index(#[case] rule: Rule) {
     }
 }
 
-/// A segment with a document for each of `values` values of the keyword `k`.
-fn segment(values: usize) -> SegmentReader {
+/// A segment with a document for each of `texts`, its keyword `k`.
+fn segment(texts: impl Iterator<Item = String>) -> SegmentReader {
     let mut schema = Schema::builder();
     let field = schema.add_json_field(FIELDS, JsonObjectOptions::default().set_fast("raw"));
     let index = Index::create_in_ram(schema.build());
     let mut writer: IndexWriter = index.writer_with_num_threads(1, 50_000_000).unwrap();
-    for n in 0..values {
+    for text in texts {
         let mut doc = TantivyDocument::new();
-        let value = serde_json::json!({"k": format!("{n:06}")});
+        let value = serde_json::json!({ "k": text });
         doc.add_object(field, serde_json::from_value(value).unwrap());
         writer.add_document(doc).unwrap();
     }
@@ -99,7 +102,7 @@ fn segment(values: usize) -> SegmentReader {
 #[test]
 fn a_keyword_has_a_slot_per_value_however_many_there_are() {
     let values = MAX_SLOTS + 10;
-    let segment = segment(values);
+    let segment = segment((0..values).map(|n| format!("{n:06}")));
     let columns = Columns::open(&segment, "k").unwrap();
     let aggs = r#"{"aggs": {"k": {"terms": {"field": "k"}}}}"#;
     let body = crate::json_tree::parse(aggs).unwrap();
@@ -112,4 +115,34 @@ fn a_keyword_has_a_slot_per_value_however_many_there_are() {
         matches!(slots, Slotting::Ordinals { count } if count == values),
         "{slots:?}"
     );
+}
+
+/// The first documents' ranges are read each from its text; then the ends of all of them are known.
+#[test]
+fn the_ends_of_ranges_are_known_once_enough_were_read() {
+    let range = |low: i64, high: i64| End::Whole(low).code() + &End::Whole(high).code();
+    let texts = (0..200).map(|n| range(n - 100, n) + &range(n + 1000, i64::MAX));
+    let segment = segment(texts);
+    let columns = Columns::open(&segment, "k").unwrap();
+    let body = serde_json::json!({"field": "k", "interval": 5});
+    let agg = crate::aggs::tests::agg("histogram", &body).unwrap();
+    let mappings = serde_json::json!({"properties": {"k": {"type": "long_range"}}});
+    let mappings = Mappings::parse(&mappings).unwrap();
+    let plans = plan::resolve(std::slice::from_ref(&agg), &mappings).unwrap();
+    let column = columns.only_text();
+    let mut known = Known::of(&agg, &plans[0], column);
+    let mut values = Vec::new();
+
+    let mut read = |doc| {
+        let is_known = known.read(&plans[0], column, doc, &mut values);
+        (is_known, values.clone())
+    };
+    let (first, second) = (read(150).0, read(0).0);
+    let ends = |ends: [i64; 4]| (true, ends.map(Val::Int).to_vec());
+
+    // One in 64 of 200 documents is three.
+    assert_eq!((first, second, read(5).0), (false, false, false));
+    assert_eq!(read(0), ends([-100, 0, 1000, i64::MAX]));
+    assert_eq!(read(150), ends([50, 150, 1150, i64::MAX]));
+    assert_eq!(read(199), ends([99, 199, 1199, i64::MAX]));
 }

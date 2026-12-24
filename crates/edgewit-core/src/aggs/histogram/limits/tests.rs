@@ -59,6 +59,20 @@ fn wider_extended_bounds_are_refused(#[case] mut body: Value, #[case] why: &str)
     assert_eq!(resolved("histogram", &body).unwrap_err().reason, why);
 }
 
+#[rstest]
+#[case::one_day(json!({"min": 5, "max": 5}), None)]
+#[case::past_each_other(
+    json!({"min": 6, "max": 5}),
+    Some("[hard_bounds.min][6] cannot be greater than [hard_bounds.max][5] for histogram aggregation [x]")
+)]
+fn bounds_of_dates_are_in_order(#[case] hard: Value, #[case] why: Option<&str>) {
+    let body = json!({"field": "t", "calendar_interval": "day", "hard_bounds": hard});
+    let refused = resolved("date_histogram", &body)
+        .err()
+        .map(|error| error.reason);
+    assert_eq!(refused.as_deref(), why);
+}
+
 #[test]
 fn bounds_of_dates_are_named_as_given() {
     let body = json!({
