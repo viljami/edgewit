@@ -47,6 +47,12 @@ happened, and ten late messages about it help nobody.
 
 **A failing search is an alert,** in the state `ERROR`, with its last ten errors, as in OpenSearch.
 
+**What one monitor can take has limits.** Sections over a list, in one another, make a template of a few hundred bytes
+write gigabytes. So a text ends after 1 MiB, the texts of a run after 16 MiB, and 50 sections can be open. A message that is
+longer is not sent, and its action says why. All monitors together have at most 10 MiB, because the job reads them every
+second. A monitor has at most 10,000 alerts: the run that would make more fails. With more than 50 buckets, a trigger
+sends one message about all, which is OpenSearch's default for `plugins.alerting.max_actionable_alert_count`.
+
 ## Differences from OpenSearch
 
 - Not there: `doc_level_monitor` and its findings, PPL monitors, composite monitors (workflows), comments on alerts, and
@@ -58,6 +64,7 @@ happened, and ten late messages about it help nobody.
   `prefix`, `wildcard`, `exists`, `query_string`, `nested` and `bool`, with `sort`, `from` and `size`. No aggregations.
 - A composite aggregation is read to its end, up to 10,000 buckets; more is an error of the run.
 - There can be 1000 monitors with 10 triggers each. OpenSearch's limits are settings with these defaults.
+- The limits on texts, open sections and the size of all monitors are Edgewit's.
 - Alerts of a deleted monitor become `DELETED` within a few seconds, not at once.
 
 ## Alternatives

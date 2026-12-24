@@ -28,9 +28,13 @@ address is a secret to whoever knows it. In an index, `all_access` on `*` or a s
 in the file, only `cluster:admin/opensearch/notifications/configs/get` does, and only the process's user can read the
 directory. With encryption on disk (ADR 0160) it is encrypted.
 
-**The password of a mail server is configured on the node.** `notifications.email.<name>` holds `username` and `password`
-or `password_file` for the `smtp_account` named `<name>`, as OpenSearch's keystore does. It is in no answer, no log and
-not in the cluster state. Every node needs it, because any node may send.
+**The password of a mail server is configured on the node.** `notifications.email.<name>` holds `host`, `username` and
+`password` or `password_file` for the `smtp_account` named `<name>`, as OpenSearch's keystore does. It is in no answer, no
+log and not in the cluster state. Every node needs it, because any node may send.
+
+**Only the configured `host` gets the password.** The `smtp_account` comes from the API. With the name alone, as in
+OpenSearch, whoever may write channels could make an account of that name with a server of their own, and read the
+password there. A mail server with another `host` than the login's is not used at all, and the message says why.
 
 **What a node connects to.** Whoever may write channels can make a node open connections. So:
 
@@ -38,7 +42,8 @@ not in the cluster state. Every node needs it, because any node may send.
 - Addresses on the link (`169.254.0.0/16`, `fe80::/10`) are always denied. A cloud hands out its machines' credentials
   there.
 - The name is resolved once, its addresses are checked, and the checked address is the one that is used, so a name
-  cannot point elsewhere in between. An IPv4 address written as IPv6 is checked as IPv4.
+  cannot point elsewhere in between. An IPv4 address written as IPv6 is checked as IPv4, and `0.0.0.0` and `::`, which
+  lead to the machine itself, as `127.0.0.1` and `::1`.
 - No redirect is followed.
 - An answer's body is never shown. OpenSearch puts it in `status_text`, which would let a channel read internal pages;
   Edgewit shows the status's name (`OK`).
@@ -59,6 +64,8 @@ sent before the handshake ends the session.
 - Microsoft Teams gets `"type": "message"` around the card. Without it, today's Workflows webhooks answer 202 and show
   nothing.
 - `query` and `text_query` look for words; they are not Lucene queries.
+- The login of a mail server needs its `host`.
+- All channels together have at most 10 MiB, because each message reads them.
 - A message has 60 seconds, all its mails together. A connection has 5.
 - There is no proxy setting.
 
