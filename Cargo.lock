@@ -981,7 +981,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-metrics"
-version = "0.0.0"
+version = "10.0.0"
 dependencies = [
  "base64 0.22.1",
  "edgewit-core",
