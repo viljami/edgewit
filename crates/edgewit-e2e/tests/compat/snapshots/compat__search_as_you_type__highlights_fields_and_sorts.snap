@@ -1,0 +1,1109 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_as_you_type.rs
+expression: said
+---
+[
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f": {}
+        }
+      },
+      "query": {
+        "multi_match": {
+          "fields": [
+            "f",
+            "f._2gram",
+            "f._3gram"
+          ],
+          "query": "quick bro",
+          "type": "bool_prefix"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        2.455947,
+        {
+          "f": [
+            "<em>quick</em> brown fox"
+          ]
+        }
+      ],
+      [
+        "2",
+        2.3652613,
+        {
+          "f": [
+            "<em>quick</em> brown"
+          ]
+        }
+      ],
+      [
+        "0",
+        2.2613134,
+        {
+          "f": [
+            "The <em>quick</em> brown fox jumps over the lazy dog"
+          ]
+        }
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f": {}
+        }
+      },
+      "query": {
+        "match_phrase": {
+          "f": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f._2gram": {}
+        }
+      },
+      "query": {
+        "multi_match": {
+          "fields": [
+            "f",
+            "f._2gram",
+            "f._3gram"
+          ],
+          "query": "quick bro",
+          "type": "bool_prefix"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        2.455947
+      ],
+      [
+        "2",
+        2.3652613
+      ],
+      [
+        "0",
+        2.2613134
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f._2gram": {}
+        }
+      },
+      "query": {
+        "match_phrase": {
+          "f": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f._3gram": {}
+        }
+      },
+      "query": {
+        "multi_match": {
+          "fields": [
+            "f",
+            "f._2gram",
+            "f._3gram"
+          ],
+          "query": "quick bro",
+          "type": "bool_prefix"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        2.455947
+      ],
+      [
+        "2",
+        2.3652613
+      ],
+      [
+        "0",
+        2.2613134
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f._3gram": {}
+        }
+      },
+      "query": {
+        "match_phrase": {
+          "f": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f._index_prefix": {}
+        }
+      },
+      "query": {
+        "multi_match": {
+          "fields": [
+            "f",
+            "f._2gram",
+            "f._3gram"
+          ],
+          "query": "quick bro",
+          "type": "bool_prefix"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        2.455947,
+        {
+          "f._index_prefix": [
+            "<em>quick brown fox</em>"
+          ]
+        }
+      ],
+      [
+        "2",
+        2.3652613,
+        {
+          "f._index_prefix": [
+            "<em>quick brown</em>"
+          ]
+        }
+      ],
+      [
+        "0",
+        2.2613134,
+        {
+          "f._index_prefix": [
+            "The <em>quick brown fox jumps</em> over the lazy dog"
+          ]
+        }
+      ],
+      [
+        "3",
+        1.0,
+        {
+          "f._index_prefix": [
+            "<em>brown</em>"
+          ]
+        }
+      ],
+      [
+        "4",
+        1.0,
+        {
+          "f._index_prefix": [
+            "Quicksilver <em>brownies foxtrot</em>"
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f._index_prefix": {}
+        }
+      },
+      "query": {
+        "match_phrase": {
+          "f": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f*": {}
+        }
+      },
+      "query": {
+        "multi_match": {
+          "fields": [
+            "f",
+            "f._2gram",
+            "f._3gram"
+          ],
+          "query": "quick bro",
+          "type": "bool_prefix"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        2.455947
+      ],
+      [
+        "2",
+        2.3652613
+      ],
+      [
+        "0",
+        2.2613134
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f": {}
+        }
+      },
+      "query": {
+        "multi_match": {
+          "fields": [
+            "f",
+            "f._2gram",
+            "f._3gram"
+          ],
+          "query": "fox jumps",
+          "type": "bool_prefix"
+        }
+      }
+    },
+    [
+      [
+        "2",
+        2.3652613,
+        {
+          "f": [
+            "<em>fox</em> jumps high"
+          ]
+        }
+      ],
+      [
+        "0",
+        2.2613134,
+        {
+          "f": [
+            "The quick brown <em>fox</em> jumps over the lazy dog"
+          ]
+        }
+      ],
+      [
+        "1",
+        0.45594695,
+        {
+          "f": [
+            "quick brown <em>fox</em>"
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f": {}
+        }
+      },
+      "query": {
+        "match_phrase": {
+          "f": "fox jumps"
+        }
+      }
+    },
+    [
+      [
+        "2",
+        0.43544254
+      ],
+      [
+        "0",
+        0.27403468
+      ]
+    ]
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f._2gram": {}
+        }
+      },
+      "query": {
+        "multi_match": {
+          "fields": [
+            "f",
+            "f._2gram",
+            "f._3gram"
+          ],
+          "query": "fox jumps",
+          "type": "bool_prefix"
+        }
+      }
+    },
+    [
+      [
+        "2",
+        2.3652613
+      ],
+      [
+        "0",
+        2.2613134
+      ],
+      [
+        "1",
+        0.45594695
+      ]
+    ]
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f._2gram": {}
+        }
+      },
+      "query": {
+        "match_phrase": {
+          "f": "fox jumps"
+        }
+      }
+    },
+    [
+      [
+        "2",
+        0.43544254,
+        {
+          "f._2gram": [
+            "<em>fox jumps</em> high"
+          ]
+        }
+      ],
+      [
+        "0",
+        0.27403468,
+        {
+          "f._2gram": [
+            "The quick brown <em>fox jumps</em> over the lazy dog"
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f._3gram": {}
+        }
+      },
+      "query": {
+        "multi_match": {
+          "fields": [
+            "f",
+            "f._2gram",
+            "f._3gram"
+          ],
+          "query": "fox jumps",
+          "type": "bool_prefix"
+        }
+      }
+    },
+    [
+      [
+        "2",
+        2.3652613
+      ],
+      [
+        "0",
+        2.2613134
+      ],
+      [
+        "1",
+        0.45594695
+      ]
+    ]
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f._3gram": {}
+        }
+      },
+      "query": {
+        "match_phrase": {
+          "f": "fox jumps"
+        }
+      }
+    },
+    [
+      [
+        "2",
+        0.43544254
+      ],
+      [
+        "0",
+        0.27403468
+      ]
+    ]
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f._index_prefix": {}
+        }
+      },
+      "query": {
+        "multi_match": {
+          "fields": [
+            "f",
+            "f._2gram",
+            "f._3gram"
+          ],
+          "query": "fox jumps",
+          "type": "bool_prefix"
+        }
+      }
+    },
+    [
+      [
+        "2",
+        2.3652613,
+        {
+          "f._index_prefix": [
+            "<em>fox jumps high</em>"
+          ]
+        }
+      ],
+      [
+        "0",
+        2.2613134,
+        {
+          "f._index_prefix": [
+            "The quick brown <em>fox jumps over the</em> lazy dog"
+          ]
+        }
+      ],
+      [
+        "1",
+        0.45594695
+      ]
+    ]
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f._index_prefix": {}
+        }
+      },
+      "query": {
+        "match_phrase": {
+          "f": "fox jumps"
+        }
+      }
+    },
+    [
+      [
+        "2",
+        0.43544254
+      ],
+      [
+        "0",
+        0.27403468
+      ]
+    ]
+  ],
+  [
+    {
+      "highlight": {
+        "fields": {
+          "f*": {}
+        }
+      },
+      "query": {
+        "multi_match": {
+          "fields": [
+            "f",
+            "f._2gram",
+            "f._3gram"
+          ],
+          "query": "fox jumps",
+          "type": "bool_prefix"
+        }
+      }
+    },
+    [
+      [
+        "2",
+        2.3652613
+      ],
+      [
+        "0",
+        2.2613134
+      ],
+      [
+        "1",
+        0.45594695
+      ]
+    ]
+  ],
+  [
+    {
+      "sort": [
+        "f"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "Fielddata is not supported on field [f] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "terms": {
+            "field": "f"
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "Fielddata is not supported on field [f] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "f"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "Fielddata is not supported on field [f] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "fields": [
+        "f"
+      ]
+    },
+    [
+      [
+        "0",
+        1.0,
+        {
+          "f": [
+            "The quick brown fox jumps over the lazy dog"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "f": [
+            "quick brown fox"
+          ]
+        }
+      ],
+      [
+        "2",
+        1.0,
+        {
+          "f": [
+            "quick brown",
+            "fox jumps high"
+          ]
+        }
+      ],
+      [
+        "3",
+        1.0,
+        {
+          "f": [
+            "brown"
+          ]
+        }
+      ],
+      [
+        "4",
+        1.0,
+        {
+          "f": [
+            "Quicksilver brownies foxtrot"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "f": [
+            "7"
+          ]
+        }
+      ],
+      [
+        "6",
+        1.0
+      ],
+      [
+        "7",
+        1.0,
+        {
+          "f": [
+            "internationalization-of-incomprehensibilities antidisestablishmentarianism x"
+          ]
+        }
+      ],
+      [
+        "8",
+        1.0,
+        {
+          "f": [
+            "true"
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "sort": [
+        "f._2gram"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "Fielddata is not supported on field [f._2gram] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "terms": {
+            "field": "f._2gram"
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "Fielddata is not supported on field [f._2gram] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "f._2gram"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "Fielddata is not supported on field [f._2gram] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "fields": [
+        "f._2gram"
+      ]
+    },
+    [
+      [
+        "0",
+        1.0,
+        {
+          "f._2gram": [
+            "The quick brown fox jumps over the lazy dog"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "f._2gram": [
+            "quick brown fox"
+          ]
+        }
+      ],
+      [
+        "2",
+        1.0,
+        {
+          "f._2gram": [
+            "quick brown",
+            "fox jumps high"
+          ]
+        }
+      ],
+      [
+        "3",
+        1.0,
+        {
+          "f._2gram": [
+            "brown"
+          ]
+        }
+      ],
+      [
+        "4",
+        1.0,
+        {
+          "f._2gram": [
+            "Quicksilver brownies foxtrot"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "f._2gram": [
+            "7"
+          ]
+        }
+      ],
+      [
+        "6",
+        1.0
+      ],
+      [
+        "7",
+        1.0,
+        {
+          "f._2gram": [
+            "internationalization-of-incomprehensibilities antidisestablishmentarianism x"
+          ]
+        }
+      ],
+      [
+        "8",
+        1.0,
+        {
+          "f._2gram": [
+            "true"
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "sort": [
+        "f._3gram"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "Fielddata is not supported on field [f._3gram] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "terms": {
+            "field": "f._3gram"
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "Fielddata is not supported on field [f._3gram] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "f._3gram"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "Fielddata is not supported on field [f._3gram] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "fields": [
+        "f._3gram"
+      ]
+    },
+    [
+      [
+        "0",
+        1.0,
+        {
+          "f._3gram": [
+            "The quick brown fox jumps over the lazy dog"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "f._3gram": [
+            "quick brown fox"
+          ]
+        }
+      ],
+      [
+        "2",
+        1.0,
+        {
+          "f._3gram": [
+            "quick brown",
+            "fox jumps high"
+          ]
+        }
+      ],
+      [
+        "3",
+        1.0,
+        {
+          "f._3gram": [
+            "brown"
+          ]
+        }
+      ],
+      [
+        "4",
+        1.0,
+        {
+          "f._3gram": [
+            "Quicksilver brownies foxtrot"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "f._3gram": [
+            "7"
+          ]
+        }
+      ],
+      [
+        "6",
+        1.0
+      ],
+      [
+        "7",
+        1.0,
+        {
+          "f._3gram": [
+            "internationalization-of-incomprehensibilities antidisestablishmentarianism x"
+          ]
+        }
+      ],
+      [
+        "8",
+        1.0,
+        {
+          "f._3gram": [
+            "true"
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "sort": [
+        "f._index_prefix"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "Fielddata is not supported on field [f._index_prefix] of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "terms": {
+            "field": "f._index_prefix"
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "Fielddata is not supported on field [f._index_prefix] of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "f._index_prefix"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "Fielddata is not supported on field [f._index_prefix] of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "fields": [
+        "f._index_prefix"
+      ]
+    },
+    [
+      [
+        "0",
+        1.0,
+        {
+          "f._index_prefix": [
+            "The quick brown fox jumps over the lazy dog"
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "f._index_prefix": [
+            "quick brown fox"
+          ]
+        }
+      ],
+      [
+        "2",
+        1.0,
+        {
+          "f._index_prefix": [
+            "quick brown",
+            "fox jumps high"
+          ]
+        }
+      ],
+      [
+        "3",
+        1.0,
+        {
+          "f._index_prefix": [
+            "brown"
+          ]
+        }
+      ],
+      [
+        "4",
+        1.0,
+        {
+          "f._index_prefix": [
+            "Quicksilver brownies foxtrot"
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        {
+          "f._index_prefix": [
+            "7"
+          ]
+        }
+      ],
+      [
+        "6",
+        1.0
+      ],
+      [
+        "7",
+        1.0,
+        {
+          "f._index_prefix": [
+            "internationalization-of-incomprehensibilities antidisestablishmentarianism x"
+          ]
+        }
+      ],
+      [
+        "8",
+        1.0,
+        {
+          "f._index_prefix": [
+            "true"
+          ]
+        }
+      ]
+    ]
+  ]
+]

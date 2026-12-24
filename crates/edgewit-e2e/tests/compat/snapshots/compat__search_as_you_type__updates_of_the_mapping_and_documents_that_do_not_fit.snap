@@ -1,0 +1,136 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_as_you_type.rs
+expression: said
+---
+[
+  [
+    "f",
+    {
+      "type": "search_as_you_type"
+    },
+    "fits"
+  ],
+  [
+    "f",
+    {
+      "max_shingle_size": 4,
+      "type": "search_as_you_type"
+    },
+    [
+      "illegal_argument_exception",
+      "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [max_shingle_size] from [3] to [4]",
+      "illegal_argument_exception",
+      "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [max_shingle_size] from [3] to [4]"
+    ]
+  ],
+  [
+    "f",
+    {
+      "analyzer": "english",
+      "type": "search_as_you_type"
+    },
+    [
+      "illegal_argument_exception",
+      "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [default] to [english]",
+      "illegal_argument_exception",
+      "Mapper for [f] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [default] to [english]"
+    ]
+  ],
+  [
+    "f",
+    {
+      "search_analyzer": "english",
+      "type": "search_as_you_type"
+    },
+    "fits"
+  ],
+  [
+    "f",
+    {
+      "type": "text"
+    },
+    [
+      "illegal_argument_exception",
+      "mapper [f] cannot be changed from type [search_as_you_type] to [text]",
+      "illegal_argument_exception",
+      "mapper [f] cannot be changed from type [search_as_you_type] to [text]"
+    ]
+  ],
+  [
+    "f",
+    {
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "search_as_you_type"
+    },
+    "fits"
+  ],
+  [
+    "docs",
+    {
+      "index_options": "docs",
+      "max_shingle_size": 4,
+      "norms": true,
+      "type": "search_as_you_type"
+    },
+    [
+      "illegal_argument_exception",
+      "Mapper for [docs] conflicts with existing mapper:\n\tCannot update parameter [norms] from [false] to [true]",
+      "illegal_argument_exception",
+      "Mapper for [docs] conflicts with existing mapper:\n\tCannot update parameter [norms] from [false] to [true]"
+    ]
+  ],
+  [
+    {
+      "f": {
+        "a": 1
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [search_as_you_type] in document with id '9'. Preview of field's value: '{a=1}'",
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [search_as_you_type] in document with id '9'. Preview of field's value: '{a=1}'"
+    ]
+  ],
+  [
+    {
+      "f": [
+        {
+          "a": 1
+        }
+      ]
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [search_as_you_type] in document with id '9'. Preview of field's value: '{a=1}'",
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [search_as_you_type] in document with id '9'. Preview of field's value: '{a=1}'"
+    ]
+  ],
+  [
+    {
+      "f": [
+        [
+          "a"
+        ],
+        "b"
+      ]
+    },
+    "fits"
+  ],
+  [
+    {
+      "off": "quick"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [off] of type [search_as_you_type] in document with id '9'. Preview of field's value: 'quick'",
+      "mapper_parsing_exception",
+      "failed to parse field [off] of type [search_as_you_type] in document with id '9'. Preview of field's value: 'quick'"
+    ]
+  ]
+]

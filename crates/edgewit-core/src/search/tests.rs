@@ -19,6 +19,7 @@ mod shapes;
 mod sorting;
 mod stop_words;
 mod stopping;
+mod typed;
 mod unsigned;
 mod word_parameters;
 mod words_and_values;

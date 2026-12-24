@@ -1,0 +1,458 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_as_you_type.rs
+expression: said
+---
+[
+  [
+    {
+      "max_shingle_size": 2,
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "max_shingle_size": 2,
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "max_shingle_size": 4,
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "max_shingle_size": 4,
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "max_shingle_size": "3",
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "max_shingle_size": 3,
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "max_shingle_size": 1,
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: [max_shingle_size] must be at least [2] and at most [4], got [1]",
+      "mapper_parsing_exception",
+      "[max_shingle_size] must be at least [2] and at most [4], got [1]"
+    ]
+  ],
+  [
+    {
+      "max_shingle_size": 5,
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: [max_shingle_size] must be at least [2] and at most [4], got [5]",
+      "mapper_parsing_exception",
+      "[max_shingle_size] must be at least [2] and at most [4], got [5]"
+    ]
+  ],
+  [
+    {
+      "max_shingle_size": null,
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: [max_shingle_size] on mapper [f] of type [search_as_you_type] must not have a [null] value",
+      "mapper_parsing_exception",
+      "[max_shingle_size] on mapper [f] of type [search_as_you_type] must not have a [null] value"
+    ]
+  ],
+  [
+    {
+      "max_shingle_size": "x",
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: For input string: \"x\"",
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: For input string: \"x\""
+    ]
+  ],
+  [
+    {
+      "analyzer": "english",
+      "type": "search_as_you_type"
+    },
+    {
+      "analyzer": "english",
+      "doc_values": false,
+      "max_shingle_size": 3,
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "analyzer": "nope",
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: analyzer [nope] has not been configured in mappings",
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: analyzer [nope] has not been configured in mappings"
+    ]
+  ],
+  [
+    {
+      "search_analyzer": "simple",
+      "type": "search_as_you_type"
+    },
+    {
+      "analyzer": "default",
+      "doc_values": false,
+      "max_shingle_size": 3,
+      "search_analyzer": "simple",
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "search_quote_analyzer": "simple",
+      "type": "search_as_you_type"
+    },
+    {
+      "analyzer": "default",
+      "doc_values": false,
+      "max_shingle_size": 3,
+      "search_analyzer": "default",
+      "search_quote_analyzer": "simple",
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "index": false,
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "index": false,
+      "max_shingle_size": 3,
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "index": true,
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "max_shingle_size": 3,
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "store": true,
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "max_shingle_size": 3,
+      "store": true,
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "doc_values": true,
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Cannot set [doc_values] on field of type [search_as_you_type]",
+      "mapper_parsing_exception",
+      "Cannot set [doc_values] on field of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "doc_values": false,
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "max_shingle_size": 3,
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "doc_values": null,
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: [doc_values] on mapper [f] of type [search_as_you_type] must not have a [null] value",
+      "mapper_parsing_exception",
+      "[doc_values] on mapper [f] of type [search_as_you_type] must not have a [null] value"
+    ]
+  ],
+  [
+    {
+      "similarity": "boolean",
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "max_shingle_size": 3,
+      "similarity": "boolean",
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "index_options": "docs",
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "index_options": "docs",
+      "max_shingle_size": 3,
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "index_options": "offsets",
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "index_options": "offsets",
+      "max_shingle_size": 3,
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "index_options": "x",
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Unknown value [x] for field [index_options] - accepted values are [positions, docs, freqs, offsets]",
+      "mapper_parsing_exception",
+      "Unknown value [x] for field [index_options] - accepted values are [positions, docs, freqs, offsets]"
+    ]
+  ],
+  [
+    {
+      "norms": false,
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "max_shingle_size": 3,
+      "norms": false,
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "term_vector": "yes",
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "max_shingle_size": 3,
+      "term_vector": "yes",
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "meta": {
+        "unit": "words"
+      },
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "max_shingle_size": 3,
+      "meta": {
+        "unit": "words"
+      },
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "copy_to": "g",
+      "type": "search_as_you_type"
+    },
+    {
+      "copy_to": [
+        "g"
+      ],
+      "doc_values": false,
+      "max_shingle_size": 3,
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "search_as_you_type"
+    },
+    {
+      "doc_values": false,
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "max_shingle_size": 3,
+      "type": "search_as_you_type"
+    }
+  ],
+  [
+    {
+      "fields": {
+        "_2gram": {
+          "type": "keyword"
+        }
+      },
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Field [f._2gram] is defined more than once",
+      "mapper_parsing_exception",
+      "Field [f._2gram] is defined more than once"
+    ]
+  ],
+  [
+    {
+      "fields": {
+        "_index_prefix": {
+          "type": "keyword"
+        }
+      },
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Field [f._index_prefix] is defined more than once",
+      "mapper_parsing_exception",
+      "Field [f._index_prefix] is defined more than once"
+    ]
+  ],
+  [
+    {
+      "null_value": "x",
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [null_value] on mapper [f] of type [search_as_you_type]",
+      "mapper_parsing_exception",
+      "unknown parameter [null_value] on mapper [f] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "ignore_above": 3,
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [ignore_above] on mapper [f] of type [search_as_you_type]",
+      "mapper_parsing_exception",
+      "unknown parameter [ignore_above] on mapper [f] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "position_increment_gap": 3,
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [position_increment_gap] on mapper [f] of type [search_as_you_type]",
+      "mapper_parsing_exception",
+      "unknown parameter [position_increment_gap] on mapper [f] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "fielddata": true,
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [fielddata] on mapper [f] of type [search_as_you_type]",
+      "mapper_parsing_exception",
+      "unknown parameter [fielddata] on mapper [f] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "index_phrases": true,
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [index_phrases] on mapper [f] of type [search_as_you_type]",
+      "mapper_parsing_exception",
+      "unknown parameter [index_phrases] on mapper [f] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "index_prefixes": {},
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [index_prefixes] on mapper [f] of type [search_as_you_type]",
+      "mapper_parsing_exception",
+      "unknown parameter [index_prefixes] on mapper [f] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "eager_global_ordinals": true,
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [eager_global_ordinals] on mapper [f] of type [search_as_you_type]",
+      "mapper_parsing_exception",
+      "unknown parameter [eager_global_ordinals] on mapper [f] of type [search_as_you_type]"
+    ]
+  ],
+  [
+    {
+      "bogus": 1,
+      "type": "search_as_you_type"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [bogus] on mapper [f] of type [search_as_you_type]",
+      "mapper_parsing_exception",
+      "unknown parameter [bogus] on mapper [f] of type [search_as_you_type]"
+    ]
+  ]
+]

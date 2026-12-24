@@ -1,0 +1,3558 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_as_you_type.rs
+expression: said
+---
+[
+  [
+    {
+      "query": {
+        "match": {
+          "f": "quick"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.45594695
+      ],
+      [
+        "2",
+        0.36526138
+      ],
+      [
+        "0",
+        0.2613135
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f": "quick"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.45594695
+      ],
+      [
+        "2",
+        0.36526138
+      ],
+      [
+        "0",
+        0.2613135
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f": "quick"
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.8649873
+      ],
+      [
+        "1",
+        0.45594695
+      ],
+      [
+        "2",
+        0.36526138
+      ],
+      [
+        "0",
+        0.2613135
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f": "quick"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f": "quick"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._2gram": "quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._2gram": "quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._2gram": "quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._2gram": "quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._2gram": "quick"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._3gram": "quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._3gram": "quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._3gram": "quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._3gram": "quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._3gram": "quick"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._index_prefix": "quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._index_prefix": "quick"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.5246931
+      ],
+      [
+        "1",
+        0.5246931
+      ],
+      [
+        "2",
+        0.5246931
+      ],
+      [
+        "4",
+        0.5246931
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._index_prefix": "quick"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._index_prefix": "quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._index_prefix": "quick"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.5246931
+      ],
+      [
+        "1",
+        0.5246931
+      ],
+      [
+        "2",
+        0.5246931
+      ],
+      [
+        "4",
+        0.5246931
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "quick"
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.3648143
+      ],
+      [
+        "0",
+        0.20386681
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "quick"
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.3648143
+      ],
+      [
+        "0",
+        0.20386681
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "gaps": "quick"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "docs": "quick"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.3477397
+      ],
+      [
+        "1",
+        0.3477397
+      ],
+      [
+        "2",
+        0.3477397
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "docs": "quick"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.3477397
+      ],
+      [
+        "1",
+        0.3477397
+      ],
+      [
+        "2",
+        0.3477397
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "docs": "quick"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "k.s": "quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "k.s": "quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "k.s": "quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.7905697
+      ],
+      [
+        "2",
+        0.63332933
+      ],
+      [
+        "0",
+        0.45309335
+      ],
+      [
+        "3",
+        0.44514036
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.30388525
+      ],
+      [
+        "2",
+        0.26808727
+      ],
+      [
+        "0",
+        0.1687139
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.7149311
+      ],
+      [
+        "1",
+        0.7149311
+      ],
+      [
+        "2",
+        0.7149311
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        1.4559469
+      ],
+      [
+        "2",
+        1.3652613
+      ],
+      [
+        "0",
+        1.2613134
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._2gram": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.30388525
+      ],
+      [
+        "2",
+        0.26808727
+      ],
+      [
+        "0",
+        0.1687139
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._2gram": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.30388525
+      ],
+      [
+        "2",
+        0.26808727
+      ],
+      [
+        "0",
+        0.1687139
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._2gram": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.7149311
+      ],
+      [
+        "1",
+        0.7149311
+      ],
+      [
+        "2",
+        0.7149311
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._2gram": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._2gram": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._3gram": "quick brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._3gram": "quick brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._3gram": "quick brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._3gram": "quick brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._3gram": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._index_prefix": "quick brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._index_prefix": "quick brown"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._index_prefix": "quick brown"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._index_prefix": "quick brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._index_prefix": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.7149311
+      ],
+      [
+        "1",
+        0.7149311
+      ],
+      [
+        "2",
+        0.7149311
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.3253981
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.89657545
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "gaps": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "docs": "quick brown"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "docs": "quick brown"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "docs": "quick brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "k.s": "quick brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "k.s": "quick brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "k.s": "quick brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        1.2465167
+      ],
+      [
+        "2",
+        0.9985907
+      ],
+      [
+        "0",
+        0.71440685
+      ],
+      [
+        "3",
+        0.44514036
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.53182673
+      ],
+      [
+        "0",
+        0.23514652
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.9696312
+      ],
+      [
+        "1",
+        0.9696312
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        1.7905698
+      ],
+      [
+        "2",
+        1.6333294
+      ],
+      [
+        "0",
+        1.4530933
+      ],
+      [
+        "4",
+        1.0
+      ],
+      [
+        "3",
+        0.44514036
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._2gram": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.79747295
+      ],
+      [
+        "0",
+        0.44274858
+      ],
+      [
+        "2",
+        0.26808727
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._2gram": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.7974729
+      ],
+      [
+        "0",
+        0.44274855
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._2gram": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.7974729
+      ],
+      [
+        "0",
+        0.44274855
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._2gram": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        1.3038852
+      ],
+      [
+        "0",
+        1.1687139
+      ],
+      [
+        "2",
+        0.26808727
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._2gram": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._3gram": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.53182673
+      ],
+      [
+        "0",
+        0.23514652
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._3gram": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.53182673
+      ],
+      [
+        "0",
+        0.23514652
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._3gram": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.9696312
+      ],
+      [
+        "1",
+        0.9696312
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._3gram": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._3gram": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._index_prefix": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.9696312
+      ],
+      [
+        "1",
+        0.9696312
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._index_prefix": "quick brown fox"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._index_prefix": "quick brown fox"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._index_prefix": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.9696312
+      ],
+      [
+        "1",
+        0.9696312
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._index_prefix": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.9696312
+      ],
+      [
+        "1",
+        0.9696312
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.6507962
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.6507962
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "gaps": "quick brown fox"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "docs": "quick brown fox"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "docs": "quick brown fox"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "docs": "quick brown fox"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "k.s": "quick brown fox"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "k.s": "quick brown fox"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "k.s": "quick brown fox"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.3032457
+      ],
+      [
+        "2",
+        1.1287181
+      ],
+      [
+        "1",
+        0.7905697
+      ],
+      [
+        "3",
+        0.44514036
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.74470353
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.74470353
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.8075019
+      ],
+      [
+        "2",
+        1.1287181
+      ],
+      [
+        "1",
+        0.7905697
+      ],
+      [
+        "3",
+        0.44514036
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f": "brown fox jumps over"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._2gram": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.982
+      ],
+      [
+        "1",
+        0.49358767
+      ],
+      [
+        "2",
+        0.43544254
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._2gram": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.9819999
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._2gram": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.9819999
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._2gram": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.5480694
+      ],
+      [
+        "1",
+        0.49358767
+      ],
+      [
+        "2",
+        0.43544254
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._2gram": "brown fox jumps over"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._3gram": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.74470353
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._3gram": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.74470353
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._3gram": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.74470353
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._3gram": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.3723518
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._3gram": "brown fox jumps over"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._index_prefix": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        2.7126238
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._index_prefix": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._index_prefix": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._index_prefix": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        2.7126238
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._index_prefix": "brown fox jumps over"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.97619414
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.97619414
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "gaps": "brown fox jumps over"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "docs": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "docs": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "docs": "brown fox jumps over"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "k.s": "brown fox jumps over"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "k.s": "brown fox jumps over"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "k.s": "brown fox jumps over"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f": "fox quick"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.9118939
+      ],
+      [
+        "2",
+        0.73052275
+      ],
+      [
+        "0",
+        0.522627
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f": "fox quick"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        1.4559469
+      ],
+      [
+        "2",
+        1.3652613
+      ],
+      [
+        "0",
+        1.2613134
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._2gram": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._2gram": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._2gram": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._2gram": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._2gram": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._3gram": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._3gram": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._3gram": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._3gram": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._3gram": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._index_prefix": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._index_prefix": "fox quick"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._index_prefix": "fox quick"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._index_prefix": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._index_prefix": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "gaps": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "docs": "fox quick"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "docs": "fox quick"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "docs": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "k.s": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "k.s": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "k.s": "fox quick"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f": "quick bro"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.45594695
+      ],
+      [
+        "2",
+        0.36526138
+      ],
+      [
+        "0",
+        0.2613135
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f": "quick bro"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.7149311
+      ],
+      [
+        "1",
+        0.7149311
+      ],
+      [
+        "2",
+        0.7149311
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f": "quick bro"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        1.4559469
+      ],
+      [
+        "2",
+        1.3652613
+      ],
+      [
+        "0",
+        1.2613134
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f": "quick bro"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._2gram": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._2gram": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._2gram": "quick bro"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.7149311
+      ],
+      [
+        "1",
+        0.7149311
+      ],
+      [
+        "2",
+        0.7149311
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._2gram": "quick bro"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._2gram": "quick bro"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._3gram": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._3gram": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._3gram": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._3gram": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._3gram": "quick bro"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._index_prefix": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._index_prefix": "quick bro"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._index_prefix": "quick bro"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._index_prefix": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._index_prefix": "quick bro"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.7149311
+      ],
+      [
+        "1",
+        0.7149311
+      ],
+      [
+        "2",
+        0.7149311
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "quick bro"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.89657545
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "gaps": "quick bro"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "docs": "quick bro"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "docs": "quick bro"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "docs": "quick bro"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "k.s": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "k.s": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "k.s": "quick bro"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f": "the la"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.77661395
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f": "the la"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.3563119
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f": "the la"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.776614
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f": "the la"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._2gram": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._2gram": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._2gram": "the la"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.3563119
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._2gram": "the la"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._2gram": "the la"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._3gram": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._3gram": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._3gram": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._3gram": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._3gram": "the la"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._index_prefix": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._index_prefix": "the la"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._index_prefix": "the la"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [f._index_prefix] which is of type [prefix]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._index_prefix": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._index_prefix": "the la"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.3563119
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "the la"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.35410964
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "gaps": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "docs": "the la"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "docs": "the la"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "failed to create query: field:[docs] was indexed without position data; cannot run PhraseQuery"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "docs": "the la"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "k.s": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "k.s": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "k.s": "the la"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f": ""
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ],
+      [
+        "5",
+        1.0
+      ],
+      [
+        "7",
+        1.0
+      ],
+      [
+        "8",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._2gram": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._2gram": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._2gram": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._2gram": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._2gram": ""
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ],
+      [
+        "5",
+        1.0
+      ],
+      [
+        "7",
+        1.0
+      ],
+      [
+        "8",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._3gram": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._3gram": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._3gram": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._3gram": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._3gram": ""
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ],
+      [
+        "5",
+        1.0
+      ],
+      [
+        "7",
+        1.0
+      ],
+      [
+        "8",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f._index_prefix": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f._index_prefix": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f._index_prefix": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f._index_prefix": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f._index_prefix": ""
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ],
+      [
+        "5",
+        1.0
+      ],
+      [
+        "7",
+        1.0
+      ],
+      [
+        "8",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "gaps": ""
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "4",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "docs": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "docs": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "docs": ""
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0
+      ],
+      [
+        "1",
+        1.0
+      ],
+      [
+        "2",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "8",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "k.s": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "k.s": ""
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "k.s": ""
+        }
+      }
+    },
+    [
+      [
+        "2",
+        1.0
+      ],
+      [
+        "3",
+        1.0
+      ],
+      [
+        "5",
+        1.0
+      ]
+    ]
+  ]
+]
