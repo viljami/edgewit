@@ -144,3 +144,45 @@ fn a_regular_expression_past_the_limit_is_refused() {
     let error = of(1001).check_length(&limits).unwrap_err();
     assert!(error.reason.contains("[1001]"), "{}", error.reason);
 }
+
+/// The buckets that OpenSearch 3.10.1 gives for each of 7 partitions.
+#[rstest]
+#[case::texts(
+    Typed::Keyword,
+    texts(&["red", "a longer word", "green", "blue", "", "é"]),
+    &[1, 2, 2, 3, 4, 5]
+)]
+#[case::numbers(
+    Typed::Integer,
+    [0, 1, 7, 1 << 40, -(1 << 40), -1, 42].map(Key::Long).to_vec(),
+    &[0, 1, 2, 4, 5, 5, 5]
+)]
+#[case::large_numbers(Typed::Integer, vec![Key::Big(1 << 63), Key::Big(u64::MAX)], &[5, 5])]
+#[case::fractions(
+    Typed::Double,
+    [0.0, 1.5, -1.5, -1e-300, 3.0, 4.0, 5.0, 1e300].map(Key::Double).to_vec(),
+    &[0, 0, 0, 1, 2, 6, 5, 5]
+)]
+#[case::addresses(
+    Typed::Ip,
+    ["10.0.0.4", "10.0.0.3", "0.0.0.0", "10.0.0.5", "2001:db8::1", "::1"]
+        .map(|address| Key::Text(ip::encode(address).unwrap().into()))
+        .to_vec(),
+    &[1, 2, 3, 4, 5, 6]
+)]
+fn a_value_is_in_the_partition_of_opensearch(
+    #[case] typed: Typed,
+    #[case] keys: Vec<Key>,
+    #[case] expected: &[usize],
+) {
+    let partitions: Vec<Vec<Key>> = (0..7)
+        .map(|n| {
+            let body = json!({"include": {"partition": n, "num_partitions": 7}});
+            taken(&body, &typed, &keys)
+        })
+        .collect();
+    let of = |key: &Key| partitions.iter().position(|keys| keys.contains(key));
+    let got: Vec<usize> = keys.iter().filter_map(of).collect();
+    assert_eq!(got, expected);
+    assert_eq!(partitions.concat().len(), keys.len());
+}
