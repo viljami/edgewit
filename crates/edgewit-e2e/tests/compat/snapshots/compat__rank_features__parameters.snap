@@ -1,0 +1,410 @@
+---
+source: crates/edgewit-e2e/tests/compat/rank_features.rs
+expression: said
+---
+[
+  [
+    {
+      "positive_score_impact": false,
+      "type": "rank_feature"
+    },
+    {
+      "positive_score_impact": false,
+      "type": "rank_feature"
+    }
+  ],
+  [
+    {
+      "positive_score_impact": true,
+      "type": "rank_feature"
+    },
+    {
+      "type": "rank_feature"
+    }
+  ],
+  [
+    {
+      "positive_score_impact": "false",
+      "type": "rank_feature"
+    },
+    {
+      "positive_score_impact": false,
+      "type": "rank_feature"
+    }
+  ],
+  [
+    {
+      "positive_score_impact": "no",
+      "type": "rank_feature"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Failed to parse value [no] as only [true] or [false] are allowed.",
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Failed to parse value [no] as only [true] or [false] are allowed."
+    ]
+  ],
+  [
+    {
+      "positive_score_impact": null,
+      "type": "rank_feature"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: [positive_score_impact] on mapper [f] of type [rank_feature] must not have a [null] value",
+      "mapper_parsing_exception",
+      "[positive_score_impact] on mapper [f] of type [rank_feature] must not have a [null] value"
+    ]
+  ],
+  [
+    {
+      "meta": {
+        "unit": "clicks"
+      },
+      "type": "rank_feature"
+    },
+    {
+      "meta": {
+        "unit": "clicks"
+      },
+      "type": "rank_feature"
+    }
+  ],
+  [
+    {
+      "copy_to": "g",
+      "type": "rank_feature"
+    },
+    {
+      "copy_to": [
+        "g"
+      ],
+      "type": "rank_feature"
+    }
+  ],
+  [
+    {
+      "index": false,
+      "type": "rank_feature"
+    },
+    {
+      "type": "rank_feature"
+    }
+  ],
+  [
+    {
+      "store": true,
+      "type": "rank_feature"
+    },
+    {
+      "type": "rank_feature"
+    }
+  ],
+  [
+    {
+      "doc_values": true,
+      "type": "rank_feature"
+    },
+    {
+      "type": "rank_feature"
+    }
+  ],
+  [
+    {
+      "boost": 2,
+      "type": "rank_feature"
+    },
+    {
+      "type": "rank_feature"
+    }
+  ],
+  [
+    {
+      "similarity": "BM25",
+      "type": "rank_feature"
+    },
+    {
+      "type": "rank_feature"
+    }
+  ],
+  [
+    {
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "rank_feature"
+    },
+    {
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "rank_feature"
+    }
+  ],
+  [
+    {
+      "null_value": 1,
+      "type": "rank_feature"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [null_value] on mapper [f] of type [rank_feature]",
+      "mapper_parsing_exception",
+      "unknown parameter [null_value] on mapper [f] of type [rank_feature]"
+    ]
+  ],
+  [
+    {
+      "ignore_malformed": true,
+      "type": "rank_feature"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [ignore_malformed] on mapper [f] of type [rank_feature]",
+      "mapper_parsing_exception",
+      "unknown parameter [ignore_malformed] on mapper [f] of type [rank_feature]"
+    ]
+  ],
+  [
+    {
+      "ignore_above": 3,
+      "type": "rank_feature"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [ignore_above] on mapper [f] of type [rank_feature]",
+      "mapper_parsing_exception",
+      "unknown parameter [ignore_above] on mapper [f] of type [rank_feature]"
+    ]
+  ],
+  [
+    {
+      "coerce": true,
+      "type": "rank_feature"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [coerce] on mapper [f] of type [rank_feature]",
+      "mapper_parsing_exception",
+      "unknown parameter [coerce] on mapper [f] of type [rank_feature]"
+    ]
+  ],
+  [
+    {
+      "bogus": 1,
+      "type": "rank_feature"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [bogus] on mapper [f] of type [rank_feature]",
+      "mapper_parsing_exception",
+      "unknown parameter [bogus] on mapper [f] of type [rank_feature]"
+    ]
+  ],
+  [
+    {
+      "positive_score_impact": false,
+      "type": "rank_features"
+    },
+    {
+      "positive_score_impact": false,
+      "type": "rank_features"
+    }
+  ],
+  [
+    {
+      "positive_score_impact": true,
+      "type": "rank_features"
+    },
+    {
+      "type": "rank_features"
+    }
+  ],
+  [
+    {
+      "positive_score_impact": "false",
+      "type": "rank_features"
+    },
+    {
+      "positive_score_impact": false,
+      "type": "rank_features"
+    }
+  ],
+  [
+    {
+      "positive_score_impact": "no",
+      "type": "rank_features"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Failed to parse value [no] as only [true] or [false] are allowed.",
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Failed to parse value [no] as only [true] or [false] are allowed."
+    ]
+  ],
+  [
+    {
+      "positive_score_impact": null,
+      "type": "rank_features"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: [positive_score_impact] on mapper [f] of type [rank_features] must not have a [null] value",
+      "mapper_parsing_exception",
+      "[positive_score_impact] on mapper [f] of type [rank_features] must not have a [null] value"
+    ]
+  ],
+  [
+    {
+      "meta": {
+        "unit": "clicks"
+      },
+      "type": "rank_features"
+    },
+    {
+      "meta": {
+        "unit": "clicks"
+      },
+      "type": "rank_features"
+    }
+  ],
+  [
+    {
+      "copy_to": "g",
+      "type": "rank_features"
+    },
+    {
+      "copy_to": [
+        "g"
+      ],
+      "type": "rank_features"
+    }
+  ],
+  [
+    {
+      "index": false,
+      "type": "rank_features"
+    },
+    {
+      "type": "rank_features"
+    }
+  ],
+  [
+    {
+      "store": true,
+      "type": "rank_features"
+    },
+    {
+      "type": "rank_features"
+    }
+  ],
+  [
+    {
+      "doc_values": true,
+      "type": "rank_features"
+    },
+    {
+      "type": "rank_features"
+    }
+  ],
+  [
+    {
+      "boost": 2,
+      "type": "rank_features"
+    },
+    {
+      "type": "rank_features"
+    }
+  ],
+  [
+    {
+      "similarity": "BM25",
+      "type": "rank_features"
+    },
+    {
+      "type": "rank_features"
+    }
+  ],
+  [
+    {
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "rank_features"
+    },
+    {
+      "fields": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "rank_features"
+    }
+  ],
+  [
+    {
+      "null_value": 1,
+      "type": "rank_features"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [null_value] on mapper [f] of type [rank_features]",
+      "mapper_parsing_exception",
+      "unknown parameter [null_value] on mapper [f] of type [rank_features]"
+    ]
+  ],
+  [
+    {
+      "ignore_malformed": true,
+      "type": "rank_features"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [ignore_malformed] on mapper [f] of type [rank_features]",
+      "mapper_parsing_exception",
+      "unknown parameter [ignore_malformed] on mapper [f] of type [rank_features]"
+    ]
+  ],
+  [
+    {
+      "ignore_above": 3,
+      "type": "rank_features"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [ignore_above] on mapper [f] of type [rank_features]",
+      "mapper_parsing_exception",
+      "unknown parameter [ignore_above] on mapper [f] of type [rank_features]"
+    ]
+  ],
+  [
+    {
+      "coerce": true,
+      "type": "rank_features"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [coerce] on mapper [f] of type [rank_features]",
+      "mapper_parsing_exception",
+      "unknown parameter [coerce] on mapper [f] of type [rank_features]"
+    ]
+  ],
+  [
+    {
+      "bogus": 1,
+      "type": "rank_features"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [bogus] on mapper [f] of type [rank_features]",
+      "mapper_parsing_exception",
+      "unknown parameter [bogus] on mapper [f] of type [rank_features]"
+    ]
+  ]
+]

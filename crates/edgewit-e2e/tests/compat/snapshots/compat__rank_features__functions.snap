@@ -1,0 +1,810 @@
+---
+source: crates/edgewit-e2e/tests/compat/rank_features.rs
+expression: said
+---
+[
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f"
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.99931055,
+        null
+      ],
+      [
+        "1",
+        0.55700326,
+        null
+      ],
+      [
+        "0",
+        0.26086956,
+        null
+      ],
+      [
+        "6",
+        0.10526317,
+        null
+      ],
+      [
+        "2",
+        0.014297426,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "less"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.86021507,
+        null
+      ],
+      [
+        "0",
+        0.13333333,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "s.a"
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.8145948,
+        null
+      ],
+      [
+        "1",
+        0.5062147,
+        null
+      ],
+      [
+        "0",
+        0.18011254,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "fewer.a"
+        }
+      }
+    },
+    [
+      [
+        "2",
+        0.7141659,
+        null
+      ],
+      [
+        "0",
+        0.2729211,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "k.r"
+        }
+      }
+    },
+    [
+      [
+        "6",
+        0.53571427,
+        null
+      ],
+      [
+        "5",
+        0.5185185,
+        null
+      ],
+      [
+        "1",
+        0.43478262,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "o.f"
+        }
+      }
+    },
+    [
+      [
+        "2",
+        0.5,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "copied"
+        }
+      }
+    },
+    [
+      [
+        "2",
+        0.5,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "s.c.d"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "s.none"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "none"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "o"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f*"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "k"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: [rank_feature] query only works on [rank_feature] fields and features of [rank_features] fields, not [keyword]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "s"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: [rank_feature] query only works on [rank_feature] fields and features of [rank_features] fields, not [rank_features]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "t"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: [rank_feature] query only works on [rank_feature] fields and features of [rank_features] fields, not [text]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "saturation": {}
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.99931055,
+        null
+      ],
+      [
+        "1",
+        0.55700326,
+        null
+      ],
+      [
+        "0",
+        0.26086956,
+        null
+      ],
+      [
+        "6",
+        0.10526317,
+        null
+      ],
+      [
+        "2",
+        0.014297426,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "saturation": {
+            "pivot": 8
+          }
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.9993511,
+        null
+      ],
+      [
+        "1",
+        0.5719063,
+        null
+      ],
+      [
+        "0",
+        0.27272725,
+        null
+      ],
+      [
+        "6",
+        0.111111104,
+        null
+      ],
+      [
+        "2",
+        0.015177488,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "saturation": {
+            "pivot": "4"
+          }
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.99967545,
+        null
+      ],
+      [
+        "1",
+        0.7276596,
+        null
+      ],
+      [
+        "0",
+        0.4285714,
+        null
+      ],
+      [
+        "6",
+        0.19999999,
+        null
+      ],
+      [
+        "2",
+        0.029901147,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "saturation": {
+            "pivot": 0
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: pivot must be > 0, got: 0.0"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "log": {
+            "scaling_factor": 2
+          }
+        }
+      }
+    },
+    [
+      [
+        "4",
+        9.419142,
+        null
+      ],
+      [
+        "1",
+        2.5406172,
+        null
+      ],
+      [
+        "0",
+        1.609438,
+        null
+      ],
+      [
+        "6",
+        1.0986123,
+        null
+      ],
+      [
+        "2",
+        0.75296724,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "log": {
+            "scaling_factor": 1
+          }
+        }
+      }
+    },
+    [
+      [
+        "4",
+        9.419061,
+        null
+      ],
+      [
+        "1",
+        2.45852,
+        null
+      ],
+      [
+        "0",
+        1.3862944,
+        null
+      ],
+      [
+        "6",
+        0.6931472,
+        null
+      ],
+      [
+        "2",
+        0.116262786,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "log": {
+            "scaling_factor": 0.5
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: scalingFactor must be >= 1, got: 0.5"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "less",
+          "log": {
+            "scaling_factor": 2
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Cannot use the [log] function with a field that has a negative score impact as it would trigger negative scores"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "fewer.a",
+          "log": {
+            "scaling_factor": 2
+          }
+        }
+      }
+    },
+    [
+      [
+        "2",
+        1.6729994,
+        null
+      ],
+      [
+        "0",
+        0.91629076,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "sigmoid": {
+            "exponent": 0.6,
+            "pivot": 7
+          }
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.9888361,
+        null
+      ],
+      [
+        "1",
+        0.5631359,
+        null
+      ],
+      [
+        "0",
+        0.37557366,
+        null
+      ],
+      [
+        "6",
+        0.23729882,
+        null
+      ],
+      [
+        "2",
+        0.08140035,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "less",
+          "sigmoid": {
+            "exponent": 2,
+            "pivot": 0.5
+          }
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.99750626,
+        null
+      ],
+      [
+        "0",
+        0.2,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "sigmoid": {
+            "exponent": 1,
+            "pivot": 0
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: pivot must be > 0, got: 0.0"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "sigmoid": {
+            "exponent": 0,
+            "pivot": 1
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: exp must be > 0, got: 0.0"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "f",
+          "linear": {}
+        }
+      }
+    },
+    [
+      [
+        "4",
+        12320.0,
+        null
+      ],
+      [
+        "1",
+        10.6875,
+        null
+      ],
+      [
+        "0",
+        3.0,
+        null
+      ],
+      [
+        "6",
+        1.0,
+        null
+      ],
+      [
+        "2",
+        0.123291016,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "less",
+          "linear": {}
+        }
+      }
+    },
+    [
+      [
+        "1",
+        10.0,
+        null
+      ],
+      [
+        "0",
+        0.25,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "s.a",
+          "linear": {}
+        }
+      }
+    },
+    [
+      [
+        "4",
+        30.0,
+        null
+      ],
+      [
+        "1",
+        7.0,
+        null
+      ],
+      [
+        "0",
+        1.5,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "boost": 3,
+          "field": "f"
+        }
+      }
+    },
+    [
+      [
+        "4",
+        2.9979317,
+        null
+      ],
+      [
+        "1",
+        1.6710098,
+        null
+      ],
+      [
+        "0",
+        0.7826087,
+        null
+      ],
+      [
+        "6",
+        0.31578952,
+        null
+      ],
+      [
+        "2",
+        0.042892277,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "boost": 0,
+          "field": "f"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.0,
+        null
+      ],
+      [
+        "1",
+        0.0,
+        null
+      ],
+      [
+        "2",
+        0.0,
+        null
+      ],
+      [
+        "4",
+        0.0,
+        null
+      ],
+      [
+        "6",
+        0.0,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "rank_feature": {
+          "field": "none",
+          "log": {
+            "scaling_factor": 0
+          }
+        }
+      }
+    },
+    []
+  ]
+]

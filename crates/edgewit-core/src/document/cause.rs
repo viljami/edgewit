@@ -52,6 +52,14 @@ pub(crate) fn of_number_or_text(field: &FieldType, value: &Value) -> IndexError 
     of(field, value).unwrap_or_else(|| IndexError::illegal_argument(preview(value)))
 }
 
+/// OpenSearch's error for a `value` that its JSON parser reads no number from.
+pub(super) fn no_number(value: &Value) -> IndexError {
+    coercion(format!(
+        "Current token ({}) not numeric, cannot use numeric value accessors",
+        token(value)
+    ))
+}
+
 fn coercion(why: String) -> IndexError {
     IndexError::of_kind(ErrorKind::InputCoercionException, why)
 }
@@ -72,10 +80,7 @@ fn token(value: &Value) -> &'static str {
 
 fn number(field: &FieldType, value: &Value) -> IndexError {
     if !value.is_number() && !value.is_string() {
-        return coercion(format!(
-            "Current token ({}) not numeric, cannot use numeric value accessors",
-            token(value)
-        ));
+        return no_number(value);
     }
     let text = preview(value);
     let is_long = matches!(field, FieldType::Long | FieldType::UnsignedLong);

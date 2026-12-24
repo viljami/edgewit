@@ -1,0 +1,1090 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_as_you_type.rs
+expression: said
+---
+[
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "same": "ny"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.15982339
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "same": "ny"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.22002453
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "same": "ny"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.1933997
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "same": "car in ny"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.224179
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "same": "car in ny"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.224179
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "same": "car in ny"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.5324613
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "same": "new yo"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "same": "new yo"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.22002453
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "same": "new yo"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.1456618
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "same": "auto in new york"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.1603984
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "same": "auto in new york"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.1603984
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "same": "auto in new york"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.7047479
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "same": "quick the brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "same": "quick the brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "same": "quick the brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "same": "the end of the"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "same": "the end of the"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "same": "the end of the"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "same": "brown of"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "same": "brown of"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "same": "brown of"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "sought": "ny"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.13076457
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "sought": "ny"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.21786594
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "sought": "ny"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.1307646
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "sought": "car in ny"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.26152915
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "sought": "car in ny"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.26152915
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "sought": "car in ny"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.3922937
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "sought": "new yo"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "sought": "new yo"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.21786594
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "sought": "new yo"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.1307646
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "sought": "auto in new york"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.5230583
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "sought": "auto in new york"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.5230583
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "sought": "auto in new york"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.4793951
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "sought": "quick the brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "sought": "quick the brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "sought": "quick the brown"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "sought": "the end of the"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "sought": "the end of the"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "sought": "the end of the"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "sought": "brown of"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "sought": "brown of"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "sought": "brown of"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "ny"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "ny"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps": "ny"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "car in ny"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "car in ny"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps": "car in ny"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "new yo"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "new yo"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps": "new yo"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "auto in new york"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "auto in new york"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps": "auto in new york"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "quick the brown"
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.5525379
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "quick the brown"
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.5525379
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps": "quick the brown"
+        }
+      }
+    },
+    [
+      [
+        "4",
+        1.3648143
+      ],
+      [
+        "0",
+        1.2038668
+      ],
+      [
+        "3",
+        1.0
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "the end of the"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.6336699
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "the end of the"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.6336699
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps": "the end of the"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.6336699
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps": "brown of"
+        }
+      }
+    },
+    [
+      [
+        "3",
+        0.22292183
+      ],
+      [
+        "4",
+        0.18772365
+      ],
+      [
+        "0",
+        0.10490438
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps": "brown of"
+        }
+      }
+    },
+    [
+      [
+        "3",
+        0.22292183
+      ],
+      [
+        "4",
+        0.18772365
+      ],
+      [
+        "0",
+        0.10490438
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps": "brown of"
+        }
+      }
+    },
+    [
+      [
+        "3",
+        0.22292183
+      ],
+      [
+        "4",
+        0.18772365
+      ],
+      [
+        "0",
+        0.10490438
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps._2gram": "ny"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps._2gram": "ny"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps._2gram": "ny"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps._2gram": "car in ny"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps._2gram": "car in ny"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps._2gram": "car in ny"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps._2gram": "new yo"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps._2gram": "new yo"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps._2gram": "new yo"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps._2gram": "auto in new york"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps._2gram": "auto in new york"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps._2gram": "auto in new york"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps._2gram": "quick the brown"
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.7082193
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps._2gram": "quick the brown"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.5161734
+      ],
+      [
+        "4",
+        0.5161734
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps._2gram": "quick the brown"
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.7082193
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps._2gram": "the end of the"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.7082193
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps._2gram": "the end of the"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.89657545
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps._2gram": "the end of the"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        0.7082193
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "gaps._2gram": "brown of"
+        }
+      }
+    },
+    [
+      [
+        "3",
+        0.7082193
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "gaps._2gram": "brown of"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.265609
+      ],
+      [
+        "3",
+        0.265609
+      ],
+      [
+        "4",
+        0.265609
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "gaps._2gram": "brown of"
+        }
+      }
+    },
+    [
+      [
+        "3",
+        0.7082193
+      ]
+    ]
+  ]
+]

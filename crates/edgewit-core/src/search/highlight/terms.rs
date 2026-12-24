@@ -13,7 +13,7 @@ use super::{
         phrase_prefix::PhrasePrefix,
         places::Places,
         query::Query,
-        query_string,
+        query_string, runs,
         spans::Span,
         term_pattern::{self, Kind, TermPattern},
     },
@@ -149,6 +149,9 @@ impl Collector<'_> {
             }
             Query::Fuzzy(query) => self.fuzzy(query),
             Query::TermPattern(query) => {
+                if let Some(start) = runs::starting(self.mappings, query) {
+                    return self.collect(&start);
+                }
                 // One that does not parse marks nothing.
                 if let Ok(matcher) =
                     term_pattern::Matcher::new(&normalized::pattern(self.mappings, query))
@@ -178,6 +181,7 @@ impl Collector<'_> {
             | Query::Exists { .. }
             | Query::Ids { .. }
             | Query::Knn(_)
+            | Query::RankFeature(_)
             | Query::Geo { .. }
             | Query::Shape(_) => {}
         }

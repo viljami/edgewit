@@ -1,0 +1,367 @@
+---
+source: crates/edgewit-e2e/tests/compat/rank_features.rs
+expression: said
+---
+[
+  [
+    {
+      "query": {
+        "bool": {
+          "must": {
+            "match": {
+              "t": "one"
+            }
+          },
+          "should": [
+            {
+              "rank_feature": {
+                "field": "f"
+              }
+            },
+            {
+              "rank_feature": {
+                "boost": 2,
+                "field": "s.a"
+              }
+            }
+          ]
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.70396805,
+        null
+      ],
+      [
+        "3",
+        0.082873434,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "bool": {
+          "filter": {
+            "rank_feature": {
+              "field": "f"
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        0.0,
+        null
+      ],
+      [
+        "1",
+        0.0,
+        null
+      ],
+      [
+        "2",
+        0.0,
+        null
+      ],
+      [
+        "4",
+        0.0,
+        null
+      ],
+      [
+        "6",
+        0.0,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "bool": {
+          "must_not": {
+            "rank_feature": {
+              "field": "f"
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        "3",
+        0.0,
+        null
+      ],
+      [
+        "5",
+        0.0,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "constant_score": {
+          "filter": {
+            "rank_feature": {
+              "field": "f"
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0,
+        null
+      ],
+      [
+        "1",
+        1.0,
+        null
+      ],
+      [
+        "2",
+        1.0,
+        null
+      ],
+      [
+        "4",
+        1.0,
+        null
+      ],
+      [
+        "6",
+        1.0,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "boosting": {
+          "negative": {
+            "rank_feature": {
+              "field": "s.a"
+            }
+          },
+          "negative_boost": 0.5,
+          "positive": {
+            "rank_feature": {
+              "field": "f"
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.49965528,
+        null
+      ],
+      [
+        "1",
+        0.27850163,
+        null
+      ],
+      [
+        "0",
+        0.13043478,
+        null
+      ],
+      [
+        "6",
+        0.10526317,
+        null
+      ],
+      [
+        "2",
+        0.014297426,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "dis_max": {
+          "queries": [
+            {
+              "rank_feature": {
+                "field": "f"
+              }
+            },
+            {
+              "rank_feature": {
+                "field": "less"
+              }
+            }
+          ]
+        }
+      }
+    },
+    [
+      [
+        "4",
+        0.99931055,
+        null
+      ],
+      [
+        "1",
+        0.86021507,
+        null
+      ],
+      [
+        "0",
+        0.26086956,
+        null
+      ],
+      [
+        "6",
+        0.10526317,
+        null
+      ],
+      [
+        "2",
+        0.014297426,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "function_score": {
+          "query": {
+            "rank_feature": {
+              "field": "f"
+            }
+          },
+          "weight": 2
+        }
+      }
+    },
+    [
+      [
+        "4",
+        1.9986211,
+        null
+      ],
+      [
+        "1",
+        1.1140065,
+        null
+      ],
+      [
+        "0",
+        0.5217391,
+        null
+      ],
+      [
+        "6",
+        0.21052635,
+        null
+      ],
+      [
+        "2",
+        0.028594851,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "nested": {
+          "path": "x",
+          "query": {
+            "rank_feature": {
+              "field": "x.f"
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        "6",
+        0.86845255,
+        null
+      ],
+      [
+        "5",
+        0.12607709,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "nested": {
+          "path": "x",
+          "query": {
+            "rank_feature": {
+              "field": "x.f",
+              "linear": {}
+            }
+          },
+          "score_mode": "sum"
+        }
+      }
+    },
+    [
+      [
+        "6",
+        150.0,
+        null
+      ],
+      [
+        "5",
+        3.0,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "bool": {
+          "filter": {
+            "term": {
+              "k": "7"
+            }
+          },
+          "must": {
+            "nested": {
+              "path": "x",
+              "query": {
+                "rank_feature": {
+                  "field": "x.f"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        "5",
+        0.12607709,
+        null
+      ]
+    ]
+  ]
+]

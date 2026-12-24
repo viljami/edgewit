@@ -37,7 +37,7 @@ pub fn keep(mappings: &Mappings, values: &mut Vec<(String, Indexed)>) {
             ));
         }
         if mappings.keeps_words_once(path) {
-            *analyzer = analyzer.keeping(Kept::Words, true);
+            *analyzer = analyzer.once();
         }
     }
     values.append(&mut added);

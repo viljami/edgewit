@@ -5,7 +5,7 @@ use super::{Context, shard_error};
 use crate::{
     error::IndexError,
     fields,
-    mapping::{FieldType, Mappings},
+    mapping::{FieldType, Mappings, typing::Typed},
 };
 
 /// Whether queries can find values of `field`, mapped at `path`.
@@ -18,6 +18,8 @@ pub fn is_searchable(mappings: &Mappings, path: &str, field: &FieldType) -> bool
         | FieldType::GeoShape(_)
         | FieldType::Binary(_)
         | FieldType::Knn(_) => true,
+        // OpenSearch does not look whether the runs of words are indexed, and finds nothing.
+        FieldType::Text(text) if matches!(text.typed, Some(Typed::Runs(_))) => true,
         FieldType::Text(_) | FieldType::Range(_) => mappings.is_indexed(path),
         _ => mappings.is_indexed(path) || mappings.has_doc_values(path),
     }
@@ -51,10 +53,22 @@ pub fn searched<'a>(ctx: &Context<'a>, path: &str) -> Result<Option<&'a FieldTyp
 ///
 /// OpenSearch's `query_shard_exception` for a field that is not indexed, or without the places of its words.
 pub fn check_phrase(ctx: &Context<'_>, path: &str, tokens: usize) -> Result<(), IndexError> {
+    if tokens > 1 && ctx.mappings.is_starts(path) {
+        return Err(no_phrases(ctx, path, "phrase"));
+    }
     if tokens > 1 && !(ctx.mappings.is_indexed(path) && ctx.mappings.has_positions(path)) {
         return Err(no_positions(ctx, path));
     }
     searched(ctx, path).map(drop)
+}
+
+/// OpenSearch's error for a `kind` of query, a phrase, on the starts below a `search_as_you_type` field.
+#[must_use]
+pub fn no_phrases(ctx: &Context<'_>, path: &str, kind: &str) -> IndexError {
+    let reason = format!(
+        "failed to create query: Can only use {kind} queries on text fields - not on [{path}] which is of type [prefix]"
+    );
+    shard_error(ctx, reason)
 }
 
 /// OpenSearch's error for a phrase on a field that has no positions.

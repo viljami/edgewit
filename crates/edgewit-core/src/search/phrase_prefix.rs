@@ -6,7 +6,11 @@
 use tantivy::query::{AllQuery, ConstScoreQuery, EmptyQuery};
 
 use super::{
-    compile::{Compiled, Context, access::no_positions, shard_error},
+    compile::{
+        Compiled, Context,
+        access::{no_phrases, no_positions},
+        shard_error,
+    },
     full_text::{no_null, one_field, slop, text},
     places::{Place, Places},
     query::{Query, boost, unsupported},
@@ -124,6 +128,10 @@ pub fn compile(ctx: &Context<'_>, query: &PhrasePrefix) -> Result<Compiled, Inde
         } else {
             Box::new(EmptyQuery)
         });
+    }
+    if ctx.mappings.is_starts(&query.field) {
+        let refused = no_phrases(ctx, &query.field, "phrase prefix");
+        return lenient(Err(refused), query.lenient);
     }
     let places = tokens.into_iter().map(|(word, position)| Place {
         words: vec![word],

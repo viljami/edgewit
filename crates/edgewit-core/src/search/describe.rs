@@ -16,6 +16,7 @@ use super::{
     phrase_prefix::PhrasePrefix,
     places::{Place, Places},
     query::{Bool, Query},
+    runs,
     term_pattern::{Kind, TermPattern},
 };
 use crate::{
@@ -76,7 +77,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             Some(query) => describe(&query, mappings),
             None => phrase(mappings, query),
         },
-        Query::TermPattern(query) => pattern(&normalized::pattern(mappings, query)),
+        Query::TermPattern(query) => pattern(mappings, query),
         Query::Fuzzy(query) => boosted(near(mappings, query), query.boost),
         Query::ConstantScore { filter, boost } => boosted(
             format!("ConstantScore({})", describe(filter, mappings)),
@@ -141,6 +142,9 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             ),
             query.boost,
         ),
+        Query::RankFeature(query) => {
+            boosted(super::rank_feature::describe(mappings, query), query.boost)
+        }
         Query::Geo { field, .. } => format!("geo({field})"),
         Query::Shape(query) => boosted(format!("geo_shape({})", query.field), query.boost),
     }
@@ -446,7 +450,11 @@ fn wordless(finds_all: bool, boost: f32) -> String {
     }
 }
 
-fn pattern(query: &TermPattern) -> String {
+fn pattern(mappings: &Mappings, query: &TermPattern) -> String {
+    if let Some(start) = runs::starting(mappings, query) {
+        return describe(&start, mappings);
+    }
+    let query = normalized::pattern(mappings, query);
     let shown = match query.kind {
         Kind::Prefix => format!("{}:{}*", query.field, query.value),
         Kind::Term | Kind::Wildcard => format!("{}:{}", query.field, query.value),

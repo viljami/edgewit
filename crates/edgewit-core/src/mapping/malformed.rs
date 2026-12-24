@@ -57,6 +57,8 @@ fn has(field: &FieldType) -> bool {
             | FieldType::Boolean
             | FieldType::Object(_)
             | FieldType::FlatObject
+            | FieldType::RankFeature
+            | FieldType::RankFeatures
     )
 }
 

@@ -2,7 +2,7 @@
 //! phrase of such places (`MultiPhraseQuery`), whose last one may hold starts of words (OpenSearch's
 //! `MultiPhrasePrefixQuery`). See ADR 0147.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, ops::RangeInclusive};
 
 use tantivy::{Term, query::EmptyQuery};
 
@@ -16,9 +16,10 @@ use super::{
     text::{doc_freq, stats_of, text_term},
 };
 use crate::{
+    analysis::kept::LONGEST,
     error::IndexError,
     fields,
-    mapping::{FieldType, words::STARTS},
+    mapping::{FieldType, Mappings, typing::Typed, words::STARTS},
     stop::Pace,
 };
 
@@ -163,16 +164,15 @@ fn by_starts(ctx: &Context<'_>, query: &Places) -> Option<Compiled> {
     if query.max_expansions.is_none() || query.slop > 0 {
         return None;
     }
-    let lengths = ctx.mappings.keeps_starts(&query.field)?;
+    let (path, lengths) = starts_of(ctx.mappings, &query.field)?;
     let (last, before) = query.places.split_last()?;
     let is_kept = |start: &String| {
         let length = start.encode_utf16().count();
-        (lengths.min..=lengths.max).contains(&length)
+        lengths.contains(&length)
     };
     if !last.words.iter().all(is_kept) {
         return None;
     }
-    let path = format!("{}{STARTS}", query.field);
     if before.is_empty() {
         return Some(found(ctx, &path, &query.places, query, false));
     }
@@ -208,6 +208,15 @@ fn by_starts(ctx: &Context<'_>, query: &Places) -> Option<Compiled> {
         Part::Near(parts),
         query.boost,
     ))
+}
+
+/// Where the index has the starts of the words of the `text` field at `path`, and how long they are.
+fn starts_of(mappings: &Mappings, path: &str) -> Option<(String, RangeInclusive<usize>)> {
+    if let Some(parts) = mappings.typed_parts(path) {
+        return matches!(parts.on, Typed::Runs(_)).then(|| (parts.starts(), 0..=LONGEST));
+    }
+    let lengths = mappings.keeps_starts(path)?;
+    Some((format!("{path}{STARTS}"), lengths.min..=lengths.max))
 }
 
 /// The indexed words of `path` that start with one of `starts`, those of the first one first and in the order of the

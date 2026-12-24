@@ -1,0 +1,20 @@
+---
+source: crates/edgewit-e2e/tests/compat/rank_features.rs
+expression: "caps[\"fields\"]"
+---
+{
+  "f": {
+    "rank_feature": {
+      "aggregatable": false,
+      "searchable": true,
+      "type": "rank_feature"
+    }
+  },
+  "s": {
+    "rank_features": {
+      "aggregatable": false,
+      "searchable": false,
+      "type": "rank_features"
+    }
+  }
+}

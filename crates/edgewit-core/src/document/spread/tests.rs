@@ -28,6 +28,7 @@ fn counted(mapping: &Value, document: &Value) -> (usize, usize) {
 #[case::all_starts(json!({"a": {"type": "text", "index_prefixes": {"min_chars": 1, "max_chars": 19}}}), 10)]
 #[case::some_starts(json!({"a": {"type": "text", "index_prefixes": {"min_chars": 3, "max_chars": 9}}}), 4)]
 #[case::copy_with_pairs(json!({"a": {"type": "keyword", "copy_to": "b"}, "b": {"type": "text", "index_phrases": true}}), 3)]
+#[case::typed(json!({"a": {"type": "search_as_you_type"}}), 26)]
 #[case::another_field(json!({"b": {"type": "keyword", "copy_to": "c"}}), 0)]
 fn a_value_is_counted_for_each_field_it_goes_to(#[case] mapping: Value, #[case] times: usize) {
     let is_mapped = mapping.get("a").is_some();

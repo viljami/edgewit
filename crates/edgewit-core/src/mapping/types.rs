@@ -5,6 +5,7 @@ use super::{
     flat::FLAT,
     match_only::MATCH_ONLY,
     shape::{SHAPE, ShapeField},
+    typing,
     wildcard::WILDCARD,
 };
 use crate::{decimal::Factor, error::IndexError};
@@ -15,9 +16,6 @@ pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
     "derived",
     "join",
     "percolator",
-    "rank_feature",
-    "rank_features",
-    "search_as_you_type",
     "semantic",
     "sparse_vector",
     "star_tree",
@@ -48,6 +46,7 @@ impl FieldType {
             "geo_point" => Self::GeoPoint,
             "text" => Self::Text(TextField::default()),
             MATCH_ONLY => Self::Text(TextField::of_match_only()),
+            typing::TYPE => Self::Text(TextField::of_typing()),
             "completion" => Self::Completion(CompletionField::default()),
             "binary" => Self::Binary(false),
             FLAT => Self::FlatObject,
@@ -58,6 +57,8 @@ impl FieldType {
             "double_range" => Self::Range(Box::new(Self::Double)),
             "date_range" => Self::Range(Box::new(Self::Date(None))),
             "ip_range" => Self::Range(Box::new(Self::Ip)),
+            "rank_feature" => Self::RankFeature,
+            "rank_features" => Self::RankFeatures,
             "knn_vector" => Self::Knn(Box::default()),
             "object" => Self::Object(Properties::new()),
             _ => return None,
@@ -90,6 +91,8 @@ impl FieldType {
             Self::Binary(_) => "binary",
             Self::FlatObject => FLAT,
             Self::GeoShape(_) => SHAPE,
+            Self::RankFeature => "rank_feature",
+            Self::RankFeatures => "rank_features",
             Self::Alias(_) => super::alias::ALIAS,
             Self::Range(ends) => match **ends {
                 Self::Integer => "integer_range",

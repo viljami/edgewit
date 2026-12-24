@@ -91,6 +91,8 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
         | FieldType::GeoShape(_)
         | FieldType::Completion(_)
         | FieldType::Binary(_)
+        | FieldType::RankFeature
+        | FieldType::RankFeatures
         | FieldType::Knn(_) => {
             let kind = field.name();
             return Err(shard_error(

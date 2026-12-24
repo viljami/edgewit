@@ -151,6 +151,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::AllFields(_)
         | Query::MatchNone => false,
         Query::Term { field, .. } => is_weighed_field(mappings, field),
+        Query::RankFeature(query) => query.has_mean(),
         // One value of a flag is a `term`.
         Query::Terms { field, .. } => {
             matches!(fields::lookup(mappings, field), Some(FieldType::Boolean))
@@ -193,6 +194,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         | Query::Geo { field, .. } => vec![field],
         Query::Range(range) => vec![&range.field],
         Query::Shape(query) => vec![&query.field],
+        Query::RankFeature(query) => vec![&query.field],
         Query::Knn(query) => {
             // Any other filter is for documents.
             let mut fields = match query.filter.as_deref() {

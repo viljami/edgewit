@@ -13,6 +13,8 @@ pub(super) fn query(query: &Places) -> String {
         })
         .collect();
     match (places.as_slice(), query.max_expansions) {
+        // A phrase that is one run of words.
+        ([(words, _)], None) if words.len() == 1 => phrase(&query.field, &places, 0),
         ([(words, _)], None) => {
             // As `SynonymQuery` sorts them.
             let mut words = words.clone();

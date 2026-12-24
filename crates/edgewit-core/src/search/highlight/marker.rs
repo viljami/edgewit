@@ -161,6 +161,10 @@ impl<'a> Marker<'a> {
         let Some(options) = options.filter(|_| self.mappings.is_indexed(path)) else {
             return;
         };
+        // OpenSearch highlights a field of this type only by its whole name.
+        if options.pattern.contains('*') && self.mappings.typed_parts(path).is_some() {
+            return;
+        }
         let matchers: Vec<&Matcher> = self
             .matchers
             .iter()
