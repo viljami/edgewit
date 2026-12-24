@@ -89,7 +89,8 @@ fn a_value_counts_with_its_path() {
         ("shape".to_owned(), Indexed::Shape(Box::new(shape))),
         ("path".to_owned(), Indexed::Keyword("value".to_owned())),
         ("n".to_owned(), Indexed::Long(1)),
+        ("r".to_owned(), Indexed::Range("0".repeat(32))),
         ("v".to_owned(), vector),
     ];
-    assert_eq!(size(&values), 5 + length + 9 + 9 + 401);
+    assert_eq!(size(&values), 5 + length + 9 + 9 + 33 + 401);
 }

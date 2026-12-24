@@ -1,0 +1,54 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_field_queries.rs
+expression: shown
+---
+[
+  [
+    "{\"range\":{\"d\":{\"gte\":2.5}}}",
+    "open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"d\":{\"gte\":2.5,\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"d\":{\"gte\":2.5,\"relation\":\"contains\"}}}",
+    "open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"d\":{\"gte\":2.5,\"relation\":\"intersects\"}}}",
+    "open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"d\":{\"lte\":1.5}}}",
+    "open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"d\":{\"lte\":1.5,\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"d\":{\"lte\":1.5,\"relation\":\"contains\"}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"d\":{\"lte\":1.5,\"relation\":\"intersects\"}}}",
+    "open^1 two^1"
+  ],
+  [
+    "{\"range\":{\"d\":{\"gte\":2,\"lte\":2}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"d\":{\"gte\":2,\"lte\":2,\"relation\":\"within\"}}}",
+    "point^1"
+  ],
+  [
+    "{\"range\":{\"d\":{\"gte\":2,\"lte\":2,\"relation\":\"contains\"}}}",
+    "one^1 open^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"d\":{\"gte\":2,\"lte\":2,\"relation\":\"intersects\"}}}",
+    "one^1 open^1 point^1 two^1"
+  ]
+]

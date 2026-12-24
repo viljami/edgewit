@@ -1,0 +1,82 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_field_queries.rs
+expression: shown
+---
+[
+  [
+    "{\"range\":{\"i\":{\"gte\":7}}}",
+    "IndexOrDocValuesQuery(indexQuery=i:<ranges:[7 : 2147483647]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=7,to=2147483647))"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":7,\"lt\":20,\"relation\":\"within\"}}}",
+    "IndexOrDocValuesQuery(indexQuery=i:<ranges:[8 : 19]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=8,to=19))"
+  ],
+  [
+    "{\"range\":{\"i\":{\"gt\":7,\"lt\":8}}}",
+    "IndexOrDocValuesQuery(indexQuery=MatchNoDocsQuery(\"range didn't intersect anything\"), dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=8,to=7))"
+  ],
+  [
+    "{\"range\":{\"i\":{}}}",
+    "ConstantScore(FieldExistsQuery [field=i])"
+  ],
+  [
+    "{\"range\":{\"i\":{\"boost\":2,\"gte\":7}}}",
+    "(IndexOrDocValuesQuery(indexQuery=i:<ranges:[7 : 2147483647]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=7,to=2147483647)))^2.0"
+  ],
+  [
+    "{\"range\":{\"i_index\":{\"gte\":7}}}",
+    "i_index:<ranges:[7 : 2147483647]>"
+  ],
+  [
+    "{\"range\":{\"l\":{\"lt\":7}}}",
+    "IndexOrDocValuesQuery(indexQuery=l:<ranges:[-9223372036854775808 : 6]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=-9223372036854775808,to=6))"
+  ],
+  [
+    "{\"range\":{\"f\":{\"gt\":7,\"relation\":\"contains\"}}}",
+    "IndexOrDocValuesQuery(indexQuery=f:<ranges:[7.0000005 : Infinity]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=7.0000005,to=Infinity))"
+  ],
+  [
+    "{\"range\":{\"d\":{\"gt\":7}}}",
+    "IndexOrDocValuesQuery(indexQuery=d:<ranges:[7.000000000000001 : Infinity]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=7.000000000000001,to=Infinity))"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-01-01\",\"lte\":\"2020-01-01\"}}}",
+    "IndexOrDocValuesQuery(indexQuery=t:<ranges:[1577836800000 : 1577923199999]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=1577836800000,to=1577923199999))"
+  ],
+  [
+    "{\"range\":{\"p\":{\"gte\":\"10.0.0.1\"}}}",
+    "IndexOrDocValuesQuery(indexQuery=p:<ranges:[/10.0.0.1 : /ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=/10.0.0.1,to=/ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff))"
+  ],
+  [
+    "{\"term\":{\"i\":7}}",
+    "IndexOrDocValuesQuery(indexQuery=i:<ranges:[7 : 7]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=7,to=7))"
+  ],
+  [
+    "{\"term\":{\"boosted\":7}}",
+    "(IndexOrDocValuesQuery(indexQuery=boosted:<ranges:[7 : 7]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=7,to=7)))^3.0"
+  ],
+  [
+    "{\"terms\":{\"i\":[8,7,\"7\"]}}",
+    "ConstantScore(IndexOrDocValuesQuery(indexQuery=i:<ranges:[8 : 8]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=8,to=8)) IndexOrDocValuesQuery(indexQuery=i:<ranges:[7 : 7]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=7,to=7)) IndexOrDocValuesQuery(indexQuery=i:<ranges:[7 : 7]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=7,to=7)))"
+  ],
+  [
+    "{\"match\":{\"i\":{\"boost\":2,\"query\":\"7\"}}}",
+    "(IndexOrDocValuesQuery(indexQuery=i:<ranges:[7 : 7]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=7,to=7)))^2.0"
+  ],
+  [
+    "{\"bool\":{\"filter\":{\"term\":{\"i\":7}}}}",
+    "#IndexOrDocValuesQuery(indexQuery=i:<ranges:[7 : 7]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=7,to=7))"
+  ],
+  [
+    "{\"query_string\":{\"query\":\"i:[7 TO 8}\"}}",
+    "IndexOrDocValuesQuery(indexQuery=i:<ranges:[7 : 7]>, dvQuery=BinaryDocValuesRangeQuery(fieldName=,from=7,to=7))"
+  ],
+  [
+    "{\"exists\":{\"field\":\"i\"}}",
+    "ConstantScore(FieldExistsQuery [field=i])"
+  ],
+  [
+    "{\"exists\":{\"field\":\"i_index\"}}",
+    "ConstantScore(_field_names:i_index)"
+  ]
+]

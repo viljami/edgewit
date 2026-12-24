@@ -1,5 +1,5 @@
 //! `locale` on date fields and ingest processors: whose names of months, weekdays and day halves a date has, and when
-//! the weeks of a year start, as OpenSearch 3.10.1 answers (ADR 0215).
+//! the weeks of a year start, as OpenSearch 3.10.1 answers (ADR 0223).
 //! <https://docs.opensearch.org/3.10/mappings/supported-field-types/date/>
 
 use insta::assert_json_snapshot;

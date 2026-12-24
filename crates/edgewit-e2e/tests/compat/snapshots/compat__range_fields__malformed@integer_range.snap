@@ -1,0 +1,64 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "gte": 5,
+      "lte": 1
+    },
+    [
+      {
+        "gte": 5,
+        "lte": 1
+      }
+    ],
+    null,
+    0
+  ],
+  [
+    {
+      "gte": "a"
+    },
+    null,
+    [
+      "r"
+    ],
+    0
+  ],
+  [
+    {
+      "gte": 2147483648
+    },
+    "failed to parse <- illegal_argument_exception: Malformed content, found extra data after parsing: END_OBJECT"
+  ],
+  [
+    {
+      "gte": true
+    },
+    "failed to parse <- illegal_argument_exception: Malformed content, found extra data after parsing: END_OBJECT"
+  ],
+  [
+    {
+      "from": 1
+    },
+    "failed to parse <- illegal_argument_exception: Malformed content, found extra data after parsing: END_OBJECT"
+  ],
+  [
+    [
+      {
+        "gte": "a"
+      },
+      {
+        "gte": 1,
+        "lte": 2
+      }
+    ],
+    null,
+    [
+      "r"
+    ],
+    1
+  ]
+]

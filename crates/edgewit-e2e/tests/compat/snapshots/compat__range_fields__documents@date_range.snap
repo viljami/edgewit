@@ -1,0 +1,131 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "gte": "2020-01-01",
+      "lte": "2020-01-02"
+    },
+    [
+      {
+        "gte": "2020-01-01T00:00:00.000Z",
+        "lte": "2020-01-02T00:00:00.000Z"
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gt": "2020-01-01",
+      "lt": "2020-01-02"
+    },
+    [
+      {
+        "gt": "2020-01-01T00:00:00.000Z",
+        "lt": "2020-01-02T00:00:00.000Z"
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": 0,
+      "lte": 10
+    },
+    [
+      {
+        "gte": "1970-01-01T00:00:00.000Z",
+        "lte": "1970-01-01T00:00:00.010Z"
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": "now"
+    },
+    "failed to parse field [r] of type [date_range] in document with id '1'. Preview of field's value: 'now' <- parse_exception: could not read the current timestamp"
+  ],
+  [
+    {
+      "gte": "2020-01-01||/M"
+    },
+    [
+      {
+        "gte": "2020-01-01T00:00:00.000Z"
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": "2020-01-01||+1d"
+    },
+    [
+      {
+        "gte": "2020-01-02T00:00:00.000Z"
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": "x"
+    },
+    "failed to parse field [r] of type [date_range] in document with id '1'. Preview of field's value: 'x' <- parse_exception: failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]"
+  ],
+  [
+    {
+      "gte": ""
+    },
+    "failed to parse field [r] of type [date_range] in document with id '1'. Preview of field's value: '' <- parse_exception: cannot parse empty date"
+  ],
+  [
+    {
+      "gte": true
+    },
+    "failed to parse field [r] of type [date_range] in document with id '1'. Preview of field's value: 'true' <- parse_exception: failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [true] with format [strict_date_optional_time||epoch_millis]]"
+  ],
+  [
+    "2020-01-01",
+    "failed to parse field [r] of type [date_range] in document with id '1'. Preview of field's value: '2020-01-01' <- mapper_parsing_exception: error parsing field [r], expected an object but got r"
+  ],
+  [
+    {
+      "gte": "2020"
+    },
+    [
+      {
+        "gte": "2020-01-01T00:00:00.000Z"
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "lte": "2020"
+    },
+    [
+      {
+        "lte": "2020-01-01T00:00:00.000Z"
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": "2020-01-02",
+      "lte": "2020-01-01"
+    },
+    "failed to parse field [r] of type [date_range] in document with id '1'. Preview of field's value: 'null' <- illegal_argument_exception: min value (1577923200000) is greater than max value (1577836800000)"
+  ]
+]

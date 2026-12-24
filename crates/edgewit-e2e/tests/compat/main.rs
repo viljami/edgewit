@@ -153,6 +153,8 @@ mod query_limits;
 mod query_string;
 mod query_string_letters;
 mod query_string_stop_words;
+mod range_field_queries;
+mod range_fields;
 mod refresh;
 mod refresh_interval;
 mod refused_values;

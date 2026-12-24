@@ -1,0 +1,170 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_field_queries.rs
+expression: shown
+---
+[
+  [
+    "{\"value_count\":{\"field\":\"i\"}}",
+    {
+      "value": 4
+    }
+  ],
+  [
+    "{\"value_count\":{\"field\":\"t\"}}",
+    {
+      "value": 4
+    }
+  ],
+  [
+    "{\"value_count\":{\"field\":\"p\"}}",
+    {
+      "value": 4
+    }
+  ],
+  [
+    "{\"cardinality\":{\"field\":\"i\"}}",
+    {
+      "value": 4
+    }
+  ],
+  [
+    "{\"cardinality\":{\"field\":\"t\"}}",
+    {
+      "value": 4
+    }
+  ],
+  [
+    "{\"cardinality\":{\"field\":\"p\"}}",
+    {
+      "value": 4
+    }
+  ],
+  [
+    "{\"missing\":{\"field\":\"i\"}}",
+    {
+      "doc_count": 1
+    }
+  ],
+  [
+    "{\"missing\":{\"field\":\"t\"}}",
+    {
+      "doc_count": 1
+    }
+  ],
+  [
+    "{\"missing\":{\"field\":\"p\"}}",
+    {
+      "doc_count": 1
+    }
+  ],
+  [
+    "{\"terms\":{\"field\":\"i\"}}",
+    "Field [i] of type [integer_range] is not supported for aggregation [terms]"
+  ],
+  [
+    "{\"terms\":{\"field\":\"t\"}}",
+    "Field [t] of type [date_range] is not supported for aggregation [terms]"
+  ],
+  [
+    "{\"terms\":{\"field\":\"p\"}}",
+    "Field [p] of type [ip_range] is not supported for aggregation [terms]"
+  ],
+  [
+    "{\"min\":{\"field\":\"i\"}}",
+    "Field [i] of type [integer_range] is not supported for aggregation [min]"
+  ],
+  [
+    "{\"min\":{\"field\":\"t\"}}",
+    "Field [t] of type [date_range] is not supported for aggregation [min]"
+  ],
+  [
+    "{\"min\":{\"field\":\"p\"}}",
+    "Field [p] of type [ip_range] is not supported for aggregation [min]"
+  ],
+  [
+    "{\"avg\":{\"field\":\"i\"}}",
+    "Field [i] of type [integer_range] is not supported for aggregation [avg]"
+  ],
+  [
+    "{\"avg\":{\"field\":\"t\"}}",
+    "Field [t] of type [date_range] is not supported for aggregation [avg]"
+  ],
+  [
+    "{\"avg\":{\"field\":\"p\"}}",
+    "Field [p] of type [ip_range] is not supported for aggregation [avg]"
+  ],
+  [
+    "{\"stats\":{\"field\":\"i\"}}",
+    "Field [i] of type [integer_range] is not supported for aggregation [stats]"
+  ],
+  [
+    "{\"stats\":{\"field\":\"t\"}}",
+    "Field [t] of type [date_range] is not supported for aggregation [stats]"
+  ],
+  [
+    "{\"stats\":{\"field\":\"p\"}}",
+    "Field [p] of type [ip_range] is not supported for aggregation [stats]"
+  ],
+  [
+    "{\"percentiles\":{\"field\":\"i\"}}",
+    "Field [i] of type [integer_range] is not supported for aggregation [percentiles]"
+  ],
+  [
+    "{\"percentiles\":{\"field\":\"t\"}}",
+    "Field [t] of type [date_range] is not supported for aggregation [percentiles]"
+  ],
+  [
+    "{\"percentiles\":{\"field\":\"p\"}}",
+    "Field [p] of type [ip_range] is not supported for aggregation [percentiles]"
+  ],
+  [
+    "{\"geo_bounds\":{\"field\":\"i\"}}",
+    "Field [i] of type [integer_range] is not supported for aggregation [geo_bounds]"
+  ],
+  [
+    "{\"geo_bounds\":{\"field\":\"t\"}}",
+    "Field [t] of type [date_range] is not supported for aggregation [geo_bounds]"
+  ],
+  [
+    "{\"geo_bounds\":{\"field\":\"p\"}}",
+    "Field [p] of type [ip_range] is not supported for aggregation [geo_bounds]"
+  ],
+  [
+    "{\"median_absolute_deviation\":{\"field\":\"i\"}}",
+    "Field [i] of type [integer_range] is not supported for aggregation [median_absolute_deviation]"
+  ],
+  [
+    "{\"median_absolute_deviation\":{\"field\":\"t\"}}",
+    "Field [t] of type [date_range] is not supported for aggregation [median_absolute_deviation]"
+  ],
+  [
+    "{\"median_absolute_deviation\":{\"field\":\"p\"}}",
+    "Field [p] of type [ip_range] is not supported for aggregation [median_absolute_deviation]"
+  ],
+  [
+    "{\"value_count\":{\"field\":\"i_index\"}}",
+    "Can't load fielddata on [i_index] because fielddata is unsupported on fields of type [integer_range]. Use doc values instead."
+  ],
+  [
+    "{\"missing\":{\"field\":\"i_index\"}}",
+    "Can't load fielddata on [i_index] because fielddata is unsupported on fields of type [integer_range]. Use doc values instead."
+  ],
+  [
+    "{\"value_count\":{\"field\":\"i\",\"missing\":1}}",
+    "Can't apply missing values on a class org.opensearch.search.aggregations.support.ValuesSource$Range"
+  ],
+  [
+    "{\"filter\":{\"term\":{\"i\":7}}}",
+    {
+      "doc_count": 2
+    }
+  ],
+  [
+    "{\"range\":{\"field\":\"i\",\"ranges\":[{\"to\":5}]}}",
+    "Field [i] of type [integer_range] is not supported for aggregation [range]"
+  ],
+  [
+    "{\"date_range\":{\"field\":\"t\",\"ranges\":[{\"to\":\"2020\"}]}}",
+    "Field [t] of type [date_range] is not supported for aggregation [date_range]"
+  ]
+]

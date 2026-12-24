@@ -1,0 +1,65 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "gte": 1.1,
+      "lt": 2.2
+    },
+    [
+      {
+        "gte": 1.1,
+        "lt": 2.2
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": "NaN"
+    },
+    "failed to parse field [r] of type [float_range] in document with id '1'. Preview of field's value: 'NaN' <- illegal_argument_exception: [float] supports only finite values, but got [NaN]"
+  ],
+  [
+    {
+      "gte": "Infinity"
+    },
+    "failed to parse field [r] of type [float_range] in document with id '1'. Preview of field's value: 'Infinity' <- illegal_argument_exception: [float] supports only finite values, but got [Infinity]"
+  ],
+  [
+    {
+      "gte": "x"
+    },
+    "failed to parse field [r] of type [float_range] in document with id '1'. Preview of field's value: 'x' <- number_format_exception: For input string: \"x\""
+  ],
+  [
+    {
+      "gte": true
+    },
+    "failed to parse field [r] of type [float_range] in document with id '1'. Preview of field's value: 'true' <- input_coercion_exception: Current token (VALUE_TRUE) not numeric, cannot use numeric value accessors"
+  ],
+  [
+    {
+      "gte": -0.0,
+      "lte": 0
+    },
+    [
+      {
+        "gte": -0.0,
+        "lte": 0.0
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": 2,
+      "lt": 2
+    },
+    "failed to parse field [r] of type [float_range] in document with id '1'. Preview of field's value: 'null' <- illegal_argument_exception: min value (2.0) is greater than max value (1.9999999)"
+  ]
+]

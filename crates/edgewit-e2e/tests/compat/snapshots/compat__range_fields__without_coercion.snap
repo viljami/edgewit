@@ -1,0 +1,50 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_fields.rs
+expression: shown
+---
+[
+  [
+    {
+      "gte": 1,
+      "lte": 5
+    },
+    [
+      {
+        "gte": 1,
+        "lte": 5
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": 1.7
+    },
+    "failed to parse field [r] of type [integer_range] in document with id '1'. Preview of field's value: '1.7' <- illegal_argument_exception: 1.7 cannot be converted to Integer without data loss"
+  ],
+  [
+    {
+      "gte": "3"
+    },
+    "failed to parse field [r] of type [integer_range] in document with id '1'. Preview of field's value: '3' <- illegal_argument_exception: Integer value passed as String"
+  ],
+  [
+    {
+      "gte": 3.0
+    },
+    [
+      {
+        "gte": 3
+      }
+    ],
+    null,
+    1
+  ],
+  [
+    {
+      "gte": "a"
+    },
+    "failed to parse field [r] of type [integer_range] in document with id '1'. Preview of field's value: 'a' <- illegal_argument_exception: Integer value passed as String"
+  ]
+]

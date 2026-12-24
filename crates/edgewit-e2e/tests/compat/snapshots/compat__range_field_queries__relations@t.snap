@@ -1,0 +1,166 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_field_queries.rs
+expression: shown
+---
+[
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-01\",\"lte\":\"2020-02-01\"}}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-01\",\"lte\":\"2020-02-01\",\"relation\":\"within\"}}}",
+    "point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-01\",\"lte\":\"2020-02-01\",\"relation\":\"contains\"}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-01\",\"lte\":\"2020-02-01\",\"relation\":\"intersects\"}}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gt\":\"2020-02-01\"}}}",
+    "one^1 open^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gt\":\"2020-02-01\",\"relation\":\"within\"}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gt\":\"2020-02-01\",\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"t\":{\"gt\":\"2020-02-01\",\"relation\":\"intersects\"}}}",
+    "one^1 open^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"lt\":\"2020-02-01\"}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"lt\":\"2020-02-01\",\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"t\":{\"lt\":\"2020-02-01\",\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"t\":{\"lt\":\"2020-02-01\",\"relation\":\"intersects\"}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-01||/M\",\"lte\":\"2020-02-01||/M\"}}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-01||/M\",\"lte\":\"2020-02-01||/M\",\"relation\":\"within\"}}}",
+    "point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-01||/M\",\"lte\":\"2020-02-01||/M\",\"relation\":\"contains\"}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-01||/M\",\"lte\":\"2020-02-01||/M\",\"relation\":\"intersects\"}}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"format\":\"dd/MM/yyyy\",\"gte\":\"01/02/2020\",\"lte\":\"01/02/2020\"}}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"format\":\"dd/MM/yyyy\",\"gte\":\"01/02/2020\",\"lte\":\"01/02/2020\",\"relation\":\"within\"}}}",
+    "point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"format\":\"dd/MM/yyyy\",\"gte\":\"01/02/2020\",\"lte\":\"01/02/2020\",\"relation\":\"contains\"}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"format\":\"dd/MM/yyyy\",\"gte\":\"01/02/2020\",\"lte\":\"01/02/2020\",\"relation\":\"intersects\"}}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-01T12:00:00\",\"lte\":\"2020-02-01T12:00:00\",\"time_zone\":\"+05:00\"}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-01T12:00:00\",\"lte\":\"2020-02-01T12:00:00\",\"relation\":\"within\",\"time_zone\":\"+05:00\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-01T12:00:00\",\"lte\":\"2020-02-01T12:00:00\",\"relation\":\"contains\",\"time_zone\":\"+05:00\"}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-01T12:00:00\",\"lte\":\"2020-02-01T12:00:00\",\"relation\":\"intersects\",\"time_zone\":\"+05:00\"}}}",
+    "one^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"now\"}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"now\",\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"now\",\"relation\":\"contains\"}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"now\",\"relation\":\"intersects\"}}}",
+    "open^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":0,\"lte\":10}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":0,\"lte\":10,\"relation\":\"within\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":0,\"lte\":10,\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":0,\"lte\":10,\"relation\":\"intersects\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-02\",\"lte\":\"2020-02-01\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Range query `from` value (1580601600000) is greater than `to` value (1580601599999)\""
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-02\",\"lte\":\"2020-02-01\",\"relation\":\"within\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Range query `from` value (1580601600000) is greater than `to` value (1580601599999)\""
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-02\",\"lte\":\"2020-02-01\",\"relation\":\"contains\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Range query `from` value (1580601600000) is greater than `to` value (1580601599999)\""
+  ],
+  [
+    "{\"range\":{\"t\":{\"gte\":\"2020-02-02\",\"lte\":\"2020-02-01\",\"relation\":\"intersects\"}}}",
+    "400 Bad Request \"query_shard_exception\": \"failed to create query: Range query `from` value (1580601600000) is greater than `to` value (1580601599999)\""
+  ],
+  [
+    "{\"range\":{\"t\":{\"lte\":\"2020-02\"}}}",
+    "one^1 point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"lte\":\"2020-02\",\"relation\":\"within\"}}}",
+    "point^1 two^1"
+  ],
+  [
+    "{\"range\":{\"t\":{\"lte\":\"2020-02\",\"relation\":\"contains\"}}}",
+    ""
+  ],
+  [
+    "{\"range\":{\"t\":{\"lte\":\"2020-02\",\"relation\":\"intersects\"}}}",
+    "one^1 point^1 two^1"
+  ]
+]
