@@ -268,8 +268,8 @@ A user with this role finds only the tickets whose `owner` is their own name, an
 
 ### Field masking
 
-`masked_fields` shows a field's values hashed or rewritten instead of hiding it, so a user can still count, group by
-other fields and match records without reading the values:
+`masked_fields` shows a field's values hashed or rewritten instead of hiding it, so a user can still count, group and
+sort by it without reading the values:
 
 ```bash
 curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_plugins/_security/api/roles/nurse \
@@ -298,11 +298,14 @@ A user with this role sees `"ssn": "b1adc969…e090"`, the hash of the real valu
 - **Where it applies:** string values in `_source`, `fields`, highlights and `top_hits` of searches, `_msearch` and
   scrolls, and in gets and `_mget`. Numbers, dates and booleans are shown as they are, as in OpenSearch.
   If a document has an object where the masked field has a value, every string in it is masked.
-- **Queries see real values**, as in OpenSearch: `{"term": {"ssn": "123-45-6789"}}` finds the document. Hide with `fls`
-  a field whose values a user may not even test.
-- **Refused with a 403:** aggregations, sorts (also in `top_hits` and `inner_hits`), `collapse` and suggesters on a masked
-  field, and scripts and `explain` for a user with masks on the index. OpenSearch answers these with masked values; Edgewit does not mask indexed values yet, so it
-  refuses rather than show the real ones.
+- **Aggregations and sorts have the masks.** With the role above, a `terms` aggregation on `phone` counts all numbers that
+  start with `555-` in one bucket, `555-XXXX`. It works for `terms`, `rare_terms`, `multi_terms`, `composite`,
+  `cardinality`, `value_count`, `missing` and sorts on `keyword` fields, and for `GROUP BY` and `ORDER BY` in SQL.
+- **Queries do not find masked values**, as in OpenSearch: `{"term": {"ssn": "123-45-6789"}}` finds no document, whether
+  the number is right or not. `exists` works.
+- **Refused with a 403:** other aggregations on a masked field, `top_hits` in the buckets of one, aggregations and sorts on
+  a masked number or date, `collapse` and suggesters on a masked field, sorts of `inner_hits` by one, and scripts and
+  `explain` for a user with masks on the index.
 - **Several roles:** every matching role's entries count, and for each field the first entry that names it decides.
 
 ## API keys
