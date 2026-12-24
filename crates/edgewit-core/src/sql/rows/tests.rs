@@ -96,8 +96,8 @@ fn expression_columns_are_named_as_written_and_computed() {
     "An expression column beside GROUP BY or an aggregate"
 )]
 #[case::in_the_order(
-    "SELECT n + 1 AS m FROM i ORDER BY m",
-    "An ORDER BY on an expression column"
+    "SELECT k, count(*) FROM i GROUP BY k ORDER BY upper(k)",
+    "An expression in the ORDER BY of groups"
 )]
 fn what_expressions_do_not_do_yet_is_refused(#[case] sql: &str, #[case] what: &str) {
     let found = columns(&select_of(sql), &mappings());

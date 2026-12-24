@@ -11,6 +11,10 @@ fn name(text: &str) -> Token {
 #[case::strings(r#"'it''s' "a""#, vec![Token::Text("it's".into()), Token::Text("a".into())])]
 #[case::negative("n > -3", vec![name("n"), Token::Symbol(">"), Token::Number("-3".into())])]
 #[case::quoted("`my-index`", vec![Token::Quoted("my-index".into())])]
+#[case::quoted_parts("`a b`.`c`", vec![Token::Quoted("a b.c".into())])]
+#[case::a_quoted_first_part("`a b`.c", vec![Token::Quoted("a b.c".into())])]
+#[case::a_quoted_last_part("a.`b c`", vec![Token::Quoted("a.b c".into())])]
+#[case::a_quoted_alias("a `b`", vec![Token::Name("a".into()), Token::Quoted("b".into())])]
 #[case::symbols("n>=1.5 <> !=(", vec![
     name("n"), Token::Symbol(">="), Token::Number("1.5".into()), Token::Symbol("<>"), Token::Symbol("!="),
     Token::Symbol("("),

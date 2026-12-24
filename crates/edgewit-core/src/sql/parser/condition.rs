@@ -2,8 +2,12 @@
 
 use serde_json::Value;
 
-use super::{Aggregate, Condition, Function, Op, Parser, number};
-use crate::sql::{SqlError, lexer::Token};
+use super::{Aggregate, Condition, Function, Op, Parser, is_reserved, number};
+use crate::sql::{
+    SqlError,
+    expression::{self, Dialect, Expr},
+    lexer::Token,
+};
 
 impl Parser {
     pub(super) fn or(&mut self) -> Result<Condition, SqlError> {
@@ -105,6 +109,15 @@ impl Parser {
         };
         self.at += 1;
         Ok(value)
+    }
+
+    /// The condition of a `WHERE`, any expression.
+    pub(super) fn condition(&mut self) -> Result<Expr, SqlError> {
+        let mut at = self.at;
+        let expr = expression::parse(&self.tokens, &mut at, Dialect::Sql, is_reserved)
+            .map_err(|bad| self.unexpected_at(bad))?;
+        self.at = at;
+        Ok(expr)
     }
 
     /// A field, or an aggregate call by the name it is written with.

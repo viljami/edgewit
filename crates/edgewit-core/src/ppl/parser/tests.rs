@@ -1,17 +1,26 @@
 use rstest::rstest;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{Command, Query, parse};
 use crate::{
     ppl::{syntax, unsupported},
     sql::{
         SqlError,
-        parser::{Aggregate, Condition, Function, Op, Order},
+        expression::{Expr, Join},
+        parser::{Aggregate, Function, Op, Order, compared},
     },
 };
 
 fn owned(text: &str) -> String {
     text.to_owned()
+}
+
+fn field(name: &str) -> Expr {
+    Expr::Field(owned(name))
+}
+
+fn literal(value: Value) -> Expr {
+    Expr::Literal(value)
 }
 
 #[test]
@@ -25,22 +34,15 @@ fn a_pipeline_is_read() {
         query,
         Ok(Query {
             index: owned("logs-*,other"),
-            filter: Some(Condition::Compare {
-                field: owned("k"),
-                op: Op::Eq,
-                value: json!("a")
-            }),
+            filter: Some(compared("k", Op::Eq, json!("a"))),
             commands: vec![
-                Command::Where(Condition::And(
-                    Box::new(Condition::Compare {
-                        field: owned("n"),
-                        op: Op::Ge,
-                        value: json!(1)
-                    }),
-                    Box::new(Condition::Not(Box::new(Condition::Null {
-                        field: owned("t"),
-                        negated: false
-                    }))),
+                Command::Where(Expr::Join(
+                    Join::And,
+                    Box::new(compared("n", Op::Ge, json!(1))),
+                    Box::new(Expr::Not(Box::new(Expr::Call(
+                        owned("isnull"),
+                        vec![field("t")]
+                    )))),
                 )),
                 Command::Fields {
                     exclude: true,
@@ -49,11 +51,13 @@ fn a_pipeline_is_read() {
                 Command::Sort(vec![
                     Order {
                         field: owned("n"),
+                        expr: Expr::Field(owned("n")),
                         ascending: false,
                         nulls_first: false
                     },
                     Order {
                         field: owned("k"),
+                        expr: Expr::Field(owned("k")),
                         ascending: true,
                         nulls_first: true
                     },
@@ -89,16 +93,22 @@ fn a_pipeline_is_read() {
 }
 
 #[rstest]
-#[case::double_equals("k == 'a'", Condition::Compare { field: owned("k"), op: Op::Eq, value: json!("a") })]
-#[case::bare_field("b", Condition::Compare { field: owned("b"), op: Op::Eq, value: json!(true) })]
-#[case::in_list("k in ('a', 1)", Condition::In { field: owned("k"), values: vec![json!("a"), json!(1)], negated: false })]
-#[case::like("like(k, 'A%')", Condition::Like { field: owned("k"), pattern: owned("A%"), negated: false })]
-#[case::not_null("isnotnull(n)", Condition::Null { field: owned("n"), negated: true })]
-#[case::or("k = 1 or k = 2", Condition::Or(
-    Box::new(Condition::Compare { field: owned("k"), op: Op::Eq, value: json!(1) }),
-    Box::new(Condition::Compare { field: owned("k"), op: Op::Eq, value: json!(2) }),
+#[case::double_equals("k == 'a'", compared("k", Op::Eq, json!("a")))]
+#[case::bare_field("b", field("b"))]
+#[case::in_list("k in ('a', 1)", Expr::In(Box::new(field("k")), vec![literal(json!("a")), literal(json!(1))]))]
+#[case::like("like(k, 'A%')", Expr::Like(Box::new(field("k")), Box::new(literal(json!("A%")))))]
+#[case::not_null("isnotnull(n)", Expr::Call(owned("isnotnull"), vec![field("n")]))]
+#[case::or("k = 1 or k = 2", Expr::Join(
+    Join::Or,
+    Box::new(compared("k", Op::Eq, json!(1))),
+    Box::new(compared("k", Op::Eq, json!(2))),
 ))]
-fn conditions_are_read(#[case] condition: &str, #[case] expected: Condition) {
+#[case::a_function("length(k) > n", Expr::Compare(
+    Op::Gt,
+    Box::new(Expr::Call(owned("length"), vec![field("k")])),
+    Box::new(field("n")),
+))]
+fn conditions_are_read(#[case] condition: &str, #[case] expected: Expr) {
     let query = parse(&format!("source=a | where {condition}"));
 
     assert_eq!(

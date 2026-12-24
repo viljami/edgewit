@@ -10,12 +10,14 @@ pub mod catalog;
 pub mod cursor;
 pub mod dsl;
 pub mod expression;
+pub mod filter;
 pub mod format;
 pub mod grouped;
 pub mod kind;
 pub mod lexer;
 pub mod parser;
 pub mod rows;
+pub mod scan;
 
 /// An error as the SQL plugin answers it: a status, `type`, `reason` and `details`.
 #[derive(Debug, Clone, PartialEq, Eq)]

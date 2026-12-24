@@ -13,7 +13,11 @@ use crate::{
 };
 
 /// An index of five documents: a key, a whole number, a fraction, a date, a boolean and a text.
-async fn values(prefix: &str) -> String {
+pub async fn values(prefix: &str) -> String {
+    // OpenSearch compiles a script for each expression, and refuses more than 75 of them in five minutes. A server
+    // without the setting compiles none.
+    let rate = json!({"transient": {"script.max_compilations_rate": "10000/1m"}});
+    call("PUT", "/_cluster/settings", Some(&rate.to_string())).await;
     let index = unique_name(prefix);
     let body = json!({"mappings": {"properties": {
         "k": {"type": "keyword"}, "n": {"type": "integer"}, "f": {"type": "double"}, "ts": {"type": "date"},
@@ -39,7 +43,7 @@ async fn values(prefix: &str) -> String {
     index
 }
 
-async fn ppl(query: &str) -> (StatusCode, Value) {
+pub async fn ppl(query: &str) -> (StatusCode, Value) {
     let body = json!({"query": query}).to_string();
     call("POST", "/_plugins/_ppl", Some(&body)).await
 }

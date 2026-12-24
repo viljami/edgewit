@@ -84,7 +84,32 @@ pub fn tokens(sql: &str) -> Result<Vec<(Token, usize)>, usize> {
         at += symbol.chars().count();
         out.push((Token::Symbol(symbol), start));
     }
-    Ok(out)
+    Ok(joined(out))
+}
+
+/// `tokens` with a name and those that a dot ties to it as one, where a part is quoted: `` `o`.`x y` ``.
+fn joined(tokens: Vec<(Token, usize)>) -> Vec<(Token, usize)> {
+    let mut out: Vec<(Token, usize)> = Vec::new();
+    for (token, start) in tokens {
+        let tied = match (out.last_mut(), &token) {
+            (Some((Token::Quoted(name), _)), Token::Name(next)) if next.starts_with('.') => {
+                name.push_str(next);
+                true
+            }
+            (Some((last, _)), Token::Quoted(next)) => match last {
+                Token::Name(name) | Token::Quoted(name) if name.ends_with('.') => {
+                    *last = Token::Quoted(format!("{name}{next}"));
+                    true
+                }
+                _ => false,
+            },
+            _ => false,
+        };
+        if !tied {
+            out.push((token, start));
+        }
+    }
+    out
 }
 
 /// How long the exponent is that `chars` start with: `e3`, `E-3`, or 0 where none does.

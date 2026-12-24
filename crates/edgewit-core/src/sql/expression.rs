@@ -25,6 +25,7 @@ mod weeks;
 
 pub use bind::{Bound, bind};
 pub use eval::Context;
+pub(super) use moment::stamp;
 pub use parse::parse;
 pub use units::Unit;
 

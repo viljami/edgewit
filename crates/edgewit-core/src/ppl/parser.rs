@@ -2,30 +2,27 @@
 //! `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare`.
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/ppl/functions/>
 
-use serde_json::Value;
-
 use super::{syntax, unsupported};
 use crate::sql::{
     SqlError,
     expression::Expr,
     lexer::{Token, tokens},
-    parser::{Aggregate, Condition, Function, Order},
+    parser::{Aggregate, Function, Order},
 };
 
-mod expression;
 mod reduce;
 
 /// A query: the index expression, the search's condition, and the commands after it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Query {
     pub index: String,
-    pub filter: Option<Condition>,
+    pub filter: Option<Expr>,
     pub commands: Vec<Command>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
-    Where(Condition),
+    Where(Expr),
     /// `fields [+] a, b` keeps the fields, `fields - a, b` drops them.
     Fields {
         exclude: bool,
@@ -120,7 +117,7 @@ pub fn parse(query: &str) -> Result<Query, SqlError> {
         indices.push(parser.name()?);
     }
     let filter = if parser.at < parser.tokens.len() && !parser.peek_symbol("|") {
-        Some(parser.or()?)
+        Some(parser.expression()?)
     } else {
         None
     };
@@ -155,7 +152,7 @@ impl Parser {
         }
         self.at += 1;
         match word.as_str() {
-            "where" => Ok(Command::Where(self.or()?)),
+            "where" => Ok(Command::Where(self.expression()?)),
             "fields" => {
                 let exclude = self.take_symbol("-");
                 if !exclude {
@@ -221,6 +218,7 @@ impl Parser {
             self.take_keyword("asc");
         }
         Ok(Order {
+            expr: Expr::Field(field.clone()),
             field,
             ascending,
             nulls_first: ascending,
@@ -287,22 +285,6 @@ impl Parser {
             }
             _ => Err(self.unexpected()),
         }
-    }
-
-    fn literal(&mut self) -> Result<Value, SqlError> {
-        let value = match self.tokens.get(self.at) {
-            Some((Token::Text(text), _)) => Value::String(text.clone()),
-            Some((Token::Number(text), _)) => {
-                crate::sql::parser::number(text).ok_or_else(|| self.unexpected())?
-            }
-            Some((Token::Name(word), _)) if word.eq_ignore_ascii_case("true") => Value::Bool(true),
-            Some((Token::Name(word), _)) if word.eq_ignore_ascii_case("false") => {
-                Value::Bool(false)
-            }
-            _ => return Err(self.unexpected()),
-        };
-        self.at += 1;
-        Ok(value)
     }
 
     fn take_keyword(&mut self, keyword: &str) -> bool {

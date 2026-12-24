@@ -36,7 +36,7 @@ pub struct Select {
     pub columns: Columns,
     /// Empty without a `FROM`: the one row of a `SELECT` of values.
     pub index: String,
-    pub filter: Option<Condition>,
+    pub filter: Option<Expr>,
     /// `GROUP BY` fields.
     pub group: Vec<String>,
     /// `HAVING`: a condition on the columns of the grouped rows, by name or alias.
@@ -158,8 +158,10 @@ impl Function {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Order {
-    /// A field, an aggregate as written, or an alias.
+    /// As written: a field, an aggregate, an alias or an expression.
     pub field: String,
+    /// The same as an expression, an aggregate by its name.
+    pub expr: Expr,
     pub ascending: bool,
     /// Whether rows without the field come first: by default first ascending and last descending.
     pub nulls_first: bool,
@@ -208,6 +210,18 @@ pub enum Op {
 }
 
 impl Op {
+    /// The operator that asks the same of the two sides changed over.
+    #[must_use]
+    pub fn flipped(self) -> Self {
+        match self {
+            Self::Lt => Self::Gt,
+            Self::Le => Self::Ge,
+            Self::Gt => Self::Lt,
+            Self::Ge => Self::Le,
+            Self::Eq | Self::Ne => self,
+        }
+    }
+
     /// The operator as written.
     #[must_use]
     pub fn symbol(self) -> &'static str {

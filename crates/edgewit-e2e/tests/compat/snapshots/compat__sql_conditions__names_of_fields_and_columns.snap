@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_conditions.rs
+expression: "answers.join(\"\\n\")"
+---
+SELECT e.k, e.n FROM {index} e WHERE e.n > 1 ORDER BY e.n
+{"datarows":[["b",2],["a",3],["Ab",5]],"schema":[{"name":"k","type":"keyword"},{"name":"n","type":"integer"}],"size":3,"status":200,"total":3}
+SELECT `e`.`k`, upper(e.k) FROM {index} AS `e` ORDER BY e.n
+{"datarows":[["c","C"],["a","A"],["b","B"],["a","A"],["Ab","AB"]],"schema":[{"name":"k","type":"keyword"},{"name":"upper(e.k)","type":"keyword"}],"size":5,"status":200,"total":5}
+SELECT {index}.k FROM {index} ORDER BY {index}.n
+{"datarows":[["c"],["a"],["b"],["a"],["Ab"]],"schema":[{"name":"k","type":"keyword"}],"size":5,"status":200,"total":5}
+SELECT k AS z, count(*) AS c FROM {index} GROUP BY z ORDER BY z
+{"datarows":[["Ab",1],["a",2],["b",1],["c",1]],"schema":[{"alias":"z","name":"k","type":"keyword"},{"alias":"c","name":"count(*)","type":"long"}],"size":4,"status":200,"total":4}
+SELECT k, count(*) FROM {index} GROUP BY 1 ORDER BY 2 DESC, 1
+{"datarows":[["a",2],["Ab",1],["b",1],["c",1]],"schema":[{"name":"k","type":"keyword"},{"name":"count(*)","type":"long"}],"size":4,"status":200,"total":4}
+SELECT e.k, max(n) FROM {index} e GROUP BY e.k ORDER BY e.k
+{"datarows":[["Ab",5],["a",3],["b",2],["c",-4]],"schema":[{"name":"k","type":"keyword"},{"name":"max(n)","type":"integer"}],"size":4,"status":200,"total":4}
+SELECT DISTINCT k, b FROM {index} ORDER BY k
+{"datarows":[["Ab",false],["a",true],["b",false],["c",null]],"schema":[{"name":"k","type":"keyword"},{"name":"b","type":"boolean"}],"size":4,"status":200,"total":4}

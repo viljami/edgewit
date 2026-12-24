@@ -1,11 +1,15 @@
-//! A `SELECT` as the search it runs (ADR 0046): its condition as a query, its order as a sort, `LIMIT` and `OFFSET`
-//! as `size` and `from`, as the SQL plugin pushes them down to OpenSearch.
+//! A `SELECT` as the search it runs (ADR 0046, ADR 0238): its condition as a query, its order as a sort, `LIMIT` and
+//! `OFFSET` as `size` and `from`, as the SQL plugin pushes them down to OpenSearch. Where a part of the condition or of
+//! the order is computed on each hit, the search goes through the hits ([`super::scan`]).
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use super::{
     SqlError,
-    parser::{Condition, Op, Order, Select},
+    expression::{Context, Expr},
+    filter::filter,
+    parser::Select,
+    rows::Computed,
 };
 use crate::{
     fields,
@@ -15,131 +19,75 @@ use crate::{
 /// The most rows a statement answers: OpenSearch's result window.
 pub const MAX_ROWS: u64 = 10_000;
 
-/// The search body of `select` on an index with `mappings`.
+/// How a statement without groups gets its hits.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Search {
+    /// The search. It has no `from` and no `size` where the hits are gone through.
+    pub body: Value,
+    /// What a hit must meet besides.
+    pub rest: Vec<Computed>,
+    /// What the hits are sorted by; empty where the search sorts them.
+    pub order: Vec<Key>,
+}
+
+/// A value that hits are sorted by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Key {
+    pub value: Computed,
+    pub ascending: bool,
+    pub nulls_first: bool,
+}
+
+impl Search {
+    /// Whether the search itself answers the statement: nothing is left to compute before its rows are known.
+    #[must_use]
+    pub fn is_whole(&self) -> bool {
+        self.rest.is_empty() && self.order.is_empty()
+    }
+}
+
+/// The search of `select` on an index with `mappings`, its constants as `context` has them.
 ///
 /// # Errors
 ///
-/// A field the index does not have, or an order by a `text` field without a `keyword` multi-field.
-pub fn body(select: &Select, mappings: &Mappings) -> Result<Value, SqlError> {
-    let query = query(select, mappings)?;
-    let sort = select
-        .order
-        .iter()
-        .map(|order| self::order(order, mappings))
-        .collect::<Result<Vec<_>, _>>()?;
-    let room = MAX_ROWS.saturating_sub(select.offset);
-    let size = select.limit.map_or(room, |limit| limit.min(room));
-    let mut body = json!({"query": query, "from": select.offset, "size": size});
-    if !sort.is_empty() {
-        body["sort"] = Value::Array(sort);
-    }
-    Ok(body)
-}
-
-/// The query of `select`'s `WHERE`, or `match_all` without one.
-///
-/// # Errors
-///
-/// A field the index does not have.
-pub fn query(select: &Select, mappings: &Mappings) -> Result<Value, SqlError> {
-    match &select.filter {
-        Some(condition) => self::condition(condition, mappings),
-        None => Ok(json!({"match_all": {}})),
-    }
-}
-
-fn condition(condition: &Condition, mappings: &Mappings) -> Result<Value, SqlError> {
-    Ok(match condition {
-        Condition::And(..) => json!({"bool": {"filter": chain(condition, true, mappings)?}}),
-        Condition::Or(..) => json!({"bool": {
-            "should": chain(condition, false, mappings)?,
-            "minimum_should_match": 1,
-        }}),
-        Condition::Not(inner) => not(self::condition(inner, mappings)?),
-        Condition::Compare { field, op, value } => {
-            let field = exact(field, mappings)?;
-            match op {
-                Op::Eq => json!({"term": {field: value}}),
-                // Rows without the field are no answer to `!=`, as SQL's NULL compares to nothing.
-                Op::Ne => json!({"bool": {
-                    "filter": [{"exists": {"field": field}}],
-                    "must_not": [{"term": {field: value}}],
-                }}),
-                Op::Lt => range(&field, "lt", value),
-                Op::Le => range(&field, "lte", value),
-                Op::Gt => range(&field, "gt", value),
-                Op::Ge => range(&field, "gte", value),
-            }
+/// A field the index does not have, an order by a `text` field without a `keyword` multi-field, and a function or an
+/// operator given what it does not take.
+pub fn search(select: &Select, mappings: &Mappings, context: &Context) -> Result<Search, SqlError> {
+    let filter = filter(select.filter.as_ref(), mappings, context)?;
+    let mut search = Search {
+        body: json!({"query": filter.query}),
+        rest: filter.rest,
+        order: Vec::new(),
+    };
+    let mut sort = Vec::new();
+    for order in &select.order {
+        if let Expr::Field(field) = &order.expr {
+            let missing = if order.nulls_first { "_first" } else { "_last" };
+            let direction = if order.ascending { "asc" } else { "desc" };
+            sort.push(json!({sorted(field, mappings)?: {"order": direction, "missing": missing}}));
         }
-        Condition::In {
-            field,
-            values,
-            negated,
-        } => negated_if(
-            *negated,
-            json!({"terms": {exact(field, mappings)?: values}}),
-        ),
-        Condition::Between {
-            field,
-            low,
-            high,
-            negated,
-        } => negated_if(
-            *negated,
-            json!({"range": {exact(field, mappings)?: {"gte": low, "lte": high}}}),
-        ),
-        Condition::Like {
-            field,
-            pattern,
-            negated,
-        } => {
-            known(field, mappings)?;
-            let wildcard = json!({"wildcard": {field: {"value": wildcard(pattern), "case_insensitive": true}}});
-            negated_if(*negated, wildcard)
-        }
-        Condition::Null { field, negated } => {
-            known(field, mappings)?;
-            let exists = json!({"exists": {"field": field}});
-            if *negated { exists } else { not(exists) }
-        }
-    })
-}
-
-/// The queries of a chain of `AND`s (`and`) or of `OR`s, in order, as the clauses of one `bool`. A chain parses as a
-/// nested pair per operator; one `bool` each would nest the query past the JSON depth a search body may have.
-fn chain(condition: &Condition, and: bool, mappings: &Mappings) -> Result<Vec<Value>, SqlError> {
-    let mut operands = Vec::new();
-    let mut rest = condition;
-    while let (Condition::And(left, right), true) | (Condition::Or(left, right), false) =
-        (rest, and)
-    {
-        operands.push(right.as_ref());
-        rest = left;
     }
-    operands.push(rest);
-    operands
-        .into_iter()
-        .rev()
-        .map(|operand| self::condition(operand, mappings))
-        .collect()
-}
-
-fn range(field: &str, bound: &str, value: &Value) -> Value {
-    let mut bounds = Map::new();
-    bounds.insert(bound.to_owned(), value.clone());
-    json!({"range": {field: bounds}})
-}
-
-fn not(query: Value) -> Value {
-    json!({"bool": {"must_not": Value::Array(vec![query])}})
-}
-
-fn negated_if(negated: bool, query: Value) -> Value {
-    if negated { not(query) } else { query }
+    if sort.len() < select.order.len() {
+        for order in &select.order {
+            search.order.push(Key {
+                value: Computed::new(&order.expr, mappings, context.dialect)?,
+                ascending: order.ascending,
+                nulls_first: order.nulls_first,
+            });
+        }
+    } else if !sort.is_empty() {
+        search.body["sort"] = sort.into();
+    }
+    if search.is_whole() {
+        let room = MAX_ROWS.saturating_sub(select.offset);
+        search.body["from"] = select.offset.into();
+        search.body["size"] = select.limit.map_or(room, |limit| limit.min(room)).into();
+    }
+    Ok(search)
 }
 
 /// SQL's `LIKE` pattern as a wildcard: `%` any run, `_` one character, `\` escaping either.
-fn wildcard(pattern: &str) -> String {
+pub(super) fn wildcard(pattern: &str) -> String {
     let mut out = String::new();
     let mut chars = pattern.chars();
     while let Some(c) = chars.next() {
@@ -164,20 +112,18 @@ fn wildcard(pattern: &str) -> String {
     out
 }
 
-fn order(order: &Order, mappings: &Mappings) -> Result<Value, SqlError> {
-    let field = exact(&order.field, mappings)?;
+/// The field that sorts by `field`.
+fn sorted(field: &str, mappings: &Mappings) -> Result<String, SqlError> {
+    let field = exact(field, mappings)?;
     if matches!(fields::lookup(mappings, &field), Some(FieldType::Text(_))) {
         return Err(SqlError::unsupported(&format!(
             "An order by the text field [{field}]"
         )));
     }
-    Ok(json!({field: {
-        "order": if order.ascending { "asc" } else { "desc" },
-        "missing": if order.nulls_first { "_first" } else { "_last" },
-    }}))
+    Ok(field)
 }
 
-fn known<'a>(field: &str, mappings: &'a Mappings) -> Result<&'a FieldType, SqlError> {
+pub(super) fn known<'a>(field: &str, mappings: &'a Mappings) -> Result<&'a FieldType, SqlError> {
     fields::lookup(mappings, field).ok_or_else(|| SqlError::unknown_field(field))
 }
 

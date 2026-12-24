@@ -7,7 +7,10 @@ use crate::{
         field_not_found,
         parser::{Command, parse},
     },
-    sql::parser::{Columns, Condition, Op},
+    sql::{
+        expression::{Expr, Join},
+        parser::{Columns, Op, compared},
+    },
 };
 
 fn planned(query: &str) -> super::Plan {
@@ -25,17 +28,10 @@ fn leading_wheres_sort_and_head_run_as_the_search() {
 
     assert_eq!(
         found.select.filter,
-        Some(Condition::And(
-            Box::new(Condition::Compare {
-                field: "k".into(),
-                op: Op::Eq,
-                value: json!("x")
-            }),
-            Box::new(Condition::Compare {
-                field: "n".into(),
-                op: Op::Gt,
-                value: json!(1)
-            }),
+        Some(Expr::Join(
+            Join::And,
+            Box::new(compared("k", Op::Eq, json!("x"))),
+            Box::new(compared("n", Op::Gt, json!(1))),
         ))
     );
     assert_eq!(

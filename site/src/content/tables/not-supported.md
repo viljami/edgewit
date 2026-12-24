@@ -29,7 +29,7 @@
 
 | ISM | the actions `allocation`, `shrink`, `alias`, `notification`, `rollup`, `transform`, `search_only`, `stop_replication` and `convert_index_to_remote` |
 
-| SQL and PPL | expressions in `WHERE`, `GROUP BY` and `ORDER BY`; PPL commands not listed above |
+| SQL and PPL | expressions in `GROUP BY`, `HAVING` and aggregates; PPL commands not listed above |
 
 | Security | Kerberos and client certificates for users; `api/securityconfig`, `allowlist`, `nodesdn`, `ssl`, `cache`; aggregations and sorts on a masked field (403) |
 

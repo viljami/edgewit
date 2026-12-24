@@ -7,7 +7,9 @@ use super::{field_not_found, parser::Command, unsupported};
 use crate::{
     mapping::{FieldType, Mappings},
     sql::{
-        SqlError, catalog, grouped,
+        SqlError, catalog,
+        expression::{Bound, Context, Dialect, Expr, bind},
+        grouped,
         kind::Kind,
         rows::{self, Column},
     },
@@ -117,15 +119,26 @@ impl Table {
             .ok_or_else(|| field_not_found(name))
     }
 
+    /// `expr` on the fields a command may name.
+    fn bound(&self, expr: &Expr) -> Result<Bound, SqlError> {
+        bind(expr, Dialect::Ppl, &|field| {
+            self.field(field).map(|found| found.kind)
+        })
+    }
+
     fn run(mut self, command: &Command) -> Result<Self, SqlError> {
         match command {
             Command::Where(condition) => {
-                let mut names = Vec::new();
-                grouped::fields_of(condition, &mut names);
-                for name in &names {
-                    self.field(name)?;
+                let bound = self.bound(condition)?;
+                let context = Context::new(Dialect::Ppl);
+                let mut kept = Vec::new();
+                for row in self.rows {
+                    let field = |field: &str| row.get(field).cloned().unwrap_or(Value::Null);
+                    if bound.is_met(&context, &field)? {
+                        kept.push(row);
+                    }
                 }
-                self.rows.retain(|row| grouped::holds(condition, row));
+                self.rows = kept;
             }
             Command::Fields {
                 exclude: false,

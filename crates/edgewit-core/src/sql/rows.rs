@@ -7,7 +7,7 @@ use super::{
     SqlError,
     expression::{Bound, Context, Dialect, Expr, bind},
     kind::Kind,
-    parser::{Columns, Expression, Function, Item, Select},
+    parser::{Columns, Expression, Function, Item, Order, Select},
 };
 use crate::{
     date_format, date_render, fields, geo, java_hash,
@@ -43,6 +43,72 @@ impl PartialEq for Computed {
 
 impl Eq for Computed {}
 
+impl Computed {
+    /// `expr` on an index with `mappings`.
+    ///
+    /// # Errors
+    ///
+    /// A field the index does not have, and a function or an operator given what it does not take.
+    pub fn new(expr: &Expr, mappings: &Mappings, dialect: Dialect) -> Result<Self, SqlError> {
+        let bound = bind(expr, dialect, &|name| {
+            field_kind(name, mappings).map(Kind::from)
+        })?;
+        let mut names = Vec::new();
+        expr.fields(&mut names);
+        let fields = names
+            .into_iter()
+            .filter_map(|name| Column::of_field(name, mappings))
+            .collect();
+        Ok(Self {
+            expr: expr.clone(),
+            fields,
+            bound,
+        })
+    }
+
+    /// `expr`, a condition, on an index with `mappings`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Computed::new`], and an expression that is true of nothing, such as a number.
+    pub fn condition(expr: &Expr, mappings: &Mappings, dialect: Dialect) -> Result<Self, SqlError> {
+        let found = Self::new(expr, mappings, dialect)?;
+        let is_condition = matches!(found.bound.kind.core(), "BOOLEAN" | "UNDEFINED")
+            || matches!(expr, Expr::Regexp(..));
+        if is_condition {
+            return Ok(found);
+        }
+        Err(SqlError::semantic(format!(
+            "A condition must be a boolean, but got [{}]",
+            found.bound.kind.core()
+        )))
+    }
+
+    /// The value on the hit with `source`.
+    ///
+    /// # Errors
+    ///
+    /// A value that cannot be computed.
+    pub fn value(&self, source: &Value, context: &Context) -> Result<Value, SqlError> {
+        self.bound
+            .evaluate(context, &|name| self.read(name, source))
+    }
+
+    /// Whether the hit with `source` meets the expression, a condition.
+    ///
+    /// # Errors
+    ///
+    /// A value that cannot be computed.
+    pub fn is_met(&self, source: &Value, context: &Context) -> Result<bool, SqlError> {
+        self.bound.is_met(context, &|name| self.read(name, source))
+    }
+
+    fn read(&self, name: &str, source: &Value) -> Value {
+        let field = self.fields.iter().find(|field| field.name == name);
+        field.map_or(Value::Null, |field| field.read(source))
+    }
+}
+
 impl Column {
     /// A column of a field, or of a value that is no expression, named `name`.
     #[must_use]
@@ -69,6 +135,11 @@ impl Column {
 }
 
 impl Column {
+    /// The field's value in `source`.
+    fn read(&self, source: &Value) -> Value {
+        value_at(source, &self.path).map_or(Value::Null, |value| cell(&self.kind, value))
+    }
+
     /// The column as the answer's `schema` lists it.
     #[must_use]
     pub fn schema(&self) -> Value {
@@ -122,43 +193,24 @@ fn computed(item: &Item, mappings: &Mappings) -> Result<Option<Computed>, SqlErr
     let Item::Expression(expression) = item else {
         return Ok(None);
     };
-    let bound = bind(&expression.expr, Dialect::Sql, &|name| {
-        field_kind(name, mappings).map(Kind::from)
-    })?;
-    let mut names = Vec::new();
-    expression.expr.fields(&mut names);
-    let fields = names
-        .into_iter()
-        .filter_map(|name| Column::of_field(name, mappings))
-        .collect();
-    Ok(Some(Computed {
-        expr: expression.expr.clone(),
-        fields,
-        bound,
-    }))
+    Computed::new(&expression.expr, mappings, Dialect::Sql).map(Some)
 }
 
-/// Refuses what Edgewit does not do with computed columns yet: group or aggregate beside them, or order by them.
+/// Refuses what Edgewit does not do with expressions yet: group or aggregate beside them, or order groups by them.
 fn refuse_computed(select: &Select, columns: &[Column]) -> Result<(), SqlError> {
-    let computed: Vec<&Column> = columns
-        .iter()
-        .filter(|column| column.computed.is_some())
-        .collect();
-    if computed.is_empty() {
+    if !select.is_grouped() {
         return Ok(());
     }
-    if select.is_grouped() {
+    if columns.iter().any(|column| column.computed.is_some()) {
         return Err(SqlError::unsupported(
             "An expression column beside GROUP BY or an aggregate",
         ));
     }
-    let named = |field: &str| {
-        computed
-            .iter()
-            .any(|column| column.name == field || column.alias.as_deref() == Some(field))
-    };
-    if select.order.iter().any(|order| named(&order.field)) {
-        return Err(SqlError::unsupported("An ORDER BY on an expression column"));
+    let is_field = |order: &Order| matches!(order.expr, Expr::Field(_));
+    if !select.order.iter().all(is_field) {
+        return Err(SqlError::unsupported(
+            "An expression in the ORDER BY of groups",
+        ));
     }
     Ok(())
 }
@@ -203,17 +255,11 @@ pub fn hash_order(mut names: Vec<String>) -> Vec<String> {
 ///
 /// Those of a computed column's value.
 pub fn row(columns: &[Column], source: &Value, context: &Context) -> Result<Vec<Value>, SqlError> {
-    let read = |column: &Column| {
-        value_at(source, &column.path).map_or(Value::Null, |value| cell(&column.kind, value))
-    };
     columns
         .iter()
         .map(|column| match &column.computed {
-            Some(computed) => computed.bound.evaluate(context, &|name| {
-                let field = computed.fields.iter().find(|field| field.name == name);
-                field.map_or(Value::Null, read)
-            }),
-            None => Ok(read(column)),
+            Some(computed) => computed.value(source, context),
+            None => Ok(column.read(source)),
         })
         .collect()
 }
