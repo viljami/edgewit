@@ -92,6 +92,9 @@ impl<'a> Levels<'a> {
     /// The value of source `depth` that a row shows for `key`, as `flatten` reads it.
     fn shown(&self, depth: usize, key: &Key) -> Value {
         let (spec, plan) = self.levels[depth];
+        if matches!(key, Key::Nothing) {
+            return Value::Null;
+        }
         let (value, text) = shown_key(&spec.kind, plan, key);
         let text = text.map(Value::String);
         match (&spec.kind, &spec.source.format) {
@@ -154,13 +157,7 @@ fn page(
     let Some(depth) = chains.first().map(|(keys, _)| keys.len()) else {
         return;
     };
-    let directed = |order: Ordering| {
-        if levels.levels[depth].0.descending {
-            order.reverse()
-        } else {
-            order
-        }
-    };
+    let spec = levels.levels[depth].0;
     let mut found: Vec<(Value, &[Key], &Key, &Bucket)> = chains
         .iter()
         .flat_map(|(keys, chain)| {
@@ -168,13 +165,13 @@ fn page(
             buckets.map(|(key, bucket)| (levels.shown(depth, key), keys.as_slice(), key, bucket))
         })
         .collect();
-    found.sort_by(|a, b| directed(value_order(Some(&a.0), Some(&b.0))));
+    found.sort_by(|a, b| spec.compare(Some(&a.0), Some(&b.0)));
     for same in found.chunk_by(|a, b| value_order(Some(&a.0), Some(&b.0)).is_eq()) {
         if rows.len() >= size {
             return;
         }
         let past = after.map_or(Ordering::Greater, |after| {
-            directed(value_order(Some(&same[0].0), Some(after[depth])))
+            spec.compare(Some(&same[0].0), Some(after[depth]))
         });
         if past.is_lt() || past.is_eq() && levels.is_last(depth) {
             continue;

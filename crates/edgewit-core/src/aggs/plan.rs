@@ -147,7 +147,13 @@ pub fn resolve(aggs: &[Agg], mappings: &Mappings) -> Result<Vec<Plan>, IndexErro
 
 /// Resolves `aggs` on the objects at `scope`, empty for documents.
 fn resolve_in(aggs: &[Agg], mappings: &Mappings, scope: &str) -> Result<Vec<Plan>, IndexError> {
-    aggs.iter().map(|agg| plan(agg, mappings, scope)).collect()
+    let resolved = aggs.iter().map(|agg| {
+        if let AggKind::Composite(composite) = &agg.kind {
+            composite.check()?;
+        }
+        plan(agg, mappings, scope)
+    });
+    resolved.collect()
 }
 
 /// The name of the type of `field` at `path` in errors.
@@ -376,7 +382,7 @@ fn no_ranges(agg: &Agg) -> IndexError {
 /// The aggregation's `missing` value as `typed` reads it.
 fn missing(agg: &Agg, typed: &Typed) -> Result<Option<Val>, IndexError> {
     let Some(value) = &agg.source.missing else {
-        return Ok(None);
+        return Ok(agg.source.has_missing.then_some(Val::Nothing));
     };
     match (typed.read(value), typed.unreadable(value)) {
         (None, Some(refused)) => Err(refused),

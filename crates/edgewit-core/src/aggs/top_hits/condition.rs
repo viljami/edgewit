@@ -72,6 +72,10 @@ fn with_value(agg: &Agg, field: &str, bucket: &Value, length: Option<&str>) -> O
         });
     }
     let key = bucket.get("key");
+    if agg.source.has_missing && key == Some(&Value::Null) {
+        // `missing_bucket` of a `composite`.
+        return Some(without(field));
+    }
     let range = |gte: Option<Value>, lt: Option<Value>, format: Option<&str>| {
         let mut bounds = Map::new();
         bounds.extend(gte.map(|gte| ("gte".to_owned(), gte)));
