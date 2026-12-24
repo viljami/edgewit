@@ -91,7 +91,7 @@ fn the_body_it_is_sent_on_with_asks_the_same(#[case] body: Value) {
 )]
 #[case::analyzer(
     json!({"per_field_analyzer": {"a": 3}}),
-    "expecting the analyzer at [a] to be a String, but found [VALUE_NUMBER] instead"
+    "expecting the analyzer at [a] to be a String, but found [class java.lang.Integer] instead"
 )]
 #[case::document(json!({"doc": 3}), "failed to parse term vectors request. field [doc] must be an object")]
 #[case::id_after(

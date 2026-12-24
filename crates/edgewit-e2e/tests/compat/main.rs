@@ -145,6 +145,7 @@ mod metadata_fields;
 mod metadata_queries;
 mod metric_aggs;
 mod mget;
+mod more_like_this;
 mod msearch;
 mod multi_match;
 mod multi_terms;

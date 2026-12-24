@@ -1,0 +1,10 @@
+---
+source: crates/edgewit-e2e/tests/compat/more_like_this.rs
+expression: all
+---
+{
+  "{boost:2,fields:[t],include:true,like:{_id:0,routing:r},min_doc_freq:1,min_term_freq:1}": "(like:null)^2.0",
+  "{boost:2,fields:[t],like:[quick dog,fox],min_doc_freq:1,min_term_freq:1}": "(like:[quick dog, fox])^2.0",
+  "{fields:[i],like:a,min_doc_freq:1,min_term_freq:1}": false,
+  "{fields:[t],include:true,like:[{_id:0,routing:r},fox],min_doc_freq:1,min_term_freq:1}": "like:[fox]"
+}

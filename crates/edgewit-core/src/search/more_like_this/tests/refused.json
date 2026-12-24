@@ -1,0 +1,22 @@
+[
+  ["{}", "requires 'like' to be specified"],
+  ["{\"like\": []}", "requires 'like' to be specified"],
+  ["{\"like\": \"a\", \"fields\": []}", "requires 'fields' to be non-empty"],
+  ["{\"like\": [null]}", "Content of 'like' parameter should either be a string or an object"],
+  ["{\"like\": [[\"a\"]]}", "Content of 'like' parameter should either be a string or an object"],
+  ["{\"like\": \"a\", \"analyzer\": [\"standard\"]}", "[mlt] query does not support [analyzer]"],
+  ["{\"like\": \"a\", \"fields\": \"t\"}", "[mlt] query does not support [fields]"],
+  ["{\"like\": \"a\", \"min_shingle\": 1}", "[mlt] query does not support [min_shingle]"],
+  ["{\"like\": \"a\", \"max_query_terms\": 0}", "requires 'maxQueryTerms' to be greater than 0"],
+  ["{\"like\": \"a\", \"include\": \"yes\"}", "Failed to parse value [yes] as only [true] or [false] are allowed."],
+  ["{\"like\": \"a\", \"min_doc_freq\": \"x\"}", "For input string: \"x\""],
+  ["{\"like\": {}}", "failed to parse More Like This item. neither [id] nor [doc] is specified!"],
+  ["{\"like\": {\"_id\": \"0\", \"doc\": {}}}", "either [id] or [doc] can be specified, but not both!"],
+  ["{\"like\": {\"id\": \"0\"}}", "unknown field [id]"],
+  ["{\"like\": {\"_id\": \"0\", \"fields\": \"t\"}}", "field [fields] must be an array"],
+  ["{\"like\": {\"_id\": \"0\", \"version\": \"x\"}}", "For input string: \"x\""],
+  ["{\"like\": {\"_id\": \"0\", \"version_type\": \"x\"}}", "No version type match [x]"],
+  ["{\"like\": {\"_id\": \"0\", \"per_field_analyzer\": {\"t\": 1}}}", "but found [class java.lang.Integer] instead"],
+  ["{\"like\": {\"_id\": \"0\", \"per_field_analyzer\": {\"t\": 5000000000}}}", "but found [class java.lang.Long] instead"],
+  ["{\"like\": {\"_id\": \"0\", \"per_field_analyzer\": {\"t\": 1.5}}}", "but found [class java.lang.Double] instead"]
+]

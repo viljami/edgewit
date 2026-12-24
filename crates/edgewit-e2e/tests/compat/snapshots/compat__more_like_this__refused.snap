@@ -1,0 +1,38 @@
+---
+source: crates/edgewit-e2e/tests/compat/more_like_this.rs
+expression: compared(queries).await
+---
+{
+  "[]": "400 Bad Request parsing_exception parsing_exception [more_like_this] query malformed, no start_object after query name",
+  "{analyzer:[standard],fields:[t],like:a,min_doc_freq:1,min_term_freq:1}": "400 Bad Request parsing_exception parsing_exception [mlt] query does not support [analyzer]",
+  "{boost:x,fields:[t],like:a,min_doc_freq:1,min_term_freq:1}": "400 Bad Request number_format_exception number_format_exception For input string: \\x\\",
+  "{boost_terms:-2,fields:[t],like:quick,min_doc_freq:1,min_term_freq:1}": "400 Bad Request search_phase_execution_exception illegal_argument_exception boost must be a positive float, got -2.0",
+  "{fields:[],like:a,min_doc_freq:1,min_term_freq:1}": "400 Bad Request parsing_exception parsing_exception more_like_this requires 'fields' to be non-empty",
+  "{fields:[_id],like:a,min_doc_freq:1,min_term_freq:1}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: more_like_this only supports text/keyword fields: [_id]",
+  "{fields:[i],like:a,min_doc_freq:1,min_term_freq:1}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: more_like_this only supports text/keyword fields: [i]",
+  "{fields:[m],like:a,min_doc_freq:1,min_term_freq:1}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: more_like_this only supports text/keyword fields: [m]",
+  "{fields:[nn],like:a,min_doc_freq:1,min_term_freq:1}": "",
+  "{fields:[t,null],like:a,min_doc_freq:1,min_term_freq:1}": "500 Internal Server Error illegal_state_exception illegal_state_exception Can't get text on a VALUE_NULL at 1:59",
+  "{fields:[t],include:yes,like:a,min_doc_freq:1,min_term_freq:1}": "400 Bad Request illegal_argument_exception illegal_argument_exception Failed to parse value [yes] as only [true] or [false] are allowed.",
+  "{fields:[t],like:[[a]],min_doc_freq:1,min_term_freq:1}": "400 Bad Request illegal_argument_exception illegal_argument_exception Content of 'like' parameter should either be a string or an object",
+  "{fields:[t],like:[],min_doc_freq:1,min_term_freq:1}": "400 Bad Request parsing_exception parsing_exception more_like_this requires 'like' to be specified",
+  "{fields:[t],like:[null],min_doc_freq:1,min_term_freq:1}": "400 Bad Request illegal_argument_exception illegal_argument_exception Content of 'like' parameter should either be a string or an object",
+  "{fields:[t],like:a,max_query_terms:0,min_doc_freq:1,min_term_freq:1}": "400 Bad Request illegal_argument_exception illegal_argument_exception requires 'maxQueryTerms' to be greater than 0",
+  "{fields:[t],like:a,min_doc_freq:1,min_shingle:1,min_term_freq:1}": "400 Bad Request parsing_exception parsing_exception [mlt] query does not support [min_shingle]",
+  "{fields:[t],like:a,min_doc_freq:1,min_term_freq:1,minimum_should_match:x}": "400 Bad Request search_phase_execution_exception number_format_exception For input string: \\x\\",
+  "{fields:[t],like:a,min_doc_freq:1,min_term_freq:1,stop_words:a}": "400 Bad Request parsing_exception parsing_exception [mlt] query does not support [stop_words]",
+  "{fields:[t],like:a,min_doc_freq:x,min_term_freq:1}": "400 Bad Request number_format_exception number_format_exception For input string: \\x\\",
+  "{fields:[t],like:null,min_doc_freq:1,min_term_freq:1}": "400 Bad Request parsing_exception parsing_exception more_like_this requires 'like' to be specified",
+  "{fields:[t],like:{_id:0,doc:{}},min_doc_freq:1,min_term_freq:1}": "400 Bad Request parse_exception parse_exception failed to parse More Like This item. either [id] or [doc] can be specified, but not both!",
+  "{fields:[t],like:{_id:0,fields:t},min_doc_freq:1,min_term_freq:1}": "400 Bad Request parse_exception parse_exception failed to parse More Like This item. field [fields] must be an array",
+  "{fields:[t],like:{_id:0,per_field_analyzer:{t:1}},min_doc_freq:1,min_term_freq:1}": "400 Bad Request parse_exception parse_exception expecting the analyzer at [t] to be a String, but found [class java.lang.Integer] instead",
+  "{fields:[t],like:{_id:0,version:x},min_doc_freq:1,min_term_freq:1}": "400 Bad Request illegal_argument_exception illegal_argument_exception For input string: \\x\\",
+  "{fields:[t],like:{_id:0,version_type:x},min_doc_freq:1,min_term_freq:1}": "400 Bad Request illegal_argument_exception illegal_argument_exception No version type match [x]",
+  "{fields:[t],like:{_id:0},min_doc_freq:1,min_term_freq:1}": "1: 0.65322185, 2: 0.73181844, 3: 1.215011, 4: 0.74144197, 5: 0.45496494, 6: 0.5563663",
+  "{fields:[t],like:{_id:null},min_doc_freq:1,min_term_freq:1}": "500 Internal Server Error illegal_state_exception illegal_state_exception Can't get text on a VALUE_NULL at 1:74",
+  "{fields:[t],like:{id:0},min_doc_freq:1,min_term_freq:1}": "400 Bad Request parse_exception parse_exception failed to parse More Like This item. unknown field [id]",
+  "{fields:[t],like:{},min_doc_freq:1,min_term_freq:1}": "400 Bad Request parse_exception parse_exception failed to parse More Like This item. neither [id] nor [doc] is specified!",
+  "{fields:t,like:a,min_doc_freq:1,min_term_freq:1}": "400 Bad Request parsing_exception parsing_exception [mlt] query does not support [fields]",
+  "{like:a}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: [more_like_this] query cannot infer the field to analyze the free text, you should update the [index.query.default_field] index setting to a field that exists in the mapping or set the [fields] option in the query.",
+  "{}": "400 Bad Request parsing_exception parsing_exception more_like_this requires 'like' to be specified"
+}

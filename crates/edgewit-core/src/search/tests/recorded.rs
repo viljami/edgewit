@@ -90,9 +90,15 @@ impl Texts {
 
     /// `id:score` for each hit of `query`, or `! ` and an error's reason.
     pub fn found(&self, query: &Value) -> String {
+        self.found_with(query, false)
+    }
+
+    /// [`Self::found`], scored as `dfs_query_then_fetch` asks when `dfs` is true.
+    pub fn found_with(&self, query: &Value, dfs: bool) -> String {
         let body = json!({"query": query, "size": 50});
         let node = json_tree::parse(&body.to_string()).unwrap();
-        let request = request::search(Some(&node), None, None).unwrap();
+        let mut request = request::search(Some(&node), None, None).unwrap();
+        request.dfs = dfs;
         let hits = match search(&self.engine.targets("i").unwrap(), &request) {
             Ok(found) => found.hits,
             Err(error) => {

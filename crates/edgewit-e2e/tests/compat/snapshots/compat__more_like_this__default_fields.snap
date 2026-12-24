@@ -1,0 +1,8 @@
+---
+source: crates/edgewit-e2e/tests/compat/more_like_this.rs
+expression: all
+---
+{
+  "quick dog": "0: 0.45496494, 1: 0.37503865, 2: 0.24219644, 4: 0.30050868, 5: 0.22748247, 6: 0.5563663",
+  "{_id:0,routing:r}": ""
+}

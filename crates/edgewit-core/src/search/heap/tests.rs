@@ -61,3 +61,13 @@ fn an_empty_one_has_nothing_to_replace() {
 
     assert_eq!(heap.first(), None);
 }
+
+#[test]
+fn entries_are_taken_out_from_the_smallest_on() {
+    let mut heap = of(&[(3, 'a'), (1, 'b'), (1, 'c'), (2, 'd')]);
+
+    let taken: Vec<_> = std::iter::from_fn(|| heap.pop()).collect();
+
+    // The last entry goes to the front, so of equal ones another may come first than was added first.
+    assert_eq!(taken, [(1, 'b'), (1, 'c'), (2, 'd'), (3, 'a')]);
+}
