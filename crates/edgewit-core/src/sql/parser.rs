@@ -7,12 +7,14 @@ use serde_json::{Number, Value};
 
 use super::{
     SqlError,
+    expression::Expr,
     lexer::{Token, tokens},
 };
 
 mod catalog;
 mod column;
 mod condition;
+mod names;
 mod statement;
 
 pub use statement::{
@@ -33,7 +35,7 @@ pub fn parse(sql: &str) -> Result<Statement, SqlError> {
     }
     let mut parser = Parser {
         text: sql.to_owned(),
-        tokens: read,
+        tokens: names::unqualified(read),
         at: 0,
     };
     let statement = if parser.take_keyword("SELECT") {
@@ -87,21 +89,29 @@ impl Parser {
     }
 
     fn select(&mut self) -> Result<Select, SqlError> {
+        let is_distinct = self.is_distinct();
         let columns = self.columns()?;
         if columns.are_values() && (self.at == self.tokens.len() || self.peek_symbol(";")) {
             return Ok(Select::of_values(columns));
         }
         self.keyword("FROM")?;
         let index = self.name()?;
+        // The name that `tokens` left out of the fields already.
+        if self.is_alias() {
+            self.name()?;
+        }
         let filter = if self.take_keyword("WHERE") {
-            Some(self.or()?)
+            Some(self.condition()?)
         } else {
             None
         };
         let mut group = Vec::new();
         if self.take_keyword("GROUP") {
             self.keyword("BY")?;
-            group = self.list(Self::name)?;
+            group = self.list(|parser| parser.group(&columns))?;
+        }
+        if is_distinct && group.is_empty() {
+            group = names::distinct(&columns)?;
         }
         let having = if self.take_keyword("HAVING") {
             Some(self.or()?)
@@ -110,7 +120,7 @@ impl Parser {
         };
         let order = if self.take_keyword("ORDER") {
             self.keyword("BY")?;
-            self.list(Self::order)?
+            self.list(|parser| Ok(parser.order()?.on(&columns)))?
         } else {
             Vec::new()
         };
@@ -147,7 +157,10 @@ impl Parser {
     }
 
     /// One or more of what `item` reads, separated by commas.
-    fn list<T>(&mut self, item: fn(&mut Self) -> Result<T, SqlError>) -> Result<Vec<T>, SqlError> {
+    fn list<T>(
+        &mut self,
+        item: impl Fn(&mut Self) -> Result<T, SqlError>,
+    ) -> Result<Vec<T>, SqlError> {
         let mut items = vec![item(self)?];
         while self.take_symbol(",") {
             items.push(item(self)?);
@@ -163,7 +176,13 @@ impl Parser {
     }
 
     fn order(&mut self) -> Result<Order, SqlError> {
-        let field = self.operand()?;
+        let (field, expr) = match self.aggregate()? {
+            Some(aggregate) => (aggregate.name.clone(), Expr::Field(aggregate.name)),
+            None => match self.item()? {
+                Item::Expression(expression) => (expression.name, expression.expr),
+                item => (item.name().to_owned(), Expr::Field(item.name().to_owned())),
+            },
+        };
         let ascending = if self.take_keyword("DESC") {
             false
         } else {
@@ -181,6 +200,7 @@ impl Parser {
         }
         Ok(Order {
             field,
+            expr,
             ascending,
             nulls_first,
         })
@@ -326,4 +346,14 @@ pub(crate) fn select_of(sql: &str) -> Select {
         Ok(Statement::Select(select)) => *select,
         other => panic!("not a SELECT: {other:?}"),
     }
+}
+
+/// The field `name` compared with `value`, for tests.
+#[cfg(test)]
+pub(crate) fn compared(name: &str, op: Op, value: Value) -> Expr {
+    Expr::Compare(
+        op,
+        Box::new(Expr::Field(name.to_owned())),
+        Box::new(Expr::Literal(value)),
+    )
 }

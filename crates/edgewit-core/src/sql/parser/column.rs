@@ -1,10 +1,7 @@
 //! A column of a `SELECT`: an aggregate, a field or an expression (ADR 0050), and its alias.
 
 use super::{Column, Expression, Item, Parser, Token, is_reserved};
-use crate::sql::{
-    SqlError,
-    expression::{self, Dialect, Expr},
-};
+use crate::sql::{SqlError, expression::Expr};
 
 impl Parser {
     pub(super) fn column(&mut self) -> Result<Column, SqlError> {
@@ -12,21 +9,28 @@ impl Parser {
             Some(aggregate) => Item::Aggregate(aggregate),
             None => self.item()?,
         };
-        // `AS` is optional before an alias.
-        let named = self.take_keyword("AS")
-            || matches!(self.tokens.get(self.at), Some((Token::Name(word), _)) if !is_reserved(word))
-            || matches!(self.tokens.get(self.at), Some((Token::Quoted(_), _)));
-        let alias = if named { Some(self.name()?) } else { None };
+        let alias = if self.is_alias() {
+            Some(self.name()?)
+        } else {
+            None
+        };
         Ok(Column { item, alias })
     }
 
+    /// Whether an alias comes next, after an optional `AS`.
+    pub(super) fn is_alias(&mut self) -> bool {
+        self.take_keyword("AS")
+            || match self.tokens.get(self.at) {
+                Some((Token::Name(word), _)) => !is_reserved(word),
+                Some((Token::Quoted(_), _)) => true,
+                _ => false,
+            }
+    }
+
     /// A field, or an expression named as written, without the spaces after it.
-    fn item(&mut self) -> Result<Item, SqlError> {
+    pub(super) fn item(&mut self) -> Result<Item, SqlError> {
         let start = self.at;
-        let mut at = self.at;
-        let expr = expression::parse(&self.tokens, &mut at, Dialect::Sql, is_reserved)
-            .map_err(|bad| self.unexpected_at(bad))?;
-        self.at = at;
+        let expr = self.condition()?;
         if let Expr::Field(name) = expr {
             return Ok(Item::Field(name));
         }

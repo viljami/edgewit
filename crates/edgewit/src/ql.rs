@@ -13,7 +13,7 @@ use edgewit_core::{
     restrict::restrict_meta,
     search::{self, request::SearchRequest},
     settings::Level,
-    sql::{Failure, SqlError, dsl, grouped, parser::Select, rows::Column},
+    sql::{Failure, SqlError, dsl, expression::Context, grouped, parser::Select, rows::Column},
 };
 use serde_json::Value;
 
@@ -21,7 +21,7 @@ use crate::{
     cluster::{Cluster, search::error_body},
     error::OpenSearchError,
     preference::Preference,
-    search::{Sent, listening, run},
+    search::{Sent, listening, run, scroll::Holders},
     security::restrictions::{self, Reader},
 };
 
@@ -32,7 +32,12 @@ pub(crate) struct Runner<'a> {
     pub cluster: Option<&'a Arc<Cluster>>,
     pub reader: &'a Reader,
     pub wrap: fn(&Failure) -> SqlError,
+    /// What the scrolls it goes through the hits with are kept in, for `owner`.
+    pub held: Holders,
+    pub owner: Option<String>,
 }
+
+mod scan;
 
 impl Runner<'_> {
     /// `error` as the language answers it.
@@ -101,13 +106,14 @@ impl Runner<'_> {
         &self,
         select: &Select,
         mappings: &Mappings,
+        context: &Context,
     ) -> Result<Vec<Value>, SqlError> {
-        let body = dsl::body(select, mappings)?;
-        let answered = self.search(&select.index, &body).await?;
-        Ok(answered["hits"]["hits"]
-            .as_array()
-            .map(|hits| hits.iter().map(source).collect())
-            .unwrap_or_default())
+        let search = dsl::search(select, mappings, context)?;
+        if !search.is_whole() {
+            return self.scanned(search, select, context).await;
+        }
+        let answered = self.search(&select.index, &search.body).await?;
+        Ok(sources(&answered))
     }
 
     /// The rows of a grouped `select`: its groups, pass by pass and page by page.
@@ -115,14 +121,20 @@ impl Runner<'_> {
         &self,
         select: &Select,
         columns: &[Column],
-        mappings: &Mappings,
+        (mappings, context): (&Mappings, &Context),
     ) -> Result<Vec<Vec<Value>>, SqlError> {
         let aggregates = grouped::aggregates(select);
         let mut groups = Vec::new();
         for missing in grouped::passes(select) {
             let mut after = None;
             loop {
-                let body = grouped::body(select, &aggregates, mappings, &missing, after.as_ref())?;
+                let body = grouped::body(
+                    select,
+                    &aggregates,
+                    (mappings, context),
+                    &missing,
+                    after.as_ref(),
+                )?;
                 let answered = self.search(&select.index, &body).await?;
                 let (page, next) = grouped::page(select, &aggregates, &missing, &answered);
                 groups.extend(page);
@@ -155,6 +167,12 @@ pub(crate) fn merged(indices: &[(String, Mappings)]) -> Mappings {
         }
     }
     mappings
+}
+
+/// The sources of the hits of `answered`.
+fn sources(answered: &Value) -> Vec<Value> {
+    let hits = answered["hits"]["hits"].as_array();
+    hits.into_iter().flatten().map(source).collect()
 }
 
 /// The source of `hit`, with the metadata fields that a statement may name.

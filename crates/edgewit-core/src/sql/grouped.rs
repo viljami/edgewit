@@ -8,6 +8,8 @@ use serde_json::{Map, Value, json};
 
 use super::{
     SqlError, catalog, dsl,
+    expression::Context,
+    filter::filter,
     parser::{Aggregate, Columns, Condition, Function, Item, Op, Order, Select, aggregate_named},
     rows::{self, Column},
 };
@@ -68,7 +70,7 @@ pub fn passes(select: &Select) -> Vec<Vec<bool>> {
 pub fn body(
     select: &Select,
     aggregates: &[Aggregate],
-    mappings: &Mappings,
+    (mappings, context): (&Mappings, &Context),
     missing: &[bool],
     after: Option<&Value>,
 ) -> Result<Value, SqlError> {
@@ -78,7 +80,13 @@ pub fn body(
             metrics.insert(format!("a{number}"), metric);
         }
     }
-    let mut query = dsl::query(select, mappings)?;
+    let filter = filter(select.filter.as_ref(), mappings, context)?;
+    if !filter.rest.is_empty() {
+        return Err(SqlError::unsupported(
+            "A condition on an expression beside GROUP BY or an aggregate",
+        ));
+    }
+    let mut query = filter.query;
     let mut sources = Vec::new();
     let mut absent = Vec::new();
     for (number, (field, missing)) in select.group.iter().zip(missing).enumerate() {
@@ -372,6 +380,32 @@ pub(crate) fn compare(left: &Value, right: &Value) -> Option<Ordering> {
     }
 }
 
+/// The order of two values: `null` first or last whichever way the others go.
+pub(crate) fn compare_values(
+    (left, right): (&Value, &Value),
+    ascending: bool,
+    nulls_first: bool,
+) -> Ordering {
+    let null = if nulls_first {
+        Ordering::Less
+    } else {
+        Ordering::Greater
+    };
+    match (left.is_null(), right.is_null()) {
+        (true, true) => Ordering::Equal,
+        (true, false) => null,
+        (false, true) => null.reverse(),
+        (false, false) => {
+            let ordering = compare(left, right).unwrap_or(Ordering::Equal);
+            if ascending {
+                ordering
+            } else {
+                ordering.reverse()
+            }
+        }
+    }
+}
+
 /// The order of two grouped rows by `order`: `null` first or last as each order asks.
 pub(crate) fn compare_rows(
     order: &[Order],
@@ -383,31 +417,7 @@ pub(crate) fn compare_rows(
             left.get(&by.field).unwrap_or(&Value::Null),
             right.get(&by.field).unwrap_or(&Value::Null),
         );
-        let ordering = match (left.is_null(), right.is_null()) {
-            (true, true) => Ordering::Equal,
-            (true, false) => {
-                if by.nulls_first {
-                    Ordering::Less
-                } else {
-                    Ordering::Greater
-                }
-            }
-            (false, true) => {
-                if by.nulls_first {
-                    Ordering::Greater
-                } else {
-                    Ordering::Less
-                }
-            }
-            (false, false) => {
-                let ordering = compare(left, right).unwrap_or(Ordering::Equal);
-                if by.ascending {
-                    ordering
-                } else {
-                    ordering.reverse()
-                }
-            }
-        };
+        let ordering = compare_values((left, right), by.ascending, by.nulls_first);
         if ordering != Ordering::Equal {
             return ordering;
         }

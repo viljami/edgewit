@@ -89,6 +89,30 @@ impl Bound {
         }
     }
 
+    /// Whether the row that `field` reads meets the expression, as a `WHERE` asks. `NULL` is not met, and in SQL its
+    /// `NOT` is, as in OpenSearch, where a condition is a filter.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Bound::evaluate`].
+    pub fn is_met(
+        &self,
+        context: &Context,
+        field: &dyn Fn(&str) -> Value,
+    ) -> Result<bool, SqlError> {
+        let of = |inner: &Self| inner.is_met(context, field);
+        match &self.node {
+            Node::Join(Join::And, left, right) => Ok(of(left)? && of(right)?),
+            Node::Join(Join::Or, left, right) => Ok(of(left)? || of(right)?),
+            Node::Not(inner) if context.dialect == Dialect::Sql => Ok(!of(inner)?),
+            _ => match self.value(context, field) {
+                // `REGEXP` is 1 or 0 in SQL.
+                Ok(value) => Ok(matches!(value, Val::Bool(true) | Val::Whole(1))),
+                Err(bad) => Err(bad.error(context.dialect)),
+            },
+        }
+    }
+
     pub(super) fn value(
         &self,
         context: &Context,
