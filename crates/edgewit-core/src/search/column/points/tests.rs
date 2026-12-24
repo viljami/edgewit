@@ -14,7 +14,7 @@ fn segment(documents: &[Value]) -> SegmentReader {
     let (store, _) = Store::over(Box::new(RamDirectory::create()), 15_000_000).unwrap();
     let mut memory = Memory::new(store.searcher().schema(), store.schema_fields()).unwrap();
     for document in documents {
-        let values = indexed(&mappings, &document.to_string());
+        let values = indexed(&mappings, "1", &document.to_string());
         memory.add((None, None), &values).unwrap();
     }
     memory.searcher().unwrap().segment_reader(0).clone()

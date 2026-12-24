@@ -1,0 +1,88 @@
+---
+source: crates/edgewit-e2e/tests/compat/join.rs
+expression: "[&fields[&name][\"mappings\"], &caps[\"fields\"], &others[\"fields\"]]"
+---
+[
+  {
+    "_parent_join": {
+      "full_name": "_parent_join",
+      "mapping": {
+        "_parent_join": {
+          "doc_values": false,
+          "index": false,
+          "type": "parent_join"
+        }
+      }
+    },
+    "j": {
+      "full_name": "j",
+      "mapping": {
+        "j": {
+          "eager_global_ordinals": true,
+          "relations": {
+            "answer": "vote",
+            "question": [
+              "answer",
+              "note.short"
+            ]
+          },
+          "type": "join"
+        }
+      }
+    },
+    "j#answer": {
+      "full_name": "j#answer",
+      "mapping": {
+        "j#answer": {
+          "type": "parent"
+        }
+      }
+    },
+    "j#question": {
+      "full_name": "j#question",
+      "mapping": {
+        "j#question": {
+          "type": "parent"
+        }
+      }
+    }
+  },
+  {
+    "_feature": {
+      "_feature": {
+        "aggregatable": false,
+        "searchable": false,
+        "type": "_feature"
+      }
+    },
+    "_parent_join": {
+      "parent_join": {
+        "aggregatable": false,
+        "searchable": false,
+        "type": "parent_join"
+      }
+    },
+    "j": {
+      "join": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "join"
+      }
+    },
+    "j#answer": {
+      "parent": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "parent"
+      }
+    },
+    "j#question": {
+      "parent": {
+        "aggregatable": true,
+        "searchable": true,
+        "type": "parent"
+      }
+    }
+  },
+  {}
+]

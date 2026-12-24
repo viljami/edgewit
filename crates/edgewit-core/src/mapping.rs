@@ -17,9 +17,11 @@ pub use completion::{CompletionField, ContextField, ContextKind};
 pub(crate) use constant::misfit;
 pub use feature::is_feature;
 use field::parse_field;
+pub use join::Join;
 pub use knn::{KnnField, SearchedBy, has_direction, has_length};
 pub use malformed::Skips;
 pub use options::Options;
+pub use relation::Relation;
 use render::render_properties;
 pub(super) use root::parse_dynamic;
 pub use root::{Detection, Dynamic, Restricted};
@@ -126,6 +128,7 @@ impl MappingUpdate {
                 "properties" => {
                     update.properties = parse_properties(value, "", &mut update.options)?;
                     root::check(&update.properties)?;
+                    join::settle(&mut update.properties, &mut update.options)?;
                 }
                 "_meta" if value.is_object() => update.meta = Some(value.clone()),
                 "_routing" => update.routing_required = Some(routing::parse(value)?),
@@ -329,6 +332,7 @@ mod feature;
 mod field;
 pub(crate) mod flat;
 mod given;
+mod join;
 mod knn;
 mod limits;
 mod malformed;
@@ -337,6 +341,7 @@ mod merge;
 pub mod multi;
 mod normalizer;
 mod options;
+mod relation;
 mod render;
 mod root;
 pub mod routing;

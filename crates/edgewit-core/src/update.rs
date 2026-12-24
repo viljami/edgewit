@@ -9,7 +9,7 @@ use serde_json::{Map, Value, value::RawValue};
 
 use crate::{
     data_stream::{self, Op},
-    document::{self, Rules},
+    document::{self, Routed, Rules},
     error::{ErrorKind, IndexError},
     if_match::{self, IfMatch},
     shard::Change,
@@ -200,7 +200,11 @@ impl UpdateRequest {
         let original = document::parse(current.source.as_bytes())?;
         let mut merged = original.clone();
         merge(&mut merged, doc);
-        document::check(rules, id, &merged)?;
+        let rules = match (rules.routed, &current.routing) {
+            (Routed::By(_), Some(routing)) => rules.routed_by(Some(routing)),
+            _ => *rules,
+        };
+        document::check(&rules, id, &merged)?;
         if self.detect_noop && merged == original {
             return Ok(Change::Noop);
         }

@@ -1,0 +1,110 @@
+---
+source: crates/edgewit-e2e/tests/compat/join_queries.rs
+expression: out
+---
+[
+  [
+    "1",
+    {
+      "has_child": {
+        "query": {
+          "match": {
+            "t": "oven"
+          }
+        },
+        "score_mode": "sum",
+        "type": "answer"
+      }
+    },
+    true,
+    {
+      "description": "A match, join value 1",
+      "details": [],
+      "value": 0.5874628
+    },
+    "LateParsingQuery {joinField=j#question}"
+  ],
+  [
+    "10",
+    {
+      "has_child": {
+        "query": {
+          "match": {
+            "t": "oven"
+          }
+        },
+        "score_mode": "sum",
+        "type": "answer"
+      }
+    },
+    false,
+    {
+      "description": "Not a match, join value 10",
+      "details": [],
+      "value": 0.0
+    },
+    "LateParsingQuery {joinField=j#question}"
+  ],
+  [
+    "9",
+    {
+      "has_child": {
+        "query": {
+          "match": {
+            "t": "oven"
+          }
+        },
+        "score_mode": "sum",
+        "type": "answer"
+      }
+    },
+    false,
+    {
+      "description": "Not a match",
+      "details": [],
+      "value": 0.0
+    },
+    "LateParsingQuery {joinField=j#question}"
+  ],
+  [
+    "3",
+    {
+      "has_parent": {
+        "parent_type": "question",
+        "query": {
+          "match": {
+            "t": "bread"
+          }
+        },
+        "score": true
+      }
+    },
+    true,
+    {
+      "description": "A match, join value 1",
+      "details": [],
+      "value": 0.6196825
+    },
+    "LateParsingQuery {joinField=j#question}"
+  ],
+  [
+    "5",
+    {
+      "has_parent": {
+        "parent_type": "question",
+        "query": {
+          "match": {
+            "t": "bread"
+          }
+        }
+      }
+    },
+    false,
+    {
+      "description": "Not a match, join value 2",
+      "details": [],
+      "value": 0.0
+    },
+    "LateParsingQuery {joinField=j#question}"
+  ]
+]

@@ -1,0 +1,140 @@
+---
+source: crates/edgewit-e2e/tests/compat/join.rs
+expression: out
+---
+[
+  [
+    "_update/3",
+    {
+      "doc": {
+        "n": 11
+      }
+    },
+    "updated"
+  ],
+  [
+    "_update/3?routing=1",
+    {
+      "doc": {
+        "n": 12
+      }
+    },
+    "updated"
+  ],
+  [
+    "_update/3",
+    {
+      "doc": {
+        "j": {
+          "parent": "2"
+        }
+      }
+    },
+    "updated"
+  ],
+  [
+    "_update/3",
+    {
+      "doc": {
+        "j": {
+          "name": "other"
+        }
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "_update/new",
+    {
+      "doc": {
+        "j": {
+          "name": "answer",
+          "parent": "1"
+        }
+      },
+      "doc_as_upsert": true
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "_update/new?routing=1",
+    {
+      "doc": {
+        "j": {
+          "name": "answer",
+          "parent": "1"
+        }
+      },
+      "doc_as_upsert": true
+    },
+    "created"
+  ],
+  [
+    200,
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      null,
+      null
+    ]
+  ],
+  [
+    "3",
+    "1",
+    {
+      "j": {
+        "name": "answer",
+        "parent": "2"
+      },
+      "k": "a",
+      "n": 12,
+      "t": "use an oven"
+    }
+  ],
+  [
+    "4",
+    "1",
+    {
+      "j": {
+        "name": "answer",
+        "parent": "1"
+      },
+      "k": "b",
+      "n": 21,
+      "t": "use an oven and yeast"
+    }
+  ],
+  [
+    "5",
+    "1",
+    {
+      "j": {
+        "name": "answer",
+        "parent": 2
+      },
+      "k": "b",
+      "n": 30,
+      "t": "boil water oven"
+    }
+  ],
+  [
+    "new",
+    "1",
+    {
+      "j": {
+        "name": "answer",
+        "parent": "1"
+      }
+    }
+  ]
+]

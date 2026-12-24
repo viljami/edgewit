@@ -329,6 +329,7 @@ fn check_field(targets: &[Target], field: &str) -> Result<(), IndexError> {
             }
             Some(kind)
                 if fields::is_reserved(field)
+                    || meta.mappings.is_joined(field)
                     || matches!(
                         kind,
                         FieldType::Text(_)

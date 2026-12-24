@@ -14,7 +14,6 @@ use crate::{decimal::Factor, error::IndexError};
 /// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
 pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
     "derived",
-    "join",
     "percolator",
     "semantic",
     "sparse_vector",

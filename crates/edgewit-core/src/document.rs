@@ -11,9 +11,8 @@ use serde_json::{Map, Value};
 
 use crate::{
     analysis::params,
-    catalog::IndexMeta,
     completion,
-    data_stream::{Backing, check_timestamp},
+    data_stream::check_timestamp,
     error::IndexError,
     fields::{self, Conflicts},
     mapping::{Dynamic, FieldType, Mappings, Properties, alias, flat, misfit, typing, uncoerced},
@@ -32,40 +31,6 @@ pub fn parse(body: &[u8]) -> Result<Map<String, Value>, IndexError> {
     match serde_json::from_slice(body) {
         Ok(Value::Object(object)) => Ok(object),
         _ => Err(IndexError::mapper_parsing("failed to parse")),
-    }
-}
-
-/// What a document is checked against: an index's mappings, and how deep and how large one document may be.
-#[derive(Debug, Clone, Copy)]
-pub struct Rules<'a> {
-    pub mappings: &'a Mappings,
-    /// The mappings before the document's own new fields. An object they have may be deeper than `depth`: indices
-    /// from before the limit existed keep taking the documents they took (ADR 0109).
-    pub known: &'a Mappings,
-    /// `index.mapping.depth.limit`: how deep a document's objects may nest, and its arrays.
-    pub depth: u64,
-    /// `index.mapping.nested_objects.limit`: how many objects its `nested` fields may hold in all.
-    pub nested_objects: u64,
-    /// The data stream the index is a backing index of (ADR 0130).
-    pub data_stream: Option<&'a Backing>,
-}
-
-impl<'a> Rules<'a> {
-    /// The rules of the index `meta`. A follower index takes every document its leader took.
-    #[must_use]
-    pub fn of(meta: &'a IndexMeta) -> Self {
-        let limits = &meta.settings.limits;
-        let own = |limit| match meta.settings.follower_of {
-            Some(_) => u64::MAX,
-            None => limit,
-        };
-        Self {
-            mappings: &meta.mappings,
-            known: &meta.mappings,
-            depth: own(limits.depth()),
-            nested_objects: own(limits.nested_objects()),
-            data_stream: meta.data_stream.as_ref(),
-        }
     }
 }
 
@@ -174,7 +139,10 @@ impl Walk<'_> {
         }
         match (field, rest) {
             (FieldType::Object(inner), Some(rest)) => self.field(inner, &full, at, rest, value),
-            (_, Some(rest)) => Err(not_an_object(&full, rest, field.name())),
+            (_, Some(rest)) => {
+                let kind = self.mappings.type_name(&full, field);
+                Err(not_an_object(&full, rest, kind))
+            }
             (FieldType::Object(inner), None) => self.object_value(inner, &full, at, head, value),
             (FieldType::Alias(_), None) if is_empty(value) => Ok(()),
             (FieldType::Alias(_), None) => Err(alias::not_writable(&full)),
@@ -244,6 +212,9 @@ impl Walk<'_> {
         }
         if matches!(field, FieldType::RankFeatures) && !value.is_array() {
             return self.features(full, value);
+        }
+        if let Some(join) = self.mappings.join_at(full) {
+            return self.relation(&join, value);
         }
         if let Some(constant) = self.mappings.constant(field, full)
             && !value.is_array()
@@ -476,8 +447,10 @@ pub(crate) fn preview(value: &Value) -> String {
 mod cause;
 mod features;
 mod fits;
+mod joined;
 mod level;
 mod ranges;
+mod rules;
 mod shapes;
 pub(crate) mod spread;
 mod too_long;
@@ -485,7 +458,9 @@ mod vectors;
 
 pub(crate) use cause::of_number_or_text as cause_of;
 pub(crate) use fits::fits;
+pub use joined::Routed;
 use level::Level;
+pub use rules::Rules;
 
 #[cfg(test)]
 mod tests;

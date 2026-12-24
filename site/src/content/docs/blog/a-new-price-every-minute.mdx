@@ -1,0 +1,85 @@
+---
+title: 'A new price every minute'
+description: 'Edgewit has join fields: parents and children as documents of their own, with has_child, has_parent, parent_id and the last two bucket aggregations of OpenSearch.'
+date: 2026-12-24T15:10:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A kettle has forty offers. One of them changes, and one document is written.'
+---
+
+A price comparison knows 200,000 products and 800,000 offers. A description changes once a year. Prices change all day.
+
+Keep the offers inside the product, and a new price writes the product again with all its offers. Keep them apart, and "kettles in stock
+for less than 38" needs two searches and a list of ids between them.
+
+## One index, two kinds of documents
+
+```json
+PUT /market
+{"mappings": {"properties": {
+  "kind": {"type": "join", "relations": {"product": "offer"}}
+}}}
+
+PUT /market/_doc/kettle
+{"name": "Steel kettle", "kind": "product"}
+
+PUT /market/_doc/k1?routing=kettle
+{"shop": "north", "price": 39.5, "in_stock": true, "kind": {"name": "offer", "parent": "kettle"}}
+```
+
+The price drops to 37. One small document is written:
+
+```json
+POST /market/_update/k1?routing=kettle
+{"doc": {"price": 37}}
+```
+
+And one search finds the kettle by its offer:
+
+```json
+POST /market/_search
+{"query": {"has_child": {
+  "type": "offer",
+  "query": {"bool": {"filter": [{"term": {"in_stock": true}}, {"range": {"price": {"lt": 38}}}]}},
+  "inner_hits": {}
+}}}
+```
+
+`inner_hits` says which offer it was. `has_parent` asks the other way round, and `parent_id` lists the offers of one product.
+
+## The last two
+
+[Earlier](../the-version-at-the-bottom/) we wrote that Edgewit has every bucket aggregation of OpenSearch but `children` and `parent`.
+They needed `join`. Now they are here:
+
+```json
+{"aggs": {"offers": {"children": {"type": "offer"}, "aggs": {
+  "cheapest": {"min": {"field": "price"}}
+}}}}
+```
+
+## Fast where, slow where
+
+A million documents on one 4-core machine, the best of 4 runs:
+
+| | Edgewit | OpenSearch 3.10.1 |
+|---|---|---|
+| `has_child`, 800 offers match | 5 ms | 6 ms |
+| `has_parent`, 200 products match | 5 ms | 18 ms |
+| `parent_id` | 1 ms | 3 ms |
+| `children` in each of 1,000 buckets | 308 ms | 396 ms |
+| `has_child`, all 800,000 offers match | 207 ms | 20 ms |
+| Index on disk | 54 MB | 140 MB |
+
+OpenSearch numbers every product's id at each refresh and keeps the list in memory. Edgewit reads the ids a search needs and
+keeps nothing, which costs time when a search needs them all.
+
+## Two bugs found on the way
+
+- An `_update` without a `routing` dropped the one the document had. It keeps it now.
+- One of our own tests lost 2 of 40 children when an `auto_date_histogram` merged its buckets. We fixed that before the release.
+
+301 requests went to both servers. The answers that differ are explained in
+[ADR 0232](https://github.com/viljami/edgewit/blob/main/docs/adr/0232-join.md) and the spec.
+
+[Parents and children](../../guides/parents-and-children/) has the whole example. The release is vNEXT.

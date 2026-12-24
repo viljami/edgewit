@@ -173,6 +173,12 @@ impl Catalog {
         Ok((names, alias::filters(&indices, expr)))
     }
 
+    /// The filters of [`Catalog::resolve_filtered`] as their aliases have them.
+    #[must_use]
+    pub fn filter_bodies(&self, expr: &str) -> BTreeMap<String, Vec<serde_json::Value>> {
+        alias::given_filters(&self.lock(), expr, |alias| alias.filter.clone())
+    }
+
     /// The shards that a search of `expr` with the `routing` parameter `given` reads ([`Routes::new`]).
     #[must_use]
     pub fn routes(&self, expr: &str, given: Option<&str>) -> Routes {

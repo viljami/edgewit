@@ -1,0 +1,232 @@
+---
+source: crates/edgewit-e2e/tests/compat/join.rs
+expression: out
+---
+[
+  [
+    "",
+    "question",
+    "created"
+  ],
+  [
+    "",
+    {
+      "name": "question",
+      "parent": "1"
+    },
+    "created"
+  ],
+  [
+    "",
+    {
+      "name": "answer",
+      "parent": "1"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "?routing=1",
+    "answer",
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "?routing=1",
+    {
+      "name": "answer"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "?routing=1",
+    {
+      "name": "answer",
+      "parent": null
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "?routing=1",
+    {
+      "name": "answer",
+      "parent": ""
+    },
+    "created"
+  ],
+  [
+    "?routing=1",
+    {
+      "name": "answer",
+      "parent": 1.5
+    },
+    "created"
+  ],
+  [
+    "?routing=1",
+    {
+      "name": "answer",
+      "parent": true
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "?routing=1",
+    {
+      "name": "answer",
+      "parent": [
+        "1"
+      ]
+    },
+    "created"
+  ],
+  [
+    "?routing=1",
+    {
+      "name": "answer",
+      "parent": {
+        "x": 1
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "",
+    "other",
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "",
+    {
+      "parent": "1"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "",
+    {
+      "id": "1",
+      "name": "question"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "",
+    {
+      "name": 1
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "",
+    {
+      "name": null
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "",
+    {},
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "",
+    1,
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "",
+    true,
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "",
+    null,
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    "",
+    [],
+    "created"
+  ],
+  [
+    "",
+    [
+      "question"
+    ],
+    "created"
+  ]
+]

@@ -107,6 +107,8 @@ pub enum AggKind {
     Significant(Box<super::significant::Significant>),
     /// `sampler` or `diversified_sampler`.
     Sampler(super::sample::Sampler),
+    /// `children` or `parent`.
+    Joined(super::joined::Joined),
     AutoDates(super::auto_dates::AutoDates),
     Varied(super::varied::Varied),
     Adjacency(Box<super::adjacency::Matrix>),
@@ -162,6 +164,7 @@ impl AggKind {
             Self::Significant(asked) => asked.name(),
             Self::Sampler(sampler) if sampler.each.is_none() => super::sample::NAME,
             Self::Sampler(_) => super::sample::DIVERSIFIED,
+            Self::Joined(joined) => joined.name(),
             Self::AutoDates(_) => super::auto_dates::NAME,
             Self::Varied(_) => super::varied::NAME,
             Self::Adjacency(_) => "adjacency_matrix",
@@ -242,6 +245,7 @@ impl AggKind {
             self,
             Self::Filter(_)
                 | Self::Sampler(_)
+                | Self::Joined(_)
                 | Self::Missing
                 | Self::Global
                 | Self::Nested(_)
@@ -370,6 +374,8 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
                 } else if let Some(kind) = super::filter::parse(name, &entry.name, &part.value)? {
                     (kind, Source::default())
                 } else if let Some(kind) = super::sample::parse(name, &entry.name, &part.value)? {
+                    (kind, Source::default())
+                } else if let Some(kind) = super::joined::parse(name, &entry.name, &part.value)? {
                     (kind, Source::default())
                 } else if let Some(kind) = super::pipeline::parse(name, &entry.name, &part.value)? {
                     (kind, Source::default())

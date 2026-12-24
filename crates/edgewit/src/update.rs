@@ -13,12 +13,12 @@ use axum::{
 use edgewit_core::{
     alias::routing::of_document,
     data_stream::{Op, check_write},
-    document::Rules,
+    document::{Routed, Rules},
     engine::Engine,
     error::{ErrorKind, IndexError},
     id,
     search::source::SourceFilter,
-    shard::Outcome,
+    shard::{Outcome, Write},
     store::StoredDoc,
     update::UpdateRequest,
 };
@@ -93,20 +93,24 @@ pub async fn update(
         meta.settings.followed(&meta.name)?;
         let mut mapped = false;
         for document in request.doc.iter().chain(&request.upsert) {
-            mapped |= engine.map_dynamic(&meta, &id, document)?.is_some();
+            mapped |= engine
+                .map_dynamic(&meta, &id, Routed::Part, document)?
+                .is_some();
             if mapped {
                 (meta, shard) = engine.index_routed(&index, &id, routing.as_deref())?;
             }
         }
         active.wait(&meta, &shard)?;
+        let routing = of_document(&meta, &index, routing.as_deref())?;
+        let rules = Rules::of(&meta).routed_by(routing.as_deref());
         let change = |current: Option<&StoredDoc>| {
-            request.change(&Rules::of(&meta), &id, current, &meta.name, &meta.uuid)
+            request.change(&rules, &id, current, &meta.name, &meta.uuid)
         };
         let guarded = request
             .if_match
             .guard(&meta, &id, shard.primary_term(), Box::new(change));
-        let routing = of_document(&meta, &index, routing.as_deref())?;
-        let written = shard.write_routed(&id, routing.clone(), guarded)?;
+        let write = Write::new(id.clone(), guarded).routed(routing.clone());
+        let written = shard.write_one(write.keeping_routing())?;
         if written.outcome != Outcome::Noop {
             refresh.apply(&shard)?;
         }

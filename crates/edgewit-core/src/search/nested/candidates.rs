@@ -178,7 +178,9 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::Spans(_)
         | Query::Fuzzy(_)
         | Query::QueryString(_)
-        | Query::PhrasePrefix(_) => true,
+        | Query::PhrasePrefix(_)
+        | Query::Related(_)
+        | Query::ParentId(_) => true,
     }
 }
 
@@ -194,7 +196,12 @@ fn is_weighed_field(mappings: &Mappings, field: &str) -> bool {
 #[must_use]
 pub fn reads(query: &Query) -> Option<Vec<&str>> {
     Some(match query {
-        Query::MatchAll { .. } | Query::MatchNone | Query::Nested(_) => Vec::new(),
+        // No object has a relation.
+        Query::MatchAll { .. }
+        | Query::MatchNone
+        | Query::Nested(_)
+        | Query::Related(_)
+        | Query::ParentId(_) => Vec::new(),
         Query::Ids { .. } => vec![ID],
         Query::Exists { field, .. } if field.contains('*') => return None,
         Query::Term { field, .. }

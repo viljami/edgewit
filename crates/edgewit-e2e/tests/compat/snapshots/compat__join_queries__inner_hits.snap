@@ -1,0 +1,832 @@
+---
+source: crates/edgewit-e2e/tests/compat/join_queries.rs
+expression: "queries(&name, asked).await"
+---
+[
+  [
+    {
+      "query": {
+        "has_child": {
+          "inner_hits": {},
+          "query": {
+            "match": {
+              "t": "oven"
+            }
+          },
+          "score_mode": "max",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 0.32723686,
+          "inner_hits": {
+            "answer": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "3",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": 0.32723686,
+                    "_source": {
+                      "j": {
+                        "name": "answer",
+                        "parent": "1"
+                      },
+                      "k": "a",
+                      "n": 10,
+                      "t": "use an oven"
+                    }
+                  },
+                  {
+                    "_id": "4",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": 0.2602259,
+                    "_source": {
+                      "j": {
+                        "name": "answer",
+                        "parent": "1"
+                      },
+                      "k": "b",
+                      "n": 20,
+                      "t": "use an oven and yeast"
+                    }
+                  }
+                ],
+                "max_score": 0.32723686,
+                "total": {
+                  "relation": "eq",
+                  "value": 2
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "2",
+          "_score": 0.32723686,
+          "inner_hits": {
+            "answer": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "5",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": 0.32723686,
+                    "_source": {
+                      "j": {
+                        "name": "answer",
+                        "parent": 2
+                      },
+                      "k": "b",
+                      "n": 30,
+                      "t": "boil water oven"
+                    }
+                  }
+                ],
+                "max_score": 0.32723686,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "inner_hits": {},
+          "parent_type": "question",
+          "query": {
+            "match_all": {}
+          }
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "12",
+          "_score": 1.0,
+          "inner_hits": {
+            "question": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "2",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": 1.0,
+                    "_source": {
+                      "j": {
+                        "name": "question"
+                      },
+                      "k": "b",
+                      "n": 2,
+                      "t": "how to cook rice"
+                    }
+                  }
+                ],
+                "max_score": 1.0,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "3",
+          "_score": 1.0,
+          "inner_hits": {
+            "question": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "1",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": 1.0,
+                    "_source": {
+                      "j": "question",
+                      "k": "a",
+                      "n": 1,
+                      "t": "how to bake bread"
+                    }
+                  }
+                ],
+                "max_score": 1.0,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "4",
+          "_score": 1.0,
+          "inner_hits": {
+            "question": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "1",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": 1.0,
+                    "_source": {
+                      "j": "question",
+                      "k": "a",
+                      "n": 1,
+                      "t": "how to bake bread"
+                    }
+                  }
+                ],
+                "max_score": 1.0,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "5",
+          "_score": 1.0,
+          "inner_hits": {
+            "question": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "2",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": 1.0,
+                    "_source": {
+                      "j": {
+                        "name": "question"
+                      },
+                      "k": "b",
+                      "n": 2,
+                      "t": "how to cook rice"
+                    }
+                  }
+                ],
+                "max_score": 1.0,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "6",
+          "_score": 1.0,
+          "inner_hits": {
+            "question": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "1",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": 1.0,
+                    "_source": {
+                      "j": "question",
+                      "k": "a",
+                      "n": 1,
+                      "t": "how to bake bread"
+                    }
+                  }
+                ],
+                "max_score": 1.0,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "inner_hits": {
+            "_source": false,
+            "docvalue_fields": [
+              "k"
+            ],
+            "name": "best",
+            "size": 1,
+            "sort": [
+              {
+                "n": "desc"
+              }
+            ]
+          },
+          "query": {
+            "match": {
+              "t": "oven"
+            }
+          },
+          "score_mode": "max",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 0.32723686,
+          "inner_hits": {
+            "best": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "4",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": null,
+                    "fields": {
+                      "k": [
+                        "b"
+                      ]
+                    },
+                    "sort": [
+                      20
+                    ]
+                  }
+                ],
+                "max_score": null,
+                "total": {
+                  "relation": "eq",
+                  "value": 2
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "2",
+          "_score": 0.32723686,
+          "inner_hits": {
+            "best": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "5",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": null,
+                    "fields": {
+                      "k": [
+                        "b"
+                      ]
+                    },
+                    "sort": [
+                      30
+                    ]
+                  }
+                ],
+                "max_score": null,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "inner_hits": {
+            "_source": false,
+            "docvalue_fields": [
+              "k"
+            ],
+            "name": "best",
+            "size": 1,
+            "sort": [
+              {
+                "n": "desc"
+              }
+            ]
+          },
+          "parent_type": "question",
+          "query": {
+            "match_all": {}
+          }
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "12",
+          "_score": 1.0,
+          "inner_hits": {
+            "best": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "2",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": null,
+                    "fields": {
+                      "k": [
+                        "b"
+                      ]
+                    },
+                    "sort": [
+                      2
+                    ]
+                  }
+                ],
+                "max_score": null,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "3",
+          "_score": 1.0,
+          "inner_hits": {
+            "best": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "1",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": null,
+                    "fields": {
+                      "k": [
+                        "a"
+                      ]
+                    },
+                    "sort": [
+                      1
+                    ]
+                  }
+                ],
+                "max_score": null,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "4",
+          "_score": 1.0,
+          "inner_hits": {
+            "best": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "1",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": null,
+                    "fields": {
+                      "k": [
+                        "a"
+                      ]
+                    },
+                    "sort": [
+                      1
+                    ]
+                  }
+                ],
+                "max_score": null,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "5",
+          "_score": 1.0,
+          "inner_hits": {
+            "best": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "2",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": null,
+                    "fields": {
+                      "k": [
+                        "b"
+                      ]
+                    },
+                    "sort": [
+                      2
+                    ]
+                  }
+                ],
+                "max_score": null,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "6",
+          "_score": 1.0,
+          "inner_hits": {
+            "best": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "1",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": null,
+                    "fields": {
+                      "k": [
+                        "a"
+                      ]
+                    },
+                    "sort": [
+                      1
+                    ]
+                  }
+                ],
+                "max_score": null,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "inner_hits": {
+            "_source": [
+              "n"
+            ],
+            "from": 1,
+            "highlight": {
+              "fields": {
+                "t": {}
+              }
+            }
+          },
+          "query": {
+            "match": {
+              "t": "oven"
+            }
+          },
+          "score_mode": "max",
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 0.32723686,
+          "inner_hits": {
+            "answer": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "4",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": 0.2602259,
+                    "_source": {
+                      "n": 20
+                    },
+                    "highlight": {
+                      "t": [
+                        "use an <em>oven</em> and yeast"
+                      ]
+                    }
+                  }
+                ],
+                "max_score": 0.32723686,
+                "total": {
+                  "relation": "eq",
+                  "value": 2
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "2",
+          "_score": 0.32723686,
+          "inner_hits": {
+            "answer": {
+              "hits": {
+                "hits": [],
+                "max_score": 0.32723686,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_parent": {
+          "inner_hits": {
+            "_source": [
+              "n"
+            ],
+            "from": 1,
+            "highlight": {
+              "fields": {
+                "t": {}
+              }
+            }
+          },
+          "parent_type": "question",
+          "query": {
+            "match_all": {}
+          }
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "12",
+          "_score": 1.0,
+          "inner_hits": {
+            "question": {
+              "hits": {
+                "hits": [],
+                "max_score": 1.0,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "3",
+          "_score": 1.0,
+          "inner_hits": {
+            "question": {
+              "hits": {
+                "hits": [],
+                "max_score": 1.0,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "4",
+          "_score": 1.0,
+          "inner_hits": {
+            "question": {
+              "hits": {
+                "hits": [],
+                "max_score": 1.0,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "5",
+          "_score": 1.0,
+          "inner_hits": {
+            "question": {
+              "hits": {
+                "hits": [],
+                "max_score": 1.0,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "_id": "6",
+          "_score": 1.0,
+          "inner_hits": {
+            "question": {
+              "hits": {
+                "hits": [],
+                "max_score": 1.0,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "has_child": {
+          "inner_hits": {
+            "_source": false
+          },
+          "query": {
+            "has_child": {
+              "inner_hits": {
+                "_source": [
+                  "k"
+                ],
+                "sort": [
+                  "n"
+                ]
+              },
+              "query": {
+                "match_all": {}
+              },
+              "type": "vote"
+            }
+          },
+          "type": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0,
+          "inner_hits": {
+            "answer": {
+              "hits": {
+                "hits": [
+                  {
+                    "_id": "3",
+                    "_index": "{index}",
+                    "_routing": "1",
+                    "_score": 1.0,
+                    "inner_hits": {
+                      "vote": {
+                        "hits": {
+                          "hits": [
+                            {
+                              "_id": "7",
+                              "_index": "{index}",
+                              "_routing": "1",
+                              "_score": null,
+                              "_source": {
+                                "k": "a"
+                              },
+                              "sort": [
+                                1
+                              ]
+                            },
+                            {
+                              "_id": "8",
+                              "_index": "{index}",
+                              "_routing": "1",
+                              "_score": null,
+                              "_source": {
+                                "k": "z"
+                              },
+                              "sort": [
+                                2
+                              ]
+                            }
+                          ],
+                          "max_score": null,
+                          "total": {
+                            "relation": "eq",
+                            "value": 2
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "max_score": 1.0,
+                "total": {
+                  "relation": "eq",
+                  "value": 1
+                }
+              }
+            }
+          }
+        }
+      ],
+      null
+    ]
+  ]
+]

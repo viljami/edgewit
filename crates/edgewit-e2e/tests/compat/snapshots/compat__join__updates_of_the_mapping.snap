@@ -1,0 +1,299 @@
+---
+source: crates/edgewit-e2e/tests/compat/join.rs
+expression: out
+---
+[
+  [
+    {
+      "j": {
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    true,
+    {
+      "eager_global_ordinals": true,
+      "relations": {
+        "answer": "vote",
+        "question": [
+          "answer",
+          "note.short"
+        ]
+      },
+      "type": "join"
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short",
+            "like"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    true,
+    {
+      "eager_global_ordinals": true,
+      "relations": {
+        "answer": "vote",
+        "question": [
+          "answer",
+          "like",
+          "note.short"
+        ]
+      },
+      "type": "join"
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Mapper for [j] conflicts with existing mapping:\n[cannot remove child [like] in join field [j], cannot remove child [note.short] in join field [j]]",
+      "illegal_argument_exception",
+      "Mapper for [j] conflicts with existing mapping:\n[cannot remove child [like] in join field [j], cannot remove child [note.short] in join field [j]]"
+    ],
+    {
+      "eager_global_ordinals": true,
+      "relations": {
+        "answer": "vote",
+        "question": [
+          "answer",
+          "like",
+          "note.short"
+        ]
+      },
+      "type": "join"
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "question": [
+            "answer",
+            "note.short",
+            "like"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Mapper for [j] conflicts with existing mapping:\n[cannot remove parent [answer] in join field [j]]",
+      "illegal_argument_exception",
+      "Mapper for [j] conflicts with existing mapping:\n[cannot remove parent [answer] in join field [j]]"
+    ],
+    {
+      "eager_global_ordinals": true,
+      "relations": {
+        "answer": "vote",
+        "question": [
+          "answer",
+          "like",
+          "note.short"
+        ]
+      },
+      "type": "join"
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "answer": [
+            "vote"
+          ],
+          "page": "note",
+          "question": [
+            "answer",
+            "note.short",
+            "like"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    true,
+    {
+      "eager_global_ordinals": true,
+      "relations": {
+        "answer": "vote",
+        "page": "note",
+        "question": [
+          "answer",
+          "like",
+          "note.short"
+        ]
+      },
+      "type": "join"
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "answer": [
+            "vote"
+          ],
+          "page": [
+            "note",
+            "question"
+          ],
+          "question": [
+            "answer",
+            "note.short",
+            "like"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    true,
+    {
+      "eager_global_ordinals": true,
+      "relations": {
+        "answer": "vote",
+        "page": [
+          "note",
+          "question"
+        ],
+        "question": [
+          "answer",
+          "like",
+          "note.short"
+        ]
+      },
+      "type": "join"
+    }
+  ],
+  [
+    {
+      "j": {
+        "relations": {
+          "answer": [
+            "vote"
+          ],
+          "like": "x",
+          "page": "note",
+          "question": [
+            "answer",
+            "note.short",
+            "like"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "Mapper for [j] conflicts with existing mapping:\n[cannot create parent [like] from an existing child, cannot remove child [question] in join field [j]]",
+      "illegal_argument_exception",
+      "Mapper for [j] conflicts with existing mapping:\n[cannot create parent [like] from an existing child, cannot remove child [question] in join field [j]]"
+    ],
+    {
+      "eager_global_ordinals": true,
+      "relations": {
+        "answer": "vote",
+        "page": [
+          "note",
+          "question"
+        ],
+        "question": [
+          "answer",
+          "like",
+          "note.short"
+        ]
+      },
+      "type": "join"
+    }
+  ],
+  [
+    {
+      "j": {
+        "type": "keyword"
+      }
+    },
+    [
+      "illegal_argument_exception",
+      "mapper [j] cannot be changed from type [join] to [keyword]",
+      "illegal_argument_exception",
+      "mapper [j] cannot be changed from type [join] to [keyword]"
+    ],
+    {
+      "eager_global_ordinals": true,
+      "relations": {
+        "answer": "vote",
+        "page": [
+          "note",
+          "question"
+        ],
+        "question": [
+          "answer",
+          "like",
+          "note.short"
+        ]
+      },
+      "type": "join"
+    }
+  ],
+  [
+    {
+      "other": {
+        "relations": {
+          "answer": "vote",
+          "question": [
+            "answer",
+            "note.short"
+          ]
+        },
+        "type": "join"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "Field [_parent_join] is defined more than once",
+      "mapper_parsing_exception",
+      "Field [_parent_join] is defined more than once"
+    ],
+    {
+      "eager_global_ordinals": true,
+      "relations": {
+        "answer": "vote",
+        "page": [
+          "note",
+          "question"
+        ],
+        "question": [
+          "answer",
+          "like",
+          "note.short"
+        ]
+      },
+      "type": "join"
+    }
+  ]
+]

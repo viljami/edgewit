@@ -2,7 +2,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::error::ErrorKind;
+use crate::{catalog::IndexMeta, error::ErrorKind};
 
 fn index(dynamic: &str) -> IndexMeta {
     let mappings = Mappings::parse(&json!({

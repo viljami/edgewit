@@ -80,10 +80,7 @@ pub(super) fn render_hit<'a>(
     let raw_source = sources.next().unwrap_or_default();
     // A custom routing is kept as a second `_source` value (ADR 0097).
     if let Some(routing) = sources.next() {
-        out.insert(
-            "_routing".into(),
-            String::from_utf8_lossy(routing).into_owned().into(),
-        );
+        out.insert("_routing".into(), String::from_utf8_lossy(routing).into());
     }
     let bytes = &*crate::restrict::source(meta, raw_source);
     if request.source.enabled {
@@ -99,8 +96,9 @@ pub(super) fn render_hit<'a>(
     if !(request.fields.is_empty() && request.docvalue_fields.is_empty()) {
         let text = String::from_utf8_lossy(bytes);
         let docvalue = &request.docvalue_fields;
-        let mut shown = fetch_fields::render(&meta.mappings, &text, &request.fields, docvalue)
-            .map_err(|err| err.on_shard(&meta.name))?;
+        let mut shown =
+            fetch_fields::render(&meta.mappings, (id, &text), &request.fields, docvalue)
+                .map_err(|err| err.on_shard(&meta.name))?;
         let of_hit = [
             (ID, id.into()),
             (INDEX, meta.name.as_str().into()),

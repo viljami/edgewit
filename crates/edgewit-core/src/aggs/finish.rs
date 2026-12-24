@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::{Agg, empty_terms, plan::Plan, sample, significant::background, state::State};
+use super::{Agg, empty_terms, joined, plan::Plan, sample, significant::background, state::State};
 use crate::{
     breaker::Charge,
     catalog::IndexMeta,
@@ -33,6 +33,7 @@ pub fn finish(
     states: &mut [State],
     shard: &Shard<'_>,
 ) -> Result<(), IndexError> {
+    joined::settle(aggs, plans, vec![&mut *states], shard)?;
     empty_terms::fill(aggs, plans, states, shard.ctx, shard.visible)?;
     background::settle(aggs, plans, states, shard.ctx, shard.visible)?;
     sample::settle(aggs, plans, states, shard)

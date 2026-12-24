@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use tantivy::SegmentOrdinal;
 
-use super::{state::Bucket, values::Key};
+use super::{request::Agg, state::Bucket, values::Key};
 use crate::breaker;
 
 /// Numbers whose slots would be more than this many have none, and a block is not counted per slot past it: both would
@@ -55,6 +55,20 @@ impl Keyed {
     pub fn bucket(&mut self, key: Key, make: impl FnOnce() -> Bucket) -> &mut Bucket {
         let position = self.position(key, make);
         &mut self.buckets[position]
+    }
+
+    /// Makes `bucket` one with that of `key`, or that of `key` when there is none yet.
+    pub(super) fn add(&mut self, key: Key, bucket: Bucket, agg: &Agg) {
+        let mut added = Some(bucket);
+        let made = || {
+            added
+                .take()
+                .unwrap_or_else(|| Bucket::new(&agg.subs, false))
+        };
+        let same = self.bucket(key, made);
+        if let Some(bucket) = added {
+            same.merge(bucket, agg);
+        }
     }
 
     /// The bucket of `slot` (one of `slots`) in `segment`. The first time a slot is seen in a segment, `key` gives

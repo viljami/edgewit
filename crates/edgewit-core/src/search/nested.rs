@@ -183,7 +183,12 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
 }
 
 impl ScoreMode {
-    fn parse(name: &str) -> Result<Self, IndexError> {
+    /// The mode of this `name`.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `illegal_argument_exception` for another name.
+    pub(in crate::search) fn parse(name: &str) -> Result<Self, IndexError> {
         Ok(match name {
             "avg" => Self::Avg,
             "sum" => Self::Sum,

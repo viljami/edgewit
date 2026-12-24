@@ -29,6 +29,7 @@ impl Mappings {
         self.detection.merge(&update.detection);
         self.check_normalizers(&update.options)?;
         self.check_counters(&update.options)?;
+        self.check_relations(update)?;
         self.merge_access(update)?;
         for (path, given) in &update.options {
             let current = self.options.entry(path.clone()).or_default();

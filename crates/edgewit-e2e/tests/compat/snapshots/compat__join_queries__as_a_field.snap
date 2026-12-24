@@ -1,0 +1,1138 @@
+---
+source: crates/edgewit-e2e/tests/compat/join_queries.rs
+expression: "answers(&name, asked).await"
+---
+[
+  [
+    {
+      "query": {
+        "term": {
+          "j": "question"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 0.56006527
+        },
+        {
+          "_id": "10",
+          "_score": 0.56006527
+        },
+        {
+          "_id": "2",
+          "_score": 0.56006527
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "term": {
+          "j": {
+            "boost": 2,
+            "value": "answer"
+          }
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "11",
+          "_score": 0.709235
+        },
+        {
+          "_id": "12",
+          "_score": 0.709235
+        },
+        {
+          "_id": "3",
+          "_score": 0.709235
+        },
+        {
+          "_id": "4",
+          "_score": 0.709235
+        },
+        {
+          "_id": "5",
+          "_score": 0.709235
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "terms": {
+          "j": [
+            "question",
+            "note.short"
+          ]
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "j": "question"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 0.56006527
+        },
+        {
+          "_id": "10",
+          "_score": 0.56006527
+        },
+        {
+          "_id": "2",
+          "_score": 0.56006527
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "j"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "j#question"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "term": {
+          "j#question": "1"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 0.362958
+        },
+        {
+          "_id": "3",
+          "_score": 0.362958
+        },
+        {
+          "_id": "4",
+          "_score": 0.362958
+        },
+        {
+          "_id": "6",
+          "_score": 0.362958
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "term": {
+          "j#answer": "3"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "3",
+          "_score": 0.37576297
+        },
+        {
+          "_id": "7",
+          "_score": 0.37576297
+        },
+        {
+          "_id": "8",
+          "_score": 0.37576297
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "j": "a"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "wildcard": {
+          "j": "*"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "11",
+          "_score": 1.0
+        },
+        {
+          "_id": "12",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "3",
+          "_score": 1.0
+        },
+        {
+          "_id": "4",
+          "_score": 1.0
+        },
+        {
+          "_id": "5",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "range": {
+          "j": {
+            "gte": "b"
+          }
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        },
+        {
+          "_id": "6",
+          "_score": 1.0
+        },
+        {
+          "_id": "7",
+          "_score": 1.0
+        },
+        {
+          "_id": "8",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "query": "question"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 0.56006527
+        },
+        {
+          "_id": "10",
+          "_score": 0.56006527
+        },
+        {
+          "_id": "2",
+          "_score": 0.56006527
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "regexp": {
+          "j": "q.*"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0
+        },
+        {
+          "_id": "10",
+          "_score": 1.0
+        },
+        {
+          "_id": "2",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "fuzzy": {
+          "j": "answer"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "11",
+          "_score": 0.3546175
+        },
+        {
+          "_id": "12",
+          "_score": 0.3546175
+        },
+        {
+          "_id": "3",
+          "_score": 0.3546175
+        },
+        {
+          "_id": "4",
+          "_score": 0.3546175
+        },
+        {
+          "_id": "5",
+          "_score": 0.3546175
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "j": "question"
+        }
+      }
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 0.56006527
+        },
+        {
+          "_id": "10",
+          "_score": 0.56006527
+        },
+        {
+          "_id": "2",
+          "_score": 0.56006527
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "sort": [
+        "j",
+        "n"
+      ]
+    },
+    [
+      [
+        {
+          "_id": "3",
+          "_score": null,
+          "sort": [
+            "answer",
+            10
+          ]
+        },
+        {
+          "_id": "4",
+          "_score": null,
+          "sort": [
+            "answer",
+            20
+          ]
+        },
+        {
+          "_id": "5",
+          "_score": null,
+          "sort": [
+            "answer",
+            30
+          ]
+        },
+        {
+          "_id": "11",
+          "_score": null,
+          "sort": [
+            "answer",
+            40
+          ]
+        },
+        {
+          "_id": "12",
+          "_score": null,
+          "sort": [
+            "answer",
+            50
+          ]
+        },
+        {
+          "_id": "6",
+          "_score": null,
+          "sort": [
+            "note.short",
+            5
+          ]
+        },
+        {
+          "_id": "1",
+          "_score": null,
+          "sort": [
+            "question",
+            1
+          ]
+        },
+        {
+          "_id": "2",
+          "_score": null,
+          "sort": [
+            "question",
+            2
+          ]
+        },
+        {
+          "_id": "10",
+          "_score": null,
+          "sort": [
+            "question",
+            3
+          ]
+        },
+        {
+          "_id": "7",
+          "_score": null,
+          "sort": [
+            "vote",
+            1
+          ]
+        },
+        {
+          "_id": "8",
+          "_score": null,
+          "sort": [
+            "vote",
+            2
+          ]
+        },
+        {
+          "_id": "9",
+          "_score": null,
+          "sort": [
+            null,
+            7
+          ]
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "sort": [
+        "j#question",
+        "n"
+      ]
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": null,
+          "sort": [
+            "1",
+            1
+          ]
+        },
+        {
+          "_id": "6",
+          "_score": null,
+          "sort": [
+            "1",
+            5
+          ]
+        },
+        {
+          "_id": "3",
+          "_score": null,
+          "sort": [
+            "1",
+            10
+          ]
+        },
+        {
+          "_id": "4",
+          "_score": null,
+          "sort": [
+            "1",
+            20
+          ]
+        },
+        {
+          "_id": "10",
+          "_score": null,
+          "sort": [
+            "10",
+            3
+          ]
+        },
+        {
+          "_id": "2",
+          "_score": null,
+          "sort": [
+            "2",
+            2
+          ]
+        },
+        {
+          "_id": "5",
+          "_score": null,
+          "sort": [
+            "2",
+            30
+          ]
+        },
+        {
+          "_id": "12",
+          "_score": null,
+          "sort": [
+            "2",
+            50
+          ]
+        },
+        {
+          "_id": "11",
+          "_score": null,
+          "sort": [
+            "nobody",
+            40
+          ]
+        },
+        {
+          "_id": "7",
+          "_score": null,
+          "sort": [
+            null,
+            1
+          ]
+        },
+        {
+          "_id": "8",
+          "_score": null,
+          "sort": [
+            null,
+            2
+          ]
+        },
+        {
+          "_id": "9",
+          "_score": null,
+          "sort": [
+            null,
+            7
+          ]
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "j",
+        "j#question",
+        "j#answer"
+      ]
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              "question"
+            ],
+            "j#question": [
+              "1"
+            ]
+          }
+        },
+        {
+          "_id": "10",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              "question"
+            ],
+            "j#question": [
+              "10"
+            ]
+          }
+        },
+        {
+          "_id": "11",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              "answer"
+            ],
+            "j#answer": [
+              "11"
+            ],
+            "j#question": [
+              "nobody"
+            ]
+          }
+        },
+        {
+          "_id": "12",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              "answer"
+            ],
+            "j#answer": [
+              "12"
+            ],
+            "j#question": [
+              "2"
+            ]
+          }
+        },
+        {
+          "_id": "2",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              "question"
+            ],
+            "j#question": [
+              "2"
+            ]
+          }
+        },
+        {
+          "_id": "3",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              "answer"
+            ],
+            "j#answer": [
+              "3"
+            ],
+            "j#question": [
+              "1"
+            ]
+          }
+        },
+        {
+          "_id": "4",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              "answer"
+            ],
+            "j#answer": [
+              "4"
+            ],
+            "j#question": [
+              "1"
+            ]
+          }
+        },
+        {
+          "_id": "5",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              "answer"
+            ],
+            "j#answer": [
+              "5"
+            ],
+            "j#question": [
+              "2"
+            ]
+          }
+        },
+        {
+          "_id": "6",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              "note.short"
+            ],
+            "j#question": [
+              "1"
+            ]
+          }
+        },
+        {
+          "_id": "7",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              "vote"
+            ],
+            "j#answer": [
+              "3"
+            ]
+          }
+        },
+        {
+          "_id": "8",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              "vote"
+            ],
+            "j#answer": [
+              "3"
+            ]
+          }
+        },
+        {
+          "_id": "9",
+          "_score": 1.0
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "fields": [
+        "j",
+        "n"
+      ]
+    },
+    [
+      [
+        {
+          "_id": "1",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              "question"
+            ],
+            "n": [
+              1
+            ]
+          }
+        },
+        {
+          "_id": "10",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              "question"
+            ],
+            "n": [
+              3
+            ]
+          }
+        },
+        {
+          "_id": "11",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              {
+                "name": "answer",
+                "parent": "nobody"
+              }
+            ],
+            "n": [
+              40
+            ]
+          }
+        },
+        {
+          "_id": "12",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              {
+                "name": "answer",
+                "parent": "2"
+              }
+            ],
+            "n": [
+              50
+            ]
+          }
+        },
+        {
+          "_id": "2",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              {
+                "name": "question"
+              }
+            ],
+            "n": [
+              2
+            ]
+          }
+        },
+        {
+          "_id": "3",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              {
+                "name": "answer",
+                "parent": "1"
+              }
+            ],
+            "n": [
+              10
+            ]
+          }
+        },
+        {
+          "_id": "4",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              {
+                "name": "answer",
+                "parent": "1"
+              }
+            ],
+            "n": [
+              20
+            ]
+          }
+        },
+        {
+          "_id": "5",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              {
+                "name": "answer",
+                "parent": 2
+              }
+            ],
+            "n": [
+              30
+            ]
+          }
+        },
+        {
+          "_id": "6",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              {
+                "name": "note.short",
+                "parent": "1"
+              }
+            ],
+            "n": [
+              5
+            ]
+          }
+        },
+        {
+          "_id": "7",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              {
+                "name": "vote",
+                "parent": "3"
+              }
+            ],
+            "n": [
+              1
+            ]
+          }
+        },
+        {
+          "_id": "8",
+          "_score": 1.0,
+          "fields": {
+            "j": [
+              {
+                "name": "vote",
+                "parent": "3"
+              }
+            ],
+            "n": [
+              2
+            ]
+          }
+        },
+        {
+          "_id": "9",
+          "_score": 1.0,
+          "fields": {
+            "n": [
+              7
+            ]
+          }
+        }
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "fields": [
+        "j#question"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "unsupported_operation_exception",
+      "Cannot fetch values for internal field [parent]."
+    ]
+  ],
+  [
+    {
+      "collapse": {
+        "field": "j"
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "unknown type for collapse field `j`, only keywords and numbers are accepted"
+    ]
+  ],
+  [
+    {
+      "collapse": {
+        "field": "j#question"
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "unknown type for collapse field `j#question`, only keywords and numbers are accepted"
+    ]
+  ]
+]

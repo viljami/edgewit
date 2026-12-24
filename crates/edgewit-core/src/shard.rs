@@ -253,7 +253,15 @@ impl Shard {
     where
         F: FnOnce(Option<&StoredDoc>) -> Result<Change, IndexError>,
     {
-        let write = Write::new(id.to_owned(), Box::new(decide)).routed(routing);
+        self.write_one(Write::new(id.to_owned(), Box::new(decide)).routed(routing))
+    }
+
+    /// Writes one document, on its own.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::write`].
+    pub fn write_one(&self, write: Write<'_>) -> Result<Written, IndexError> {
         self.write_all(vec![write])
             .pop()
             .unwrap_or_else(|| Err(io::Error::other("a batch of one wrote nothing").into()))
@@ -443,7 +451,7 @@ impl Inner {
                     seq_no: record.seq_no,
                     routing: record.routing.clone(),
                 };
-                let values = fields::indexed(&self.mappings, source);
+                let values = fields::indexed(&self.mappings, &record.id, source);
                 let indexed = if generated {
                     self.store.add(&record.id, &doc, &values)
                 } else {

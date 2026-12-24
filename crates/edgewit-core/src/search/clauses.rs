@@ -437,6 +437,7 @@ impl Counter<'_> {
                 query.places.len()
             }
             Query::Spans(query) => query.span.leaves(),
+            Query::ParentId(_) => 2,
             Query::Blended(query) => query.words.len() * query.fields.len(),
             Query::MatchPhrase(query) => {
                 let words = self.tokens(
@@ -476,6 +477,8 @@ impl Counter<'_> {
             Query::Range(range) => range.boost = 1.0,
             Query::Shape(query) => query.boost = 1.0,
             Query::RankFeature(query) => query.boost = 1.0,
+            Query::Related(query) => query.boost = 1.0,
+            Query::ParentId(query) => query.boost = 1.0,
             Query::Bool(query) => query.boost = 1.0,
             Query::MatchPhrase(query) => query.boost = 1.0,
             Query::TermPattern(query) => query.boost = 1.0,

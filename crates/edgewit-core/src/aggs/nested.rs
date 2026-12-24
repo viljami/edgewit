@@ -27,6 +27,30 @@ pub fn parse(kind: &str, name: &str, node: &Node) -> Result<Option<AggKind>, Ind
     if !matches!(kind, "nested" | "reverse_nested") {
         return Ok(None);
     }
+    let path = only_text(kind, name, node, "path")?;
+    if kind == "reverse_nested" {
+        return Ok(Some(AggKind::ReverseNested(path)));
+    }
+    let path = path.ok_or_else(|| {
+        IndexError::parsing(
+            format!("Missing [path] field for nested aggregation [{name}]"),
+            node.end,
+        )
+    })?;
+    Ok(Some(AggKind::Nested(path)))
+}
+
+/// The text at `key`, the only parameter that the aggregation of type `kind` called `name` takes.
+///
+/// # Errors
+///
+/// OpenSearch's `parsing_exception` for any other.
+pub(super) fn only_text(
+    kind: &str,
+    name: &str,
+    node: &Node,
+    key: &str,
+) -> Result<Option<String>, IndexError> {
     let Some(fields) = node.fields() else {
         return Err(IndexError::parsing(
             format!(
@@ -36,10 +60,10 @@ pub fn parse(kind: &str, name: &str, node: &Node) -> Result<Option<AggKind>, Ind
             node.pos,
         ));
     };
-    let mut path = None;
+    let mut text = None;
     for field in fields {
         match (field.name.as_str(), &field.value.kind) {
-            ("path", Kind::String(text)) => path = Some(text.clone()),
+            (given, Kind::String(value)) if given == key => text = Some(value.clone()),
             (unknown, Kind::String(_)) => {
                 return Err(IndexError::parsing(
                     format!("Unknown key for a VALUE_STRING in [{name}]: [{unknown}]."),
@@ -54,16 +78,7 @@ pub fn parse(kind: &str, name: &str, node: &Node) -> Result<Option<AggKind>, Ind
             }
         }
     }
-    if kind == "reverse_nested" {
-        return Ok(Some(AggKind::ReverseNested(path)));
-    }
-    let path = path.ok_or_else(|| {
-        IndexError::parsing(
-            format!("Missing [path] field for nested aggregation [{name}]"),
-            node.end,
-        )
-    })?;
-    Ok(Some(AggKind::Nested(path)))
+    Ok(text)
 }
 
 /// Refuses aggregations that run as searches of a bucket's documents inside one whose documents are objects
@@ -81,7 +96,9 @@ pub fn check_subs(kind: &AggKind, subs: &[Agg]) -> Result<(), IndexError> {
             kind.name()
         )));
     }
-    if (is_apart(kind) || matches!(kind, AggKind::Varied(_))) && top_hits::has_deferred(subs) {
+    if (is_nested(kind) || matches!(kind, AggKind::Sampler(_) | AggKind::Varied(_)))
+        && top_hits::has_deferred(subs)
+    {
         return Err(IndexError::illegal_argument(format!(
             "[top_hits] under [{}] is not supported by Edgewit",
             kind.name()
@@ -108,7 +125,7 @@ pub fn is_nested(kind: &AggKind) -> bool {
 /// Whether the aggregations inside collect documents of their own, not those of the block that the one of `kind` gets.
 #[must_use]
 pub fn is_apart(kind: &AggKind) -> bool {
-    is_nested(kind) || matches!(kind, AggKind::Sampler(_))
+    is_nested(kind) || matches!(kind, AggKind::Sampler(_) | AggKind::Joined(_))
 }
 
 /// Whether any of `aggs`, at any depth, reads objects.

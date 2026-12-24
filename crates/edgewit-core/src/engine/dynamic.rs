@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 use super::Engine;
 use crate::{
     catalog::IndexMeta,
-    document::{self, Rules},
+    document::{self, Routed, Rules},
     error::IndexError,
     settings::Level,
 };
@@ -24,6 +24,7 @@ impl Engine {
         &self,
         meta: &IndexMeta,
         id: &str,
+        routed: Routed<'_>,
         document: &Map<String, Value>,
     ) -> Result<Option<IndexMeta>, IndexError> {
         let Some(update) = meta.mappings.dynamic_fields(document)? else {
@@ -35,6 +36,7 @@ impl Engine {
         mapped.mappings.merge(&update)?;
         let rules = Rules {
             mappings: &mapped.mappings,
+            routed,
             ..Rules::of(meta)
         };
         document::check(&rules, id, document)?;

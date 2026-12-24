@@ -45,7 +45,7 @@ fn words(body: &Value) -> Value {
         None => FIRST.to_owned(),
     };
     let (meta, shard) = engine.read_index_routed("texts", "1", None).unwrap();
-    of((&meta, &shard), &request.asked, &source).unwrap()
+    of((&meta, &shard), &request.asked, ("1", &source)).unwrap()
 }
 
 #[test]
@@ -101,7 +101,7 @@ fn a_document_that_the_index_would_refuse() {
         ..Asked::default()
     };
 
-    let refused = of((&meta, &shard), &asked, &document.to_string()).unwrap_err();
+    let refused = of((&meta, &shard), &asked, (ONLY_ASKED, &document.to_string())).unwrap_err();
 
     assert!(refused.reason.contains(ONLY_ASKED), "{}", refused.reason);
 }

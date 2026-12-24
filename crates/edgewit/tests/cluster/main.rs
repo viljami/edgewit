@@ -34,6 +34,7 @@ mod import;
 mod inactive;
 mod index_blocks;
 mod ism_actions;
+mod joined;
 mod metrics;
 mod narrowing;
 mod next_copy;

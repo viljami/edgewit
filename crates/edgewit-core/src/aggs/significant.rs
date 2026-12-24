@@ -18,7 +18,6 @@ use super::{
     plan::Plan,
     reader::Reader,
     request::{Agg, AggKind},
-    state::Bucket,
     values::Key,
 };
 use crate::{
@@ -214,8 +213,7 @@ impl Found {
             if breaker::tripped() {
                 return;
             }
-            let same = self.buckets.bucket(key, || Bucket::new(&agg.subs, false));
-            same.merge(bucket, agg);
+            self.buckets.add(key, bucket, agg);
         }
         for (key, count) in other.counts {
             *self.counts.entry(key).or_default() += count;
