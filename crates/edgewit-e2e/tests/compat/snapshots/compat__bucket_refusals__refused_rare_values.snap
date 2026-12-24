@@ -1,0 +1,20 @@
+---
+source: crates/edgewit-e2e/tests/compat/bucket_refusals.rs
+expression: shown
+---
+{
+  "a count that is no number": "400 x_content_parse_exception: [1:57] [rare_terms] failed to parse field [max_doc_count]",
+  "a missing value with a fraction": "400 illegal_argument_exception: RareTerms aggregation does not support floating point fields.",
+  "a pattern and a list": "400 x_content_parse_exception: [1:69] [rare_terms] failed to parse field [include]",
+  "a pattern on addresses": "400 illegal_argument_exception: Aggregation [x] cannot support regular expression style include/exclude settings as they can only be applied to string fields. Use an array of values for include/exclude clauses",
+  "a pattern on numbers": "400 illegal_argument_exception: Aggregation [x] cannot support regular expression style include/exclude settings as they can only be applied to string fields. Use an array of numeric values for include/exclude clauses used to filter numeric fields",
+  "a precision of nothing": "400 x_content_parse_exception: [1:53] [rare_terms] failed to parse field [precision]",
+  "a size": "400 x_content_parse_exception: [1:41] [rare_terms] unknown field [size]",
+  "an order": "400 x_content_parse_exception: [1:41] [rare_terms] unknown field [order]",
+  "fractions": "400 illegal_argument_exception: RareTerms aggregation does not support floating point fields.",
+  "no field": "400 illegal_argument_exception: Required one of fields [field, script], but none were specified. ",
+  "none": "400 x_content_parse_exception: [1:57] [rare_terms] failed to parse field [max_doc_count]",
+  "places": "400 illegal_argument_exception: Field [at] of type [geo_point] is not supported for aggregation [rare_terms]",
+  "texts": "400 illegal_argument_exception: Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [text] in order to load field data by uninverting the inverted index. Note that this can use significant memory.",
+  "too many": "400 x_content_parse_exception: [1:57] [rare_terms] failed to parse field [max_doc_count]"
+}

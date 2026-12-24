@@ -21,6 +21,12 @@ fn buckets() -> Vec<(&'static str, Value)> {
         .map(|n| (format!("f{n}"), json!({"range": {"n": {"gte": n * 1000}}})))
         .collect();
     let ranges: Vec<Value> = (0..100).map(|n| json!({"from": n * 1000})).collect();
+    let networks: Vec<Value> = (0..100)
+        .map(|n| json!({"from": format!("10.0.{n}.0")}))
+        .collect();
+    let rings: Vec<Value> = (0..100).map(|n| json!({"from": n * 100})).collect();
+    // The matrix has at most 100 filters, and a bucket for each pair of them.
+    let overlapping = parts.clone();
     vec![
         ("terms", json!({"terms": {"field": "k", "size": DOCUMENTS}})),
         (
@@ -57,6 +63,47 @@ fn buckets() -> Vec<(&'static str, Value)> {
         ("missing", json!({"missing": {"field": "none"}})),
         ("global", json!({"global": {}})),
         ("nested", json!({"nested": {"path": "o"}})),
+        (
+            "ip_range",
+            json!({"ip_range": {"field": "ip", "ranges": networks}}),
+        ),
+        (
+            "geo_distance",
+            json!({"geo_distance": {"field": "point", "origin": "0,0", "unit": "km", "ranges": rings}}),
+        ),
+        (
+            "geohash_grid",
+            json!({"geohash_grid": {"field": "point", "precision": 12, "size": DOCUMENTS}}),
+        ),
+        (
+            "geotile_grid",
+            json!({"geotile_grid": {"field": "point", "precision": 29, "size": DOCUMENTS}}),
+        ),
+        (
+            "rare_terms",
+            json!({"rare_terms": {"field": "k", "max_doc_count": 100}}),
+        ),
+        (
+            "adjacency_matrix",
+            json!({"adjacency_matrix": {"filters": overlapping}}),
+        ),
+        (
+            "auto_date_histogram",
+            json!({"auto_date_histogram": {"field": "at", "buckets": 2000}}),
+        ),
+        (
+            "variable_width_histogram",
+            json!({"variable_width_histogram": {"field": "n", "buckets": 2000}}),
+        ),
+        (
+            "significant_terms",
+            json!({"significant_terms": {"field": "k", "size": DOCUMENTS, "min_doc_count": 1, "percentage": {}}}),
+        ),
+        ("sampler", json!({"sampler": {"shard_size": DOCUMENTS}})),
+        (
+            "diversified_sampler",
+            json!({"diversified_sampler": {"field": "k", "shard_size": DOCUMENTS}}),
+        ),
     ]
 }
 
@@ -89,6 +136,14 @@ fn leaves() -> Vec<(&'static str, Value)> {
         ("geo_bounds", json!({"geo_bounds": {"field": "point"}})),
         ("geo_centroid", json!({"geo_centroid": {"field": "point"}})),
         ("nested_terms", json!({"nested": {"path": "o"}, "aggs": {"c": {"terms": {"field": "o.v", "size": DOCUMENTS}}}})),
+        (
+            "sampled_terms",
+            json!({"sampler": {}, "aggs": {"c": {"terms": {"field": "k", "size": DOCUMENTS}}}}),
+        ),
+        (
+            "significant_text",
+            json!({"significant_text": {"field": "k", "size": DOCUMENTS, "min_doc_count": 1, "percentage": {}, "filter_duplicate_text": true}}),
+        ),
         (
             "reverse_nested",
             json!({"nested": {"path": "o"}, "aggs": {"c": {"reverse_nested": {}, "aggs": {"d": {"terms": {"field": "k", "size": DOCUMENTS}}}}}}),

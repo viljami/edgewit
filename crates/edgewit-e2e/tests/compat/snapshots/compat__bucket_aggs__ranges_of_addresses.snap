@@ -1,0 +1,273 @@
+---
+source: crates/edgewit-e2e/tests/compat/bucket_aggs.rs
+expression: shown
+---
+{
+  "blocks": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 70,
+          "key": "::/0",
+          "most": {
+            "value": 79.0
+          }
+        },
+        {
+          "doc_count": 62,
+          "from": "0.0.0.0",
+          "key": "0.0.0.0/0",
+          "most": {
+            "value": 79.0
+          },
+          "to": "::1:0:0:0"
+        },
+        {
+          "doc_count": 23,
+          "from": "10.0.0.0",
+          "key": "10.0.0.0/24",
+          "most": {
+            "value": 78.0
+          },
+          "to": "10.0.1.0"
+        },
+        {
+          "doc_count": 16,
+          "from": "10.0.1.0",
+          "key": "10.0.1.77/24",
+          "most": {
+            "value": 79.0
+          },
+          "to": "10.0.2.0"
+        },
+        {
+          "doc_count": 0,
+          "from": "255.255.255.255",
+          "key": "255.255.255.255/32",
+          "most": {
+            "value": null
+          },
+          "to": "::1:0:0:0"
+        },
+        {
+          "doc_count": 8,
+          "from": "2001:db8::",
+          "key": "docs",
+          "most": {
+            "value": 73.0
+          },
+          "to": "2001:db9::"
+        }
+      ]
+    }
+  },
+  "by key": {
+    "x": {
+      "buckets": {
+        "*-10.0.1.0": {
+          "doc_count": 23,
+          "to": "10.0.1.0"
+        },
+        "10.0.0.9-10.0.2.9": {
+          "doc_count": 40,
+          "from": "10.0.0.9",
+          "to": "10.0.2.9"
+        },
+        "10.0.1.0-*": {
+          "doc_count": 54,
+          "from": "10.0.1.0"
+        }
+      }
+    }
+  },
+  "empty ranges": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "from": "10.0.0.6",
+          "key": "10.0.0.6-10.0.0.6",
+          "to": "10.0.0.6"
+        },
+        {
+          "doc_count": 0,
+          "from": "10.0.0.9",
+          "key": "10.0.0.9-10.0.0.1",
+          "to": "10.0.0.1"
+        }
+      ]
+    }
+  },
+  "everything": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 80,
+          "key": "*-*"
+        },
+        {
+          "doc_count": 80,
+          "key": "*-*"
+        },
+        {
+          "doc_count": 70,
+          "from": "10.0.0.4",
+          "key": "k"
+        },
+        {
+          "doc_count": 70,
+          "from": "10.0.0.7",
+          "key": "1"
+        }
+      ]
+    }
+  },
+  "in the order of their bounds": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 23,
+          "key": "*-10.0.1.0",
+          "to": "10.0.1.0"
+        },
+        {
+          "doc_count": 40,
+          "from": "10.0.0.9",
+          "key": "10.0.0.9-10.0.2.9",
+          "to": "10.0.2.9"
+        },
+        {
+          "doc_count": 54,
+          "from": "10.0.1.0",
+          "key": "10.0.1.0-*"
+        }
+      ]
+    }
+  },
+  "no such field": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": "*-10.0.1.0",
+          "to": "10.0.1.0"
+        },
+        {
+          "doc_count": 0,
+          "from": "10.0.0.9",
+          "key": "10.0.0.9-10.0.2.9",
+          "to": "10.0.2.9"
+        },
+        {
+          "doc_count": 0,
+          "from": "10.0.1.0",
+          "key": "10.0.1.0-*"
+        }
+      ]
+    }
+  },
+  "no such field but a value": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": "*-10.0.1.0",
+          "to": "10.0.1.0"
+        },
+        {
+          "doc_count": 80,
+          "from": "10.0.0.9",
+          "key": "10.0.0.9-10.0.2.9",
+          "to": "10.0.2.9"
+        },
+        {
+          "doc_count": 80,
+          "from": "10.0.1.0",
+          "key": "10.0.1.0-*"
+        }
+      ]
+    }
+  },
+  "one that is no list": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": "*-10.0.0.5",
+          "to": "10.0.0.5"
+        }
+      ]
+    }
+  },
+  "the same twice": {
+    "x": {
+      "buckets": {
+        "*-10.0.0.5": {
+          "doc_count": 0,
+          "to": "10.0.0.5"
+        }
+      }
+    }
+  },
+  "with the first visit": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 16,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "7",
+                  "_score": null,
+                  "_source": {
+                    "ip": "10.0.1.21",
+                    "n": 0
+                  },
+                  "sort": [
+                    0
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 16
+              }
+            }
+          },
+          "from": "10.0.1.0",
+          "key": "10.0.1.0/24",
+          "to": "10.0.2.0"
+        },
+        {
+          "doc_count": 8,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "28",
+                  "_score": null,
+                  "_source": {
+                    "ip": "2001:db8::28",
+                    "n": 0
+                  },
+                  "sort": [
+                    0
+                  ]
+                }
+              ],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 8
+              }
+            }
+          },
+          "from": "2001:db8::",
+          "key": "2001:db8::-*"
+        }
+      ]
+    }
+  }
+}

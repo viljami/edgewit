@@ -1,0 +1,17 @@
+---
+source: crates/edgewit-e2e/tests/compat/sampler_aggs.rs
+expression: shown.await
+---
+{
+  "a size in quotes": "400 parsing_exception: Unsupported property \"shard_size\" for aggregation \"x",
+  "a text": "400 illegal_argument_exception: Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [words] in order to load field data by uninverting the inverted index. Note that this can use significant memory.",
+  "addresses": "400 illegal_argument_exception: Field [ip] of type [ip] is not supported for aggregation [diversified_sampler]",
+  "an unknown hint": "400 illegal_argument_exception: Unknown `execution_hint`: [x], expected any of [map, bytes_hash, global_ordinals]",
+  "an unknown option": "400 parsing_exception: Unsupported property \"size\" for aggregation \"x",
+  "an unknown option of a diversified one": "400 x_content_parse_exception: [1:131] [diversified_sampler] unknown field [size]",
+  "less than none of a value": "400 x_content_parse_exception: [1:152] [diversified_sampler] failed to parse field [max_docs_per_value]",
+  "no document": "400 illegal_argument_exception: numHits must be > 0; please use TotalHitCountCollectorManager if you just need the total hit count",
+  "no field": "400 illegal_argument_exception: Required one of fields [field, script], but none were specified. ",
+  "nothing inside": "500 aggregation_execution_exception: Sampler aggregation must be used with child aggregations.",
+  "several values": "400 illegal_argument_exception: Sample diversifying key must be a single valued-field"
+}

@@ -10,6 +10,7 @@ mod decimals;
 mod nanos;
 mod narrowing;
 mod new_types;
+mod objects;
 mod shapes;
 mod sorting;
 mod stop_words;

@@ -44,7 +44,7 @@ async fn nested_searches_that_read_too_much_are_refused_and_the_node_goes_on() {
         server.post("/orders/_search").json(&body)
     };
 
-    let refused = search(json!({"bool": {"must_not": [{"term": {"items.k": "k1"}}]}})).await;
+    let refused = search(json!({"match_all": {}})).await;
     refused.assert_status(StatusCode::TOO_MANY_REQUESTS);
     let error = refused.json::<Value>();
     let cause = &error["error"]["root_cause"][0];
@@ -65,9 +65,13 @@ async fn nested_searches_that_read_too_much_are_refused_and_the_node_goes_on() {
     let cause = &error["error"]["root_cause"][0];
     assert_eq!(cause["type"], "circuit_breaking_exception", "{error}");
 
-    let answer = search(json!({"term": {"items.k": "k1"}})).await;
-    answer.assert_status_ok();
-    assert_eq!(answer.json::<Value>()["hits"]["total"]["value"], 1);
+    // What the columns tell needs no objects (ADR 0219).
+    let of_one = json!({"term": {"items.k": "k1"}});
+    for (query, total) in [(json!({"bool": {"must_not": [of_one]}}), 499), (of_one, 1)] {
+        let answer = search(query).await;
+        answer.assert_status_ok();
+        assert_eq!(answer.json::<Value>()["hits"]["total"]["value"], total);
+    }
     let stats = server.get("/_nodes/stats/breaker").await.json::<Value>();
     let node = stats["nodes"]
         .as_object()

@@ -1,0 +1,25 @@
+---
+source: crates/edgewit-e2e/tests/compat/bucket_aggs.rs
+expression: distance.await
+---
+{
+  "small": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 4,
+          "key": "ud9wr"
+        },
+        {
+          "doc_count": 3,
+          "key": "ud9wv"
+        },
+        {
+          "doc_count": 3,
+          "key": "ud9wt"
+        }
+      ]
+    }
+  },
+  "too small": "400 x_content_parse_exception: [1:56] [geohash_grid] failed to parse field [precision]"
+}

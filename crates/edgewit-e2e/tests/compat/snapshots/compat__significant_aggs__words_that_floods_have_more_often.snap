@@ -1,0 +1,683 @@
+---
+source: crates/edgewit-e2e/tests/compat/significant_aggs.rs
+expression: shown.await
+---
+{
+  "among floods and fires": {
+    "x": {
+      "bg_count": 60,
+      "buckets": [
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "heavy",
+          "score": 1.0
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "rivers",
+          "score": 1.0
+        },
+        {
+          "bg_count": 32,
+          "doc_count": 30,
+          "key": "rain",
+          "score": 0.875
+        },
+        {
+          "bg_count": 28,
+          "doc_count": 15,
+          "key": "cedar",
+          "score": 0.035714285714285705
+        },
+        {
+          "bg_count": 5,
+          "doc_count": 3,
+          "key": "again",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 5,
+          "doc_count": 3,
+          "key": "and",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 5,
+          "doc_count": 3,
+          "key": "another",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 5,
+          "doc_count": 3,
+          "key": "away",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 5,
+          "doc_count": 3,
+          "key": "come",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 5,
+          "doc_count": 3,
+          "key": "day",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 5,
+          "doc_count": 3,
+          "key": "go",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 23,
+          "doc_count": 12,
+          "key": "rowan",
+          "score": 0.017391304347826084
+        },
+        {
+          "bg_count": 27,
+          "doc_count": 14,
+          "key": "ash",
+          "score": 0.017283950617283945
+        },
+        {
+          "bg_count": 27,
+          "doc_count": 14,
+          "key": "oak",
+          "score": 0.017283950617283945
+        },
+        {
+          "bg_count": 33,
+          "doc_count": 17,
+          "key": "maple",
+          "score": 0.01717171717171711
+        },
+        {
+          "bg_count": 43,
+          "doc_count": 22,
+          "key": "birch",
+          "score": 0.01705426356589141
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "from no field": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [],
+      "doc_count": 30
+    }
+  },
+  "from one other field": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 0,
+          "doc_count": 30,
+          "key": "a",
+          "score": 119.0
+        },
+        {
+          "bg_count": 0,
+          "doc_count": 30,
+          "key": "note",
+          "score": 119.0
+        },
+        {
+          "bg_count": 0,
+          "doc_count": 30,
+          "key": "second",
+          "score": 119.0
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 30,
+          "key": "again",
+          "score": 11.0
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "heavy",
+          "score": 3.0
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "rivers",
+          "score": 3.0
+        },
+        {
+          "bg_count": 37,
+          "doc_count": 30,
+          "key": "rain",
+          "score": 2.243243243243243
+        },
+        {
+          "bg_count": 43,
+          "doc_count": 12,
+          "key": "rowan",
+          "score": 0.04651162790697677
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 15,
+          "key": "cedar",
+          "score": 0.04545454545454549
+        },
+        {
+          "bg_count": 65,
+          "doc_count": 17,
+          "key": "maple",
+          "score": 0.026153846153846177
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "ash",
+          "score": 0.017283950617283945
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "oak",
+          "score": 0.017283950617283945
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 14,
+          "key": "larch",
+          "score": 0.008484848484848512
+        },
+        {
+          "bg_count": 87,
+          "doc_count": 22,
+          "key": "birch",
+          "score": 0.00842911877394633
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "from other fields": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 0,
+          "doc_count": 30,
+          "key": "flood",
+          "score": 119.0
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "heavy",
+          "score": 3.0
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "rivers",
+          "score": 3.0
+        },
+        {
+          "bg_count": 37,
+          "doc_count": 30,
+          "key": "rain",
+          "score": 2.243243243243243
+        },
+        {
+          "bg_count": 43,
+          "doc_count": 12,
+          "key": "rowan",
+          "score": 0.04651162790697677
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 15,
+          "key": "cedar",
+          "score": 0.04545454545454549
+        },
+        {
+          "bg_count": 65,
+          "doc_count": 17,
+          "key": "maple",
+          "score": 0.026153846153846177
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "ash",
+          "score": 0.017283950617283945
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "oak",
+          "score": 0.017283950617283945
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 14,
+          "key": "larch",
+          "score": 0.008484848484848512
+        },
+        {
+          "bg_count": 87,
+          "doc_count": 22,
+          "key": "birch",
+          "score": 0.00842911877394633
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "in an object": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "heavy",
+          "score": 3.0
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "rain",
+          "score": 3.0
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "rivers",
+          "score": 3.0
+        },
+        {
+          "bg_count": 43,
+          "doc_count": 12,
+          "key": "rowan",
+          "score": 0.04651162790697677
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 15,
+          "key": "cedar",
+          "score": 0.04545454545454549
+        },
+        {
+          "bg_count": 65,
+          "doc_count": 17,
+          "key": "maple",
+          "score": 0.026153846153846177
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "ash",
+          "score": 0.017283950617283945
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "oak",
+          "score": 0.017283950617283945
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 14,
+          "key": "larch",
+          "score": 0.008484848484848512
+        },
+        {
+          "bg_count": 87,
+          "doc_count": 22,
+          "key": "birch",
+          "score": 0.00842911877394633
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "of a keyword": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "flood",
+          "score": 3.0
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "some, by another score": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "heavy",
+          "score": 120.0
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "rivers",
+          "score": 120.0
+        },
+        {
+          "bg_count": 43,
+          "doc_count": 12,
+          "key": "rowan",
+          "score": 0.30202355783751134
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 15,
+          "key": "cedar",
+          "score": 0.27972027972027974
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "again",
+          "score": 0.14545454545454545
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "and",
+          "score": 0.14545454545454545
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "another",
+          "score": 0.14545454545454545
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "away",
+          "score": 0.14545454545454545
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "come",
+          "score": 0.14545454545454545
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "day",
+          "score": 0.14545454545454545
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "go",
+          "score": 0.14545454545454545
+        },
+        {
+          "bg_count": 65,
+          "doc_count": 17,
+          "key": "maple",
+          "score": 0.1006993006993007
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "ash",
+          "score": 0.04489337822671156
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "oak",
+          "score": 0.04489337822671156
+        },
+        {
+          "bg_count": 87,
+          "doc_count": 22,
+          "key": "birch",
+          "score": 0.013932427725531174
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 14,
+          "key": "larch",
+          "score": 0.011188811188811189
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "stems": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "heavi",
+          "score": 3.0
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "river",
+          "score": 3.0
+        },
+        {
+          "bg_count": 37,
+          "doc_count": 30,
+          "key": "rain",
+          "score": 2.243243243243243
+        },
+        {
+          "bg_count": 43,
+          "doc_count": 12,
+          "key": "rowan",
+          "score": 0.04651162790697677
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 15,
+          "key": "cedar",
+          "score": 0.04545454545454549
+        },
+        {
+          "bg_count": 65,
+          "doc_count": 17,
+          "key": "mapl",
+          "score": 0.026153846153846177
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "again",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "anoth",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "awai",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "come",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "dai",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "go",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "ash",
+          "score": 0.017283950617283945
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "oak",
+          "score": 0.017283950617283945
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 14,
+          "key": "larch",
+          "score": 0.008484848484848512
+        },
+        {
+          "bg_count": 87,
+          "doc_count": 22,
+          "key": "birch",
+          "score": 0.00842911877394633
+        }
+      ],
+      "doc_count": 30
+    }
+  },
+  "words": {
+    "x": {
+      "bg_count": 120,
+      "buckets": [
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "heavy",
+          "score": 3.0
+        },
+        {
+          "bg_count": 30,
+          "doc_count": 30,
+          "key": "rivers",
+          "score": 3.0
+        },
+        {
+          "bg_count": 37,
+          "doc_count": 30,
+          "key": "rain",
+          "score": 2.243243243243243
+        },
+        {
+          "bg_count": 43,
+          "doc_count": 12,
+          "key": "rowan",
+          "score": 0.04651162790697677
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 15,
+          "key": "cedar",
+          "score": 0.04545454545454549
+        },
+        {
+          "bg_count": 65,
+          "doc_count": 17,
+          "key": "maple",
+          "score": 0.026153846153846177
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "again",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "and",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "another",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "away",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "come",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "day",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 10,
+          "doc_count": 3,
+          "key": "go",
+          "score": 0.020000000000000014
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "ash",
+          "score": 0.017283950617283945
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "oak",
+          "score": 0.017283950617283945
+        },
+        {
+          "bg_count": 55,
+          "doc_count": 14,
+          "key": "larch",
+          "score": 0.008484848484848512
+        },
+        {
+          "bg_count": 87,
+          "doc_count": 22,
+          "key": "birch",
+          "score": 0.00842911877394633
+        }
+      ],
+      "doc_count": 30
+    }
+  }
+}

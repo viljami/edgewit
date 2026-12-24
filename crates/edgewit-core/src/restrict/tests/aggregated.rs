@@ -55,6 +55,15 @@ fn typed() -> (People, Restriction) {
 #[case::bounds(json!({"geo_bounds": {"field": "f"}}), &[])]
 #[case::centroid(json!({"geo_centroid": {"field": "f"}}), &[])]
 #[case::pages(json!({"composite": {"sources": [{"s": {"terms": {"field": "f", "missing_bucket": true}}}]}}), &[])]
+#[case::rare(json!({"rare_terms": {"field": "f"}}), &[json!("x"), json!(1)])]
+#[case::significant(json!({"significant_terms": {"field": "f", "min_doc_count": 0, "shard_min_doc_count": 0}}), &[])]
+#[case::varied(json!({"variable_width_histogram": {"field": "f", "buckets": 3}}), &[])]
+#[case::auto_dates(json!({"auto_date_histogram": {"field": "f", "buckets": 3}}), &[json!(1)])]
+#[case::ip_range(json!({"ip_range": {"field": "f", "ranges": [{"mask": "7.7.7.7/32"}, {"to": "9.9.9.9"}]}}), &[json!("7.7.7.7")])]
+#[case::rings(json!({"geo_distance": {"field": "f", "origin": "1,1", "ranges": [{"to": 1e8}]}}), &[json!("2,2")])]
+#[case::tiles(json!({"geotile_grid": {"field": "f"}}), &[])]
+#[case::hashes(json!({"geohash_grid": {"field": "f"}}), &[])]
+#[case::sampler(json!({"diversified_sampler": {"field": "f", "max_docs_per_value": 1}, "aggs": {"c": {"value_count": {"field": "one"}}}}), &[])]
 fn of_a_hidden_field_there_is_nothing(#[case] aggregation: Value, #[case] missing: &[Value]) {
     let (people, hidden) = typed();
     let answer = |field: &str, missing: Option<&Value>| {

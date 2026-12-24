@@ -111,6 +111,37 @@ async fn a_search_shows_only_own_documents_without_hidden_fields(#[case] path: &
     );
 }
 
+/// What is significant is counted among the documents and read from the fields that the user may see.
+#[rstest]
+#[case::values(json!({"significant_terms": {"field": "owner", "min_doc_count": 1, "script_heuristic": {"script": "1"}}}), json!([["kirk", 2]]))]
+#[case::hidden_values(json!({"significant_terms": {"field": "ssn", "min_doc_count": 0, "script_heuristic": {"script": "1"}}}), json!([]))]
+#[case::values_of_no_document(json!({"significant_terms": {"field": "owner", "min_doc_count": 0, "script_heuristic": {"script": "1"}}}), json!([["kirk", 2]]))]
+#[case::words(json!({"significant_text": {"field": "note", "min_doc_count": 1, "script_heuristic": {"script": "1"}}}), json!([["kirk", 2], ["note", 2], ["of", 2]]))]
+#[case::hidden_words(json!({"significant_text": {"field": "note", "source_fields": ["ssn"], "min_doc_count": 1, "script_heuristic": {"script": "1"}}}), json!([]))]
+#[tokio::test]
+async fn significant_values_are_those_of_own_documents(
+    #[case] aggregation: Value,
+    #[case] expected: Value,
+) {
+    let (fixture, (name, value)) = people().await;
+
+    let answer: Value = fixture
+        .server
+        .post("/people/_search")
+        .add_header(name, value)
+        .json(&json!({"size": 0, "aggs": {"x": aggregation}}))
+        .await
+        .json();
+
+    let found = &answer["aggregations"]["x"];
+    let row = |bucket: &Value| json!([bucket["key"], bucket["bg_count"]]);
+    let buckets = found["buckets"].as_array().unwrap();
+    assert_eq!(buckets.iter().map(row).collect::<Value>(), expected);
+    if found.get("bg_count").is_some() {
+        assert_eq!(found["bg_count"], 2);
+    }
+}
+
 #[tokio::test]
 async fn a_hidden_field_matches_nothing_and_msearch_applies_the_role() {
     let (fixture, (name, value)) = people().await;

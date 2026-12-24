@@ -1,0 +1,291 @@
+---
+source: crates/edgewit-e2e/tests/compat/sampler_aggs.rs
+expression: shown.await
+---
+{
+  "a hundred": {
+    "x": {
+      "doc_count": 60,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 30,
+            "key": "fire"
+          },
+          {
+            "doc_count": 30,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 150.0
+      }
+    }
+  },
+  "all": {
+    "x": {
+      "doc_count": 60,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 30,
+            "key": "fire"
+          },
+          {
+            "doc_count": 30,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 150.0
+      }
+    }
+  },
+  "in another sample": {
+    "x": {
+      "doc_count": 27,
+      "s": {
+        "doc_count": 12,
+        "kinds": {
+          "buckets": [
+            {
+              "doc_count": 8,
+              "key": "flood"
+            },
+            {
+              "doc_count": 4,
+              "key": "fire"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "level": {
+          "value": 12.0
+        }
+      }
+    }
+  },
+  "in each bucket": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 16,
+          "key": 0,
+          "s": {
+            "doc_count": 11,
+            "kinds": {
+              "buckets": [
+                {
+                  "doc_count": 9,
+                  "key": "flood"
+                },
+                {
+                  "doc_count": 2,
+                  "key": "fire"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "level": {
+              "value": 0.0
+            }
+          }
+        },
+        {
+          "doc_count": 16,
+          "key": 2,
+          "s": {
+            "doc_count": 9,
+            "kinds": {
+              "buckets": [
+                {
+                  "doc_count": 6,
+                  "key": "fire"
+                },
+                {
+                  "doc_count": 3,
+                  "key": "flood"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "level": {
+              "value": 18.0
+            }
+          }
+        },
+        {
+          "doc_count": 10,
+          "key": 1,
+          "s": {
+            "doc_count": 10,
+            "kinds": {
+              "buckets": [
+                {
+                  "doc_count": 10,
+                  "key": "flood"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "level": {
+              "value": 10.0
+            }
+          }
+        },
+        {
+          "doc_count": 6,
+          "key": 4,
+          "s": {
+            "doc_count": 6,
+            "kinds": {
+              "buckets": [
+                {
+                  "doc_count": 6,
+                  "key": "fire"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "level": {
+              "value": 24.0
+            }
+          }
+        },
+        {
+          "doc_count": 6,
+          "key": 6,
+          "s": {
+            "doc_count": 6,
+            "kinds": {
+              "buckets": [
+                {
+                  "doc_count": 6,
+                  "key": "fire"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "level": {
+              "value": 36.0
+            }
+          }
+        },
+        {
+          "doc_count": 6,
+          "key": 8,
+          "s": {
+            "doc_count": 6,
+            "kinds": {
+              "buckets": [
+                {
+                  "doc_count": 6,
+                  "key": "fire"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "level": {
+              "value": 48.0
+            }
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "of every document": {
+    "x": {
+      "doc_count": 120,
+      "s": {
+        "doc_count": 12,
+        "kinds": {
+          "buckets": [
+            {
+              "doc_count": 5,
+              "key": "theft"
+            },
+            {
+              "doc_count": 4,
+              "key": "flood"
+            },
+            {
+              "doc_count": 3,
+              "key": "fire"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "level": {
+          "value": 36.0
+        }
+      }
+    }
+  },
+  "ten": {
+    "x": {
+      "doc_count": 30,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 15,
+            "key": "fire"
+          },
+          {
+            "doc_count": 15,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 64.0
+      }
+    }
+  },
+  "words of a sample": {
+    "x": {
+      "doc_count": 60,
+      "words": {
+        "bg_count": 120,
+        "buckets": [
+          {
+            "bg_count": 30,
+            "doc_count": 23,
+            "key": "heavy",
+            "score": 0.20444444444444448
+          },
+          {
+            "bg_count": 30,
+            "doc_count": 23,
+            "key": "rivers",
+            "score": 0.20444444444444448
+          },
+          {
+            "bg_count": 37,
+            "doc_count": 24,
+            "key": "rain",
+            "score": 0.11891891891891894
+          }
+        ],
+        "doc_count": 60
+      }
+    }
+  }
+}

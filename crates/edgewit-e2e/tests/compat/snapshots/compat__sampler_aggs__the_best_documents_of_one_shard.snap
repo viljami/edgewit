@@ -1,0 +1,285 @@
+---
+source: crates/edgewit-e2e/tests/compat/sampler_aggs.rs
+expression: shown.await
+---
+{
+  "a hundred": {
+    "x": {
+      "doc_count": 60,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 30,
+            "key": "fire"
+          },
+          {
+            "doc_count": 30,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 150.0
+      }
+    }
+  },
+  "all": {
+    "x": {
+      "doc_count": 60,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 30,
+            "key": "fire"
+          },
+          {
+            "doc_count": 30,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 150.0
+      }
+    }
+  },
+  "in another sample": {
+    "x": {
+      "doc_count": 9,
+      "s": {
+        "doc_count": 4,
+        "kinds": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "key": "fire"
+            },
+            {
+              "doc_count": 2,
+              "key": "flood"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "level": {
+          "value": 14.0
+        }
+      }
+    }
+  },
+  "in each bucket": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 16,
+          "key": 0,
+          "s": {
+            "doc_count": 4,
+            "kinds": {
+              "buckets": [
+                {
+                  "doc_count": 3,
+                  "key": "flood"
+                },
+                {
+                  "doc_count": 1,
+                  "key": "fire"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "level": {
+              "value": 0.0
+            }
+          }
+        },
+        {
+          "doc_count": 16,
+          "key": 2,
+          "s": {
+            "doc_count": 4,
+            "kinds": {
+              "buckets": [
+                {
+                  "doc_count": 3,
+                  "key": "fire"
+                },
+                {
+                  "doc_count": 1,
+                  "key": "flood"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "level": {
+              "value": 8.0
+            }
+          }
+        },
+        {
+          "doc_count": 10,
+          "key": 1,
+          "s": {
+            "doc_count": 4,
+            "kinds": {
+              "buckets": [
+                {
+                  "doc_count": 4,
+                  "key": "flood"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "level": {
+              "value": 4.0
+            }
+          }
+        },
+        {
+          "doc_count": 6,
+          "key": 4,
+          "s": {
+            "doc_count": 4,
+            "kinds": {
+              "buckets": [
+                {
+                  "doc_count": 4,
+                  "key": "fire"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "level": {
+              "value": 16.0
+            }
+          }
+        },
+        {
+          "doc_count": 6,
+          "key": 6,
+          "s": {
+            "doc_count": 4,
+            "kinds": {
+              "buckets": [
+                {
+                  "doc_count": 4,
+                  "key": "fire"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "level": {
+              "value": 24.0
+            }
+          }
+        },
+        {
+          "doc_count": 6,
+          "key": 8,
+          "s": {
+            "doc_count": 4,
+            "kinds": {
+              "buckets": [
+                {
+                  "doc_count": 4,
+                  "key": "fire"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "level": {
+              "value": 32.0
+            }
+          }
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "of every document": {
+    "x": {
+      "doc_count": 120,
+      "s": {
+        "doc_count": 4,
+        "kinds": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "key": "theft"
+            },
+            {
+              "doc_count": 1,
+              "key": "fire"
+            },
+            {
+              "doc_count": 1,
+              "key": "flood"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "level": {
+          "value": 6.0
+        }
+      }
+    }
+  },
+  "ten": {
+    "x": {
+      "doc_count": 10,
+      "kinds": {
+        "buckets": [
+          {
+            "doc_count": 5,
+            "key": "fire"
+          },
+          {
+            "doc_count": 5,
+            "key": "flood"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "level": {
+        "value": 20.0
+      }
+    }
+  },
+  "words of a sample": {
+    "x": {
+      "doc_count": 30,
+      "words": {
+        "bg_count": 120,
+        "buckets": [
+          {
+            "bg_count": 30,
+            "doc_count": 9,
+            "key": "heavy",
+            "score": 0.059999999999999984
+          },
+          {
+            "bg_count": 30,
+            "doc_count": 9,
+            "key": "rivers",
+            "score": 0.059999999999999984
+          }
+        ],
+        "doc_count": 30
+      }
+    }
+  }
+}

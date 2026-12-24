@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use super::{cidr, decode, encode};
+use super::{cidr, decode, encode, next};
 
 #[rstest]
 #[case::v4("192.168.1.10", "192.168.1.10")]
@@ -66,4 +66,12 @@ fn a_cidr_block_spans_its_addresses(#[case] text: &str, #[case] first: &str, #[c
 #[case::bad_prefix("10.0.0.0/x")]
 fn a_bad_cidr_block_is_refused(#[case] text: &str) {
     assert_eq!(cidr(text), None);
+}
+
+#[test]
+fn addresses_follow_each_other() {
+    let after = |text: &str| next(&encode(text).unwrap()).and_then(|next| decode(&next));
+    assert_eq!(after("10.0.0.255").as_deref(), Some("10.0.1.0"));
+    assert_eq!(after("255.255.255.255").as_deref(), Some("::1:0:0:0"));
+    assert_eq!(after("ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"), None);
 }

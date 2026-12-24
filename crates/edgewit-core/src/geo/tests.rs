@@ -1,7 +1,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Point, Refusal, Shape, metres, parse, parse_wrapped};
+use super::{Bounds, Point, Refusal, Shape, metres, parse, parse_wrapped};
 
 #[rstest]
 #[case::object(json!({"lat": 60.1699, "lon": 24.9384}), 60.1699, 24.9384)]
@@ -17,6 +17,17 @@ use super::{Point, Refusal, Shape, metres, parse, parse_wrapped};
 #[case::geohash_in_object(json!({"geohash": "u10"}), 50.625, 0.0)]
 fn a_point_reads_in_every_form(#[case] value: Value, #[case] lat: f64, #[case] lon: f64) {
     assert_eq!(parse(&value, "loc"), Ok(Point { lat, lon }));
+}
+
+#[rstest]
+#[case::text(json!("u6sce"))]
+#[case::object(json!({"geohash": "u6sce"}))]
+fn a_geohash_reads_as_the_south_west_corner_of_its_cell(#[case] value: Value) {
+    let corner = Point {
+        lat: 59.326_171_875,
+        lon: 18.061_523_437_5,
+    };
+    assert_eq!(parse(&value, "loc"), Ok(corner));
 }
 
 #[rstest]
@@ -73,12 +84,12 @@ fn helsinki_to_turku_is_about_150_km() {
 
 #[test]
 fn a_box_across_the_antimeridian_wraps() {
-    let shape = Shape::Box {
+    let shape = Shape::Box(Bounds {
         top: 10.0,
         left: 170.0,
         bottom: -10.0,
         right: -170.0,
-    };
+    });
     assert!(shape.contains(&Point {
         lat: 0.0,
         lon: 179.0
