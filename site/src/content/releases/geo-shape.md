@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 10.0.0
 ---
 
 [`geo_shape`](../../guides/mappings/#shapes-on-the-map): areas and lines in a field, and queries for what is in them, around them or

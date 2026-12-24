@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 10.0.0
 ---
 
 Security fix: a `signing_key` for [JSON Web Tokens](../../guides/single-sign-on/#json-web-tokens) of a kind that Edgewit

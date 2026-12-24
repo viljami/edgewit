@@ -3,7 +3,7 @@ title: Alerting
 description: Let Edgewit search on a schedule and tell you when something is wrong, with the API of OpenSearch's alerting plugin.
 ---
 
-A monitor (vNEXT) searches on a schedule. Its triggers look at the result, and when one fires, Edgewit opens an alert and
+A monitor (10.0.0) searches on a schedule. Its triggers look at the result, and when one fires, Edgewit opens an alert and
 sends a message to a [notification channel](../notifications/). The API is that of OpenSearch's alerting plugin, so most
 monitors you have can be copied.
 

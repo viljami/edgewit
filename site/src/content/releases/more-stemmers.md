@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 10.0.0
 ---
 
 [Every stemmer of OpenSearch](../../guides/custom-analyzers/#which-stemmer), `kstem` and 14 `light_` and `minimal_` ones among them, and

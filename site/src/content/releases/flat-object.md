@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 10.0.0
 ---
 
 [`flat_object`](../../guides/mappings/#an-object-with-unknown-keys): labels, headers and tags in one field, however many keys they

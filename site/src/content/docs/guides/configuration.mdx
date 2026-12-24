@@ -113,9 +113,9 @@ edgewit --config edgewit.toml
 | `ingest.geoip.database_path` | `EDGEWIT_INGEST__GEOIP__DATABASE_PATH` or `ingest.geoip.database_path` | `<data_dir>/ingest-geoip` | Directory of the [`geoip` processor](../ingestion/#places-of-ip-addresses)'s MaxMind databases |
 | `path.repo` | `EDGEWIT_PATH__REPO` (comma list) or `path.repo` | empty | Directories `fs` snapshot repositories may live in; none until set |
 | `forward.targets.<name>.url`, `.username`, `.password`, `.password_file`, `.ca_file` | `EDGEWIT_FORWARD__TARGETS__<NAME>__URL`, … | none | The OpenSearch clusters that [forwarding rules](../forwarding/) may send to (6.1.0) |
-| `notifications.email.<name>.username`, `.password`, `.password_file` | `EDGEWIT_NOTIFICATIONS__EMAIL__<NAME>__USERNAME`, … | none | The login at a mail server that sends [notifications](../notifications/) (vNEXT) |
-| `notifications.host_deny_list` | `EDGEWIT_NOTIFICATIONS__HOST_DENY_LIST` (comma list) or `opensearch.notifications.core.http.host_deny_list` | empty | Hosts, addresses and networks that get no notification (vNEXT) |
-| `notifications.ca_file` | `EDGEWIT_NOTIFICATIONS__CA_FILE` | none | PEM file of authorities that notifications trust besides the system's (vNEXT) |
+| `notifications.email.<name>.username`, `.password`, `.password_file` | `EDGEWIT_NOTIFICATIONS__EMAIL__<NAME>__USERNAME`, … | none | The login at a mail server that sends [notifications](../notifications/) (10.0.0) |
+| `notifications.host_deny_list` | `EDGEWIT_NOTIFICATIONS__HOST_DENY_LIST` (comma list) or `opensearch.notifications.core.http.host_deny_list` | empty | Hosts, addresses and networks that get no notification (10.0.0) |
+| `notifications.ca_file` | `EDGEWIT_NOTIFICATIONS__CA_FILE` | none | PEM file of authorities that notifications trust besides the system's (10.0.0) |
 | `reindex.remote.allowlist` | `EDGEWIT_REINDEX__REMOTE__ALLOWLIST` | none | The clusters `_reindex` may [copy from](../moving-from-opensearch/): `host:port` patterns with `*`, separated by commas in the variable (6.2.0) |
 | `reindex.ssl.certificate_authorities` | `EDGEWIT_REINDEX__SSL__CERTIFICATE_AUTHORITIES` | the system's | PEM files with the authorities that sign those clusters' certificates (6.2.0) |
 | `plugins.sidecars` | `EDGEWIT_PLUGINS__SIDECARS` (comma list) | empty | `<name>=http://<host>:<port>` per [sidecar plugin](../plugins/) |
@@ -130,7 +130,7 @@ edgewit --config edgewit.toml
   `cluster.initial_cluster_manager_nodes` (and its old name `cluster.initial_master_nodes`), `transport.port`,
   `transport.host`, `transport.publish_host`, `path.repo`, `ingest.geoip.database_path`, `indexing_pressure.memory.limit`, `thread_pool.search.*` and
   the [`plugins.security.*` settings](../users-and-roles/#settings) of audit logs and field masking. An `EDGEWIT_*`
-  variable for the same key wins. The `encryption.*` keys can be written with dots as well (since vNEXT; before, such a variable
+  variable for the same key wins. The `encryption.*` keys can be written with dots as well (since 10.0.0; before, such a variable
   did nothing, and the files stayed readable).
 - **`EDGEWIT_CONFIG`** names the config file.
 - **`OPENSEARCH_INITIAL_ADMIN_PASSWORD`** (or `EDGEWIT_INITIAL_ADMIN_PASSWORD`) creates the user `admin` on the first
@@ -177,7 +177,7 @@ the ones in force.
 |---|---|---|---|
 | `number_of_shards` | `1` | no | 1 to 1024 |
 | `number_of_replicas` | `1` | yes | Copies of each shard on other data nodes. On one node they stay unassigned and the index is `yellow`; set 0 for `green` |
-| `number_of_search_replicas` | `0` | yes | Copies of each shard on [nodes that only search](../clustering/#nodes-that-only-search), for indices kept in a repository (vNEXT) |
+| `number_of_search_replicas` | `0` | yes | Copies of each shard on [nodes that only search](../clustering/#nodes-that-only-search), for indices kept in a repository (10.0.0) |
 | `auto_expand_replicas` | `false` | yes | Accepted for clients that set it, such as Dashboards. `0-1` and `0-all` give the lower bound, 0 replicas, on any number of nodes; set `number_of_replicas` instead |
 | `replication.type` | `DOCUMENT` | no | `SEGMENT`: replicas copy the primary's segments instead of indexing. See [Running a cluster](../clustering/) |
 | `refresh_interval` | `1s` | yes | How soon a write shows up in searches |
@@ -277,7 +277,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.routing.allocation.awareness.*` | none | Spreads copies over zones |
 | `cluster.routing.allocation.total_shards_per_node` | `-1` | The most shard copies one node of a cluster holds; `-1` is no limit (7.9.0) |
 | `cluster.routing.allocation.enable` | `all` | Which copies may be put on a node: `all`, `primaries`, `new_primaries` or `none`. See [Restarting a node](../clustering/#restarting-a-node) |
-| `cluster.routing.search_replica.strict` | `true` | Whether searches of an index with search replicas read only those (vNEXT) |
+| `cluster.routing.search_replica.strict` | `true` | Whether searches of an index with search replicas read only those (10.0.0) |
 | `cluster.routing.rebalance.enable` | `all` | Which copies may move only to even out the nodes: `all`, `primaries`, `replicas` or `none` |
 | `cluster.blocks.read_only` | `false` | [Refuses every change](#protect-a-node-from-its-clients) |
 | `cluster.blocks.read_only_allow_delete` | `false` | Refuses every change but deleting an index |

@@ -209,7 +209,7 @@ A setting whose name holds `password`, `secret` or `token` shows its values as `
 ### What a node started with
 
 With `external_config: true` under `compliance`, each node records its settings and environment once per start as
-`COMPLIANCE_EXTERNAL_CONFIG` (vNEXT), so an auditor sees which node ran with what. `audit_request_body` holds:
+`COMPLIANCE_EXTERNAL_CONFIG` (10.0.0), so an auditor sees which node ran with what. `audit_request_body` holds:
 
 ```json
 {
