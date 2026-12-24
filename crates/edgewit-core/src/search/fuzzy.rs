@@ -10,6 +10,7 @@ use tantivy::{
 
 use super::{
     bm25::{Clause, TextQuery},
+    column::among::Among,
     compile::{Compiled, Context, shard_error},
     dis_max::DisMax,
     full_text::{one_field, text},
@@ -262,6 +263,10 @@ impl Target<'_> {
         }
     }
 
+    fn has_terms(&self, ctx: &Context<'_>) -> bool {
+        self.field == Field::Text || ctx.mappings.has_terms(self.path)
+    }
+
     fn term(&self, ctx: &Context<'_>, text: &str) -> Term {
         let mut term = Term::from_field_json_path(self.indexed(ctx), self.path, true);
         term.append_type_and_str(text);
@@ -271,15 +276,13 @@ impl Target<'_> {
     fn find(&self, ctx: &Context<'_>, rule: Rule) -> Result<Vec<terms::Expanded>, IndexError> {
         let base = self.term(ctx, "");
         let base = base.serialized_value_bytes();
-        terms::expand(
-            ctx.searcher,
-            self.indexed(ctx),
-            base,
-            &self.value,
-            rule,
-            self.size,
-        )
-        .map_err(|error| shard_error(ctx, error.to_string()))
+        let from = if self.has_terms(ctx) {
+            terms::From::Terms(self.indexed(ctx), base)
+        } else {
+            terms::From::Column(self.path)
+        };
+        terms::expand(ctx.searcher, from, &self.value, rule, self.size)
+            .map_err(|error| shard_error(ctx, error.to_string()))
     }
 
     fn compile(&self, ctx: &Context<'_>, rule: Rule) -> Result<Compiled, IndexError> {
@@ -288,6 +291,13 @@ impl Target<'_> {
         let found = self.find(ctx, rule)?;
         if found.is_empty() {
             return Ok(Box::new(EmptyQuery));
+        }
+        if !self.has_terms(ctx) {
+            let among = Among {
+                path: path.to_owned(),
+                texts: found.into_iter().map(|term| term.text).collect(),
+            };
+            return Ok(Box::new(ConstScoreQuery::new(Box::new(among), boost)));
         }
         if self.size.is_none() {
             let terms = found.iter().map(|term| term_of(&term.text));

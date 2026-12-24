@@ -1,6 +1,7 @@
 //! What a field's mapping parameters allow (ADR 0112): `index: false` and `doc_values: false` decide how it can be
 //! searched, sorted and aggregated, and `ignore_above` which of its values are indexed at all.
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{
@@ -9,11 +10,27 @@ use super::{
 };
 use crate::{error::IndexError, fields};
 
+/// What an index keeps of the values of a `keyword` with `index: false` (ADR 0231).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Unindexed {
+    /// Terms and a column: an index of an older release.
+    #[default]
+    Terms,
+    Columns,
+}
+
 impl Mappings {
     /// Whether the field at `path` is indexed: `true` unless its mapping says `index: false`.
     #[must_use]
     pub fn is_indexed(&self, path: &str) -> bool {
         !self.follows_options || !is_off(self.given(path), "index")
+    }
+
+    /// Whether the values of the `keyword` field at `path` are terms of the index; if not, only its column has them.
+    #[must_use]
+    pub fn has_terms(&self, path: &str) -> bool {
+        self.unindexed == Unindexed::Terms || self.is_indexed(path)
     }
 
     /// Whether the field at `path` has doc values: `true` unless its mapping says `doc_values: false`; a metadata

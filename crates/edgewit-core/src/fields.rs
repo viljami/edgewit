@@ -19,6 +19,8 @@ use crate::{
 #[derive(Debug, Clone, PartialEq)]
 pub enum Indexed {
     Keyword(String),
+    /// A `keyword` that has no term, only a column ([`Mappings::has_terms`]).
+    Column(String),
     Long(i64),
     /// An `unsigned_long`.
     Unsigned(u64),
@@ -271,9 +273,22 @@ pub fn indexed(mappings: &Mappings, source: &str) -> Vec<(String, Indexed)> {
     let mut out = found.kept(mappings);
     out.retain(|(path, value)| is_indexed(mappings, path, value));
     kept::keep(mappings, &mut out);
+    without_terms(mappings, &mut out);
     let names = skipped.into_iter().map(Indexed::Keyword);
     out.extend(names.map(|name| (IGNORED.to_owned(), name)));
     out
+}
+
+/// Leaves only the column of the `keyword` values whose field has no terms.
+fn without_terms(mappings: &Mappings, values: &mut [(String, Indexed)]) {
+    for (path, value) in values {
+        if let Indexed::Keyword(text) = value
+            && !mappings.has_terms(path)
+            && matches!(lookup(mappings, path), Some(FieldType::Keyword))
+        {
+            *value = Indexed::Column(std::mem::take(text));
+        }
+    }
 }
 
 fn is_indexed(mappings: &Mappings, path: &str, value: &Indexed) -> bool {

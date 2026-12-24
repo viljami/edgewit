@@ -21,7 +21,7 @@ pub(super) fn json_object(values: &[(String, Indexed)]) -> Option<OwnedValue> {
             Indexed::Double(number) => OwnedValue::F64(*number),
             Indexed::Half(number) => OwnedValue::F64(half(*number).unwrap_or_default()),
             Indexed::Bool(flag) => OwnedValue::Bool(*flag),
-            Indexed::Text(..) | Indexed::Vector { .. } => continue,
+            Indexed::Column(_) | Indexed::Text(..) | Indexed::Vector { .. } => continue,
             Indexed::Range(range) => {
                 ranges.entry(path).or_default().push(range);
                 continue;
