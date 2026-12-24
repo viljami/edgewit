@@ -1,0 +1,146 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_scope.rs
+expression: "json!({\n    \"seen by\": seen, \"aggregations\": counted[\"aggregations\"], \"document\":\n    [hit[\"sort\"], hit[\"fields\"]], \"object\": [inner[\"sort\"], inner[\"fields\"]],\n})"
+---
+{
+  "aggregations": {
+    "a": {
+      "b": {
+        "buckets": [
+          {
+            "doc_count": 1,
+            "key": "ab"
+          },
+          {
+            "doc_count": 1,
+            "key": "ab2"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "c": {
+        "buckets": [
+          {
+            "doc_count": 1,
+            "key": "abc"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "d": {
+        "buckets": [],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "deeper": {
+        "back": {
+          "b": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "ab"
+              },
+              {
+                "doc_count": 1,
+                "key": "ab2"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "doc_count": 1
+        },
+        "c": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": "abc"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "doc_count": 2
+      },
+      "doc_count": 2
+    },
+    "own": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": "mb"
+        },
+        {
+          "doc_count": 1,
+          "key": "mb2"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    },
+    "sum": {
+      "value": 6.0
+    }
+  },
+  "document": [
+    [
+      5
+    ],
+    {
+      "a.b.d.k": [
+        "abd"
+      ],
+      "m.b.k": [
+        "mb",
+        "mb2"
+      ]
+    }
+  ],
+  "object": [
+    [
+      "ab2"
+    ],
+    {
+      "a.b.k": [
+        "ab",
+        "ab2"
+      ]
+    }
+  ],
+  "seen by": {
+    "a.b.c.k": [
+      "a",
+      "a.b",
+      "a.b.c"
+    ],
+    "a.b.d.k": [
+      "the document",
+      "a.b.d"
+    ],
+    "a.b.k": [
+      "a",
+      "a.b"
+    ],
+    "a.b.t": [
+      "a",
+      "a.b"
+    ],
+    "a.k": [
+      "a"
+    ],
+    "m.b.k": [
+      "the document",
+      "m",
+      "m.b"
+    ],
+    "m.e.k": [
+      "m.e"
+    ],
+    "m.k": [
+      "the document",
+      "m"
+    ]
+  }
+}

@@ -27,7 +27,7 @@ const SOURCE: &str = r#"{"@timestamp":1700000000123,"level":["warn","error","war
 #[test]
 fn fields_show_source_values_as_mapped() {
     let shown = render(
-        &mappings(),
+        (&mappings(), ""),
         ("1", SOURCE),
         &[
             spec("@timestamp", Some("strict_date_optional_time_nanos")),
@@ -51,7 +51,7 @@ fn fields_show_source_values_as_mapped() {
 #[test]
 fn docvalue_fields_sort_and_dedup_keywords() {
     let shown = render(
-        &mappings(),
+        (&mappings(), ""),
         ("1", SOURCE),
         &[],
         &[spec("level", None), spec("@timestamp", None)],
@@ -63,7 +63,13 @@ fn docvalue_fields_sort_and_dedup_keywords() {
 
 #[test]
 fn docvalue_fields_refuse_text() {
-    let err = render(&mappings(), ("1", SOURCE), &[], &[spec("message", None)]).unwrap_err();
+    let err = render(
+        (&mappings(), ""),
+        ("1", SOURCE),
+        &[],
+        &[spec("message", None)],
+    )
+    .unwrap_err();
     assert!(
         err.reason.contains("Text fields are not optimised"),
         "{}",
@@ -74,7 +80,7 @@ fn docvalue_fields_refuse_text() {
 #[test]
 fn unmapped_or_missing_fields_are_left_out() {
     let shown = render(
-        &mappings(),
+        (&mappings(), ""),
         ("1", r#"{"level":"info"}"#),
         &[spec("nope", None), spec("ratio", None)],
         &[],
@@ -90,7 +96,9 @@ fn a_field_that_skipped_a_value_is_left_out() {
     mappings.skips.malformed = true;
     let source = r#"{"ratio":[1.5,"x"],"level":"warn"}"#;
     let show = |requested: &[FieldSpec], docvalue: &[FieldSpec]| {
-        serde_json::Value::Object(render(&mappings, ("1", source), requested, docvalue).unwrap())
+        serde_json::Value::Object(
+            render((&mappings, ""), ("1", source), requested, docvalue).unwrap(),
+        )
     };
 
     assert_eq!(show(&[spec("*", None)], &[]), json!({"level": ["warn"]}));
@@ -107,8 +115,8 @@ fn decimals_show_in_two_ways() {
     let source = r#"{"half": 79.99, "tenths": 0.31}"#;
     let specs = [spec("half", None), spec("tenths", None)];
 
-    let fields = render(&mappings(), ("1", source), &specs, &[]).unwrap();
-    let docvalues = render(&mappings(), ("1", source), &[], &specs).unwrap();
+    let fields = render((&mappings(), ""), ("1", source), &specs, &[]).unwrap();
+    let docvalues = render((&mappings(), ""), ("1", source), &[], &specs).unwrap();
 
     assert_eq!(
         serde_json::Value::Object(fields),
@@ -129,11 +137,17 @@ fn dates_show_in_the_locale_of_their_field() {
     .unwrap();
     let specs = [spec("d", None), spec("n", Some("EEEE d MMMM"))];
     let source = r#"{"d": "15 août 2024", "n": "2024-03-02"}"#;
-    let shown = render(&mappings, ("1", source), &specs, &[]).unwrap();
+    let shown = render((&mappings, ""), ("1", source), &specs, &[]).unwrap();
     assert_eq!(
         serde_json::Value::Object(shown),
         json!({"d": ["15 août 2024"], "n": ["Samstag 2 März"]})
     );
-    let shown = render(&mappings, ("1", source), &[spec("d", Some("MMM"))], &[]).unwrap();
+    let shown = render(
+        (&mappings, ""),
+        ("1", source),
+        &[spec("d", Some("MMM"))],
+        &[],
+    )
+    .unwrap();
     assert_eq!(shown["d"], json!(["août"]));
 }

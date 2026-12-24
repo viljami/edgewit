@@ -33,6 +33,7 @@ fn checked(spec: &SortSpec) -> Result<SortField, IndexError> {
         mappings: &mappings,
         index: "i",
         uuid: "u",
+        documents: true,
     };
     on.field(spec)
 }

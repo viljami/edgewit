@@ -1,0 +1,154 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_scope.rs
+expression: found
+---
+{
+  "best": [
+    [
+      "0",
+      "root",
+      1.0
+    ],
+    [
+      "1",
+      "root",
+      1.0
+    ]
+  ],
+  "by a filter": [
+    [
+      "0",
+      "root",
+      1.0
+    ],
+    [
+      "1",
+      "root",
+      1.0
+    ]
+  ],
+  "by a number": [
+    [
+      "0",
+      "root",
+      3.0
+    ],
+    [
+      "1",
+      "root",
+      3.0
+    ]
+  ],
+  "constant": [],
+  "decayed": [
+    [
+      "0",
+      "root",
+      1.0
+    ],
+    [
+      "1",
+      "root",
+      1.0
+    ]
+  ],
+  "lowered": [
+    [
+      "2",
+      "other",
+      1.0
+    ],
+    [
+      "0",
+      "root",
+      1.0
+    ],
+    [
+      "1",
+      "root",
+      1.0
+    ]
+  ],
+  "nested": [
+    [
+      "0",
+      "root",
+      1.0
+    ],
+    [
+      "1",
+      "root",
+      1.0
+    ]
+  ],
+  "nested and not": [
+    [
+      "0",
+      "root",
+      0.0
+    ],
+    [
+      "1",
+      "root",
+      0.0
+    ]
+  ],
+  "nested, any": [
+    [
+      "0",
+      "root",
+      0.13076457
+    ]
+  ],
+  "nested, not": [
+    [
+      "0",
+      "root",
+      0.0
+    ],
+    [
+      "1",
+      "root",
+      0.0
+    ]
+  ],
+  "nested, on deeper ones": [],
+  "nested, on the document": [],
+  "nested, with an object": [
+    [
+      "0",
+      "root",
+      1.0
+    ]
+  ],
+  "not": [
+    [
+      "2",
+      "other",
+      0.0
+    ],
+    [
+      "0",
+      "root",
+      0.0
+    ],
+    [
+      "1",
+      "root",
+      0.0
+    ]
+  ],
+  "should": [
+    [
+      "0",
+      "root",
+      1.0
+    ],
+    [
+      "1",
+      "root",
+      1.0
+    ]
+  ],
+  "without a number": "Missing value for field [o.n]"
+}

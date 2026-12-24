@@ -1,0 +1,144 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_scope.rs
+expression: found
+---
+[
+  [
+    {
+      "include_in_parent": true,
+      "include_in_root": true,
+      "properties": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "nested"
+    }
+  ],
+  [
+    {
+      "include_in_parent": true,
+      "properties": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "nested"
+    }
+  ],
+  [
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: Could not convert [a.include_in_parent] to boolean",
+    "Failed to parse mapping [_doc]: Could not convert [a.include_in_parent] to boolean"
+  ],
+  [
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: Could not convert [a.include_in_root] to boolean",
+    "Failed to parse mapping [_doc]: Could not convert [a.include_in_root] to boolean"
+  ],
+  [
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: Mapping definition for [a] has unsupported parameters:  [include_in_root : null]",
+    "Mapping definition for [a] has unsupported parameters:  [include_in_root : null]"
+  ],
+  [
+    {
+      "type": "object"
+    }
+  ],
+  [
+    "mapper_parsing_exception",
+    "Failed to parse mapping [_doc]: unknown parameter [include_in_root] on mapper [a] of type [keyword]",
+    "unknown parameter [include_in_root] on mapper [a] of type [keyword]"
+  ],
+  [
+    [
+      "mapper_exception",
+      "the [include_in_parent] parameter can't be updated on a nested object mapping",
+      "the [include_in_parent] parameter can't be updated on a nested object mapping"
+    ],
+    {
+      "properties": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "nested"
+    }
+  ],
+  [
+    [
+      "mapper_exception",
+      "the [include_in_parent] parameter can't be updated on a nested object mapping",
+      "the [include_in_parent] parameter can't be updated on a nested object mapping"
+    ],
+    {
+      "include_in_parent": true,
+      "properties": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "nested"
+    }
+  ],
+  [
+    [
+      "mapper_exception",
+      "the [include_in_root] parameter can't be updated on a nested object mapping",
+      "the [include_in_root] parameter can't be updated on a nested object mapping"
+    ],
+    {
+      "properties": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "nested"
+    }
+  ],
+  [
+    "updated",
+    {
+      "include_in_parent": true,
+      "properties": {
+        "k": {
+          "type": "keyword"
+        },
+        "z": {
+          "type": "long"
+        }
+      },
+      "type": "nested"
+    }
+  ],
+  [
+    [
+      "illegal_argument_exception",
+      "cannot change object mapping from non-nested to nested",
+      "cannot change object mapping from non-nested to nested"
+    ],
+    {
+      "properties": {
+        "k": {
+          "type": "keyword"
+        }
+      }
+    }
+  ],
+  [
+    [
+      "illegal_argument_exception",
+      "cannot change object mapping from nested to non-nested",
+      "cannot change object mapping from nested to non-nested"
+    ],
+    {
+      "properties": {
+        "k": {
+          "type": "keyword"
+        }
+      },
+      "type": "nested"
+    }
+  ]
+]
