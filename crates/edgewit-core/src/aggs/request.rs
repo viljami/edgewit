@@ -272,6 +272,8 @@ pub struct Source {
     pub format: Option<String>,
     /// `extended_stats`' `sigma`, the number of standard deviations its bounds lie from the average (default 2).
     pub sigma: Option<f64>,
+    /// Whether the documents without a value have a bucket of their own: `missing_bucket` of a `composite`.
+    pub has_missing: bool,
 }
 
 /// A bucket order: by key, by document count, or by a metric of a nested aggregation (`name` or `name.stat`).

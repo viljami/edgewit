@@ -1,0 +1,226 @@
+//! One source of a `composite`: where its values come from, and how they order the buckets.
+
+use std::cmp::Ordering;
+
+use serde_json::Value;
+
+use super::{SOURCE_BUCKETS, value_order};
+use crate::{
+    aggs::{
+        body,
+        request::{AggKind, Order, Source},
+    },
+    error::IndexError,
+    json_tree::{Field, Kind, Node},
+};
+
+/// One source: its name, its aggregation, and the order of its values.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceSpec {
+    pub name: String,
+    pub kind: AggKind,
+    pub source: Source,
+    pub descending: bool,
+    /// Where the documents without a value come, when they have a bucket: `missing_bucket`.
+    pub missing: Option<MissingOrder>,
+}
+
+/// Where the bucket of the documents without a value comes among the others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MissingOrder {
+    /// Before the lowest value.
+    Default,
+    First,
+    Last,
+}
+
+impl MissingOrder {
+    fn parse(agg: &str, field: &Field) -> Result<Self, IndexError> {
+        let name = body::text(agg, field)?.to_uppercase();
+        Ok(match name.as_str() {
+            "DEFAULT" => Self::Default,
+            "FIRST" => Self::First,
+            "LAST" => Self::Last,
+            _ => {
+                let why = format!(
+                    "No enum constant org.opensearch.search.aggregations.bucket.missing.MissingOrder.{name}"
+                );
+                return Err(body::invalid_in(
+                    agg,
+                    field,
+                    field,
+                    IndexError::illegal_argument(why),
+                ));
+            }
+        })
+    }
+}
+
+impl SourceSpec {
+    /// Orders two values of this source, `null` for a document without one.
+    #[must_use]
+    pub fn compare(&self, a: Option<&Value>, b: Option<&Value>) -> Ordering {
+        let is_null = |value: Option<&Value>| value.is_none_or(Value::is_null);
+        let order = value_order(a, b);
+        let nulls_first = match self.missing {
+            Some(MissingOrder::First) => true,
+            Some(MissingOrder::Last) => false,
+            _ => !self.descending,
+        };
+        let is_ascending = if is_null(a) || is_null(b) {
+            nulls_first
+        } else {
+            !self.descending
+        };
+        if is_ascending { order } else { order.reverse() }
+    }
+
+    /// Refuses a page after `value`, which no bucket of this source can have.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `illegal_argument_exception` for no value, and for a `null` without `missing_bucket`.
+    pub fn check_after(&self, value: Option<&Value>) -> Result<(), IndexError> {
+        let name = &self.name;
+        match value {
+            None => Err(IndexError::illegal_argument(format!(
+                "Missing value for [after.{name}]"
+            ))),
+            Some(Value::Null) if self.missing.is_none() => Err(IndexError::illegal_argument(
+                format!("Invalid value for [after.{name}], expected comparable, got [null]"),
+            )),
+            Some(_) => Ok(()),
+        }
+    }
+}
+
+/// `missing_bucket`: a boolean, or one as text.
+fn boolean(agg: &str, field: &Field) -> Result<bool, IndexError> {
+    match &field.value.kind {
+        Kind::Bool(value) => Ok(*value),
+        Kind::String(text) => text.parse().map_err(|_| {
+            let why =
+                format!("Failed to parse value [{text}] as only [true] or [false] are allowed.");
+            body::invalid_in(agg, field, field, IndexError::illegal_argument(why))
+        }),
+        _ => Err(body::mistyped(agg, field)),
+    }
+}
+
+/// One entry of `sources`: `{"name": {"terms": {...}}}`.
+///
+/// # Errors
+///
+/// OpenSearch's `x_content_parse_exception` for a source of another type, or a parameter it does not take.
+pub fn parse(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
+    let invalid = || body::invalid("composite", sources);
+    let [entry] = item.fields().ok_or_else(invalid)? else {
+        return Err(invalid());
+    };
+    let [typed] = entry.value.fields().ok_or_else(invalid)? else {
+        return Err(invalid());
+    };
+    let kind_name = typed.name.as_str();
+    if !matches!(kind_name, "terms" | "histogram" | "date_histogram") {
+        return Err(IndexError::x_content(
+            typed.value.pos,
+            "composite",
+            "failed to parse field [sources]",
+            Some(IndexError::parsing(
+                format!("invalid source type: {kind_name}"),
+                typed.value.pos,
+            )),
+        ));
+    }
+    // `order` and those of `missing` belong to the source, not to its aggregation.
+    let mut descending = false;
+    let mut has_missing = false;
+    let mut missing_order = MissingOrder::Default;
+    let mut kept = Vec::new();
+    for field in typed.value.fields().ok_or_else(invalid)? {
+        match (field.name.as_str(), &field.value.kind) {
+            ("order", Kind::String(order)) if order == "asc" || order == "desc" => {
+                descending = order == "desc";
+            }
+            ("missing_bucket", _) => {
+                has_missing = boolean(kind_name, field)
+                    .map_err(|cause| body::invalid_in("composite", sources, field, cause))?;
+            }
+            ("missing_order", _) => {
+                missing_order = MissingOrder::parse(kind_name, field)
+                    .map_err(|cause| body::invalid_in("composite", sources, field, cause))?;
+            }
+            (name, _) if !takes(kind_name, name) => {
+                let cause = body::unknown(kind_name, field);
+                return Err(body::invalid_in("composite", sources, field, cause));
+            }
+            _ => kept.push(field.clone()),
+        }
+    }
+    if !has_missing && missing_order != MissingOrder::Default {
+        return Err(IndexError::illegal_argument(
+            "missing_order require missing_bucket is true",
+        ));
+    }
+    let node = Node {
+        kind: Kind::Object(kept),
+        ..typed.value.clone()
+    };
+    let read = |node: &Node| body::body(kind_name, &entry.name, node);
+    let (mut kind, mut source) = read(&node).map_err(|cause| {
+        // Named as the parameter that is refused when it stands alone.
+        let alone = |field: &&Field| {
+            read(&Node {
+                kind: Kind::Object(vec![(*field).clone()]),
+                ..typed.value.clone()
+            })
+        };
+        let given = node.fields().unwrap_or_default();
+        match given
+            .iter()
+            .find(|field| alone(field).is_err_and(|why| why == cause))
+        {
+            Some(field) => body::invalid_in("composite", sources, field, cause),
+            None => cause,
+        }
+    })?;
+    match &mut kind {
+        AggKind::Terms {
+            size,
+            min_doc_count,
+            order,
+            ..
+        } => {
+            *size = SOURCE_BUCKETS;
+            *min_doc_count = 1;
+            *order = vec![Order::Key { ascending: true }];
+        }
+        AggKind::Histogram { frame, .. } | AggKind::DateHistogram { frame, .. } => {
+            frame.min_doc_count = 1;
+        }
+        _ => {}
+    }
+    source.has_missing = has_missing;
+    Ok(SourceSpec {
+        name: entry.name.clone(),
+        kind,
+        source,
+        descending,
+        missing: has_missing.then_some(missing_order),
+    })
+}
+
+/// Whether a source of the type `kind` has the parameter `name`, besides those above.
+fn takes(kind: &str, name: &str) -> bool {
+    match name {
+        "field" | "order" | "missing_bucket" | "missing_order" => true,
+        "interval" => kind != "terms",
+        "format" | "calendar_interval" | "fixed_interval" | "offset" | "time_zone" => {
+            kind == "date_histogram"
+        }
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,76 @@
+---
+source: crates/edgewit-e2e/tests/compat/composite_missing.rs
+expression: "lines.join(\"\\n\")"
+---
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":true}}}]}
+  {"k":null} 3 -1.0, {"k":"a"} 2 1.5, {"k":"b"} 2 0.0 | after {"k":"b"}
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":false}}}]}
+  {"k":"a"} 2 1.5, {"k":"b"} 2 0.0 | after {"k":"b"}
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":"true"}}}]}
+  {"k":null} 3 -1.0, {"k":"a"} 2 1.5, {"k":"b"} 2 0.0 | after {"k":"b"}
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":true,"order":"desc"}}}]}
+  {"k":"b"} 2 0.0, {"k":"a"} 2 1.5, {"k":null} 3 -1.0 | after {"k":null}
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":true,"missing_order":"last"}}}]}
+  {"k":"a"} 2 1.5, {"k":"b"} 2 0.0, {"k":null} 3 -1.0 | after {"k":null}
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":true,"missing_order":"first","order":"desc"}}}]}
+  {"k":null} 3 -1.0, {"k":"b"} 2 0.0, {"k":"a"} 2 1.5 | after {"k":"a"}
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":true,"missing_order":"default"}}}]}
+  {"k":null} 3 -1.0, {"k":"a"} 2 1.5, {"k":"b"} 2 0.0 | after {"k":"b"}
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":true,"missing_order":"LAST","order":"desc"}}}]}
+  {"k":"b"} 2 0.0, {"k":"a"} 2 1.5, {"k":null} 3 -1.0 | after {"k":null}
+{"sources":[{"n":{"terms":{"field":"n","missing_bucket":true}}}]}
+  {"n":null} 2 0.0, {"n":-3} 1 -1.0, {"n":1} 1 1.5, {"n":2} 2 0.0 | after {"n":2}
+{"sources":[{"f":{"terms":{"field":"f","missing_bucket":true,"missing_order":"last"}}}]}
+  {"f":-1.0} 1 -1.0, {"f":1.5} 1 1.5, {"f":null} 4 0.0 | after {"f":null}
+{"sources":[{"b":{"terms":{"field":"b","missing_bucket":true}}}]}
+  {"b":null} 4 -1.0, {"b":false} 1 0.0, {"b":true} 1 1.5 | after {"b":true}
+{"sources":[{"d":{"terms":{"field":"d","missing_bucket":true}}}]}
+  {"d":null} 4 -1.0, {"d":1704067200000} 1 1.5, {"d":1704153600000} 1 0.0 | after {"d":1704153600000}
+{"sources":[{"n":{"histogram":{"field":"n","interval":2,"missing_bucket":true}}}]}
+  {"n":null} 2 0.0, {"n":-4.0} 1 -1.0, {"n":0.0} 1 1.5, {"n":2.0} 2 0.0 | after {"n":2.0}
+{"sources":[{"d":{"date_histogram":{"field":"d","fixed_interval":"1d","missing_bucket":true}}}]}
+  {"d":null} 4 -1.0, {"d":1704067200000} 1 1.5, {"d":1704153600000} 1 0.0 | after {"d":1704153600000}
+{"sources":[{"d":{"date_histogram":{"field":"d","calendar_interval":"month","format":"yyyy-MM","missing_bucket":true}}}]}
+  {"d":null} 4 -1.0, {"d":"2024-01"} 2 1.5 | after {"d":"2024-01"}
+{"sources":[{"z":{"terms":{"field":"nope","missing_bucket":true}}}]}
+  {"z":null} 6 0.5 | after {"z":null}
+{"sources":[{"z":{"terms":{"field":"nope"}}}]}
+   | after null
+{"sources":[{"z":{"histogram":{"field":"nope","interval":2,"missing_bucket":true}}}]}
+  {"z":null} 6 0.5 | after {"z":null}
+{"sources":[{"z":{"date_histogram":{"field":"nope","fixed_interval":"1d","missing_bucket":true}}}]}
+  {"z":null} 6 0.5 | after {"z":null}
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":true}}},{"n":{"histogram":{"field":"n","interval":2,"missing_bucket":true}}}]}
+  {"k":null,"n":null} 1 0.0, {"k":null,"n":-4.0} 1 -1.0, {"k":null,"n":2.0} 1 0.0, {"k":"a","n":0.0} 1 1.5, {"k":"a","n":2.0} 1 0.0, {"k":"b","n":null} 1 0.0, {"k":"b","n":2.0} 1 0.0 | after {"k":"b","n":2.0}
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":true}}},{"n":{"terms":{"field":"n"}}}]}
+  {"k":null,"n":-3} 1 -1.0, {"k":null,"n":2} 1 0.0, {"k":"a","n":1} 1 1.5, {"k":"a","n":2} 1 0.0, {"k":"b","n":2} 1 0.0 | after {"k":"b","n":2}
+{"sources":[{"k":{"terms":{"field":"k"}}},{"n":{"terms":{"field":"n","missing_bucket":true,"missing_order":"last"}}}]}
+  {"k":"a","n":1} 1 1.5, {"k":"a","n":2} 1 0.0, {"k":"b","n":2} 1 0.0, {"k":"b","n":null} 1 0.0 | after {"k":"b","n":null}
+{"sources":[{"z":{"terms":{"field":"nope","missing_bucket":true}}},{"k":{"terms":{"field":"k","missing_bucket":true}}}]}
+  {"k":null,"z":null} 3 -1.0, {"k":"a","z":null} 2 1.5, {"k":"b","z":null} 2 0.0 | after {"k":"b","z":null}
+{"size":2,"sources":[{"k":{"terms":{"field":"k","missing_bucket":true}}},{"n":{"terms":{"field":"n","missing_bucket":true}}}]}
+  {"k":null,"n":null} 1 0.0, {"k":null,"n":-3} 1 -1.0 | after {"k":null,"n":-3}
+{"size":2,"after":{"k":null,"n":null},"sources":[{"k":{"terms":{"field":"k","missing_bucket":true}}},{"n":{"terms":{"field":"n","missing_bucket":true}}}]}
+  {"k":null,"n":-3} 1 -1.0, {"k":null,"n":2} 1 0.0 | after {"k":null,"n":2}
+{"size":3,"after":{"k":null,"n":-3},"sources":[{"k":{"terms":{"field":"k","missing_bucket":true}}},{"n":{"terms":{"field":"n","missing_bucket":true}}}]}
+  {"k":null,"n":2} 1 0.0, {"k":"a","n":1} 1 1.5, {"k":"a","n":2} 1 0.0 | after {"k":"a","n":2}
+{"after":{"k":"a"},"sources":[{"k":{"terms":{"field":"k","missing_bucket":true,"missing_order":"last"}}}]}
+  {"k":"b"} 2 0.0, {"k":null} 3 -1.0 | after {"k":null}
+{"after":{"k":null},"sources":[{"k":{"terms":{"field":"k","missing_bucket":true,"missing_order":"last"}}}]}
+   | after null
+{"after":{"k":null},"sources":[{"k":{"terms":{"field":"k","missing_bucket":true,"order":"desc"}}}]}
+   | after null
+{"after":{"k":null},"sources":[{"k":{"terms":{"field":"k"}}}]}
+  400 Bad Request "illegal_argument_exception": "Invalid value for [after.k], expected comparable, got [null]"
+{"sources":[{"k":{"terms":{"field":"k","missing_order":"first"}}}]}
+  400 Bad Request "illegal_argument_exception": "missing_order require missing_bucket is true"
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":false,"missing_order":"last"}}}]}
+  400 Bad Request "illegal_argument_exception": "missing_order require missing_bucket is true"
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":true,"missing_order":"bad"}}}]}
+  400 Bad Request "x_content_parse_exception": "[1:113] [terms] failed to parse field [missing_order]"
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":true,"missing_order":1}}}]}
+  400 Bad Request "x_content_parse_exception": "[1:113] [terms] missing_order doesn't support values of type: VALUE_NUMBER"
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":"yes"}}}]}
+  400 Bad Request "x_content_parse_exception": "[1:92] [terms] failed to parse field [missing_bucket]"
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":1}}}]}
+  400 Bad Request "x_content_parse_exception": "[1:92] [terms] missing_bucket doesn't support values of type: VALUE_NUMBER"

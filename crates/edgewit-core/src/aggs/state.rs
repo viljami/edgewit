@@ -440,6 +440,7 @@ fn collect_one(
 #[must_use]
 pub fn bucket_key(agg: &Agg, hard: Span, value: &Val) -> Option<Key> {
     match &agg.kind {
+        _ if *value == Val::Nothing => Some(Key::Nothing),
         AggKind::Histogram {
             interval, offset, ..
         } => {

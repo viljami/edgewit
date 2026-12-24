@@ -198,6 +198,7 @@ fn hash(key: &Key) -> u64 {
         Key::Big(n) => mix64(*n),
         Key::Double(x) => mix64(x.to_bits()),
         Key::Text(text) => murmur3(text.as_bytes()),
+        Key::Nothing => 0,
     }
 }
 

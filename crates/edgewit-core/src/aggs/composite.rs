@@ -11,12 +11,12 @@ use serde_json::{Map, Value};
 use super::{
     body,
     pipeline::class,
-    request::{Agg, AggKind, Order, Source},
+    request::{Agg, AggKind},
 };
 use crate::{
     breaker,
     error::IndexError,
-    json_tree::{Field, Kind, Node},
+    json_tree::{Kind, Node},
     search::column::Num,
 };
 
@@ -50,15 +50,6 @@ pub struct Composite {
     pub multi: Option<super::multi_terms::MultiTerms>,
 }
 
-/// One source: its name, its aggregation, and the order of its values.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SourceSpec {
-    pub name: String,
-    pub kind: AggKind,
-    pub source: Source,
-    pub descending: bool,
-}
-
 /// Parses a `composite` body.
 ///
 /// # Errors
@@ -84,7 +75,7 @@ pub fn parse(node: &Node) -> Result<AggKind, IndexError> {
             }
             ("sources", Kind::Array(items)) => {
                 for item in items {
-                    sources.push(source(field, item)?);
+                    sources.push(source::parse(field, item)?);
                 }
             }
             ("size", Kind::Number(number)) => {
@@ -114,101 +105,6 @@ pub fn parse(node: &Node) -> Result<AggKind, IndexError> {
         after,
         multi: None,
     })))
-}
-
-/// One entry of `sources`: `{"name": {"terms": {...}}}`.
-fn source(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
-    let invalid = || body::invalid("composite", sources);
-    let [entry] = item.fields().ok_or_else(invalid)? else {
-        return Err(invalid());
-    };
-    let [typed] = entry.value.fields().ok_or_else(invalid)? else {
-        return Err(invalid());
-    };
-    let kind_name = typed.name.as_str();
-    if !matches!(kind_name, "terms" | "histogram" | "date_histogram") {
-        return Err(IndexError::x_content(
-            typed.value.pos,
-            "composite",
-            "failed to parse field [sources]",
-            Some(IndexError::parsing(
-                format!("invalid source type: {kind_name}"),
-                typed.value.pos,
-            )),
-        ));
-    }
-    // `order` and `missing_bucket` belong to the source, not to its aggregation.
-    let mut descending = false;
-    let mut kept = Vec::new();
-    for field in typed.value.fields().ok_or_else(invalid)? {
-        match (field.name.as_str(), &field.value.kind) {
-            ("order", Kind::String(order)) if order == "asc" || order == "desc" => {
-                descending = order == "desc";
-            }
-            ("missing_bucket", Kind::Bool(_)) | ("missing_order", Kind::String(_)) => {}
-            (name, _) if !takes(kind_name, name) => {
-                let cause = body::unknown(kind_name, field);
-                return Err(body::invalid_in("composite", sources, field, cause));
-            }
-            _ => kept.push(field.clone()),
-        }
-    }
-    let node = Node {
-        kind: Kind::Object(kept),
-        ..typed.value.clone()
-    };
-    let read = |node: &Node| body::body(kind_name, &entry.name, node);
-    let (mut kind, source) = read(&node).map_err(|cause| {
-        // Named as the parameter that is refused when it stands alone.
-        let alone = |field: &&Field| {
-            read(&Node {
-                kind: Kind::Object(vec![(*field).clone()]),
-                ..typed.value.clone()
-            })
-        };
-        let given = node.fields().unwrap_or_default();
-        match given
-            .iter()
-            .find(|field| alone(field).is_err_and(|why| why == cause))
-        {
-            Some(field) => body::invalid_in("composite", sources, field, cause),
-            None => cause,
-        }
-    })?;
-    match &mut kind {
-        AggKind::Terms {
-            size,
-            min_doc_count,
-            order,
-            ..
-        } => {
-            *size = SOURCE_BUCKETS;
-            *min_doc_count = 1;
-            *order = vec![Order::Key { ascending: true }];
-        }
-        AggKind::Histogram { frame, .. } | AggKind::DateHistogram { frame, .. } => {
-            frame.min_doc_count = 1;
-        }
-        _ => {}
-    }
-    Ok(SourceSpec {
-        name: entry.name.clone(),
-        kind,
-        source,
-        descending,
-    })
-}
-
-/// Whether a source of the type `kind` has the parameter `name`, besides those above.
-fn takes(kind: &str, name: &str) -> bool {
-    match name {
-        "field" | "order" | "missing_bucket" | "missing_order" => true,
-        "interval" => kind != "terms",
-        "format" | "calendar_interval" | "fixed_interval" | "offset" | "time_zone" => {
-            kind == "date_histogram"
-        }
-        _ => false,
-    }
 }
 
 /// Replaces each `composite` of `aggs`, at any depth, with itself, childless, and the chain of its sources beside it.
@@ -367,12 +263,7 @@ pub fn collapse(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), I
         rows.sort_by(|a, b| compare(composite, &a.0, &b.0));
         if let Some(after) = &composite.after {
             for spec in &composite.sources {
-                if !after.contains_key(&spec.name) {
-                    return Err(IndexError::illegal_argument(format!(
-                        "Missing value for [after.{}]",
-                        spec.name
-                    )));
-                }
+                spec.check_after(after.get(&spec.name))?;
             }
             rows.retain(|(key, _)| compare(composite, key, after) == Ordering::Greater);
         }
@@ -464,12 +355,7 @@ fn is_boolean(text: Option<&Value>) -> bool {
 /// Orders two composite keys by each source's values in turn, each in its own direction.
 fn compare(composite: &Composite, a: &Map<String, Value>, b: &Map<String, Value>) -> Ordering {
     for spec in &composite.sources {
-        let order = value_order(a.get(&spec.name), b.get(&spec.name));
-        let order = if spec.descending {
-            order.reverse()
-        } else {
-            order
-        };
+        let order = spec.compare(a.get(&spec.name), b.get(&spec.name));
         if order != Ordering::Equal {
             return order;
         }
@@ -494,6 +380,9 @@ pub fn value_order(a: Option<&Value>, b: Option<&Value>) -> Ordering {
 }
 
 pub mod page;
+mod source;
+
+pub use source::{MissingOrder, SourceSpec};
 
 #[cfg(test)]
 mod tests;

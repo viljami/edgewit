@@ -25,25 +25,23 @@ fn pushed(sql: &str) -> Result<Option<Pushed>, SqlError> {
     Pushed::new(&grouping(&select), &filter, (&mappings, &context()))
 }
 
-/// The search of the first pass of `sql`.
+/// The first search of `sql`.
 fn body(sql: &str, after: Option<&Value>) -> Value {
     let pushed = pushed(sql)
         .unwrap_or_default()
         .unwrap_or_else(|| panic!("{sql}"));
-    pushed.body(&pushed.passes()[0], after)
+    pushed.body(after)
 }
 
-/// The rows of `sql` when its passes are answered with `answers`.
-fn rows(sql: &str, answers: &[Value]) -> Vec<Value> {
+/// The rows of `sql` when its one page is `answer`.
+fn rows(sql: &str, answer: &Value) -> Vec<Value> {
     let grouping = grouping(&select_of(sql));
     let pushed = pushed(sql)
         .unwrap_or_default()
         .unwrap_or_else(|| panic!("{sql}"));
     let mut groups = Groups::default();
-    for (missing, answer) in pushed.passes().iter().zip(answers) {
-        let next = pushed.add(&grouping, &mut groups, &context(), (missing, answer));
-        assert_eq!(next, Ok(None));
-    }
+    let next = pushed.add(&grouping, &mut groups, &context(), answer);
+    assert_eq!(next, Ok(None));
     let rows = grouping.rows(groups, &context()).unwrap_or_default();
     rows.into_iter().map(Value::from).collect()
 }
@@ -61,7 +59,7 @@ fn a_group_by_becomes_a_composite_of_terms_with_its_metrics() {
         json!({"size": 0, "query": {"range": {"n": {"gt": 1}}}, "aggs": {"groups": {
             "composite": {
                 "size": PAGE,
-                "sources": [{"g0": {"terms": {"field": "t.raw"}}}],
+                "sources": [{"g0": {"terms": {"field": "t.raw", "missing_bucket": true}}}],
                 "after": {"g0": "x"},
             },
             "aggs": {
@@ -91,17 +89,17 @@ fn aggregates_without_group_by_count_every_hit() {
     let answer = json!({"hits": {"total": {"value": 4}}, "aggregations": {
         "a1": {"count": 2, "sum": 5.0}, "a2": {"doc_count": 3, "of": {"value": 2}}, "a3": {"doc_count": 1},
     }});
-    assert_eq!(rows(sql, &[answer]), [json!([4, 2.5, 2, 1])]);
+    assert_eq!(rows(sql, &answer), [json!([4, 2.5, 2, 1])]);
 }
 
 #[rstest]
-#[case::text("upper(k)", json!({"terms": {"field": "k"}}))]
-#[case::a_flag("not b", json!({"terms": {"field": "b"}}))]
-#[case::a_text_with_a_keyword("length(t)", json!({"terms": {"field": "t.raw"}}))]
-#[case::a_day("year(ts)", json!({"date_histogram": {"field": "ts", "fixed_interval": "1d"}}))]
-#[case::an_hour("hour(ts)", json!({"date_histogram": {"field": "ts", "fixed_interval": "1h"}}))]
-#[case::a_minute("minute(ts)", json!({"date_histogram": {"field": "ts", "fixed_interval": "1m"}}))]
-#[case::a_second("second(ts)", json!({"date_histogram": {"field": "ts", "fixed_interval": "1s"}}))]
+#[case::text("upper(k)", json!({"terms": {"field": "k", "missing_bucket": true}}))]
+#[case::a_flag("not b", json!({"terms": {"field": "b", "missing_bucket": true}}))]
+#[case::a_text_with_a_keyword("length(t)", json!({"terms": {"field": "t.raw", "missing_bucket": true}}))]
+#[case::a_day("year(ts)", json!({"date_histogram": {"field": "ts", "fixed_interval": "1d", "missing_bucket": true}}))]
+#[case::an_hour("hour(ts)", json!({"date_histogram": {"field": "ts", "fixed_interval": "1h", "missing_bucket": true}}))]
+#[case::a_minute("minute(ts)", json!({"date_histogram": {"field": "ts", "fixed_interval": "1m", "missing_bucket": true}}))]
+#[case::a_second("second(ts)", json!({"date_histogram": {"field": "ts", "fixed_interval": "1s", "missing_bucket": true}}))]
 fn an_expression_groups_by_what_it_reads(#[case] group: &str, #[case] source: Value) {
     let found = body(&format!("SELECT count(*) FROM a GROUP BY {group}"), None);
 
@@ -117,42 +115,32 @@ fn an_expression_groups_by_what_it_reads(#[case] group: &str, #[case] source: Va
 #[case::some_rows_by_an_expression("SELECT count(*) FILTER(WHERE abs(n) > 1) FROM a")]
 #[case::a_count_that_does_not_add_up("SELECT count(DISTINCT n) FROM a GROUP BY upper(k)")]
 #[case::a_percentile_that_does_not_add_up("SELECT percentile(n, 50) FROM a GROUP BY upper(k)")]
-#[case::too_many_fields("SELECT count(*) FROM a GROUP BY k, n, f, b, ts")]
 fn what_a_search_cannot_count_is_left_to_the_hits(#[case] sql: &str) {
     assert!(matches!(pushed(sql), Ok(None)));
 }
 
 #[test]
-fn each_pass_searches_the_groups_missing_some_values() {
-    let found = pushed("SELECT k, n, count(*) FROM a GROUP BY k, n, upper(k)")
-        .unwrap_or_default()
-        .unwrap_or_else(|| panic!("pushed"));
+fn a_field_that_two_keys_read_is_one_source() {
+    let found = body("SELECT k, n, count(*) FROM a GROUP BY k, n, upper(k)", None);
 
-    // `k` is read once for the two keys.
     assert_eq!(
-        found.passes(),
-        [[false, false], [true, false], [false, true], [true, true]]
-    );
-    assert_eq!(
-        found.body(&[false, true], None),
-        json!({"size": 0, "query": {"bool": {"filter": [{"match_all": {}}], "must_not": [{"exists": {"field": "n"}}]}},
-            "aggs": {"groups": {"composite": {"size": PAGE, "sources": [{"g0": {"terms": {"field": "k"}}}]}, "aggs": {}}}})
+        found["aggs"]["groups"]["composite"]["sources"],
+        json!([
+            {"g0": {"terms": {"field": "k", "missing_bucket": true}}},
+            {"g1": {"terms": {"field": "n", "missing_bucket": true}}},
+        ])
     );
 }
 
 #[test]
 fn buckets_with_the_same_keys_become_one_group() {
     let sql = "SELECT year(ts), count(*), sum(n), max(n) FROM a GROUP BY year(ts)";
-    let day = |millis: i64, count: u64, sum: f64, max: f64| json!({"key": {"g0": millis}, "doc_count": count, "a1": {"count": count, "sum": sum}, "a2": {"value": max}});
+    let day = |millis: Option<i64>, count: u64, sum: f64, max: Option<f64>| json!({"key": {"g0": millis}, "doc_count": count, "a1": {"count": count, "sum": sum}, "a2": {"value": max}});
     let found = json!({"aggregations": {"groups": {"buckets": [
-        day(1_704_067_200_000, 2, 5.0, 4.0), day(1_706_659_200_000, 1, 7.0, 7.0), day(915_148_800_000, 1, 1.0, 1.0),
+        day(None, 1, 0.0, None), day(Some(1_704_067_200_000), 2, 5.0, Some(4.0)), day(Some(1_706_659_200_000), 1, 7.0, Some(7.0)), day(Some(915_148_800_000), 1, 1.0, Some(1.0)),
     ]}}});
-    let missing = json!({"hits": {"total": {"value": 1}}, "aggregations": {
-        "a1": {"count": 0, "sum": 0.0}, "a2": {"value": null},
-    }});
-
     assert_eq!(
-        rows(sql, &[found, missing]),
+        rows(sql, &found),
         [
             json!([null, 1, 0, null]),
             json!([1999, 1, 1, 1]),
@@ -161,18 +149,9 @@ fn buckets_with_the_same_keys_become_one_group() {
     );
 }
 
-#[test]
-fn a_pass_of_only_missing_values_shows_a_group_only_when_it_has_rows() {
-    let sql = "SELECT k, count(*) FROM a GROUP BY k";
-    let none = json!({"aggregations": {"groups": {"buckets": []}}});
-    let missing = |count: u64| json!({"hits": {"total": {"value": count}}, "aggregations": {}});
-
-    assert_eq!(rows(sql, &[none.clone(), missing(0)]), [json!(null); 0]);
-    assert_eq!(rows(sql, &[none, missing(2)]), [json!([null, 2])]);
-}
-
 #[rstest]
 #[case::a_flag("b", json!(1), json!(true))]
+#[case::nothing("k", json!(null), json!(null))]
 #[case::a_time("ts", json!(1_706_832_000_000_i64), json!("2024-02-02 00:00:00"))]
 #[case::a_whole_number("n", json!(7.0), json!(7))]
 #[case::a_fraction("f", json!(7.0), json!(7.0))]
@@ -186,7 +165,7 @@ fn keys_show_in_the_type_of_their_field(
 
     let found = rows(
         &sql,
-        &[json!({"aggregations": {"groups": {"buckets": [bucket]}}})],
+        &json!({"aggregations": {"groups": {"buckets": [bucket]}}}),
     );
 
     assert_eq!(found, [json!([expected])]);
@@ -210,7 +189,7 @@ fn a_full_page_asks_for_the_next(#[case] count: u64, #[case] expected: Option<Va
         &grouping(&select_of(sql)),
         &mut Groups::default(),
         &context(),
-        (&[false], &answer),
+        &answer,
     );
 
     assert_eq!(next, Ok(expected));

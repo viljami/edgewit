@@ -17,6 +17,7 @@ fn spec(name: &str, descending: bool) -> SourceSpec {
         },
         source: Source::default(),
         descending,
+        missing: None,
     }
 }
 

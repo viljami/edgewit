@@ -70,6 +70,7 @@ pub fn parse(name: &str, node: &Node) -> Result<AggKind, IndexError> {
                         kind,
                         source,
                         descending: false,
+                        missing: None,
                     });
                 }
             }

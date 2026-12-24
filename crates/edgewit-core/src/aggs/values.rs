@@ -237,6 +237,8 @@ pub enum Val {
     Text(Arc<str>),
     /// A `geo_point`.
     Point(Point),
+    /// What a document without a value has in a `composite` that asks for those.
+    Nothing,
 }
 
 impl Val {
@@ -252,7 +254,7 @@ impl Val {
             Self::Int(n) => Some(to_f64(*n)),
             Self::Big(n) => Some(n.as_()),
             Self::Float(f) => Some(*f),
-            Self::Text(_) | Self::Point(_) => None,
+            Self::Text(_) | Self::Point(_) | Self::Nothing => None,
         }
     }
 
@@ -263,7 +265,7 @@ impl Val {
             Self::Int(n) => Some(*n),
             Self::Big(_) => Some(i64::MAX),
             Self::Float(f) => Some(to_i64(*f)),
-            Self::Text(_) | Self::Point(_) => None,
+            Self::Text(_) | Self::Point(_) | Self::Nothing => None,
         }
     }
 
@@ -276,19 +278,22 @@ impl Val {
             Self::Float(f) => Key::Double(*f),
             Self::Text(text) => Key::Text(Arc::clone(text)),
             Self::Point(point) => Key::Text(point.indexed().into()),
+            Self::Nothing => Key::Nothing,
         }
     }
 }
 
-/// A bucket key: ordered numerically, keywords by their bytes.
+/// A bucket key: ordered numerically, keywords by their bytes, no value before all others.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum Key {
     Long(i64),
     Double(f64),
     /// Shared by the buckets of one value.
     Text(Arc<str>),
-    /// A whole number past the end of an `i64`. Last, because nodes send each other keys by their place here.
+    /// A whole number past the end of an `i64`. Below the others, because nodes send each other keys by their place here.
     Big(u64),
+    /// That of the documents without a value, in a `composite` with `missing_bucket`.
+    Nothing,
 }
 
 impl Key {
@@ -299,14 +304,15 @@ impl Key {
             Self::Long(n) => Some(Num::Int(*n)),
             Self::Big(n) => Some(Num::Big(*n)),
             Self::Double(n) => Some(Num::Float(*n)),
-            Self::Text(_) => None,
+            Self::Text(_) | Self::Nothing => None,
         }
     }
 
     fn rank(&self) -> u8 {
         match self {
-            Self::Long(_) | Self::Big(_) | Self::Double(_) => 0,
-            Self::Text(_) => 1,
+            Self::Nothing => 0,
+            Self::Long(_) | Self::Big(_) | Self::Double(_) => 1,
+            Self::Text(_) => 2,
         }
     }
 }

@@ -204,6 +204,9 @@ fn terms(
 
 /// The `key` and `key_as_string` of a bucket.
 pub(super) fn shown_key(kind: &AggKind, plan: &Plan, key: &Key) -> (Value, Option<String>) {
+    if matches!(key, Key::Nothing) {
+        return (Value::Null, None);
+    }
     let text = match (kind, key) {
         (AggKind::DateHistogram { zone, .. } | AggKind::AutoDates(AutoDates { zone, .. }), _) => {
             plan.typed.text_in(as_f64(key), zone)
@@ -346,6 +349,7 @@ fn key_value(key: &Key) -> Value {
         Key::Big(n) => Value::from(*n),
         Key::Double(x) => number(*x),
         Key::Text(text) => Value::String(text.to_string()),
+        Key::Nothing => Value::Null,
     }
 }
 

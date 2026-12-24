@@ -373,7 +373,7 @@ fn no_ranges(agg: &Agg) -> IndexError {
 /// The aggregation's `missing` value as `typed` reads it.
 fn missing(agg: &Agg, typed: &Typed) -> Result<Option<Val>, IndexError> {
     let Some(value) = &agg.source.missing else {
-        return Ok(None);
+        return Ok(agg.source.has_missing.then_some(Val::Nothing));
     };
     match (typed.read(value), typed.unreadable(value)) {
         (None, Some(refused)) => Err(refused),
