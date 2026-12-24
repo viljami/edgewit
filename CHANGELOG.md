@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.9.0](https://github.com/viljami/edgewit/compare/v14.8.0...v14.9.0) - 2026-12-24
+
+### Added
+
+- parents and children with join ([#617](https://github.com/viljami/edgewit/pull/617))
+
 ## [14.8.0](https://github.com/viljami/edgewit/compare/v14.7.0...v14.8.0) - 2026-12-24
 
 ### Added
