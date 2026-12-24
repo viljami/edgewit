@@ -138,7 +138,7 @@
 
 | `POST [/{index}]/_prometheus/api/v1/write` | [Prometheus remote write](../../guides/metrics/#from-a-prometheus) 1.0, a document for each sample (10.0.0). Not in OpenSearch |
 
-| `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...), `search_type=dfs_query_then_fetch` (over every node of a cluster since 12.1.0), and `sort`, `version`, `seq_no_primary_term`, `track_scores` and `allow_partial_search_results` in the URL (7.4.0); `typed_keys`, `size`, `from`, `stored_fields` and `docvalue_fields` too, and `request_cache`, `batched_reduce_size` and others that change nothing here (vNEXT) |
+| `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...), `search_type=dfs_query_then_fetch` (over every node of a cluster since 12.1.0), and `sort`, `version`, `seq_no_primary_term`, `track_scores` and `allow_partial_search_results` in the URL (7.4.0); `typed_keys`, `size`, `from`, `stored_fields` and `docvalue_fields` too, and `request_cache`, `batched_reduce_size` and others that change nothing here (13.2.0) |
 
 | `GET`, `POST [/{index}]/_count` | Count, with `q`, and `min_score` and `terminate_after` in the URL (7.6.0) |
 
@@ -146,11 +146,11 @@
 
 | `POST /{index}/_search/point_in_time`, `GET`, `DELETE /_search/point_in_time/_all`, `DELETE /_search/point_in_time` | Point in time; search it with `pit` in a `/_search` body. In a cluster too, used or freed through any node (3.45.0) |
 
-| `GET`, `POST [/{index}]/_msearch` | Multi-search, with `typed_keys`, `rest_total_hits_as_int` and `search_type` in the URL, and `ignore_unavailable` and `allow_no_indices` in a header (vNEXT) |
+| `GET`, `POST [/{index}]/_msearch` | Multi-search, with `typed_keys`, `rest_total_hits_as_int` and `search_type` in the URL, and `ignore_unavailable` and `allow_no_indices` in a header (13.2.0) |
 
-| `GET`, `POST [/{index}]/_search/template`, `[/{index}]/_msearch/template`, `/_render/template[/{id}]` | [Search templates](../../guides/search-templates/) in mustache (vNEXT) |
+| `GET`, `POST [/{index}]/_search/template`, `[/{index}]/_msearch/template`, `/_render/template[/{id}]` | [Search templates](../../guides/search-templates/) in mustache (13.2.0) |
 
-| `PUT`, `POST /_scripts/{id}[/{context}]`, `GET`, `DELETE /_scripts/{id}` | Stored search templates; `lang` is `mustache` (vNEXT) |
+| `PUT`, `POST /_scripts/{id}[/{context}]`, `GET`, `DELETE /_scripts/{id}` | Stored search templates; `lang` is `mustache` (13.2.0) |
 
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
 

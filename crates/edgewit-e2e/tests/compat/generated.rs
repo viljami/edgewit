@@ -248,6 +248,51 @@ fn wrapped_bool_query(random: &mut Random) -> Value {
     json!({"bool": clauses})
 }
 
+/// A `bool` of `bool`s with every clause kind, over a few words that repeat, with boosts and minimums at each level:
+/// inner ones that nothing can match, of only `filter` or `must_not` clauses, and boosted ones of one clause. Depth 3
+/// is the outermost, always a `bool`.
+fn deep_bool_query(random: &mut Random, depth: usize) -> Value {
+    const SHARED: [&str; 6] = ["the", "quick", "fox", "dog", "sky", "river"];
+    if depth == 0 || depth < 3 && random.chance(55) {
+        let words: Vec<&str> = (0..random.between(1, 3))
+            .map(|_| random.pick(&SHARED))
+            .collect();
+        let mut body = json!({"query": words.join(" ")});
+        if random.chance(20) {
+            body["minimum_should_match"] = random.pick(&[json!(2), json!("50%"), json!(3)]);
+        }
+        if random.chance(25) {
+            body["boost"] = random.pick(&[json!(3), json!(1.7)]);
+        }
+        return json!({"match": {"t": body}});
+    }
+    let mut clauses = serde_json::Map::new();
+    for (occur, percent) in [
+        ("must", 45),
+        ("filter", 35),
+        ("should", 60),
+        ("must_not", 15),
+    ] {
+        if random.chance(percent) {
+            let items: Vec<Value> = (0..random.between(1, 3))
+                .map(|_| deep_bool_query(random, depth - 1))
+                .collect();
+            clauses.insert(occur.into(), items.into());
+        }
+    }
+    if clauses.is_empty() {
+        return deep_bool_query(random, 0);
+    }
+    if random.chance(20) {
+        let minimum = random.pick(&[json!(1), json!(2)]);
+        clauses.insert("minimum_should_match".into(), minimum);
+    }
+    if random.chance(20) {
+        clauses.insert("boost".into(), random.pick(&[json!(1.7), json!(0.3)]));
+    }
+    json!({"bool": clauses})
+}
+
 /// Loads the seeded corpus into a fresh index, runs 40 queries from `generate`, each in a body with the fields of
 /// `window` (`size`, `track_total_hits`), and returns one line per query.
 async fn run(
@@ -349,6 +394,19 @@ async fn generated_overlapping_bool_queries_score_like_opensearch() {
 #[tokio::test]
 async fn generated_wrapped_bool_queries_score_like_opensearch() {
     assert_json_snapshot!(run("gen-bool-wrap", 0x5eed_0017, wrapped_bool_query, &all()).await);
+}
+
+#[tokio::test]
+async fn generated_deep_bool_queries_score_like_opensearch() {
+    assert_json_snapshot!(
+        run(
+            "gen-bool-deep",
+            0x5eed_0027,
+            |random| deep_bool_query(random, 3),
+            &all()
+        )
+        .await
+    );
 }
 
 /// Every hit.

@@ -33,6 +33,7 @@ pub fn term(ctx: &Context<'_>, path: &str, token: &str, boost: f32) -> Compiled 
         path: path.to_owned(),
         clauses: vec![clause],
         minimum: 1,
+        boost: 1.0,
         stats,
     };
     scored(ctx, query, boost)
@@ -166,6 +167,7 @@ pub fn match_phrase(
         path: path.to_owned(),
         clauses: vec![clause],
         minimum: 1,
+        boost: 1.0,
         stats,
     };
     Ok(scored(ctx, found, query.boost))
@@ -213,31 +215,33 @@ pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::
     // required clauses merge too.
     let every = minimum == Some(tokens.len());
     let minimum = if every { None } else { minimum };
-    let clauses: Vec<Clause> = if minimum.is_none_or(|minimum| minimum == 1) {
+    let words = if minimum.is_none_or(|minimum| minimum == 1) {
         repeated(&tokens)
-            .into_iter()
-            .map(|(token, count)| {
-                clause(
-                    ctx,
-                    path,
-                    &stats,
-                    &[(token, 0)],
-                    query.boost * count_f32(count),
-                )
-            })
-            .collect()
     } else {
         tokens
             .iter()
-            .map(|token| clause(ctx, path, &stats, &[(&token.text, 0)], query.boost))
+            .map(|token| (token.text.as_str(), 1))
             .collect()
     };
+    // The boost of one word is its own, that of several is around them.
+    let (own, boost) = match words.as_slice() {
+        [_] => (query.boost, 1.0),
+        _ => (1.0, query.boost),
+    };
+    let clauses: Vec<Clause> = words
+        .into_iter()
+        .map(|(word, count)| clause(ctx, path, &stats, &[(word, 0)], own * count_f32(count)))
+        .collect();
     let minimum = minimum.unwrap_or(clauses.len());
+    if minimum > clauses.len() {
+        return Ok(Box::new(EmptyQuery));
+    }
     Ok(Box::new(TextQuery {
         field: ctx.schema.text,
         path: path.to_owned(),
         clauses,
         minimum,
+        boost,
         stats,
     }))
 }
@@ -309,6 +313,7 @@ pub fn disjunction_parts(
                         count_f32(count),
                     )],
                     minimum: 1,
+                    boost: 1.0,
                     stats,
                 })
             })
@@ -420,6 +425,7 @@ pub(super) fn term_among(
             slop: 0,
         }],
         minimum: 1,
+        boost: 1.0,
         stats,
     })
 }

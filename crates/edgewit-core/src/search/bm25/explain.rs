@@ -204,7 +204,7 @@ impl TextQuery {
             shown: &shown(&self.path, clause),
             doc,
             score: value,
-            boost: clause.boost,
+            boost: self.boost * clause.boost,
             idf: clause.idf,
             doc_freqs: &clause.doc_freqs,
             is_sum: phrase,
