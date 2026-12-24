@@ -1,0 +1,288 @@
+---
+source: crates/edgewit-e2e/tests/compat/keyword_columns.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_score": null,
+            "sort": [
+              "",
+              7
+            ]
+          },
+          {
+            "_id": "5",
+            "_score": null,
+            "sort": [
+              "Alpha",
+              5
+            ]
+          },
+          {
+            "_id": "0",
+            "_score": null,
+            "sort": [
+              "alpha",
+              0
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": null,
+            "sort": [
+              "alpha",
+              2
+            ]
+          },
+          {
+            "_id": "1",
+            "_score": null,
+            "sort": [
+              "alpine",
+              1
+            ]
+          },
+          {
+            "_id": "3",
+            "_score": null,
+            "sort": [
+              "beta",
+              3
+            ]
+          },
+          {
+            "_id": "6",
+            "_score": null,
+            "sort": [
+              "delta",
+              6
+            ]
+          },
+          {
+            "_id": "9",
+            "_score": null,
+            "sort": [
+              "gamma",
+              9
+            ]
+          },
+          {
+            "_id": "8",
+            "_score": null,
+            "sort": [
+              "älg",
+              8
+            ]
+          },
+          {
+            "_id": "4",
+            "_score": null,
+            "sort": [
+              null,
+              4
+            ]
+          }
+        ],
+        "total": {
+          "value": 10
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"sort\":[{\"k\":\"asc\"},{\"i\":\"asc\"}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "4",
+            "_score": null,
+            "sort": [
+              null,
+              4
+            ]
+          },
+          {
+            "_id": "8",
+            "_score": null,
+            "sort": [
+              "älg",
+              8
+            ]
+          },
+          {
+            "_id": "2",
+            "_score": null,
+            "sort": [
+              "gamma",
+              2
+            ]
+          },
+          {
+            "_id": "9",
+            "_score": null,
+            "sort": [
+              "gamma",
+              9
+            ]
+          }
+        ],
+        "total": {
+          "value": 10
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"size\":4,\"sort\":[{\"low\":{\"missing\":\"_first\",\"order\":\"desc\"}},{\"i\":\"asc\"}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "count": {
+          "value": 10
+        },
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "key": "alpha"
+            },
+            {
+              "doc_count": 2,
+              "key": "gamma"
+            },
+            {
+              "doc_count": 1,
+              "key": ""
+            },
+            {
+              "doc_count": 1,
+              "key": "Alpha"
+            },
+            {
+              "doc_count": 1,
+              "key": "alpine"
+            },
+            {
+              "doc_count": 1,
+              "key": "beta"
+            },
+            {
+              "doc_count": 1,
+              "key": "delta"
+            },
+            {
+              "doc_count": 1,
+              "key": "älg"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "n": {
+          "value": 8
+        },
+        "none": {
+          "doc_count": 1
+        }
+      },
+      "hits": {
+        "total": {
+          "value": 10
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"aggs\":{\"count\":{\"value_count\":{\"field\":\"k\"}},\"k\":{\"terms\":{\"field\":\"k\"}},\"n\":{\"cardinality\":{\"field\":\"k\"}},\"none\":{\"missing\":{\"field\":\"k\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "n": {
+          "doc_count": 20,
+          "k": {
+            "buckets": [
+              {
+                "doc_count": 10,
+                "key": "own"
+              },
+              {
+                "doc_count": 2,
+                "key": "alpha"
+              },
+              {
+                "doc_count": 2,
+                "key": "gamma"
+              },
+              {
+                "doc_count": 1,
+                "key": ""
+              },
+              {
+                "doc_count": 1,
+                "key": "Alpha"
+              },
+              {
+                "doc_count": 1,
+                "key": "alpine"
+              },
+              {
+                "doc_count": 1,
+                "key": "beta"
+              },
+              {
+                "doc_count": 1,
+                "key": "delta"
+              },
+              {
+                "doc_count": 1,
+                "key": "älg"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          }
+        }
+      },
+      "hits": {
+        "total": {
+          "value": 10
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"aggs\":{\"n\":{\"aggs\":{\"k\":{\"terms\":{\"field\":\"n.k\"}}},\"nested\":{\"path\":\"n\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "total": {
+          "value": 0
+        }
+      },
+      "suggest": {
+        "s": [
+          {
+            "length": 5,
+            "offset": 0,
+            "options": [],
+            "text": "alphe"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.sort,aggregations,suggest,error.root_cause,status {\"size\":0,\"suggest\":{\"s\":{\"term\":{\"field\":\"k\"},\"text\":\"alphe\"}}}",
+    "status": 200
+  }
+]

@@ -88,11 +88,17 @@ fn found(terms: &[&str], word: &str, rule: Rule, size: Option<usize>) -> Vec<(St
         writer.commit().unwrap();
     }
     let searcher = index.reader().unwrap().searcher();
-    super::terms::expand(&searcher, field, b"", word, rule, size)
-        .unwrap()
-        .into_iter()
-        .map(|term| (term.text, term.boost))
-        .collect()
+    super::terms::expand(
+        &searcher,
+        super::terms::From::Terms(field, b""),
+        word,
+        rule,
+        size,
+    )
+    .unwrap()
+    .into_iter()
+    .map(|term| (term.text, term.boost))
+    .collect()
 }
 
 #[rstest]
