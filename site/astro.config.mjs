@@ -70,6 +70,7 @@ export default defineConfig({
 						{ label: 'Search templates', slug: 'guides/search-templates' },
 						{ label: 'Search pipelines', slug: 'guides/search-pipelines' },
 						{ label: 'SQL and PPL', slug: 'guides/sql' },
+						{ label: 'Several fields at once', slug: 'guides/several-fields' },
 						{ label: 'Words near each other', slug: 'guides/words-near-each-other' },
 						{ label: 'Search as you type', slug: 'guides/search-as-you-type' },
 						{ label: 'Vector search', slug: 'guides/vector-search' },
