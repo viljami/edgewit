@@ -183,6 +183,22 @@ async fn match_queries_combine_in_bool() {
     assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
 }
 
+/// `minimum_should_match` without `should` clauses: nothing matches a required clause, and it is ignored without one.
+#[tokio::test]
+async fn a_minimum_without_should_clauses_counts_only_beside_required_ones() {
+    let mut t = searchable("text-bool-minimum").await;
+    let fox = || json!([{"match": {"body": "fox"}}]);
+    let bodies = [
+        json!({"must_not": fox(), "minimum_should_match": 1}),
+        json!({"minimum_should_match": 1}),
+        json!({"must": fox(), "minimum_should_match": 1}),
+        json!({"filter": fox(), "minimum_should_match": 1}),
+    ]
+    .map(|bool| json!({"query": {"bool": bool}, "_source": false}));
+    search_each(&mut t, &bodies).await;
+    assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
+}
+
 #[tokio::test]
 async fn text_fields_refuse_sorting_aggregations_and_bad_queries() {
     let mut t = searchable("text-errors").await;
