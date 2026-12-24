@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{io, path::Path};
 
 use super::super::repair::Repair;
 use super::super::{Change, Checkpoint, Shard};
@@ -24,6 +24,18 @@ fn index(primary: &Shard, id: &str, source: &str) -> Record {
         version: written.version,
         source: Some(source.to_owned()),
         routing: None,
+    }
+}
+
+/// Deletes the document of `indexed` on `primary` and returns the WAL record a replica gets for it.
+fn delete(primary: &Shard, indexed: &Record) -> Record {
+    let written = primary.write(&indexed.id, |_| Ok(Change::Delete)).unwrap();
+    Record {
+        seq_no: written.seq_no,
+        op: Op::Delete,
+        version: written.version,
+        source: None,
+        ..indexed.clone()
     }
 }
 
@@ -258,14 +270,7 @@ fn deletes_that_came_in_a_segment_are_not_taken_as_known() {
     let replica = follower(b.path());
     let mut records = vec![index(&primary, "a", "{}"), index(&primary, "b", "{}")];
     replica.apply_replicated(&records, 1).unwrap();
-    let written = primary.write("a", |_| Ok(Change::Delete)).unwrap();
-    records.push(Record {
-        seq_no: written.seq_no,
-        op: Op::Delete,
-        version: written.version,
-        source: None,
-        ..records[0].clone()
-    });
+    records.push(delete(&primary, &records[0]));
     primary.refresh().unwrap();
     copy(&primary, &replica);
     let held = |next_seq_no| Checkpoint {
@@ -312,14 +317,7 @@ fn deletes_are_taken_again_from_another_primary_and_after_a_repair() {
     let replica = follower(b.path());
     let mut records = vec![index(&primary, "a", "{}"), index(&primary, "b", "{}")];
     primary.refresh().unwrap();
-    let written = primary.write("a", |_| Ok(Change::Delete)).unwrap();
-    records.push(Record {
-        seq_no: written.seq_no,
-        op: Op::Delete,
-        version: written.version,
-        source: None,
-        ..records[0].clone()
-    });
+    records.push(delete(&primary, &records[0]));
     primary.refresh().unwrap();
     replica.apply_replicated(&records, 1).unwrap();
     let first = copy(&primary, &replica);
@@ -341,4 +339,76 @@ fn deletes_are_taken_again_from_another_primary_and_after_a_repair() {
     primary.refresh().unwrap();
     assert_eq!(deletes(&copy_in(&primary, &replica, 2)), named);
     assert_eq!(searched(&replica), 3);
+}
+
+/// The files of deletes are taken again under the names this copy's own commit has, and the primary may die meanwhile.
+#[test]
+fn a_copy_that_breaks_off_leaves_the_last_commit_whole() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let primary = open(a.path());
+    let replica = follower(b.path());
+    let mut records = vec![index(&primary, "a", "{}"), index(&primary, "b", "{}")];
+    primary.refresh().unwrap();
+    records.push(delete(&primary, &records[0]));
+    primary.refresh().unwrap();
+    replica.apply_replicated(&records, 1).unwrap();
+    copy(&primary, &replica);
+    drop(replica);
+
+    // A copy that was just opened does not know whose deletes it has.
+    let replica = follower(b.path());
+    let record = index(&primary, "c", "{}");
+    primary.refresh().unwrap();
+    replica.apply_replicated(&[record], 1).unwrap();
+    let point = primary.commit_point().unwrap();
+    let missing = replica.missing_files(&point, 1).unwrap();
+    let named = deletes(&missing);
+    assert_eq!(named.len(), 1);
+    let mut parts = [
+        Ok(Some(b"part".to_vec())),
+        Err(io::Error::other("the primary is gone")),
+    ]
+    .into_iter();
+    replica
+        .copy_segment_file(named[0], || parts.next().unwrap())
+        .unwrap_err();
+    drop(replica);
+
+    let promoted = open(b.path());
+    promoted.refresh().unwrap();
+    assert_eq!(searched(&promoted), 2);
+    promoted.commit_point().unwrap();
+}
+
+/// Files that arrived whole are not this copy's until it takes the commit they are of.
+#[test]
+fn files_of_a_commit_that_is_not_installed_change_nothing() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let primary = open(a.path());
+    let replica = follower(b.path());
+    let mut records = vec![index(&primary, "a", "{}"), index(&primary, "b", "{}")];
+    primary.refresh().unwrap();
+    records.push(delete(&primary, &records[0]));
+    primary.refresh().unwrap();
+    replica.apply_replicated(&records, 1).unwrap();
+    copy(&primary, &replica);
+    let point = replica.commit_point().unwrap();
+    let names: Vec<String> = point.files.iter().map(|(name, _)| name.clone()).collect();
+    let [name] = deletes(&names)[..] else {
+        panic!("one file of deletes: {names:?}");
+    };
+    let held = replica.read_segment_file(name, 0, u64::MAX).unwrap();
+    let mut other = Some(vec![0; held.len()]);
+
+    replica
+        .copy_segment_file(name, || Ok(other.take()))
+        .unwrap();
+
+    let read = || replica.read_segment_file(name, 0, u64::MAX).unwrap();
+    assert_eq!(read(), held);
+    index(&primary, "c", "{}");
+    primary.refresh().unwrap();
+    copy(&primary, &replica);
+    assert_eq!(read(), held, "what an earlier copy left is not taken");
+    assert_eq!(searched(&replica), 2);
 }
