@@ -164,7 +164,7 @@ pub fn restrict(
                 | FieldType::ScaledFloat(_)
                 | FieldType::Date(_)
                 | FieldType::DateNanos(_),
-            ) if ctx.mappings.has_doc_values(field) => By::Number(field.to_owned()),
+            ) if ctx.mappings.has_doc_values(field) => By::Number(ctx.column(field).to_owned()),
             Some(_) => {
                 return Err(IndexError::illegal_argument(format!(
                     "cannot load numeric doc values on {field}"

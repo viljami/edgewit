@@ -4,8 +4,8 @@ use serde_json::{Map, Value};
 
 use super::{
     FieldType, Options, Properties, alias, binary, constant, date, feature, flat, given, join,
-    malformed, multi, normalizer, options, parse_properties, scaled, text, token_count, types,
-    typing, wildcard,
+    malformed, multi, nesting, normalizer, options, parse_properties, scaled, text, token_count,
+    types, typing, wildcard,
 };
 use crate::{analysis::params, error::IndexError};
 
@@ -32,8 +32,8 @@ fn field_type(
             let kind = kind
                 .as_str()
                 .map_or_else(|| kind.to_string(), str::to_owned);
-            if kind == options::NESTED {
-                options::mark_nested(options, path);
+            if kind == nesting::NESTED {
+                nesting::mark(options, path);
                 FieldType::Object(Properties::new())
             } else if let Some(field) = wildcard::mark(options, path, &kind) {
                 field
@@ -94,7 +94,14 @@ pub(super) fn parse_field(
             return Err(options::unsupported(
                 name,
                 params,
-                &["type", "properties", "dynamic", "enabled"],
+                &[
+                    "type",
+                    "properties",
+                    "dynamic",
+                    "enabled",
+                    nesting::IN_PARENT,
+                    nesting::IN_ROOT,
+                ],
             ));
         }
         if !known {

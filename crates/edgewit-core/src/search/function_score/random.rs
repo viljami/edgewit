@@ -128,7 +128,7 @@ impl Random {
             (_, None | Some(ID)) => By::Id(ctx.schema.id),
             (_, Some(SEQ_NO)) => By::SeqNo,
             (_, Some(field)) => match fields::with_doc_values(ctx.mappings, field) {
-                Ok(Some(kind)) => By::Value(field.to_owned(), kind.clone()),
+                Ok(Some(kind)) => By::Value(ctx.column(field).to_owned(), kind.clone()),
                 Ok(None) => {
                     return Err(failed(&format!(
                         "Field [{field}] is not mapped on [[{}/{}]] and cannot be used as a source of random numbers.",

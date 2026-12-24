@@ -118,6 +118,7 @@ pub async fn put(
     let index = index_options::needed(&catalog, &query, &index)?;
     blocking(move || {
         catalog.update_resolved(&index, Some(Level::MetadataWrite), |meta| {
+            meta.mappings.check_nesting(&update)?;
             meta.merge_mappings(&update)
         })
     })

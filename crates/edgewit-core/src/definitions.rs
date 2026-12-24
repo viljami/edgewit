@@ -146,6 +146,7 @@ fn apply_one(catalog: &Catalog, definition: &Definition) -> Result<Applied, Inde
         routing_required: Some(mappings.routing_required),
     };
     let mut merged = existing.mappings.clone();
+    merged.check_nesting(&update)?;
     merged.merge(&update)?;
     let outcome = if merged == existing.mappings {
         Outcome::Unchanged

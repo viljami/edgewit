@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::{
     column::Num,
+    compile::Context,
     request::{Missing, SortMode, SortSpec},
 };
 use crate::{
@@ -167,6 +168,22 @@ impl SortField {
             mappings,
             index,
             uuid,
+            documents: true,
+        };
+        specs.iter().map(|spec| on.field(spec)).collect()
+    }
+
+    /// The sort entries `specs` for the objects that `ctx` runs on.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::resolve`].
+    pub fn of_objects(specs: &[SortSpec], ctx: &Context<'_>) -> Result<Vec<Self>, IndexError> {
+        let on = resolve::On {
+            mappings: ctx.mappings,
+            index: ctx.index,
+            uuid: ctx.uuid,
+            documents: false,
         };
         specs.iter().map(|spec| on.field(spec)).collect()
     }

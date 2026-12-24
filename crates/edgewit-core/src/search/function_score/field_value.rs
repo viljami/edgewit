@@ -137,7 +137,7 @@ impl Modifier {
 #[derive(Debug, Clone)]
 pub struct OnShard {
     pub function: FieldValue,
-    /// Whether the index has the field, or lets it be seen.
+    /// Whether documents have the field, and it may be seen.
     is_mapped: bool,
     /// What the field counts, when it is a date.
     dates: Option<Unit>,
@@ -176,7 +176,7 @@ impl FieldValue {
         }
         Ok(OnShard {
             function: self.clone(),
-            is_mapped,
+            is_mapped: is_mapped && !ctx.column(&self.field).is_empty(),
             dates: field.and_then(Unit::of),
         })
     }

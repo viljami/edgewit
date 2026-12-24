@@ -238,7 +238,7 @@ struct Batch<'a> {
     kept: bool,
     /// The path from each `nested` field to the next, from the scope down to the objects.
     steps: Vec<String>,
-    /// The `nested` fields inside the objects, whose objects are not theirs.
+    /// The `nested` fields inside the objects, whose values are not theirs.
     deeper: Vec<String>,
     /// The fields to index, or every field.
     fields: Option<Vec<Cow<'a, str>>>,
@@ -254,7 +254,9 @@ impl<'a> Batch<'a> {
         fields: Option<Vec<Cow<'a, str>>>,
         (unscored, kept): (bool, bool),
     ) -> Result<Self, IndexError> {
-        let deeper = nested_in(ctx.mappings, path);
+        let mut deeper = nested_in(ctx.mappings, path);
+        let has_deeper = !deeper.is_empty();
+        deeper.retain(|object| !ctx.mappings.holds(path, &format!("{object}.")));
         let mut at = ctx.nesting.scope.map_or("", Objects::path);
         let mut steps = Vec::new();
         for level in levels(ctx.mappings, at, path) {
@@ -265,7 +267,7 @@ impl<'a> Batch<'a> {
             ctx,
             path,
             unscored,
-            kept: kept || !deeper.is_empty(),
+            kept: kept || has_deeper,
             steps,
             deeper,
             fields,

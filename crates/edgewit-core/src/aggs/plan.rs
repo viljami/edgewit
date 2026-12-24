@@ -37,6 +37,8 @@ pub struct Plan {
     /// Whether the mappings have the field. Its column may be there when they do not: they lack the fields that
     /// field-level security hides.
     is_mapped: bool,
+    /// Whether what it runs on has the field: documents do not have those of their `nested` objects.
+    is_held: bool,
     pub typed: Typed,
     /// What the column counts, for a date: an aggregation reads milliseconds.
     pub dates: Option<Unit>,
@@ -90,7 +92,7 @@ impl Plan {
     ///
     /// Any tantivy failure.
     pub fn columns(&self, segment: &SegmentReader) -> tantivy::Result<Columns> {
-        if self.is_mapped {
+        if self.is_mapped && self.is_held {
             Columns::in_millis(segment, &self.path, self.dates)
         } else {
             Ok(Columns::default())
@@ -236,8 +238,9 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
     let missing = missing(agg, &typed)?;
     let typed = typed.widened(missing.as_ref());
     kinds::check_whole(agg, &typed)?;
-    let (target, scope) = super::nested::target(agg, mappings, scope)?;
+    let (target, inside) = super::nested::target(agg, mappings, scope)?;
     Ok(Plan {
+        is_held: !scope.is_empty() || mappings.holds(scope, &path),
         decimal,
         place: Place::of(agg),
         missing,
@@ -253,7 +256,7 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         way: way(agg, mappings),
         accept: accept.map(Arc::new),
         analyzer,
-        subs: resolve_in(&agg.subs, mappings, scope)?,
+        subs: resolve_in(&agg.subs, mappings, inside)?,
     })
 }
 

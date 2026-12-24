@@ -11,6 +11,9 @@ use crate::{
     store::SchemaFields,
 };
 
+/// The path of no column.
+const NOWHERE: &str = "";
+
 /// What a query needs to know about the shard it runs on.
 pub struct Context<'a> {
     pub mappings: &'a Mappings,
@@ -117,6 +120,17 @@ impl<'a> Context<'a> {
 }
 
 impl Context<'_> {
+    /// `path` when what the query runs on has values of the field there. A document has none of a field in its `nested`
+    /// objects, though its column does: then a path where no column is.
+    #[must_use]
+    pub fn column<'p>(&self, path: &'p str) -> &'p str {
+        if self.nesting.is_on_documents() && !self.mappings.holds("", path) {
+            NOWHERE
+        } else {
+            path
+        }
+    }
+
     /// For the query of a role, which reads the fields that the user may not see too.
     pub(crate) fn all_fields(&self) -> Context<'_> {
         Context {

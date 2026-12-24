@@ -100,6 +100,12 @@ impl<'a> Nesting<'a> {
         self.near
     }
 
+    /// Whether its queries run on documents, and not for what their objects may match.
+    #[must_use]
+    pub fn is_on_documents(&self) -> bool {
+        self.scope.is_none() && !self.candidates
+    }
+
     /// Whether its queries look for the documents whose objects may match.
     #[must_use]
     pub fn finds_candidates(&self) -> bool {

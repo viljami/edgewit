@@ -21,9 +21,16 @@ pub(super) struct On<'a> {
     pub mappings: &'a Mappings,
     pub index: &'a str,
     pub uuid: &'a str,
+    /// Whether it sorts documents, which have no values of the fields in their `nested` objects.
+    pub documents: bool,
 }
 
 impl On<'_> {
+    /// Whether what is sorted may have values of the field at `path` for `spec`.
+    pub(super) fn has(&self, spec: &SortSpec, path: &str) -> bool {
+        !self.documents || spec.among.is_some() || self.mappings.holds("", path)
+    }
+
     pub(super) fn field(&self, spec: &SortSpec) -> Result<SortField, IndexError> {
         if let Some(away) = &spec.away {
             return distance::field(self, spec, away);
@@ -41,7 +48,7 @@ impl On<'_> {
             missing: missing(spec, kind)?,
             kind,
             dates,
-            is_mapped,
+            is_mapped: is_mapped && self.has(spec, &spec.field),
             picked: None,
         })
     }

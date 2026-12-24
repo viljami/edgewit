@@ -178,6 +178,8 @@ impl Mode {
 pub struct OnShard {
     shape: Shape,
     field: String,
+    /// Where its values are.
+    column: String,
     /// What the field counts, when it is a date.
     dates: Option<Unit>,
     mode: Mode,
@@ -270,6 +272,7 @@ impl Decay {
         Ok(OnShard {
             shape: self.shape,
             field: field.clone(),
+            column: ctx.column(field).to_owned(),
             dates: Unit::of(kind),
             mode: self.mode,
             origin,
@@ -362,9 +365,9 @@ impl OnShard {
     pub fn open(&self, reader: &SegmentReader) -> tantivy::Result<OnSegment> {
         Ok(match self.origin {
             Origin::Number(_) => {
-                OnSegment::Numbers(Numbers::open(reader, &self.field, self.dates)?)
+                OnSegment::Numbers(Numbers::open(reader, &self.column, self.dates)?)
             }
-            Origin::Place(_) => OnSegment::Places(Columns::open(reader, &self.field)?),
+            Origin::Place(_) => OnSegment::Places(Columns::open(reader, &self.column)?),
         })
     }
 

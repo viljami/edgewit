@@ -37,7 +37,7 @@ use crate::{
 /// Those of [`compile::compile`], then Lucene's `too_many_clauses` for one `bool` or `too_many_nested_clauses` for the
 /// whole query past the limit.
 pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError> {
-    let query = &*aliased::query(query, ctx.mappings, Some(ctx.names));
+    let query = &*aliased::on(ctx, query);
     let compiled = compile::compile(query, ctx)?;
     check(ctx, query)?;
     Ok(compiled)
@@ -158,6 +158,7 @@ impl Counter<'_> {
                 ..*self
             }
             .shape(query, scores)?,
+            Query::Outside(query) => self.shape(query, scores)?,
             Query::MatchNone => Shape::whole(Vec::new()),
             Query::Boosting(query) => Shape {
                 form: Form::Whole,
