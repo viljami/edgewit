@@ -150,6 +150,7 @@ fn found(ctx: &Context<'_>, path: &str, places: &[Place], query: &Places, apart:
         path: path.to_owned(),
         clauses,
         minimum: 1,
+        boost: 1.0,
         stats,
     };
     super::text::scored(ctx, found, query.boost)

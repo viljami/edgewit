@@ -222,7 +222,7 @@ pub struct Clause {
     /// The other terms that a place may hold, each with the place's index in `terms`: synonyms, or the words that the end
     /// of a `match_phrase_prefix` stands for.
     pub others: Vec<(usize, Term)>,
-    /// The clause's own boost; the query's boost multiplies it before the idf, as Lucene nests boosts.
+    /// The clause's own boost; those around it multiply it before the idf, as Lucene nests boosts.
     pub boost: f32,
     pub idf: f32,
     /// How many documents hold each term, `others` included, for the explanation (`_explain`, ADR 0045); the most of
@@ -257,6 +257,8 @@ pub struct TextQuery {
     pub path: String,
     pub clauses: Vec<Clause>,
     pub minimum: usize,
+    /// The boost of several clauses together, Lucene's `BoostQuery` around them. That of one clause is its own.
+    pub boost: f32,
     pub stats: Stats,
 }
 
@@ -389,7 +391,7 @@ impl TextQuery {
                 postings.push(place);
             }
             // Lucene's `BM25Scorer.weight`: the boosts, then the idf, in `f32`.
-            let weight = boost * clause.boost * clause.idf;
+            let weight = boost * self.boost * clause.boost * clause.idf;
             clauses.push(ClauseDocs::new(postings, clause.clone(), weight));
         }
         Ok(clauses)

@@ -326,6 +326,7 @@ impl Target<'_> {
                     path: path.to_owned(),
                     clauses,
                     minimum: 1,
+                    boost: 1.0,
                     stats,
                 })
             }

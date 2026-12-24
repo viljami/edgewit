@@ -1,15 +1,16 @@
 //! The steps of Lucene 10's `BooleanQuery.rewrite` that change how a `bool` adds its scores, in Lucene's order, each
 //! applied and then the whole list again from the top, until none applies:
 //!
-//! 1. a `filter` clause that equals a `must` clause is dropped;
-//! 2. a `should` clause that equals a `filter` clause becomes a `must` clause, one fewer needing to match;
-//! 3. repeated `should` terms (at most one `should` needing to match) become one term, their boosts summed;
-//! 4. so do repeated `must` terms;
-//! 5. nested pure disjunctions in `should` are inlined (at most one needing to match);
-//! 6. nested conjunctions in `must` and `filter` are inlined: a `match` whose terms all must match, or a `bool` of
+//! 1. a `should` clause that no document can match is dropped;
+//! 2. a `filter` clause that equals a `must` clause is dropped;
+//! 3. a `should` clause that equals a `filter` clause becomes a `must` clause, one fewer needing to match;
+//! 4. repeated `should` clauses (at most one `should` needing to match) become one, their boosts summed;
+//! 5. so do repeated `must` clauses;
+//! 6. nested pure disjunctions in `should` are inlined (at most one needing to match);
+//! 7. nested conjunctions in `must` and `filter` are inlined: a `match` whose terms all must match, or a `bool` of
 //!    only `must`, `filter` and `must_not` clauses;
-//! 7. `should` clauses that all must match become `must` clauses;
-//! 8. a lone `must` clause that is a pure disjunction becomes the `should` clauses, unless there are some or some must
+//! 8. `should` clauses that all must match become `must` clauses;
+//! 9. a lone `must` clause that is a pure disjunction becomes the `should` clauses, unless there are some or some must
 //!    match.
 //!
 //! Each changes the sums that are rounded to `f32` (see the parent module), so leaving one out moves scores by an ulp
@@ -18,7 +19,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use tantivy::Term;
+use tantivy::{Term, query::EmptyQuery};
 
 use super::{
     super::{
@@ -37,10 +38,44 @@ pub(super) struct Item {
 }
 
 impl Item {
+    /// A clause that is `parts`, any of which may match, or `whole`: Lucene has rewritten it before it looks at the
+    /// clauses around it.
+    pub fn new(whole: Option<Compiled>, parts: Option<Vec<Compiled>>) -> Self {
+        let Some(parts) = parts else {
+            let bool = whole
+                .as_ref()
+                .and_then(|whole| whole.downcast_ref::<SumBool>());
+            return match bool.filter(|bool| bool.is_disjunction()) {
+                Some(bool) => Self {
+                    parts: Some(bool.should.iter().map(|part| part.box_clone()).collect()),
+                    whole: None,
+                },
+                None => Self { whole, parts },
+            };
+        };
+        let mut clauses = one_of(parts);
+        clauses.rewrite();
+        if clauses.should.len() == 1 {
+            return clauses.should.remove(0);
+        }
+        let parts = clauses.should.into_iter().map(Self::into_whole).collect();
+        Self {
+            whole,
+            parts: Some(parts),
+        }
+    }
+
     pub fn single(whole: Compiled) -> Self {
         Self {
             whole: Some(whole),
             parts: None,
+        }
+    }
+
+    fn is_impossible(&self) -> bool {
+        match (&self.whole, &self.parts) {
+            (_, Some(parts)) => parts.iter().all(is_nothing),
+            (whole, None) => whole.as_ref().is_some_and(is_nothing),
         }
     }
 
@@ -52,6 +87,39 @@ impl Item {
     pub fn into_whole(self) -> Compiled {
         self.whole
             .unwrap_or_else(|| any_of(self.parts.unwrap_or_default()))
+    }
+}
+
+/// Whether `query` is known to match no document.
+fn is_nothing(query: &Compiled) -> bool {
+    query.downcast_ref::<EmptyQuery>().is_some()
+}
+
+/// `query` as a clause whose score nobody reads: Lucene drops its boosts.
+pub(super) fn without_boosts(mut query: Compiled) -> Compiled {
+    if let Some(text) = query.downcast_mut::<TextQuery>() {
+        text.boost = 1.0;
+        for clause in &mut text.clauses {
+            clause.boost = 1.0;
+        }
+    }
+    query
+}
+
+/// `query` with `boost` around it, where its own can hold that.
+pub(super) fn boosted(mut query: Compiled, boost: f32) -> Result<Compiled, Compiled> {
+    let Some(text) = query.downcast_mut::<TextQuery>() else {
+        return Err(query);
+    };
+    *own_boost(text) *= boost;
+    Ok(query)
+}
+
+/// The boost around all of `text`: that of one clause is its own.
+fn own_boost(text: &mut TextQuery) -> &mut f32 {
+    match text.clauses.as_mut_slice() {
+        [clause] => &mut clause.boost,
+        _ => &mut text.boost,
     }
 }
 
@@ -73,9 +141,12 @@ impl Wanted {
     }
 }
 
-/// A clause as Lucene's `equals` sees it: the field and what it looks for there with the boosts, sorted (a disjunction's
-/// order does not matter).
-type Key = (String, Vec<(Wanted, u32)>);
+/// A clause as Lucene's `equals` sees it: the field, how many must match, and what it looks for there with the boosts,
+/// sorted (a disjunction's order does not matter).
+type Unboosted = (String, usize, Vec<(Wanted, u32)>);
+
+/// The same with the boost around it.
+type Key = (Unboosted, u32);
 
 /// The clauses of a `bool` as Lucene's rewrite sees them. `minimum` is Lucene's `minimumNumberShouldMatch`: the
 /// request's `minimum_should_match`, or 0 without one.
@@ -90,7 +161,8 @@ pub(super) struct Clauses {
 impl Clauses {
     /// Applies the rewrites until none changes the clauses.
     pub fn rewrite(&mut self) {
-        while self.filter_also_must()
+        while self.drop_impossible()
+            || self.filter_also_must()
             || self.filter_also_should()
             || (self.minimum <= 1 && merge_repeats(&mut self.should))
             || merge_repeats(&mut self.must)
@@ -100,6 +172,36 @@ impl Clauses {
             || self.all_should()
             || self.lone_must_disjunction()
         {}
+    }
+
+    /// Makes them those of a query whose score nobody reads: Lucene then only filters by its `must` clauses, and drops
+    /// `should` clauses that need not match.
+    pub fn unscored(&mut self) {
+        let must = std::mem::take(&mut self.must).into_iter();
+        self.filter
+            .extend(must.map(|item| without_boosts(item.into_whole())));
+        if self.minimum == 0 && !self.filter.is_empty() {
+            self.should.clear();
+        }
+        for item in &mut self.should {
+            item.whole = item.whole.take().map(without_boosts);
+            let parts = item.parts.take();
+            item.parts = parts.map(|parts| parts.into_iter().map(without_boosts).collect());
+        }
+    }
+
+    fn drop_impossible(&mut self) -> bool {
+        let before = self.should.len();
+        self.should.retain(|item| !item.is_impossible());
+        self.should.len() != before
+    }
+
+    /// Whether no document can match, once rewritten.
+    pub fn is_impossible(&self) -> bool {
+        (self.must.is_empty() && self.filter.is_empty() && self.should.is_empty())
+            || self.must.iter().any(Item::is_impossible)
+            || self.filter.iter().any(is_nothing)
+            || self.should.len() < self.minimum
     }
 
     fn filter_also_must(&mut self) -> bool {
@@ -140,10 +242,7 @@ impl Clauses {
         let mut any = false;
         let mut must = Vec::new();
         for item in std::mem::take(&mut self.must) {
-            if let Some(terms) = item
-                .alone()
-                .and_then(|whole| conjunction_terms(whole, false))
-            {
+            if let Some(terms) = item.alone().and_then(conjunction_terms) {
                 must.extend(terms.into_iter().map(Item::single));
                 any = true;
             } else if let Some(inner) = item
@@ -152,7 +251,7 @@ impl Clauses {
                 && inner.should.is_empty()
                 && inner.minimum == 0
                 && inner.boost.to_bits() == 1.0_f32.to_bits()
-                && !inner.must.is_empty()
+                && !inner.is_lone_filter
             {
                 must.extend(
                     inner
@@ -179,7 +278,7 @@ impl Clauses {
         let mut any = false;
         let mut filter = Vec::new();
         for query in std::mem::take(&mut self.filter) {
-            if let Some(terms) = conjunction_terms(&query, true) {
+            if let Some(terms) = conjunction_terms(&query) {
                 filter.extend(terms);
                 any = true;
             } else if let Some(inner) = query.downcast_ref::<SumBool>()
@@ -229,15 +328,20 @@ impl Clauses {
     }
 }
 
-/// A `bool` of the `should` clauses `parts`, one of which must match.
-fn any_of(parts: Vec<Compiled>) -> Compiled {
-    let mut clauses = Clauses {
+/// The clauses `parts`, any of which may match.
+fn one_of(parts: Vec<Compiled>) -> Clauses {
+    Clauses {
         must: Vec::new(),
         filter: Vec::new(),
         must_not: Vec::new(),
         should: parts.into_iter().map(Item::single).collect(),
         minimum: 0,
-    };
+    }
+}
+
+/// A `bool` of the `should` clauses `parts`, one of which must match.
+fn any_of(parts: Vec<Compiled>) -> Compiled {
+    let mut clauses = one_of(parts);
     clauses.rewrite();
     Box::new(SumBool {
         must: Vec::new(),
@@ -246,58 +350,53 @@ fn any_of(parts: Vec<Compiled>) -> Compiled {
         should: clauses.should.into_iter().map(Item::into_whole).collect(),
         minimum: 1,
         boost: 1.0,
+        is_lone_filter: false,
     })
 }
 
-/// Merges the items of `items` that are the same single term into the first of them, its boost the sum of theirs
+/// Merges the items of `items` that are the same text query into the first of them, its boost the sum of theirs
 /// (summed in `f64`, as Lucene does). True when any merged.
 fn merge_repeats(items: &mut Vec<Item>) -> bool {
-    // The first item of each term, and its boost so far.
-    let mut firsts: HashMap<(String, Wanted), (usize, f64)> = HashMap::new();
+    // The first item of each, and its boost so far.
+    let mut firsts: HashMap<Unboosted, (usize, f64)> = HashMap::new();
     let mut repeats = Vec::new();
     for (index, item) in items.iter().enumerate() {
-        let Some((path, word, boost)) = single(item) else {
+        let Some((of, boost)) = item.whole.as_ref().and_then(query_key) else {
             continue;
         };
-        match firsts.entry((path, word)) {
+        let boost = f64::from(f32::from_bits(boost));
+        match firsts.entry(of) {
             std::collections::hash_map::Entry::Occupied(mut first) => {
-                first.get_mut().1 += f64::from(boost);
+                first.get_mut().1 += boost;
                 repeats.push(index);
             }
             std::collections::hash_map::Entry::Vacant(slot) => {
-                slot.insert((index, f64::from(boost)));
+                slot.insert((index, boost));
             }
         }
     }
     if repeats.is_empty() {
         return false;
     }
-    for (index, sum) in firsts.into_values() {
-        if let Some(text) = items[index]
-            .whole
-            .as_mut()
-            .and_then(|whole| whole.downcast_mut::<TextQuery>())
-            && let [clause] = text.clauses.as_mut_slice()
-        {
-            clause.boost = f32_of(sum);
+    let mut index = 0;
+    for (first, sum) in firsts.into_values() {
+        let item = &mut items[first];
+        let whole = item.whole.as_mut();
+        if let Some(text) = whole.and_then(|whole| whole.downcast_mut::<TextQuery>()) {
+            let boost = own_boost(text);
+            if boost.to_bits() != f32_of(sum).to_bits() {
+                *boost = f32_of(sum);
+                // Lucene inlines no disjunction with a boost around it.
+                item.parts = None;
+            }
         }
     }
-    let mut index = 0;
     items.retain(|_| {
         let keep = repeats.binary_search(&index).is_err();
         index += 1;
         keep
     });
     true
-}
-
-/// The field, what is looked for there and the boost of an item that is a single clause on a text field.
-fn single(item: &Item) -> Option<(String, Wanted, f32)> {
-    let text = item.alone()?.downcast_ref::<TextQuery>()?;
-    match text.clauses.as_slice() {
-        [clause] => Some((text.path.clone(), Wanted::of(clause), clause.boost)),
-        _ => None,
-    }
 }
 
 /// An item's [`Key`]: its parts' terms when it is a disjunction, else its own.
@@ -308,57 +407,54 @@ fn key(item: &Item) -> Option<Key> {
     let mut path = None;
     let mut terms = Vec::new();
     for part in parts {
-        let (part_path, mut part_terms) = query_key(part)?;
-        if part_terms.len() != 1 || path.as_ref().is_some_and(|path| *path != part_path) {
+        let ((part_path, _, mut part_terms), boost) = query_key(part)?;
+        let [(_, own)] = part_terms.as_mut_slice() else {
+            return None;
+        };
+        if path.as_ref().is_some_and(|path| *path != part_path) {
             return None;
         }
+        *own = boost;
         path = Some(part_path);
         terms.append(&mut part_terms);
     }
     terms.sort();
-    Some((path?, terms))
+    Some(((path?, 1, terms), 1.0_f32.to_bits()))
 }
 
-/// A filter's [`Key`]: a single term's boost does not count, as Lucene drops the boost of a clause that does not
-/// score.
+/// The [`Key`] of a `filter` clause. One whose words all must match equals no clause that scores: to Lucene, its words
+/// are `filter` clauses, not `must` clauses.
 fn filter_key(query: &Compiled) -> Option<Key> {
-    let (path, mut terms) = query_key(query)?;
-    if let [(_, boost)] = terms.as_mut_slice() {
-        *boost = 1.0_f32.to_bits();
-    }
-    Some((path, terms))
+    query_key(query).filter(|((_, minimum, terms), _)| *minimum == 1 || *minimum < terms.len())
 }
 
-/// The [`Key`] of a text query, any one of whose clauses matches.
+/// The [`Key`] of a text query.
 fn query_key(query: &Compiled) -> Option<Key> {
     let text = query.downcast_ref::<TextQuery>()?;
-    if text.minimum > 1 {
-        return None;
-    }
-    let clauses = text.clauses.iter();
-    let mut terms: Vec<(Wanted, u32)> = clauses
-        .map(|clause| (Wanted::of(clause), clause.boost.to_bits()))
-        .collect();
-    terms.sort();
-    Some((text.path.clone(), terms))
+    let one = 1.0_f32.to_bits();
+    let (terms, boost) = match text.clauses.as_slice() {
+        [clause] => (vec![(Wanted::of(clause), one)], clause.boost.to_bits()),
+        clauses => {
+            let clauses = clauses.iter();
+            let mut terms: Vec<(Wanted, u32)> = clauses
+                .map(|clause| (Wanted::of(clause), clause.boost.to_bits()))
+                .collect();
+            terms.sort();
+            (terms, text.boost.to_bits())
+        }
+    };
+    Some(((text.path.clone(), text.minimum, terms), boost))
 }
 
 /// The terms of a text query that matches only where all of its two or more terms do (`match` with `operator: and`,
 /// or a `minimum_should_match` of all of them), each as a query of its own. A boosted `match` is not one where it
-/// scores (`any_boost` false): Lucene wraps it in a `BoostQuery`, which it does not inline.
-fn conjunction_terms(query: &Compiled, any_boost: bool) -> Option<Vec<Compiled>> {
+/// scores: Lucene wraps it in a `BoostQuery`, which it does not inline.
+fn conjunction_terms(query: &Compiled) -> Option<Vec<Compiled>> {
     let text = query.downcast_ref::<TextQuery>()?;
-    // A repeated word is one clause boosted by its count (see `text::match_query`); a `match`'s own boost multiplies
-    // every clause, so without one the smallest boost is 1.
-    let smallest = text
-        .clauses
-        .iter()
-        .map(|clause| clause.boost)
-        .fold(f32::INFINITY, f32::min);
     if text.clauses.len() < 2
         || text.minimum != text.clauses.len()
         || text.clauses.iter().any(|clause| clause.term().is_none())
-        || !any_boost && smallest.to_bits() != 1.0_f32.to_bits()
+        || text.boost.to_bits() != 1.0_f32.to_bits()
     {
         return None;
     }
@@ -369,6 +465,7 @@ fn conjunction_terms(query: &Compiled, any_boost: bool) -> Option<Vec<Compiled>>
                 Box::new(TextQuery {
                     clauses: vec![clause.clone()],
                     minimum: 1,
+                    boost: 1.0,
                     ..text.clone()
                 })
             })
