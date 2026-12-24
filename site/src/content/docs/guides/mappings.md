@@ -300,6 +300,46 @@ names. Documents need not send the field; one that sends another value is refuse
 
 A field added to an index that has documents counts from the next write: run `POST /logs/_update_by_query` to give it to the older ones.
 
+## Numbers to rank by
+
+Two articles match a search for *coffee* equally well. The one that people click should come first. A `rank_feature` holds such a
+number, and `rank_features` an object of them, one for each topic, tag or language:
+
+```json
+{"mappings": {"properties": {
+  "title": {"type": "text"},
+  "clicks": {"type": "rank_feature"},
+  "load_ms": {"type": "rank_feature", "positive_score_impact": false},
+  "topics": {"type": "rank_features"}}}}
+```
+
+```json
+{"title": "Coffee in Lisbon", "clicks": 950, "load_ms": 240, "topics": {"coffee": 3, "travel": 8}}
+```
+
+The query `rank_feature` in a `should` adds to the score of the words:
+
+```json
+{"query": {"bool": {
+  "must": {"match": {"title": "coffee"}},
+  "should": {"rank_feature": {"field": "clicks"}}}}}
+```
+
+An article with 950 clicks gains 0.90, one with 12 clicks 0.10. `"field": "topics.travel"` ranks by one name of the object. The
+function says how a number S becomes a score:
+
+| Function | Score | Use it when |
+|---|---|---|
+| `saturation` (default) | `S / (S + pivot)`, below 1 | more is better, up to a point; without `pivot`, it is the mean of the shard |
+| `log` | `ln(scaling_factor + S)` | the numbers differ by powers of ten |
+| `sigmoid` | `S^exponent / (S^exponent + pivot^exponent)`, below 1 | you have trained `pivot` and `exponent` |
+| `linear` | `S` | the number is a score already |
+
+`boost` multiplies it. With `"positive_score_impact": false`, less is better, as for a loading time; `log` is refused there.
+
+A number must be above 0, and a document has one per field. The index keeps it to 0.4 %. These fields only rank: to sort, filter or
+aggregate by clicks, add a [sub-field](#one-value-read-in-several-ways) of type `long`.
+
 ## Bytes
 
 A `binary` field keeps Base64, such as a thumbnail, in `_source`, and nothing searches it. Set `"doc_values": true` to have Edgewit
