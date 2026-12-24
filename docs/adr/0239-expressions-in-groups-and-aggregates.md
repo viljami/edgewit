@@ -16,7 +16,7 @@ A `GROUP BY` of fields runs as a `composite` aggregation (ADR 0047). `GROUP BY d
   unit its expression shows: `year(ts)` by days, `hour(ts)` by hours. This holds where the condition is a query, every aggregate reads a
   field, and the aggregate of two buckets can be added up; `count(DISTINCT …)` and percentiles cannot, unless each group is one bucket.
 - **Missing values:** one search counts the documents that have all the fields, and one each combination of missing ones: two searches for one
-  field, 16 for four. More than four fields are read from the hits.
+  field, 16 for four. More than four fields are read from the hits. ADR 0244 replaces this by one search.
 - **The rest is counted from the hits** (`sql::grouped::hits`), 1,000 at a time through a scroll, as in ADR 0238. Only the groups are kept, never
   the documents.
 - **PPL:** an `eval`, `rename`, `fields` or `where` before `stats` is written into its groups and aggregates, so the index still counts them.
@@ -27,7 +27,7 @@ A `GROUP BY` of fields runs as a `composite` aggregation (ADR 0047). `GROUP BY d
 ## Where Edgewit differs
 
 - Groups come sorted by their keys. OpenSearch sorts some keys as text and leaves others, such as a span of several months, in any order.
-- `ORDER BY count(*) * 2`, `GROUP BY length(t)` of a `text` field, `max(upper(k))` in SQL, a repeated aggregate, and `DISTINCT` beside
+- `ORDER BY count(*) * 2`, `GROUP BY t` and `GROUP BY length(t)` of a `text` field, `max(upper(k))` in SQL, a repeated aggregate, and `DISTINCT` beside
   `GROUP BY` work. OpenSearch answers them with an error.
 - `count(null)` is 0, and `HAVING avg(f) IS NULL` finds the groups without a value. OpenSearch counts every row and finds none.
 - `max` and `min` of a `text` field compare whole values.
