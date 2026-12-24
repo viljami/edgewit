@@ -1,4 +1,4 @@
-//! `search_as_you_type` (ADR 0230): a `text` field with hidden fields below it, which hold the runs of 2 to 4 words side by
+//! `search_as_you_type` (ADR 0234): a `text` field with hidden fields below it, which hold the runs of 2 to 4 words side by
 //! side of its value (`._2gram`, `._3gram`, `._4gram`), and how the longest of these runs start (`._index_prefix`).
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/search-as-you-type/>
 

@@ -1,4 +1,4 @@
-//! The parameters of `rank_feature` and `rank_features` (ADR 0227).
+//! The parameters of `rank_feature` and `rank_features` (ADR 0233).
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/rank/>
 
 use serde_json::Value;

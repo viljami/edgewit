@@ -1,4 +1,4 @@
-//! What reads the hidden fields of a `search_as_you_type` field (ADR 0230): a phrase looks for runs of its words, and the start
+//! What reads the hidden fields of a `search_as_you_type` field (ADR 0234): a phrase looks for runs of its words, and the start
 //! of a text is a term of the index.
 
 use serde_json::Value;

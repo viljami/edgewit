@@ -1,4 +1,4 @@
-//! The numbers of `rank_feature` and `rank_features` fields (ADR 0227).
+//! The numbers of `rank_feature` and `rank_features` fields (ADR 0233).
 
 use serde_json::Value;
 

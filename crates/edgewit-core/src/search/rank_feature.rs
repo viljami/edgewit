@@ -1,4 +1,4 @@
-//! `rank_feature` (ADR 0227): the documents with a number in a `rank_feature` field, or under a name of a `rank_features`
+//! `rank_feature` (ADR 0233): the documents with a number in a `rank_feature` field, or under a name of a `rank_features`
 //! field, scored by it.
 //! <https://docs.opensearch.org/3.10/query-dsl/specialized/rank-feature/>
 

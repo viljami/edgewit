@@ -1,4 +1,4 @@
-//! What a `rank_feature` or `rank_features` field keeps of a number (ADR 0227): the upper half of a `float`, 17 bits, as
+//! What a `rank_feature` or `rank_features` field keeps of a number (ADR 0233): the upper half of a `float`, 17 bits, as
 //! Lucene's `FeatureField` keeps it in place of how often a word occurs. That is a precision of 0.4 %.
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/rank/>
 
