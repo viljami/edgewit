@@ -70,6 +70,7 @@ mod stats;
 mod stream_aliases;
 mod synonyms;
 mod tasks;
+mod term_vectors;
 mod tls;
 mod transport;
 mod weighted;

@@ -1,0 +1,35 @@
+---
+source: crates/edgewit-e2e/tests/compat/term_vectors.rs
+expression: shown
+---
+# _termvectors/1 {"per_field_analyzer":{"all":"keyword","title":"keyword"}}
+_id "1" _version 1 found true
+all {"doc_count":2,"sum_doc_freq":5,"sum_ttf":5}
+  one two: 1 [0:0-7]
+  three  four: 1 [101:8-19]
+offsets {"doc_count":2,"sum_doc_freq":3,"sum_ttf":4}
+  a: 2 [:0-1 :4-5]
+  b: 1 [:2-3]
+places {"doc_count":1,"sum_doc_freq":3,"sum_ttf":3}
+  one: 1 [0:-]
+  three: 1 [102:-]
+  two: 1 [1:-]
+title.en {"doc_count":2,"sum_doc_freq":6,"sum_ttf":6}
+  dog: 1 []
+  run: 1 []
+
+# _termvectors/1 {"fields":["title","tag"],"perFieldAnalyzer":{"tag":"standard","title":"english"}}
+_id "1" _version 1 found true
+tag {"doc_count":1,"sum_doc_freq":2,"sum_ttf":2}
+  ab: 2 [0:0-2 101:3-5]
+  toolong: 1 [202:6-13]
+title {"doc_count":2,"sum_doc_freq":7,"sum_ttf":7}
+  dog: 1 [2:12-16]
+  run: 1 [1:4-11]
+
+# _termvectors/1 {"fields":["title.en"],"per_field_analyzer":{"title.en":"nope"}}
+_id "1" _version 1 found true
+title.en {"doc_count":2,"sum_doc_freq":6,"sum_ttf":6}
+  dogs: 1 [2:12-16]
+  running: 1 [1:4-11]
+  the: 1 [0:0-3]

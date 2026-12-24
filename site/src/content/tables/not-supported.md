@@ -19,7 +19,7 @@
 
 | Analysis | the filters `condition`, `predicate_token_filter`, `min_hash`, `delimited_payload`, `delimited_term_freq`, `type_as_payload`, `concatenate_graph`, `hyphenation_decompounder`, `hunspell`; word lists from files (`*_path`) |
 
-| Index APIs | `_termvectors`, `_mtermvectors`, `_cat/pit_segments`; `slice` in `_search_shards` |
+| Index APIs | payloads in `_termvectors`; `_rank_eval`, `_cat/pit_segments`; `slice` in `_search_shards` |
 
 | Cluster APIs | `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 

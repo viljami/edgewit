@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/term_vectors.rs
+expression: shown
+---
+# _termvectors/3?fields=title&realtime=false 
+_id "3" _version 0 found false
+
+# _termvectors/3?fields=title&term_statistics=true 
+_id "3" _version 1 found true
+title {"doc_count":3,"sum_doc_freq":9,"sum_ttf":9}
+  not: 1 [0:0-3] doc_freq 1 ttf 1
+  refreshed: 1 [1:4-13] doc_freq 1 ttf 1

@@ -1,0 +1,84 @@
+---
+source: crates/edgewit-e2e/tests/compat/term_vectors.rs
+expression: shown
+---
+# _termvectors/4 {"fields":["title"],"filter":{},"offsets":false,"positions":false}
+_id "4" _version 1 found true
+title {"doc_count":5,"sum_doc_freq":42,"sum_ttf":43}
+  bb: 2 [] score 4.1972246
+  cc: 1 [] score 2.0986123
+  d: 1 [] score 2.0986123
+  e: 1 [] score 2.0986123
+  f: 1 [] score 2.0986123
+  g: 1 [] score 2.0986123
+  h: 1 [] score 2.0986123
+  i: 1 [] score 2.0986123
+  j: 1 [] score 2.0986123
+  k: 1 [] score 2.0986123
+  l: 1 [] score 2.0986123
+  m: 1 [] score 2.0986123
+  n: 1 [] score 2.0986123
+  o: 1 [] score 2.0986123
+  p: 1 [] score 2.0986123
+  q: 1 [] score 2.0986123
+  r: 1 [] score 2.0986123
+  s: 1 [] score 2.0986123
+  t: 1 [] score 2.0986123
+  u: 1 [] score 2.0986123
+  v: 1 [] score 2.0986123
+  w: 1 [] score 2.0986123
+  x: 1 [] score 2.0986123
+  y: 1 [] score 2.0986123
+  z: 1 [] score 2.0986123
+
+# _termvectors/4 {"fields":["title"],"filter":{"max_num_terms":5},"offsets":false,"positions":false}
+_id "4" _version 1 found true
+title {"doc_count":5,"sum_doc_freq":42,"sum_ttf":43}
+  bb: 2 [] score 4.1972246
+  cc: 1 [] score 2.0986123
+  d: 1 [] score 2.0986123
+  e: 1 [] score 2.0986123
+  f: 1 [] score 2.0986123
+
+# _termvectors/4 {"fields":["title"],"filter":{"max_num_terms":"2","min_word_length":2},"offsets":false,"positions":false}
+_id "4" _version 1 found true
+title {"doc_count":5,"sum_doc_freq":42,"sum_ttf":43}
+  bb: 2 [] score 4.1972246
+  cc: 1 [] score 2.0986123
+
+# _termvectors/4 {"fields":["title"],"filter":{"min_term_freq":2},"offsets":false,"positions":false}
+_id "4" _version 1 found true
+title {"doc_count":5,"sum_doc_freq":42,"sum_ttf":43}
+  bb: 2 [] score 4.1972246
+
+# _termvectors/4 {"fields":["title"],"filter":{"max_term_freq":1,"max_word_length":2,"min_word_length":2},"offsets":false,"positions":false}
+_id "4" _version 1 found true
+title {"doc_count":5,"sum_doc_freq":42,"sum_ttf":43}
+  aa: 1 [] score 1.6931472
+  cc: 1 [] score 2.0986123
+
+# _termvectors/4 {"fields":["title"],"filter":{"min_doc_freq":2},"offsets":false,"positions":false}
+_id "4" _version 1 found true
+title {"doc_count":5,"sum_doc_freq":42,"sum_ttf":43}
+  a: 1 [] score 1.6931472
+  aa: 1 [] score 1.6931472
+  b: 1 [] score 1.6931472
+  c: 1 [] score 1.6931472
+
+# _termvectors/4 {"fields":["title"],"filter":{"max_doc_freq":1,"max_num_terms":3},"offsets":false,"positions":false}
+_id "4" _version 1 found true
+title {"doc_count":5,"sum_doc_freq":42,"sum_ttf":43}
+  bb: 2 [] score 4.1972246
+  cc: 1 [] score 2.0986123
+  d: 1 [] score 2.0986123
+
+# _termvectors/1 {"filter":{"max_num_terms":1}}
+_id "1" _version 1 found true
+all {"doc_count":2,"sum_doc_freq":5,"sum_ttf":5}
+  four: 1 [103:15-19] score 1.4054651
+offsets {"doc_count":2,"sum_doc_freq":3,"sum_ttf":4}
+  a: 2 [:0-1 :4-5] score 2.0
+places {"doc_count":1,"sum_doc_freq":3,"sum_ttf":3}
+  one: 1 [0:-] score 1.0
+title.en {"doc_count":5,"sum_doc_freq":38,"sum_ttf":39}
+  run: 1 [] score 2.0986123

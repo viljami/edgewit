@@ -1,0 +1,86 @@
+---
+source: crates/edgewit-e2e/tests/compat/term_vectors.rs
+expression: shown
+---
+# _termvectors/1 
+_id "1" _version 1 found true
+all {"doc_count":2,"sum_doc_freq":5,"sum_ttf":5}
+  four: 1 [103:15-19]
+  one: 1 [0:0-3]
+  three: 1 [102:8-13]
+  two: 1 [1:4-7]
+offsets {"doc_count":2,"sum_doc_freq":3,"sum_ttf":4}
+  a: 2 [:0-1 :4-5]
+  b: 1 [:2-3]
+places {"doc_count":1,"sum_doc_freq":3,"sum_ttf":3}
+  one: 1 [0:-]
+  three: 1 [102:-]
+  two: 1 [1:-]
+title.en {"doc_count":2,"sum_doc_freq":6,"sum_ttf":6}
+  dog: 1 []
+  run: 1 []
+
+# _termvectors/1?fields=title.raw,title.en,docs,plain&term_statistics=true 
+_id "1" _version 1 found true
+docs {"doc_count":1,"sum_doc_freq":2,"sum_ttf":2}
+  one: 2 [0:0-3 1:4-7] doc_freq 1 ttf 1
+  two: 1 [2:8-11] doc_freq 1 ttf 1
+plain {"doc_count":1,"sum_doc_freq":2,"sum_ttf":2}
+  b: 2 [0:0-1 2:4-5] doc_freq 1 ttf 1
+  c: 1 [1:2-3] doc_freq 1 ttf 1
+title.en {"doc_count":2,"sum_doc_freq":6,"sum_ttf":6}
+  dog: 1 [] doc_freq 2 ttf 2
+  run: 1 [] doc_freq 1 ttf 1
+title.raw {"doc_count":2,"sum_doc_freq":5,"sum_ttf":5}
+  The Running dogs: 1 [0:0-16] doc_freq 1 ttf 1
+
+# _termvectors/1?fields=tag,copy,shut,shut_tag,named,empty,number,nope,nested.text&term_statistics=true 
+_id "1" _version 1 found true
+tag {"doc_count":1,"sum_doc_freq":2,"sum_ttf":2}
+  ab: 2 [0:0-2 1:3-5] doc_freq 1 ttf 1
+  toolong: 1 [2:6-13] doc_freq 0 ttf 0
+
+# _termvectors/2?fields=title,deep.* 
+_id "2" _version 1 found true
+deep.text {"doc_count":2,"sum_doc_freq":4,"sum_ttf":4}
+  a: 1 [0:0-1]
+title {"doc_count":2,"sum_doc_freq":7,"sum_ttf":7}
+  1.5: 1 [101:5-8]
+  12: 1 [202:9-11]
+  dogs: 1 [0:0-4]
+  true: 1 [303:12-16]
+
+# _termvectors/1?fields=deep.text,%20all&field_statistics=false&offsets=false 
+_id "1" _version 1 found true
+all 
+  four: 1 [103:-]
+  one: 1 [0:-]
+  three: 1 [102:-]
+  two: 1 [1:-]
+deep.text 
+  a: 1 [0:-]
+  b: 1 [1:-]
+  c: 1 [102:-]
+
+# _termvectors/1 {"fields":["all","places","offsets"],"positions":false}
+_id "1" _version 1 found true
+all {"doc_count":2,"sum_doc_freq":5,"sum_ttf":5}
+  four: 1 [:15-19]
+  one: 1 [:0-3]
+  three: 1 [:8-13]
+  two: 1 [:4-7]
+offsets {"doc_count":2,"sum_doc_freq":3,"sum_ttf":4}
+  a: 2 [:0-1 :4-5]
+  b: 1 [:2-3]
+places {"doc_count":1,"sum_doc_freq":3,"sum_ttf":3}
+  one: 1 []
+  three: 1 []
+  two: 1 []
+
+# _termvectors/1?positions=false&offsets=false&fields=all {"fieldStatistics":false,"positions":"true"}
+_id "1" _version 1 found true
+all 
+  four: 1 []
+  one: 1 []
+  three: 1 []
+  two: 1 []

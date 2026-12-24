@@ -154,6 +154,10 @@ as a `_search` or `_msearch`.
 `search_pipeline` has the processors of search pipelines (ADR 0228), `request` and `response`, and `store` keeps the pipelines. In
 `crates/edgewit`, `search::piped` runs one around a search, on the body as JSON and on the rendered answer.
 
+`term_vectors` lists the words of a document (ADR 0227): `request` reads what is asked, `values` finds the values of a field, `split`
+analyzes them, and `best` keeps the words that `filter` wants. In `crates/edgewit`, `term_vectors::layer` sends each of several
+documents to its node.
+
 `search::{match_none, dis_max, boosting, function_score}` are the compound queries besides `bool` (ADR 0146).
 `function_score::parse` reads the request, `field_value`, `random` and `decay` each hold one kind of function, `leaf` opens
 them on a segment, and `scorer` joins their values with the query's score.
