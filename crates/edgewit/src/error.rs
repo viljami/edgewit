@@ -204,6 +204,7 @@ impl OpenSearchError {
         }
         for (key, value) in self.detail.iter().flat_map(|detail| &detail.metadata) {
             let shown = match value.parse::<u64>() {
+                _ if *key == "script_stack" => json!([]),
                 // The limits a refused search passed: numbers in OpenSearch.
                 Ok(number) if key.starts_with("bytes_") || *key == "max_buckets" => number.into(),
                 _ => value.as_str().into(),

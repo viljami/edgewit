@@ -141,18 +141,12 @@ fn remotes(cluster: &Cluster) -> BTreeMap<String, Remote> {
 
 /// The search to run for the index expression `index`, before it is split by cluster.
 #[must_use]
-pub fn ask(
-    index: &str,
-    body: &[u8],
-    from: Option<i64>,
-    size: Option<i64>,
-    dfs: bool,
-) -> ShardSearch {
+pub fn ask(index: &str, body: &[u8], dfs: bool) -> ShardSearch {
     ShardSearch {
         index: index.to_owned(),
         body: body.to_vec(),
-        from,
-        size,
+        from: None,
+        size: None,
         dfs,
         count: false,
         shards: Vec::new(),

@@ -131,13 +131,7 @@ impl Node {
 ///
 /// A message naming the first syntax error and where it is.
 pub fn parse(text: &str) -> Result<Node, String> {
-    let mut parser = Parser {
-        chars: text.char_indices().collect(),
-        text,
-        at: 0,
-        line: 1,
-        col: 1,
-    };
+    let mut parser = Parser::new(text);
     parser.skip_space();
     let node = parser.value(0)?;
     parser.skip_space();
@@ -145,6 +139,20 @@ pub fn parse(text: &str) -> Result<Node, String> {
         None => Ok(node),
         Some(c) => Err(parser.error(&format!("unexpected character [{c}] after the value"))),
     }
+}
+
+/// Parses the first JSON value of `text`, whatever follows it; `None` when there is nothing.
+///
+/// # Errors
+///
+/// Those of [`parse`].
+pub fn parse_first(text: &str) -> Result<Option<Node>, String> {
+    let mut parser = Parser::new(text);
+    parser.skip_space();
+    if parser.peek().is_none() {
+        return Ok(None);
+    }
+    parser.value(0).map(Some)
 }
 
 /// Deeper nesting is refused, so a hostile body cannot exhaust the stack.
@@ -158,7 +166,17 @@ struct Parser<'a> {
     col: usize,
 }
 
-impl Parser<'_> {
+impl<'a> Parser<'a> {
+    fn new(text: &'a str) -> Self {
+        Self {
+            chars: text.char_indices().collect(),
+            text,
+            at: 0,
+            line: 1,
+            col: 1,
+        }
+    }
+
     fn peek(&self) -> Option<char> {
         self.chars.get(self.at).map(|&(_, c)| c)
     }

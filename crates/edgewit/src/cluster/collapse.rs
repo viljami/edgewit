@@ -62,7 +62,6 @@ pub async fn expand(
                     index,
                     parsed,
                     &group,
-                    None,
                     Preference::default(),
                 ))
                 .await?,

@@ -16,6 +16,7 @@ pub const FILES: &[&str] = &[
     "templates.json",
     edgewit_core::template::COMPONENT_FILE,
     edgewit_core::template::legacy::FILE,
+    edgewit_core::scripts::FILE,
     edgewit_core::ingest::store::FILE,
     edgewit_core::synonyms::FILE,
 ];

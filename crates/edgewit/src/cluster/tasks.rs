@@ -314,6 +314,8 @@ pub fn of_request(method: &str, path: &str) -> (Priority, String) {
         ("DELETE", ["_template", name]) => {
             (Priority::Urgent, format!("remove-index-template [{name}]"))
         }
+        ("DELETE", ["_scripts", id]) => (Priority::Normal, format!("delete-script-{id}")),
+        (_, ["_scripts", id, ..]) => (Priority::Normal, format!("put-script-{id}")),
         ("PUT", ["_ingest", "pipeline", id]) => (Priority::Normal, format!("put-pipeline-{id}")),
         ("DELETE", ["_ingest", "pipeline", id]) => {
             (Priority::Normal, format!("delete-pipeline-{id}"))

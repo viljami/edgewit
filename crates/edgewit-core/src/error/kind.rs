@@ -43,7 +43,10 @@ pub enum ErrorKind {
     ZoneRulesException,
     /// A script that fails, with why as its cause (400).
     ScriptException,
+    /// A mustache template that fails while it is written (500).
+    MustacheException,
     /// Java errors as the cause of another one.
+    IndexOutOfBoundsException,
     ArithmeticException,
     ClassCastException,
     NullPointerException,
@@ -183,6 +186,8 @@ impl ErrorKind {
             Self::ParsingException => "parsing_exception",
             Self::QueryShardException => "query_shard_exception",
             Self::ScriptException => "script_exception",
+            Self::MustacheException => "mustache_exception",
+            Self::IndexOutOfBoundsException => "index_out_of_bounds_exception",
             Self::ArithmeticException => "arithmetic_exception",
             Self::ClassCastException => "class_cast_exception",
             Self::NullPointerException => "null_pointer_exception",

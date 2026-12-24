@@ -287,10 +287,13 @@ pub fn reduce(
     partials.sort_by(|a, b| a.index.cmp(&b.index).then(a.shard.cmp(&b.shard)));
     let profile = profiled(&mut partials, request);
     let (result, timed_out) = stop::showing(request.timeout, || reduced(partials, metas, request));
+    let mut result = result.map_err(IndexError::at_reduce)?;
+    let mappings = metas.values().map(|meta| &meta.mappings);
+    super::typed_keys::name(&mut result, request, &mappings);
     Ok(SearchResult {
         profile,
         timed_out,
-        ..result.map_err(IndexError::at_reduce)?
+        ..result
     })
 }
 

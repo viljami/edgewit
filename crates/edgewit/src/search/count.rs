@@ -147,8 +147,6 @@ pub(super) async fn count(
         let sent = Sent {
             index: request.index,
             raw: body,
-            from: None,
-            size: None,
             reader: request.reader,
             preference,
         };

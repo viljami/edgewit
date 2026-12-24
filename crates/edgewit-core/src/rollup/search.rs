@@ -42,14 +42,9 @@ fn unsupported(reason: impl Into<String>) -> IndexError {
 ///
 /// What a rollup search refuses (a size other than 0, a field or aggregation the job does not keep) is an
 /// `illegal_argument_exception` on the first index's shard, as OpenSearch fails it; then the errors of a search.
-pub fn search(
-    targets: &[Target],
-    job: &Job,
-    body: &[u8],
-    url_size: Option<i64>,
-) -> Result<SearchResult, IndexError> {
+pub fn search(targets: &[Target], job: &Job, body: &[u8]) -> Result<SearchResult, IndexError> {
     let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
-    let (body, plans) = rewrite(body, job, url_size).map_err(|err| {
+    let (body, plans) = rewrite(body, job).map_err(|err| {
         if err.kind == ErrorKind::IllegalArgumentException {
             err.on_shard(first)
         } else {
@@ -68,21 +63,13 @@ pub fn search(
 
 /// `body` on the rollup index: its query and aggregations on the job's paths, and the plans that turn the answer
 /// back into the source's shape. A missing size is OpenSearch's -1.
-fn rewrite(
-    body: &[u8],
-    job: &Job,
-    url_size: Option<i64>,
-) -> Result<(Value, Vec<(String, Plan)>), IndexError> {
+fn rewrite(body: &[u8], job: &Job) -> Result<(Value, Vec<(String, Plan)>), IndexError> {
     let mut body: Value = if body.iter().all(u8::is_ascii_whitespace) {
         json!({})
     } else {
         serde_json::from_slice(body).map_err(|err| IndexError::parse(err.to_string()))?
     };
-    let size = body
-        .get("size")
-        .and_then(Value::as_i64)
-        .or(url_size)
-        .unwrap_or(-1);
+    let size = body.get("size").and_then(Value::as_i64).unwrap_or(-1);
     if size != 0 {
         return Err(unsupported(format!(
             "Rollup search must have size explicitly set to 0, but found {size}"

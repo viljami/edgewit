@@ -64,6 +64,7 @@ pub mod statistics;
 pub mod suggest;
 pub mod term_pattern;
 pub mod text;
+pub mod typed_keys;
 pub mod validate;
 
 use std::{
@@ -119,7 +120,7 @@ pub fn filtered<'a>(query: &'a Query, filters: &Filters, index: &str) -> Cow<'a,
 }
 
 /// A search's result, ready to render.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct SearchResult {
     /// Exact up to `track_total_hits`; `None` when the request asked for no total.
     pub total: Option<(u64, bool)>,
@@ -167,9 +168,12 @@ pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResul
             })
         })
     });
+    let mut result = result.map_err(IndexError::at_reduce)?;
+    let mappings = targets.iter().map(|(meta, _)| &meta.mappings);
+    typed_keys::name(&mut result, request, &mappings);
     Ok(SearchResult {
         timed_out,
-        ..result.map_err(IndexError::at_reduce)?
+        ..result
     })
 }
 

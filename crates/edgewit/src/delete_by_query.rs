@@ -156,15 +156,7 @@ fn parse(
             )));
         }
     };
-    let mut max_docs = params::last(query, "max_docs")
-        .map(|value| {
-            value.parse::<i64>().map_err(|_| {
-                OpenSearchError::illegal_argument(format!(
-                    "Failed to parse int parameter [max_docs] with value [{value}]"
-                ))
-            })
-        })
-        .transpose()?;
+    let mut max_docs = params::int(query, "max_docs")?.map(i64::from);
     // An update by query without a body updates every document.
     let body = if rewrite == Rewrite::Update && body.iter().all(u8::is_ascii_whitespace) {
         b"{}".as_slice()

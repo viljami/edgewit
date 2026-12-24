@@ -131,6 +131,8 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
             Body::Msearch { default_index },
         ),
         ("_search" | "_count", []) => index("indices:data/read/search", target),
+        ("_search", ["template"]) => index("indices:data/read/search/template", target),
+        ("_msearch", ["template"]) => cluster(&["indices:data/read/msearch/template"]),
         ("_search", ["point_in_time"]) => index("indices:data/read/point_in_time/create", target),
         ("_refresh", []) => index("indices:admin/refresh", target),
         ("_flush", []) => index("indices:admin/flush", target),
@@ -206,6 +208,12 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_analyze"] => index("indices:admin/analyze", "*"),
         ["_validate", "query"] => index("indices:admin/validate/query", "*"),
         ["_search" | "_count"] => index("indices:data/read/search", "*"),
+        ["_search", "template"] => index("indices:data/read/search/template", "*"),
+        ["_msearch", "template"] => cluster(&["indices:data/read/msearch/template"]),
+        ["_render", "template", ..] => cluster(&["indices:data/read/search/template/render"]),
+        ["_scripts", ..] if reading => cluster(&["cluster:admin/script/get"]),
+        ["_scripts", ..] if method == "DELETE" => cluster(&["cluster:admin/script/delete"]),
+        ["_scripts", ..] => cluster(&["cluster:admin/script/put"]),
         ["_search", "scroll", ..] if method == "DELETE" => {
             cluster(&["indices:data/read/scroll/clear"])
         }

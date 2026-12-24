@@ -18,6 +18,7 @@ use axum::{
 };
 use edgewit_cluster::Member;
 use edgewit_core::{
+    aggs::top_hits::has_deferred,
     catalog::IndexMeta,
     engine::Engine,
     error::IndexError,
@@ -27,6 +28,7 @@ use edgewit_core::{
         partial::{self, ShardPartial},
         request::SearchRequest,
         statistics::{self, Statistics},
+        typed_keys::{self, Names},
     },
 };
 use serde::{Deserialize, Serialize};
@@ -146,9 +148,8 @@ async fn gather_planned(
 pub async fn answer(
     (cluster, engine, reader): (&Arc<Cluster>, &Arc<Engine>, &Reader),
     index: &str,
-    parsed: SearchRequest,
+    mut parsed: SearchRequest,
     raw: &[u8],
-    size: Option<i64>,
     preference: Preference,
 ) -> Result<Value, Response> {
     crate::search::pit::no_slice(&parsed, index).map_err(OpenSearchError::from)?;
@@ -172,7 +173,7 @@ pub async fn answer(
         index: index.to_owned(),
         body: raw.to_vec(),
         from: Some(i64::try_from(parsed.from).unwrap_or(i64::MAX)),
-        size: size.or_else(|| i64::try_from(parsed.size).ok()),
+        size: i64::try_from(parsed.size).ok(),
         dfs: parsed.dfs,
         count: false,
         shards: Vec::new(),
@@ -189,7 +190,7 @@ pub async fn answer(
             .into());
         }
         let (engine, index, raw) = (Arc::clone(engine), index.to_owned(), raw.to_vec());
-        let (mut parsed, reader) = (parsed, reader.clone());
+        let reader = reader.clone();
         let asking = cluster.adaptive.ask(&cluster.local.id, plan.shards());
         let answer = searching(move || {
             let searched = crate::search::Searched {
@@ -197,7 +198,7 @@ pub async fn answer(
                 reader: &reader,
                 only: &only,
             };
-            let search = || crate::search::answer(&engine, &searched, &mut parsed, &raw, size);
+            let search = || crate::search::answer(&engine, &searched, &mut parsed, &raw);
             let (answer, load) = measured(search)();
             answer.map(|answer| (answer, load))
         });
@@ -208,6 +209,12 @@ pub async fn answer(
     let (collapse, aggs) = (parsed.collapse.clone(), parsed.aggs.clone());
     let left = Left::to_show(parsed.timeout);
     let gathered = gather_planned(cluster, engine, plan, &request, reader).await?;
+    // `top_hits` finds its buckets by the names in the request, so the types come after it.
+    let is_named_last = parsed.names == Names::Typed && aggs.as_deref().is_some_and(has_deferred);
+    let asked = is_named_last.then(|| (parsed.clone(), gathered.metas.clone()));
+    if is_named_last {
+        parsed.names = Names::Plain;
+    }
     let mut body = reduce(gathered, parsed).await?;
     super::collapse::expand(
         (cluster, engine, reader),
@@ -223,6 +230,10 @@ pub async fn answer(
         &mut body,
     )
     .await?;
+    if let Some((asked, metas)) = asked {
+        let mappings = metas.values().map(|meta| &meta.mappings);
+        typed_keys::name_in(&mut body, &asked, &mappings);
+    }
     left.show(&mut body);
     Ok(body)
 }

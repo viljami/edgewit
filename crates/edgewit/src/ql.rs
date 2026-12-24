@@ -59,7 +59,7 @@ impl Runner<'_> {
             reader: self.reader,
             only: &crate::preference::Only::default(),
         };
-        answer(self.engine, &searched, &mut parsed, raw.as_bytes(), None)
+        answer(self.engine, &searched, &mut parsed, raw.as_bytes())
             .map_err(|error| self.error(&error))
     }
 

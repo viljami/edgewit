@@ -4,7 +4,10 @@
 use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{analyze, changes, documented, ppl, search, sql, state::AppState};
+use crate::{
+    analyze, changes, documented, ppl, search, search_templates::endpoints as templates, sql,
+    state::AppState,
+};
 
 /// `/_search` and `/_count` without an index, scroll and point in time (ADR 0034), `_analyze` (ADR 0044) and
 /// `_validate/query` and `_explain` (ADR 0045), and the change feed (ADR 0074).
@@ -56,6 +59,30 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(sql::get, sql::post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(templates::search_all_get, templates::search_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(templates::search_get, templates::search),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(templates::msearch_all_get, templates::msearch_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(templates::msearch_get, templates::msearch),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(templates::render_get, templates::render),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(templates::render_stored_get, templates::render_stored),
         ))
         .routes(documented(&[Method::POST], routes!(sql::close)))
         .routes(documented(&[Method::POST], routes!(ppl::post)))

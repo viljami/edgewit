@@ -6,8 +6,11 @@
 use edgewit_core::catalog::{Catalog, with_hidden};
 use edgewit_security::{action::CREATE_INDEX, privileges::Privileges};
 
-/// The search action, whose `cluster:index` parts a remote cluster checks.
-const SEARCH: &str = "indices:data/read/search";
+/// The search actions, whose `cluster:index` parts a remote cluster checks.
+const SEARCHES: &[&str] = &[
+    "indices:data/read/search",
+    "indices:data/read/search/template",
+];
 
 /// The actions that list aliases.
 const ALIASES: &[&str] = &["indices:admin/aliases/get", "indices:admin/aliases/exists"];
@@ -48,7 +51,7 @@ pub fn missing(
 /// Whether `part` of a search names a remote cluster's indices, `cluster:index`: that cluster checks them with its
 /// own roles (ADR 0086), as OpenSearch leaves them out of the local check. No local index or alias name holds `:`.
 fn remote(action: &str, part: &str) -> bool {
-    action == SEARCH && !part.starts_with('<') && part.contains(':')
+    SEARCHES.contains(&action) && !part.starts_with('<') && part.contains(':')
 }
 
 /// Whether `action` is allowed on `part`, and whether `part` names no index, alias or data stream.

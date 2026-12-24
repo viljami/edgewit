@@ -9,11 +9,7 @@ use axum::{
     http::{StatusCode, Uri},
     response::Response,
 };
-use edgewit_core::{
-    engine::Engine,
-    error::{ErrorKind, IndexError},
-    template::legacy,
-};
+use edgewit_core::{engine::Engine, template::legacy};
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -58,19 +54,7 @@ pub async fn put(
 
 /// The `order` of a template whose body has none.
 fn order(query: &[(String, String)]) -> Result<i32, OpenSearchError> {
-    params::last(query, "order").map_or(Ok(0), |value| {
-        value.parse().map_err(|_| {
-            let cause = IndexError::of(
-                ErrorKind::NumberFormatException,
-                format!("For input string: \"{value}\""),
-            );
-            IndexError::illegal_argument(format!(
-                "Failed to parse int parameter [order] with value [{value}]"
-            ))
-            .with_caused_by(cause)
-            .into()
-        })
-    })
+    Ok(params::int(query, "order")?.unwrap_or(0))
 }
 
 /// Handles `POST /_template/{name}`, the same as `PUT`.
