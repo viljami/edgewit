@@ -144,6 +144,11 @@ instead, `aligned::proven` remembers where that is, and `aligned::worth` adds up
 `tally` counts and scores the matches of each. `aggs::joined` keeps the documents of a bucket while a search runs, and leads to their
 relatives once it has.
 
+`search::percolate` runs saved queries on the documents of a request (ADR 0238): `check` refuses a query that would not run when it is
+saved, `words` says which words it needs, `documents` puts the documents into an index in memory (`store::memory`), `saved` reads
+the queries worth a try, and `shown` adds slots and highlights to the hits. `shape_query::indexed` finds the documents that a request
+names, and the server's `indexed_shapes` reads them.
+
 `vector` holds what a vector is (ADR 0187): `space` the distances and their scores, `packed` its form in a column, `sketch` a
 short one with a bit for each number, `read` the
 values a document may give. `store::vectors` puts them in the columns of `_norms`, `mapping::knn` has the field's parameters,
