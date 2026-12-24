@@ -29,6 +29,7 @@ the mapping had to be edited before the documents could move.
   - The `fields` of a search and highlighting show the own values of a field that others are copied to. OpenSearch reads the paths of
     all of them in `_source`, and shows nothing if one is missing.
   - A `null` copied to a field that is not mapped yet adds nothing. OpenSearch refuses the document with an error about its own code.
-  - `index.mapping.coerce` is refused. So were `similarity: boolean`, `index_options` below the default and a `boost` other than 1,
+  - `index.mapping.coerce` was refused at first. Now it is the `coerce` of every number field without one, and changes only while
+    the index is closed. So were `similarity: boolean`, `index_options` below the default and a `boost` other than 1,
     until ADR 0209.
 - A document with copies is cloned three times on its way into the index. Mappings without `copy_to` are not affected.
