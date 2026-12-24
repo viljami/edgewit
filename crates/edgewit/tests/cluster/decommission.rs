@@ -144,3 +144,32 @@ async fn a_node_of_a_place_that_is_out_cannot_join_until_it_is_back() {
     cluster.stop(other).await;
     cluster.wait_for_nodes(at, 3).await;
 }
+
+/// Without most of the votes that are left nothing could change any more, not even to bring the place back.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_voters_go_while_too_few_of_the_others_are_here() {
+    let (mut cluster, at) = places().await;
+    let manager = cluster.manager(at).await;
+    let away = cluster.follower().await;
+    let away_name = cluster.nodes[away].name.clone();
+    ask(&cluster, at, Method::PUT, WEIGHTS, without(&manager, -1)).await;
+    cluster.stop(away).await;
+    cluster.wait_for_nodes(at, 3).await;
+
+    let too_few =
+        "most of the cluster-manager-eligible nodes that would be left to vote have to be here";
+    assert_eq!(refused(&cluster, at, &manager).await, too_few);
+    let exclude = format!("/_cluster/voting_config_exclusions?node_names={manager}");
+    let (status, answer) = cluster.call(at, Method::POST, &exclude, None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    assert_eq!(answer["error"]["reason"], too_few, "{answer}");
+
+    // The one that is away can go, and then so can one of the two that are here.
+    for name in [&away_name, &manager] {
+        let exclude = format!("/_cluster/voting_config_exclusions?node_names={name}");
+        let (status, answer) = cluster.call(at, Method::POST, &exclude, None).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+    }
+    let settings = json!({"persistent": {"action.auto_create_index": "false"}});
+    ask(&cluster, at, Method::PUT, "/_cluster/settings", settings).await;
+}
