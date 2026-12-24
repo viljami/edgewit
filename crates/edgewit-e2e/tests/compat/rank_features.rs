@@ -1,4 +1,4 @@
-//! `rank_feature` and `rank_features` as OpenSearch 3.10.1 answers them (ADR 0227).
+//! `rank_feature` and `rank_features` as OpenSearch 3.10.1 answers them (ADR 0233).
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/rank/>
 //! <https://docs.opensearch.org/3.10/query-dsl/specialized/rank-feature/>
 //!

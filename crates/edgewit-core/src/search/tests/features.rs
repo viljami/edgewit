@@ -1,4 +1,4 @@
-//! `rank_feature` and `rank_features` (ADR 0227), where Edgewit does not answer as OpenSearch, and over several segments.
+//! `rank_feature` and `rank_features` (ADR 0233), where Edgewit does not answer as OpenSearch, and over several segments.
 //! The compat tests compare the rest (`rank_features.rs`).
 
 use num_traits::AsPrimitive;
