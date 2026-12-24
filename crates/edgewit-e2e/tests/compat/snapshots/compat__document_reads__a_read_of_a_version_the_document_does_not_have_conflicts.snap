@@ -1,0 +1,272 @@
+---
+source: crates/edgewit-e2e/tests/compat/document_reads.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1 {\"t\":\"one two\",\"k\":\"a\",\"n\":1,\"o\":{\"a\":1,\"b\":{\"c\":2,\"d\":3}}}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2?routing=x",
+    "request": "PUT /{index}/_doc/2?routing=x {\"k\":\"b\",\"n\":2}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "n": 1,
+        "o": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        },
+        "t": "one two"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?version=1",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "index": "{index}",
+        "index_uuid": "[uuid]",
+        "reason": "[1]: version conflict, current version [1] is different than the one provided [5]",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[1]: version conflict, current version [1] is different than the one provided [5]",
+            "shard": "0",
+            "type": "version_conflict_engine_exception"
+          }
+        ],
+        "shard": "0",
+        "type": "version_conflict_engine_exception"
+      },
+      "status": 409
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?version=5",
+    "status": 409
+  },
+  {
+    "body": {
+      "error": {
+        "index": "{index}",
+        "index_uuid": "[uuid]",
+        "reason": "[1]: version conflict, current version [1] is different than the one provided [5]",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[1]: version conflict, current version [1] is different than the one provided [5]",
+            "shard": "0",
+            "type": "version_conflict_engine_exception"
+          }
+        ],
+        "shard": "0",
+        "type": "version_conflict_engine_exception"
+      },
+      "status": 409
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?version=5&version_type=internal",
+    "status": 409
+  },
+  {
+    "body": {
+      "error": {
+        "index": "{index}",
+        "index_uuid": "[uuid]",
+        "reason": "[1]: version conflict, current version [1] is different than the one provided [0]",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[1]: version conflict, current version [1] is different than the one provided [0]",
+            "shard": "0",
+            "type": "version_conflict_engine_exception"
+          }
+        ],
+        "shard": "0",
+        "type": "version_conflict_engine_exception"
+      },
+      "status": 409
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?version=0&version_type=external",
+    "status": 409
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "n": 1,
+        "o": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        },
+        "t": "one two"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?version=1&version_type=external",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "index": "{index}",
+        "index_uuid": "[uuid]",
+        "reason": "[1]: version conflict, current version [1] is different than the one provided [5]",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[1]: version conflict, current version [1] is different than the one provided [5]",
+            "shard": "0",
+            "type": "version_conflict_engine_exception"
+          }
+        ],
+        "shard": "0",
+        "type": "version_conflict_engine_exception"
+      },
+      "status": 409
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?version=5&version_type=external_gte",
+    "status": 409
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "n": 1,
+        "o": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        },
+        "t": "one two"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?version_type=external",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "n": 1,
+        "o": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        },
+        "t": "one two"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?version=-3",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Validation Failed: 1: illegal version value [0] for version type [INTERNAL];",
+        "root_cause": [
+          {
+            "reason": "Validation Failed: 1: illegal version value [0] for version type [INTERNAL];",
+            "type": "action_request_validation_exception"
+          }
+        ],
+        "type": "action_request_validation_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?version=0",
+    "status": 400
+  },
+  {
+    "body": null,
+    "location": null,
+    "request": "HEAD /{index}/_doc/1?version=5",
+    "status": 409
+  },
+  {
+    "body": {
+      "_id": "9",
+      "_index": "{index}",
+      "found": false
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/9?version=5",
+    "status": 404
+  }
+]

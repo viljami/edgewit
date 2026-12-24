@@ -1,0 +1,295 @@
+---
+source: crates/edgewit-e2e/tests/compat/document_reads.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1 {\"t\":\"one two\",\"k\":\"a\",\"n\":1,\"o\":{\"a\":1,\"b\":{\"c\":2,\"d\":3}}}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2?routing=x",
+    "request": "PUT /{index}/_doc/2?routing=x {\"k\":\"b\",\"n\":2}",
+    "status": 201
+  },
+  {
+    "body": {
+      "k": "a",
+      "n": 1,
+      "o": {
+        "a": 1,
+        "b": {
+          "c": 2,
+          "d": 3
+        }
+      },
+      "t": "one two"
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1",
+    "status": 200
+  },
+  {
+    "body": null,
+    "location": null,
+    "request": "HEAD /{index}/_source/1",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Document not found [{index}]/[2]",
+        "root_cause": [
+          {
+            "reason": "Document not found [{index}]/[2]",
+            "type": "resource_not_found_exception"
+          }
+        ],
+        "type": "resource_not_found_exception"
+      },
+      "status": 404
+    },
+    "location": null,
+    "request": "GET /{index}/_source/2",
+    "status": 404
+  },
+  {
+    "body": {
+      "k": "b",
+      "n": 2
+    },
+    "location": null,
+    "request": "GET /{index}/_source/2?routing=x",
+    "status": 200
+  },
+  {
+    "body": null,
+    "location": null,
+    "request": "HEAD /{index}/_source/2",
+    "status": 404
+  },
+  {
+    "body": null,
+    "location": null,
+    "request": "HEAD /{index}/_source/2?routing=x",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Document not found [{index}]/[9]",
+        "root_cause": [
+          {
+            "reason": "Document not found [{index}]/[9]",
+            "type": "resource_not_found_exception"
+          }
+        ],
+        "type": "resource_not_found_exception"
+      },
+      "status": 404
+    },
+    "location": null,
+    "request": "GET /{index}/_source/9",
+    "status": 404
+  },
+  {
+    "body": null,
+    "location": null,
+    "request": "HEAD /{index}/_source/9",
+    "status": 404
+  },
+  {
+    "body": {
+      "k": "a"
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1?_source=k",
+    "status": 200
+  },
+  {
+    "body": {
+      "n": 1,
+      "o": {
+        "b": {
+          "c": 2
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1?_source_includes=o.b.c,n",
+    "status": 200
+  },
+  {
+    "body": {
+      "k": "a",
+      "n": 1
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1?_source_excludes=o,t",
+    "status": 200
+  },
+  {
+    "body": {},
+    "location": null,
+    "request": "GET /{index}/_source/1?_source_includes=none",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "The same entry [k] cannot be both included and excluded in _source.",
+        "root_cause": [
+          {
+            "reason": "The same entry [k] cannot be both included and excluded in _source.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1?_source_includes=k&_source_excludes=k",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Validation Failed: 1: fetching source can not be disabled;",
+        "root_cause": [
+          {
+            "reason": "Validation Failed: 1: fetching source can not be disabled;",
+            "type": "action_request_validation_exception"
+          }
+        ],
+        "type": "action_request_validation_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1?_source=false",
+    "status": 400
+  },
+  {
+    "body": null,
+    "location": null,
+    "request": "HEAD /{index}/_source/1?_source=false",
+    "status": 400
+  },
+  {
+    "body": {
+      "k": "a",
+      "n": 1,
+      "o": {
+        "a": 1,
+        "b": {
+          "c": 2,
+          "d": 3
+        }
+      },
+      "t": "one two"
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1?filter_path=k",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "request [/{index}/_source/1] contains unrecognized parameter: [version]",
+        "root_cause": [
+          {
+            "reason": "request [/{index}/_source/1] contains unrecognized parameter: [version]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1?version=1",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "request [/{index}/_source/1] contains unrecognized parameter: [stored_fields]",
+        "root_cause": [
+          {
+            "reason": "request [/{index}/_source/1] contains unrecognized parameter: [stored_fields]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1?stored_fields=k",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "no Preference for [_bogus]",
+        "root_cause": [
+          {
+            "reason": "no Preference for [_bogus]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1?preference=_bogus",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [maybe] as only [true] or [false] are allowed.",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [maybe] as only [true] or [false] are allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}/_source/1?realtime=maybe",
+    "status": 400
+  }
+]

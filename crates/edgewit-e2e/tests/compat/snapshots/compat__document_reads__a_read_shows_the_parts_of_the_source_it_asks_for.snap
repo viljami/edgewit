@@ -1,0 +1,289 @@
+---
+source: crates/edgewit-e2e/tests/compat/document_reads.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1 {\"t\":\"one two\",\"k\":\"a\",\"n\":1,\"o\":{\"a\":1,\"b\":{\"c\":2,\"d\":3}}}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2?routing=x",
+    "request": "PUT /{index}/_doc/2?routing=x {\"k\":\"b\",\"n\":2}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?_source=k",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "o": {
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        }
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?_source=k,o.b.*",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "n": 1,
+        "o": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        },
+        "t": "one two"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?_source=true",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "n": 1,
+        "o": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        },
+        "t": "one two"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?_source=",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?_source=false",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {},
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?_source=none",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "n": 1
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?_source=true&_source_excludes=o,t",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "o": {
+          "a": 1,
+          "b": {
+            "d": 3
+          }
+        }
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?_source_includes=o&_source_excludes=o.b.c",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "The same entry [k] cannot be both included and excluded in _source.",
+        "root_cause": [
+          {
+            "reason": "The same entry [k] cannot be both included and excluded in _source.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?_source_includes=k&_source_excludes=k",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?stored_fields=k",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "n": 1,
+        "o": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        },
+        "t": "one two"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?stored_fields=k&_source=true",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_source": {
+        "k": "a",
+        "n": 1,
+        "o": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        },
+        "t": "one two"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?stored_fields=_source",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "found": true
+    },
+    "location": null,
+    "request": "GET /{index}/_doc/1?stored_fields=_none_",
+    "status": 200
+  }
+]

@@ -1,0 +1,33 @@
+---
+source: crates/edgewit-e2e/tests/compat/cat_list.rs
+expression: "paths.join(\"\\n\")"
+---
+/_cat/aliases
+/_cat/aliases/{alias}
+/_cat/allocation
+/_cat/cluster_manager
+/_cat/count
+/_cat/count/{index}
+/_cat/fielddata
+/_cat/fielddata/{fields}
+/_cat/health
+/_cat/indices
+/_cat/indices/{index}
+/_cat/nodeattrs
+/_cat/nodes
+/_cat/pending_tasks
+/_cat/plugins
+/_cat/recovery
+/_cat/recovery/{index}
+/_cat/repositories
+/_cat/segment_replication
+/_cat/segment_replication/{index}
+/_cat/segments
+/_cat/segments/{index}
+/_cat/shards
+/_cat/shards/{index}
+/_cat/snapshots/{repository}
+/_cat/tasks
+/_cat/templates
+/_cat/thread_pool
+/_cat/thread_pool/{thread_pools}

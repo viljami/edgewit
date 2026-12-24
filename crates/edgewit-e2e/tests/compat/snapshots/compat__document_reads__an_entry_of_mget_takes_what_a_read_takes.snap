@@ -1,0 +1,294 @@
+---
+source: crates/edgewit-e2e/tests/compat/document_reads.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1 {\"t\":\"one two\",\"k\":\"a\",\"n\":1,\"o\":{\"a\":1,\"b\":{\"c\":2,\"d\":3}}}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2?routing=x",
+    "request": "PUT /{index}/_doc/2?routing=x {\"k\":\"b\",\"n\":2}",
+    "status": 201
+  },
+  {
+    "body": {
+      "docs": [
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 0,
+          "_version": 1,
+          "found": true
+        },
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 0,
+          "_source": {
+            "k": "a"
+          },
+          "_version": 1,
+          "found": true
+        },
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 0,
+          "_source": {
+            "k": "a",
+            "n": 1,
+            "o": {
+              "a": 1,
+              "b": {
+                "c": 2,
+                "d": 3
+              }
+            },
+            "t": "one two"
+          },
+          "_version": 1,
+          "found": true
+        },
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 0,
+          "_source": {
+            "k": "a",
+            "n": 1,
+            "o": {
+              "a": 1,
+              "b": {
+                "c": 2,
+                "d": 3
+              }
+            },
+            "t": "one two"
+          },
+          "_version": 1,
+          "found": true
+        },
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "error": {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[1]: version conflict, current version [1] is different than the one provided [5]",
+            "root_cause": [
+              {
+                "index": "{index}",
+                "index_uuid": "[uuid]",
+                "reason": "[1]: version conflict, current version [1] is different than the one provided [5]",
+                "shard": "0",
+                "type": "version_conflict_engine_exception"
+              }
+            ],
+            "shard": "0",
+            "type": "version_conflict_engine_exception"
+          }
+        },
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "error": {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "[1]: version conflict, current version [1] is different than the one provided [0]",
+            "root_cause": [
+              {
+                "index": "{index}",
+                "index_uuid": "[uuid]",
+                "reason": "[1]: version conflict, current version [1] is different than the one provided [0]",
+                "shard": "0",
+                "type": "version_conflict_engine_exception"
+              }
+            ],
+            "shard": "0",
+            "type": "version_conflict_engine_exception"
+          }
+        },
+        {
+          "_id": "9",
+          "_index": "{index}",
+          "found": false
+        }
+      ]
+    },
+    "location": null,
+    "request": "POST /{index}/_mget {\"docs\":[{\"_id\":\"1\",\"stored_fields\":\"k\"},{\"_id\":\"1\",\"stored_fields\":[\"k\"],\"_source\":\"k\"},{\"_id\":\"1\",\"stored_fields\":[\"_source\"]},{\"_id\":\"1\",\"version\":1},{\"_id\":\"1\",\"version\":\"5\"},{\"_id\":\"1\",\"version\":0,\"version_type\":\"external\"},{\"_id\":\"9\",\"version\":4}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "docs": [
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 0,
+          "_version": 1,
+          "found": true
+        }
+      ]
+    },
+    "location": null,
+    "request": "GET /{index}/_mget?stored_fields=k {\"ids\":[\"1\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "docs": [
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 0,
+          "_source": {
+            "k": "a"
+          },
+          "_version": 1,
+          "found": true
+        }
+      ]
+    },
+    "location": null,
+    "request": "GET /{index}/_mget?stored_fields=k&_source_includes=k {\"ids\":[\"1\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "docs": [
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "found": false
+        }
+      ]
+    },
+    "location": null,
+    "request": "GET /{index}/_mget?realtime=false {\"ids\":[\"1\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "docs": [
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 0,
+          "_source": {
+            "k": "a",
+            "n": 1,
+            "o": {
+              "a": 1,
+              "b": {
+                "c": 2,
+                "d": 3
+              }
+            },
+            "t": "one two"
+          },
+          "_version": 1,
+          "found": true
+        }
+      ]
+    },
+    "location": null,
+    "request": "GET /{index}/_mget?refresh=true&realtime=false {\"ids\":[\"1\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "The same entry [k] cannot be both included and excluded in _source.",
+        "root_cause": [
+          {
+            "reason": "The same entry [k] cannot be both included and excluded in _source.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "GET /{index}/_mget?_source_includes=k&_source_excludes=k {\"ids\":[\"1\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "docs": [
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "error": {
+            "reason": "no Preference for [_bogus]",
+            "root_cause": [
+              {
+                "reason": "no Preference for [_bogus]",
+                "type": "illegal_argument_exception"
+              }
+            ],
+            "type": "illegal_argument_exception"
+          }
+        }
+      ]
+    },
+    "location": null,
+    "request": "GET /{index}/_mget?preference=_bogus {\"ids\":[\"1\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "No version type match [x]",
+        "root_cause": [
+          {
+            "reason": "No version type match [x]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_mget {\"docs\":[{\"_id\":\"1\",\"version_type\":\"x\"}]}",
+    "status": 400
+  }
+]
