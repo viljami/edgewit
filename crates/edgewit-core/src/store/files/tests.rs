@@ -32,6 +32,21 @@ fn a_replaced_file_reads_as_the_new_one_while_the_old_is_in_use() {
 }
 
 #[test]
+fn a_file_put_in_the_place_of_another_is_read_from_then_on() {
+    let dir = TempDir::new().unwrap();
+    let files = Files::open(dir.path()).unwrap();
+    write(&files, "a.del", b"old");
+    let old = files.open_read(Path::new("a.del")).unwrap();
+    write(&files, "a.del.new", b"new");
+    files
+        .replace(Path::new("a.del"), Path::new("a.del.new"))
+        .unwrap();
+    assert_eq!(read(&files, "a.del"), b"new");
+    assert_eq!(old.read_bytes().unwrap().as_slice(), b"old");
+    assert!(!files.exists(Path::new("a.del.new")).unwrap());
+}
+
+#[test]
 fn a_new_file_leaves_the_mappings() {
     let dir = TempDir::new().unwrap();
     let files = Files::open(dir.path()).unwrap();
