@@ -39,5 +39,5 @@ processors.
   `key_as_string`) and fetched with `fields`, in OpenSearch's text.
 - The ingest processors read single letters and offsets more strictly than before, as Java does: `X` writes `+02`
   rather than `+0200` when the minutes are zero.
-- Still refused: built-in names beyond the five, zone ids (`VV`, `z`), localized offsets (`ZZZZ`, `O`), and `locale`
+- Still refused: built-in names beyond the five, zone ids (`VV`, `z`), localized offsets (`ZZZZ`, `O`), and `locale` (read since ADR 0215)
   on a field.
