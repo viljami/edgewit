@@ -3,7 +3,7 @@ title: Aggregations
 description: Put documents on a map, in rings around a place, in blocks of addresses, over time and by size, and find the values that few of them have or that set them apart.
 ---
 
-Twelve bucket aggregations, all since vNEXT. Most examples ask an index of six page views:
+Twelve bucket aggregations, all since 13.0.0. Most examples ask an index of six page views:
 
 ```bash
 curl -X PUT localhost:9200/visits -H 'content-type: application/json' -d '{"mappings": {"properties": {

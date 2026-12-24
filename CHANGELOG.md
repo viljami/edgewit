@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [13.0.0](https://github.com/viljami/edgewit/compare/v12.2.0...v13.0.0) - 2026-12-24
+
+### Added
+
+- ip_range, geo_distance, geohash_grid, geotile_grid, rare_terms, adjacency_matrix, auto_date_histogram, variable_width_histogram, significant_terms, significant_text, sampler and diversified_sampler
+- [**breaking**] locale on dates, and index.mapping.coerce
+
+### Changed
+
+- nested queries are answered from columns where each object has one value
+
 ## [12.2.0](https://github.com/viljami/edgewit/compare/v12.1.0...v12.2.0) - 2026-12-24
 
 ### Added
