@@ -77,6 +77,17 @@ fn a_loop_asks_once_in_a_while() {
 }
 
 #[test]
+fn a_loop_that_shows_asks_once_in_a_while() {
+    let signal = Signal::default();
+    signal.stop();
+    listening(&signal, || {
+        let mut pace = Pace::default();
+        let steps = (0..10_000).take_while(|_| !pace.shown()).count();
+        assert_eq!(steps + 1, usize::try_from(Pace::STEPS).unwrap());
+    });
+}
+
+#[test]
 fn showing_gets_half_the_timeout_and_half_a_second_at_least() {
     assert_eq!(grace(Duration::from_secs(10)), Duration::from_secs(5));
     assert_eq!(grace(Duration::ZERO), Duration::from_millis(500));

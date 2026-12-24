@@ -15,6 +15,7 @@ use crate::{
 };
 
 mod buckets;
+mod late;
 mod many_values;
 mod samples;
 mod widths;
