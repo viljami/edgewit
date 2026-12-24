@@ -113,7 +113,7 @@ fn a_document_before_an_id_is_refused_too() {
 #[test]
 fn parameters_count_for_what_comes_after_them() {
     let requests = of_several(
-        r#"{"docs": [{"_id": "1"}], "parameters": {"offsets": false}, "docs": [{"_id": "2", "_index": "x"}], "ids": ["a", 0]}"#,
+        r#"{"docs": [{"_id": "1"}, {"_id": "2", "_index": "x"}], "parameters": {"offsets": false}, "ids": ["a", 0]}"#,
     )
     .unwrap();
 
@@ -129,7 +129,7 @@ fn parameters_count_for_what_comes_after_them() {
         shown,
         [
             "logs/1 true",
-            "x/2 false",
+            "x/2 true",
             "logs/0 false",
             "logs/a false",
             "logs/b false",

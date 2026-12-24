@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/strict_requests.rs
+description: "Compat: documents that are refused"
+expression: "json!({\"written\": written, \"too_long\": too_long})"
+---
+{
+  "too_long": {
+    "{'column': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "400 'illegal_argument_exception': DocValuesField 'column' is too large, must be <= 32766",
+    "{'k': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "400 'illegal_argument_exception': Document contains at least one immense term in field='k' (whose UTF8 encoding is longer than the max length 32766), all of which were skipped.  Please correct the analyzer to not produce such terms.  The prefix of the first immense term is: '[120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 120]...', original message: bytes can be at most 32766 in length; got 32767",
+    "{'nowhere': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "201 'created'",
+    "{'short': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "201 'created'",
+    "{'w': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "400 'illegal_argument_exception': DocValuesField 'w' is too large, must be <= 32766"
+  },
+  "written": {
+    "{'column': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "200 'updated'",
+    "{'d': ' 1 '}": "200 'updated'",
+    "{'i': '1d'}": "200 'updated'",
+    "{'i': 1, 'i': 2}": "400 'mapper_parsing_exception': failed to parse",
+    "{'k': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "200 'updated'",
+    "{'l': ' 1'}": "400 'mapper_parsing_exception': failed to parse field [l] of type [long] in document with id '9'. Preview of field's value: ' 1'",
+    "{'l': '1d'}": "400 'mapper_parsing_exception': failed to parse field [l] of type [long] in document with id '9'. Preview of field's value: '1d'",
+    "{'l': '1e2'}": "200 'updated'",
+    "{'new': [{'a': 1, 'a': 1}]}": "400 'mapper_parsing_exception': failed to parse",
+    "{'new': [{'a': 1}, {'a': 1}]}": "201 'created'"
+  }
+}

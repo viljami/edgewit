@@ -54,6 +54,22 @@ fn parse_refuses_anything_but_one_object(
     assert_eq!((error.kind, error.reason.as_str()), (kind, reason));
 }
 
+#[rstest]
+#[case::field(r#"{"a": 1, "a": 2}"#, "a")]
+#[case::deeper(r#"{"o": [{"b": 1, "b": 2}]}"#, "b")]
+fn parse_refuses_a_name_given_twice(#[case] body: &str, #[case] name: &str) {
+    let error = parse(body.as_bytes()).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::MapperParsingException);
+    let cause = error.detail.unwrap().caused_by.unwrap();
+    assert!(
+        cause.reason.contains(&object::twice(name)),
+        "{}",
+        cause.reason
+    );
+    // One that an older version kept.
+    assert!(stored(body).is_ok());
+}
+
 #[test]
 fn parse_returns_the_object() {
     assert_eq!(

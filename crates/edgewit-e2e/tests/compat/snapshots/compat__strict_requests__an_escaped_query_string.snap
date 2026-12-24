@@ -1,0 +1,15 @@
+---
+source: crates/edgewit-e2e/tests/compat/strict_requests.rs
+description: "Compat: query_string with escape"
+expression: found
+---
+{
+  "{'query': {'query_string': {'query': '(b', 'fields': ['t'], 'escape': true}}}": "200 0 2",
+  "{'query': {'query_string': {'query': '-a', 'fields': ['t'], 'escape': true}}}": "200 1 0",
+  "{'query': {'query_string': {'query': 'a AND b', 'fields': ['t'], 'escape': true}}}": "200 0",
+  "{'query': {'query_string': {'query': 'a*', 'fields': ['t'], 'escape': true}}}": "200 1 0",
+  "{'query': {'query_string': {'query': 'a*', 'fields': ['t']}}}": "200 0 1",
+  "{'query': {'query_string': {'query': 'k:a', 'fields': ['u'], 'escape': true}}}": "200 ",
+  "{'query': {'query_string': {'query': 't:a', 'fields': ['t'], 'escape': true}}}": "200 ",
+  "{'query': {'query_string': {'query': 'x*', 'fields': ['t'], 'escape': true}}}": "200 "
+}

@@ -19,7 +19,7 @@ fn values_keep_their_positions() {
 
 #[test]
 fn fields_keep_document_order_and_duplicates() {
-    let node = parse(r#"{"b":1,"a":"x\"yé","b":[true,null]}"#).unwrap();
+    let node = parse_repeated(r#"{"b":1,"a":"x\"yé","b":[true,null]}"#).unwrap();
     let names: Vec<&str> = node
         .fields()
         .unwrap()
@@ -47,4 +47,16 @@ fn syntax_errors_name_where_they_are() {
     assert!(parse("{} x").is_err());
     assert!(parse("\"open").is_err());
     assert!(parse(&"[".repeat(200)).is_err());
+}
+
+#[test]
+fn a_name_that_an_object_has_twice_is_refused_where_it_is() {
+    let text = "{\"a\": 1,\n \"b\": {\"a\": 2, \"c\": 3, \"a\": 4}}";
+    let refused = parse(text).unwrap_err();
+    assert!(
+        refused.starts_with("Duplicate Object property \"a\""),
+        "{refused}"
+    );
+    assert!(refused.contains("[2:"), "{refused}");
+    assert!(parse(r#"{"a": {"a": 1}, "b": [{"a": 1}, {"a": 2}]}"#).is_ok());
 }

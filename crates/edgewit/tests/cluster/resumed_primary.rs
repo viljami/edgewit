@@ -19,7 +19,7 @@ fn index(replication: &str) -> String {
         "number_of_shards": 1, "number_of_replicas": 1, "replication": {"type": replication},
         "unassigned": {"node_left": {"delayed_timeout": "10m"}}
     });
-    let filler = json!({"type": "keyword", "index": false});
+    let filler = json!({"type": "keyword", "index": false, "doc_values": false});
     let properties = json!({"n": {"type": "long"}, "tag": {"type": "keyword"}, "filler": filler});
     json!({"settings": settings, "mappings": {"properties": properties}}).to_string()
 }
