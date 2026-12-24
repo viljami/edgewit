@@ -66,6 +66,7 @@ mod silent_store;
 #[path = "../common/slow.rs"]
 mod slow;
 mod snapshots;
+mod sql;
 mod stats;
 mod stream_aliases;
 mod synonyms;

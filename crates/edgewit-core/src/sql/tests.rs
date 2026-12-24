@@ -1,11 +1,15 @@
 use serde_json::json;
 
-use super::SqlError;
-use crate::error::IndexError;
+use super::{Failure, SqlError};
 
 #[test]
 fn an_engine_error_is_wrapped_as_the_sql_plugin_wraps_it() {
-    let error = SqlError::engine(&IndexError::not_found("nope"), 404);
+    let error = SqlError::engine(&Failure {
+        status: 404,
+        kind: "index_not_found_exception".to_owned(),
+        reason: "no such index [nope]".to_owned(),
+        index: Some("nope".to_owned()),
+    });
 
     assert_eq!(
         error.render(),
