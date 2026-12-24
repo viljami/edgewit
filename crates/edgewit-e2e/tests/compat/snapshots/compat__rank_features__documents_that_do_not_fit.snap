@@ -1,0 +1,367 @@
+---
+source: crates/edgewit-e2e/tests/compat/rank_features.rs
+expression: said
+---
+[
+  [
+    {
+      "f": -1
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: '-1'",
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: '-1'"
+    ]
+  ],
+  [
+    {
+      "f": 0
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: '0'",
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: '0'"
+    ]
+  ],
+  [
+    {
+      "f": 1000000000000000000000000000000000000000.0
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: 'Infinity'",
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: 'Infinity'"
+    ]
+  ],
+  [
+    {
+      "f": "1e39"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: '1e39'",
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: '1e39'"
+    ]
+  ],
+  [
+    {
+      "f": "NaN"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: 'NaN'",
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: 'NaN'"
+    ]
+  ],
+  [
+    {
+      "f": "1e-40"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: '1e-40'",
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: '1e-40'"
+    ]
+  ],
+  [
+    {
+      "f": "x"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: 'x'",
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: 'x'"
+    ]
+  ],
+  [
+    {
+      "f": ""
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: ''",
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: ''"
+    ]
+  ],
+  [
+    {
+      "f": true
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: 'true'",
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: 'true'"
+    ]
+  ],
+  [
+    {
+      "f": {
+        "a": 1
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: '{a=1}'",
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: '{a=1}'"
+    ]
+  ],
+  [
+    {
+      "f": [
+        1,
+        2
+      ]
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: '2'",
+      "mapper_parsing_exception",
+      "failed to parse field [f] of type [rank_feature] in document with id '9'. Preview of field's value: '2'"
+    ]
+  ],
+  [
+    {
+      "f": []
+    },
+    "fits"
+  ],
+  [
+    {
+      "less": 0
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [less] of type [rank_feature] in document with id '9'. Preview of field's value: '0'",
+      "mapper_parsing_exception",
+      "failed to parse field [less] of type [rank_feature] in document with id '9'. Preview of field's value: '0'"
+    ]
+  ],
+  [
+    {
+      "less": "1e38"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [less] of type [rank_feature] in document with id '9'. Preview of field's value: '1e38'",
+      "mapper_parsing_exception",
+      "failed to parse field [less] of type [rank_feature] in document with id '9'. Preview of field's value: '1e38'"
+    ]
+  ],
+  [
+    {
+      "s": 1
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    {
+      "s": null
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    {
+      "s": "a"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    {
+      "s": []
+    },
+    "fits"
+  ],
+  [
+    {
+      "s": {
+        "a": -1
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    {
+      "s": {
+        "a": 0
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    {
+      "s": {
+        "a": "x"
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    {
+      "s": {
+        "a": true
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    {
+      "s": {
+        "a": [
+          1
+        ]
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    {
+      "s": {
+        "a": {
+          "b": 1
+        }
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    {
+      "s": [
+        {
+          "a": 1
+        },
+        {
+          "a": 2
+        }
+      ]
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse",
+      "mapper_parsing_exception",
+      "failed to parse"
+    ]
+  ],
+  [
+    {
+      "s.a": 4
+    },
+    [
+      "mapper_parsing_exception",
+      "Could not dynamically add mapping for field [s.a]. Existing mapping for [s] must be of type object but found [rank_features].",
+      "mapper_parsing_exception",
+      "Could not dynamically add mapping for field [s.a]. Existing mapping for [s] must be of type object but found [rank_features]."
+    ]
+  ],
+  [
+    {
+      "k": "b"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [k.r] of type [rank_feature] in document with id '9'. Preview of field's value: 'b'",
+      "mapper_parsing_exception",
+      "failed to parse field [k.r] of type [rank_feature] in document with id '9'. Preview of field's value: 'b'"
+    ]
+  ],
+  [
+    {
+      "copied": 1,
+      "n": 2
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [copied] of type [rank_feature] in document with id '9'. Preview of field's value: '2'",
+      "mapper_parsing_exception",
+      "failed to parse field [copied] of type [rank_feature] in document with id '9'. Preview of field's value: '2'"
+    ]
+  ],
+  [
+    {
+      "o": [
+        {
+          "f": 1
+        },
+        {
+          "f": 2
+        }
+      ]
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [o.f] of type [rank_feature] in document with id '9'. Preview of field's value: '2'",
+      "mapper_parsing_exception",
+      "failed to parse field [o.f] of type [rank_feature] in document with id '9'. Preview of field's value: '2'"
+    ]
+  ],
+  [
+    {
+      "x": {
+        "f": [
+          1,
+          2
+        ]
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [x.f] of type [rank_feature] in document with id '9'. Preview of field's value: '2'",
+      "mapper_parsing_exception",
+      "failed to parse field [x.f] of type [rank_feature] in document with id '9'. Preview of field's value: '2'"
+    ]
+  ]
+]

@@ -1,0 +1,928 @@
+---
+source: crates/edgewit-e2e/tests/compat/rank_features.rs
+expression: said
+---
+[
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "f"
+        }
+      }
+    },
+    [
+      [
+        "0",
+        1.0,
+        null
+      ],
+      [
+        "1",
+        1.0,
+        null
+      ],
+      [
+        "2",
+        1.0,
+        null
+      ],
+      [
+        "4",
+        1.0,
+        null
+      ],
+      [
+        "6",
+        1.0,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "s"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: [rank_features] fields do not support [exists] queries"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "s.a"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "o"
+        }
+      }
+    },
+    [
+      [
+        "2",
+        1.0,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "query": "5"
+        }
+      }
+    },
+    [
+      [
+        "1",
+        1.0,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "query": {
+        "query_string": {
+          "query": "f:3"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "multi_match": {
+          "fields": [
+            "f",
+            "k"
+          ],
+          "query": "3"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Queries on [rank_feature] fields are not supported"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "term": {
+          "f": 3
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Queries on [rank_feature] fields are not supported"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "terms": {
+          "f": [
+            3
+          ]
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Queries on [rank_feature] fields are not supported"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "f": 3
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Queries on [rank_feature] fields are not supported"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "f": "3"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Queries on [rank_feature] fields are not supported"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "f": "3"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "Can only use prefix queries on keyword and text fields - not on [f] which is of type [rank_feature]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "f": "3"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [f] which is of type [rank_feature]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "range": {
+          "f": {
+            "gte": 1
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Field [f] of type [rank_feature] does not support range queries"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "f": "3"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "Can only use prefix queries on keyword and text fields - not on [f] which is of type [rank_feature]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "wildcard": {
+          "f": "3*"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "Can only use wildcard queries on keyword and text fields - not on [f] which is of type [rank_feature]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "regexp": {
+          "f": "3"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "Can only use regexp queries on keyword and text fields - not on [f] which is of type [rank_feature]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "fuzzy": {
+          "f": "3"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [f] which is of type [rank_feature]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "term": {
+          "s": 3
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Queries on [rank_features] fields are not supported"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "terms": {
+          "s": [
+            3
+          ]
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Queries on [rank_features] fields are not supported"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "s": 3
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Queries on [rank_features] fields are not supported"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "s": "3"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Queries on [rank_features] fields are not supported"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "s": "3"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "Can only use prefix queries on keyword and text fields - not on [s] which is of type [rank_features]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "s": "3"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Can only use phrase prefix queries on text fields - not on [s] which is of type [rank_features]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "range": {
+          "s": {
+            "gte": 1
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Field [s] of type [rank_features] does not support range queries"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "s": "3"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "Can only use prefix queries on keyword and text fields - not on [s] which is of type [rank_features]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "wildcard": {
+          "s": "3*"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "Can only use wildcard queries on keyword and text fields - not on [s] which is of type [rank_features]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "regexp": {
+          "s": "3"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "Can only use regexp queries on keyword and text fields - not on [s] which is of type [rank_features]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "fuzzy": {
+          "s": "3"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [s] which is of type [rank_features]"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "term": {
+          "s.a": 3
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "terms": {
+          "s.a": [
+            3
+          ]
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "s.a": 3
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase": {
+          "s.a": "3"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_bool_prefix": {
+          "s.a": "3"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "match_phrase_prefix": {
+          "s.a": "3"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "range": {
+          "s.a": {
+            "gte": 1
+          }
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "s.a": "3"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "wildcard": {
+          "s.a": "3*"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "regexp": {
+          "s.a": "3"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "query": {
+        "fuzzy": {
+          "s.a": "3"
+        }
+      }
+    },
+    []
+  ],
+  [
+    {
+      "sort": [
+        "f"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "[rank_feature] fields do not support sorting, scripting or aggregating"
+    ]
+  ],
+  [
+    {
+      "collapse": {
+        "field": "f"
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "unknown type for collapse field `f`, only keywords and numbers are accepted"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "avg": {
+            "field": "f"
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "[rank_feature] fields do not support sorting, scripting or aggregating"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "terms": {
+            "field": "f"
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "[rank_feature] fields do not support sorting, scripting or aggregating"
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "f"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "[rank_feature] fields do not support sorting, scripting or aggregating"
+    ]
+  ],
+  [
+    {
+      "fields": [
+        "f"
+      ]
+    },
+    [
+      [
+        "0",
+        1.0,
+        {
+          "f": [
+            3.0
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "f": [
+            10.7
+          ]
+        }
+      ],
+      [
+        "2",
+        1.0,
+        {
+          "f": [
+            0.12345679
+          ]
+        }
+      ],
+      [
+        "3",
+        1.0,
+        null
+      ],
+      [
+        "4",
+        1.0,
+        {
+          "f": [
+            12345.678
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        null
+      ],
+      [
+        "6",
+        1.0,
+        {
+          "f": [
+            1.0
+          ]
+        }
+      ]
+    ]
+  ],
+  [
+    {
+      "fields": [
+        {
+          "field": "f",
+          "format": "x"
+        }
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "Field [f] of type [rank_feature] doesn't support formats."
+    ]
+  ],
+  [
+    {
+      "query": {
+        "function_score": {
+          "field_value_factor": {
+            "field": "f"
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: [rank_feature] fields do not support sorting, scripting or aggregating"
+    ]
+  ],
+  [
+    {
+      "sort": [
+        "s"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "[rank_features] fields do not support sorting, scripting or aggregating"
+    ]
+  ],
+  [
+    {
+      "collapse": {
+        "field": "s"
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "unknown type for collapse field `s`, only keywords and numbers are accepted"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "avg": {
+            "field": "s"
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "[rank_features] fields do not support sorting, scripting or aggregating"
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "x": {
+          "terms": {
+            "field": "s"
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "[rank_features] fields do not support sorting, scripting or aggregating"
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "s"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "[rank_features] fields do not support sorting, scripting or aggregating"
+    ]
+  ],
+  [
+    {
+      "fields": [
+        "s"
+      ]
+    },
+    [
+      [
+        "0",
+        1.0,
+        {
+          "s": [
+            {
+              "a": 1.5,
+              "b": 20
+            }
+          ]
+        }
+      ],
+      [
+        "1",
+        1.0,
+        {
+          "s": [
+            {
+              "a": "7",
+              "b": null,
+              "c.d": 3
+            }
+          ]
+        }
+      ],
+      [
+        "2",
+        1.0,
+        {
+          "s": [
+            {}
+          ]
+        }
+      ],
+      [
+        "3",
+        1.0,
+        null
+      ],
+      [
+        "4",
+        1.0,
+        {
+          "s": [
+            {
+              "a": 30
+            },
+            {
+              "b": 2
+            }
+          ]
+        }
+      ],
+      [
+        "5",
+        1.0,
+        null
+      ],
+      [
+        "6",
+        1.0,
+        null
+      ]
+    ]
+  ],
+  [
+    {
+      "fields": [
+        {
+          "field": "s",
+          "format": "x"
+        }
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "illegal_argument_exception",
+      "Field [s] doesn't support formats."
+    ]
+  ],
+  [
+    {
+      "query": {
+        "function_score": {
+          "field_value_factor": {
+            "field": "s"
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "query_shard_exception",
+      "failed to create query: [rank_features] fields do not support sorting, scripting or aggregating"
+    ]
+  ]
+]

@@ -9,6 +9,7 @@ mod annotated;
 mod bools;
 mod constants;
 mod decimals;
+mod features;
 mod nanos;
 mod narrowing;
 mod new_types;

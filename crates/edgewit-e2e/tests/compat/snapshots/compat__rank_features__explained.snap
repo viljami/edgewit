@@ -1,0 +1,128 @@
+---
+source: crates/edgewit-e2e/tests/compat/rank_features.rs
+expression: said
+---
+[
+  [
+    {
+      "rank_feature": {
+        "field": "f"
+      }
+    },
+    {
+      "description": "Saturation function on the _feature field for the f feature, computed as w * S / (S + k) from:",
+      "details": [
+        {
+          "description": "w, weight of this function",
+          "details": [],
+          "value": 1.0
+        },
+        {
+          "description": "k, pivot feature value that would give a score contribution equal to w/2",
+          "details": [],
+          "value": 8.5
+        },
+        {
+          "description": "S, feature value",
+          "details": [],
+          "value": 3.0
+        }
+      ],
+      "value": 0.26086956
+    }
+  ],
+  [
+    {
+      "rank_feature": {
+        "boost": 3,
+        "field": "f",
+        "log": {
+          "scaling_factor": 2
+        }
+      }
+    },
+    {
+      "description": "Log function on the _feature field for the f feature, computed as w * log(a + S) from:",
+      "details": [
+        {
+          "description": "w, weight of this function",
+          "details": [],
+          "value": 3.0
+        },
+        {
+          "description": "a, scaling factor",
+          "details": [],
+          "value": 2.0
+        },
+        {
+          "description": "S, feature value",
+          "details": [],
+          "value": 3.0
+        }
+      ],
+      "value": 4.828314
+    }
+  ],
+  [
+    {
+      "rank_feature": {
+        "field": "less",
+        "sigmoid": {
+          "exponent": 0.6,
+          "pivot": 7
+        }
+      }
+    },
+    {
+      "description": "Sigmoid function on the _feature field for the less feature, computed as w * S^a / (S^a + k^a) from:",
+      "details": [
+        {
+          "description": "w, weight of this function",
+          "details": [],
+          "value": 1.0
+        },
+        {
+          "description": "k, pivot feature value that would give a score contribution equal to w/2",
+          "details": [],
+          "value": 7.0
+        },
+        {
+          "description": "a, exponent, higher values make the function grow slower before k and faster after k",
+          "details": [],
+          "value": 0.6
+        },
+        {
+          "description": "S, feature value",
+          "details": [],
+          "value": 0.25
+        }
+      ],
+      "value": 0.11927404
+    }
+  ],
+  [
+    {
+      "rank_feature": {
+        "boost": 2,
+        "field": "s.a",
+        "linear": {}
+      }
+    },
+    {
+      "description": "Linear function on the s field for the a feature, computed as w * S from:",
+      "details": [
+        {
+          "description": "w, weight of this function",
+          "details": [],
+          "value": 2.0
+        },
+        {
+          "description": "S, feature value",
+          "details": [],
+          "value": 1.5
+        }
+      ],
+      "value": 3.0
+    }
+  ]
+]
