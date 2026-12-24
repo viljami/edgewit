@@ -389,6 +389,7 @@ only.
 
 - A copy is not copied further.
 - A copy must fit its field, as a value of your own must.
+- All copies and sub-fields of a document may take 32 MiB, and 4 times its own size besides. A document past that is a 400.
 - `copy_to` can change later. Documents that are there keep the copies they have until you write them again.
 
 ## One value, read in several ways
@@ -465,7 +466,7 @@ GET /articles/_search
 
 The answer counts `brown`, `fox`, `quick` and `the` once each. To count whole texts instead, use a `keyword`
 [sub-field](#one-value-read-in-several-ways): it reads from disk, while `fielddata` keeps the words in memory from the
-first search on.
+first search on, up to a quarter of `indices.breaker.request.limit`.
 
 `boost`, `fielddata` and `norms: false` can be set on a field that exists. The others are fixed once the field is mapped.
 
