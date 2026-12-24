@@ -91,7 +91,7 @@ curl -X POST 'localhost:9200/_reindex?wait_for_completion=false' -H 'Content-Typ
 curl 'localhost:9200/_tasks/AaKf7LvBQALKdXBXGPu2:1?pretty'
 ```
 
-To find it again among other tasks, send a name of your own in the header `X-Opaque-Id`. The answer and the task's `headers` have it (vNEXT).
+To find it again among other tasks, send a name of your own in the header `X-Opaque-Id`. The answer and the task's `headers` have it (16.1.1).
 
 The task counts `created` against `total`. When `completed` is `true`, `response` has the final counters, and
 `failures` is empty when every document arrived.
