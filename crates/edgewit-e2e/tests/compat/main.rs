@@ -56,6 +56,7 @@ mod dashboards_objects;
 mod data_stream;
 mod date_format_names;
 mod date_formats;
+mod date_locales;
 mod date_nanos;
 mod debugging;
 mod decommission;

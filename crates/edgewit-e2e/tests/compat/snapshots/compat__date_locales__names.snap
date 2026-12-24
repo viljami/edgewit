@@ -1,0 +1,467 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_locales.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "0",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/0",
+    "request": "PUT /{index}/_doc/0?refresh=true {\"d\":\"2 janvier 2024\",\"n\":\"2 März 2024\",\"plain\":\"2024-01-02T03:04:05Z\"}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?refresh=true {\"d\":\"3 février 2024\",\"n\":\"3 Mai 2024\",\"plain\":1707000000000}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2",
+    "request": "PUT /{index}/_doc/2?refresh=true {\"d\":\"15 août 2024\"}",
+    "status": 201
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [d] of type [date] in document with id '3'. Preview of field's value: '2 Janvier 2024'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [d] of type [date] in document with id '3'. Preview of field's value: '2 Janvier 2024'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/3?refresh=true {\"d\":\"2 Janvier 2024\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [d] of type [date] in document with id '4'. Preview of field's value: '2 January 2024'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [d] of type [date] in document with id '4'. Preview of field's value: '2 January 2024'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/4?refresh=true {\"d\":\"2 January 2024\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [d] of type [date] in document with id '5'. Preview of field's value: '2 janv. 2024'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [d] of type [date] in document with id '5'. Preview of field's value: '2 janv. 2024'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/5?refresh=true {\"d\":\"2 janv. 2024\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [n] of type [date_nanos] in document with id '6'. Preview of field's value: '3 mai 2024'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [n] of type [date_nanos] in document with id '6'. Preview of field's value: '3 mai 2024'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/6?refresh=true {\"n\":\"3 mai 2024\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [plain] of type [date] in document with id '7'. Preview of field's value: '2 enero 2024'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [plain] of type [date] in document with id '7'. Preview of field's value: '2 enero 2024'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/7?refresh=true {\"plain\":\"2 enero 2024\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"_source\":false,\"query\":{\"range\":{\"d\":{\"gte\":\"3 février 2024\",\"lt\":\"15 août 2024\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"_source\":false,\"query\":{\"range\":{\"d\":{\"format\":\"d MMM yyyy\",\"gte\":\"3 Feb 2024\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "failed to parse date field [3 février 2024] with format [d MMMM yyyy]: [failed to parse date field [3 février 2024] with format [d MMMM yyyy]]",
+              "type": "parse_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "failed to parse date field [3 février 2024] with format [d MMMM yyyy]: [failed to parse date field [3 février 2024] with format [d MMMM yyyy]]",
+            "type": "parse_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"_source\":false,\"query\":{\"range\":{\"d\":{\"format\":\"d MMMM yyyy\",\"gte\":\"3 février 2024\"}}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"_source\":false,\"query\":{\"range\":{\"d\":{\"gte\":\"3 février 2024||/M\"}}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"_source\":false,\"query\":{\"term\":{\"d\":\"15 août 2024\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "{index}",
+            "_score": 1.0
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"_source\":false,\"query\":{\"query_string\":{\"query\":\"d:[\\\"3 février 2024\\\" TO *]\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "fields": {
+              "d": [
+                "3 février 2024"
+              ],
+              "n": [
+                "Fr. 3 Mai"
+              ],
+              "plain": [
+                "sábado 3 febrero 10 p. m."
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"_source\":false,\"docvalue_fields\":[\"d\",\"n\"],\"fields\":[\"d\",{\"field\":\"plain\",\"format\":\"EEEE d MMMM h a\"},{\"field\":\"n\",\"format\":\"EEE d MMM\"}],\"query\":{\"ids\":{\"values\":[\"1\"]}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "a": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": 1704067200000,
+              "key_as_string": "1 janvier 2024"
+            },
+            {
+              "doc_count": 1,
+              "key": 1706745600000,
+              "key_as_string": "1 février 2024"
+            },
+            {
+              "doc_count": 1,
+              "key": 1722470400000,
+              "key_as_string": "1 août 2024"
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": []
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"aggs\":{\"a\":{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"d\",\"min_doc_count\":1}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "a": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": 1704067200000,
+              "key_as_string": "janv. 2024"
+            },
+            {
+              "doc_count": 1,
+              "key": 1706745600000,
+              "key_as_string": "févr. 2024"
+            },
+            {
+              "doc_count": 1,
+              "key": 1722470400000,
+              "key_as_string": "août 2024"
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": []
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"aggs\":{\"a\":{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"d\",\"format\":\"MMM yyyy\",\"min_doc_count\":1}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "a": {
+          "value": 1723680000000.0,
+          "value_as_string": "jeudi"
+        }
+      },
+      "hits": {
+        "hits": []
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"aggs\":{\"a\":{\"max\":{\"field\":\"d\",\"format\":\"EEEE\"}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "a": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "from": 1706745600000.0,
+              "from_as_string": "février 2024",
+              "key": "février 2024-*"
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": []
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"aggs\":{\"a\":{\"date_range\":{\"field\":\"d\",\"format\":\"MMMM yyyy\",\"ranges\":[{\"from\":\"février 2024\"}]}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "a": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "from": 1706918400000.0,
+              "from_as_string": "3 février 2024",
+              "key": "3 février 2024-*"
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": []
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"aggs\":{\"a\":{\"date_range\":{\"field\":\"d\",\"ranges\":[{\"from\":\"3 février 2024\"}]}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "a": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": 1723680000000,
+              "key_as_string": "15 août 2024"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": []
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"aggs\":{\"a\":{\"terms\":{\"field\":\"d\",\"include\":[\"15 août 2024\"]}}},\"size\":0}",
+    "status": 200
+  },
+  {
+    "body": {
+      "aggregations": {
+        "a": {
+          "value": 1704153600000.0,
+          "value_as_string": "2 janvier 2024"
+        }
+      },
+      "hits": {
+        "hits": []
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.hits,aggregations,error,status {\"aggs\":{\"a\":{\"min\":{\"field\":\"d\",\"missing\":\"1 avril 2020\"}}},\"size\":0}",
+    "status": 200
+  }
+]

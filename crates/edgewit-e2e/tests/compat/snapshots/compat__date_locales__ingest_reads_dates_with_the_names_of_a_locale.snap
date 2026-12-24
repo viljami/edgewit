@@ -1,0 +1,156 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_locales.rs
+expression: answers
+---
+[
+  [
+    null,
+    [
+      "Fri 2 Feb 2024 AM",
+      "unable to parse date [2 February 2024]",
+      "unable to parse date [2 february 2024]",
+      "unable to parse date [2 février 2024]",
+      "unable to parse date [2 Februar 2024]"
+    ]
+  ],
+  [
+    "en",
+    [
+      "unable to parse date [2 Feb 2024]",
+      "Fri 2 Feb 2024 AM",
+      "unable to parse date [2 february 2024]",
+      "unable to parse date [2 février 2024]",
+      "unable to parse date [2 Februar 2024]"
+    ]
+  ],
+  [
+    "fr-FR",
+    [
+      "unable to parse date [2 Feb 2024]",
+      "unable to parse date [2 February 2024]",
+      "unable to parse date [2 february 2024]",
+      "Fri 2 Feb 2024 AM",
+      "unable to parse date [2 Februar 2024]"
+    ]
+  ],
+  [
+    "de_AT",
+    [
+      "unable to parse date [2 Feb 2024]",
+      "unable to parse date [2 February 2024]",
+      "unable to parse date [2 february 2024]",
+      "unable to parse date [2 février 2024]",
+      "Fri 2 Feb 2024 AM"
+    ]
+  ],
+  [
+    "root",
+    [
+      "Fri 2 Feb 2024 AM",
+      "unable to parse date [2 February 2024]",
+      "unable to parse date [2 february 2024]",
+      "unable to parse date [2 février 2024]",
+      "unable to parse date [2 Februar 2024]"
+    ]
+  ],
+  [
+    "zz",
+    [
+      "unable to parse date [2 Feb 2024]",
+      "unable to parse date [2 February 2024]",
+      "unable to parse date [2 february 2024]",
+      "unable to parse date [2 février 2024]",
+      "unable to parse date [2 Februar 2024]"
+    ]
+  ],
+  [
+    "{{t}}",
+    [
+      "unable to parse date [2 Feb 2024]",
+      "unable to parse date [2 February 2024]",
+      "unable to parse date [2 february 2024]",
+      "unable to parse date [2 février 2024]",
+      "unable to parse date [2 Februar 2024]"
+    ]
+  ],
+  [
+    "",
+    [
+      "Fri 2 Feb 2024 AM",
+      "unable to parse date [2 February 2024]",
+      "unable to parse date [2 february 2024]",
+      "unable to parse date [2 février 2024]",
+      "unable to parse date [2 Februar 2024]"
+    ]
+  ],
+  [
+    null,
+    [
+      "unable to parse date [2 Feb 2024]",
+      "<{Feb-2024||/M{MMMM-yyyy|UTC}}>",
+      "unable to parse date [2 february 2024]",
+      "unable to parse date [2 février 2024]",
+      "unable to parse date [2 Februar 2024]"
+    ]
+  ],
+  [
+    "en-GB",
+    [
+      "unable to parse date [2 Feb 2024]",
+      "<{Feb-2024||/M{MMMM-yyyy|UTC}}>",
+      "unable to parse date [2 february 2024]",
+      "unable to parse date [2 février 2024]",
+      "unable to parse date [2 Februar 2024]"
+    ]
+  ],
+  [
+    "fr",
+    [
+      "unable to parse date [2 Feb 2024]",
+      "unable to parse date [2 February 2024]",
+      "unable to parse date [2 february 2024]",
+      "<{Feb-2024||/M{MMMM-yyyy|UTC}}>",
+      "unable to parse date [2 Februar 2024]"
+    ]
+  ],
+  [
+    "FR-ZZ",
+    [
+      "unable to parse date [2 Feb 2024]",
+      "unable to parse date [2 February 2024]",
+      "unable to parse date [2 february 2024]",
+      "<{Feb-2024||/M{MMMM-yyyy|UTC}}>",
+      "unable to parse date [2 Februar 2024]"
+    ]
+  ],
+  [
+    "zz",
+    [
+      "<{Feb-2024||/M{MMMM-yyyy|UTC}}>",
+      "unable to parse date [2 February 2024]",
+      "unable to parse date [2 february 2024]",
+      "unable to parse date [2 février 2024]",
+      "unable to parse date [2 Februar 2024]"
+    ]
+  ],
+  [
+    "root",
+    [
+      "<{Feb-2024||/M{MMMM-yyyy|UTC}}>",
+      "unable to parse date [2 February 2024]",
+      "unable to parse date [2 february 2024]",
+      "unable to parse date [2 février 2024]",
+      "unable to parse date [2 Februar 2024]"
+    ]
+  ],
+  [
+    "de-DE-1996",
+    [
+      "unable to parse date [2 Feb 2024]",
+      "unable to parse date [2 February 2024]",
+      "unable to parse date [2 february 2024]",
+      "unable to parse date [2 février 2024]",
+      "<{Feb-2024||/M{MMMM-yyyy|UTC}}>"
+    ]
+  ]
+]

@@ -428,3 +428,39 @@ fn terms_without_documents_show(
         assert_eq!(Value::Array(shown), expected);
     }
 }
+
+/// Dates show, and the bounds of ranges are read, in the locale of the field, also in a format of the aggregation.
+#[rstest]
+#[case::own(json!({"max": {"field": "d"}}), "/value_as_string", "15 août 2024")]
+#[case::given(json!({"max": {"field": "d", "format": "EEEE"}}), "/value_as_string", "jeudi")]
+#[case::range(
+    json!({"date_range": {"field": "d", "ranges": [{"from": "3 février 2024"}]}}),
+    "/buckets/0/key",
+    "3 février 2024-*"
+)]
+#[case::range_in_a_format(
+    json!({"date_range": {"field": "d", "format": "MMMM yyyy", "ranges": [{"from": "août 2024"}]}}),
+    "/buckets/0/key",
+    "août 2024-*"
+)]
+fn dates_are_in_the_locale_of_their_field(
+    indices: Indices,
+    #[case] agg: Value,
+    #[case] at: &str,
+    #[case] shown: &str,
+) {
+    let engine = &indices.engine;
+    let mut meta = IndexMeta::new("dates").unwrap();
+    meta.mappings = Mappings::parse(&json!({"properties": {
+        "d": {"type": "date", "format": "d MMMM yyyy", "locale": "fr"}
+    }}))
+    .unwrap();
+    engine.catalog().create(meta).unwrap();
+    let (_, shard) = engine.index_for("dates", "0").unwrap();
+    let source = json!({"d": "15 août 2024"}).to_string();
+    shard.write("0", |_| Ok(Change::Index(source))).unwrap();
+    engine.refresh("dates").unwrap();
+
+    let answer = indices.aggregate("dates", &json!({ "a": agg })).unwrap();
+    assert_eq!(answer["a"].pointer(at), Some(&json!(shown)), "{answer}");
+}

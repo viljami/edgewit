@@ -1,7 +1,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::parses;
+use super::{for_field, parses, split_locale, with_locale};
 
 const DEFAULT: &str = "strict_date_optional_time||epoch_millis";
 
@@ -131,4 +131,98 @@ fn civil_dates_round_trip() {
         let (year, month, day) = super::civil_from_days(days);
         assert_eq!(super::days_from_civil(year, month, day), days);
     }
+}
+
+/// The names of months and weekdays are those of the locale that goes with a format.
+#[rstest]
+#[case("{fr}d MMMM yyyy", "2 mai 2024", Some(1_714_608_000_000))]
+#[case("{fr}d MMMM yyyy", "2 May 2024", None)]
+#[case("d MMMM yyyy", "2 May 2024", Some(1_714_608_000_000))]
+#[case("{de}8yyyy||d MMMM yyyy", "2 Mai 2024", Some(1_714_608_000_000))]
+#[case(
+    "{fr}strict_date_optional_time||epoch_millis",
+    "2024-05-02",
+    Some(1_714_608_000_000)
+)]
+fn formats_in_a_locale(#[case] format: &str, #[case] text: &str, #[case] millis: Option<i64>) {
+    assert_eq!(super::parse(format, text, super::Fill::Start), millis);
+}
+
+#[rstest]
+#[case::own(None, "{fr}d MMM", "{fr}d MMM")]
+#[case::given(Some("MMM"), "{fr}d MMM", "{fr}MMM")]
+#[case::root(Some("MMM"), "d MMM", "MMM")]
+fn a_requests_format_is_in_the_fields_locale(
+    #[case] given: Option<&str>,
+    #[case] own: &str,
+    #[case] format: &str,
+) {
+    assert_eq!(for_field(given, own), format);
+}
+
+#[test]
+fn a_locale_comes_off_its_format() {
+    assert_eq!(
+        split_locale(&with_locale("yyyy", "fr_FR")),
+        ("fr_FR", "yyyy")
+    );
+    assert_eq!(split_locale("yyyy"), ("", "yyyy"));
+}
+
+// As the ingest processors of OpenSearch 3.10.1 read them in 2026.
+#[rstest]
+#[case::month_and_day("MMM d HH:mm", "Mar 3 04:05", "2026-03-03T04:05:00.000Z")]
+#[case::past_the_month("MMM d", "Feb 31", "2026-02-28T00:00:00.000Z")]
+#[case::last_of_the_month("MMM d", "Jan 31", "2026-01-31T00:00:00.000Z")]
+#[case::day("d", "31", "2026-01-31T00:00:00.000Z")]
+#[case::time("HH:mm", "10:11", "2026-01-01T10:11:00.000Z")]
+#[case::offset("MMM d HH:mm Z", "Mar 3 04:05 -0500", "2026-03-03T04:05:00.000Z")]
+#[case::day_of_year("DDD", "060", "2026-01-01T00:00:00.000Z")]
+#[case::week_year("YYYY", "2020", "2026-01-01T00:00:00.000Z")]
+#[case::year("yyyy", "2020", "2020-01-01T00:00:00.000Z")]
+#[case::week("YYYY-ww", "2020-05", "2020-01-27T00:00:00.000Z")]
+#[case::week_alone("ww", "05", "2026-01-01T00:00:00.000Z")]
+#[case::weekday("YYYY-ww-e", "2020-02-1", "2020-01-06T00:00:00.000Z")]
+#[case::epoch("epoch_millis", "0", "1970-01-01T00:00:00.000Z")]
+#[case::offset_with_a_year("yyyy-MM-dd HH Z", "2024-01-01 00 -0500", "2024-01-01T05:00:00.000Z")]
+fn ingest_reads_dates_without_a_year_in_this_one(
+    #[case] format: &str,
+    #[case] text: &str,
+    #[case] date: &str,
+) {
+    let fill = super::Fill::Ingest {
+        year: 2026,
+        has_zone: false,
+    };
+    let millis = super::parse(format, text, fill).unwrap();
+    assert_eq!(crate::date_render::render("strict_date_time", millis), date);
+}
+
+#[rstest]
+#[case::zone("strict_date_time", "2024-01-01T00:00:00.000-05:00", true)]
+#[case::pattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "2024-01-01T00:00:00.000-05:00", false)]
+fn a_zone_of_the_processor_outdoes_the_offset_of_a_pattern(
+    #[case] format: &str,
+    #[case] text: &str,
+    #[case] has_offset: bool,
+) {
+    let fill = super::Fill::Ingest {
+        year: 2026,
+        has_zone: true,
+    };
+    let read = super::read(format, text, fill).unwrap();
+    assert_eq!(
+        matches!(read, crate::java_time::Parsed::Offset(..)),
+        has_offset
+    );
+}
+
+#[test]
+fn a_month_that_is_none_is_none_without_a_year() {
+    let fill = super::Fill::Ingest {
+        year: 2026,
+        has_zone: false,
+    };
+    assert_eq!(super::parse("M d", "13 1", fill), None);
+    assert_eq!(super::parse("M d", "1 32", fill), None);
 }

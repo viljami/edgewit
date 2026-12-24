@@ -1,0 +1,294 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_parameters_documents.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "{index}": {
+        "settings": {
+          "index": {
+            "mapping": {
+              "coerce": "false"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_settings?filter_path=*.*.*.mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "area": {
+              "type": "geo_shape"
+            },
+            "coerced": {
+              "coerce": true,
+              "type": "integer"
+            },
+            "scaled": {
+              "scaling_factor": 10.0,
+              "type": "scaled_float"
+            },
+            "skipped": {
+              "ignore_malformed": true,
+              "type": "integer"
+            },
+            "text": {
+              "fields": {
+                "n": {
+                  "ignore_malformed": true,
+                  "type": "long"
+                }
+              },
+              "type": "text"
+            },
+            "whole": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [whole] of type [integer] in document with id '1'. Preview of field's value: '5'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [whole] of type [integer] in document with id '1'. Preview of field's value: '5'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"whole\":\"5\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [whole] of type [integer] in document with id '1'. Preview of field's value: '1.5'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [whole] of type [integer] in document with id '1'. Preview of field's value: '1.5'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"whole\":1.5}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1 {\"whole\":1.0}",
+    "status": 201
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [scaled] of type [scaled_float] in document with id '1'. Preview of field's value: '1.5'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [scaled] of type [scaled_float] in document with id '1'. Preview of field's value: '1.5'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"scaled\":\"1.5\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 2,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"coerced\":\"5\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 3,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"coerced\":1.5}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 3,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 4,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"skipped\":\"5\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 4,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 5,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"text\":\"5\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [area] of type [geo_shape]",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [area] of type [geo_shape]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"area\":{\"coordinates\":[[[0,0],[0,1],[1,1]]],\"type\":\"Polygon\"}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 5,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 6,
+      "result": "updated"
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"new\":5}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "failed to parse field [new] of type [long] in document with id '1'. Preview of field's value: '5'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [new] of type [long] in document with id '1'. Preview of field's value: '5'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_doc/1 {\"new\":\"5\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"index.mapping.coerce\":\"x\"}",
+    "status": 400
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_settings {\"index.mapping.coerce\":true}",
+    "status": 200
+  },
+  {
+    "body": {
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2",
+    "request": "PUT /{index}/_doc/2?filter_path=result {\"whole\": \"5\"}",
+    "status": 201
+  }
+]

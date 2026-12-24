@@ -1,0 +1,159 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_locales.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"fr\":{\"locale\":\"FR\",\"type\":\"date\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [fr] conflicts with existing mapper:\n\tCannot update parameter [locale] from [fr] to [de]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [fr] conflicts with existing mapper:\n\tCannot update parameter [locale] from [fr] to [de]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"fr\":{\"locale\":\"de\",\"type\":\"date\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [fr] conflicts with existing mapper:\n\tCannot update parameter [locale] from [fr] to []",
+        "root_cause": [
+          {
+            "reason": "Mapper for [fr] conflicts with existing mapper:\n\tCannot update parameter [locale] from [fr] to []",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"fr\":{\"type\":\"date\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [root] conflicts with existing mapper:\n\tCannot update parameter [locale] from [] to [fr]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [root] conflicts with existing mapper:\n\tCannot update parameter [locale] from [] to [fr]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"root\":{\"locale\":\"fr\",\"type\":\"date\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"root\":{\"locale\":\"root\",\"type\":\"date\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [own] conflicts with existing mapper:\n\tCannot update parameter [format] from [d MMM] to [strict_date_optional_time||epoch_millis]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [own] conflicts with existing mapper:\n\tCannot update parameter [format] from [d MMM] to [strict_date_optional_time||epoch_millis]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"own\":{\"locale\":\"fr\",\"type\":\"date\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [own] conflicts with existing mapper:\n\tCannot update parameter [format] from [d MMM] to [MMM d]\n\tCannot update parameter [locale] from [fr] to [de]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [own] conflicts with existing mapper:\n\tCannot update parameter [format] from [d MMM] to [MMM d]\n\tCannot update parameter [locale] from [fr] to [de]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"own\":{\"format\":\"MMM d\",\"locale\":\"de\",\"type\":\"date\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "Mapper for [nanos] conflicts with existing mapper:\n\tCannot update parameter [locale] from [fr] to [de]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [nanos] conflicts with existing mapper:\n\tCannot update parameter [locale] from [fr] to [de]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "PUT /{index}/_mapping {\"properties\":{\"nanos\":{\"locale\":\"de\",\"type\":\"date_nanos\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "properties": {
+            "fr": {
+              "locale": "fr",
+              "type": "date"
+            },
+            "nanos": {
+              "locale": "fr",
+              "type": "date_nanos"
+            },
+            "own": {
+              "format": "d MMM",
+              "locale": "fr",
+              "type": "date"
+            },
+            "root": {
+              "type": "date"
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping",
+    "status": 200
+  }
+]

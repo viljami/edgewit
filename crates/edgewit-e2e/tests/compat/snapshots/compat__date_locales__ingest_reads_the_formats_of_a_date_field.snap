@@ -1,0 +1,222 @@
+---
+source: crates/edgewit-e2e/tests/compat/date_locales.rs
+expression: answers
+---
+[
+  [
+    "strict_date",
+    "2024-02-03",
+    "UTC",
+    "2024-02-03T00:00:00.000000Z",
+    "<{2024-02-03||/d{yyyy-MM-dd|UTC}}>"
+  ],
+  [
+    "strict_date",
+    "2024-02-03",
+    "Europe/Helsinki",
+    "2024-02-03T00:00:00.000000+02:00",
+    "<{2024-02-03||/d{yyyy-MM-dd|Europe/Helsinki}}>"
+  ],
+  [
+    "basic_date",
+    "20240203",
+    "UTC",
+    "2024-02-03T00:00:00.000000Z",
+    "<{2024-02-03||/d{yyyy-MM-dd|UTC}}>"
+  ],
+  [
+    "basic_date",
+    "20240203",
+    "Europe/Helsinki",
+    "2024-02-03T00:00:00.000000+02:00",
+    "<{2024-02-03||/d{yyyy-MM-dd|Europe/Helsinki}}>"
+  ],
+  [
+    "strict_week_date",
+    "2024-W05-2",
+    "UTC",
+    "2024-01-30T00:00:00.000000Z",
+    "<{2024-01-30||/d{yyyy-MM-dd|UTC}}>"
+  ],
+  [
+    "strict_week_date",
+    "2024-W05-2",
+    "Europe/Helsinki",
+    "2024-01-30T00:00:00.000000+02:00",
+    "<{2024-01-30||/d{yyyy-MM-dd|Europe/Helsinki}}>"
+  ],
+  [
+    "ordinal_date",
+    "2024-034",
+    "UTC",
+    "2024-02-03T00:00:00.000000Z",
+    "<{2024-02-03||/d{yyyy-MM-dd|UTC}}>"
+  ],
+  [
+    "ordinal_date",
+    "2024-034",
+    "Europe/Helsinki",
+    "2024-02-03T00:00:00.000000+02:00",
+    "<{2024-02-03||/d{yyyy-MM-dd|Europe/Helsinki}}>"
+  ],
+  [
+    "strict_date_time",
+    "2024-02-03T04:05:06.123456+02:00",
+    "UTC",
+    "2024-02-03T04:05:06.123456+02:00",
+    "<{2024-02-03||/d{yyyy-MM-dd|UTC}}>"
+  ],
+  [
+    "strict_date_time",
+    "2024-02-03T04:05:06.123456+02:00",
+    "Europe/Helsinki",
+    "2024-02-03T04:05:06.123456+02:00",
+    "<{2024-02-03||/d{yyyy-MM-dd|Europe/Helsinki}}>"
+  ],
+  [
+    "strict_date_time",
+    "2024-02-03",
+    "UTC",
+    "unable to parse date [2024-02-03]",
+    "unable to parse date [2024-02-03]"
+  ],
+  [
+    "strict_date_time",
+    "2024-02-03",
+    "Europe/Helsinki",
+    "unable to parse date [2024-02-03]",
+    "unable to parse date [2024-02-03]"
+  ],
+  [
+    "dateOptionalTime",
+    "2024-02-03T04:05",
+    "UTC",
+    "2024-02-03T04:05:00.000000Z",
+    "<{2024-02-03||/d{yyyy-MM-dd|UTC}}>"
+  ],
+  [
+    "dateOptionalTime",
+    "2024-02-03T04:05",
+    "Europe/Helsinki",
+    "2024-02-03T04:05:00.000000+02:00",
+    "<{2024-02-03||/d{yyyy-MM-dd|Europe/Helsinki}}>"
+  ],
+  [
+    "yyyy-MM-dd||dd.MM.yyyy",
+    "03.02.2024",
+    "UTC",
+    "2024-02-03T00:00:00.000000Z",
+    "<{2024-02-03||/d{yyyy-MM-dd|UTC}}>"
+  ],
+  [
+    "yyyy-MM-dd||dd.MM.yyyy",
+    "03.02.2024",
+    "Europe/Helsinki",
+    "2024-02-03T00:00:00.000000+02:00",
+    "<{2024-02-03||/d{yyyy-MM-dd|Europe/Helsinki}}>"
+  ],
+  [
+    "YYYY-ww-e",
+    "2024-01-1",
+    "UTC",
+    "2024-01-01T00:00:00.000000Z",
+    "<{2023-12-31||/d{yyyy-MM-dd|UTC}}>"
+  ],
+  [
+    "YYYY-ww-e",
+    "2024-01-1",
+    "Europe/Helsinki",
+    "2024-01-01T00:00:00.000000+02:00",
+    "<{2023-12-31||/d{yyyy-MM-dd|Europe/Helsinki}}>"
+  ],
+  [
+    "d.M.yyyy h:mm a",
+    "3.2.2024 1:30 pm",
+    "UTC",
+    "unable to parse date [3.2.2024 1:30 pm]",
+    "unable to parse date [3.2.2024 1:30 pm]"
+  ],
+  [
+    "d.M.yyyy h:mm a",
+    "3.2.2024 1:30 pm",
+    "Europe/Helsinki",
+    "unable to parse date [3.2.2024 1:30 pm]",
+    "unable to parse date [3.2.2024 1:30 pm]"
+  ],
+  [
+    "d.M.yyyy H:mm Z",
+    "3.2.2024 1:30 -0500",
+    "UTC",
+    "2024-02-03T01:30:00.000000Z",
+    "<{2024-02-03||/d{yyyy-MM-dd|UTC}}>"
+  ],
+  [
+    "d.M.yyyy H:mm Z",
+    "3.2.2024 1:30 -0500",
+    "Europe/Helsinki",
+    "2024-02-03T01:30:00.000000+02:00",
+    "<{2024-02-03||/d{yyyy-MM-dd|Europe/Helsinki}}>"
+  ],
+  [
+    "ISO8601",
+    "2024-02-03T04:05:06.123456+02:00",
+    "UTC",
+    "2024-02-03T02:05:06.123456Z",
+    "<{2024-02-03||/d{yyyy-MM-dd|UTC}}>"
+  ],
+  [
+    "ISO8601",
+    "2024-02-03T04:05:06.123456+02:00",
+    "Europe/Helsinki",
+    "2024-02-03T04:05:06.123456+02:00",
+    "<{2024-02-03||/d{yyyy-MM-dd|Europe/Helsinki}}>"
+  ],
+  [
+    "ISO8601",
+    "2024-02-03T04:05:06.123456Z",
+    "UTC",
+    "2024-02-03T04:05:06.123456Z",
+    "<{2024-02-03||/d{yyyy-MM-dd|UTC}}>"
+  ],
+  [
+    "ISO8601",
+    "2024-02-03T04:05:06.123456Z",
+    "Europe/Helsinki",
+    "2024-02-03T06:05:06.123456+02:00",
+    "<{2024-02-03||/d{yyyy-MM-dd|Europe/Helsinki}}>"
+  ],
+  [
+    "ISO8601",
+    "2024-02",
+    "UTC",
+    "2024-02-01T00:00:00.000000Z",
+    "<{2024-02-01||/d{yyyy-MM-dd|UTC}}>"
+  ],
+  [
+    "ISO8601",
+    "2024-02",
+    "Europe/Helsinki",
+    "2024-02-01T00:00:00.000000+02:00",
+    "<{2024-02-01||/d{yyyy-MM-dd|Europe/Helsinki}}>"
+  ],
+  [
+    "strict_date",
+    "2024-02-03"
+  ],
+  [
+    "epoch_millis",
+    "1706933106000"
+  ],
+  [
+    "yyyy||MM",
+    "2024"
+  ],
+  [
+    "YYYY-ww-e",
+    "2024-05-6"
+  ],
+  [
+    "MMMM EEEE",
+    "Feb Sat"
+  ]
+]

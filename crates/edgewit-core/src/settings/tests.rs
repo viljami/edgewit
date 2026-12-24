@@ -3,6 +3,7 @@ use std::time::Duration;
 use rstest::rstest;
 
 use super::IndexSettings;
+use crate::mapping::Skips;
 
 #[rstest]
 #[case(None, Some(Duration::from_secs(1)))]
@@ -398,26 +399,41 @@ fn settings_without_effect_are_absent_from_the_stored_form_until_set() {
     );
 }
 
-/// The mappings of an index take `ignore_malformed` from here, and only a closed index changes it.
-#[test]
-fn ignore_malformed_changes_while_the_index_is_closed() {
+/// The mappings of an index take these from here, and only a closed index changes them.
+#[rstest]
+#[case("ignore_malformed", "true", |skips: Skips| skips.malformed)]
+#[case("coerce", "false", |skips: Skips| skips.strict)]
+fn settings_of_values_change_while_the_index_is_closed(
+    #[case] name: &str,
+    #[case] value: &str,
+    #[case] is_set: fn(Skips) -> bool,
+) {
     let change = |settings: &mut IndexSettings, value: &str, closed: bool| {
-        let body = format!(r#"{{"index.mapping.ignore_malformed": {value}}}"#);
+        let body = format!(r#"{{"index.mapping.{name}": {value}}}"#);
         let mappings = mappings(&serde_json::json!({}));
         settings.update(&update(&body)?, "logs", "uuid1", &mappings, closed)
     };
     let mut settings = IndexSettings::default();
 
-    let open = change(&mut settings, "true", false).unwrap_err();
+    let open = change(&mut settings, value, false).unwrap_err();
     assert_eq!(
         open.reason,
-        "Can't update non dynamic settings [[index.mapping.ignore_malformed]] for open indices [[logs/uuid1]]"
+        format!(
+            "Can't update non dynamic settings [[index.mapping.{name}]] for open indices [[logs/uuid1]]"
+        )
     );
-    assert!(!settings.lenient.skips().malformed);
+    assert!(!is_set(settings.lenient.skips()));
 
-    change(&mut settings, "true", true).unwrap();
-    assert!(settings.lenient.skips().malformed);
+    change(&mut settings, value, true).unwrap();
+    assert!(is_set(settings.lenient.skips()));
+    let mut shown = serde_json::json!({});
+    settings.lenient.render(&mut shown);
+    assert_eq!(shown["mapping"][name], value);
 
     change(&mut settings, "null", true).unwrap();
-    assert!(!settings.lenient.skips().malformed);
+    assert!(!is_set(settings.lenient.skips()));
+
+    change(&mut settings, value, true).unwrap();
+    change(&mut settings, &(value != "true").to_string(), true).unwrap();
+    assert!(!is_set(settings.lenient.skips()));
 }
