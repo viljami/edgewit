@@ -1,6 +1,8 @@
 //! One run of a monitor, between its search and its messages: which triggers fire, what the messages say, and what the
 //! alerts become.
 
+use std::cell::Cell;
+
 use edgewit_core::date_render;
 use serde_json::{Map, Value, json};
 
@@ -9,12 +11,22 @@ use crate::{
     alert::{Alert, Origin, State},
     buckets::{Bucket, Selector},
     monitor::Monitor,
-    template::Template,
+    template::{LONGEST, Template},
     trigger::{Trigger, When},
 };
 
 /// The subject of a message without one.
 const TITLE: &str = "Alerting-Notification Action";
+
+/// The most alerts that a monitor has at once.
+pub const MAX_ALERTS: usize = 10_000;
+
+/// With more alerts than this, a trigger sends one message about all of them, as in OpenSearch.
+const MAX_MESSAGES: usize = 50;
+
+/// How many bytes all messages of a run have together, and again in the answer, which repeats a message for each bucket
+/// it is about.
+const ROOM: usize = 16 * LONGEST;
 
 /// What a run has before its triggers are looked at.
 #[derive(Debug, Clone)]
@@ -77,14 +89,17 @@ impl Message {
             .unwrap_or(TITLE)
     }
 
-    /// As the answer shows it.
-    fn render(&self) -> Value {
+    /// As the answer shows it, with the text while there is `room`.
+    fn render(&self, room: &mut usize) -> Value {
         let mut output = json!({});
         let (at, error) = match &self.fate {
             Fate::Ready | Fate::Waits => (None, None),
             Fate::Sent(at, answer) => {
-                output =
-                    json!({"subject": self.subject.as_deref().unwrap_or(""), "message": self.text});
+                let subject = self.subject.as_deref().unwrap_or("");
+                if let Some(left) = room.checked_sub(subject.len() + self.text.len()) {
+                    *room = left;
+                    output = json!({"subject": subject, "message": self.text});
+                }
                 if let Some(answer) = answer {
                     output["messageId"] = json!(answer);
                 }
@@ -103,11 +118,57 @@ impl Message {
     }
 }
 
+/// What a run may still use.
+struct Room {
+    /// Bytes of messages.
+    text: Cell<usize>,
+    alerts: Cell<usize>,
+}
+
+impl Room {
+    fn render(&self, template: &Template, model: &Value) -> Result<String, String> {
+        let most = LONGEST.min(self.text.get());
+        let text = template.render(model, most);
+        let used = text.as_ref().map_or(most, String::len);
+        self.text.set(self.text.get() - used);
+        text
+    }
+}
+
+/// What the messages of a bucket-level trigger can say.
+struct Model {
+    value: Value,
+    /// The alerts it is about now.
+    about: Option<Vec<usize>>,
+}
+
+impl Model {
+    /// Makes it about the alerts at `about` of `alerts`, which are in `groups`.
+    fn turn_to(&mut self, about: &[usize], alerts: &[Alert], groups: &[Category]) {
+        if self.about.as_deref() == Some(about) {
+            return;
+        }
+        for (name, wanted) in [
+            ("newAlerts", Category::New),
+            ("dedupedAlerts", Category::Deduped),
+            ("completedAlerts", Category::Completed),
+        ] {
+            let of_group = about.iter().filter(|at| groups[**at] == wanted);
+            self.value["ctx"][name] = of_group.map(|at| alerts[*at].model()).collect();
+        }
+        self.about = Some(about.to_vec());
+    }
+}
+
 impl Found<'_> {
     /// What each trigger says to the result. `open` are the monitor's alerts that are not over; `make_id` names new
     /// ones.
     #[must_use]
     pub fn judge(&self, open: &[Alert], make_id: &mut dyn FnMut() -> String) -> Vec<Outcome> {
+        let room = Room {
+            text: Cell::new(ROOM),
+            alerts: Cell::new(MAX_ALERTS),
+        };
         let triggers = self.monitor.triggers.iter();
         triggers
             .map(|trigger| {
@@ -117,13 +178,16 @@ impl Found<'_> {
                 match &trigger.when {
                     When::Results { condition, source } => {
                         let current = open.first().copied();
-                        let ctx = self.ctx(trigger, json!({"alert": current.map(Alert::model)}));
+                        let alert = json!({"alert": current.map(Alert::model)});
+                        let model = json!({"ctx": self.ctx(trigger, alert)});
                         let holds = condition
-                            .holds(&ctx)
+                            .holds(&model["ctx"])
                             .map_err(|failure| format!("{source}\n{}", failure.cause().1));
-                        self.whole(trigger, &ctx, holds, current, make_id)
+                        self.whole(trigger, &model, holds, current, (make_id, &room))
                     }
-                    When::Buckets(selector) => self.by_bucket(trigger, selector, &open, make_id),
+                    When::Buckets(selector) => {
+                        self.by_bucket(trigger, selector, &open, (make_id, &room))
+                    }
                 }
             })
             .collect()
@@ -162,10 +226,10 @@ impl Found<'_> {
     fn whole(
         &self,
         trigger: &Trigger,
-        ctx: &Value,
+        model: &Value,
         holds: Result<bool, String>,
         current: Option<&Alert>,
-        make_id: &mut dyn FnMut() -> String,
+        (make_id, room): (&mut dyn FnMut() -> String, &Room),
     ) -> Outcome {
         let fired = *holds.as_ref().unwrap_or(&true);
         let failed = |what: &str, why: &String| format!("Failed {what}:\n{why}");
@@ -193,7 +257,7 @@ impl Found<'_> {
         let actions = trigger.actions.iter().filter(|_| fired && !is_quiet);
         let messages = actions.map(|action| {
             let waits = action.waits(current.and_then(|alert| alert.told(&action.id)), self.now);
-            message(action, &json!({"ctx": ctx}), vec![0], waits)
+            self.message(action, model, vec![0], waits, room)
         });
         Outcome {
             id: trigger.id.clone(),
@@ -212,12 +276,19 @@ impl Found<'_> {
         trigger: &Trigger,
         selector: &Selector,
         open: &[&Alert],
-        make_id: &mut dyn FnMut() -> String,
+        (make_id, room): (&mut dyn FnMut() -> String, &Room),
     ) -> Outcome {
         let picked = self
             .result
             .clone()
-            .and_then(|answer| selector.pick(&answer));
+            .and_then(|answer| selector.pick(&answer))
+            .and_then(|buckets| {
+                let left = room.alerts.get().checked_sub(buckets.len());
+                room.alerts.set(left.ok_or_else(|| {
+                    format!("the monitor would have more than {MAX_ALERTS} alerts")
+                })?);
+                Ok(buckets)
+            });
         let mut alerts = Vec::new();
         let mut groups: Vec<Category> = Vec::new();
         if let Ok(buckets) = &picked {
@@ -245,9 +316,18 @@ impl Found<'_> {
             }
         }
         let error = picked.as_ref().err().cloned();
+        let mut ctx = self.ctx(trigger, json!({}));
+        if let Some(error) = &error {
+            ctx["error"] = json!(error);
+        }
+        let mut model = Model {
+            value: json!({"ctx": ctx}),
+            about: None,
+        };
         let mut messages = Vec::new();
         for action in &trigger.actions {
-            messages.extend(self.about(trigger, action, &alerts, &groups, error.as_deref()));
+            let (about, model) = ((alerts.as_slice(), groups.as_slice()), &mut model);
+            messages.extend(self.about(action, about, error.is_some(), model, room));
         }
         Outcome {
             id: trigger.id.clone(),
@@ -264,46 +344,62 @@ impl Found<'_> {
     /// takes care of are left out.
     fn about(
         &self,
-        trigger: &Trigger,
         action: &Action,
-        alerts: &[Alert],
-        groups: &[Category],
-        error: Option<&str>,
+        (alerts, groups): (&[Alert], &[Category]),
+        failed: bool,
+        model: &mut Model,
+        room: &Room,
     ) -> Vec<Message> {
         let loud: Vec<usize> = (0..alerts.len())
             .filter(|at| alerts[*at].state != State::Acknowledged)
             .collect();
-        let message_about = |about: Vec<usize>| {
-            let of = |wanted: Category| -> Vec<Value> {
-                let mut about = about.clone();
-                about.retain(|at| groups[*at] == wanted);
-                about.iter().map(|at| alerts[*at].model()).collect()
-            };
-            let mut ctx = self.ctx(
-                trigger,
-                json!({
-                    "newAlerts": of(Category::New),
-                    "dedupedAlerts": of(Category::Deduped),
-                    "completedAlerts": of(Category::Completed),
-                }),
-            );
-            if let Some(error) = error {
-                ctx["error"] = json!(error);
-            }
+        let mut message_about = |about: Vec<usize>| {
+            model.turn_to(&about, alerts, groups);
             let waits = |at: &usize| action.waits(alerts[*at].told(&action.id), self.now);
             let waits = !about.is_empty() && about.iter().all(waits);
-            message(action, &json!({"ctx": ctx}), about, waits)
+            self.message(action, &model.value, about, waits, room)
         };
         let default = Policy::PerAlert(vec![Category::Deduped, Category::New]);
         match action.policy.as_ref().unwrap_or(&default) {
-            _ if error.is_some() => vec![message_about(loud)],
-            Policy::PerExecution if loud.is_empty() => Vec::new(),
-            Policy::PerExecution => vec![message_about(loud)],
-            Policy::PerAlert(wanted) => loud
+            _ if failed => vec![message_about(loud)],
+            Policy::PerAlert(wanted) if alerts.len() <= MAX_MESSAGES => loud
                 .into_iter()
                 .filter(|at| wanted.contains(&groups[*at]))
                 .map(|at| message_about(vec![at]))
                 .collect(),
+            _ if loud.is_empty() => Vec::new(),
+            _ => vec![message_about(loud)],
+        }
+    }
+
+    /// The message of `action` that `model` makes. One that is too long is not sent.
+    fn message(
+        &self,
+        action: &Action,
+        model: &Value,
+        about: Vec<usize>,
+        waits: bool,
+        room: &Room,
+    ) -> Message {
+        let subject = action.subject.as_ref();
+        let subject = subject.map(|template| room.render(template, model));
+        let written = subject
+            .transpose()
+            .and_then(|subject| Ok((subject, room.render(&action.message, model)?)));
+        let fate = match &written {
+            _ if waits => Fate::Waits,
+            Ok(_) => Fate::Ready,
+            Err(why) => Fate::Failed(self.now, why.clone()),
+        };
+        let (subject, text) = written.unwrap_or_default();
+        Message {
+            action: action.id.clone(),
+            name: action.name.clone(),
+            channel: action.channel.clone(),
+            subject,
+            text,
+            about,
+            fate,
         }
     }
 
@@ -312,6 +408,7 @@ impl Found<'_> {
     pub fn answer(&self, outcomes: &[Outcome]) -> Value {
         let mut results: Vec<Value> = self.result.iter().cloned().collect();
         let mut triggers = Map::new();
+        let mut room = ROOM;
         for outcome in outcomes {
             if let (Some((parent, buckets)), Some(result)) = (&outcome.buckets, results.first_mut())
             {
@@ -319,7 +416,7 @@ impl Found<'_> {
                 result["aggregations"][&outcome.id] =
                     json!({"parent_bucket_path": parent, "bucket_indices": picked});
             }
-            triggers.insert(outcome.id.clone(), outcome.render());
+            triggers.insert(outcome.id.clone(), outcome.render(&mut room));
         }
         json!({
             "monitor_name": self.monitor.name,
@@ -356,12 +453,12 @@ impl Outcome {
         }
     }
 
-    fn render(&self) -> Value {
+    fn render(&self, room: &mut usize) -> Value {
         let Some((parent, buckets)) = &self.buckets else {
             let actions: Map<String, Value> = self
                 .messages
                 .iter()
-                .map(|message| (message.action.clone(), message.render()))
+                .map(|message| (message.action.clone(), message.render(room)))
                 .collect();
             return json!({
                 "name": self.name,
@@ -383,7 +480,7 @@ impl Outcome {
         let mut actions = json!({});
         for message in &self.messages {
             for about in &message.about {
-                actions[self.alerts[*about].key()][&message.action] = message.render();
+                actions[self.alerts[*about].key()][&message.action] = message.render(room);
             }
         }
         json!({
@@ -392,19 +489,6 @@ impl Outcome {
             "action_results": actions,
             "error": self.error,
         })
-    }
-}
-
-fn message(action: &Action, model: &Value, about: Vec<usize>, waits: bool) -> Message {
-    let render = |template: &Template| template.render(model);
-    Message {
-        action: action.id.clone(),
-        name: action.name.clone(),
-        channel: action.channel.clone(),
-        subject: action.subject.as_ref().map(render),
-        text: render(&action.message),
-        about,
-        fate: if waits { Fate::Waits } else { Fate::Ready },
     }
 }
 

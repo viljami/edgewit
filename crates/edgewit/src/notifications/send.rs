@@ -182,19 +182,22 @@ impl Notifier {
         Ok(mails)
     }
 
-    /// A session at `server`, with the login that `notifications.email.<name>` holds, if it does.
+    /// A session at `server`, with the login that `notifications.email.<name>` holds, if it does. Only
+    /// the host that is configured with the login gets it.
     async fn sign_in(&self, name: &str, server: &Smtp) -> Result<Session<Box<dyn Stream>>, String> {
-        let login = self
-            .logins
-            .get(name)
-            .map(|(user, password)| {
-                Ok::<_, String>(Login {
-                    user: user.clone(),
-                    password: password.read()?,
-                })
-            })
-            .transpose()?;
         let host = &server.host;
+        let login = match self.logins.get(name) {
+            None => None,
+            Some(login) if login.host.eq_ignore_ascii_case(host) => Some(Login {
+                user: login.user.clone(),
+                password: login.password.read()?,
+            }),
+            Some(_) => {
+                return Err(format!(
+                    "{host} is not notifications.email.{name}.host, so it gets no login"
+                ));
+            }
+        };
         let stream = self.connector.open(host, server.port).await?;
         let stream: Box<dyn Stream> = match server.tls {
             Tls::None => Box::new(stream),

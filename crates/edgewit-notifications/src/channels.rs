@@ -72,6 +72,12 @@ fn missing(id: &str) -> Refusal {
 }
 
 impl Channels {
+    /// How many bytes they have as JSON.
+    #[must_use]
+    pub fn size(&self) -> usize {
+        serde_json::to_vec(self).map_or(0, |bytes| bytes.len())
+    }
+
     #[must_use]
     pub fn get(&self, id: &str) -> Option<&Entry> {
         self.0.get(id)

@@ -1,7 +1,10 @@
 //! The alerts in their indices: those that are open in one, those that are over in one for each month.
 
 use axum::{Router, http::Method};
-use edgewit_alerting::alert::{self, Alert, HISTORY, OPEN, State};
+use edgewit_alerting::{
+    alert::{self, Alert, HISTORY, OPEN, State},
+    run::MAX_ALERTS,
+};
 use edgewit_core::{date_render, engine::Engine};
 use serde_json::{Value, json};
 
@@ -9,9 +12,6 @@ use crate::internal::{Failed, send};
 
 /// How long alerts are kept after they are over.
 const KEPT: i64 = 60 * 24 * 60 * 60 * 1000;
-
-/// The most alerts that a monitor has at once.
-pub const MAX_OPEN: usize = 10_000;
 
 /// Finds alerts with the search `body`, in all their indices. Without the indices there are none.
 pub async fn find(api: &Router, body: &Value) -> Result<Value, Failed> {
@@ -21,15 +21,15 @@ pub async fn find(api: &Router, body: &Value) -> Result<Value, Failed> {
 
 /// The alerts of the monitor `id` that are not over.
 pub async fn open(api: &Router, id: &str) -> Result<Vec<Alert>, Failed> {
-    let body = json!({"query": {"term": {"monitor_id": id}}, "size": MAX_OPEN});
+    let body = json!({"query": {"term": {"monitor_id": id}}, "size": MAX_ALERTS});
     read(api, &body).await
 }
 
-/// The open alerts whose monitor is none of `known`, at most [`MAX_OPEN`] of them.
+/// The open alerts whose monitor is none of `known`, at most [`MAX_ALERTS`] of them.
 pub async fn left_behind(api: &Router, known: &[&String]) -> Result<Vec<Alert>, Failed> {
     let body = json!({
         "query": {"bool": {"must_not": {"terms": {"monitor_id": known}}}},
-        "size": MAX_OPEN,
+        "size": MAX_ALERTS,
     });
     read(api, &body).await
 }
