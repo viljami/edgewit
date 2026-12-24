@@ -14,6 +14,7 @@ use super::{
     phrase_prefix::{MAX_EXPANSIONS, PhrasePrefix},
     places::{Place, Places},
     query::{Bool, Query},
+    runs,
     stacked::{Clauses, Leaves, Phrase, Stacked, whole},
     term_pattern::{Kind, TermPattern},
 };
@@ -33,15 +34,11 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
         None
     };
     let text = text(&query.query);
-    if let Some(words) = stacked(
-        mappings,
-        &query.field,
-        query.analyzer.as_deref(),
-        &text,
-        Seeks::Words,
-    ) {
+    let analyzer = query.analyzer.as_deref();
+    if let Some(words) = stacked(mappings, &query.field, analyzer, &text, Seeks::Words) {
         let words = words.clauses(
             &OneField {
+                mappings,
                 field: &query.field,
                 is_text: matches!(field, FieldType::Text(_)),
                 query: Some(query),
@@ -157,9 +154,15 @@ pub fn phrase(mappings: &Mappings, query: &MatchPhrase) -> Option<Query> {
     {
         return Some(no_words(query.zero_terms_all, query.boost));
     }
-    let words = stacked(mappings, field, analyzer, &text, Seeks::Phrase)
-        .or_else(|| words_of_values(mappings, field, analyzer, &text))?;
+    let stacked = stacked(mappings, field, analyzer, &text, Seeks::Phrase);
+    if stacked.is_none()
+        && let Some(runs) = of_runs(mappings, (field, analyzer), &text, (query.slop, None))
+    {
+        return Some(whole(runs, query.boost, None));
+    }
+    let words = stacked.or_else(|| words_of_values(mappings, field, analyzer, &text))?;
     let leaves = OneField {
+        mappings,
         field,
         is_text: matches!(fields::lookup(mappings, field), Some(FieldType::Text(_))),
         query: None,
@@ -180,14 +183,14 @@ pub fn phrase_prefix(mappings: &Mappings, query: &PhrasePrefix) -> Option<Query>
     let Some(FieldType::Text(_)) = fields::lookup(mappings, field) else {
         return None;
     };
-    let words = stacked(
-        mappings,
-        field,
-        query.analyzer.as_deref(),
-        &query.query,
-        Seeks::Phrase,
-    )?;
+    let analyzer = query.analyzer.as_deref();
+    let Some(words) = stacked(mappings, field, analyzer, &query.query, Seeks::Phrase) else {
+        let near = (query.slop, Some(query.max_expansions));
+        let runs = of_runs(mappings, (field, analyzer), &query.query, near)?;
+        return Some(whole(runs, query.boost, None));
+    };
     let leaves = OneField {
+        mappings,
         field,
         is_text: true,
         query: None,
@@ -199,6 +202,36 @@ pub fn phrase_prefix(mappings: &Mappings, query: &PhrasePrefix) -> Option<Query>
         max_expansions: Some(query.max_expansions),
     };
     Some(whole(words.phrase(&leaves, &phrase), query.boost, None))
+}
+
+/// The phrase `text` as runs of words of a `search_as_you_type` field, when it reads those. `near` is its slop, and how many
+/// words its last one may stand for as the start of one.
+fn of_runs(
+    mappings: &Mappings,
+    (field, analyzer): (&str, Option<&str>),
+    text: &str,
+    near: (u32, Option<usize>),
+) -> Option<Query> {
+    mappings.typed_parts(field)?;
+    let Some(FieldType::Text(mapped)) = fields::lookup(mappings, field) else {
+        return None;
+    };
+    let analyzer = mappings.query_analyzer(mapped, analyzer, Seeks::Phrase)?;
+    let words = analyzer.analyze(text).into_iter();
+    let places = Places {
+        field: field.to_owned(),
+        places: words
+            .map(|word| Place {
+                words: vec![word.text],
+                position: word.position,
+            })
+            .collect(),
+        slop: near.0,
+        max_expansions: near.1,
+        boost: 1.0,
+    };
+    let runs = runs::phrase(mappings, places);
+    (runs.field != field).then_some(Query::Places(runs))
 }
 
 /// The words of `text` in `field`, when some share a place.
@@ -241,6 +274,7 @@ fn keyword_analyzer(mappings: &Mappings, field: &str, name: Option<&str>) -> Opt
 
 /// Words searched in one field.
 struct OneField<'a> {
+    mappings: &'a Mappings,
     field: &'a str,
     is_text: bool,
     /// The query whose `fuzziness` the words have.
@@ -250,13 +284,14 @@ struct OneField<'a> {
 
 impl OneField<'_> {
     fn places(&self, places: Vec<Place>, slop: u32, max_expansions: Option<usize>) -> Query {
-        Query::Places(Places {
+        let places = Places {
             field: self.field.to_owned(),
             places,
             slop,
             max_expansions,
             boost: 1.0,
-        })
+        };
+        Query::Places(runs::phrase(self.mappings, places))
     }
 }
 

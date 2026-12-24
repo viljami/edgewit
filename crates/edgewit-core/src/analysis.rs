@@ -141,6 +141,18 @@ impl Analyzer {
         }))
     }
 
+    /// What an index keeps of its tokens.
+    #[must_use]
+    pub fn kept(&self) -> Kept {
+        self.0.kept
+    }
+
+    /// This analyzer for an index that keeps each word of a document once.
+    #[must_use]
+    pub fn once(&self) -> Self {
+        self.keeping(self.0.kept, true)
+    }
+
     /// Whether an index keeps each word of a document once.
     #[must_use]
     pub fn keeps_once(&self) -> bool {
@@ -201,14 +213,14 @@ impl Analyzer {
     /// The tokens of `text`.
     #[must_use]
     pub fn analyze(&self, text: &str) -> Vec<Token> {
-        self.0.chain.run(text).list
+        self.analyze_to_end(text).0
     }
 
     /// The tokens of `text`, and the first position after it, which words left out at its end have too.
     #[must_use]
     pub fn analyze_to_end(&self, text: &str) -> (Vec<Token>, u32) {
         let tokens = self.0.chain.run(text);
-        (tokens.list, tokens.end)
+        (self.0.kept.of(tokens.list, tokens.end), tokens.end)
     }
 
     /// Whether the analyzer can put two tokens at one position, or have one span several.
@@ -225,7 +237,8 @@ impl Analyzer {
     /// last one ends where the analyzer stopped reading.
     #[must_use]
     pub fn analyze_query(&self, text: &str) -> (Vec<Token>, bool, bool) {
-        let tokens = self.0.chain.run(text);
+        let mut tokens = self.0.chain.run(text);
+        tokens.list = self.0.kept.of(tokens.list, tokens.end);
         let ends = ends_with_word(&tokens);
         (tokens.list, tokens.flat, ends)
     }
@@ -234,29 +247,33 @@ impl Analyzer {
     /// with it.
     #[must_use]
     pub fn ends_with_word(&self, text: &str) -> bool {
-        ends_with_word(&self.0.chain.run(text))
+        self.analyze_query(text).2
     }
 
     /// The tokens of each value of a field, at the positions the index has them: `gap` positions are between two
     /// values, as Lucene places them.
     #[must_use]
     pub fn analyze_values<T: AsRef<str>>(&self, values: &[T]) -> Vec<Vec<Token>> {
+        let mut tokens = vec![Vec::new(); values.len()];
+        self.each_of_values(values, |at, token| tokens[at].push(token));
+        tokens
+    }
+
+    /// Does `with` for each token of [`Self::analyze_values`] and the place of its value.
+    pub fn each_of_values<T: AsRef<str>>(&self, values: &[T], mut with: impl FnMut(usize, Token)) {
         let gap = self.gap().unsigned_abs();
         let mut next = 0_u32;
-        let mut tokens = Vec::with_capacity(values.len());
-        for value in values {
-            if !tokens.is_empty() {
+        for (at, value) in values.iter().enumerate() {
+            if at > 0 {
                 next = next.saturating_add(gap);
             }
-            let mut found = self.0.chain.run(value.as_ref());
-            found.list = self.0.kept.of(found.list, found.end);
-            for token in &mut found.list {
+            let found = self.0.chain.run(value.as_ref());
+            self.0.kept.each(found.list, found.end, |mut token| {
                 token.position = next.saturating_add(token.position).min(MAX_POSITION);
-            }
+                with(at, token);
+            });
             next = next.saturating_add(found.end).min(MAX_POSITION);
-            tokens.push(found.list);
         }
-        tokens
     }
 
     /// Why `text` cannot be indexed, if so.
@@ -269,11 +286,13 @@ impl Analyzer {
         if tokens.budget.is_spent() {
             return Some(TooLong::Tokens);
         }
-        let kept = self.0.kept.of(tokens.list, tokens.end);
-        kept.into_iter()
-            .map(|token| token.text)
-            .find(|token| token.len() > MAX_TERM_BYTES)
-            .map(TooLong::Term)
+        let mut found = None;
+        self.0.kept.each(tokens.list, tokens.end, |token| {
+            if found.is_none() && token.text.len() > MAX_TERM_BYTES {
+                found = Some(TooLong::Term(token.text));
+            }
+        });
+        found
     }
 }
 

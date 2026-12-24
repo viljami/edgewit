@@ -5,6 +5,7 @@ use super::{
     flat::FLAT,
     match_only::MATCH_ONLY,
     shape::{SHAPE, ShapeField},
+    typing,
     wildcard::WILDCARD,
 };
 use crate::{decimal::Factor, error::IndexError};
@@ -15,7 +16,6 @@ pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
     "derived",
     "join",
     "percolator",
-    "search_as_you_type",
     "semantic",
     "sparse_vector",
     "star_tree",
@@ -46,6 +46,7 @@ impl FieldType {
             "geo_point" => Self::GeoPoint,
             "text" => Self::Text(TextField::default()),
             MATCH_ONLY => Self::Text(TextField::of_match_only()),
+            typing::TYPE => Self::Text(TextField::of_typing()),
             "completion" => Self::Completion(CompletionField::default()),
             "binary" => Self::Binary(false),
             FLAT => Self::FlatObject,

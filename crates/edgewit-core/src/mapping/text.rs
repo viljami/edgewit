@@ -7,7 +7,9 @@ use serde_json::{Map, Value};
 use super::{
     FieldType, Mappings, Options, Properties,
     match_only::{self, MATCH_ONLY},
-    multi, options, words,
+    multi, options,
+    typing::{self, Typed},
+    words,
 };
 use crate::{
     analysis::{
@@ -36,6 +38,9 @@ pub struct TextField {
     /// Whether it is a `match_only_text` field ([`super::match_only`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub match_only: bool,
+    /// Which part of a `search_as_you_type` field it is ([`super::typing`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub typed: Option<Typed>,
     #[serde(skip)]
     bound: Bound,
 }
@@ -92,9 +97,20 @@ impl TextField {
         }
     }
 
+    pub(super) fn of_typing() -> Self {
+        Self {
+            typed: Some(Typed::DEFAULT),
+            ..Self::default()
+        }
+    }
+
     #[must_use]
     pub fn type_name(&self) -> &'static str {
-        if self.match_only { MATCH_ONLY } else { "text" }
+        match self.typed {
+            Some(typed) => typed.name(),
+            None if self.match_only => MATCH_ONLY,
+            None => "text",
+        }
     }
 
     /// The analyzer that indexes values.
@@ -164,11 +180,19 @@ impl TextField {
             Some(name) => find(name)?,
             None => default_phrase.unwrap_or_else(|| search.clone()),
         });
-        self.bound.search = Some(search);
-        self.bound.index = Some(match self.position_increment_gap {
+        let index = match self.position_increment_gap {
             Some(gap) => index.with_gap(gap),
             None => index,
-        });
+        };
+        let [index, search] = match self.typed {
+            Some(typed) => typed.analyzers([index, search]),
+            None => [index, search],
+        };
+        if let Some(Typed::Runs(_)) = self.typed {
+            self.bound.phrase = Some(search.clone());
+        }
+        self.bound.search = Some(search);
+        self.bound.index = Some(index);
         Ok(())
     }
 
@@ -186,6 +210,11 @@ impl TextField {
             "search_quote_analyzer",
             "position_increment_gap",
         ];
+        if let Some(typed) = &mut self.typed
+            && typing::set(typed, (last(path), param), value)?
+        {
+            return Ok(true);
+        }
         if value.is_null() && OWN.contains(&param) {
             return Err(IndexError::mapper_parsing(format!(
                 "[{param}] on mapper [{}] of type [{}] must not have a [null] value",
@@ -214,14 +243,29 @@ impl TextField {
     }
 
     /// The parameters that an existing field keeps, as OpenSearch shows them when they would change.
-    fn fixed_params(&self) -> [(&'static str, String); 2] {
-        [
-            ("analyzer", self.index_name().to_owned()),
-            (
-                "position_increment_gap",
-                self.position_increment_gap.unwrap_or(-1).to_string(),
-            ),
-        ]
+    fn fixed_params(&self) -> Vec<(&'static str, String)> {
+        let analyzer = ("analyzer", self.index_name().to_owned());
+        let gap = || {
+            let gap = self.position_increment_gap.unwrap_or(-1);
+            ("position_increment_gap", gap.to_string())
+        };
+        match self.typed {
+            Some(typed) => typing::fixed(typed).into_iter().chain([analyzer]).collect(),
+            None => vec![analyzer, gap()],
+        }
+    }
+
+    /// The field as its hidden field `typed` has it.
+    pub(super) fn part(&self, typed: Typed) -> Self {
+        Self {
+            fields: Properties::new(),
+            typed: Some(typed),
+            ..self.clone()
+        }
+    }
+
+    fn has_shown_fields(&self) -> bool {
+        !self.fields.values().all(FieldType::is_hidden)
     }
 
     /// The field as `GET /{index}/_mapping` shows it.
@@ -252,7 +296,10 @@ impl TextField {
         if let Some(gap) = self.position_increment_gap {
             out.insert("position_increment_gap".to_owned(), gap.into());
         }
-        if !self.fields.is_empty() {
+        if let Some(typed) = self.typed {
+            typing::render(typed, &mut out);
+        }
+        if self.has_shown_fields() {
             out.insert("fields".to_owned(), render_properties(&self.fields));
         }
         out.into()
@@ -279,7 +326,7 @@ impl FieldType {
     /// The analyzer of a `text` field and the places between its values, which it keeps; nothing for another field.
     pub(super) fn analyzer_params(&self) -> Vec<(&'static str, String)> {
         match self {
-            Self::Text(text) => text.fixed_params().into(),
+            Self::Text(text) => text.fixed_params(),
             _ => Vec::new(),
         }
     }

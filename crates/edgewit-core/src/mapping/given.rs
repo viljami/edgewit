@@ -38,7 +38,7 @@ pub(super) fn set(
     value: &Value,
 ) -> Result<bool, IndexError> {
     let kind = wildcard::name_of(options, path, field);
-    let is_text = matches!(field, FieldType::Text(_));
+    let is_text = matches!(field, FieldType::Text(text) if text.typed.is_none());
     let is_keyword = kind == "keyword";
     let stored = match param {
         values::NULL if values::has_null(field) => values::null_value(field, value)?,

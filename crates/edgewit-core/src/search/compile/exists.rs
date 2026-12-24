@@ -11,7 +11,7 @@ use crate::search::{
 use crate::{
     error::IndexError,
     fields,
-    mapping::{FieldType, Mappings, Properties},
+    mapping::{FieldType, Mappings, Properties, typing::Typed},
     store::{FIELDS, NORMS},
 };
 
@@ -24,6 +24,19 @@ pub fn query(ctx: &Context<'_>, path: &str, boost: f32) -> Result<Compiled, Inde
     if let Some(FieldType::RankFeatures) = fields::lookup(ctx.mappings, path) {
         let why = "failed to create query: [rank_features] fields do not support [exists] queries";
         return Err(shard_error(ctx, why.to_owned()));
+    }
+    if let Some(parts) = ctx.mappings.typed_parts(path) {
+        match parts.on {
+            Typed::Whole(_) => {}
+            // Every value has a length, though it may be too short for a run.
+            Typed::Runs(_) if ctx.mappings.has_norms(path) => {
+                return Ok(exists(ctx, parts.whole(), boost));
+            }
+            Typed::Runs(_) => return Ok(Box::new(EmptyQuery)),
+            Typed::Starts(_) => {
+                return Err(shard_error(ctx, "failed to create query: null".to_owned()));
+            }
+        }
     }
     Ok(exists(ctx, path, boost))
 }

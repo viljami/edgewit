@@ -44,6 +44,9 @@ pub fn with_doc_values<'a>(
     match lookup(mappings, path) {
         // Its words are read as the values of a `keyword` field are.
         Some(FieldType::Text(_)) if mappings.has_fielddata(path) => Ok(Some(&FieldType::Keyword)),
+        Some(FieldType::Text(text)) if text.typed.is_some() => {
+            Err(no_fielddata(path, text.type_name()))
+        }
         Some(FieldType::Text(_)) => Err(fielddata_disabled(path)),
         Some(field @ FieldType::Completion(_)) => Err(no_fielddata(path, field.name())),
         Some(field) if is_feature(field) => Err(IndexError::illegal_argument(format!(

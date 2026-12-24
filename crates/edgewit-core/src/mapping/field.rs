@@ -4,7 +4,8 @@ use serde_json::{Map, Value};
 
 use super::{
     FieldType, Options, Properties, alias, binary, constant, date, feature, flat, given, malformed,
-    multi, normalizer, options, parse_properties, scaled, text, token_count, types, wildcard,
+    multi, normalizer, options, parse_properties, scaled, text, token_count, types, typing,
+    wildcard,
 };
 use crate::{analysis::params, error::IndexError};
 
@@ -109,6 +110,7 @@ pub(super) fn parse_field(
     }
     token_count::check(options, path, name)?;
     date::settle(&mut field, path, options);
+    typing::settle(&mut field, path, options)?;
     if fields.is_empty() {
         text::checked(field, path, options)
     } else {

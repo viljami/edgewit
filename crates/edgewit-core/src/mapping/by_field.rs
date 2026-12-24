@@ -3,6 +3,7 @@
 
 use serde_json::{Map, Value, json};
 
+use super::typing;
 use crate::catalog::glob_matches;
 
 /// The metadata fields every index with a mapping has.
@@ -60,6 +61,11 @@ fn walk(
             walk(inner, &inside, add);
         } else if !matches!(definition["type"].as_str(), Some("object" | "nested")) {
             add(&path, name, Some(definition));
+        }
+        for (part, definition) in typing::shown_parts(definition) {
+            let path = format!("{inside}{part}");
+            // OpenSearch shows the full name twice.
+            add(&path, &path, Some(&definition));
         }
         if let Some(fields) = definition["fields"].as_object() {
             walk(fields, &inside, add);

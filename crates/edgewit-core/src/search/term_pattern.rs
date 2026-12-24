@@ -25,6 +25,7 @@ use super::{
     full_text::{flag, one_field, text},
     limits, lucene_regex, normalized,
     query::{Query, Range, boost, unsupported},
+    runs,
 };
 use crate::stop::Pace;
 use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
@@ -134,6 +135,9 @@ fn rewrite(query: &str, node: &Node) -> Result<(), IndexError> {
 pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, IndexError> {
     if let Kind::Regexp(_) = query.kind {
         limits::check_regex(ctx, &query.value, "Regexp Query request")?;
+    }
+    if let Some(start) = runs::starting(ctx.mappings, query) {
+        return super::compile::compile(&start, ctx);
     }
     let field = match fields::lookup(ctx.mappings, &query.field) {
         None => return Ok(Box::new(EmptyQuery)),

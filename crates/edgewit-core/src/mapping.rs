@@ -343,6 +343,7 @@ mod tests;
 mod text;
 mod token_count;
 mod types;
+pub mod typing;
 mod values;
 mod wildcard;
 pub mod words;

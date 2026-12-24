@@ -22,6 +22,7 @@ use crate::{
         multi_match::{self, MultiMatch, Type},
         phrase_prefix::MAX_EXPANSIONS,
         query::{Bool, Query, Range},
+        runs,
         term_pattern::{Kind as PatternKind, TermPattern},
     },
 };
@@ -393,13 +394,19 @@ impl Expander<'_> {
                     Some(FieldType::Text(text)) => normalize(&self.analyzer(text), kind, pattern),
                     _ => pattern.to_owned(),
                 };
-                Query::TermPattern(TermPattern {
+                let pattern = TermPattern {
                     kind,
                     value,
                     field: name,
                     case_insensitive: false,
                     boost: boost * weight,
-                })
+                };
+                let start = runs::open_ended(pattern.clone());
+                let found = match self.query.simple {
+                    Some(_) => runs::starting(self.mappings, &start),
+                    None => runs::weighed(self.mappings, &start),
+                };
+                found.unwrap_or(Query::TermPattern(pattern))
             })
             .collect();
         self.best_of(patterns)

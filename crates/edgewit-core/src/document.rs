@@ -16,7 +16,7 @@ use crate::{
     data_stream::{Backing, check_timestamp},
     error::IndexError,
     fields::{self, Conflicts},
-    mapping::{Dynamic, FieldType, Mappings, Properties, alias, flat, misfit, uncoerced},
+    mapping::{Dynamic, FieldType, Mappings, Properties, alias, flat, misfit, typing, uncoerced},
 };
 
 /// The body of an index request as a JSON object.
@@ -280,6 +280,15 @@ impl Walk<'_> {
             }
             Value::String(text) if text.is_empty() && fields::is_number(field) => Ok(()),
             _ if fits(field, value) => match field {
+                FieldType::Text(text) if typing::keeps_nothing(self.mappings, full, text) => {
+                    let parts = self.mappings.typed_parts(full);
+                    let shown = parts.as_ref().map_or(full, typing::Parts::whole);
+                    let why =
+                        "it doesn't make sense to have a field that is neither indexed nor stored";
+                    Err(self
+                        .refusal(shown, field.name(), value)
+                        .with_caused_by(IndexError::illegal_argument(why)))
+                }
                 FieldType::Text(text) => {
                     if let Some(value) = value.as_str() {
                         too_long::check(self.mappings, full, text, value)?;

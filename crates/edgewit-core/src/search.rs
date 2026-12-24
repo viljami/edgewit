@@ -53,6 +53,7 @@ pub mod rank_feature;
 mod render_hit;
 pub mod request;
 pub mod rescore;
+pub mod runs;
 pub mod script_score;
 pub mod shape_query;
 pub mod simple_query_string;
