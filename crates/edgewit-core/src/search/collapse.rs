@@ -328,7 +328,7 @@ fn check_field(targets: &[Target], field: &str) -> Result<(), IndexError> {
                 .on_shard(&meta.name));
             }
             Some(kind)
-                if fields::metadata(field).is_some()
+                if fields::is_reserved(field)
                     || matches!(
                         kind,
                         FieldType::Text(_)

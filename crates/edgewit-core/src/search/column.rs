@@ -16,7 +16,7 @@ use tantivy::{
     query::{EnableScoring, Explanation, Query, Scorer, Weight},
 };
 
-use crate::store::FIELDS;
+use crate::{fields::SEQ_NO, store::FIELDS};
 
 mod dates;
 pub mod each;
@@ -293,10 +293,12 @@ impl Columns {
             bools: Vec::new(),
             text: None,
         };
-        for handle in reader
-            .fast_fields()
-            .dynamic_column_handles(&format!("{root}.{path}"))?
-        {
+        let name = if path == SEQ_NO {
+            SEQ_NO.to_owned()
+        } else {
+            format!("{root}.{path}")
+        };
+        for handle in reader.fast_fields().dynamic_column_handles(&name)? {
             match handle.open()? {
                 DynamicColumn::I64(column) => columns.numbers.push(NumColumn::I64(column)),
                 DynamicColumn::U64(column) => columns.numbers.push(NumColumn::U64(column)),

@@ -258,7 +258,7 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
     if let (Some(minimum), Query::Bool(bool_query)) = (&query.minimum_should_match, &mut top) {
         bool_query.minimum_should_match = Some(minimum.clone());
     }
-    aliased::rename(&mut top, ctx.mappings);
+    aliased::rename(&mut top, ctx.mappings, Some(ctx.names));
     Ok(top)
 }
 
@@ -273,7 +273,7 @@ pub fn outline(mappings: &Mappings, query: &QueryString) -> Option<Query> {
     };
     let clauses = clauses(&expander).ok()?;
     let mut outline = expander.group(&clauses, None, 1.0).ok()?;
-    aliased::rename(&mut outline, mappings);
+    aliased::rename(&mut outline, mappings, None);
     Some(outline)
 }
 

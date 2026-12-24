@@ -86,6 +86,7 @@ impl Source {
             shard: self.shard,
             index: &self.meta.name,
             uuid: &self.meta.uuid,
+            names: crate::search::metadata::Names::of(&self.meta),
             limits: &self.meta.settings.limits,
             peers: crate::search::statistics::Peers::default(),
             profile: None,

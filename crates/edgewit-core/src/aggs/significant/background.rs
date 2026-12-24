@@ -18,6 +18,7 @@ use crate::{
     },
     breaker,
     error::IndexError,
+    fields::{self, INDEX},
     search::{
         compile::{Context, keyword_term, number_term},
         query::{Bool, Query},
@@ -195,6 +196,9 @@ pub(super) fn indexed_term(
     typed: &Typed,
     key: &Key,
 ) -> Option<Term> {
+    if fields::is_reserved(path) {
+        return None;
+    }
     match (typed, key) {
         (Typed::Keyword | Typed::Ip, Key::Text(text)) => Some(keyword_term(ctx, path, text)),
         (Typed::Integer, Key::Long(number)) => Some(number_term(ctx, path, *number)),
@@ -222,6 +226,13 @@ fn tally(
         let columns = plan.columns(segment)?;
         each(segment, weight, |doc| {
             all += 1;
+            if plan.path == INDEX {
+                // Every document has it, and no column.
+                for count in counts.values_mut() {
+                    *count += 1;
+                }
+                return;
+            }
             plan.typed.values_into(&columns, doc, &mut found);
             let mut before = None;
             for key in found.iter().map(Val::key) {

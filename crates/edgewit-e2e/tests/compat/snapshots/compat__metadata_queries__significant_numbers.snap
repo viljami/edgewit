@@ -1,0 +1,27 @@
+---
+source: crates/edgewit-e2e/tests/compat/metadata_queries.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "aggregations": {
+        "a": {
+          "bg_count": 4,
+          "buckets": [
+            {
+              "bg_count": 1,
+              "doc_count": 1,
+              "key": 2,
+              "score": 3.0
+            }
+          ],
+          "doc_count": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=aggregations {\"aggs\":{\"a\":{\"significant_terms\":{\"field\":\"_seq_no\",\"min_doc_count\":1}}},\"query\":{\"term\":{\"_seq_no\":2}},\"size\":0}",
+    "status": 200
+  }
+]

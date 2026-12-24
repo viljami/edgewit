@@ -135,7 +135,12 @@ pub fn restrict_meta(mut meta: IndexMeta, restrictions: &Restrictions) -> IndexM
     meta.shown_documents = restriction.query.as_ref().map(|query| {
         let query = Query::AllFields(Box::new(query.clone()));
         Shown(Arc::new(
-            aliased::query(&query, &meta.mappings).into_owned(),
+            aliased::query(
+                &query,
+                &meta.mappings,
+                Some(crate::search::metadata::Names::of(&meta)),
+            )
+            .into_owned(),
         ))
     });
     meta

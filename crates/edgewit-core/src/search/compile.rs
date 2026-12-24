@@ -38,6 +38,11 @@ pub(super) type Compiled = Box<dyn TantivyQuery>;
 /// OpenSearch's shard-level errors: `query_shard_exception` for a value its field cannot hold, `parse_exception`
 /// for a date that does not parse.
 pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError> {
+    let rewritten =
+        super::metadata::rewritten(ctx.names, query).map_err(|reason| shard_error(ctx, reason))?;
+    if let Some(query) = rewritten {
+        return compile(&query, ctx);
+    }
     match ctx.profile {
         Some(profile) => profile.compile(query, ctx),
         None => untimed(query, ctx),

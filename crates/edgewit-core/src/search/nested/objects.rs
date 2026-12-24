@@ -10,7 +10,7 @@ use super::{Nested, Nesting, candidates, is_under, levels};
 use crate::{
     breaker::{self, Charge, Held},
     error::IndexError,
-    fields::{self, Conflicts},
+    fields::{self, Conflicts, ID, SEQ_NO},
     mapping::Mappings,
     search::{
         compile::Context,
@@ -71,6 +71,7 @@ struct Object {
 pub(super) struct Whole {
     at: DocAddress,
     id: String,
+    seq_no: Option<u64>,
     /// The fields it ignored.
     conflicts: Conflicts,
 }
@@ -345,15 +346,17 @@ impl<'a> Batch<'a> {
         let path = self.path;
         let mut values = fields::of_object(self.ctx.mappings, path, object, &self.deeper);
         values.retain(|(path, _)| !of.conflicts.cover(path));
-        let mut named = Some(&*of.id);
+        let (mut named, mut placed) = (Some(&*of.id), of.seq_no);
         if let Some(fields) = &self.fields {
             values.retain(|(path, _)| {
                 let read = |field: &Cow<'_, str>| field == path || is_under(path, field);
                 fields.iter().any(read)
             });
-            named = named.filter(|_| fields.iter().any(|field| field == candidates::ID));
+            let reads = |name: &str| fields.iter().any(|field| field == name);
+            named = named.filter(|_| reads(ID));
+            placed = placed.filter(|_| reads(SEQ_NO));
         }
-        self.index.add(named, &values)?;
+        self.index.add((named, placed), &values)?;
         breaker::grew(2 * breaker::size_of(object) + size_of::<Object>());
         self.objects.push(Object {
             parent,
@@ -419,6 +422,7 @@ pub(super) fn document(
         .doc(address)
         .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
     let id = doc.get_first(ctx.schema.id);
+    let seq_no = doc.get_first(ctx.schema.seq_no);
     let source = doc.get_first(ctx.schema.source);
     let source: Value = source
         .and_then(|source| source.as_bytes())
@@ -427,6 +431,7 @@ pub(super) fn document(
     let whole = Whole {
         at: address,
         id: id.and_then(|id| id.as_str()).unwrap_or_default().to_owned(),
+        seq_no: seq_no.and_then(|seq_no| seq_no.as_u64()),
         conflicts: source
             .as_object()
             .map(|document| Conflicts::of(ctx.mappings, document))

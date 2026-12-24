@@ -4,6 +4,7 @@
 use edgewit_core::{
     engine::Engine,
     error::IndexError,
+    fields::{ID, INDEX},
     mapping::Mappings,
     search::{self, request::SearchRequest},
     sql::{SqlError, dsl, grouped, parser::Select, rows::Column},
@@ -68,7 +69,7 @@ impl Runner<'_> {
         let answered = self.search(&select.index, &dsl::body(select, mappings)?)?;
         Ok(answered["hits"]["hits"]
             .as_array()
-            .map(|hits| hits.iter().map(|hit| hit["_source"].clone()).collect())
+            .map(|hits| hits.iter().map(source).collect())
             .unwrap_or_default())
     }
 
@@ -116,4 +117,15 @@ pub(crate) fn merged(indices: &[(String, Mappings)]) -> Mappings {
         }
     }
     mappings
+}
+
+/// The source of `hit`, with the metadata fields that a statement may name.
+fn source(hit: &Value) -> Value {
+    let mut source = hit["_source"].clone();
+    if let Some(source) = source.as_object_mut() {
+        for name in [ID, INDEX] {
+            source.insert(name.to_owned(), hit[name].clone());
+        }
+    }
+    source
 }

@@ -11,7 +11,11 @@ use super::{
     request::SearchRequest,
     sort::{SortField, SortKind, score_value},
 };
-use crate::{error::IndexError, store::ignored};
+use crate::{
+    error::IndexError,
+    fields::{ID, INDEX, SEQ_NO},
+    store::ignored,
+};
 
 pub(super) fn render_hit<'a>(
     targets: &'a [Target],
@@ -94,13 +98,17 @@ pub(super) fn render_hit<'a>(
     }
     if !(request.fields.is_empty() && request.docvalue_fields.is_empty()) {
         let text = String::from_utf8_lossy(bytes);
-        let shown = fetch_fields::render(
-            &meta.mappings,
-            &text,
-            &request.fields,
-            &request.docvalue_fields,
-        )
-        .map_err(|err| err.on_shard(&meta.name))?;
+        let docvalue = &request.docvalue_fields;
+        let mut shown = fetch_fields::render(&meta.mappings, &text, &request.fields, docvalue)
+            .map_err(|err| err.on_shard(&meta.name))?;
+        let of_hit = [
+            (ID, id.into()),
+            (INDEX, meta.name.as_str().into()),
+            (SEQ_NO, stored_number(SEQ_NO).into()),
+        ];
+        shown.extend(
+            fetch_fields::metadata(docvalue, &of_hit).map_err(|err| err.on_shard(&meta.name))?,
+        );
         if !shown.is_empty() {
             out.insert("fields".into(), Value::Object(shown));
         }

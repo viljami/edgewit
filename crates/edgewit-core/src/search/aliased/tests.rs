@@ -1,4 +1,4 @@
-//! Every place a request may name a field in is given its target's name.
+//! Every place a request may name a field in is given its target's name, and `_index` the name of the index.
 
 use rstest::rstest;
 use serde_json::{Value, json};
@@ -19,6 +19,13 @@ fn mappings() -> Mappings {
         "ag": {"type": "alias", "path": "g"},
     }}))
     .unwrap()
+}
+
+fn meta(mappings: Mappings) -> IndexMeta {
+    IndexMeta {
+        mappings,
+        ..IndexMeta::new("logs").unwrap()
+    }
 }
 
 fn request(body: &Value) -> request::SearchRequest {
@@ -67,7 +74,7 @@ fn queries_name_the_target(#[case] body: Value) {
     let asked = request(&json!({"query": body}));
     let expected = request(&json!({"query": by_target(&body)}));
     assert_ne!(asked.query, expected.query);
-    assert_eq!(*query(&asked.query, &mappings()), expected.query);
+    assert_eq!(*query(&asked.query, &mappings(), None), expected.query);
 }
 
 #[rstest]
@@ -82,17 +89,62 @@ fn aggregations_name_the_target(#[case] body: Value) {
         .aggs
         .unwrap();
     assert_ne!(asked, expected);
-    assert_eq!(*aggs(&asked, &mappings()), *expected);
+    assert_eq!(*aggs(&asked, &meta(mappings())), *expected);
+}
+
+/// No column has `_index`: every document is missing it, and gets the name instead.
+#[rstest]
+#[case::metric(json!({"cardinality": {"field": "_index", "missing": "x"}}))]
+#[case::composite(json!({"composite": {"sources": [{"s": {"terms": {"field": "_index"}}}]}}))]
+#[case::weight(json!({"weighted_avg": {"value": {"field": "n"}, "weight": {"field": "_index"}}}))]
+#[case::below(json!({"terms": {"field": "k"}, "aggs": {"m": {"terms": {"field": "_index"}}}}))]
+fn an_aggregation_on_the_index_reads_its_name(#[case] body: Value) {
+    let asked = request(&json!({"aggs": {"x": body}})).aggs.unwrap();
+    let places = format!("{asked:?}").matches("Some(\"_index\")").count();
+    let plain = Mappings::parse(&json!({"properties": {"n": {"type": "long"}}})).unwrap();
+
+    let named = format!("{:?}", aggs(&asked, &meta(plain)));
+
+    let read = "field: Some(\"_index\"), missing: Some(String(\"logs\"))";
+    assert_ne!(places, 0);
+    assert_eq!(named.matches(read).count(), places, "{named}");
+}
+
+#[test]
+fn a_query_on_the_index_becomes_what_it_is_there() {
+    let meta = meta(Mappings::default());
+    let names = Some(Names::of(&meta));
+    let of = |body: Value| request(&json!({"query": body})).query;
+    let asked = of(json!({"bool": {
+        "must": [{"term": {"_index": "logs"}}],
+        "must_not": [{"term": {"_index": "other"}}],
+        "filter": [{"term": {"_id": "1"}}, {"prefix": {"_id": "1"}}, {"term": {"k": "x"}}],
+    }}));
+
+    assert_eq!(
+        *query(&asked, &meta.mappings, names),
+        of(json!({"bool": {
+            "must": [{"match_all": {}}],
+            "must_not": [{"match_none": {}}],
+            // The second is refused once it is compiled.
+            "filter": [{"ids": {"values": ["1"]}}, {"prefix": {"_id": "1"}}, {"term": {"k": "x"}}],
+        }}))
+    );
+    assert_eq!(*query(&asked, &meta.mappings, None), asked);
 }
 
 #[test]
 fn nothing_is_copied_without_an_alias() {
     let asked =
         request(&json!({"query": {"term": {"k": "x"}}, "aggs": {"x": {"sum": {"field": "n"}}}}));
-    let mappings = Mappings::parse(&json!({"properties": {"k": {"type": "keyword"}}})).unwrap();
-    assert!(matches!(query(&asked.query, &mappings), Cow::Borrowed(_)));
+    let meta = meta(Mappings::parse(&json!({"properties": {"k": {"type": "keyword"}}})).unwrap());
+    let names = Some(Names::of(&meta));
     assert!(matches!(
-        aggs(&asked.aggs.unwrap(), &mappings),
+        query(&asked.query, &meta.mappings, names),
+        Cow::Borrowed(_)
+    ));
+    assert!(matches!(
+        aggs(&asked.aggs.unwrap(), &meta),
         Cow::Borrowed(_)
     ));
 }

@@ -15,7 +15,7 @@ use crate::{
     date_format, date_render, decimal,
     document::preview,
     error::IndexError,
-    fields::{self, Indexed},
+    fields::{self, Indexed, SOURCE, VERSION},
     geo::shape,
     json_tree::{Field, Kind},
     mapping::{FieldType, Mappings, ShapeField},
@@ -175,6 +175,38 @@ pub fn render(
                 })
                 .collect();
             out.insert(path, Value::Array(shown));
+        }
+    }
+    Ok(out)
+}
+
+/// The metadata fields among those that `docvalue` names, which no mapping has, out of `metadata`: each with its value.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` for one that has no doc values, and for a `format`.
+pub fn metadata(
+    docvalue: &[FieldSpec],
+    metadata: &[(&str, Value); 3],
+) -> Result<Map<String, Value>, IndexError> {
+    let mut out = Map::new();
+    let named = |spec: &&FieldSpec| spec.field.starts_with('_') && spec.field != "_all";
+    for spec in docvalue.iter().filter(named) {
+        for name in [VERSION, SOURCE] {
+            if glob_matches(&spec.field, name) {
+                return Err(fields::no_fielddata(name, name));
+            }
+        }
+        for (name, value) in metadata {
+            if !glob_matches(&spec.field, name) || out.contains_key(*name) {
+                continue;
+            }
+            if spec.format.is_some() {
+                return Err(IndexError::illegal_argument(format!(
+                    "Field [{name}] of type [{name}] does not support custom formats"
+                )));
+            }
+            out.insert((*name).to_owned(), Value::Array(vec![value.clone()]));
         }
     }
     Ok(out)

@@ -1,0 +1,522 @@
+---
+source: crates/edgewit-e2e/tests/compat/metadata_queries.rs
+expression: "found(\"metadata-ids\", &queries).await"
+---
+[
+  {
+    "body": {
+      "acknowledged": true
+    },
+    "location": null,
+    "request": "POST /_aliases?filter_path=acknowledged {\"actions\":[{\"add\":{\"index\":\"{index}\",\"alias\":\"{index}-alias\"}}]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_seq_no": 0,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/1",
+    "request": "PUT /{index}/_doc/1?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":1}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 1,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2",
+    "request": "PUT /{index}/_doc/2?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":2}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 2,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/3",
+    "request": "PUT /{index}/_doc/3?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":3}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_seq_no": 3,
+      "result": "created"
+    },
+    "location": "/{index}/_doc/Ab",
+    "request": "PUT /{index}/_doc/Ab?refresh=true&filter_path=result,_seq_no {\"c\":[{\"k\":\"x\"}],\"n\":4}",
+    "status": 201
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"term\":{\"_id\":\"1\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "Ab",
+            "_score": 2.0
+          }
+        ],
+        "total": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"term\":{\"_id\":{\"boost\":2,\"value\":\"Ab\"}}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "total": {
+          "value": 0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"term\":{\"_id\":\"ab\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: Ids can't be empty",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: Ids can't be empty",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"term\":{\"_id\":\"\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 3.0
+          },
+          {
+            "_id": "3",
+            "_score": 3.0
+          }
+        ],
+        "total": {
+          "value": 2
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"terms\":{\"_id\":[1,\"3\",\"9\"],\"boost\":3}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "matched_queries": [
+              "by id"
+            ]
+          }
+        ],
+        "total": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"match\":{\"_id\":{\"_name\":\"by id\",\"query\":\"2\"}}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "total": {
+          "value": 0
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"match\":{\"_id\":\"1 2\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"match_phrase\":{\"_id\":\"2\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"multi_match\":{\"fields\":[\"_id\",\"n\"],\"query\":\"2\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          },
+          {
+            "_id": "Ab",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 2
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"query_string\":{\"query\":\"_id:(1 OR Ab)\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_score": 0.0
+          },
+          {
+            "_id": "3",
+            "_score": 0.0
+          },
+          {
+            "_id": "Ab",
+            "_score": 0.0
+          }
+        ],
+        "total": {
+          "value": 3
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"bool\":{\"must_not\":[{\"term\":{\"_id\":\"1\"}}]}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_score": 1.0
+          },
+          {
+            "_id": "1",
+            "_score": 0.0
+          }
+        ],
+        "total": {
+          "value": 2
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"bool\":{\"filter\":[{\"terms\":{\"_id\":[\"1\",\"2\"]}}],\"should\":[{\"term\":{\"_id\":\"2\"}}]}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"nested\":{\"path\":\"c\",\"query\":{\"term\":{\"_id\":\"2\"}}}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "Can only use prefix queries on keyword and text fields - not on [_id] which is of type [_id]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "Can only use prefix queries on keyword and text fields - not on [_id] which is of type [_id]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"prefix\":{\"_id\":\"1\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "Can only use wildcard queries on keyword and text fields - not on [_id] which is of type [_id]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "Can only use wildcard queries on keyword and text fields - not on [_id] which is of type [_id]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"wildcard\":{\"_id\":\"*\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "Can only use regexp queries on keyword and text fields - not on [_id] which is of type [_id]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "Can only use regexp queries on keyword and text fields - not on [_id] which is of type [_id]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"regexp\":{\"_id\":\".*\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [_id] which is of type [_id]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [_id] which is of type [_id]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"fuzzy\":{\"_id\":\"1\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: Field [_id] of type [_id] does not support range queries",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: Field [_id] of type [_id] does not support range queries",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"range\":{\"_id\":{\"gte\":\"1\"}}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "index": "{index}",
+              "index_uuid": "[uuid]",
+              "reason": "failed to create query: Can only use phrase prefix queries on text fields - not on [_id] which is of type [_id]",
+              "type": "query_shard_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "{index}",
+            "index_uuid": "[uuid]",
+            "reason": "failed to create query: Can only use phrase prefix queries on text fields - not on [_id] which is of type [_id]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"match_phrase_prefix\":{\"_id\":\"1\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 400
+  }
+]

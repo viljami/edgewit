@@ -1,4 +1,5 @@
-//! The words of a `text` field as a column (ADR 0209), for the sorts and aggregations that `fielddata: true` allows:
+//! The words of a `text` field, and the ids of the documents, as a column (ADR 0209), for the sorts and aggregations
+//! that `fielddata: true` allows:
 //! OpenSearch's fielddata, built from the postings the first time a segment is asked for it, and kept while it is used.
 
 use std::{
@@ -15,6 +16,7 @@ use tantivy::{
 
 use crate::{
     breaker::{self, Held},
+    fields::ID,
     stop::Pace,
     store::TEXT,
 };
@@ -50,7 +52,7 @@ impl Cache {
     }
 }
 
-/// The words of each document at `path` in the segment `reader`, or `None` when it has none there. The memory counts
+/// The words of each document at `path`, or its id at `_id`, in the segment `reader`, or `None` when it has none there. The memory counts
 /// towards that of the search, and that of a column that is kept towards that of the node.
 ///
 /// # Errors
@@ -91,11 +93,17 @@ fn read(reader: &SegmentReader, path: &str) -> tantivy::Result<Read> {
         held: Vec::new(),
         whole: true,
     };
-    let Ok(field) = reader.schema().get_field(TEXT) else {
+    let is_id = path == ID;
+    let Ok(field) = reader.schema().get_field(if is_id { ID } else { TEXT }) else {
         return Ok(found);
     };
-    let mut base = Term::from_field_json_path(field, path, true);
-    base.append_type_and_str("");
+    let base = if is_id {
+        Term::from_field_text(field, "")
+    } else {
+        let mut base = Term::from_field_json_path(field, path, true);
+        base.append_type_and_str("");
+        base
+    };
     let start = base.serialized_value_bytes();
     let index = reader.inverted_index(field)?;
     let mut stream = index.terms().range().ge(start).into_stream()?;

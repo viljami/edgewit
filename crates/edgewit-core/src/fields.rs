@@ -47,6 +47,17 @@ pub enum Indexed {
 /// The metadata field that holds a document's custom routing (ADR 0097), in every index: a keyword without doc values.
 pub const ROUTING: &str = "_routing";
 
+/// The metadata field with a document's id.
+pub const ID: &str = "_id";
+/// The metadata field with the name of a document's index.
+pub const INDEX: &str = "_index";
+/// The metadata field with the place of a document's last write among those of its shard.
+pub const SEQ_NO: &str = "_seq_no";
+/// The metadata field with how often a document was written.
+pub const VERSION: &str = "_version";
+/// The metadata field with a document as it was sent.
+pub const SOURCE: &str = "_source";
+
 /// The metadata field that names the fields with values that did not fit them, in every index (ADR 0162): as [`ROUTING`].
 pub const IGNORED: &str = "_ignored";
 
@@ -58,18 +69,18 @@ pub const METADATA: [&str; 2] = [IGNORED, ROUTING];
 const RESERVED: [&str; 10] = [
     "_data_stream_timestamp",
     "_field_names",
-    "_id",
+    ID,
     IGNORED,
-    "_index",
+    INDEX,
     "_nested_path",
     ROUTING,
-    "_seq_no",
-    "_source",
-    "_version",
+    SEQ_NO,
+    SOURCE,
+    VERSION,
 ];
 
 /// The metadata fields that every document has.
-pub const IN_EVERY_DOCUMENT: [&str; 4] = ["_id", "_index", "_seq_no", "_version"];
+pub const IN_EVERY_DOCUMENT: [&str; 4] = [ID, INDEX, SEQ_NO, VERSION];
 
 /// Whether the field at `path` is one that OpenSearch keeps to itself: `_id` is, `user._id` is not.
 #[must_use]
@@ -84,13 +95,18 @@ pub fn metadata(path: &str) -> Option<&'static str> {
 }
 
 /// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`] that
-/// the user may read. An alias is the field it stands for, and a `flat_object`, or any path inside one, a `keyword`.
+/// the user may read, `_id`, `_index` or `_seq_no`. An alias is the field it stands for, and a `flat_object`, or any path inside one, a `keyword`.
 #[must_use]
 pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
     if let Some(name) = metadata(path) {
         // It names fields, also those that the user may not see.
         let hidden = name == IGNORED && mappings.hides_fields();
         return (!hidden).then_some(&FieldType::Keyword);
+    }
+    match path {
+        ID | INDEX => return Some(&FieldType::Keyword),
+        SEQ_NO => return Some(&FieldType::Long),
+        _ => {}
     }
     let field = match lookup_in(&mappings.properties, path) {
         Some(FieldType::Alias(_)) | None => {
@@ -306,7 +322,7 @@ mod walk;
 pub use coerce::coerce;
 pub use completions::{check_contexts, completions};
 pub use conflicts::Conflicts;
-pub use doc_values::{fielddata_disabled, mapped_name, with_doc_values};
+pub use doc_values::{fielddata_disabled, mapped_name, no_fielddata, with_doc_values};
 pub(crate) use multi::seen;
 
 #[cfg(test)]

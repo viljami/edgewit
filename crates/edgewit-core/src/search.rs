@@ -33,6 +33,7 @@ pub mod knn;
 pub mod limits;
 pub mod lucene_regex;
 pub mod match_none;
+pub mod metadata;
 pub mod multi_match;
 pub mod named;
 pub mod narrow;

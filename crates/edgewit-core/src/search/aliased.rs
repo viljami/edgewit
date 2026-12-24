@@ -5,55 +5,79 @@ use std::borrow::Cow;
 
 use super::{
     function_score::Rule,
+    metadata::{self, Names},
+    nested::candidates,
     query::{Bool, Query},
 };
 use crate::{
     aggs::request::{Agg, AggKind, Source},
+    catalog::IndexMeta,
+    fields::INDEX,
     mapping::Mappings,
 };
 
 /// `query` on an index with `mappings`.
-pub fn query<'a>(query: &'a Query, mappings: &Mappings) -> Cow<'a, Query> {
-    if !mappings.all_fields().has_aliases() {
+pub fn query<'a>(
+    query: &'a Query,
+    mappings: &Mappings,
+    names: Option<Names<'_>>,
+) -> Cow<'a, Query> {
+    let read = candidates::reads(query).unwrap_or_default();
+    let is_known = |field: &&str| metadata::FIELDS.contains(field);
+    if !mappings.all_fields().has_aliases() && !read.iter().any(is_known) {
         return Cow::Borrowed(query);
     }
     let mut query = query.clone();
-    rename(&mut query, mappings);
+    rename(&mut query, mappings, names);
     Cow::Owned(query)
 }
 
-/// `aggs` on an index with `mappings`. Their queries keep their names, which compiling them replaces.
-pub fn aggs<'a>(aggs: &'a [Agg], mappings: &Mappings) -> Cow<'a, [Agg]> {
-    if !mappings.has_aliases() {
+/// `aggs` on the index of `meta`. Their queries keep their names, which compiling them replaces.
+pub fn aggs<'a>(aggs: &'a [Agg], meta: &IndexMeta) -> Cow<'a, [Agg]> {
+    if !meta.mappings.has_aliases() && !aggs.iter().any(reads_index) {
         return Cow::Borrowed(aggs);
     }
     let mut aggs = aggs.to_vec();
     for agg in &mut aggs {
-        rename_agg(agg, mappings);
+        rename_agg(agg, meta);
     }
     Cow::Owned(aggs)
 }
 
-fn rename_agg(agg: &mut Agg, mappings: &Mappings) {
-    rename_source(&mut agg.source, mappings);
+fn rename_agg(agg: &mut Agg, meta: &IndexMeta) {
+    rename_source(&mut agg.source, meta);
     match &mut agg.kind {
-        AggKind::WeightedAvg(weight) => rename_source(weight, mappings),
+        AggKind::WeightedAvg(weight) => rename_source(weight, meta),
         AggKind::Composite(composite) => {
             for source in &mut composite.sources {
-                rename_source(&mut source.source, mappings);
+                rename_source(&mut source.source, meta);
             }
         }
         _ => {}
     }
     for sub in &mut agg.subs {
-        rename_agg(sub, mappings);
+        rename_agg(sub, meta);
     }
 }
 
-fn rename_source(source: &mut Source, mappings: &Mappings) {
+fn rename_source(source: &mut Source, meta: &IndexMeta) {
     if let Some(field) = &mut source.field {
-        rename_field(field, mappings);
+        rename_field(field, &meta.mappings);
+        if field == INDEX {
+            source.missing = Some(meta.name.as_str().into());
+        }
     }
+}
+
+/// Whether `agg`, or one in it, reads `_index`. No column has it: it is the value of every document that is missing one.
+fn reads_index(agg: &Agg) -> bool {
+    let is_index = |source: &Source| source.field.as_deref() == Some(INDEX);
+    let reads = match &agg.kind {
+        AggKind::WeightedAvg(weight) => is_index(weight),
+        AggKind::Composite(composite) => composite.sources.iter().any(|of| is_index(&of.source)),
+        _ => false,
+    };
+    reads || is_index(&agg.source) || agg.subs.iter().any(reads_index)
 }
 
 fn rename_field(field: &mut String, mappings: &Mappings) {
@@ -65,7 +89,13 @@ fn rename_field(field: &mut String, mappings: &Mappings) {
 
 /// Replaces the aliases in `query`. A pattern, and the words of a `query_string`, may name them still: what expands those
 /// gives the fields.
-pub fn rename(query: &mut Query, mappings: &Mappings) {
+/// With `names`, a query on a metadata field becomes what it is on that index; one that cannot be asked stays, and fails
+/// when it is compiled.
+pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) {
+    if let Some(Ok(Some(rewritten))) = names.map(|names| metadata::rewritten(names, query)) {
+        *query = rewritten;
+        return;
+    }
     let field = match query {
         Query::Term { field, .. }
         | Query::Terms { field, .. }
@@ -90,30 +120,32 @@ pub fn rename(query: &mut Query, mappings: &Mappings) {
             ..
         }) => {
             let clauses = [must, should, must_not, filter].into_iter().flatten();
-            return clauses.for_each(|clause| rename(clause, mappings));
+            return clauses.for_each(|clause| rename(clause, mappings, names));
         }
         Query::DisMax { queries, .. } => {
-            return queries.iter_mut().for_each(|query| rename(query, mappings));
+            return queries
+                .iter_mut()
+                .for_each(|query| rename(query, mappings, names));
         }
-        Query::ConstantScore { filter, .. } => return rename(filter, mappings),
+        Query::ConstantScore { filter, .. } => return rename(filter, mappings, names),
         Query::Knn(query) => {
             if let Some(filter) = &mut query.filter {
-                rename(filter, mappings);
+                rename(filter, mappings, names);
             }
             &mut query.field
         }
-        Query::Nested(query) => return rename(&mut query.query, mappings),
-        Query::ScriptScore(query) => return rename(&mut query.query, mappings),
-        Query::AllFields(query) => return rename(query, mappings.all_fields()),
+        Query::Nested(query) => return rename(&mut query.query, mappings, names),
+        Query::ScriptScore(query) => return rename(&mut query.query, mappings, names),
+        Query::AllFields(query) => return rename(query, mappings.all_fields(), names),
         Query::Boosting(query) => {
-            rename(&mut query.positive, mappings);
-            return rename(&mut query.negative, mappings);
+            rename(&mut query.positive, mappings, names);
+            return rename(&mut query.negative, mappings, names);
         }
         Query::FunctionScore(query) => {
-            rename(&mut query.query, mappings);
+            rename(&mut query.query, mappings, names);
             for function in &mut query.functions {
                 if let Some(filter) = &mut function.filter {
-                    rename(filter, mappings);
+                    rename(filter, mappings, names);
                 }
                 match &mut function.rule {
                     Rule::FieldValue(rule) => rename_field(&mut rule.field, mappings),
