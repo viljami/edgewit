@@ -37,15 +37,15 @@ async fn articles(name: &str) -> Transcript {
 
 /// A query that names no field searches those of the setting, and one that names a field still searches that one.
 #[rstest]
-#[case::one("one", json!("title"))]
-#[case::with_boosts("boosts", json!(["body^3", "title"]))]
-#[case::a_text_with_two("two", json!("title, body"))]
-#[case::patterns("patterns", json!(["by.*", "ta*"]))]
-#[case::an_alias("alias", json!(["headline"]))]
-#[case::a_number("number", json!(["title", "year"]))]
-#[case::every_field("every", json!(["title", "*"]))]
-#[case::none_mapped("unmapped", json!("nope"))]
-#[case::a_boost_that_is_no_number("no-number", json!("title^x"))]
+#[case::one("searches-one", json!("title"))]
+#[case::with_boosts("searches-boosts", json!(["body^3", "title"]))]
+#[case::a_text_with_two("searches-two", json!("title, body"))]
+#[case::patterns("searches-patterns", json!(["by.*", "ta*"]))]
+#[case::an_alias("searches-alias", json!(["headline"]))]
+#[case::a_number("searches-number", json!(["title", "year"]))]
+#[case::every_field("searches-every", json!(["title", "*"]))]
+#[case::none_mapped("searches-unmapped", json!("nope"))]
+#[case::a_boost_that_is_no_number("searches-no-number", json!("title^x"))]
 #[tokio::test]
 async fn queries_without_fields(#[case] name: &str, #[case] fields: Value) {
     let mut t = articles("default-field").await;
@@ -72,7 +72,7 @@ async fn queries_without_fields(#[case] name: &str, #[case] fields: Value) {
     )
     .await;
 
-    assert_json_snapshot!(format!("searches-{name}"), t.finish().await);
+    assert_json_snapshot!(name, t.finish().await);
 }
 
 /// Each is shown as it was given, and until then as a default.
