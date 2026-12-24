@@ -26,6 +26,7 @@ pub mod logins;
 pub mod mget;
 pub mod parts;
 pub mod pit;
+pub mod quorum;
 pub mod reach;
 pub mod recovery;
 pub mod replication;
