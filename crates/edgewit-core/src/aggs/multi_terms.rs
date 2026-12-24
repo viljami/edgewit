@@ -85,7 +85,7 @@ pub fn parse(name: &str, node: &Node) -> Result<AggKind, IndexError> {
                     .as_u64()
                     .ok_or_else(|| body::invalid("multi_terms", field))?;
             }
-            ("order", _) => multi.order = body::orders(field)?,
+            ("order", _) => multi.order = super::order::parse("multi_terms", field)?,
             ("shard_size" | "shard_min_doc_count", Kind::Number(_))
             | ("show_term_doc_count_error", Kind::Bool(_)) => {}
             ("terms" | "size" | "min_doc_count" | "shard_size" | "shard_min_doc_count", _) => {

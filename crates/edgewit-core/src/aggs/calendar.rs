@@ -73,5 +73,59 @@ pub fn next(interval: Interval, key: i64) -> i64 {
     days_from_civil(index.div_euclid(12), month, 1) * DAY
 }
 
+/// Where the buckets of a `date_histogram` start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rounding<'a> {
+    pub interval: Interval,
+    /// How many milliseconds after its interval starts a bucket does.
+    pub offset: i64,
+    pub zone: &'a Zone,
+}
+
+impl Rounding<'_> {
+    /// The key of the bucket `millis` falls in.
+    #[must_use]
+    pub fn round(self, millis: i64) -> i64 {
+        // A range without an end lasts as long as there are numbers, and the interval around the last one longer.
+        let millis = millis.clamp(i64::MIN / 2, i64::MAX / 2);
+        self.shifted(self.bare(millis.saturating_sub(self.offset)))
+    }
+
+    /// The start of the interval `millis` falls in, whatever the offset.
+    #[must_use]
+    pub fn bare(self, millis: i64) -> i64 {
+        round_in(self.interval, self.zone, millis)
+    }
+
+    /// The key of the bucket whose interval starts at `start`.
+    #[must_use]
+    pub fn shifted(self, start: i64) -> i64 {
+        start.saturating_add(self.offset)
+    }
+
+    /// The key of the bucket after the one keyed `key`.
+    #[must_use]
+    pub fn next(self, key: i64) -> i64 {
+        let start = key.saturating_sub(self.offset);
+        self.shifted(next_in(self.interval, self.zone, start))
+    }
+
+    /// At least how many buckets there are from the one keyed `first` to the one keyed `last`.
+    #[must_use]
+    pub fn least_between(self, first: i64, last: i64) -> i64 {
+        let longest = match self.interval {
+            Interval::Fixed(span) => span,
+            Interval::Calendar(Calendar::Minute) => MINUTE,
+            Interval::Calendar(Calendar::Hour) => 2 * HOUR,
+            Interval::Calendar(Calendar::Day) => 2 * DAY,
+            Interval::Calendar(Calendar::Week) => 8 * DAY,
+            Interval::Calendar(Calendar::Month) => 32 * DAY,
+            Interval::Calendar(Calendar::Quarter) => 93 * DAY,
+            Interval::Calendar(Calendar::Year) => 367 * DAY,
+        };
+        last.saturating_sub(first) / longest.max(1)
+    }
+}
+
 #[cfg(test)]
 mod tests;

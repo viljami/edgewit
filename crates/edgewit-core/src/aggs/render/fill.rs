@@ -4,7 +4,10 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::{super::state::empty, Agg, AggKind, Bucket, IndexError, Key, as_f64, to_i64};
+use super::{
+    super::{histogram::limits::Span, state::empty},
+    Agg, AggKind, Bucket, IndexError, Key, as_f64, to_i64,
+};
 
 /// OpenSearch's `search.max_buckets` default.
 pub const MAX_BUCKETS: usize = 65_535;
@@ -23,7 +26,7 @@ pub fn max_buckets() -> usize {
     LIMIT.load(Ordering::Relaxed)
 }
 
-/// Adds the empty buckets between the first and last keys, widened to `bounds`.
+/// Adds the empty buckets between the first and last keys, widened to `bounds`, two keys.
 ///
 /// # Errors
 ///
@@ -31,10 +34,13 @@ pub fn max_buckets() -> usize {
 pub fn fill(
     agg: &Agg,
     buckets: &mut Vec<(Key, Bucket)>,
-    bounds: Option<(Option<f64>, Option<f64>)>,
+    bounds: Span,
     next: impl Fn(&Key) -> Key,
 ) -> Result<(), IndexError> {
-    let (low, high) = bounds.unwrap_or((None, None));
+    let Span {
+        min: low,
+        max: high,
+    } = bounds;
     let first = buckets.first().map(|(key, _)| as_f64(key));
     let last = buckets.last().map(|(key, _)| as_f64(key));
     let Some(start) = [first, low].into_iter().flatten().reduce(f64::min) else {

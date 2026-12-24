@@ -10,6 +10,7 @@ use tantivy::{
 
 use super::{
     filter::Matching,
+    histogram::limits::Span as Limits,
     include::Accept,
     marks::Marks,
     objects::{Source, Step},
@@ -61,7 +62,7 @@ pub struct Reader {
     pub matching: Vec<Matching>,
     /// Which documents of the last block meet its conditions.
     pub marks: Marks,
-    /// Whether only some values get a bucket (`include`, `exclude`).
+    /// Whether only some values get a bucket (`include`, `exclude`, `hard_bounds`).
     picks: bool,
     /// Whether each ordinal gets one, once known.
     picked: Vec<Option<bool>>,
@@ -107,7 +108,7 @@ impl Reader {
                 Ok(Self {
                     segment,
                     slotting,
-                    known: Known::of(agg, &plan.typed, columns.only_text()),
+                    known: Known::of(agg, plan, columns.only_text()),
                     spans,
                     columns,
                     values: Vec::new(),
@@ -122,7 +123,7 @@ impl Reader {
                     gathers: super::nested::has_reverse(&agg.subs),
                     matching: Vec::new(),
                     marks: Marks::default(),
-                    picks: plan.accept.is_some(),
+                    picks: plan.accept.is_some() || !plan.hard.is_open(),
                     picked: Vec::new(),
                     steps: Vec::new(),
                     scored: None,
@@ -140,7 +141,7 @@ impl Reader {
     /// Fills `values` with the values of `doc`, or the `missing` value when it has none.
     pub fn read_values(&mut self, plan: &Plan, doc: DocId) {
         let texts = self.columns.only_text();
-        if self.known.read(texts, doc, &mut self.values) {
+        if self.known.read(plan, texts, doc, &mut self.values) {
             plan.finish(&mut self.values);
         } else if let (Typed::Keyword | Typed::Ip, Some(texts)) = (&plan.typed, texts)
             && self.texts.get_mut().read(texts, doc, &mut self.values)
@@ -425,7 +426,7 @@ impl Reader {
         if let Slotting::Ordinals { .. } = self.slotting {
             return Key::Text(self.text(raw));
         }
-        bucket_key(agg, &Val::Int(raw)).unwrap_or(Key::Long(raw))
+        bucket_key(agg, Limits::default(), &Val::Int(raw)).unwrap_or(Key::Long(raw))
     }
 }
 

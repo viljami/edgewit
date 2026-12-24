@@ -7,7 +7,9 @@ use serde_json::{Map, Value, json};
 use self::{fill::fill, ranges::range};
 use super::{
     auto_dates::AutoDates,
-    calendar, composite, measure,
+    composite,
+    histogram::{Frame, keys::Grid, limits::Span},
+    measure,
     plan::Plan,
     request::{Agg, AggKind, Order},
     state::{Bucket, State},
@@ -98,7 +100,7 @@ fn is_unmapped(agg: &Agg, plan: &Plan, found: &[Bucket]) -> bool {
 fn bucketed(
     agg: &Agg,
     plan: &Plan,
-    mut buckets: Vec<(Key, Bucket)>,
+    buckets: Vec<(Key, Bucket)>,
     charge: &Charge,
 ) -> Result<Value, IndexError> {
     match &agg.kind {
@@ -124,51 +126,51 @@ fn bucketed(
         AggKind::Histogram {
             interval,
             offset,
-            min_doc_count,
-            keyed,
-            ..
+            frame,
         } => {
-            if *min_doc_count == 0 {
-                let round = |x: f64| ((x - offset) / interval).floor() * interval + offset;
-                let bounds = plan.bounds.map(|(lo, hi)| (lo.map(round), hi.map(round)));
-                fill(agg, &mut buckets, bounds, |key| {
-                    Key::Double(round(as_f64(key) + interval))
-                })?;
-            }
-            let shown = buckets
-                .into_iter()
-                .filter(|(_, b)| b.count >= *min_doc_count);
-            let entries = shown.map(|(key, bucket)| {
-                let (shown, text) = shown_key(&agg.kind, plan, &key);
-                (shown, text, bucket)
-            });
-            listed(agg, plan, entries, *keyed, charge)
+            let grid = Grid {
+                interval: *interval,
+                offset: *offset,
+            };
+            let next = |key: &Key| Key::Double(grid.round(as_f64(key) + interval));
+            let bounds = plan.extended.map(|bound| grid.round(bound));
+            histogram(agg, plan, buckets, frame, (bounds, next), charge)
         }
-        AggKind::DateHistogram {
-            interval: Some(interval),
-            zone,
-            min_doc_count,
-            keyed,
-            ..
-        } => {
-            if *min_doc_count == 0 {
-                let round = |x: f64| to_f64(calendar::round_in(*interval, zone, to_i64(x)));
-                let bounds = plan.bounds.map(|(lo, hi)| (lo.map(round), hi.map(round)));
-                fill(agg, &mut buckets, bounds, |key| {
-                    Key::Long(calendar::next_in(*interval, zone, to_i64(as_f64(key))))
-                })?;
-            }
-            let shown = buckets
-                .into_iter()
-                .filter(|(_, b)| b.count >= *min_doc_count);
-            let entries = shown.map(|(key, bucket)| {
-                let (shown, text) = shown_key(&agg.kind, plan, &key);
-                (shown, text, bucket)
-            });
-            listed(agg, plan, entries, *keyed, charge)
+        AggKind::DateHistogram { frame, .. } => {
+            let Some(rounding) = agg.kind.rounding() else {
+                return Ok(Value::Null);
+            };
+            let next = |key: &Key| Key::Long(rounding.next(to_i64(as_f64(key))));
+            let bounds = plan
+                .extended
+                .map(|bound| to_f64(rounding.shifted(to_i64(bound))));
+            histogram(agg, plan, buckets, frame, (bounds, next), charge)
         }
         _ => Ok(Value::Null),
     }
+}
+
+/// The buckets of a histogram, with the empty ones between and up to `bounds`; `next` gives the key after one.
+fn histogram(
+    agg: &Agg,
+    plan: &Plan,
+    mut buckets: Vec<(Key, Bucket)>,
+    frame: &Frame,
+    (bounds, next): (Span, impl Fn(&Key) -> Key),
+    charge: &Charge,
+) -> Result<Value, IndexError> {
+    if frame.min_doc_count == 0 {
+        fill(agg, &mut buckets, bounds, next)?;
+    }
+    buckets.retain(|(_, bucket)| bucket.count >= frame.min_doc_count);
+    if !frame.order.is_empty() {
+        buckets = first(agg, &frame.order, buckets, usize::MAX);
+    }
+    let entries = buckets.into_iter().map(|(key, bucket)| {
+        let (shown, text) = shown_key(&agg.kind, plan, &key);
+        (shown, text, bucket)
+    });
+    listed(agg, plan, entries, frame.keyed, charge)
 }
 
 pub(super) fn number(value: f64) -> Value {

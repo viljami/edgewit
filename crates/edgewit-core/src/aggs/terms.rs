@@ -2,8 +2,9 @@
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/terms/>
 
 use super::{
-    body::{flag, orders, text, unknown, whole},
+    body::{flag, text, unknown, whole},
     include::{self, IncludeExclude},
+    order as orders,
     rare_terms::Rare,
     request::{Agg, AggKind, Order},
 };
@@ -85,7 +86,7 @@ pub fn parse(fields: &[&Field]) -> Result<AggKind, IndexError> {
         match field.name.as_str() {
             "size" => size = usize::try_from(whole("terms", field, 1)?).unwrap_or(usize::MAX),
             "min_doc_count" => min_doc_count = whole("terms", field, 0)?,
-            "order" => order = orders(field)?,
+            "order" => order = orders::parse("terms", field)?,
             "include" | "exclude" => {
                 options.picks = include::parse("terms", options.picks.take(), field)?;
             }

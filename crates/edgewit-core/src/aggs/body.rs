@@ -4,7 +4,8 @@
 use serde_json::Value;
 
 use super::{
-    request::{AggKind, Calendar, Interval, Metric, Order, RangeSpec, Source},
+    histogram,
+    request::{AggKind, Calendar, Metric, RangeSpec, Source},
     sample::DIVERSIFIED,
     significant::{self, text::NAME as TEXT},
 };
@@ -49,8 +50,8 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
         }
         "cardinality" => cardinality(&rest)?,
         "terms" => super::terms::parse(&rest)?,
-        "histogram" => histogram(&rest)?,
-        "date_histogram" => date_histogram(&rest)?,
+        "histogram" => histogram::parse(&rest)?,
+        "date_histogram" => histogram::parse_dates(&rest)?,
         "range" => range("range", &rest)?,
         "date_range" => range("date_range", &rest)?,
         "ip_range" => super::ip_range::parse(&rest)?,
@@ -277,135 +278,7 @@ fn cardinality(fields: &[&Field]) -> Result<AggKind, IndexError> {
     })
 }
 
-/// The `order` of a `terms` or `multi_terms`: one entry, or an array of them.
-///
-/// # Errors
-///
-/// `x_content_parse_exception` for a direction other than `asc` or `desc`.
-pub fn orders(field: &Field) -> Result<Vec<Order>, IndexError> {
-    let entries: Vec<&Field> = match &field.value.kind {
-        Kind::Object(entries) => entries.iter().collect(),
-        Kind::Array(items) => items.iter().filter_map(Node::fields).flatten().collect(),
-        _ => return Err(invalid("terms", field)),
-    };
-    entries
-        .into_iter()
-        .map(|entry| {
-            let ascending = match entry.value.as_str().map(str::to_ascii_lowercase).as_deref() {
-                Some("asc") => true,
-                Some("desc") => false,
-                _ => return Err(invalid("terms", field)),
-            };
-            Ok(match entry.name.as_str() {
-                "_key" | "_term" => Order::Key { ascending },
-                "_count" => Order::Count { ascending },
-                path => Order::Metric {
-                    path: path.to_owned(),
-                    ascending,
-                },
-            })
-        })
-        .collect()
-}
-
-fn bounds(agg: &str, field: &Field) -> Result<(Value, Value), IndexError> {
-    let mut min = Value::Null;
-    let mut max = Value::Null;
-    for bound in field.value.fields().ok_or_else(|| invalid(agg, field))? {
-        match bound.name.as_str() {
-            "min" => min = bound.value.to_value(),
-            "max" => max = bound.value.to_value(),
-            _ => return Err(unknown(agg, bound)),
-        }
-    }
-    Ok((min, max))
-}
-
-fn histogram(fields: &[&Field]) -> Result<AggKind, IndexError> {
-    let mut interval = 0.0;
-    let mut offset = 0.0;
-    let mut min_doc_count = 0;
-    let mut extended = None;
-    let mut keyed = false;
-    for field in fields {
-        match field.name.as_str() {
-            "interval" => {
-                interval = number("histogram", field)?;
-                if interval <= 0.0 {
-                    return Err(invalid("histogram", field));
-                }
-            }
-            "offset" => offset = number("histogram", field)?,
-            "min_doc_count" => min_doc_count = whole("histogram", field, 0)?,
-            "extended_bounds" => extended = Some(bounds("histogram", field)?),
-            "keyed" => keyed = flag("histogram", field)?,
-            _ => return Err(unknown("histogram", field)),
-        }
-    }
-    Ok(AggKind::Histogram {
-        interval,
-        offset,
-        min_doc_count,
-        bounds: extended,
-        keyed,
-    })
-}
-
-fn date_histogram(fields: &[&Field]) -> Result<AggKind, IndexError> {
-    let mut interval = None;
-    let mut zone = super::zone::Zone::UTC;
-    let mut min_doc_count = 0;
-    let mut extended = None;
-    let mut keyed = false;
-    for field in fields {
-        match field.name.as_str() {
-            "calendar_interval" => {
-                let unit = text("date_histogram", field)?;
-                interval = Some(Interval::Calendar(
-                    calendar(&unit).ok_or_else(|| invalid("date_histogram", field))?,
-                ));
-            }
-            "fixed_interval" => {
-                let span = text("date_histogram", field)?;
-                interval = Some(Interval::Fixed(
-                    fixed(&span).ok_or_else(|| invalid("date_histogram", field))?,
-                ));
-            }
-            // Deprecated in OpenSearch but still accepted, and what Grafana sends: a calendar unit is a calendar
-            // interval, any other span a fixed one, and a number milliseconds.
-            "interval" => interval = Some(legacy_interval(field)?),
-            "min_doc_count" => min_doc_count = whole("date_histogram", field, 0)?,
-            "extended_bounds" => extended = Some(bounds("date_histogram", field)?),
-            "keyed" => keyed = flag("date_histogram", field)?,
-            "time_zone" => {
-                zone = super::zone::Zone::of_agg("date_histogram", field)?;
-            }
-            _ => return Err(unknown("date_histogram", field)),
-        }
-    }
-    Ok(AggKind::DateHistogram {
-        interval,
-        zone,
-        min_doc_count,
-        bounds: extended,
-        keyed,
-    })
-}
-
-fn legacy_interval(field: &Field) -> Result<Interval, IndexError> {
-    if let Some(millis) = field.value.to_value().as_i64() {
-        return (millis > 0)
-            .then_some(Interval::Fixed(millis))
-            .ok_or_else(|| invalid("date_histogram", field));
-    }
-    let span = text("date_histogram", field)?;
-    calendar(&span)
-        .map(Interval::Calendar)
-        .or_else(|| fixed(&span).map(Interval::Fixed))
-        .ok_or_else(|| invalid("date_histogram", field))
-}
-
-fn calendar(unit: &str) -> Option<Calendar> {
+pub(super) fn calendar(unit: &str) -> Option<Calendar> {
     Some(match unit {
         "minute" | "1m" => Calendar::Minute,
         "hour" | "1h" => Calendar::Hour,
@@ -437,7 +310,7 @@ pub(super) fn unit_millis(unit: &str) -> Option<f64> {
 }
 
 /// A fixed interval such as `12h` in milliseconds.
-fn fixed(span: &str) -> Option<i64> {
+pub(super) fn fixed(span: &str) -> Option<i64> {
     let digits = span.find(|c: char| !c.is_ascii_digit())?;
     let (count, unit) = span.split_at(digits);
     let unit = match unit {

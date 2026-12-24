@@ -22,6 +22,7 @@ pub mod filters;
 pub mod finish;
 pub mod geo_distance;
 pub mod grid;
+pub mod histogram;
 pub mod include;
 pub mod ip_range;
 pub mod keyed;
@@ -33,6 +34,7 @@ pub mod moving;
 pub mod multi_terms;
 pub mod nested;
 pub mod objects;
+pub mod order;
 pub mod pipeline;
 pub mod plan;
 pub mod points;
@@ -114,7 +116,14 @@ impl<'a> Reduction<'a> {
                 state.merge(shard, agg);
             }
         }
-        self.plans.get_or_insert(plans);
+        match &mut self.plans {
+            Some(kept) => {
+                for ((kept, agg), plan) in kept.iter_mut().zip(self.aggs).zip(plans) {
+                    kept.settle(agg, plan);
+                }
+            }
+            None => self.plans = Some(plans),
+        }
         charge.check("<reduce_aggs>")
     }
 

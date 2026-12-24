@@ -11,6 +11,7 @@ use place::Place;
 
 use super::{
     decimal::Decimal,
+    histogram::limits::{self, Span},
     include::Accept,
     ip_range::IpRanges,
     request::{Agg, AggKind},
@@ -46,8 +47,11 @@ pub struct Plan {
     pub missing: Option<Val>,
     /// `range` bounds as numbers: `(from, to)`.
     pub ranges: Vec<(Option<f64>, Option<f64>)>,
-    /// Extended bounds as numbers.
-    pub bounds: Option<(Option<f64>, Option<f64>)>,
+    /// The `extended_bounds` and the `hard_bounds` of a histogram.
+    pub extended: Span,
+    pub hard: Span,
+    /// The type of the ends of the ranges that a histogram is of.
+    pub ends: Option<FieldType>,
     /// The path of the objects a `nested` or `reverse_nested` leads to, empty for the documents; none when the shard has
     /// no such field.
     pub target: Option<String>,
@@ -59,6 +63,24 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// Takes the place of this plan of `agg`, of a shard without the field, when `other`, of another shard, has it: the
+    /// first that finds values shows them. OpenSearch shows other aggregations as the first shard has them.
+    pub fn settle(&mut self, agg: &Agg, mut other: Self) {
+        let mut subs = std::mem::take(&mut self.subs);
+        let others = std::mem::take(&mut other.subs);
+        for ((kept, sub), plan) in subs.iter_mut().zip(&agg.subs).zip(others) {
+            kept.settle(sub, plan);
+        }
+        let is_found = matches!(
+            agg.kind,
+            AggKind::Terms { .. } | AggKind::RareTerms(_) | AggKind::Significant(_)
+        );
+        if is_found && !self.is_mapped && other.is_mapped {
+            *self = other;
+        }
+        self.subs = subs;
+    }
+
     /// The columns of the values in `segment`: none of a field without a mapping.
     ///
     /// # Errors
@@ -83,7 +105,11 @@ impl Plan {
 
     /// Fills `values` with the values of `doc`, or the `missing` value when it has none.
     pub fn values(&self, columns: &Columns, doc: DocId, values: &mut Vec<Val>) {
-        self.typed.values_into(columns, doc, values);
+        let typed = match self.ends {
+            Some(_) => &Typed::Range,
+            None => &self.typed,
+        };
+        typed.values_into(columns, doc, values);
         self.finish(values);
     }
 
@@ -136,12 +162,9 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
     };
     check_searchable(agg, mappings, &path)?;
     let decimal = kinds::decimal(agg, &path, kind(mappings, &path, field), &typed)?;
-    let date_format = match field {
-        Some(field @ (FieldType::Date(_) | FieldType::DateNanos(_))) => {
-            Some(fields::date_format(field).to_owned())
-        }
-        _ => None,
-    };
+    let date_format = field
+        .filter(|field| matches!(field, FieldType::Date(_) | FieldType::DateNanos(_)))
+        .map(|field| fields::date_format(field).to_owned());
     let number = |value: &Value| match (&decimal, value) {
         (Some(decimal), Value::String(text)) => decimal.read(text),
         _ => bound(value, date_format.as_deref()),
@@ -161,7 +184,10 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
                 let given = agg.source.format.as_deref();
                 let format = match &date_format {
                     Some(own) => Some(date_format::for_field(given, own)),
-                    None => given.map(Cow::from),
+                    None => match &typed {
+                        Typed::Date(format) if dates.is_some() => Some(Cow::from(format)),
+                        _ => given.map(Cow::from),
+                    },
                 };
                 let at = |value: &Value| match (dates, &format) {
                     (Some(zone), Some(format)) => date_bound(value, format, zone),
@@ -196,15 +222,14 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
             ranges.extend(bounds.map(|ring| (Some(ring.from), Some(ring.to))));
         }
         AggKind::Terms { order, .. } => order::check(&agg.subs, order)?,
+        AggKind::Histogram { frame, .. } | AggKind::DateHistogram { frame, .. } => {
+            order::check(&agg.subs, &frame.order)?;
+        }
         _ => {}
     }
     let accept = accepted(agg, &typed)?;
-    let bounds = match &agg.kind {
-        AggKind::Histogram { bounds, .. } | AggKind::DateHistogram { bounds, .. } => {
-            bounds.as_ref().map(|(min, max)| (number(min), number(max)))
-        }
-        _ => None,
-    };
+    let [extended, hard] = limits::resolve(agg, &typed, decimal.as_ref())?;
+    let ends = ends(agg, field, kind(mappings, &path, field))?;
     let missing = missing(agg, &typed)?;
     let typed = typed.widened(missing.as_ref());
     kinds::check_whole(agg, &typed)?;
@@ -218,12 +243,23 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         dates: field.and_then(Unit::of),
         typed,
         ranges,
-        bounds,
+        extended,
+        hard,
+        ends,
         target,
         accept: accept.map(Arc::new),
         analyzer,
         subs: resolve_in(&agg.subs, mappings, scope)?,
     })
+}
+
+/// The type of the ranges that `agg` makes buckets of, for a histogram of a `field` of ranges.
+fn ends(agg: &Agg, field: Option<&FieldType>, name: &str) -> Result<Option<FieldType>, IndexError> {
+    let Some(FieldType::Range(ends)) = field else {
+        return Ok(None);
+    };
+    kinds::check_ends(agg, ends, name)?;
+    Ok(is_histogram(agg).then(|| (**ends).clone()))
 }
 
 /// The field at `path` that `agg` reads, and what as.
@@ -247,9 +283,27 @@ fn field_of<'a>(
     }
     let field = fields::with_doc_values(mappings, path)?;
     let typed = Typed::of(field, agg.source.format.as_deref());
-    let typed = kinds::check(agg, path, kind(mappings, path, field), typed)?;
+    let typed = match (
+        kinds::check(agg, path, kind(mappings, path, field), typed)?,
+        field,
+    ) {
+        // A histogram of dates shows its keys as such.
+        (_, Some(FieldType::Range(ends)))
+            if is_histogram(agg) && matches!(**ends, FieldType::Date(_)) =>
+        {
+            Typed::of(Some(ends), agg.source.format.as_deref())
+        }
+        (typed, _) => typed,
+    };
     check_weight()?;
     Ok((field, typed))
+}
+
+fn is_histogram(agg: &Agg) -> bool {
+    matches!(
+        agg.kind,
+        AggKind::Histogram { .. } | AggKind::DateHistogram { .. }
+    )
 }
 
 /// Refuses significant values of a field at `path` that no query finds.
