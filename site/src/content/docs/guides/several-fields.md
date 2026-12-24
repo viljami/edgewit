@@ -9,7 +9,7 @@ A text about cold porridge may say "cold" in its title and "porridge" in its bod
 |---|---|
 | `multi_match` (`best_fields`) | its best field |
 | `multi_match` (`cross_fields`) | the best field of each word |
-| `combined_fields` (vNEXT) | one text made of all its fields |
+| `combined_fields` (16.2.0) | one text made of all its fields |
 
 ```bash
 curl -X PUT 'localhost:9200/dishes' -H 'content-type: application/json' -d '{
@@ -56,4 +56,4 @@ The fields must be `text`, with the same analyzer for searches, and either all o
 | `2<70%` | 2: up to two words, all; for more, 70 % | 7 |
 | `2<-25% 9<-3` | 3 | 7 |
 
-The last two are conditions, which Edgewit reads since vNEXT. Before, they asked for one word only.
+The last two are conditions, which Edgewit reads since 16.2.0. Before, they asked for one word only.
