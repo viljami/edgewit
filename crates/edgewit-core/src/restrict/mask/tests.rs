@@ -135,6 +135,14 @@ fn masked_fields_in_aggregations_sorts_and_collapse_are_found() {
             "[explain]",
         ),
         (
+            json!({"collapse": {"field": "name", "inner_hits": [{"name": "a"}, {"name": "b", "sort": ["ssn"]}]}}),
+            "a sort of [inner_hits] on masked field [ssn]",
+        ),
+        (
+            json!({"collapse": {"field": "name", "inner_hits": [{"name": "a", "explain": true}]}}),
+            "[explain]",
+        ),
+        (
             json!({"collapse": {"field": "ssn"}}),
             "collapsing on masked field [ssn]",
         ),
