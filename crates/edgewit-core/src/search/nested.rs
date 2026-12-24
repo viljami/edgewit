@@ -110,6 +110,11 @@ impl<'a> Nesting<'a> {
         }
     }
 
+    #[must_use]
+    pub fn is_unscored(self) -> bool {
+        self.unscored
+    }
+
     /// For queries nobody reads the scores of.
     #[must_use]
     pub fn unscored(self) -> Self {

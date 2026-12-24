@@ -6,8 +6,8 @@
 use tantivy::{
     DocId, DocSet, Score, SegmentReader, TERMINATED,
     query::{
-        AllQuery, ConstScoreQuery, EnableScoring, Explanation, Query as TantivyQuery, Scorer,
-        Weight,
+        AllQuery, ConstScoreQuery, EmptyQuery, EnableScoring, Explanation, Query as TantivyQuery,
+        Scorer, Weight,
     },
 };
 
@@ -28,7 +28,13 @@ use inline::{lone_clause, pure_disjunction};
 /// Those of its clauses.
 pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> {
     let clauses = [&query.must, &query.must_not, &query.should, &query.filter];
-    super::limits::check_clauses(ctx, clauses.map(Vec::len).iter().sum())?;
+    let asked = clauses.map(Vec::len).iter().sum();
+    super::limits::check_clauses(ctx, asked)?;
+    if asked == 0 {
+        // Every document, whatever `minimum_should_match` says.
+        let all = Box::new(AllQuery);
+        return Ok(Box::new(ConstScoreQuery::new(all, query.boost)));
+    }
     let within = candidates::required(ctx, query)?;
     let ctx = &Context {
         nesting: ctx.nesting.within(&within),
@@ -50,14 +56,14 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
                     (Query::Bool(_), Some(_)) => None,
                     _ => Some(compile(clause, ctx)?),
                 };
-                Ok(rewrite::Item { whole, parts })
+                Ok(rewrite::Item::new(whole, parts))
             })
             .collect()
     };
     let filter = query
         .filter
         .iter()
-        .map(|clause| compile(lone_clause(clause, false), unscored))
+        .map(|clause| compile(lone_clause(clause, false), unscored).map(rewrite::without_boosts))
         .collect::<Result<Vec<_>, _>>()?;
     let must_not = query
         .must_not
@@ -76,7 +82,30 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
             .as_deref()
             .map_or(0, |spec| minimum_should_match(spec, should_count)),
     };
+    if !asked_required && should_count == 0 {
+        // Only `must_not`: every other document matches, scoring 0, whatever `minimum_should_match` says.
+        let all = Box::new(ConstScoreQuery::new(Box::new(AllQuery), 0.0));
+        clauses.must.push(rewrite::Item::single(all));
+        clauses.minimum = 0;
+    }
+    if ctx.nesting.is_unscored() {
+        clauses.unscored();
+    }
+    Ok(built(clauses, query.boost, is_lone_filter(query)))
+}
+
+/// Whether `query` is one `filter` alone.
+fn is_lone_filter(query: &Bool) -> bool {
+    let others = [&query.must, &query.must_not, &query.should];
+    query.filter.len() == 1 && others.iter().all(|clauses| clauses.is_empty())
+}
+
+/// The query of `clauses`, rewritten, with `boost` around them.
+fn built(mut clauses: rewrite::Clauses, boost: f32, is_lone_filter: bool) -> Compiled {
     clauses.rewrite();
+    if clauses.is_impossible() {
+        return Box::new(EmptyQuery);
+    }
     let rewrite::Clauses {
         must,
         filter,
@@ -87,33 +116,34 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
     let mut must: Vec<Compiled> = must.into_iter().map(rewrite::Item::into_whole).collect();
     let mut should: Vec<Compiled> = should.into_iter().map(rewrite::Item::into_whole).collect();
     let required = !must.is_empty() || !filter.is_empty();
-    let minimum = if query.minimum_should_match.is_some() || required {
-        minimum
-    } else {
-        usize::from(!should.is_empty())
-    };
-    if !asked_required && should_count == 0 {
-        // Only `must_not`, or nothing: every other document matches, scoring 0 or (for `{}`) 1.
-        let score = if query.must_not.is_empty() { 1.0 } else { 0.0 };
-        must.push(Box::new(ConstScoreQuery::new(Box::new(AllQuery), score)));
-    }
-    let boosted = query.boost.to_bits() != 1.0_f32.to_bits();
-    if filter.is_empty() && must_not.is_empty() && !boosted && minimum <= 1 {
+    let minimum = if required { minimum } else { minimum.max(1) };
+    if filter.is_empty() && must_not.is_empty() {
         // One clause is left: Lucene replaces the `bool` by it.
-        match (must.len(), should.len()) {
-            (1, 0) if minimum == 0 => return Ok(must.remove(0)),
-            (0, 1) => return Ok(should.remove(0)),
-            _ => {}
+        let left = match (must.len(), should.len()) {
+            (1, 0) => Some(&mut must),
+            (0, 1) => Some(&mut should),
+            _ => None,
+        };
+        if let Some(left) = left {
+            let clause = left.remove(0);
+            if boost.to_bits() == 1.0_f32.to_bits() {
+                return clause;
+            }
+            match rewrite::boosted(clause, boost) {
+                Ok(clause) => return clause,
+                Err(clause) => left.push(clause),
+            }
         }
     }
-    Ok(Box::new(SumBool {
+    Box::new(SumBool {
         must,
         filter,
         must_not,
         should,
         minimum,
-        boost: query.boost,
-    }))
+        boost,
+        is_lone_filter,
+    })
 }
 
 /// How many `should` clauses of `count` must match: a whole number, or a percentage, negative counting down from all.
@@ -159,6 +189,19 @@ struct SumBool {
     should: Vec<Compiled>,
     minimum: usize,
     boost: f32,
+    /// Whether it was asked for as one `filter` alone, which is a constant score of 0 to Lucene.
+    is_lone_filter: bool,
+}
+
+impl SumBool {
+    /// Whether it only asks for any of its `should` clauses.
+    fn is_disjunction(&self) -> bool {
+        self.must.is_empty()
+            && self.filter.is_empty()
+            && self.must_not.is_empty()
+            && self.minimum == 1
+            && self.boost.to_bits() == 1.0_f32.to_bits()
+    }
 }
 
 impl Clone for SumBool {
@@ -171,6 +214,7 @@ impl Clone for SumBool {
             should: copy(&self.should),
             minimum: self.minimum,
             boost: self.boost,
+            is_lone_filter: self.is_lone_filter,
         }
     }
 }
