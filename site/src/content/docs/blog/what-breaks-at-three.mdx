@@ -1,0 +1,84 @@
+---
+title: 'What breaks at three in the morning?'
+description: 'SQL and PPL in Edgewit now compute in every part of a statement: columns, conditions, groups and orders, with 137 functions. Three statements find a fault in 50,000 requests of a shop.'
+date: 2026-12-24T19:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'One in a hundred checkouts of a shop fails. The average hides when. Three statements over 50,000 requests lead to an hour of the night.'
+---
+
+A shop keeps its requests of November in an index: when, which path, the status, and how many milliseconds. We made up 50,000 of
+them and hid a fault inside. This is how to find it.
+
+## Which path
+
+```sql
+SELECT path, count(*) AS requests,
+       round(100.0 * count(*) FILTER(WHERE status >= 500) / count(*), 1) AS failed,
+       percentile(ms, 95) AS p95
+FROM shop
+GROUP BY path
+ORDER BY failed DESC
+```
+
+| path | requests | failed | p95 |
+|---|---|---|---|
+| `/checkout` | 4,245 | 1.0 | 161 |
+| `/cart` | 8,281 | 0.3 | 152 |
+| `/item` | 25,046 | 0.3 | 152 |
+| `/search` | 12,428 | 0.3 | 151 |
+
+One checkout in a hundred fails, three times as many as elsewhere. 95 of 100 are done in 161 ms, so it is not a slow path. It is a
+path that is slow sometimes.
+
+## Which hour
+
+`hour(ts)` is not a field. It can be a column, a group and a condition all the same:
+
+```sql
+SELECT hour(ts) AS hour, count(*) AS requests,
+       round(100.0 * count(*) FILTER(WHERE status >= 500) / count(*), 1) AS failed
+FROM shop
+WHERE path = '/checkout'
+GROUP BY hour(ts)
+HAVING failed > 1
+ORDER BY failed DESC
+```
+
+One row is left of 24: at three, 161 checkouts, and 23.6 % of them failed.
+
+## Since when
+
+The same question goes in PPL, OpenSearch's language of pipes. `span` makes weeks of the dates:
+
+```
+source=shop | where path = '/checkout' and hour(ts) = 3
+| stats count(eval(status >= 500)) as failed, count() as requests by span(ts, 1w) as week
+```
+
+| week | failed | requests |
+|---|---|---|
+| 26 October | 1 | 5 |
+| 2 November | 7 | 35 |
+| 9 November | 11 | 35 |
+| 16 November | 9 | 44 |
+| 23 November | 10 | 39 |
+| 30 November | 0 | 3 |
+
+It was there from the first week, so no release of November brought it. Something runs at three every night. Look for a backup.
+
+## Three steps
+
+- **14.10.0** computed columns: 137 functions, `CASE` and `CAST`.
+- **14.12.0** computed conditions and orders: `WHERE hour(ts) = 3`, `ORDER BY length(host)`.
+- **15.0.0** computes groups and aggregates: `GROUP BY hour(ts)`, `sum(price * count)`, percentiles, and `span` in PPL.
+
+Edgewit asks the index as much as it can. For `GROUP BY hour(ts)` the search counts one bucket for each hour of the month, 720 at most, and
+the 24 groups are added up from those. For `sum(price * count)` it has to read each document that the condition leaves.
+
+We ran the three statements on OpenSearch 3.10.1 with the same documents. Every count and share was the same. One percentile, which both
+only estimate, was 150 ms there and 151 here.
+
+`JOIN`, subqueries and window functions do not work yet. The functions, with examples, are in the [SQL and PPL guide](../../guides/sql/), and
+[what differs](https://github.com/viljami/edgewit/blob/main/docs/adr/0239-expressions-in-groups-and-aggregates.md) from OpenSearch in the
+decision records.
