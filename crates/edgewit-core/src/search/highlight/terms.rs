@@ -212,7 +212,9 @@ impl Collector<'_> {
             | Query::Related(_)
             | Query::ParentId(_)
             | Query::Geo { .. }
-            | Query::Shape(_) => {}
+            | Query::Shape(_)
+            // OpenSearch shows none of the words that it chose.
+            | Query::MoreLikeThis(_) => {}
         }
     }
 

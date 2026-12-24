@@ -1,5 +1,6 @@
 //! `indexed_shape`, a query whose shape is in a document, and `percolate` with the `id` of one. The server reads the document
 //! before it parses the search, on whatever node that is, and puts the shape or the document into the request ([`fill`]).
+//! So it does for the documents of a `more_like_this`, whose words it puts there.
 
 use serde_json::{Value, json};
 
@@ -7,13 +8,16 @@ use crate::{
     error::{ErrorKind, IndexError},
     geo::shape::{self, Geometry, Reading},
     json_tree::{self, Field, Kind, Node, Pos},
-    search::compile::text,
+    search::{compile::text, more_like_this},
     sql::rows::value_at,
+    term_vectors::Request,
 };
 
 pub(super) const PARAM: &str = "indexed_shape";
 /// The query that matches a document.
 const PERCOLATE: &str = "percolate";
+/// The query that finds documents like others.
+const LIKE: &str = "more_like_this";
 /// Where [`fill`] puts the shape or the document. OpenSearch passes over names it does not know, so nobody else's is ever read.
 pub(in crate::search) const FOUND: &str = "_edgewit_shape";
 
@@ -23,6 +27,7 @@ pub(in crate::search) const REFUSED: &str = "_edgewit_refused";
 /// A document that a request names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
+    /// Empty when a `more_like_this` names none: the document is in the indices that are searched.
     pub index: String,
     pub id: String,
     pub routing: Option<String>,
@@ -38,6 +43,8 @@ enum Wanted {
     Shape(String),
     /// All of it, in this version if one is given.
     Whole(Option<String>),
+    /// Its words.
+    Words(Box<Request>),
 }
 
 /// The text of the parameter `name` of the object `node`.
@@ -69,6 +76,27 @@ impl Place {
         })
     }
 
+    /// The document `node` of a `more_like_this`, when it is one to look for.
+    fn of_liked(node: &Node) -> Option<Self> {
+        let request = more_like_this::item(node).ok()?.request()?;
+        Some(Self {
+            index: request.index.clone().unwrap_or_default(),
+            id: request.id.clone().unwrap_or_default(),
+            routing: request.routing.clone(),
+            wanted: Wanted::Words(Box::new(request)),
+            at: node.pos,
+        })
+    }
+
+    /// What to ask `_termvectors` for, when the request wants the words of the document.
+    #[must_use]
+    pub fn words(&self) -> Option<&Request> {
+        match &self.wanted {
+            Wanted::Words(request) => Some(request),
+            _ => None,
+        }
+    }
+
     /// What the request wants of the document that `answer`, that of a `GET`, shows.
     ///
     /// # Errors
@@ -78,6 +106,7 @@ impl Place {
         let source = answer.get("_source");
         match &self.wanted {
             Wanted::Shape(path) => self.shape_in(source, path),
+            Wanted::Words(_) => Ok(words_in(self, answer)),
             Wanted::Whole(version) => {
                 let named = format!("indexed document [{}/{}]", self.index, self.id);
                 let source = source.ok_or_else(|| {
@@ -118,6 +147,20 @@ impl Place {
     }
 }
 
+/// The words that `answer`, that of `_termvectors`, tells of the document at `place`.
+fn words_in(place: &Place, answer: &Value) -> Value {
+    let found = more_like_this::items::found(answer).map(|(index, words)| {
+        // The search asks for it by the name that the request has.
+        let index = if place.index.is_empty() {
+            index
+        } else {
+            String::new()
+        };
+        (index, words)
+    });
+    Value::Object(found.into_iter().collect())
+}
+
 /// Whether `body`, a request, may name a document.
 #[must_use]
 pub fn may_be_in(body: &[u8]) -> bool {
@@ -125,7 +168,7 @@ pub fn may_be_in(body: &[u8]) -> bool {
         body.windows(name.len())
             .any(|window| window == name.as_bytes())
     };
-    has(PARAM) || has(PERCOLATE)
+    has(PARAM) || has(PERCOLATE) || has(LIKE)
 }
 
 /// The documents that `request` names, in the order of the request; none in one that is no JSON.
@@ -153,6 +196,11 @@ fn collect(node: &Node, out: &mut Vec<Place>) {
                     && let Some(place) = Place::of_document(&param.value)
                 {
                     out.push(place);
+                } else if param.name == LIKE {
+                    let params = param.value.fields().unwrap_or_default().iter();
+                    let likes = params.filter(|param| ["like", "unlike"].contains(&&*param.name));
+                    let documents = likes.flat_map(|like| more_like_this::listed(&like.value));
+                    out.extend(documents.filter_map(Place::of_liked));
                 } else {
                     collect(&param.value, out);
                 }

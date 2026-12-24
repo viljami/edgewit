@@ -102,7 +102,7 @@ async fn answered(reads: &Router, request: axum::extract::Request) -> Response {
 }
 
 /// Asks for the document of `request`, by its path.
-fn for_document(
+pub(crate) fn for_document(
     parts: &Parts,
     query: &Params,
     shown: &[(String, String)],

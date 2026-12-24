@@ -149,9 +149,11 @@ fn kind(query: &Query, description: &str) -> &'static str {
         Query::Terms { .. } | Query::Ids { .. } => "TermInSetQuery",
         Query::TermsSet(_) => "CoveringQuery",
         Query::Exists { .. } | Query::ConstantScore { .. } => "ConstantScoreQuery",
-        Query::Bool(_) | Query::Match(_) | Query::ParentId(_) | Query::CombinedFields(_) => {
-            "BooleanQuery"
-        }
+        Query::Bool(_)
+        | Query::Match(_)
+        | Query::ParentId(_)
+        | Query::CombinedFields(_)
+        | Query::MoreLikeThis(_) => "BooleanQuery",
         Query::MatchPhrase(_) => "PhraseQuery",
         Query::PhrasePrefix(_) => "MultiPhrasePrefixQuery",
         Query::DisMax { .. } | Query::MultiMatch(_) => "DisjunctionMaxQuery",

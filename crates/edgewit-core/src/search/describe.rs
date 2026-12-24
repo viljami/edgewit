@@ -17,7 +17,7 @@ use super::{
     fuzzy::Fuzzy,
     match_none::REASON,
     minimum::minimum_should_match,
-    normalized,
+    more_like_this, normalized,
     query::{Bool, Query},
     runs,
     term_pattern::{Kind, TermPattern},
@@ -106,6 +106,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         ),
         Query::CombinedFields(query) => combined_fields::shown(mappings, query),
         Query::CombinedWord(query) => combined_fields::shown_word(query),
+        Query::MoreLikeThis(query) => boosted(more_like_this::shown(query), query.boost),
         Query::Blended(query) => blended(query),
         Query::Places(query) => boosted(
             constant(mappings, &query.field, places::query(query)),

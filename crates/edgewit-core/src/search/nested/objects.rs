@@ -145,8 +145,10 @@ pub fn each(
         },
         ..*ctx
     };
-    let weighed = read.scored && candidates::is_weighed(ctx.mappings, &read.query.query);
-    let batch = || {
+    let inner = &read.query.query;
+    let weighed = (read.scored && candidates::is_weighed(ctx.mappings, inner))
+        || candidates::counts_words(inner);
+    let batch = |ctx| {
         // A saved query is read from the object that has it.
         let kept = read.shown.is_some() || candidates::has_nested(&read.query.query);
         Batch::new(
@@ -158,7 +160,7 @@ pub fn each(
     };
     let few = ctx.nesting.scope.is_some() || ctx.searcher.num_docs() <= WEIGHED_DOCS;
     if weighed && few && ctx.peers.searchers.is_empty() {
-        let mut batch = batch()?;
+        let mut batch = batch(ctx)?;
         if batch.fill(&everything(ctx)?, WEIGHED_OBJECTS)?.is_empty() {
             return batch.visit(Peers::default(), visit);
         }
@@ -179,8 +181,15 @@ pub fn each(
     if weighed && peers.searchers.is_empty() {
         peers.searchers = std::slice::from_ref(ctx.searcher);
     }
+    let ctx = &Context {
+        nesting: Nesting {
+            counted: ctx.nesting.counted.or(Some(ctx.searcher)),
+            ..ctx.nesting
+        },
+        ..*ctx
+    };
     loop {
-        let mut batch = batch()?;
+        let mut batch = batch(ctx)?;
         parents = batch.fill(parents, BATCH)?;
         batch.visit(peers, visit)?;
         if parents.is_empty() || stop::now() {
@@ -391,6 +400,7 @@ impl<'a> Batch<'a> {
                 within: &[],
                 unscored,
                 near: ctx.nesting.near,
+                counted: ctx.nesting.counted,
                 candidates: false,
             },
             ..*ctx

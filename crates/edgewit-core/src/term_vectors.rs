@@ -4,6 +4,7 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
+use num_traits::AsPrimitive;
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -70,11 +71,7 @@ pub fn of(
     (id, source): (&str, &str),
 ) -> Result<Value, IndexError> {
     let mappings = &meta.mappings;
-    let chosen = asked.fields.as_ref().map(|patterns| {
-        let mut leaves = fields::leaves(mappings);
-        leaves.retain(|path| patterns.iter().any(|pattern| glob_matches(pattern, path)));
-        leaves
-    });
+    let chosen = chosen(mappings, asked);
     let mut found = match &asked.document {
         Some(document) => {
             document::check(&Rules::of(meta), ONLY_ASKED, document)?;
@@ -92,6 +89,43 @@ pub fn of(
         shown.insert(path, value);
     }
     Ok(Value::Object(shown))
+}
+
+/// How often each word is in each field of the document in `asked`, which is only in the request, on an index with `mappings`.
+///
+/// # Errors
+///
+/// `mapper_parsing_exception` for a document that the index would refuse.
+pub fn words(
+    rules: &Rules<'_>,
+    mappings: &Mappings,
+    asked: &Asked,
+) -> Result<BTreeMap<String, BTreeMap<String, u64>>, IndexError> {
+    let Some(document) = &asked.document else {
+        return Ok(BTreeMap::new());
+    };
+    document::check(rules, ONLY_ASKED, document)?;
+    let source = Value::Object(document.clone()).to_string();
+    let found = only_asked(mappings, asked, chosen(mappings, asked).as_deref(), &source);
+    let counted = |field: Field| {
+        let words = field.words.into_iter();
+        words
+            .map(|(word, places)| (word, places.len().as_()))
+            .collect()
+    };
+    Ok(found
+        .into_iter()
+        .map(|(path, field)| (path, counted(field)))
+        .collect())
+}
+
+/// The fields that `asked` names, if it names any.
+fn chosen(mappings: &Mappings, asked: &Asked) -> Option<Vec<String>> {
+    asked.fields.as_ref().map(|patterns| {
+        let mut leaves = fields::leaves(mappings);
+        leaves.retain(|path| patterns.iter().any(|pattern| glob_matches(pattern, path)));
+        leaves
+    })
 }
 
 /// The fields of a document of the index: those that keep their words, and those that `chosen` or another analyzer asks

@@ -20,6 +20,7 @@ use super::{
     fuzzy::{self, Fuzzy},
     limits,
     minimum::minimum_should_match,
+    more_like_this,
     multi_match::{self, MultiMatch},
     query::{Bool, Query},
     query_string,
@@ -149,6 +150,9 @@ impl Counter<'_> {
                     // Refused when it is compiled.
                     Err(_) => Shape::whole(Vec::new()),
                 }
+            }
+            Query::MoreLikeThis(query) => {
+                self.shape(&more_like_this::rewrite(self.ctx, query)?, scores)?
             }
             Query::QueryString(query) => Counter {
                 query_string: query.simple.is_none(),

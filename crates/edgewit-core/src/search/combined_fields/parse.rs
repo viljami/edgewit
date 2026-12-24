@@ -2,11 +2,11 @@
 
 use super::CombinedFields;
 use crate::{
-    error::{ErrorKind, IndexError},
-    json_tree::{Field, Kind, Node, Pos},
+    error::IndexError,
+    json_tree::{Field, Kind, Node},
     search::{
         full_text::Operator,
-        params::{failed, refused, required, string, unknown},
+        params::{self, failed, refused, required, string, unknown},
         query::{self, Query},
     },
 };
@@ -86,15 +86,12 @@ fn fields(param: &Field) -> Result<Vec<(String, f32)>, IndexError> {
         .iter()
         .find(|node| matches!(node.kind, Kind::Null | Kind::Array(_) | Kind::Object(_)))
     {
-        let why = if node.kind == Kind::Null {
-            let Pos { line, col } = node.pos;
-            let why = format!("Can't get text on a VALUE_NULL at {line}:{col}");
-            IndexError::of(ErrorKind::IllegalStateException, why)
-        } else {
-            IndexError::parsing(
+        let why = match params::text(node) {
+            Err(why) if node.kind == Kind::Null => why,
+            _ => IndexError::parsing(
                 format!("expected value but got [{}]", node.token()),
                 node.pos,
-            )
+            ),
         };
         return Err(unread(node.pos, why));
     }

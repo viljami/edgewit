@@ -195,8 +195,8 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             }
             return;
         }
-        // Its patterns find the fields behind the aliases.
-        Query::CombinedFields(_) => return,
+        // They find the fields behind the aliases.
+        Query::CombinedFields(_) | Query::MoreLikeThis(_) => return,
         Query::QueryString(query) => {
             if query.fields.is_empty()
                 && let Some(fields) = defaults()

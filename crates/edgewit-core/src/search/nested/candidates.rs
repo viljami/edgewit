@@ -13,6 +13,7 @@ use crate::{
     search::{
         compile::{self, Context},
         covering::TermsSet,
+        more_like_this,
         query::{Bool, Query, Range},
         query_string,
         term_pattern::TermPattern,
@@ -91,6 +92,7 @@ pub fn relaxed(ctx: &Context<'_>, query: &Query) -> Result<Query, IndexError> {
         Query::AllFields(query) => Query::AllFields(Box::new(relaxed(&ctx.all_fields(), query)?)),
         Query::Nested(nested) => relaxed(ctx, &nested.query)?,
         Query::QueryString(query) => relaxed(ctx, &query_string::expand_inside(ctx, query)?)?,
+        Query::MoreLikeThis(query) => Query::MoreLikeThis(Box::new(more_like_this::relaxed(query))),
         Query::Percolate(query) => Query::Exists {
             field: query.field.clone(),
             boost: query.boost,
@@ -133,18 +135,37 @@ pub fn required(ctx: &Context<'_>, bool: &Bool) -> Result<Vec<Query>, IndexError
 
 /// Whether `query` has a query that is compiled into the documents it finds.
 pub(super) fn has_nested(query: &Query) -> bool {
+    has(query, &|query| {
+        matches!(query, Query::Nested(_) | Query::Percolate(_))
+    })
+}
+
+/// Whether what `query` finds depends on how many objects have its words.
+pub(super) fn counts_words(query: &Query) -> bool {
+    has(query, &|query| match query {
+        Query::MoreLikeThis(_) => true,
+        Query::Nested(nested) => counts_words(&nested.query),
+        _ => false,
+    })
+}
+
+/// Whether `is_it` is true of `query` or of a query in it on the same objects.
+fn has(query: &Query, is_it: &dyn Fn(&Query) -> bool) -> bool {
+    let has = |query: &Query| has(query, is_it);
+    if is_it(query) {
+        return true;
+    }
     match query {
-        Query::Nested(_) | Query::Percolate(_) => true,
         Query::Bool(bool) => [&bool.must, &bool.filter, &bool.should, &bool.must_not]
             .into_iter()
             .flatten()
-            .any(has_nested),
-        Query::DisMax { queries, .. } => queries.iter().any(has_nested),
-        Query::Boosting(query) => has_nested(&query.positive) || has_nested(&query.negative),
-        Query::FunctionScore(query) => query.queries().any(has_nested),
-        Query::ScriptScore(query) => has_nested(&query.query),
+            .any(has),
+        Query::DisMax { queries, .. } => queries.iter().any(has),
+        Query::Boosting(query) => has(&query.positive) || has(&query.negative),
+        Query::FunctionScore(query) => query.queries().any(has),
+        Query::ScriptScore(query) => has(&query.query),
         Query::ConstantScore { filter, .. } | Query::AllFields(filter) | Query::Outside(filter) => {
-            has_nested(filter)
+            has(filter)
         }
         _ => false,
     }
@@ -186,6 +207,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         Query::MatchPhrase(_)
         | Query::MultiMatch(_)
         | Query::CombinedFields(_)
+        | Query::MoreLikeThis(_)
         | Query::CombinedWord(_)
         | Query::Blended(_)
         | Query::Places(_)
@@ -281,6 +303,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
             .collect(),
         Query::MultiMatch(_)
         | Query::CombinedFields(_)
+        | Query::MoreLikeThis(_)
         | Query::QueryString(_)
         | Query::Fuzzy(_) => return None,
     })

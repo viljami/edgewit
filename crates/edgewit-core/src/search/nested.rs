@@ -5,7 +5,7 @@
 //! document each ([`objects`]), and the inner query runs there.
 //! <https://docs.opensearch.org/3.10/query-dsl/joining/nested/>
 
-use tantivy::{DocAddress, DocId, DocSet, Score, TERMINATED, query::EnableScoring};
+use tantivy::{DocAddress, DocId, DocSet, Score, Searcher, TERMINATED, query::EnableScoring};
 
 use super::{
     boolean::scores,
@@ -63,6 +63,8 @@ pub struct Nesting<'a> {
     unscored: bool,
     /// The nearest documents of the `knn` queries in it.
     near: Option<&'a Near<'a>>,
+    /// Documents to count words in, when the objects at hand are only some.
+    counted: Option<&'a Searcher>,
     /// Whether it looks for the documents whose objects may match, not for matches.
     candidates: bool,
 }
@@ -93,6 +95,12 @@ impl<'a> Nesting<'a> {
             candidates: false,
             ..self
         }
+    }
+
+    /// The documents to count words in, when the objects at hand are only some.
+    #[must_use]
+    pub fn counted(&self) -> Option<&'a Searcher> {
+        self.counted
     }
 
     #[must_use]
