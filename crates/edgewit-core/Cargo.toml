@@ -18,6 +18,7 @@ num-traits = "0.2.19"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }
 crc32fast = "1.5.6"
+flate2 = "1.1"
 fancy-regex = "0.20.2"
 regex-automata = "0.4.19"
 tantivy = { version = "0.27.0", default-features = false, features = [
@@ -27,7 +28,6 @@ tantivy = { version = "0.27.0", default-features = false, features = [
 ] }
 tantivy-fst = "0.5.0"
 tracing = "0.1.44"
-unicode-segmentation = "1.12"
 waken_snowball = "0.1.0"
 # Encryption of data_dir (ADR 0160). Already in the tree through rustls.
 ring = "0.17.14"

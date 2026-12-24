@@ -7,12 +7,11 @@ use serde_json::{Map, Value, json};
 use super::{
     Analyzer, POSITION_GAP, Token,
     budget::MAX_BYTES,
-    builtin,
     chain::{Chain, Component},
     char_filter::CharFilter,
     filter::defined::Defined,
     offsets::unit_of_byte,
-    params::{Params, not_supported, text as setting},
+    params::{Params, text as setting},
     refusal::Refusal,
     registry::Analyzers,
     request::{self, Request},
@@ -264,12 +263,6 @@ fn of(name: &str, analyzer: &Analyzer, indexed: bool) -> Analysis {
 fn analyzer(analyzers: &Analyzers, name: &str, indexed: bool) -> Result<Analyzer, IndexError> {
     if let Some(analyzer) = analyzers.analyzer(name) {
         return Ok(analyzer);
-    }
-    if builtin::opensearch_only(name) {
-        return Err(not_supported(
-            &format!("analyzer [{name}]"),
-            "see the compatibility page",
-        ));
     }
     let scope = if indexed { "" } else { "global " };
     Err(IndexError::illegal_argument(format!(

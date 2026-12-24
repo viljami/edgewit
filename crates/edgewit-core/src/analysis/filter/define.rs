@@ -170,11 +170,7 @@ impl Filter {
             "stemmer_override" => Self::Overrides(overrides(params)?),
             "stemmer" => stemmer(params)?,
             "snowball" => {
-                let language = params.string("language");
-                Self::Stem(
-                    named::of_snowball(language.as_deref().unwrap_or("English"))
-                        .map_err(Refusal::Use)?,
-                )
+                Self::Stem(named::of_snowball(&named::language(params)).map_err(Refusal::Use)?)
             }
             "porter_stem" => Self::Stem(Stemmer::Porter),
             "arabic_stem" => Self::Stem(Stemmer::Arabic),

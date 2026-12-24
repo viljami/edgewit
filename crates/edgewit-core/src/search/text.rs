@@ -15,7 +15,7 @@ use super::{
     pairs,
 };
 use crate::{
-    analysis::{Analyzer, Token, builtin},
+    analysis::{Analyzer, Token},
     fields,
     mapping::{FieldType, Seeks, TextField},
 };
@@ -338,14 +338,10 @@ pub(super) fn named_analyzer(
     param: &str,
     name: &str,
 ) -> Result<Analyzer, crate::error::IndexError> {
-    ctx.mappings.analyzers.analyzer(name).ok_or_else(|| {
-        let why = if builtin::opensearch_only(name) {
-            "is not supported by Edgewit"
-        } else {
-            "not found"
-        };
-        shard_error(ctx, format!("[{query}] {param} [{name}] {why}"))
-    })
+    ctx.mappings
+        .analyzers
+        .analyzer(name)
+        .ok_or_else(|| shard_error(ctx, format!("[{query}] {param} [{name}] not found")))
 }
 
 /// Each distinct token text, in first-seen order, with how often it occurs.

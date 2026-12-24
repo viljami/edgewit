@@ -4,7 +4,10 @@
 use waken_snowball::Algorithm;
 
 use super::Stemmer;
-use crate::error::{ErrorKind, IndexError};
+use crate::{
+    analysis::params::Params,
+    error::{ErrorKind, IndexError},
+};
 
 /// Snowball's languages that OpenSearch's `stemmer` finds by the name of a class only, so in one spelling.
 const CLASS_ONLY: [&str; 4] = ["nepali", "serbian", "tamil", "yiddish"];
@@ -57,6 +60,13 @@ pub fn of_stemmer(language: &str) -> Result<Stemmer, IndexError> {
     })
 }
 
+/// The language that the settings of a `snowball` filter or analyzer name.
+#[must_use]
+pub fn language(params: &Params) -> String {
+    let language = params.string("language").or_else(|| params.string("name"));
+    language.unwrap_or_else(|| "English".to_owned())
+}
+
 /// Snowball's stemmer for `language`, whose first letter may be a capital.
 ///
 /// # Errors
@@ -65,40 +75,47 @@ pub fn of_stemmer(language: &str) -> Result<Stemmer, IndexError> {
 pub fn of_snowball(language: &str) -> Result<Stemmer, IndexError> {
     let mut chars = language.chars();
     let first = chars.next().map(String::from).unwrap_or_default();
-    let name = format!("{}{}", first.to_lowercase(), chars.as_str());
-    let algorithm = match name.as_str() {
-        "norwegian" => return Ok(Stemmer::Norwegian),
-        "swedish" => return Ok(Stemmer::Swedish),
-        "arabic" => Algorithm::Arabic,
-        "armenian" => Algorithm::Armenian,
-        "basque" => Algorithm::Basque,
-        "catalan" => Algorithm::Catalan,
-        "danish" => Algorithm::Danish,
-        "dutch" => Algorithm::DutchPorter,
-        "english" => return Ok(Stemmer::OlderEnglish),
-        "estonian" => Algorithm::Estonian,
-        "finnish" => Algorithm::Finnish,
-        "french" => return Ok(Stemmer::OlderFrench),
-        "german" | "german2" => return Ok(Stemmer::OlderGerman),
-        "greek" => Algorithm::Greek,
-        "hindi" => Algorithm::Hindi,
-        "hungarian" => Algorithm::Hungarian,
-        "indonesian" => Algorithm::Indonesian,
-        "irish" => Algorithm::Irish,
-        "italian" => Algorithm::Italian,
-        "lithuanian" => Algorithm::Lithuanian,
-        "nepali" => Algorithm::Nepali,
-        "porter" => Algorithm::Porter,
-        "portuguese" => Algorithm::Portuguese,
-        "romanian" => Algorithm::Romanian,
-        "russian" => Algorithm::Russian,
-        "serbian" => Algorithm::Serbian,
-        "spanish" => return Ok(Stemmer::OlderSpanish),
-        "tamil" => Algorithm::Tamil,
-        "turkish" => return Ok(Stemmer::OlderTurkish),
-        "yiddish" => Algorithm::Yiddish,
+    of_class(&format!("{}{}", first.to_uppercase(), chars.as_str()))
+}
+
+/// Snowball's stemmer whose class in Lucene is `class` and then `Stemmer`, such as `English`.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` when there is no such class.
+pub fn of_class(class: &str) -> Result<Stemmer, IndexError> {
+    let algorithm = match class {
+        "Norwegian" => return Ok(Stemmer::Norwegian),
+        "Swedish" => return Ok(Stemmer::Swedish),
+        "Arabic" => Algorithm::Arabic,
+        "Armenian" => Algorithm::Armenian,
+        "Basque" => Algorithm::Basque,
+        "Catalan" => Algorithm::Catalan,
+        "Danish" => Algorithm::Danish,
+        "Dutch" => Algorithm::DutchPorter,
+        "English" => return Ok(Stemmer::OlderEnglish),
+        "Estonian" => Algorithm::Estonian,
+        "Finnish" => Algorithm::Finnish,
+        "French" => return Ok(Stemmer::OlderFrench),
+        "German" | "German2" => return Ok(Stemmer::OlderGerman),
+        "Greek" => Algorithm::Greek,
+        "Hindi" => Algorithm::Hindi,
+        "Hungarian" => Algorithm::Hungarian,
+        "Indonesian" => Algorithm::Indonesian,
+        "Irish" => Algorithm::Irish,
+        "Italian" => Algorithm::Italian,
+        "Lithuanian" => Algorithm::Lithuanian,
+        "Nepali" => Algorithm::Nepali,
+        "Porter" => Algorithm::Porter,
+        "Portuguese" => Algorithm::Portuguese,
+        "Romanian" => Algorithm::Romanian,
+        "Russian" => Algorithm::Russian,
+        "Serbian" => Algorithm::Serbian,
+        "Spanish" => return Ok(Stemmer::OlderSpanish),
+        "Tamil" => Algorithm::Tamil,
+        "Turkish" => return Ok(Stemmer::OlderTurkish),
+        "Yiddish" => Algorithm::Yiddish,
         _ => {
-            let class = format!("{}{}", first.to_uppercase(), chars.as_str());
             return Err(IndexError::illegal_argument(format!(
                 "Invalid stemmer class specified: {class}"
             ))
