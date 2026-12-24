@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 13.1.0
 ---
 
 [Fields of ranges](../../guides/mappings/#opening-hours-bookings-and-other-ranges): `integer_range`, `long_range`, `float_range`,

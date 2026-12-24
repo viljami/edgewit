@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [13.1.0](https://github.com/viljami/edgewit/compare/v13.0.0...v13.1.0) - 2026-12-24
+
+### Added
+
+- integer_range, long_range, float_range, double_range, date_range and ip_range
+
 ## [13.0.0](https://github.com/viljami/edgewit/compare/v12.2.0...v13.0.0) - 2026-12-24
 
 ### Added
