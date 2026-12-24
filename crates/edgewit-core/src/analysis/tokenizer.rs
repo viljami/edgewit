@@ -2,8 +2,6 @@
 //! or for `standard` `<ALPHANUM>`, `<NUM>` and the script types.
 //! <https://docs.opensearch.org/3.10/analyzers/tokenizers/index/>
 
-use unicode_segmentation::UnicodeSegmentation;
-
 use super::{
     budget::{Budget, cost},
     filter::{growth::Size, letters::lowercase},
@@ -12,13 +10,19 @@ use super::{
     token::{Reads, Token},
 };
 use crate::error::IndexError;
+pub use boundaries::{HANGUL, HIRAGANA, IDEOGRAPHIC, KATAKANA};
 use classes::CharGroup;
 use grams::{Grams, Paths};
 use pattern::{Pattern, Simple};
+use tables::{STANDARD, UAX_URL_EMAIL};
 
+mod boundaries;
 mod classes;
+mod classic;
 pub mod grams;
 pub mod pattern;
+mod scanner;
+mod tables;
 mod thai;
 
 /// The longest token a tokenizer emits by default, in chars; a longer one is split, as Lucene does at its default
@@ -29,18 +33,9 @@ const NON_JOINER: char = '\u{200C}';
 /// As many bytes as [`NON_JOINER`], so that the offsets stay.
 const SPACES: &str = "   ";
 
-/// The Armenian hyphen, apostrophe and abbreviation mark, which end a word in Lucene.
-const ARMENIAN_BREAKS: [char; 3] = ['\u{58A}', '\u{55A}', '\u{55F}'];
-
 const WORD: &str = "word";
 const ALPHANUM: &str = "<ALPHANUM>";
 const NUM: &str = "<NUM>";
-const SOUTHEAST_ASIAN: &str = "<SOUTHEAST_ASIAN>";
-pub const IDEOGRAPHIC: &str = "<IDEOGRAPHIC>";
-pub const HIRAGANA: &str = "<HIRAGANA>";
-pub const KATAKANA: &str = "<KATAKANA>";
-pub const HANGUL: &str = "<HANGUL>";
-const EMOJI: &str = "<EMOJI>";
 
 /// The longest token Lucene's tokenizers can be set to emit.
 const MAX_TOKEN_LIMIT: i32 = 1_048_576;
@@ -65,6 +60,9 @@ pub enum Tokenizer {
     Paths(Paths),
     /// The words of a dictionary: see [`thai`].
     Thai,
+    Classic(usize),
+    /// `standard` with whole URLs and mail addresses.
+    UrlEmail(usize),
 }
 
 impl Tokenizer {
@@ -72,7 +70,7 @@ impl Tokenizer {
     ///
     /// # Errors
     ///
-    /// Edgewit's `illegal_argument_exception` for one that only OpenSearch has.
+    /// Those of [`Self::define`].
     pub fn named(name: &str) -> Result<Option<Self>, Refusal> {
         match name {
             "edge_ngram" => Ok(Some(Self::Grams(Grams::new(true)))),
@@ -105,13 +103,8 @@ impl Tokenizer {
             "edge_ngram" => Self::Grams(Grams::define(true, params, max_difference)?),
             "path_hierarchy" | "PathHierarchy" => Self::Paths(Paths::define(params)?),
             "thai" => Self::Thai,
-            "classic" | "uax_url_email" => {
-                return Err(super::params::not_supported(
-                    &format!("tokenizer [{kind}]"),
-                    "see the compatibility page",
-                )
-                .into());
-            }
+            "classic" => Self::Classic(classic::length(params)?),
+            "uax_url_email" => Self::UrlEmail(standard_length(params)?),
             "nGram" => return Err(renamed(kind, "ngram")),
             "edgeNGram" => return Err(renamed(kind, "edge_ngram")),
             _ => return Ok(None),
@@ -134,7 +127,10 @@ impl Tokenizer {
     #[must_use]
     pub fn longest(&self, bytes: usize) -> usize {
         let units = match self {
-            Self::Standard(max) | Self::Whitespace(max) => *max,
+            Self::Standard(max)
+            | Self::Whitespace(max)
+            | Self::Classic(max)
+            | Self::UrlEmail(max) => *max,
             Self::Persian | Self::Letter | Self::Lowercase => MAX_TOKEN_LENGTH,
             Self::CharGroup(group) => group.max(),
             Self::Grams(grams) => grams.max(),
@@ -185,8 +181,11 @@ impl Tokenizer {
     /// The tokens of `text`, at positions 0, 1, 2, ..., until `budget` is spent.
     pub fn tokenize(&self, text: &str, budget: &mut Budget) -> Vec<Token> {
         let spans = match self {
-            Self::Standard(max) => standard(text, *max),
-            Self::Persian => standard(&text.replace(NON_JOINER, SPACES), MAX_TOKEN_LENGTH),
+            Self::Standard(max) => boundaries::spans(&STANDARD, text, *max),
+            Self::Persian => {
+                let text = text.replace(NON_JOINER, SPACES);
+                boundaries::spans(&STANDARD, &text, MAX_TOKEN_LENGTH)
+            }
             Self::Whitespace(max) => runs(text, |c| !is_whitespace(c), *max),
             Self::Letter | Self::Lowercase => classes::letters(text, MAX_TOKEN_LENGTH),
             Self::Keyword => vec![(0, text.len(), WORD)],
@@ -195,6 +194,8 @@ impl Tokenizer {
             Self::CharGroup(group) => group.spans(text),
             Self::Grams(grams) => grams.spans(text, budget),
             Self::Thai => thai::spans(text),
+            Self::UrlEmail(max) => boundaries::spans(&UAX_URL_EMAIL, text, *max),
+            Self::Classic(max) => return classic::tokens(text, *max),
             Self::Paths(paths) => return paths.tokens(text, budget),
         };
         (0_u32..)
@@ -228,7 +229,7 @@ fn renamed(old: &str, new: &str) -> Refusal {
     .into()
 }
 
-/// `max_token_length` of the `standard` tokenizer and analyzer.
+/// `max_token_length` of the `standard` tokenizer and analyzer, and of `uax_url_email`.
 ///
 /// # Errors
 ///
@@ -264,59 +265,6 @@ fn char_length(params: &Params) -> Result<usize, Refusal> {
 /// A token's byte range and type.
 type Span = (usize, usize, &'static str);
 
-/// Unicode word boundaries (UAX #29), as Lucene's `StandardTokenizer` finds them: words with a letter or digit and
-/// emoji are kept, each ideograph is its own word, a run of Southeast Asian script is one word, and words over `max`
-/// chars are split.
-fn standard(text: &str, max: usize) -> Vec<Span> {
-    // Newer versions of Unicode than Lucene's keep words together at these; two spaces take as many bytes.
-    let spaced = text
-        .contains(ARMENIAN_BREAKS)
-        .then(|| text.replace(ARMENIAN_BREAKS, "  "));
-    let text = spaced.as_deref().unwrap_or(text);
-    let mut spans = Vec::new();
-    let mut southeast_asian: Option<(usize, usize)> = None;
-    for (start, segment) in text.split_word_bound_indices() {
-        let end = start + segment.len();
-        if segment.chars().all(is_southeast_asian) {
-            southeast_asian = Some((southeast_asian.map_or(start, |(from, _)| from), end));
-            continue;
-        }
-        if let Some((from, to)) = southeast_asian.take() {
-            spans.push((from, to, SOUTHEAST_ASIAN));
-        }
-        if segment.chars().any(is_ideograph) {
-            split_ideographs(start, segment, max, &mut spans);
-        } else if segment.chars().any(is_word_char) && !segment.chars().all(is_other_number) {
-            split_word(start, segment, max, &mut spans);
-        } else if segment.chars().next().is_some_and(is_emoji) {
-            spans.push((start, end, EMOJI));
-        }
-    }
-    if let Some((from, to)) = southeast_asian {
-        spans.push((from, to, SOUTHEAST_ASIAN));
-    }
-    spans
-}
-
-/// The standard tokenizer's type for a word without ideographs.
-fn kind(word: &str) -> &'static str {
-    let only = |is_script: fn(char) -> bool| {
-        word.chars().any(is_script)
-            && !word
-                .chars()
-                .any(|c| (is_word_char(c) || is_connector(c)) && !is_script(c))
-    };
-    if only(is_katakana) {
-        KATAKANA
-    } else if only(is_hangul) {
-        HANGUL
-    } else if word.chars().any(is_letter) {
-        ALPHANUM
-    } else {
-        NUM
-    }
-}
-
 /// `word`, which starts at byte `start`, in spans that end once they have `max` UTF-16 units.
 fn split_long(start: usize, word: &str, max: usize, kind: &'static str, spans: &mut Vec<Span>) {
     let mut from = start;
@@ -330,66 +278,6 @@ fn split_long(start: usize, word: &str, max: usize, kind: &'static str, spans: &
         units += c.len_utf16();
     }
     spans.push((from, start + word.len(), kind));
-}
-
-/// A word with ideographs: each ideograph alone, the runs between them as words.
-fn split_ideographs(start: usize, word: &str, max: usize, spans: &mut Vec<Span>) {
-    let mut run: Option<usize> = None;
-    for (at, c) in word.char_indices() {
-        if !is_ideograph(c) {
-            run.get_or_insert(at);
-            continue;
-        }
-        if let Some(from) = run.take() {
-            let piece = &word[from..at];
-            split_word(start + from, piece, max, spans);
-        }
-        let kind = if is_hiragana(c) {
-            HIRAGANA
-        } else {
-            IDEOGRAPHIC
-        };
-        spans.push((start + at, start + at + c.len_utf8(), kind));
-    }
-    if let Some(from) = run {
-        let piece = &word[from..];
-        split_word(start + from, piece, max, spans);
-    }
-}
-
-/// How many bytes of `text` are its first `max` UTF-16 units, or its first character.
-fn window(text: &str, max: usize) -> usize {
-    let mut units = 0;
-    text.char_indices()
-        .map(|(at, c)| (at + c.len_utf8(), c.len_utf16()))
-        .take_while(|(_, length)| {
-            units += length;
-            units <= max
-        })
-        .last()
-        .map_or_else(
-            || text.chars().next().map_or(0, char::len_utf8),
-            |(end, _)| end,
-        )
-}
-
-/// A word without ideographs. Lucene reads `max` units at a time, so a longer word is the first word in its first `max`
-/// units, and what follows that is read again.
-fn split_word(start: usize, word: &str, max: usize, spans: &mut Vec<Span>) {
-    let mut from = 0;
-    while from < word.len() {
-        let rest = &word[from..];
-        let window = &rest[..window(rest, max)];
-        let piece = if window.len() == rest.len() && from == 0 {
-            window
-        } else {
-            window.split_word_bounds().next().unwrap_or(window)
-        };
-        if piece.chars().any(is_word_char) {
-            spans.push((start + from, start + from + piece.len(), kind(piece)));
-        }
-        from += piece.len();
-    }
 }
 
 /// Lucene's `CharTokenizer`: maximal runs of chars that pass `keep`, split at `max` chars.
@@ -410,60 +298,6 @@ fn runs(text: &str, keep: fn(char) -> bool, max: usize) -> Vec<Span> {
         split_long(from, &text[from..], max, WORD, &mut spans);
     }
     spans
-}
-
-/// Letters, and the Armenian marks for emphasis, exclamation and question, which are written inside a word.
-fn is_letter(c: char) -> bool {
-    c.is_alphabetic() || matches!(c, '\u{55B}' | '\u{55C}' | '\u{55E}')
-}
-
-fn is_word_char(c: char) -> bool {
-    is_letter(c) || c.is_numeric()
-}
-
-/// Thai, Lao, Myanmar and Khmer, which Lucene's standard tokenizer keeps in runs (`<SOUTHEAST_ASIAN>`).
-fn is_southeast_asian(c: char) -> bool {
-    matches!(u32::from(c), 0x0E00..=0x0EFF | 0x1000..=0x109F | 0x1780..=0x17FF)
-}
-
-/// Numbers that are neither digits nor letters (Unicode `No`: circled, superscript, fractions), which are not words.
-fn is_other_number(c: char) -> bool {
-    matches!(u32::from(c),
-        0x00B2..=0x00B3 | 0x00B9 | 0x00BC..=0x00BE | 0x2070..=0x2089 | 0x2150..=0x215F | 0x2460..=0x24FF
-        | 0x2776..=0x2793 | 0x3192..=0x3195 | 0x3220..=0x3229 | 0x3248..=0x324F | 0x3251..=0x325F
-        | 0x3280..=0x3289 | 0x32B1..=0x32BF)
-}
-
-/// Pictographic emoji, which the standard tokenizer emits as words (`<EMOJI>`).
-fn is_emoji(c: char) -> bool {
-    matches!(u32::from(c), 0x1F000..=0x1FAFF | 0x2600..=0x27BF)
-}
-
-/// Han ideographs and Hiragana, which Lucene emits one character at a time.
-fn is_ideograph(c: char) -> bool {
-    is_hiragana(c)
-        || matches!(u32::from(c),
-            0x3400..=0x4DBF // CJK extension A
-            | 0x4E00..=0x9FFF // CJK unified ideographs
-            | 0xF900..=0xFAFF // CJK compatibility ideographs
-            | 0x20000..=0x3FFFF) // CJK extensions B and later
-}
-
-fn is_hiragana(c: char) -> bool {
-    matches!(u32::from(c), 0x3040..=0x309F)
-}
-
-fn is_katakana(c: char) -> bool {
-    matches!(u32::from(c), 0x30A0..=0x30FF | 0x31F0..=0x31FF | 0xFF66..=0xFF9F)
-}
-
-/// What may stand inside a word, such as `_` and `.` (UAX #29 `ExtendNumLet`, `MidLetter` and `MidNumLet`).
-fn is_connector(c: char) -> bool {
-    "_\u{202F}‿⁀⁔︳︴﹍﹎﹏＿'.:·‘’․‧︓﹒﹕＇．：".contains(c)
-}
-
-fn is_hangul(c: char) -> bool {
-    matches!(u32::from(c), 0x1100..=0x11FF | 0x3130..=0x318F | 0xAC00..=0xD7AF)
 }
 
 /// Java's `Character.isWhitespace`: no space that keeps words together, and the separators of ASCII.

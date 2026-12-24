@@ -11,17 +11,15 @@ use super::{
         words::{Words, stop_words},
     },
     language::Language,
-    params::{Params, not_supported},
+    params::Params,
     refusal::Refusal,
+    stemmer::named,
     tokenizer::{self, Tokenizer},
 };
 use crate::java_regex::JavaRegex;
 
-/// OpenSearch's other built-in analyzer, which Edgewit does not have.
-const OPENSEARCH_ONLY: [&str; 1] = ["snowball"];
-
 /// The names of the analyzers that are not for one language.
-const GENERAL: [&str; 7] = [
+const GENERAL: [&str; 8] = [
     "standard",
     "simple",
     "whitespace",
@@ -29,6 +27,7 @@ const GENERAL: [&str; 7] = [
     "stop",
     "pattern",
     "fingerprint",
+    "snowball",
 ];
 
 /// Every built-in analyzer with its defaults, by name.
@@ -49,23 +48,12 @@ pub fn named(name: &str) -> Option<Analyzer> {
     ALL.get(name).cloned()
 }
 
-/// Whether `name` is one of OpenSearch's built-in analyzers that Edgewit does not have.
-#[must_use]
-pub fn opensearch_only(name: &str) -> bool {
-    OPENSEARCH_ONLY.contains(&name)
-}
-
 /// The analyzer `name` that is the built-in one `kind` with the settings `params`; `None` when there is no such one.
 ///
 /// # Errors
 ///
-/// OpenSearch's error for settings it refuses, and Edgewit's for an analyzer or a setting that only OpenSearch has.
+/// OpenSearch's error for settings it refuses, and Edgewit's for a setting that only OpenSearch has.
 pub fn define(name: &str, kind: &str, params: &Params) -> Result<Option<Analyzer>, Refusal> {
-    if opensearch_only(kind) {
-        return Err(
-            not_supported(&format!("analyzer [{kind}]"), "see the compatibility page").into(),
-        );
-    }
     let stop = |default: Words| -> Result<Filter, Refusal> {
         Ok(Filter::Stop(
             stop_words(params, "stopwords", false)?.unwrap_or(default),
@@ -121,6 +109,10 @@ pub fn define(name: &str, kind: &str, params: &Params) -> Result<Option<Analyzer
                 ],
             )
         }
+        "snowball" => (
+            Tokenizer::Standard(tokenizer::MAX_TOKEN_LENGTH),
+            snowball(params)?,
+        ),
         _ => {
             let Some(language) = Language::ALL.into_iter().find(|known| known.name() == kind)
             else {
@@ -150,6 +142,34 @@ pub fn define(name: &str, kind: &str, params: &Params) -> Result<Option<Analyzer
         filters: unnamed(filters),
     });
     Ok(Some(Analyzer::new(name, chain, patterns)))
+}
+
+/// The filters of `snowball`, the analyzer that Lucene had before it had one for each language.
+fn snowball(params: &Params) -> Result<Vec<Filter>, Refusal> {
+    let language = named::language(params);
+    let words = match language.as_str() {
+        "Dutch" => Language::Dutch.stop_words(),
+        "German" | "German2" => Language::German.stop_words(),
+        "French" => Language::French.stop_words(),
+        "English" => &ENGLISH_STOP_WORDS,
+        _ => &[],
+    };
+    let mut filters = Vec::new();
+    if matches!(language.as_str(), "English" | "Porter") {
+        filters.push(Filter::EnglishPossessive);
+    }
+    let lowercase = if language == "Turkish" {
+        Lowercase::Turkish
+    } else {
+        Lowercase::Any
+    };
+    filters.push(Filter::Lowercase(lowercase));
+    filters.push(Filter::Stop(
+        stop_words(params, "stopwords", false)?.unwrap_or_else(|| Words::new(words, false)),
+    ));
+    let stemmer = named::of_class(&language).map_err(Refusal::Use)?;
+    filters.push(Filter::Stem(stemmer));
+    Ok(filters)
 }
 
 fn unnamed<T>(parts: Vec<T>) -> Vec<Component<T>> {

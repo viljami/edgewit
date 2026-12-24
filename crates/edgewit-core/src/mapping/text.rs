@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     analysis::{
-        Analyzer, builtin, params,
+        Analyzer, params,
         registry::{Analyzers, DEFAULT, DEFAULT_SEARCH, DEFAULT_SEARCH_QUOTED},
     },
     error::IndexError,
@@ -292,13 +292,9 @@ impl FieldType {
 /// Those of [`TextField::bind`].
 pub(super) fn find(analyzers: &Analyzers, name: &str) -> Result<Analyzer, IndexError> {
     analyzers.analyzer(name).ok_or_else(|| {
-        if builtin::opensearch_only(name) {
-            IndexError::mapper_parsing(format!("analyzer [{name}] is not supported by Edgewit"))
-        } else {
-            IndexError::illegal_argument(format!(
-                "analyzer [{name}] has not been configured in mappings"
-            ))
-        }
+        IndexError::illegal_argument(format!(
+            "analyzer [{name}] has not been configured in mappings"
+        ))
     })
 }
 
