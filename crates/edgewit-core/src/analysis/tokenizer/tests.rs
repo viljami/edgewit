@@ -3,7 +3,7 @@
 use rstest::rstest;
 
 use super::Tokenizer;
-use crate::analysis::budget::Budget;
+use crate::analysis::{budget::Budget, params::Params};
 
 /// `(text, start, end, type)` of each token.
 fn spans(tokenizer: &Tokenizer, text: &str) -> Vec<(String, usize, usize, &'static str)> {
@@ -85,19 +85,11 @@ fn character_tokenizers(
 #[rstest]
 #[case("standard", Some(Tokenizer::Standard(255)))]
 #[case("lowercase", Some(Tokenizer::Lowercase))]
+#[case("classic", Some(Tokenizer::Classic(255)))]
+#[case("uax_url_email", Some(Tokenizer::UrlEmail(255)))]
 #[case("nope", None)]
 fn tokenizers_by_name(#[case] name: &str, #[case] expected: Option<Tokenizer>) {
     assert_eq!(Tokenizer::named(name), Ok(expected));
-}
-
-#[test]
-fn a_tokenizer_that_edgewit_does_not_have() {
-    let refusal = Tokenizer::named("uax_url_email").unwrap_err();
-
-    assert_eq!(
-        refusal.into_error().reason,
-        "tokenizer [uax_url_email] is not supported by Edgewit: see the compatibility page"
-    );
 }
 
 /// The runs of `thai`, with a `|` between them. More of them are in the compat tests (`analyze_thai.rs`).
@@ -112,4 +104,54 @@ fn thai(#[case] text: &str, #[case] expected: &[(&str, usize, usize)]) {
         .collect();
 
     assert_eq!(spans(&thai, text), expected);
+}
+
+/// What the scanner says is a token, of each type. More of them are in the compat tests (`analysis_scanners.rs`).
+#[rstest]
+#[case::mail("uax_url_email", "x@y.com", &[("x@y.com", 0, 7, "<EMAIL>")])]
+#[case::url("uax_url_email", "é http://a.b/c", &[("é", 0, 2, "<ALPHANUM>"), ("http://a.b/c", 3, 15, "<URL>")])]
+#[case::host("uax_url_email", "example.com é", &[("example.com", 0, 11, "<URL>"), ("é", 12, 14, "<ALPHANUM>")])]
+#[case::host_with_a_dot("uax_url_email", "example.com. a", &[("example.com.", 0, 12, "<URL>"), ("a", 13, 14, "<ALPHANUM>")])]
+#[case::host_and_punctuation("uax_url_email", "example.com!a", &[("example.com", 0, 11, "<URL>"), ("a", 12, 13, "<ALPHANUM>")])]
+#[case::no_host("uax_url_email", "a.com-b x.com", &[("a.com", 0, 5, "<ALPHANUM>"), ("b", 6, 7, "<ALPHANUM>"), ("x.com", 8, 13, "<URL>")])]
+#[case::mailto("uax_url_email", "mailto:x@y.com", &[("mailto", 0, 6, "<ALPHANUM>"), ("x@y.com", 7, 14, "<EMAIL>")])]
+#[case::words("classic", "é's 中 a", &[("é's", 0, 4, "<APOSTROPHE>"), ("中", 5, 8, "<CJ>"), ("a", 9, 10, "<ALPHANUM>")])]
+#[case::hosts("classic", "a@b.c a.b-c. 1.5", &[("a@b.c", 0, 5, "<EMAIL>"), ("a.b", 6, 9, "<HOST>"), ("c", 10, 11, "<ALPHANUM>"), ("1.5", 13, 16, "<HOST>")])]
+#[case::host_without_its_dot("classic", "ab.c. x", &[("ab.c", 0, 5, "<HOST>"), ("x", 6, 7, "<ALPHANUM>")])]
+#[case::acronyms("classic", "U.S.A. AT&T 1,5", &[("U.S.A.", 0, 6, "<ACRONYM>"), ("AT&T", 7, 11, "<COMPANY>"), ("1,5", 12, 15, "<NUM>")])]
+fn addresses(
+    #[case] tokenizer: &str,
+    #[case] text: &str,
+    #[case] expected: &[(&str, usize, usize, &'static str)],
+) {
+    let tokenizer = Tokenizer::named(tokenizer).unwrap().unwrap();
+    let expected: Vec<_> = expected
+        .iter()
+        .map(|&(word, start, end, kind)| (word.to_owned(), start, end, kind))
+        .collect();
+
+    assert_eq!(spans(&tokenizer, text), expected);
+}
+
+/// `classic` leaves longer words out, and their positions stay empty.
+#[test]
+fn classic_counts_the_words_it_leaves_out() {
+    let list = Tokenizer::Classic(3).tokenize("abc abcd é", &mut Budget::default());
+    let found: Vec<_> = list
+        .iter()
+        .map(|token| (token.text.as_str(), token.position))
+        .collect();
+    assert_eq!(found, [("abc", 0), ("é", 2)]);
+}
+
+#[test]
+fn the_longest_token_of_a_definition() {
+    for (kind, expected) in [
+        ("classic", Tokenizer::Classic(4)),
+        ("uax_url_email", Tokenizer::UrlEmail(4)),
+    ] {
+        let settings = serde_json::json!({"max_token_length": 4});
+        let params = Params::new(settings.as_object().unwrap());
+        assert_eq!(Tokenizer::define(kind, &params, 1), Ok(Some(expected)));
+    }
 }

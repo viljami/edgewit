@@ -109,3 +109,46 @@ fn words_at_the_limits(#[case] stemmer: Stemmer, #[case] word: &str, #[case] ste
 fn languages_of_the_stemmer_filter(#[case] name: &str, #[case] stemmer: Option<Stemmer>) {
     assert_eq!(super::named::of_stemmer(name).ok(), stemmer);
 }
+
+/// The classes of Lucene that the filter and the analyzer `snowball` name, but for `German2`.
+#[rstest]
+#[case("Arabic", Stemmer::Snowball(Algorithm::Arabic))]
+#[case("Armenian", Stemmer::Snowball(Algorithm::Armenian))]
+#[case("Basque", Stemmer::Snowball(Algorithm::Basque))]
+#[case("Catalan", Stemmer::Snowball(Algorithm::Catalan))]
+#[case("Danish", Stemmer::Snowball(Algorithm::Danish))]
+#[case("Dutch", Stemmer::Snowball(Algorithm::DutchPorter))]
+#[case("English", Stemmer::OlderEnglish)]
+#[case("Estonian", Stemmer::Snowball(Algorithm::Estonian))]
+#[case("Finnish", Stemmer::Snowball(Algorithm::Finnish))]
+#[case("French", Stemmer::OlderFrench)]
+#[case("German", Stemmer::OlderGerman)]
+#[case("Greek", Stemmer::Snowball(Algorithm::Greek))]
+#[case("Hindi", Stemmer::Snowball(Algorithm::Hindi))]
+#[case("Hungarian", Stemmer::Snowball(Algorithm::Hungarian))]
+#[case("Indonesian", Stemmer::Snowball(Algorithm::Indonesian))]
+#[case("Irish", Stemmer::Snowball(Algorithm::Irish))]
+#[case("Italian", Stemmer::Snowball(Algorithm::Italian))]
+#[case("Lithuanian", Stemmer::Snowball(Algorithm::Lithuanian))]
+#[case("Norwegian", Stemmer::Norwegian)]
+#[case("Porter", Stemmer::Snowball(Algorithm::Porter))]
+#[case("Portuguese", Stemmer::Snowball(Algorithm::Portuguese))]
+#[case("Romanian", Stemmer::Snowball(Algorithm::Romanian))]
+#[case("Russian", Stemmer::Snowball(Algorithm::Russian))]
+#[case("Serbian", Stemmer::Snowball(Algorithm::Serbian))]
+#[case("Spanish", Stemmer::OlderSpanish)]
+#[case("Swedish", Stemmer::Swedish)]
+#[case("Tamil", Stemmer::Snowball(Algorithm::Tamil))]
+#[case("Turkish", Stemmer::OlderTurkish)]
+fn classes_of_snowball(#[case] class: &str, #[case] stemmer: Stemmer) {
+    let lower = class.to_lowercase();
+    assert_eq!(super::named::of_snowball(&lower), Ok(stemmer));
+    assert_eq!(super::named::of_class(class), Ok(stemmer));
+
+    // The analyzer takes the name as it is.
+    let error = super::named::of_class(&lower).unwrap_err();
+    assert_eq!(
+        error.reason,
+        format!("Invalid stemmer class specified: {lower}")
+    );
+}

@@ -1,8 +1,9 @@
 //! The analyzers against tokens OpenSearch 3.10.1's `_analyze` returned for the same text.
 
 use rstest::rstest;
+use serde_json::{Value, json};
 
-use super::{Analyzer, Token};
+use super::{Analyzer, Token, params::Params};
 
 fn named(name: &str) -> Analyzer {
     Analyzer::named(name).unwrap()
@@ -104,12 +105,12 @@ fn stop_words_leave_position_gaps() {
 #[case("stop")]
 #[case("english")]
 #[case("finnish")]
+#[case("snowball")]
 fn analyzers_by_name(#[case] name: &str) {
     assert_eq!(named(name).name(), name);
 }
 
 #[rstest]
-#[case("snowball")]
 #[case("nope")]
 fn names_without_an_analyzer(#[case] name: &str) {
     assert!(Analyzer::named(name).is_none());
@@ -119,4 +120,23 @@ fn names_without_an_analyzer(#[case] name: &str) {
 fn lists_of_stop_words_are_sorted() {
     assert!(super::stop_words::ALL.iter().all(|words| words.is_sorted()));
     assert!(super::filter::ENGLISH_STOP_WORDS.is_sorted());
+}
+
+/// `snowball` with its settings. The words are those of the compat tests (`analysis_scanners.rs`).
+#[rstest]
+#[case::default(json!({}), "The runner's HOUSES", &["runner", "hous"])]
+#[case::stop_words(json!({"stopwords": ["runner"]}), "The runner's HOUSES", &["the", "hous"])]
+#[case::porter(json!({"language": "Porter"}), "The runner's", &["the", "runner"])]
+#[case::no_possessive(json!({"language": "Swedish"}), "the runner's", &["the", "runner's"])]
+#[case::dutch(json!({"language": "Dutch"}), "De huizen", &["huiz"])]
+#[case::german(json!({"language": "German"}), "Die Häuser", &["haus"])]
+#[case::german2(json!({"language": "German2"}), "Die Haeuser", &["haus"])]
+#[case::french(json!({"name": "French"}), "Les maisons", &["maison"])]
+#[case::turkish(json!({"language": "Turkish"}), "ISPARTA", &["ıspar"])]
+fn snowball(#[case] settings: Value, #[case] text: &str, #[case] expected: &[&str]) {
+    let params = Params::new(settings.as_object().unwrap());
+    let analyzer = super::builtin::define("it", "snowball", &params)
+        .unwrap()
+        .unwrap();
+    assert_eq!(texts(&analyzer.analyze(text)), expected);
 }

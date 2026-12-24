@@ -148,3 +148,18 @@ fn indic_vowel_signs_become_one(#[case] written: &str, #[case] joined: &str) {
 }
 
 mod several;
+
+#[rstest]
+#[case(json!({"type": "snowball"}), "running", "run")]
+#[case(json!({"type": "snowball", "name": "french"}), "maisons", "maison")]
+#[case(json!({"type": "snowball", "name": "french", "language": "English"}), "running", "run")]
+fn snowball_takes_its_language_from_either_setting(
+    #[case] settings: Value,
+    #[case] word: &str,
+    #[case] stem: &str,
+) {
+    let Some(Filter::Stem(stemmer)) = define(&settings).unwrap() else {
+        panic!("no stemmer");
+    };
+    assert_eq!(stemmer.stem(word), stem);
+}

@@ -23,6 +23,7 @@ mod analysis_compounds;
 mod analysis_errors;
 mod analysis_filters;
 mod analysis_index;
+mod analysis_scanners;
 mod analysis_search_only;
 mod analysis_stemmers;
 mod analysis_tokenizers;

@@ -236,11 +236,6 @@ fn serde_round_trips_for_the_catalog() {
     ErrorKind::IllegalArgumentException,
     "analyzer [nope] has not been configured in mappings"
 )]
-#[case::opensearch_only(
-    "snowball",
-    ErrorKind::MapperParsingException,
-    "analyzer [snowball] is not supported by Edgewit"
-)]
 fn analyzers_that_the_index_does_not_have(
     #[case] name: &str,
     #[case] kind: ErrorKind,
