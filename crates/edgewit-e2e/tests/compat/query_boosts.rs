@@ -24,6 +24,7 @@ use crate::{
 #[case::query_string(json!({"query_string": {"query": "a", "boost": -1}}))]
 #[case::a_field_of_query_string(json!({"query_string": {"query": "a", "fields": ["t^-1"]}}))]
 #[case::a_field_of_multi_match(json!({"multi_match": {"query": "a", "fields": ["t^-1"]}}))]
+#[case::knn(json!({"knn": {"v": {"vector": [1], "k": 1, "boost": -1}}}))]
 #[tokio::test]
 async fn a_boost_below_zero_is_refused(#[case] query: Value) {
     let (status, kind, reason) = search_refused(&query).await;
@@ -57,6 +58,20 @@ async fn a_bool_names_its_boost(#[case] query: Value) {
 
     assert_eq!((status, kind.as_str()), (400, "x_content_parse_exception"));
     assert_eq!(reason, "[1:27] [bool] failed to parse field [boost]");
+}
+
+#[tokio::test]
+async fn a_script_score_is_built_with_its_boost() {
+    let script = json!({"lang": "knn", "source": "knn_score", "params": {"field": "v", "query_value": [1], "space_type": "l2"}});
+    let query =
+        json!({"script_score": {"query": {"match_all": {}}, "script": script, "boost": -1}});
+    let (status, kind, reason) = search_refused(&query).await;
+
+    assert_eq!((status, kind.as_str()), (400, "x_content_parse_exception"));
+    assert_eq!(
+        reason,
+        "Failed to build [script_score] after last required field arrived"
+    );
 }
 
 async fn search_refused(query: &Value) -> (u16, String, String) {

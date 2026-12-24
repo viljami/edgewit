@@ -33,9 +33,9 @@ async fn create_keeps_dynamic_on_object_field() {
 }
 
 #[rstest]
-#[case::knn_vector(
-    r#"{"mappings":{"properties":{"addr":{"type":"knn_vector"}}}}"#,
-    "type [knn_vector] on field [addr] is not supported by Edgewit"
+#[case::percolator(
+    r#"{"mappings":{"properties":{"addr":{"type":"percolator"}}}}"#,
+    "type [percolator] on field [addr] is not supported by Edgewit"
 )]
 #[case::percolator(
     r#"{"mappings":{"properties":{"addr":{"type":"percolator"}}}}"#,

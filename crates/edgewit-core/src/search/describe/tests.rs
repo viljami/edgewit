@@ -59,6 +59,8 @@ fn shown(body: &Value) -> String {
 #[case(json!({"constant_score": {"filter": {"term": {"k": "a"}}, "boost": 2}}), "(ConstantScore(ConstantScore(k:a)))^2.0")]
 #[case(json!({"prefix": {"k": "a"}}), "k:a*")]
 #[case(json!({"wildcard": {"k": "a*b"}}), "k:a*b")]
+#[case(json!({"script_score": {"query": {"term": {"k": "a"}}, "script": {"lang": "knn", "source": "knn_score"}}}),
+    "script_score (ConstantScore(k:a), knn_score)")]
 fn queries_are_shown_as_lucene_shows_them(#[case] body: Value, #[case] expected: &str) {
     assert_eq!(shown(&body), expected);
 }

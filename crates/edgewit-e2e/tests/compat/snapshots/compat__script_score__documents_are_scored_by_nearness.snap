@@ -1,0 +1,19 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_score.rs
+expression: lines
+---
+[
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"query_value\":[1,1],\"space_type\":\"l2\"},\"source\":\"knn_score\"}}}} => 5: 0:1.00000 1:0.33333 3:0.33333 2:0.08889 4:0.00000",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"query_value\":[1,1],\"space_type\":\"cosinesimil\"},\"source\":\"knn_score\"}}}} => 5: 0:1.00000 1:1.00000 2:0.99853 3:0.50000 4:0.00000",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"query_value\":[1,1],\"space_type\":\"innerproduct\"},\"source\":\"knn_score\"}}}} => 5: 2:7.50000 1:5.00000 0:3.00000 3:1.00000 4:0.00000",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"query_value\":[1,1],\"space_type\":\"l1\"},\"source\":\"knn_score\"}}}} => 5: 0:1.00000 1:0.33333 3:0.33333 2:0.18182 4:0.00000",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"query_value\":[1,1],\"space_type\":\"linf\"},\"source\":\"knn_score\"}}}} => 5: 0:1.00000 1:0.50000 3:0.50000 2:0.28571 4:0.00000",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"query_value\":[1,1],\"space_type\":\"L2\"},\"source\":\"knn_score\"}}}} => 5: 0:1.00000 1:0.33333 3:0.33333 2:0.08889 4:0.00000",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"y\",\"query_value\":[1,1],\"space_type\":\"l2\"},\"source\":\"knn_score\"}}}} => 5: 0:1.00000 1:0.04762 2:0.00000 3:0.00000 4:0.00000",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"b\",\"query_value\":[3],\"space_type\":\"hamming\"},\"source\":\"knn_score\"}}}} => 5: 0:0.50000 1:0.33333 2:0.14286 3:0.00000 4:0.00000",
+  "{\"query\":{\"script_score\":{\"boost\":2,\"min_score\":0.3,\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"query_value\":[1,1],\"space_type\":\"l2\"},\"source\":\"knn_score\"}}}} => 3: 0:2.00000 1:0.66667 3:0.66667",
+  "{\"query\":{\"script_score\":{\"query\":{\"term\":{\"k\":\"b\"}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"f\",\"query_value\":[1,1],\"space_type\":\"l2\"},\"source\":\"knn_score\"}}}} => 2: 3:0.33333 2:0.08889",
+  "{\"query\":{\"nested\":{\"path\":\"n\",\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"n.f\",\"query_value\":[1,1],\"space_type\":\"l2\"},\"source\":\"knn_score\"}}},\"score_mode\":\"max\"}}} => 2: 0:1.00000 2:0.50000",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"n.f\",\"query_value\":[1,1],\"space_type\":\"l2\"},\"source\":\"knn_score\"}}}} => 5: 0:0.00000 1:0.00000 2:0.00000 3:0.00000 4:0.00000",
+  "{\"query\":{\"script_score\":{\"query\":{\"match_all\":{}},\"script\":{\"lang\":\"knn\",\"params\":{\"field\":\"zz\",\"query_value\":[1,1],\"space_type\":\"l2\"},\"source\":\"knn_score\"}}}} => 400 query_shard_exception: failed to create query: Incompatible field_type for l2 space. The field type must be knn_vector."
+]
