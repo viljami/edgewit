@@ -1,0 +1,79 @@
+---
+title: 'The pump did not fail'
+description: 'Edgewit has the text queries that look at more than words: intervals, span queries, combined_fields and more_like_this.'
+date: 2026-12-25T09:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A search for "pump failed" finds the pump that did not. Four queries read more closely.'
+---
+
+A ship's engineer searches ten years of maintenance notes for `pump failed`. The first page has these:
+
+| | Title | Note |
+|---|---|---|
+| 1 | Bilge | Pump failed at sea, impeller worn |
+| 2 | Bilge | Pump has not failed since the new impeller |
+| 3 | Fuel | Filter failed, pump fine |
+| 4 | Cooling pump | Failed on start, seal worn |
+
+All four have both words. One is the answer.
+
+## In this order, this close
+
+```json
+{"query": {"intervals": {"note": {"match": {
+  "query": "pump failed", "max_gaps": 2, "mode": "ordered"
+}}}}}
+```
+
+`pump`, then `failed`, with at most two words between. That leaves 1 and 2.
+
+## But not after "not"
+
+```json
+{"query": {"span_not": {
+  "include": {"span_near": {"clauses": [
+    {"span_term": {"note": "pump"}}, {"span_term": {"note": "failed"}}
+  ], "slop": 2, "in_order": true}},
+  "exclude": {"span_term": {"note": "not"}}
+}}}
+```
+
+The words between may be anything except `not`. That leaves 1.
+
+## Wherever it was written
+
+Note 4 is a pump that failed too, with the pump in its title. A query on one field misses it.
+
+```json
+{"query": {"combined_fields": {
+  "query": "pump failed", "fields": ["title", "note"], "operator": "and"
+}}}
+```
+
+To this query title and note are one text, so it finds all four, 4 among them. The words count by how rare they are in both together.
+
+## What else is like it
+
+The engineer opens note 1. Has this happened before? Nobody has to think of the words:
+
+```json
+{"query": {"more_like_this": {
+  "fields": ["note"], "like": {"_id": "1"}, "min_term_freq": 1, "min_doc_freq": 1
+}}}
+```
+
+Edgewit takes the words that tell note 1 from the others, and finds notes with at least 30 % of them. Note 2 comes first, with an impeller, then 4, with
+something worn.
+
+## Checked against OpenSearch
+
+We let scripts write queries at random and sent each to both servers: 1,900 for spans, 1,290 for `combined_fields`, 1,450 for `more_like_this`. The hits and their scores are the same.
+
+`more_like_this` was the odd one. It keeps 25 words, and in a small index dozens of words tell equally much. Which 25 depends on the order in which a Java `HashMap` hands them out. So
+Edgewit puts them in that order too.
+
+The comparison also found an old mistake of ours: `"minimum_should_match": "2<70%"` asked for one word in every query. It now asks for all of two words, and for 70 % of more.
+
+Read on in [Words near each other](../../guides/words-near-each-other/), [Several fields at once](../../guides/several-fields/) and
+[Similar documents](../../guides/similar-documents/). `intervals` came in 15.4.0, the spans in 16.1.0 and `combined_fields` in 16.2.0; `more_like_this` completes the four in vNEXT.
