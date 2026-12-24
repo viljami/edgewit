@@ -3,8 +3,8 @@
 use serde_json::{Map, Value};
 
 use super::{
-    FieldType, Options, Properties, alias, binary, constant, date, flat, given, malformed, multi,
-    normalizer, options, parse_properties, scaled, text, token_count, types, wildcard,
+    FieldType, Options, Properties, alias, binary, constant, date, feature, flat, given, malformed,
+    multi, normalizer, options, parse_properties, scaled, text, token_count, types, wildcard,
 };
 use crate::{analysis::params, error::IndexError};
 
@@ -128,6 +128,9 @@ fn set_param(
         ("type", _) => true,
         _ if token_count::is_marked(options, path) => {
             token_count::set(options, path, name, param, value)?
+        }
+        (_, field) if feature::is_feature(field) => {
+            feature::set(options, path, (name, field), param, value)?
         }
         (_, field)
             if !matches!(field, FieldType::Object(_))

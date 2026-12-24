@@ -474,6 +474,7 @@ impl Counter<'_> {
             | Query::ConstantScore { boost, .. } => *boost = 1.0,
             Query::Range(range) => range.boost = 1.0,
             Query::Shape(query) => query.boost = 1.0,
+            Query::RankFeature(query) => query.boost = 1.0,
             Query::Bool(query) => query.boost = 1.0,
             Query::MatchPhrase(query) => query.boost = 1.0,
             Query::TermPattern(query) => query.boost = 1.0,

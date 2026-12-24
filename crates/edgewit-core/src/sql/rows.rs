@@ -256,6 +256,8 @@ pub fn cell(kind: &FieldType, value: &Value) -> Value {
         FieldType::Boolean
         | FieldType::Object(_)
         | FieldType::FlatObject
+        | FieldType::RankFeature
+        | FieldType::RankFeatures
         | FieldType::GeoShape(_)
         | FieldType::Range(_)
         | FieldType::Completion(_)

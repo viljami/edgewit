@@ -4,8 +4,8 @@
 use serde_json::Value;
 
 use super::{
-    FieldType, MappingUpdate, Mappings, constant, given as shared, malformed, normalizer, shape,
-    token_count, wildcard, words,
+    FieldType, MappingUpdate, Mappings, constant, feature, given as shared, malformed, normalizer,
+    shape, token_count, wildcard, words,
 };
 use crate::{error::IndexError, fields};
 
@@ -99,6 +99,7 @@ impl Mappings {
                 let [from, to] = [&self.options, &update.options].map(|options| {
                     let mut fixed = shared::fixed(options, &path, field);
                     fixed.extend(token_count::fixed(options, &path));
+                    fixed.extend(feature::fixed(options, &path, field));
                     let constant = constant::value_of(options, &path);
                     fixed.extend(constant.map(|value| ("value", value.to_owned())));
                     fixed
@@ -136,6 +137,6 @@ impl Mappings {
     }
 }
 
-fn is_off(options: Option<&serde_json::Map<String, Value>>, param: &str) -> bool {
+pub(super) fn is_off(options: Option<&serde_json::Map<String, Value>>, param: &str) -> bool {
     options.and_then(|options| options.get(param)) == Some(&Value::Bool(false))
 }

@@ -141,6 +141,9 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             ),
             query.boost,
         ),
+        Query::RankFeature(query) => {
+            boosted(super::rank_feature::describe(mappings, query), query.boost)
+        }
         Query::Geo { field, .. } => format!("geo({field})"),
         Query::Shape(query) => boosted(format!("geo_shape({})", query.field), query.boost),
     }

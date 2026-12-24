@@ -163,6 +163,8 @@ fn kind_of(field: &FieldType) -> Option<SortKind> {
         | FieldType::Completion(_)
         | FieldType::Binary(_)
         | FieldType::FlatObject
+        | FieldType::RankFeature
+        | FieldType::RankFeatures
         | FieldType::Knn(_)
         | FieldType::Alias(_)
         | FieldType::Multi(_) => {

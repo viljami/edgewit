@@ -2,17 +2,31 @@
 
 use tantivy::query::{AllQuery, BooleanQuery, EmptyQuery, Occur};
 
-use super::{Compiled, Context, access::is_searchable, constant};
+use super::{Compiled, Context, access::is_searchable, constant, shard_error};
 use crate::search::{
     column::{ColumnQuery, Test},
     multi_match::expand,
     source::glob,
 };
 use crate::{
+    error::IndexError,
     fields,
     mapping::{FieldType, Mappings, Properties},
     store::{FIELDS, NORMS},
 };
+
+/// The `exists` query on `path`.
+///
+/// # Errors
+///
+/// OpenSearch's `query_shard_exception` for a `rank_features` field, which only the names in it are asked for.
+pub fn query(ctx: &Context<'_>, path: &str, boost: f32) -> Result<Compiled, IndexError> {
+    if let Some(FieldType::RankFeatures) = fields::lookup(ctx.mappings, path) {
+        let why = "failed to create query: [rank_features] fields do not support [exists] queries";
+        return Err(shard_error(ctx, why.to_owned()));
+    }
+    Ok(exists(ctx, path, boost))
+}
 
 /// Documents with a value of the field at `path`, of a field in the object there, or of one that the pattern `path` matches.
 #[must_use]

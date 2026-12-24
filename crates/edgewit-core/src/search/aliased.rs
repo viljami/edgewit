@@ -73,6 +73,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings) {
         | Query::Geo { field, .. } => field,
         Query::Range(query) => &mut query.field,
         Query::Shape(query) => &mut query.field,
+        Query::RankFeature(query) => &mut query.field,
         Query::Match(query) => &mut query.field,
         Query::MatchPhrase(query) => &mut query.field,
         Query::PhrasePrefix(query) => &mut query.field,

@@ -4,7 +4,7 @@
 use super::{lookup, metadata};
 use crate::{
     error::IndexError,
-    mapping::{FieldType, Mappings},
+    mapping::{FieldType, Mappings, is_feature},
 };
 
 /// OpenSearch's error for sorting or aggregating on a `text` field, which has no per-document values.
@@ -46,6 +46,10 @@ pub fn with_doc_values<'a>(
         Some(FieldType::Text(_)) if mappings.has_fielddata(path) => Ok(Some(&FieldType::Keyword)),
         Some(FieldType::Text(_)) => Err(fielddata_disabled(path)),
         Some(field @ FieldType::Completion(_)) => Err(no_fielddata(path, field.name())),
+        Some(field) if is_feature(field) => Err(IndexError::illegal_argument(format!(
+            "[{}] fields do not support sorting, scripting or aggregating",
+            field.name()
+        ))),
         Some(field) if !mappings.has_doc_values(path) => {
             Err(IndexError::illegal_argument(format!(
                 "Can't load fielddata on [{path}] because fielddata is unsupported on fields of type [{}]. Use doc \

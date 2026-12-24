@@ -2,16 +2,15 @@
 //! What a query means for an index's fields is decided later, per shard (`compile`).
 //! <https://docs.opensearch.org/3.10/query-dsl/>
 
-use std::ops::Bound;
-
 use serde_json::Value;
 
 use crate::{
-    aggs::zone::Zone,
     error::IndexError,
     json_tree::{Field, Kind, Node},
-    ranges::Relation,
 };
+
+pub use range::Range;
+use range::range;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Query {
@@ -77,6 +76,8 @@ pub enum Query {
     Nested(super::nested::Nested),
     /// The documents with the nearest vectors.
     Knn(super::knn::Knn),
+    /// Documents with a number to score by.
+    RankFeature(super::rank_feature::RankFeature),
     ScriptScore(Box<super::script_score::ScriptScore>),
     /// `constant_score`: `filter`, every match scored `boost`.
     ConstantScore {
@@ -85,43 +86,6 @@ pub enum Query {
     },
     /// The query of a role: it reads every field, also those that the user may not see.
     AllFields(Box<Query>),
-}
-
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct Range {
-    pub field: String,
-    pub gt: Option<Value>,
-    pub gte: Option<Value>,
-    pub lt: Option<Value>,
-    pub lte: Option<Value>,
-    pub format: Option<String>,
-    /// Of the dates without an offset; UTC when not given.
-    pub zone: Zone,
-    /// How the ranges of a range field lie to it; other fields have none.
-    pub relation: Relation,
-    pub boost: f32,
-}
-
-impl Range {
-    /// Whether it has no bound, so that any value is in it.
-    #[must_use]
-    pub fn is_unbounded(&self) -> bool {
-        [&self.gt, &self.gte, &self.lt, &self.lte]
-            .iter()
-            .all(|bound| bound.is_none())
-    }
-
-    /// The bounds as texts, for a field that compares its values as such.
-    #[must_use]
-    pub fn texts(&self) -> (Bound<String>, Bound<String>) {
-        let bound = |included: &Option<Value>, excluded: &Option<Value>| match (included, excluded)
-        {
-            (_, Some(value)) => Bound::Excluded(super::compile::text(value)),
-            (Some(value), None) => Bound::Included(super::compile::text(value)),
-            (None, None) => Bound::Unbounded,
-        };
-        (bound(&self.gte, &self.gt), bound(&self.lte, &self.lt))
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -199,6 +163,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "match_phrase_prefix" => super::phrase_prefix::parse(body),
         "nested" => super::nested::parse(body),
         "knn" => super::knn::parse(body),
+        "rank_feature" => super::rank_feature::parse(body),
         "script_score" => super::script_score::parse(body),
         "constant_score" => super::constant_score::parse(body),
         "_geo_bucket" => super::geo_query::bucket(body),
@@ -407,68 +372,6 @@ fn terms(body: &Node) -> Result<Query, IndexError> {
     })
 }
 
-fn range(body: &Node) -> Result<Query, IndexError> {
-    let field = single_field("range", body)?;
-    let params = object("range", &field.value)?;
-    let mut range = Range {
-        field: field.name.clone(),
-        boost: 1.0,
-        ..Range::default()
-    };
-    // The bounds that `from` and `to` give are in the range unless these say otherwise.
-    let mut is_in = [true, true];
-    for param in params {
-        let value = || match &param.value.kind {
-            Kind::Null => None,
-            _ => Some(param.value.to_value()),
-        };
-        match param.name.as_str() {
-            "gt" => range.gt = value(),
-            "gte" | "from" => range.gte = value(),
-            "lt" => range.lt = value(),
-            "lte" | "to" => range.lte = value(),
-            "format" => range.format = param.value.as_str().map(str::to_owned),
-            "boost" => range.boost = boost("range", &param.value)?,
-            "time_zone" => {
-                let id = super::full_text::no_null("range", param)?;
-                range.zone = Zone::of_query(&super::full_text::text(id))?;
-            }
-            "relation" => range.relation = relation(param)?,
-            "include_lower" => is_in[0] = param.value.to_value() != false,
-            "include_upper" => is_in[1] = param.value.to_value() != false,
-            "_name" => {}
-            _ => return Err(unsupported("range", param)),
-        }
-    }
-    if !is_in[0] {
-        range.gt = range.gt.or(range.gte.take());
-    }
-    if !is_in[1] {
-        range.lt = range.lt.or(range.lte.take());
-    }
-    Ok(Query::Range(range))
-}
-
-/// How the ranges of a document should lie to that of the query.
-fn relation(param: &Field) -> Result<Relation, IndexError> {
-    let given = super::full_text::text(super::full_text::no_null("range", param)?);
-    Ok(match given.to_lowercase().as_str() {
-        "intersects" => Relation::Intersects,
-        "within" => Relation::Within,
-        "contains" => Relation::Contains,
-        "disjoint" => {
-            return Err(IndexError::illegal_argument(format!(
-                "[range] query does not support relation [{given}]"
-            )));
-        }
-        _ => {
-            return Err(IndexError::illegal_argument(format!(
-                "{given} is not a valid relation"
-            )));
-        }
-    })
-}
-
 fn ids(body: &Node) -> Result<Query, IndexError> {
     let mut boost_value = 1.0;
     let mut values = Vec::new();
@@ -495,5 +398,6 @@ fn ids(body: &Node) -> Result<Query, IndexError> {
 }
 
 mod bool_query;
+mod range;
 #[cfg(test)]
 mod tests;

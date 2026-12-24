@@ -14,6 +14,7 @@ use crate::{
 
 pub use completion::{CompletionField, ContextField, ContextKind};
 pub(crate) use constant::misfit;
+pub use feature::is_feature;
 use field::parse_field;
 pub use knn::{KnnField, SearchedBy, has_direction, has_length};
 pub use malformed::Skips;
@@ -197,6 +198,10 @@ pub enum FieldType {
     GeoShape(ShapeField),
     /// Ranges, whose ends are of this type ([`crate::ranges`]).
     Range(Box<FieldType>),
+    /// A number that a `rank_feature` query scores by ([`crate::features`]).
+    RankFeature,
+    /// Such numbers by name.
+    RankFeatures,
     /// One of the others but `text` and objects, with multi-fields ([`multi`]).
     Multi(Box<multi::MultiField>),
 }
@@ -315,6 +320,7 @@ mod constant;
 mod copies;
 mod date;
 mod dynamic;
+mod feature;
 mod field;
 pub(crate) mod flat;
 mod given;

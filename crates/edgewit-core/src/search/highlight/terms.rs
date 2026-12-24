@@ -178,6 +178,7 @@ impl Collector<'_> {
             | Query::Exists { .. }
             | Query::Ids { .. }
             | Query::Knn(_)
+            | Query::RankFeature(_)
             | Query::Geo { .. }
             | Query::Shape(_) => {}
         }

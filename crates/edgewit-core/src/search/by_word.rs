@@ -86,7 +86,7 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
             let start = starting_with(&query.field, text, query.boost);
             return Some(Query::TermPattern(start));
         }
-        (FieldType::Binary(_), _)
+        (FieldType::Binary(_) | FieldType::RankFeature | FieldType::RankFeatures, _)
             if query.last_is_prefix && Analyzer::standard().ends_with_word(&text) =>
         {
             let start = starting_with(&query.field, text, query.boost);
@@ -318,6 +318,8 @@ fn holds_values(field: &FieldType) -> bool {
         FieldType::Text(_)
             | FieldType::Completion(_)
             | FieldType::Binary(_)
+            | FieldType::RankFeature
+            | FieldType::RankFeatures
             | FieldType::GeoPoint
             | FieldType::GeoShape(_)
             | FieldType::Object(_)

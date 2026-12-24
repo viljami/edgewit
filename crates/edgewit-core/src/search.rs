@@ -48,6 +48,8 @@ pub mod profile;
 pub mod query;
 pub mod query_string;
 pub mod ranges;
+pub mod rank_feature;
+
 mod render_hit;
 pub mod request;
 pub mod rescore;
