@@ -139,6 +139,16 @@ pub(crate) fn multi_fields<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a
     whole(&mappings.properties, path).map(FieldType::fields)
 }
 
+/// Where a document has the values of the field at `path`: at the field it is a multi-field of, if it is one.
+#[must_use]
+pub fn source_path<'a>(mappings: &Mappings, path: &'a str) -> &'a str {
+    path.rsplit_once('.')
+        .filter(|(outer, name)| {
+            multi_fields(mappings, outer).is_some_and(|fields| fields.contains_key(*name))
+        })
+        .map_or(path, |(outer, _)| outer)
+}
+
 /// As [`lookup_in`], with the field's multi-fields.
 pub(crate) fn whole<'a>(mut properties: &'a Properties, path: &str) -> Option<&'a FieldType> {
     let mut parts = path.split('.').peekable();

@@ -280,12 +280,8 @@ fn bytes(value: &Indexed) -> Option<Vec<u8>> {
 /// that it is a multi-field of
 /// included.
 fn as_given(mappings: &Mappings, source: &str, path: &str) -> Vec<Value> {
-    let whole = path.rsplit_once('.').and_then(|(outer, _)| {
-        let of = fields::lookup(mappings, outer)?;
-        (!matches!(of, FieldType::Object(_))).then_some(outer)
-    });
     let source = serde_json::from_str(source).unwrap_or(Value::Null);
-    match value_at(&source, whole.unwrap_or(path)) {
+    match value_at(&source, fields::source_path(mappings, path)) {
         None | Some(Value::Null) => Vec::new(),
         Some(Value::Array(items)) => items.clone(),
         Some(value) => vec![value.clone()],

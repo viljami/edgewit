@@ -128,7 +128,7 @@ impl Column {
     pub fn of_field(name: String, mappings: &Mappings) -> Option<Self> {
         let kind = fields::lookup(mappings, &name)?.clone();
         Some(Self {
-            path: mappings.target(&name).into_owned(),
+            path: fields::source_path(mappings, &mappings.target(&name)).to_owned(),
             ..Self::plain(name, kind)
         })
     }
@@ -173,7 +173,7 @@ pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<Column>, SqlE
                 Ok(Column {
                     name: name.to_owned(),
                     alias: column.alias.clone(),
-                    path: mappings.target(name).into_owned(),
+                    path: fields::source_path(mappings, &mappings.target(name)).to_owned(),
                     kind: match &computed {
                         Some(computed) => computed.bound.kind.clone(),
                         None => field_kind(name, mappings)?.into(),

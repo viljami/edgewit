@@ -239,6 +239,8 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
             return Err(no_ranges(agg));
         }
         AggKind::GeoDistance(rings) if rings.rings.is_empty() => return Err(no_ranges(agg)),
+        // OpenSearch has nothing to sample then, and looks no further.
+        AggKind::Sampler(asked) if asked.each.is_some() && is_missing(agg, &typed) => {}
         AggKind::Sampler(asked) => asked.check(&agg.subs)?,
         AggKind::AutoDates(asked) => asked.check()?,
         AggKind::Varied(asked) => asked.check(&agg.name)?,
@@ -385,6 +387,11 @@ fn accepted(agg: &Agg, typed: &Typed) -> Result<Option<Accept>, IndexError> {
             err
         }
     })
+}
+
+/// Whether no document has a value for `agg`.
+fn is_missing(agg: &Agg, typed: &Typed) -> bool {
+    *typed == Typed::Unmapped && agg.source.missing.is_none()
 }
 
 fn no_ranges(agg: &Agg) -> IndexError {
