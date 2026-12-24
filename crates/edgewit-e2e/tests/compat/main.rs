@@ -210,6 +210,7 @@ mod suggest;
 mod tasks;
 mod templates;
 mod term_pattern;
+mod term_vectors;
 mod terms_include;
 mod text_parameters;
 mod text_terms;
