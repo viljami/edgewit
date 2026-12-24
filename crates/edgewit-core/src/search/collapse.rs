@@ -377,10 +377,11 @@ fn inner_hits_of(
             value: value.clone(),
             boost: 1.0,
         };
-        let found = super::search(
-            targets,
-            &sub(options, with_filter(&request.hits_query(), term)),
-        )?;
+        let mut group = sub(options, with_filter(&request.hits_query(), term));
+        // An alias or a role hides documents from the group as from the request.
+        group.filters.clone_from(&request.filters);
+        group.narrow.boosts.clone_from(&request.narrow.boosts);
+        let found = super::search(targets, &group)?;
         inner.insert(
             name.clone(),
             json!({"hits": {
@@ -396,3 +397,6 @@ fn inner_hits_of(
 fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().to_owned()
 }
+
+#[cfg(test)]
+mod tests;
