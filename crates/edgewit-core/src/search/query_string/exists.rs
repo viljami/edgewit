@@ -1,7 +1,7 @@
 //! A lone `*`, and `_exists_`: the documents that have a field.
 
 use super::{ast::Node, expand::Expander};
-use crate::search::query::Query;
+use crate::{mapping::FieldType, search::query::Query};
 
 impl Expander<'_> {
     /// `field:*` and `_exists_:field`: the documents that have the field a clause names, or the one its group or
@@ -36,7 +36,9 @@ impl Expander<'_> {
 
     /// `*` on the listed fields: the documents that have one, scored as a word that each field has.
     pub(super) fn any(&self, boost: f32) -> Query {
-        let fields = self.weighted(None, |_| true).into_iter();
+        let searched =
+            |field: &FieldType| !matches!(field, FieldType::GeoPoint | FieldType::GeoShape(_));
+        let fields = self.weighted(None, searched).into_iter();
         self.best_of(
             fields
                 .map(|(field, weight)| Query::Exists {
