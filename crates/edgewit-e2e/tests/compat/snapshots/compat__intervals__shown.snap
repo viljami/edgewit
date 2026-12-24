@@ -1,0 +1,391 @@
+---
+source: crates/edgewit-e2e/tests/compat/intervals.rs
+expression: all
+---
+{
+  "{all_of:{intervals:[{match:{query:quick}},{match:{query:quick}},{match:{query:fox}}],ordered:true}}": [
+    "t:ORDERED(quick,quick,fox)",
+    [
+      {
+        "al": [
+          "<em>quick</em> <em>quick</em> brown brown <em>fox</em> <em>fox</em>"
+        ],
+        "t": [
+          "<em>quick</em> <em>quick</em> brown brown <em>fox</em> <em>fox</em>"
+        ]
+      }
+    ]
+  ],
+  "{any_of:{intervals:[]}}": [
+    "t:or()",
+    []
+  ],
+  "{any_of:{intervals:[{match:{query:quick}},{match:{query:quick brown}},{match:{query:quick}}]}}": [
+    "t:or(UNORDERED(quick,brown),quick)",
+    [
+      {
+        "al": [
+          "the <em>quick</em> <em>brown</em> fox jumps over the lazy dog"
+        ],
+        "t": [
+          "the <em>quick</em> <em>brown</em> fox jumps over the lazy dog"
+        ]
+      },
+      {
+        "al": [
+          "fox <em>quick</em> the <em>brown</em> dog"
+        ],
+        "t": [
+          "fox <em>quick</em> the <em>brown</em> dog"
+        ]
+      },
+      {
+        "al": [
+          "<em>quick</em> <em>quick</em> <em>brown</em> <em>brown</em> fox fox"
+        ],
+        "t": [
+          "<em>quick</em> <em>quick</em> <em>brown</em> <em>brown</em> fox fox"
+        ]
+      },
+      {
+        "al": [
+          "<em>brown</em> <em>quick</em>"
+        ],
+        "t": [
+          "<em>brown</em> <em>quick</em>"
+        ]
+      }
+    ]
+  ],
+  "{match:{analyzer:graph,max_gaps:0,ordered:true,query:ny city}}": [
+    "t:or(BLOCK(new,york,city),BLOCK(ny,city))",
+    [
+      {
+        "al": [
+          "<em>ny</em> <em>city</em>"
+        ],
+        "t": [
+          "<em>ny</em> <em>city</em>"
+        ]
+      }
+    ]
+  ],
+  "{match:{analyzer:stopped,max_gaps:0,ordered:true,query:the fox jumps the dog}}": [
+    "t:BLOCK(EXTEND(fox,1,0),jumps,EXTEND(dog,1,0))",
+    []
+  ],
+  "{match:{filter:{after:{wildcard:{pattern:f?od}}},query:cold}}": [
+    "t:CONTAINED_BY(cold,EXTEND(FOLLOWING(MultiTerm(f?od)),0,2147483647))",
+    [
+      {
+        "al": [
+          "my favorite <em>food</em> is <em>cold</em> porridge"
+        ],
+        "t": [
+          "my favorite <em>food</em> is <em>cold</em> porridge"
+        ]
+      }
+    ]
+  ],
+  "{match:{filter:{before:{prefix:{prefix:po}}},query:cold}}": [
+    "t:CONTAINED_BY(cold,EXTEND(PRECEDING(MultiTerm(po*)),2147483647,0))",
+    [
+      {
+        "al": [
+          "my favorite food is <em>cold</em> <em>porridge</em>"
+        ],
+        "t": [
+          "my favorite food is <em>cold</em> <em>porridge</em>"
+        ]
+      },
+      {
+        "al": [
+          "when it's <em>cold</em> my favorite food is <em>porridge</em>"
+        ],
+        "t": [
+          "when it's <em>cold</em> my favorite food is <em>porridge</em>"
+        ]
+      },
+      {
+        "al": [
+          "<em>cold</em> <em>cold</em> <em>porridge</em> is <em>cold</em>"
+        ],
+        "t": [
+          "<em>cold</em> <em>cold</em> <em>porridge</em> is <em>cold</em>"
+        ]
+      }
+    ]
+  ],
+  "{match:{filter:{contained_by:{match:{query:fox dog}}},query:quick}}": [
+    "t:CONTAINED_BY(quick,UNORDERED(fox,dog))",
+    [
+      {
+        "al": [
+          "<em>fox</em> <em>quick</em> the brown <em>dog</em>"
+        ],
+        "t": [
+          "<em>fox</em> <em>quick</em> the brown <em>dog</em>"
+        ]
+      }
+    ]
+  ],
+  "{match:{filter:{containing:{match:{query:brown}}},query:quick fox}}": [
+    "t:CONTAINING(UNORDERED(quick,fox),brown)",
+    [
+      {
+        "al": [
+          "the <em>quick</em> <em>brown</em> <em>fox</em> jumps over the lazy dog"
+        ],
+        "t": [
+          "the <em>quick</em> <em>brown</em> <em>fox</em> jumps over the lazy dog"
+        ]
+      },
+      {
+        "al": [
+          "<em>quick</em> <em>quick</em> <em>brown</em> <em>brown</em> <em>fox</em> <em>fox</em>"
+        ],
+        "t": [
+          "<em>quick</em> <em>quick</em> <em>brown</em> <em>brown</em> <em>fox</em> <em>fox</em>"
+        ]
+      }
+    ]
+  ],
+  "{match:{filter:{not_contained_by:{fuzzy:{term:quikc}}},query:fox}}": [
+    "t:NOT_CONTAINED_BY(fox,MultiTerm(quikc))",
+    [
+      {
+        "al": [
+          "the quick brown <em>fox</em> jumps over the lazy dog"
+        ],
+        "t": [
+          "the quick brown <em>fox</em> jumps over the lazy dog"
+        ]
+      },
+      {
+        "al": [
+          "<em>fox</em> quick the brown dog"
+        ],
+        "t": [
+          "<em>fox</em> quick the brown dog"
+        ]
+      },
+      {
+        "al": [
+          "quick quick brown brown <em>fox</em> <em>fox</em>"
+        ],
+        "t": [
+          "quick quick brown brown <em>fox</em> <em>fox</em>"
+        ]
+      }
+    ]
+  ],
+  "{match:{filter:{not_containing:{match:{query:fox}}},query:quick}}": [
+    "t:NOT_CONTAINING(quick,fox)",
+    [
+      {
+        "al": [
+          "the <em>quick</em> brown fox jumps over the lazy dog"
+        ],
+        "t": [
+          "the <em>quick</em> brown fox jumps over the lazy dog"
+        ]
+      },
+      {
+        "al": [
+          "fox <em>quick</em> the brown dog"
+        ],
+        "t": [
+          "fox <em>quick</em> the brown dog"
+        ]
+      },
+      {
+        "al": [
+          "<em>quick</em> <em>quick</em> brown brown fox fox"
+        ],
+        "t": [
+          "<em>quick</em> <em>quick</em> brown brown fox fox"
+        ]
+      },
+      {
+        "al": [
+          "brown <em>quick</em>"
+        ],
+        "t": [
+          "brown <em>quick</em>"
+        ]
+      }
+    ]
+  ],
+  "{match:{filter:{not_overlapping:{match:{query:brown dog}}},query:fox}}": [
+    "t:NON_OVERLAPPING(fox,UNORDERED(brown,dog))",
+    [
+      {
+        "al": [
+          "<em>fox</em> quick the brown dog"
+        ],
+        "t": [
+          "<em>fox</em> quick the brown dog"
+        ]
+      },
+      {
+        "al": [
+          "quick quick brown brown <em>fox</em> <em>fox</em>"
+        ],
+        "t": [
+          "quick quick brown brown <em>fox</em> <em>fox</em>"
+        ]
+      }
+    ]
+  ],
+  "{match:{filter:{overlapping:{match:{query:fox dog}}},query:fox}}": [
+    "t:OVERLAPPING(fox,UNORDERED(fox,dog))",
+    [
+      {
+        "al": [
+          "the quick brown <em>fox</em> jumps over the lazy <em>dog</em>"
+        ],
+        "t": [
+          "the quick brown <em>fox</em> jumps over the lazy <em>dog</em>"
+        ]
+      },
+      {
+        "al": [
+          "<em>fox</em> quick the brown <em>dog</em>"
+        ],
+        "t": [
+          "<em>fox</em> quick the brown <em>dog</em>"
+        ]
+      }
+    ]
+  ],
+  "{match:{max_gaps:1,mode:unordered_no_overlap,query:quick brown fox}}": [
+    "t:or(MAXGAPS/1(ORDERED(fox,or(MAXGAPS/1(ORDERED(brown,quick)),MAXGAPS/1(ORDERED(quick,brown))))),MAXGAPS/1(ORDERED(or(MAXGAPS/1(ORDERED(brown,quick)),MAXGAPS/1(ORDERED(quick,brown))),fox)))",
+    [
+      {
+        "al": [
+          "the <em>quick</em> <em>brown</em> <em>fox</em> jumps over the lazy dog"
+        ],
+        "t": [
+          "the <em>quick</em> <em>brown</em> <em>fox</em> jumps over the lazy dog"
+        ]
+      },
+      {
+        "al": [
+          "<em>fox</em> <em>quick</em> the <em>brown</em> dog"
+        ],
+        "t": [
+          "<em>fox</em> <em>quick</em> the <em>brown</em> dog"
+        ]
+      },
+      {
+        "al": [
+          "<em>quick</em> <em>quick</em> <em>brown</em> <em>brown</em> <em>fox</em> <em>fox</em>"
+        ],
+        "t": [
+          "<em>quick</em> <em>quick</em> <em>brown</em> <em>brown</em> <em>fox</em> <em>fox</em>"
+        ]
+      }
+    ]
+  ],
+  "{match:{ordered:true,query:quick quick}}": [
+    "t:ORDERED(quick,quick)",
+    [
+      {
+        "al": [
+          "<em>quick</em> <em>quick</em> brown brown fox fox"
+        ],
+        "t": [
+          "<em>quick</em> <em>quick</em> brown brown fox fox"
+        ]
+      }
+    ]
+  ],
+  "{match:{query:cold,use_field:stopped}}": [
+    "t:FIELD(stopped,cold)",
+    [
+      {
+        "stopped": [
+          "my favorite food is <em>cold</em> porridge"
+        ]
+      },
+      {
+        "stopped": [
+          "when it's <em>cold</em> my favorite food is porridge"
+        ]
+      },
+      {
+        "stopped": [
+          "<em>cold</em> <em>cold</em> porridge is <em>cold</em>"
+        ]
+      }
+    ]
+  ],
+  "{match:{query:my food}}": [
+    "t:UNORDERED(my,food)",
+    [
+      {
+        "al": [
+          "<em>my</em> favorite <em>food</em> is cold porridge"
+        ],
+        "t": [
+          "<em>my</em> favorite <em>food</em> is cold porridge"
+        ]
+      },
+      {
+        "al": [
+          "when it's cold <em>my</em> favorite <em>food</em> is porridge"
+        ],
+        "t": [
+          "when it's cold <em>my</em> favorite <em>food</em> is porridge"
+        ]
+      },
+      {
+        "al": [
+          "favorite of <em>my</em> <em>food</em>"
+        ],
+        "t": [
+          "favorite of <em>my</em> <em>food</em>"
+        ]
+      },
+      {
+        "al": [
+          "<em>my</em> <em>food</em> <em>my</em> favorite <em>food</em> <em>my</em>"
+        ],
+        "t": [
+          "<em>my</em> <em>food</em> <em>my</em> favorite <em>food</em> <em>my</em>"
+        ]
+      }
+    ]
+  ],
+  "{match:{query:quick quick}}": [
+    "t:UNORDERED(quick,quick)",
+    [
+      {
+        "al": [
+          "<em>quick</em> <em>quick</em> brown brown fox fox"
+        ],
+        "t": [
+          "<em>quick</em> <em>quick</em> brown brown fox fox"
+        ]
+      }
+    ]
+  ],
+  "{prefix:{prefix:p,use_field:prefixed}}": [
+    "t:FIELD(prefixed,or(FIELD(prefixed._index_prefix,MultiTerm(p?)),p))",
+    [
+      null,
+      null,
+      null,
+      null
+    ]
+  ],
+  "{prefix:{prefix:po,use_field:prefixed}}": [
+    "t:FIELD(prefixed,FIELD(prefixed._index_prefix,po))",
+    [
+      null,
+      null,
+      null,
+      null
+    ]
+  ]
+}

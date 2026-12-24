@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/intervals.rs
+expression: all
+---
+{
+  "{t:{match:{filter:{after:{match:{query:my}}},query:favorite food}}}": "0: 0.5, 1: 0.5, 11: 0.6",
+  "{t:{match:{filter:{before:{match:{query:my}}},query:favorite food}}}": "11: 0.6",
+  "{t:{match:{filter:{contained_by:{match:{query:my}}},query:favorite food}}}": "",
+  "{t:{match:{filter:{containing:{match:{query:my}}},query:favorite food}}}": "8: 0.25, 11: 0.3333333",
+  "{t:{match:{filter:{not_contained_by:{match:{query:my}}},query:favorite food}}}": "0: 0.5, 1: 0.5, 8: 0.25, 11: 0.6",
+  "{t:{match:{filter:{not_containing:{match:{query:my}}},query:favorite food}}}": "0: 0.5, 1: 0.5, 11: 0.5",
+  "{t:{match:{filter:{not_overlapping:{match:{query:my}}},query:favorite food}}}": "0: 0.5, 1: 0.5, 11: 0.5",
+  "{t:{match:{filter:{overlapping:{match:{query:my}}},query:favorite food}}}": "8: 0.25, 11: 0.3333333"
+}

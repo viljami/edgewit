@@ -1,0 +1,29 @@
+---
+source: crates/edgewit-e2e/tests/compat/intervals.rs
+expression: compared(on_t(rules)).await
+---
+{
+  "{t:{_name:x,boost:0.5,match:{query:cold}}}": "0: 0.25, 1: 0.25, 7: 0.375",
+  "{t:{boost:2,match:{query:cold}}}": "0: 1.0, 1: 1.0, 7: 1.5",
+  "{t:{match:{analyzer:graph,max_gaps:0,ordered:true,query:ny city}}}": "6: 0.5",
+  "{t:{match:{analyzer:graph,query:fast fox}}}": "2: 0.3333333, 3: 0.5, 4: 0.25",
+  "{t:{match:{analyzer:graph,query:ny city}}}": "5: 0.36842102, 6: 0.5",
+  "{t:{match:{analyzer:missing,query:Cold}}}": "0: 0.5, 1: 0.5, 7: 0.75",
+  "{t:{match:{analyzer:stacked,query:chilly the porridge}}}": "0: 0.5, 1: 0.19999999, 7: 0.5",
+  "{t:{match:{analyzer:stopped,max_gaps:0,ordered:true,query:fox jumps over the lazy dog}}}": "2: 0.5",
+  "{t:{match:{analyzer:stopped,max_gaps:0,ordered:true,query:the fox jumps the lazy dog}}}": "",
+  "{t:{match:{max_gaps:-5,query:cold porridge}}}": "",
+  "{t:{match:{max_gaps:0,ordered:true,query:my favorite food}}}": "0: 0.5, 1: 0.5, 11: 0.5",
+  "{t:{match:{max_gaps:0,query:my favorite food}}}": "0: 0.5, 1: 0.5, 11: 0.75",
+  "{t:{match:{max_gaps:0,query:quick quick brown}}}": "4: 0.3333333",
+  "{t:{match:{max_gaps:1,mode:ORDERED,query:food my}}}": "11: 0.6666666",
+  "{t:{match:{max_gaps:1,mode:unordered_no_overlap,query:quick brown fox}}}": "2: 0.5, 3: 0.3333333, 4: 0.3333333",
+  "{t:{match:{max_gaps:1,query:food my}}}": "0: 0.3333333, 1: 0.3333333, 8: 0.5, 11: 0.7777778",
+  "{t:{match:{mode:unordered,ordered:true,query:quick brown}}}": "2: 0.5, 3: 0.3333333, 4: 0.5",
+  "{t:{match:{mode:unordered_no_overlap,query:quick brown}}}": "2: 0.5, 3: 0.3333333, 4: 0.5, 9: 0.5",
+  "{t:{match:{ordered:true,query:quick quick}}}": "4: 0.3333333",
+  "{t:{match:{query:cold zzz}}}": "",
+  "{t:{match:{query:my favorite food}}}": "0: 0.5, 1: 0.5, 8: 0.3333333, 11: 0.75",
+  "{t:{match:{query:quick quick}}}": "4: 0.3333333",
+  "{t:{match:{query:zzz}}}": ""
+}
