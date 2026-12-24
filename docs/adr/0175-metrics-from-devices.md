@@ -29,7 +29,11 @@ OpenSearch's 2026 roadmap has metrics as a first-class signal. Elasticsearch 9 h
 - **Answers are OTLP's.** Points that can never be stored are counted in `partial_success` of a 200. If any document
   met a failure that passes, the whole request is answered 429 or 503, and the client sends it again.
 - **Limits:** the body, what it unpacks to and the `_bulk` made of it are each held to `limits.max_body_bytes`, and all count
-  towards `indexing_pressure.memory.limit`.
+  towards `indexing_pressure.memory.limit`. What a compressed body unpacks to counts as it grows.
+- **What is read at once is small.** An empty message takes two bytes in protobuf, less once compressed, and a hundred times that in
+  memory: a request of 400 KB stopped a node with 3 GB. So a data point can have 256 KiB, which is a histogram with some 15,000 buckets;
+  so can what a resource, a scope, a metric or a Prometheus series says besides the list in it; and a list can have a million
+  entries. More is a 400. No more requests are read at the same time than the node has cores.
 - **Reading is a crate of its own, `edgewit-metrics`:** a reader of the protobuf wire format in 180 lines, instead of `prost`
   with generated types. It reads a message where it is, so a request costs its bytes and one data point at a time.
 
