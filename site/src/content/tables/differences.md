@@ -92,6 +92,10 @@
 
 | `intervals` | a `match` whose text has no words fails the shard inside `all_of`; an alias finds nothing; filters may be a `script` | such a `match` finds nothing; an alias finds what its field finds; a `script` is a 400 (15.4.0) |
 
+| `span_term` on a number, a date, an address, a flag or `_id` | an error that names a Java class, or a 500 about positions | a 400 that names the field and its type (vNEXT) |
+
+| `span_gap` | outside `span_near` a 500, and alone in one a `NullPointerException` | outside `span_near` a 400 that says so; alone in one, it finds nothing (vNEXT) |
+
 | Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error (3.51.0; `terms` 7.13.0) |
 
 | `boost` below 0 | a 400 that writes the whole query | a 400 that names the query (10.0.0) |
