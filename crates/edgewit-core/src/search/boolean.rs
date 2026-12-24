@@ -14,7 +14,7 @@ use tantivy::{
 use super::{
     bm25::f32_of,
     compile::{Compiled, Context, compile},
-    minimum::minimum_should_match,
+    minimum,
     nested::candidates,
     query::{Bool, Query},
 };
@@ -81,7 +81,7 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
         minimum: query
             .minimum_should_match
             .as_deref()
-            .map_or(0, |spec| minimum_should_match(spec, should_count)),
+            .map_or(Ok(0), |spec| minimum::required(ctx, spec, should_count))?,
     };
     if !asked_required && should_count == 0 {
         // Only `must_not`: every other document matches, scoring 0, whatever `minimum_should_match` says.

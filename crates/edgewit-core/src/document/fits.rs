@@ -12,7 +12,10 @@ use crate::{
 pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
     match field {
         FieldType::Keyword | FieldType::Text(_) | FieldType::Binary(false) => !value.is_object(),
-        FieldType::Long => integer(value, i64::MIN.into(), i64::MAX.into()),
+        FieldType::Long => {
+            value.as_str().is_none_or(java_number::is_decimal)
+                && integer(value, i64::MIN.into(), i64::MAX.into())
+        }
         FieldType::Integer => integer(value, i32::MIN.into(), i32::MAX.into()),
         FieldType::Short => integer(value, i16::MIN.into(), i16::MAX.into()),
         FieldType::Byte => integer(value, i8::MIN.into(), i8::MAX.into()),

@@ -22,6 +22,9 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     }
     let field = field_name
         .ok_or_else(|| IndexError::parsing("[exists] must be provided with a [field]", body.pos))?;
+    if field.is_empty() {
+        return Err(IndexError::illegal_argument("field name is null or empty"));
+    }
     Ok(Query::Exists {
         field,
         boost: boost_value,

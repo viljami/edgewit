@@ -105,7 +105,7 @@ impl QueryString {
 /// OpenSearch's `parsing_exception` for a missing query or an unknown parameter.
 pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
     let mut parsed = QueryString::from_url("", None, Operator::Or);
-    let mut query = None;
+    let (mut query, mut is_escaped) = (None, false);
     for param in object("query_string", body)? {
         let value = no_null("query_string", param)?;
         match param.name.as_str() {
@@ -141,10 +141,10 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             "_name"
             | "analyze_wildcard"
             | "enable_position_increments"
-            | "escape"
             | "max_determinized_states"
             | "quote_field_suffix"
             | "rewrite" => {}
+            "escape" => is_escaped = value.to_value() == Value::Bool(true),
             "time_zone" => parsed.zone = Some(Zone::of_query(&text(value))?),
             _ => return Err(unsupported("query_string", param)),
         }
@@ -155,8 +155,20 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             body.end,
         ));
     };
-    parsed.query = query;
+    parsed.query = if is_escaped { escaped(&query) } else { query };
     Ok(Query::QueryString(parsed))
+}
+
+/// `text` without the syntax in it, as Lucene's `QueryParserBase.escape` writes it.
+fn escaped(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for char in text.chars() {
+        if "\\+-!():^[]\"{}~*?|&/".contains(char) {
+            out.push('\\');
+        }
+        out.push(char);
+    }
+    out
 }
 
 /// `AND` or `OR`, in any case.

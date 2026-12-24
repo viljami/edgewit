@@ -33,6 +33,31 @@ pub fn check(
     Ok(())
 }
 
+/// Refuses `value` for the `keyword` or `wildcard` field at `path` when Lucene could not index it, or keep it in a column.
+///
+/// # Errors
+///
+/// Lucene's `illegal_argument_exception`.
+pub fn check_keyword(mappings: &Mappings, path: &str, value: &str) -> Result<(), IndexError> {
+    // No normalizer makes a text more than four times as long.
+    if value.len() <= MAX_TERM_BYTES / 4 || mappings.ignores(path, value) {
+        return Ok(());
+    }
+    let term = mappings.normalize(path, value.to_owned());
+    if term.len() <= MAX_TERM_BYTES {
+        return Ok(());
+    }
+    if mappings.is_indexed(path) && !mappings.is_wildcard(path) {
+        return Err(error(path, &TooLong::Term(term)));
+    }
+    if mappings.has_doc_values(path) {
+        return Err(IndexError::illegal_argument(format!(
+            "DocValuesField \"{path}\" is too large, must be <= {MAX_TERM_BYTES}"
+        )));
+    }
+    Ok(())
+}
+
 /// Lucene's error for a token that is too long for its index, and Edgewit's for a text with too many of them.
 pub fn error(field: &str, why: &TooLong) -> IndexError {
     let TooLong::Term(term) = why else {

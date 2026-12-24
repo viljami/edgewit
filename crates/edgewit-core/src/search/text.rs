@@ -13,8 +13,7 @@ use super::{
     by_word::{self, by_word},
     compile::{self, Compiled, Context, shard_error},
     full_text::{Match, MatchPhrase, Operator},
-    minimum::minimum_should_match,
-    pairs,
+    minimum, pairs,
     statistics::Key,
 };
 use crate::{
@@ -88,9 +87,16 @@ fn analyze(ctx: &Context<'_>, query: &Analysis<'_>) -> Result<Analyzed, crate::e
                 query.boost,
             )));
         }
-        Some(_) => {
+        Some(field) => {
+            // OpenSearch reads a number as a text here, which its errors show.
+            let read = match field {
+                FieldType::Integer | FieldType::Short | FieldType::Byte => {
+                    &compile::text(query.query).into()
+                }
+                _ => query.query,
+            };
             return Ok(Analyzed::Done(
-                match compile::term(ctx, query.field, query.query, query.boost) {
+                match compile::term(ctx, query.field, read, query.boost) {
                     Err(_) if query.lenient => Box::new(EmptyQuery),
                     other => other?,
                 },
@@ -201,13 +207,14 @@ pub fn match_query(ctx: &Context<'_>, query: &Match) -> Result<Compiled, crate::
     let stats = stats_of(ctx, path);
     // How many clauses must match; `None` for all. One token is a term query, which `minimum_should_match`
     // leaves alone; with `and` it counts the optional clauses, of which there are none.
+    let least = |spec: &String, count| minimum::required(ctx, spec, count);
     let minimum = match (&query.minimum_should_match, query.operator) {
         _ if tokens.len() == 1 => Some(1),
-        (Some(spec), Operator::And) if minimum_should_match(spec, 0) > 0 => {
+        (Some(spec), Operator::And) if least(spec, 0)? > 0 => {
             return Ok(Box::new(EmptyQuery));
         }
         (_, Operator::And) => None,
-        (Some(spec), Operator::Or) => Some(minimum_should_match(spec, tokens.len()).max(1)),
+        (Some(spec), Operator::Or) => Some(least(spec, tokens.len())?.max(1)),
         (None, Operator::Or) => Some(1),
     };
     // Lucene's `BooleanQuery.rewrite` merges repeated clauses into one with their boosts summed, unless a
@@ -289,7 +296,7 @@ pub fn disjunction_parts(
     if query
         .minimum_should_match
         .as_deref()
-        .is_some_and(|spec| minimum_should_match(spec, tokens.len()) > 1)
+        .is_some_and(|spec| !minimum::is_any_enough(spec, tokens.len()))
     {
         return Ok(None);
     }

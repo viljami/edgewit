@@ -106,6 +106,9 @@ fn number(field: &FieldType, value: &Value) -> IndexError {
             );
         }
         _ if number.is_nan() => return no_number(),
+        FieldType::Long if value.is_string() && !java_number::is_decimal(&text) => {
+            return no_number();
+        }
         FieldType::UnsignedLong => "an unsigned long",
         FieldType::Long if value.is_string() => "a long",
         FieldType::Short if value.is_string() => "a short",

@@ -30,6 +30,21 @@ pub fn parse_float(text: &str) -> Option<f32> {
     decimal(text)?.parse().ok()
 }
 
+/// Whether `BigDecimal` reads `text`, with which OpenSearch reads what `Long.parseLong` does not: a decimal number without
+/// blanks around it or a letter for its type.
+#[must_use]
+pub fn is_decimal(text: &str) -> bool {
+    let is_bare = !text.starts_with(|ch: char| ch <= ' ')
+        && text.ends_with(['.', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
+    is_bare && parse_double(text).is_some()
+}
+
+/// OpenSearch's words for a `text` that is no number.
+#[must_use]
+pub fn not_a_number(text: &str) -> String {
+    format!("For input string: \"{text}\"")
+}
+
 /// The error of `Double.parseDouble` for a `text` that it does not read.
 #[must_use]
 pub fn refusal(text: &str) -> IndexError {

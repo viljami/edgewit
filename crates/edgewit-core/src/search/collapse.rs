@@ -73,7 +73,7 @@ pub fn parse(field: &Field) -> Result<Collapse, IndexError> {
                     _ => vec![&part.value],
                 };
                 for item in items {
-                    collapse.inner_hits.push(inner_hits(item, &collapse.field)?);
+                    collapse.inner_hits.push(inner_hits(item)?);
                 }
             }
             _ => return Err(unknown(part)),
@@ -82,16 +82,12 @@ pub fn parse(field: &Field) -> Result<Collapse, IndexError> {
     Ok(collapse)
 }
 
-fn inner_hits(node: &json_tree::Node, field: &str) -> Result<(String, SearchRequest), IndexError> {
-    let mut name = field.to_owned();
+fn inner_hits(node: &json_tree::Node) -> Result<(String, SearchRequest), IndexError> {
+    let mut name = None;
     let mut rest = Vec::new();
     for part in node.fields().unwrap_or_default() {
         match part.name.as_str() {
-            "name" => part
-                .value
-                .as_str()
-                .unwrap_or_default()
-                .clone_into(&mut name),
+            "name" => name = part.value.as_str().map(str::to_owned),
             key if KEYS.contains(&key) => rest.push(part.clone()),
             _ => {
                 return Err(IndexError::x_content(
@@ -113,6 +109,7 @@ fn inner_hits(node: &json_tree::Node, field: &str) -> Result<(String, SearchRequ
         .iter()
         .all(|part| part.name != "size")
         .then_some(3);
+    let name = name.ok_or_else(|| IndexError::illegal_argument("Field name cannot be null"))?;
     Ok((name, super::request::search(Some(&body), None, size)?))
 }
 

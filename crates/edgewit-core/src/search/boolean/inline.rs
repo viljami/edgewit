@@ -2,12 +2,12 @@
 //! disjunctions.
 
 use super::{
+    super::minimum,
     super::{
         compile::{Compiled, Context, compile},
         multi_match::Type,
         query::Query,
     },
-    minimum_should_match,
 };
 use crate::error::IndexError;
 
@@ -25,9 +25,7 @@ pub(super) fn lone_clause(query: &Query, scores: bool) -> &Query {
         inner.should.as_slice(),
     ) {
         ([clause], [], []) if minimum.is_none() => clause,
-        ([], [], [clause]) if minimum.is_none_or(|spec| minimum_should_match(spec, 1) <= 1) => {
-            clause
-        }
+        ([], [], [clause]) if minimum.is_none_or(|spec| minimum::is_any_enough(spec, 1)) => clause,
         ([], [clause], []) if minimum.is_none() && !scores => clause,
         _ => return query,
     };
@@ -53,7 +51,7 @@ pub(super) fn pure_disjunction(
                 && inner
                     .minimum_should_match
                     .as_deref()
-                    .is_none_or(|spec| minimum_should_match(spec, inner.should.len()) <= 1) =>
+                    .is_none_or(|spec| minimum::is_any_enough(spec, inner.should.len())) =>
         {
             super::super::limits::check_clauses(ctx, inner.should.len())?;
             let mut parts = Vec::new();

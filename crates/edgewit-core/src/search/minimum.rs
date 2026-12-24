@@ -1,6 +1,9 @@
 //! `minimum_should_match`: how many clauses of several must match.
 //! <https://docs.opensearch.org/3.10/query-dsl/minimum-should-match/>
 
+use super::compile::{Context, shard_error};
+use crate::error::IndexError;
+
 /// How many of `count` clauses must match by `spec`, as OpenSearch's `Queries.calculateMinShouldMatch`: a whole number or a
 /// percentage, a negative one counting down from all; or several of these, each for more clauses than the number before
 /// its `<`, such as `2<-25% 9<-3`. It may be more than `count`, and then nothing matches.
@@ -19,7 +22,22 @@ pub fn parse(spec: &str, count: usize) -> Result<usize, String> {
     Ok(usize::try_from(least).unwrap_or(0))
 }
 
-/// As [`parse`], with none for a `spec` that cannot be read.
+/// [`parse`] for a query on a shard.
+///
+/// # Errors
+///
+/// OpenSearch's `query_shard_exception` for a number that is none.
+pub fn required(ctx: &Context<'_>, spec: &str, count: usize) -> Result<usize, IndexError> {
+    parse(spec, count).map_err(|why| shard_error(ctx, format!("failed to create query: {why}")))
+}
+
+/// Whether one clause of `count` is enough by `spec`; not when it cannot be read, so that it is refused where it stands.
+#[must_use]
+pub fn is_any_enough(spec: &str, count: usize) -> bool {
+    parse(spec, count).is_ok_and(|least| least <= 1)
+}
+
+/// As [`parse`], with none for a `spec` that cannot be read, which [`required`] refuses.
 #[must_use]
 pub fn minimum_should_match(spec: &str, count: usize) -> usize {
     parse(spec, count).unwrap_or(0)

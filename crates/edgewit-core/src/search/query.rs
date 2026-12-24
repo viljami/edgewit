@@ -5,7 +5,8 @@
 use serde_json::Value;
 
 use crate::{
-    error::IndexError,
+    aggs::render::java_double,
+    error::{ErrorKind, IndexError},
     json_tree::{Field, Kind, Node},
 };
 
@@ -226,7 +227,8 @@ pub(super) fn unsupported(query: &str, field: &Field) -> IndexError {
 ///
 /// # Errors
 ///
-/// Java's `number_format_exception` for another value, and OpenSearch's `illegal_argument_exception` for one below 0.
+/// Java's `number_format_exception` for another value, and OpenSearch's `illegal_argument_exception` for one below 0 and
+/// `query_shard_exception` for one without an end.
 pub(super) fn boost(query: &str, node: &Node) -> Result<f32, IndexError> {
     let number = match &node.kind {
         Kind::Number(number) => number.as_f64(),
@@ -239,13 +241,19 @@ pub(super) fn boost(query: &str, node: &Node) -> Result<f32, IndexError> {
         .and_then(|boost| not_negative(query, boost));
     // These three are read by a parser that names the field.
     let names_field = matches!(query, "bool" | "ids" | "match_all");
-    boost.map_err(|err| {
+    let boost = boost.map_err(|err| {
         if names_field {
             IndexError::x_content(node.pos, query, "failed to parse field [boost]", Some(err))
         } else {
             err
         }
-    })
+    })?;
+    if boost.is_finite() {
+        return Ok(boost);
+    }
+    let shown = java_double(boost.into());
+    let why = format!("failed to create query: boost must be a positive float, got {shown}");
+    Err(IndexError::of(ErrorKind::QueryShardException, why))
 }
 
 /// `boost`, unless it is below 0, or Java's `-0.0`.
