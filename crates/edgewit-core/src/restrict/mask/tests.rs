@@ -1,7 +1,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Mask, in_use, source};
+use super::{Mask, in_use, source, unmasked};
 use crate::mapping::Mappings;
 
 /// Masks `ssn` and everything under `card`, as `#` and its length.
@@ -227,4 +227,32 @@ fn what_reads_the_real_values_is_found() {
             "{body}"
         );
     }
+}
+
+#[test]
+fn queries_see_what_has_no_mask() {
+    let keyword = json!({"type": "keyword"});
+    let flat = json!({"type": "flat_object"});
+    let all = json!({"properties": {
+        "card": {"properties": {"number": keyword}}, "name": keyword, "other": flat,
+        "ssn": {"type": "text", "fields": {"keyword": keyword, "raw": keyword}},
+    }});
+    let left = json!({"properties": {
+        "card": {"properties": {}}, "name": keyword, "other": flat,
+        "ssn": {"properties": {"raw": keyword}},
+    }});
+
+    let seen = unmasked(&Hashes, &Mappings::parse(&all).unwrap());
+
+    let left = Mappings::parse(&left).unwrap();
+    assert_eq!(seen.properties, left.properties);
+}
+
+#[test]
+fn every_field_of_a_list_is_looked_at() {
+    let terms = json!([{"field": "name"}, {"field": "card.expiry"}]);
+    let body = json!({"aggs": {"a": {"multi_terms": {"terms": terms}}}});
+    let found = in_use(&Hashes, Some(&mappings()), &body);
+    let expected = "an aggregation on masked field [card.expiry]";
+    assert_eq!(found.as_deref(), Some(expected));
 }
