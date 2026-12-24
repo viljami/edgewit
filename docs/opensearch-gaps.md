@@ -27,7 +27,7 @@ Done in 2.11 (ADR 0035): close and open, `_flush`, `_forcemerge`, `_cache/clear`
 `composed_of`, `_cat/{master,cluster_manager,pending_tasks,thread_pool,allocation,repositories,snapshots,segments,recovery}`,
 `_cluster/state` and `_cluster/health/{index}` with `level=indices` and `level=shards`, `_cluster/stats`, `_cat/{nodeattrs,fielddata}`. Done in 13.2.0 (ADR 0220): search
 templates and `_scripts`. Done in 14.1.0 (ADR 0222): `_source/{id}`, `_search_shards`, `_segments`, `_shard_stores`, `_cat` and `_cat/tasks`. Done in 14.3.0
-(ADR 0228): search pipelines, with the seven processors that need no script and no model. Done in vNEXT (ADR 0227):
+(ADR 0228): search pipelines, with the seven processors that need no script and no model. Done in 14.5.0 (ADR 0227):
 `_termvectors` and `_mtermvectors`. Still missing:
 
 | Missing | Note |

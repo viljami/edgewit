@@ -82,7 +82,7 @@
 
 | `GET`, `POST /{index}/_explain/{id}` | Whether a document matches, and the explanation of its score (BM25 for text queries). In a cluster too, on the document's node (3.45.0) |
 
-| `GET`, `POST /{index}/_termvectors[/{id}]`, `[/{index}]/_mtermvectors` | The words of documents, stored or in the request, with places, counts and `filter` (vNEXT, see [The words of a document](../../guides/words-of-a-document/)) |
+| `GET`, `POST /{index}/_termvectors[/{id}]`, `[/{index}]/_mtermvectors` | The words of documents, stored or in the request, with places, counts and `filter` (14.5.0, see [The words of a document](../../guides/words-of-a-document/)) |
 
 | `GET`, `POST [/{index}]/_analyze` | The tokens of a text: the built-in analyzers, those of the index, a field's analyzer, a `normalizer` (7.12.0), or a `tokenizer` with `char_filter`s and `filter`s (7.7.0), with offsets, types, positions and `explain` |
 

@@ -3,7 +3,7 @@ title: The words of a document
 description: List the words that Edgewit indexed for a document, with their places and counts. Find out why a search misses, and which words set a document apart.
 ---
 
-A search finds words, not text. `_termvectors` lists the words of one document, so you see what a search can find. Since vNEXT it
+A search finds words, not text. `_termvectors` lists the words of one document, so you see what a search can find. Since 14.5.0 it
 answers as OpenSearch does.
 
 ## Why does this search miss?
