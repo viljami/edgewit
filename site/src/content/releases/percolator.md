@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 14.13.0
 ---
 
 [Saved searches and alerts](../../guides/saved-searches/): the field type `percolator` keeps a query, and the query `percolate` finds those that match a

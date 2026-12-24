@@ -4,7 +4,7 @@ description: Keep queries in an index with a percolator field, and ask which of 
 ---
 
 A flat goes on the market. Somebody saved a search for "balcony, Helsinki, up to 1,200", and wants to hear of it. With a `percolator`
-field (vNEXT) the searches are the documents, and the flat is the question.
+field (14.13.0) the searches are the documents, and the flat is the question.
 
 ```bash
 curl -X PUT 'localhost:9200/searches' -H 'content-type: application/json' -d '{
