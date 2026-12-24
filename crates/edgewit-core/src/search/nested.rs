@@ -5,7 +5,7 @@
 //! document each ([`objects`]), and the inner query runs there.
 //! <https://docs.opensearch.org/3.10/query-dsl/joining/nested/>
 
-use tantivy::{DocAddress, DocId, Score, query::EnableScoring};
+use tantivy::{DocAddress, DocId, DocSet, Score, TERMINATED, query::EnableScoring};
 
 use super::{
     boolean::scores,
@@ -287,7 +287,8 @@ pub fn levels<'a>(mappings: &Mappings, outer: &str, path: &'a str) -> Vec<&'a st
         .collect()
 }
 
-/// The objects of `ctx` that `query` matches, with their scores.
+/// The objects of `ctx` that `query` matches, with their scores, or 0 where scores do not count: a query that cannot score
+/// an object fails only when it is asked to.
 ///
 /// # Errors
 ///
@@ -298,10 +299,19 @@ pub(super) fn matches(ctx: &Context<'_>, query: &Query) -> Result<Vec<(DocId, Sc
         .weight(EnableScoring::enabled_from_searcher(ctx.searcher))
         .map_err(io)?;
     // The objects are one segment, or none.
-    match ctx.searcher.segment_readers() {
-        [segment, ..] => scores(weight.as_ref(), segment, 1.0).map_err(io),
-        [] => Ok(Vec::new()),
+    let [segment, ..] = ctx.searcher.segment_readers() else {
+        return Ok(Vec::new());
+    };
+    if !ctx.nesting.unscored {
+        return scores(weight.as_ref(), segment, 1.0).map_err(io);
     }
+    let mut scorer = weight.scorer(segment, 1.0).map_err(io)?;
+    let mut found = Vec::new();
+    while scorer.doc() != TERMINATED {
+        found.push((scorer.doc(), 0.0));
+        scorer.advance();
+    }
+    Ok(found)
 }
 
 /// The place of an object among those of its scope.
