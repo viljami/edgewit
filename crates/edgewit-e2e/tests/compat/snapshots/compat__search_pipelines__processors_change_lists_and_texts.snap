@@ -1,0 +1,592 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_pipelines.rs
+expression: shown
+---
+[
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": [
+        "kind",
+        "list",
+        "tags"
+      ],
+      "fields": [
+        "n"
+      ],
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "sort": {
+              "field": "list"
+            }
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "kind": "oak",
+                "list": [
+                  1,
+                  2,
+                  3
+                ],
+                "tags": "x,y,,"
+              },
+              "fields": {
+                "n": [
+                  1
+                ]
+              },
+              "sort": [
+                1
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": "list",
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "sort": {
+              "field": "list",
+              "order": "desc",
+              "target_field": "down"
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "down": [
+                  3,
+                  2,
+                  1
+                ],
+                "list": [
+                  3,
+                  1,
+                  2
+                ]
+              },
+              "sort": [
+                1
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "down": [
+                  5,
+                  4
+                ],
+                "list": [
+                  5,
+                  4
+                ]
+              },
+              "sort": [
+                2
+              ]
+            },
+            {
+              "_id": "3",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "list": 7
+              },
+              "sort": [
+                3
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "fields": [
+        "*"
+      ],
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "sort": {
+              "field": "list"
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "fields": {
+                "deep.x": [
+                  "q"
+                ],
+                "kind": [
+                  "oak"
+                ],
+                "list": [
+                  1,
+                  2,
+                  3
+                ],
+                "n": [
+                  1
+                ],
+                "tags": [
+                  "x,y,,"
+                ]
+              },
+              "sort": [
+                1
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": null,
+              "fields": {
+                "kind": [
+                  "oak"
+                ],
+                "list": [
+                  4,
+                  5
+                ],
+                "n": [
+                  2
+                ],
+                "tags": [
+                  "z"
+                ]
+              },
+              "sort": [
+                2
+              ]
+            },
+            {
+              "_id": "3",
+              "_index": "P-a",
+              "_score": null,
+              "fields": {
+                "kind": [
+                  "ash"
+                ],
+                "list": [
+                  7
+                ],
+                "n": [
+                  3
+                ]
+              },
+              "sort": [
+                3
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": [
+        "kind",
+        "list",
+        "tags"
+      ],
+      "fields": [
+        "n"
+      ],
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "split": {
+              "field": "tags",
+              "separator": ","
+            }
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "kind": "oak",
+                "list": [
+                  3,
+                  1,
+                  2
+                ],
+                "tags": [
+                  "x",
+                  "y"
+                ]
+              },
+              "fields": {
+                "n": [
+                  1
+                ]
+              },
+              "sort": [
+                1
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": "tags",
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "split": {
+              "field": "tags",
+              "preserve_trailing": true,
+              "separator": "[,z]",
+              "target_field": "parts"
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "parts": [
+                  "x",
+                  "y",
+                  "",
+                  ""
+                ],
+                "tags": "x,y,,"
+              },
+              "sort": [
+                1
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "parts": [
+                  "",
+                  ""
+                ],
+                "tags": "z"
+              },
+              "sort": [
+                2
+              ]
+            },
+            {
+              "_id": "3",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {},
+              "sort": [
+                3
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "fields": [
+        "*"
+      ],
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "split": {
+              "field": "tags",
+              "separator": ","
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "fields": {
+                "deep.x": [
+                  "q"
+                ],
+                "kind": [
+                  "oak"
+                ],
+                "list": [
+                  3,
+                  1,
+                  2
+                ],
+                "n": [
+                  1
+                ],
+                "tags": [
+                  "x",
+                  "y"
+                ]
+              },
+              "sort": [
+                1
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": null,
+              "fields": {
+                "kind": [
+                  "oak"
+                ],
+                "list": [
+                  5,
+                  4
+                ],
+                "n": [
+                  2
+                ],
+                "tags": [
+                  "z"
+                ]
+              },
+              "sort": [
+                2
+              ]
+            },
+            {
+              "_id": "3",
+              "_index": "P-a",
+              "_score": null,
+              "fields": {
+                "kind": [
+                  "ash"
+                ],
+                "list": [
+                  7
+                ],
+                "n": [
+                  3
+                ]
+              },
+              "sort": [
+                3
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": "n",
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "split": {
+              "field": "n",
+              "separator": ","
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    [
+      200,
+      {
+        "hits": {
+          "hits": [
+            {
+              "_id": "1",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "n": 1
+              },
+              "sort": [
+                1
+              ]
+            },
+            {
+              "_id": "2",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "n": 2
+              },
+              "sort": [
+                2
+              ]
+            },
+            {
+              "_id": "3",
+              "_index": "P-a",
+              "_score": null,
+              "_source": {
+                "n": 3
+              },
+              "sort": [
+                3
+              ]
+            }
+          ],
+          "max_score": null,
+          "total": {
+            "relation": "eq",
+            "value": 3
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?filter_path=hits,profile,status,error",
+    {
+      "_source": false,
+      "fields": [
+        "*"
+      ],
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "split": {
+              "field": "n",
+              "separator": ","
+            }
+          }
+        ]
+      },
+      "sort": [
+        "n"
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: field [n] is not a string, cannot split"
+  ]
+]

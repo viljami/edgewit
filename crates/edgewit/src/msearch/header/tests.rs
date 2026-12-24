@@ -7,6 +7,7 @@ use super::*;
 fn header(index: &str) -> Header {
     Header {
         index: index.to_owned(),
+        names_indices: false,
         routing: None,
         search_type: None,
         options: Vec::new(),
@@ -23,7 +24,11 @@ fn header(index: &str) -> Header {
 #[case::a_number(json!({"index": 1}), "1")]
 #[case::empty(json!({"index": ""}), "_all")]
 fn a_header_names_its_indices(#[case] sent: Value, #[case] index: &str) {
-    assert_eq!(read(&sent.to_string(), "logs").unwrap(), header(index));
+    let expected = Header {
+        names_indices: index != "logs" && index != "_all",
+        ..header(index)
+    };
+    assert_eq!(read(&sent.to_string(), "logs").unwrap(), expected);
 }
 
 #[test]
@@ -38,7 +43,11 @@ fn wildcards_reach_hidden_indices_when_asked(#[case] states: Value, #[case] list
     let sent = json!({"index": "a*", "expand_wildcards": states}).to_string();
     let every = crate::wildcards::expanding(listed, "a*").unwrap();
     assert_ne!(every, "a*");
-    assert_eq!(read(&sent, "logs").unwrap(), header(&every));
+    let expected = Header {
+        names_indices: true,
+        ..header(&every)
+    };
+    assert_eq!(read(&sent, "logs").unwrap(), expected);
 }
 
 #[test]

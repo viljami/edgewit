@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 14.2.0
 ---
 
 `_id`, `_index` and `_seq_no` in queries, sorts, aggregations and `docvalue_fields`, and `SELECT _id, _index` in SQL. Until now only the

@@ -218,6 +218,11 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_scripts", ..] if reading => cluster(&["cluster:admin/script/get"]),
         ["_scripts", ..] if method == "DELETE" => cluster(&["cluster:admin/script/delete"]),
         ["_scripts", ..] => cluster(&["cluster:admin/script/put"]),
+        ["_search", "pipeline", ..] if reading => cluster(&["cluster:admin/search/pipeline/get"]),
+        ["_search", "pipeline", ..] if method == "DELETE" => {
+            cluster(&["cluster:admin/search/pipeline/delete"])
+        }
+        ["_search", "pipeline", ..] => cluster(&["cluster:admin/search/pipeline/put"]),
         ["_search", "scroll", ..] if method == "DELETE" => {
             cluster(&["indices:data/read/scroll/clear"])
         }

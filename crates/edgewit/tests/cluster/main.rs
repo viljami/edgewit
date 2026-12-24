@@ -53,6 +53,7 @@ mod rollups;
 mod routing;
 mod scripts;
 mod search_options;
+mod search_pipelines;
 mod search_replicas;
 mod search_timeout;
 mod searchable;

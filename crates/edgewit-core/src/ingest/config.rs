@@ -238,17 +238,24 @@ impl Config {
         Template::parse(text).map_err(|error| self.error(Some(name), error.reason))
     }
 
+    /// The names of the options nobody took, in order.
+    #[must_use]
+    pub fn left(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = self.map.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        names
+    }
+
     /// Refuses the options nobody took.
     ///
     /// # Errors
     ///
     /// OpenSearch's `processor [x] doesn't support one or more provided configuration parameters [a, b]`.
     pub fn finish(self) -> Result<(), IndexError> {
-        if self.map.is_empty() {
+        let names = self.left();
+        if names.is_empty() {
             return Ok(());
         }
-        let mut names: Vec<&str> = self.map.keys().map(String::as_str).collect();
-        names.sort_unstable();
         Err(self.error(
             None,
             format!(

@@ -460,6 +460,7 @@ mod remote_reindex;
 mod restricted;
 mod saved_objects;
 mod scrolls;
+mod search_pipelines;
 mod shapes;
 mod sign_in;
 mod sweep;

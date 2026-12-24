@@ -22,9 +22,16 @@ use edgewit_core::{
 use serde_json::{Value, json};
 
 use crate::{
+    cluster::{Cluster, ccs},
     error::OpenSearchError,
-    params, render,
-    search::{Searched, accepted, answer, options, search_type, searching, timeout},
+    params,
+    preference::{Only, Preference},
+    render,
+    search::{
+        Searched, accepted, answer, options,
+        piped::{self, Asked, Piped},
+        search_type, searching, timeout,
+    },
     security::{Caller, restrictions::Reader},
     state::AppState,
 };
@@ -47,6 +54,8 @@ struct Item {
     index: String,
     parsed: search::request::SearchRequest,
     raw: Bytes,
+    /// Its search pipeline.
+    piped: Option<Piped>,
     /// The header's custom `routing`: only its shards are searched.
     routing: Option<String>,
     /// The header's index options.
@@ -73,12 +82,14 @@ pub(crate) fn pairs(text: &str) -> Result<Vec<(&str, &str)>, IndexError> {
     Ok(std::iter::from_fn(|| lines.next().zip(lines.next())).collect())
 }
 
-/// The searches in `body`, those without an index on `default`, and as the URL's `query` says for all of them.
+/// The searches in `body`, those without an index on `default` (`None` for all indices), and as the URL's `query` says for
+/// all of them; the answer in place of one whose pipeline is not there, or fails.
 fn items(
+    engine: &Engine,
     body: &[u8],
-    default: &str,
+    default: Option<&str>,
     query: &[(String, String)],
-) -> Result<Vec<Item>, OpenSearchError> {
+) -> Result<Vec<Result<Item, Value>>, OpenSearchError> {
     let as_int = options::total_as_int(query)?;
     let names = params::boolean(query, "typed_keys")?.into();
     let every = params::last(query, "search_type");
@@ -86,34 +97,46 @@ fn items(
     pairs(&String::from_utf8_lossy(body))?
         .into_iter()
         .map(|(line, body)| {
-            let header = header::read(line, default)?;
+            let header = header::read(line, default.unwrap_or("_all"))?;
             let raw = Bytes::copy_from_slice(body.as_bytes());
             let raw = if as_int {
                 options::whole_total(raw)?
             } else {
                 raw
             };
-            let node = search::request::body(&raw)?;
-            let mut parsed = search::request::search(node.as_ref(), None, None)?;
+            let (own, raw) = piped::take(raw);
+            let parsed = piped::parse(&raw)?;
+            let dfs = search_type(header.search_type.as_deref().or(every))?;
+            let is_on_some = header.names_indices || default.is_some();
+            let asked = Asked {
+                named: None,
+                own,
+                index: is_on_some.then_some(header.index.as_str()),
+            };
+            let (piped, mut parsed, raw) = match Piped::prepare(engine, asked, parsed, raw) {
+                Ok(prepared) => prepared,
+                Err(refused) => return Ok(Err(refused.body())),
+            };
             parsed.names = names;
-            parsed.dfs = search_type(header.search_type.as_deref().or(every))?;
+            parsed.dfs = dfs;
             let raw = timeout::or_default(&mut parsed, raw);
-            Ok(Item {
+            Ok(Ok(Item {
                 index: header.index,
                 parsed,
                 raw,
                 routing: header.routing,
                 options: header.options,
-            })
+                piped,
+            }))
         })
         .collect()
 }
 
 async fn run(
     engine: Arc<Engine>,
-    cluster: Option<Arc<crate::cluster::Cluster>>,
+    cluster: Option<Arc<Cluster>>,
     reader: Reader,
-    index: &str,
+    index: Option<&str>,
     uri: &Uri,
     query: &[(String, String)],
     body: &[u8],
@@ -122,7 +145,7 @@ async fn run(
     accepted::check(query)?;
     let pretty = render::is_pretty(query)?;
     let started = Instant::now();
-    let items = items(body, index, query)?;
+    let items = items(&engine, body, index, query)?;
     let as_int = options::total_as_int(query)?;
     let done = |mut responses: Vec<Value>| {
         if as_int {
@@ -135,44 +158,9 @@ async fn run(
         let mut held = Vec::new();
         let mut responses = Vec::with_capacity(items.len());
         for item in items {
-            let one = Instant::now();
-            let is_remote = crate::cluster::ccs::names_remote(&cluster, &item.index);
-            let index = if is_remote {
-                Ok(Some(item.index))
-            } else {
-                options::available(&engine, &item.options, &item.index)
-            };
-            let index = match index {
-                Ok(Some(index)) => index,
-                Ok(None) => {
-                    responses.push(kept(options::nothing(), one, &mut held));
-                    continue;
-                }
-                Err(refused) => {
-                    responses.push(refused.body());
-                    continue;
-                }
-            };
-            let answer = if is_remote {
-                let ask = crate::cluster::ccs::ask(&index, &item.raw, item.parsed.dfs);
-                crate::cluster::ccs::search(&cluster, &engine, ask, item.parsed, reader.user())
-                    .await
-            } else {
-                crate::cluster::search::answer(
-                    (&cluster, &engine, &reader),
-                    &index,
-                    item.parsed,
-                    &item.raw,
-                    crate::preference::Preference {
-                        routing: item.routing,
-                        ..crate::preference::Preference::default()
-                    },
-                )
-                .await
-            };
-            responses.push(match answer {
-                Ok(answer) => kept(answer, one, &mut held),
-                Err(response) => crate::cluster::search::error_body(response).await,
+            responses.push(match item {
+                Ok(item) => one_of(&cluster, &engine, &reader, item, &mut held).await,
+                Err(refused) => refused,
             });
         }
         return done(responses);
@@ -182,23 +170,27 @@ async fn run(
         let mut held = Vec::new();
         let responses = items
             .into_iter()
-            .map(|mut item| {
+            .map(|item| {
                 let one = Instant::now();
+                let mut item = match item {
+                    Ok(item) => item,
+                    Err(refused) => return refused,
+                };
                 let index = match options::available(&engine, &item.options, &item.index) {
                     Ok(Some(index)) => index,
-                    Ok(None) => return kept(options::nothing(), one, &mut held),
+                    Ok(None) => return kept(options::nothing(), None, one, &mut held),
                     Err(refused) => return refused.body(),
                 };
                 let searched = Searched {
                     index: &index,
                     reader: &reader,
-                    only: &crate::preference::Only {
+                    only: &Only {
                         routing: item.routing.clone(),
-                        ..crate::preference::Only::default()
+                        ..Only::default()
                     },
                 };
                 match answer(&engine, &searched, &mut item.parsed, &item.raw) {
-                    Ok(answer) => kept(answer, one, &mut held),
+                    Ok(answer) => kept(answer, item.piped.as_ref(), one, &mut held),
                     Err(err) => OpenSearchError::from(err).body(),
                 }
             })
@@ -211,9 +203,43 @@ async fn run(
     done(responses)
 }
 
+/// The answer of the search `item` in a cluster.
+async fn one_of(
+    cluster: &Arc<Cluster>,
+    engine: &Arc<Engine>,
+    reader: &Reader,
+    item: Item,
+    held: &mut Vec<Held>,
+) -> Value {
+    let started = Instant::now();
+    let answer = if ccs::names_remote(cluster, &item.index) {
+        let ask = ccs::ask(&item.index, &item.raw, item.parsed.dfs);
+        ccs::search(cluster, engine, ask, item.parsed, reader.user()).await
+    } else {
+        let index = match options::available(engine, &item.options, &item.index) {
+            Ok(Some(index)) => index,
+            Ok(None) => return kept(options::nothing(), None, started, held),
+            Err(refused) => return refused.body(),
+        };
+        let preference = Preference {
+            routing: item.routing,
+            ..Preference::default()
+        };
+        let at = (cluster, engine, reader);
+        crate::cluster::search::answer(at, &index, item.parsed, &item.raw, preference).await
+    };
+    match answer {
+        Ok(answer) => kept(answer, item.piped.as_ref(), started, held),
+        Err(response) => crate::cluster::search::error_body(response).await,
+    }
+}
+
 /// The `answer` of a search that started at `started`, which counts in `held` until all are sent; the refusal when there
-/// is no memory for it. The search itself no longer counts.
-fn kept(mut answer: Value, started: Instant, held: &mut Vec<Held>) -> Value {
+/// is no memory for it, or its pipeline fails. The search itself no longer counts.
+fn kept(mut answer: Value, piped: Option<&Piped>, started: Instant, held: &mut Vec<Held>) -> Value {
+    if let Some(Err(refused)) = piped.map(|piped| piped.finish(&mut answer)) {
+        return refused.body();
+    }
     match breaker::hold(breaker::size_sent(&answer), "msearch") {
         Ok(own) => {
             held.push(own);
@@ -251,7 +277,7 @@ pub async fn post_all(
         state.engine,
         state.cluster,
         reader,
-        "_all",
+        None,
         &uri,
         &query,
         &body,
@@ -281,7 +307,7 @@ pub async fn get_all(
         state.engine,
         state.cluster,
         reader,
-        "_all",
+        None,
         &uri,
         &query,
         &body,
@@ -313,7 +339,7 @@ pub async fn post(
         state.engine,
         state.cluster,
         reader,
-        &index,
+        Some(&index),
         &uri,
         &query,
         &body,
@@ -345,7 +371,7 @@ pub async fn get(
         state.engine,
         state.cluster,
         reader,
-        &index,
+        Some(&index),
         &uri,
         &query,
         &body,

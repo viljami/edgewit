@@ -150,6 +150,9 @@ means, and `render` writes. `search_template` makes a search of a request, and `
 `search_templates::endpoints` answers with the rendered search and `search_templates::layer`, outside users and roles, sends it on
 as a `_search` or `_msearch`.
 
+`search_pipeline` has the processors of search pipelines (ADR 0228), `request` and `response`, and `store` keeps the pipelines. In
+`crates/edgewit`, `search::piped` runs one around a search, on the body as JSON and on the rendered answer.
+
 `search::{match_none, dis_max, boosting, function_score}` are the compound queries besides `bool` (ADR 0146).
 `function_score::parse` reads the request, `field_value`, `random` and `decay` each hold one kind of function, `leaf` opens
 them on a segment, and `scorer` joins their values with the query's score.

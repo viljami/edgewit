@@ -65,6 +65,7 @@ export default defineConfig({
 						{ label: 'Mappings', slug: 'guides/mappings' },
 						{ label: 'Custom analyzers', slug: 'guides/custom-analyzers' },
 						{ label: 'Search templates', slug: 'guides/search-templates' },
+						{ label: 'Search pipelines', slug: 'guides/search-pipelines' },
 						{ label: 'Search as you type', slug: 'guides/search-as-you-type' },
 						{ label: 'Vector search', slug: 'guides/vector-search' },
 						{ label: 'Highlighting', slug: 'guides/highlighting' },

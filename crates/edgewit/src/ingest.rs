@@ -238,7 +238,7 @@ pub async fn grok_patterns(uri: Uri, Query(query): Params) -> Result<Response, R
 }
 
 /// A JSON request body, with OpenSearch's error for an empty one.
-fn body(bytes: &[u8]) -> Result<Value, IndexError> {
+pub(crate) fn body(bytes: &[u8]) -> Result<Value, IndexError> {
     if bytes.iter().all(u8::is_ascii_whitespace) {
         return Err(IndexError::parse(
             "request body or source parameter is required",

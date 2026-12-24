@@ -155,14 +155,21 @@ impl TemplateRequest {
             return Err(expected(node.token(), node.pos));
         }
         request::search(Some(&node), None, None)?;
-        if let Some(name) = &self.search_pipeline {
-            return Err(IndexError::illegal_argument(format!(
-                "Pipeline {name} is not defined"
-            )));
-        }
         let (pos, end) = (node.pos, node.end);
         if let Kind::Object(fields) = &mut node.kind {
             fields.retain(|field| !matches!(field.name.as_str(), "explain" | "profile"));
+            if let Some(name) = &self.search_pipeline {
+                fields.retain(|field| field.name != "search_pipeline");
+                fields.push(Field {
+                    pos,
+                    name: "search_pipeline".to_owned(),
+                    value: Node {
+                        pos,
+                        end,
+                        kind: Kind::String(name.clone()),
+                    },
+                });
+            }
             for (name, asked) in [("explain", self.explain), ("profile", self.profile)] {
                 if asked {
                     fields.push(Field {

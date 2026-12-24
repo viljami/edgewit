@@ -33,6 +33,8 @@ const CANCEL: &str = "cancel_after_time_interval";
 pub struct Header {
     /// Its indices, given as a name, an expression or an array of them; the request's when it names none.
     pub index: String,
+    /// Whether it names them itself.
+    pub names_indices: bool,
     /// The custom `routing`: only its shards are searched.
     pub routing: Option<String>,
     pub search_type: Option<String>,
@@ -85,19 +87,29 @@ pub fn read(line: &str, default: &str) -> Result<Header, IndexError> {
             options.push((name.to_owned(), text));
         }
     }
+    let named = named(header);
     Ok(Header {
-        index: indices(header, default)?,
+        names_indices: named.as_ref().is_some_and(|index| !index.is_empty()),
+        index: indices(header, named, default)?,
         routing: text(header, "routing"),
         search_type: text(header, "search_type"),
         options,
     })
 }
 
-/// The index expression `header` names, `default` without one. An empty one is every index.
-fn indices(header: &Map<String, Value>, default: &str) -> Result<String, IndexError> {
-    let named = ["index", "indices"]
+/// The index expression in `header`.
+fn named(header: &Map<String, Value>) -> Option<String> {
+    ["index", "indices"]
         .iter()
-        .find_map(|name| list(header, name));
+        .find_map(|name| list(header, name))
+}
+
+/// The index expression `named` with the header's states, `default` without one. An empty one is every index.
+fn indices(
+    header: &Map<String, Value>,
+    named: Option<String>,
+    default: &str,
+) -> Result<String, IndexError> {
     let index = match named {
         Some(index) if index.is_empty() => "_all".to_owned(),
         Some(index) => index,

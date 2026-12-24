@@ -57,6 +57,7 @@ pub mod rollup;
 pub mod routing;
 pub mod scripts;
 pub mod search;
+pub mod search_pipeline;
 pub mod search_template;
 pub mod searchable;
 pub mod settings;

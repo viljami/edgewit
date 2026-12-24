@@ -41,6 +41,8 @@ const OF_THE_CLUSTER: &[&str] = &[
     "cluster:admin/opendistro/rollup/index",
     "cluster:admin/opendistro/rollup/start",
     "cluster:admin/opendistro/rollup/stop",
+    "cluster:admin/search/pipeline/delete",
+    "cluster:admin/search/pipeline/put",
     "cluster:admin/opensearch/snapshot_management/policy/delete",
     "cluster:admin/opensearch/snapshot_management/policy/start",
     "cluster:admin/opensearch/snapshot_management/policy/stop",

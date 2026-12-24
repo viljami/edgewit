@@ -105,7 +105,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             "_replication",
             "autofollow_stats" | "follower_stats",
         ] if method == Method::GET => Kind::Manager,
-        ["_ingest", "pipeline", _] | ["_synonyms", _] | ["_synonyms", _, _]
+        ["_ingest" | "_search", "pipeline", _] | ["_synonyms", _] | ["_synonyms", _, _]
             if matches!(*method, Method::PUT | Method::DELETE) =>
         {
             Kind::Metadata
