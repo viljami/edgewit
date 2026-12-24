@@ -1,0 +1,698 @@
+---
+source: crates/edgewit-e2e/tests/compat/histogram_frames.rs
+expression: "table(readings().await, asked).await"
+---
+{
+  "{\"aggs\":{\"first\":{\"top_hits\":{\"_source\":false}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"1d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_score": 0.0
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "key": 1575244800000,
+          "key_as_string": "2019-12-02T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_score": 0.0
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "key": 1577923200000,
+          "key_as_string": "2020-01-02T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "first": {
+            "hits": {
+              "hits": [],
+              "max_score": null,
+              "total": {
+                "relation": "eq",
+                "value": 0
+              }
+            }
+          },
+          "key": 1580601600000,
+          "key_as_string": "2020-02-02T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "2",
+                  "_score": 0.0
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "key": 1583107200000,
+          "key_as_string": "2020-03-02T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"day\",\"field\":\"t\",\"min_doc_count\":1,\"offset\":\"6h\",\"time_zone\":\"Europe/Helsinki\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577851200000,
+          "key_as_string": "2020-01-01T06:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579406400000,
+          "key_as_string": "2020-01-19T06:00:00.000+02:00"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585368000000,
+          "key_as_string": "2020-03-28T06:00:00.000+02:00"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"max\":\"2020-05-02\",\"min\":\"2019-12-05\"},\"field\":\"t\",\"offset\":\"3d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1575417600000,
+          "key_as_string": "2019-12-04T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1578096000000,
+          "key_as_string": "2020-01-04T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580774400000,
+          "key_as_string": "2020-02-04T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583280000000,
+          "key_as_string": "2020-03-04T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1585958400000,
+          "key_as_string": "2020-04-04T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1588550400000,
+          "key_as_string": "2020-05-04T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"format\":\"yyyy-MM-dd HH\",\"offset\":\"1h\",\"order\":{\"_key\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1583024400000,
+          "key_as_string": "2020-03-01 01"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580518800000,
+          "key_as_string": "2020-02-01 01"
+        },
+        {
+          "doc_count": 2,
+          "key": 1577840400000,
+          "key_as_string": "2020-01-01 01"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"keyed\":true,\"offset\":\"3d\"}}": {
+    "x": {
+      "buckets": {
+        "2019-12-04T00:00:00.000Z": {
+          "doc_count": 1,
+          "key": 1575417600000,
+          "key_as_string": "2019-12-04T00:00:00.000Z"
+        },
+        "2020-01-04T00:00:00.000Z": {
+          "doc_count": 1,
+          "key": 1578096000000,
+          "key_as_string": "2020-01-04T00:00:00.000Z"
+        },
+        "2020-02-04T00:00:00.000Z": {
+          "doc_count": 0,
+          "key": 1580774400000,
+          "key_as_string": "2020-02-04T00:00:00.000Z"
+        },
+        "2020-03-04T00:00:00.000Z": {
+          "doc_count": 1,
+          "key": 1583280000000,
+          "key_as_string": "2020-03-04T00:00:00.000Z"
+        }
+      }
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"\"}}": "400 x_content_parse_exception: [1:82] [date_histogram] failed to parse field [offset]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"+1h\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577840400000,
+          "key_as_string": "2020-01-01T01:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580518800000,
+          "key_as_string": "2020-02-01T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583024400000,
+          "key_as_string": "2020-03-01T01:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"-1\"}}": "400 x_content_parse_exception: [1:82] [date_histogram] failed to parse field [offset]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"-10d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1576972800000,
+          "key_as_string": "2019-12-22T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1579651200000,
+          "key_as_string": "2020-01-22T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1582156800000,
+          "key_as_string": "2020-02-20T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1584835200000,
+          "key_as_string": "2020-03-22T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"-1h\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577833200000,
+          "key_as_string": "2019-12-31T23:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580511600000,
+          "key_as_string": "2020-01-31T23:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583017200000,
+          "key_as_string": "2020-02-29T23:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"0\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"1.5h\"}}": "400 x_content_parse_exception: [1:82] [date_histogram] failed to parse field [offset]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"1h\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577840400000,
+          "key_as_string": "2020-01-01T01:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580518800000,
+          "key_as_string": "2020-02-01T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583024400000,
+          "key_as_string": "2020-03-01T01:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"1h30m\"}}": "400 x_content_parse_exception: [1:82] [date_histogram] failed to parse field [offset]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"45d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1576454400000,
+          "key_as_string": "2019-12-16T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579046400000,
+          "key_as_string": "2020-01-15T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1581724800000,
+          "key_as_string": "2020-02-15T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1584403200000,
+          "key_as_string": "2020-03-17T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"5\"}}": "400 x_content_parse_exception: [1:82] [date_histogram] failed to parse field [offset]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":\"x\"}}": "400 x_content_parse_exception: [1:82] [date_histogram] failed to parse field [offset]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":-3600000}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577833200000,
+          "key_as_string": "2019-12-31T23:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580511600000,
+          "key_as_string": "2020-01-31T23:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583017200000,
+          "key_as_string": "2020-02-29T23:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":1.5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577836800001,
+          "key_as_string": "2020-01-01T00:00:00.001Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200001,
+          "key_as_string": "2020-02-01T00:00:00.001Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800001,
+          "key_as_string": "2020-03-01T00:00:00.001Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":3600000}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577840400000,
+          "key_as_string": "2020-01-01T01:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1580518800000,
+          "key_as_string": "2020-02-01T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583024400000,
+          "key_as_string": "2020-03-01T01:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":null}}": "400 x_content_parse_exception: [1:82] [date_histogram] offset doesn't support values of type: VALUE_NULL",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"offset\":true}}": "400 x_content_parse_exception: [1:82] [date_histogram] offset doesn't support values of type: VALUE_BOOLEAN",
+  "{\"date_histogram\":{\"calendar_interval\":\"week\",\"field\":\"t\",\"min_doc_count\":1,\"offset\":\"-1d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577577600000,
+          "key_as_string": "2019-12-29T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579392000000,
+          "key_as_string": "2020-01-19T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585440000000,
+          "key_as_string": "2020-03-29T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"extended_bounds\":{\"min\":\"2019-12-05\"},\"field\":\"t\",\"fixed_interval\":\"30d\",\"offset\":\"3d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": 1573603200000,
+          "key_as_string": "2019-11-13T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1576195200000,
+          "key_as_string": "2019-12-13T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1578787200000,
+          "key_as_string": "2020-01-12T00:00:00.000Z"
+        },
+        {
+          "doc_count": 0,
+          "key": 1581379200000,
+          "key_as_string": "2020-02-11T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1583971200000,
+          "key_as_string": "2020-03-12T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"n\",\"fixed_interval\":\"5ms\",\"offset\":\"2ms\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": -3
+        },
+        {
+          "doc_count": 0,
+          "key": 2
+        },
+        {
+          "doc_count": 2,
+          "key": 7
+        },
+        {
+          "doc_count": 0,
+          "key": 12
+        },
+        {
+          "doc_count": 0,
+          "key": 17
+        },
+        {
+          "doc_count": 1,
+          "key": 22
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":\"\"}}": "400 x_content_parse_exception: [1:94] [date_histogram] failed to parse field [offset]",
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":\"+1h\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577840400000,
+          "key_as_string": "2020-01-01T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579395600000,
+          "key_as_string": "2020-01-19T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585357200000,
+          "key_as_string": "2020-03-28T01:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":\"-1\"}}": "400 x_content_parse_exception: [1:94] [date_histogram] failed to parse field [offset]",
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":\"-10d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579478400000,
+          "key_as_string": "2020-01-20T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585440000000,
+          "key_as_string": "2020-03-29T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":\"-1h\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577833200000,
+          "key_as_string": "2019-12-31T23:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579474800000,
+          "key_as_string": "2020-01-19T23:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585436400000,
+          "key_as_string": "2020-03-28T23:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":\"0\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579478400000,
+          "key_as_string": "2020-01-20T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585440000000,
+          "key_as_string": "2020-03-29T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":\"1.5h\"}}": "400 x_content_parse_exception: [1:94] [date_histogram] failed to parse field [offset]",
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":\"1h\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577840400000,
+          "key_as_string": "2020-01-01T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579395600000,
+          "key_as_string": "2020-01-19T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585357200000,
+          "key_as_string": "2020-03-28T01:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":\"1h30m\"}}": "400 x_content_parse_exception: [1:94] [date_histogram] failed to parse field [offset]",
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":\"45d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579478400000,
+          "key_as_string": "2020-01-20T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585440000000,
+          "key_as_string": "2020-03-29T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":\"5\"}}": "400 x_content_parse_exception: [1:94] [date_histogram] failed to parse field [offset]",
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":\"x\"}}": "400 x_content_parse_exception: [1:94] [date_histogram] failed to parse field [offset]",
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":-3600000}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577833200000,
+          "key_as_string": "2019-12-31T23:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579474800000,
+          "key_as_string": "2020-01-19T23:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585436400000,
+          "key_as_string": "2020-03-28T23:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":1.5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577836800001,
+          "key_as_string": "2020-01-01T00:00:00.001Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579392000001,
+          "key_as_string": "2020-01-19T00:00:00.001Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585440000001,
+          "key_as_string": "2020-03-29T00:00:00.001Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":3600000}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577840400000,
+          "key_as_string": "2020-01-01T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579395600000,
+          "key_as_string": "2020-01-19T01:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585357200000,
+          "key_as_string": "2020-03-28T01:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":null}}": "400 x_content_parse_exception: [1:94] [date_histogram] offset doesn't support values of type: VALUE_NULL",
+  "{\"date_histogram\":{\"field\":\"t\",\"fixed_interval\":\"1d\",\"min_doc_count\":1,\"offset\":true}}": "400 x_content_parse_exception: [1:94] [date_histogram] offset doesn't support values of type: VALUE_BOOLEAN",
+  "{\"date_histogram\":{\"field\":\"t\",\"interval\":\"1d\",\"min_doc_count\":1,\"offset\":\"2h\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577844000000,
+          "key_as_string": "2020-01-01T02:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1579399200000,
+          "key_as_string": "2020-01-19T02:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "key": 1585360800000,
+          "key_as_string": "2020-03-28T02:00:00.000Z"
+        }
+      ]
+    }
+  }
+}

@@ -146,7 +146,7 @@ fn source(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
                 descending = order == "desc";
             }
             ("missing_bucket", Kind::Bool(_)) | ("missing_order", Kind::String(_)) => {}
-            ("format", _) if kind_name != "date_histogram" => {
+            (name, _) if !takes(kind_name, name) => {
                 let cause = body::unknown(kind_name, field);
                 return Err(body::invalid_in("composite", sources, field, cause));
             }
@@ -157,7 +157,24 @@ fn source(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
         kind: Kind::Object(kept),
         ..typed.value.clone()
     };
-    let (mut kind, source) = body::body(kind_name, &entry.name, &node)?;
+    let read = |node: &Node| body::body(kind_name, &entry.name, node);
+    let (mut kind, source) = read(&node).map_err(|cause| {
+        // Named as the parameter that is refused when it stands alone.
+        let alone = |field: &&Field| {
+            read(&Node {
+                kind: Kind::Object(vec![(*field).clone()]),
+                ..typed.value.clone()
+            })
+        };
+        let given = node.fields().unwrap_or_default();
+        match given
+            .iter()
+            .find(|field| alone(field).is_err_and(|why| why == cause))
+        {
+            Some(field) => body::invalid_in("composite", sources, field, cause),
+            None => cause,
+        }
+    })?;
     match &mut kind {
         AggKind::Terms {
             size,
@@ -169,8 +186,8 @@ fn source(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
             *min_doc_count = 1;
             *order = vec![Order::Key { ascending: true }];
         }
-        AggKind::Histogram { min_doc_count, .. } | AggKind::DateHistogram { min_doc_count, .. } => {
-            *min_doc_count = 1;
+        AggKind::Histogram { frame, .. } | AggKind::DateHistogram { frame, .. } => {
+            frame.min_doc_count = 1;
         }
         _ => {}
     }
@@ -180,6 +197,18 @@ fn source(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
         source,
         descending,
     })
+}
+
+/// Whether a source of the type `kind` has the parameter `name`, besides those above.
+fn takes(kind: &str, name: &str) -> bool {
+    match name {
+        "field" | "order" | "missing_bucket" | "missing_order" => true,
+        "interval" => kind != "terms",
+        "format" | "calendar_interval" | "fixed_interval" | "offset" | "time_zone" => {
+            kind == "date_histogram"
+        }
+        _ => false,
+    }
 }
 
 /// Replaces each `composite` of `aggs`, at any depth, with itself, childless, and the chain of its sources beside it.

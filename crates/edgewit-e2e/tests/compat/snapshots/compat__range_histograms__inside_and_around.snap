@@ -1,0 +1,435 @@
+---
+source: crates/edgewit-e2e/tests/compat/range_histograms.rs
+expression: "table(ranged().await, asked).await"
+---
+{
+  "{\"aggs\":{\"d\":{\"histogram\":{\"field\":\"d\",\"hard_bounds\":{\"min\":0},\"interval\":1}}},\"histogram\":{\"field\":\"i\",\"hard_bounds\":{\"max\":30,\"min\":0},\"interval\":10}}": {
+    "x": {
+      "buckets": [
+        {
+          "d": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": 0.0
+              },
+              {
+                "doc_count": 2,
+                "key": 1.0
+              },
+              {
+                "doc_count": 3,
+                "key": 2.0
+              }
+            ]
+          },
+          "doc_count": 4,
+          "key": 0.0
+        },
+        {
+          "d": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": 0.0
+              },
+              {
+                "doc_count": 1,
+                "key": 1.0
+              },
+              {
+                "doc_count": 1,
+                "key": 2.0
+              }
+            ]
+          },
+          "doc_count": 1,
+          "key": 10.0
+        },
+        {
+          "d": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": 1.0
+              },
+              {
+                "doc_count": 1,
+                "key": 2.0
+              }
+            ]
+          },
+          "doc_count": 1,
+          "key": 20.0
+        },
+        {
+          "d": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": 1.0
+              },
+              {
+                "doc_count": 1,
+                "key": 2.0
+              }
+            ]
+          },
+          "doc_count": 1,
+          "key": 30.0
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"first\":{\"top_hits\":{\"_source\":false}},\"k\":{\"terms\":{\"field\":\"k\"}},\"sum\":{\"sum\":{\"field\":\"n\"}}},\"histogram\":{\"field\":\"i\",\"hard_bounds\":{\"max\":30,\"min\":0},\"interval\":10}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 4,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_score": 0.0
+                },
+                {
+                  "_id": "1",
+                  "_score": 0.0
+                },
+                {
+                  "_id": "2",
+                  "_score": 0.0
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 4
+              }
+            }
+          },
+          "k": {
+            "buckets": [
+              {
+                "doc_count": 2,
+                "key": "a"
+              },
+              {
+                "doc_count": 1,
+                "key": "b"
+              },
+              {
+                "doc_count": 1,
+                "key": "open"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "key": 0.0,
+          "sum": {
+            "value": 40.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_score": 0.0
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "k": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "a"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "key": 10.0,
+          "sum": {
+            "value": 1.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_score": 0.0
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "k": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "b"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "key": 20.0,
+          "sum": {
+            "value": 30.0
+          }
+        },
+        {
+          "doc_count": 1,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "1",
+                  "_score": 0.0
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "k": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "b"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "key": 30.0,
+          "sum": {
+            "value": 30.0
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"first\":{\"top_hits\":{\"_source\":false}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"r\",\"hard_bounds\":{\"max\":\"2020-06-15\",\"min\":\"2019-11-01\"},\"offset\":\"3d\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_score": 0.0
+                },
+                {
+                  "_id": "1",
+                  "_score": 0.0
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 2
+              }
+            }
+          },
+          "key": 1578096000000,
+          "key_as_string": "2020-01-04T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_score": 0.0
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "key": 1580774400000,
+          "key_as_string": "2020-02-04T00:00:00.000Z"
+        },
+        {
+          "doc_count": 3,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "0",
+                  "_score": 0.0
+                },
+                {
+                  "_id": "1",
+                  "_score": 0.0
+                },
+                {
+                  "_id": "2",
+                  "_score": 0.0
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 3
+              }
+            }
+          },
+          "key": 1583280000000,
+          "key_as_string": "2020-03-04T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "open",
+                  "_score": 0.0
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "key": 1585958400000,
+          "key_as_string": "2020-04-04T00:00:00.000Z"
+        },
+        {
+          "doc_count": 1,
+          "first": {
+            "hits": {
+              "hits": [
+                {
+                  "_id": "open",
+                  "_score": 0.0
+                }
+              ],
+              "max_score": 0.0,
+              "total": {
+                "relation": "eq",
+                "value": 1
+              }
+            }
+          },
+          "key": 1588550400000,
+          "key_as_string": "2020-05-04T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"i\":{\"histogram\":{\"field\":\"i\",\"hard_bounds\":{\"min\":0},\"interval\":5}}},\"terms\":{\"field\":\"k\"}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "i": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": 0.0
+              },
+              {
+                "doc_count": 2,
+                "key": 5.0
+              },
+              {
+                "doc_count": 1,
+                "key": 10.0
+              }
+            ]
+          },
+          "key": "a"
+        },
+        {
+          "doc_count": 1,
+          "i": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": 0.0
+              },
+              {
+                "doc_count": 1,
+                "key": 5.0
+              },
+              {
+                "doc_count": 0,
+                "key": 10.0
+              },
+              {
+                "doc_count": 0,
+                "key": 15.0
+              },
+              {
+                "doc_count": 1,
+                "key": 20.0
+              },
+              {
+                "doc_count": 1,
+                "key": 25.0
+              },
+              {
+                "doc_count": 1,
+                "key": 30.0
+              }
+            ]
+          },
+          "key": "b"
+        },
+        {
+          "doc_count": 1,
+          "i": {
+            "buckets": []
+          },
+          "key": "d"
+        },
+        {
+          "doc_count": 1,
+          "i": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": 0.0
+              }
+            ]
+          },
+          "key": "open"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  }
+}

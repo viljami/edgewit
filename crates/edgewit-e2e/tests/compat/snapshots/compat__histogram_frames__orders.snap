@@ -1,0 +1,988 @@
+---
+source: crates/edgewit-e2e/tests/compat/histogram_frames.rs
+expression: "table(readings().await, asked).await"
+---
+{
+  "{\"aggs\":{\"change\":{\"derivative\":{\"buckets_path\":\"sum\"}},\"so_far\":{\"cumulative_sum\":{\"buckets_path\":\"sum\"}},\"sum\":{\"sum\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"_count\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 5.0,
+          "so_far": {
+            "value": 3.75
+          },
+          "sum": {
+            "value": 3.75
+          }
+        },
+        {
+          "change": {
+            "value": -2.25
+          },
+          "doc_count": 1,
+          "key": 0.0,
+          "so_far": {
+            "value": 5.25
+          },
+          "sum": {
+            "value": 1.5
+          }
+        },
+        {
+          "change": {
+            "value": 5.75
+          },
+          "doc_count": 1,
+          "key": 20.0,
+          "so_far": {
+            "value": 12.5
+          },
+          "sum": {
+            "value": 7.25
+          }
+        },
+        {
+          "change": {
+            "value": null
+          },
+          "doc_count": 0,
+          "key": 10.0,
+          "so_far": {
+            "value": 12.5
+          },
+          "sum": {
+            "value": 0.0
+          }
+        },
+        {
+          "change": {
+            "value": null
+          },
+          "doc_count": 0,
+          "key": 15.0,
+          "so_far": {
+            "value": 12.5
+          },
+          "sum": {
+            "value": 0.0
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"change\":{\"derivative\":{\"buckets_path\":\"sum\"}},\"so_far\":{\"cumulative_sum\":{\"buckets_path\":\"sum\"}},\"sum\":{\"sum\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"_key\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 20.0,
+          "so_far": {
+            "value": 7.25
+          },
+          "sum": {
+            "value": 7.25
+          }
+        },
+        {
+          "change": {
+            "value": null
+          },
+          "doc_count": 0,
+          "key": 15.0,
+          "so_far": {
+            "value": 7.25
+          },
+          "sum": {
+            "value": 0.0
+          }
+        },
+        {
+          "change": {
+            "value": null
+          },
+          "doc_count": 0,
+          "key": 10.0,
+          "so_far": {
+            "value": 7.25
+          },
+          "sum": {
+            "value": 0.0
+          }
+        },
+        {
+          "change": {
+            "value": null
+          },
+          "doc_count": 2,
+          "key": 5.0,
+          "so_far": {
+            "value": 11.0
+          },
+          "sum": {
+            "value": 3.75
+          }
+        },
+        {
+          "change": {
+            "value": -2.25
+          },
+          "doc_count": 1,
+          "key": 0.0,
+          "so_far": {
+            "value": 12.5
+          },
+          "sum": {
+            "value": 1.5
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":\"x\"}}": "400 x_content_parse_exception: [1:119] [date_histogram] order doesn't support values of type: VALUE_STRING",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":[]}}": "400 x_content_parse_exception: [1:120] [date_histogram] failed to parse field [order]",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":[{\"_count\":\"desc\"},{\"_key\":\"desc\"}]}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z",
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z",
+          "most": {
+            "value": -3.5
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z",
+          "most": {
+            "value": null
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":null}}": "400 x_content_parse_exception: [1:119] [date_histogram] order doesn't support values of type: VALUE_NULL",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"_count\":\"asc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z",
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z",
+          "most": {
+            "value": -3.5
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z",
+          "most": {
+            "value": 7.25
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"_count\":\"desc\",\"_key\":\"asc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z",
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z",
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z",
+          "most": {
+            "value": -3.5
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"_count\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z",
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z",
+          "most": {
+            "value": -3.5
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z",
+          "most": {
+            "value": null
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"_key\":\"ASC\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z",
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z",
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z",
+          "most": {
+            "value": -3.5
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"_key\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z",
+          "most": {
+            "value": -3.5
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z",
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z",
+          "most": {
+            "value": 7.25
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"_key\":\"up\"}}}": "400 parsing_exception: Unknown order direction [up]",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"_key\":1}}}": "400 parsing_exception: Unexpected token [VALUE_NUMBER] for [order]",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"_key\":{\"a\":1}}}}": "400 parsing_exception: Unexpected token [START_OBJECT] for [order]",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"_term\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z",
+          "most": {
+            "value": -3.5
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z",
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z",
+          "most": {
+            "value": 7.25
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"_time\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z",
+          "most": {
+            "value": -3.5
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z",
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z",
+          "most": {
+            "value": 7.25
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"most\":\"asc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z",
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z",
+          "most": {
+            "value": -3.5
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z",
+          "most": {
+            "value": 7.25
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"most\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 1577836800000,
+          "key_as_string": "2020-01-01T00:00:00.000Z",
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 1583020800000,
+          "key_as_string": "2020-03-01T00:00:00.000Z",
+          "most": {
+            "value": -3.5
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 1580515200000,
+          "key_as_string": "2020-02-01T00:00:00.000Z",
+          "most": {
+            "value": null
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"most.x\":\"asc\"}}}": "500 aggregation_execution_exception: Invalid aggregation order path [most.x]. Ordering on a single-value metrics aggregation can only be done on its value. Either drop the key (a la \"most\") or change it to \"value\" (a la \"most.value\")",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{\"nope\":\"asc\"}}}": "500 aggregation_execution_exception: Invalid aggregation order path [nope]. The provided aggregation [nope] either does not exist, or is a pipeline aggregation and cannot be used to sort the buckets.",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"order\":{}}}": "400 parsing_exception: Must specify at least one field for [order]",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":\"x\"}}": "400 x_content_parse_exception: [1:99] [histogram] order doesn't support values of type: VALUE_STRING",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":[]}}": "400 x_content_parse_exception: [1:100] [histogram] failed to parse field [order]",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":[{\"_count\":\"desc\"},{\"_key\":\"desc\"}]}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 5.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "most": {
+            "value": 1.5
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0,
+          "most": {
+            "value": null
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":null}}": "400 x_content_parse_exception: [1:99] [histogram] order doesn't support values of type: VALUE_NULL",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"_count\":\"asc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": 10.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "most": {
+            "value": 1.5
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0,
+          "most": {
+            "value": 7.25
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"_count\":\"desc\",\"_key\":\"asc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "most": {
+            "value": 1.5
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0,
+          "most": {
+            "value": 7.25
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"_count\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 5.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "most": {
+            "value": 1.5
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0,
+          "most": {
+            "value": null
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"_key\":\"ASC\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "most": {
+            "value": 1.5
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0,
+          "most": {
+            "value": 7.25
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"_key\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 20.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "most": {
+            "value": 1.5
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"_key\":\"up\"}}}": "400 parsing_exception: Unknown order direction [up]",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"_key\":1}}}": "400 parsing_exception: Unexpected token [VALUE_NUMBER] for [order]",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"_key\":{\"a\":1}}}}": "400 parsing_exception: Unexpected token [START_OBJECT] for [order]",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"_term\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 20.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "most": {
+            "value": 1.5
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"_time\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 20.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "most": {
+            "value": 1.5
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"most\":\"asc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": 10.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "most": {
+            "value": 1.5
+          }
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0,
+          "most": {
+            "value": 7.25
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"most\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 5.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0,
+          "most": {
+            "value": 7.25
+          }
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0,
+          "most": {
+            "value": 1.5
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0,
+          "most": {
+            "value": null
+          }
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0,
+          "most": {
+            "value": null
+          }
+        }
+      ]
+    }
+  },
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"most.x\":\"asc\"}}}": "500 aggregation_execution_exception: Invalid aggregation order path [most.x]. Ordering on a single-value metrics aggregation can only be done on its value. Either drop the key (a la \"most\") or change it to \"value\" (a la \"most.value\")",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{\"nope\":\"asc\"}}}": "500 aggregation_execution_exception: Invalid aggregation order path [nope]. The provided aggregation [nope] either does not exist, or is a pipeline aggregation and cannot be used to sort the buckets.",
+  "{\"aggs\":{\"most\":{\"max\":{\"field\":\"f\"}}},\"histogram\":{\"field\":\"n\",\"interval\":5,\"order\":{}}}": "400 parsing_exception: Must specify at least one field for [order]",
+  "{\"histogram\":{\"extended_bounds\":{\"max\":40,\"min\":-10},\"field\":\"n\",\"interval\":5,\"order\":{\"_count\":\"asc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": -10.0
+        },
+        {
+          "doc_count": 0,
+          "key": -5.0
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0
+        },
+        {
+          "doc_count": 0,
+          "key": 25.0
+        },
+        {
+          "doc_count": 0,
+          "key": 30.0
+        },
+        {
+          "doc_count": 0,
+          "key": 35.0
+        },
+        {
+          "doc_count": 0,
+          "key": 40.0
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"interval\":5,\"keyed\":true,\"order\":{\"_key\":\"desc\"}}}": {
+    "x": {
+      "buckets": {
+        "0.0": {
+          "doc_count": 1,
+          "key": 0.0
+        },
+        "10.0": {
+          "doc_count": 0,
+          "key": 10.0
+        },
+        "15.0": {
+          "doc_count": 0,
+          "key": 15.0
+        },
+        "20.0": {
+          "doc_count": 1,
+          "key": 20.0
+        },
+        "5.0": {
+          "doc_count": 2,
+          "key": 5.0
+        }
+      }
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"interval\":5,\"min_doc_count\":1,\"order\":{\"_count\":\"desc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 5.0
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0
+        }
+      ]
+    }
+  },
+  "{\"terms\":{\"field\":\"k\",\"order\":\"x\"}}": "400 x_content_parse_exception: [1:44] [terms] order doesn't support values of type: VALUE_STRING",
+  "{\"terms\":{\"field\":\"k\",\"order\":[]}}": "400 x_content_parse_exception: [1:45] [terms] failed to parse field [order]",
+  "{\"terms\":{\"field\":\"k\",\"order\":{\"_count\":\"desc\",\"_key\":\"asc\"}}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": "a"
+        },
+        {
+          "doc_count": 1,
+          "key": "b"
+        },
+        {
+          "doc_count": 1,
+          "key": "d"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 0
+    }
+  },
+  "{\"terms\":{\"field\":\"k\",\"order\":{\"_key\":1}}}": "400 parsing_exception: Unexpected token [VALUE_NUMBER] for [order]",
+  "{\"terms\":{\"field\":\"k\",\"order\":{}}}": "400 parsing_exception: Must specify at least one field for [order]"
+}

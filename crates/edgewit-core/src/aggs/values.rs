@@ -351,14 +351,7 @@ pub fn count_f64(n: u64) -> f64 {
 /// An `f64` rounded toward negative infinity, as an `i64` (saturating).
 #[must_use]
 pub fn to_i64(value: f64) -> i64 {
-    let floor = value.floor();
-    if floor >= 9.223_372_036_854_775e18 {
-        return i64::MAX;
-    }
-    if floor <= -9.223_372_036_854_775e18 {
-        return i64::MIN;
-    }
-    format!("{floor:.0}").parse().unwrap_or(0)
+    value.floor().as_()
 }
 
 #[cfg(test)]

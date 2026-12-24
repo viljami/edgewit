@@ -261,7 +261,8 @@ GET /rules/_search
 - Without `gte` or `gt` a range has no start, without `lte` or `lt` no end.
 - A list gives a document several ranges. One that matches is enough.
 - A range that ends before it starts is a 400. `"ignore_malformed": true` skips it and indexes the rest of the document.
-- Ranges can be counted (`value_count`, `cardinality`, `missing`), not sorted or put in a histogram.
+- Ranges can be counted (`value_count`, `cardinality`, `missing`) and put in a [histogram](../aggregations/#how-busy-each-hour-is), not
+  sorted.
 - A query takes longer the more different ranges start before its end: 34 ms for a million in one shard.
 
 ## Log lines

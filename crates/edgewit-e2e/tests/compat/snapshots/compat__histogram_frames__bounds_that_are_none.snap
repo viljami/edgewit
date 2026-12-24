@@ -1,0 +1,100 @@
+---
+source: crates/edgewit-e2e/tests/compat/histogram_frames.rs
+expression: "table(readings().await, asked).await"
+---
+{
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":\"x\",\"field\":\"t\"}}": "400 x_content_parse_exception: [1:79] [date_histogram] extended_bounds doesn't support values of type: VALUE_STRING",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":5,\"field\":\"t\"}}": "400 x_content_parse_exception: [1:79] [date_histogram] extended_bounds doesn't support values of type: VALUE_NUMBER",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":[],\"field\":\"t\"}}": "400 x_content_parse_exception: [1:79] [date_histogram] extended_bounds doesn't support values of type: START_ARRAY",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":null,\"field\":\"t\"}}": "400 x_content_parse_exception: [1:79] [date_histogram] extended_bounds doesn't support values of type: VALUE_NULL",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"max\":\"Infinity\",\"min\":4},\"field\":\"t\"}}": "400 parse_exception: failed to parse date field [Infinity] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [Infinity] with format [strict_date_optional_time||epoch_millis]]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"max\":4,\"min\":5},\"field\":\"t\"}}": "400 illegal_argument_exception: [extended_bounds.min][5] cannot be greater than [extended_bounds.max][4] for histogram aggregation [x]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"min\":\"NaN\"},\"field\":\"t\"}}": "400 parse_exception: failed to parse date field [NaN] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [NaN] with format [strict_date_optional_time||epoch_millis]]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"min\":\"a\"},\"field\":\"t\"}}": "400 parse_exception: failed to parse date field [a] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [a] with format [strict_date_optional_time||epoch_millis]]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"min\":1.5},\"field\":\"t\"}}": "400 x_content_parse_exception: [1:86] [bounds] failed to parse field [min]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"min\":[1]},\"field\":\"t\"}}": "400 x_content_parse_exception: [1:86] [bounds] min doesn't support values of type: START_ARRAY",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"min\":true},\"field\":\"t\"}}": "400 x_content_parse_exception: [1:86] [bounds] min doesn't support values of type: VALUE_BOOLEAN",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"extended_bounds\":{\"x\":1},\"field\":\"t\"}}": "400 x_content_parse_exception: [1:80] [bounds] unknown field [x]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":\"x\"}}": "400 x_content_parse_exception: [1:87] [date_histogram] hard_bounds doesn't support values of type: VALUE_STRING",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":5}}": "400 x_content_parse_exception: [1:87] [date_histogram] hard_bounds doesn't support values of type: VALUE_NUMBER",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":[]}}": "400 x_content_parse_exception: [1:87] [date_histogram] hard_bounds doesn't support values of type: START_ARRAY",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":null}}": "400 x_content_parse_exception: [1:87] [date_histogram] hard_bounds doesn't support values of type: VALUE_NULL",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"max\":\"Infinity\",\"min\":4}}}": "400 parse_exception: failed to parse date field [Infinity] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [Infinity] with format [strict_date_optional_time||epoch_millis]]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"max\":4,\"min\":5}}}": "400 illegal_argument_exception: [hard_bounds.min][5] cannot be greater than [hard_bounds.max][4] for histogram aggregation [x]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"min\":\"NaN\"}}}": "400 parse_exception: failed to parse date field [NaN] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [NaN] with format [strict_date_optional_time||epoch_millis]]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"min\":\"a\"}}}": "400 parse_exception: failed to parse date field [a] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [a] with format [strict_date_optional_time||epoch_millis]]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"min\":1.5}}}": "400 x_content_parse_exception: [1:94] [bounds] failed to parse field [min]",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"min\":[1]}}}": "400 x_content_parse_exception: [1:94] [bounds] min doesn't support values of type: START_ARRAY",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"min\":true}}}": "400 x_content_parse_exception: [1:94] [bounds] min doesn't support values of type: VALUE_BOOLEAN",
+  "{\"date_histogram\":{\"calendar_interval\":\"month\",\"field\":\"t\",\"hard_bounds\":{\"x\":1}}}": "400 x_content_parse_exception: [1:88] [bounds] unknown field [x]",
+  "{\"histogram\":{\"extended_bounds\":\"x\",\"field\":\"n\",\"interval\":5}}": "400 x_content_parse_exception: [1:46] [histogram] extended_bounds doesn't support values of type: VALUE_STRING",
+  "{\"histogram\":{\"extended_bounds\":5,\"field\":\"n\",\"interval\":5}}": "400 x_content_parse_exception: [1:46] [histogram] extended_bounds doesn't support values of type: VALUE_NUMBER",
+  "{\"histogram\":{\"extended_bounds\":[],\"field\":\"n\",\"interval\":5}}": "400 x_content_parse_exception: [1:46] [histogram] extended_bounds doesn't support values of type: START_ARRAY",
+  "{\"histogram\":{\"extended_bounds\":null,\"field\":\"n\",\"interval\":5}}": "400 x_content_parse_exception: [1:46] [histogram] extended_bounds doesn't support values of type: VALUE_NULL",
+  "{\"histogram\":{\"extended_bounds\":{\"max\":\"Infinity\",\"min\":4},\"field\":\"n\",\"interval\":5}}": "400 x_content_parse_exception: Failed to build [double_bounds] after last required field arrived",
+  "{\"histogram\":{\"extended_bounds\":{\"max\":4,\"min\":5},\"field\":\"n\",\"interval\":5}}": "400 x_content_parse_exception: Failed to build [double_bounds] after last required field arrived",
+  "{\"histogram\":{\"extended_bounds\":{\"min\":\"NaN\"},\"field\":\"n\",\"interval\":5}}": "400 x_content_parse_exception: Failed to build [double_bounds] after last required field arrived",
+  "{\"histogram\":{\"extended_bounds\":{\"min\":\"a\"},\"field\":\"n\",\"interval\":5}}": "400 x_content_parse_exception: [1:53] [double_bounds] failed to parse field [min]",
+  "{\"histogram\":{\"extended_bounds\":{\"min\":1.5},\"field\":\"n\",\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 0.0
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"extended_bounds\":{\"min\":[1]},\"field\":\"n\",\"interval\":5}}": "400 x_content_parse_exception: [1:53] [double_bounds] min doesn't support values of type: START_ARRAY",
+  "{\"histogram\":{\"extended_bounds\":{\"min\":true},\"field\":\"n\",\"interval\":5}}": "400 x_content_parse_exception: [1:53] [double_bounds] min doesn't support values of type: VALUE_BOOLEAN",
+  "{\"histogram\":{\"extended_bounds\":{\"x\":1},\"field\":\"n\",\"interval\":5}}": "400 x_content_parse_exception: [1:47] [double_bounds] unknown field [x]",
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":\"x\",\"interval\":5}}": "400 x_content_parse_exception: [1:54] [histogram] hard_bounds doesn't support values of type: VALUE_STRING",
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":5,\"interval\":5}}": "400 x_content_parse_exception: [1:54] [histogram] hard_bounds doesn't support values of type: VALUE_NUMBER",
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":[],\"interval\":5}}": "400 x_content_parse_exception: [1:54] [histogram] hard_bounds doesn't support values of type: START_ARRAY",
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":null,\"interval\":5}}": "400 x_content_parse_exception: [1:54] [histogram] hard_bounds doesn't support values of type: VALUE_NULL",
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"max\":\"Infinity\",\"min\":4},\"interval\":5}}": "400 x_content_parse_exception: Failed to build [double_bounds] after last required field arrived",
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"max\":4,\"min\":5},\"interval\":5}}": "400 x_content_parse_exception: Failed to build [double_bounds] after last required field arrived",
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"min\":\"NaN\"},\"interval\":5}}": "400 x_content_parse_exception: Failed to build [double_bounds] after last required field arrived",
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"min\":\"a\"},\"interval\":5}}": "400 x_content_parse_exception: [1:61] [double_bounds] failed to parse field [min]",
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"min\":1.5},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 5.0
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"min\":[1]},\"interval\":5}}": "400 x_content_parse_exception: [1:61] [double_bounds] min doesn't support values of type: START_ARRAY",
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"min\":true},\"interval\":5}}": "400 x_content_parse_exception: [1:61] [double_bounds] min doesn't support values of type: VALUE_BOOLEAN",
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"x\":1},\"interval\":5}}": "400 x_content_parse_exception: [1:55] [double_bounds] unknown field [x]"
+}

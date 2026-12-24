@@ -1,0 +1,74 @@
+---
+title: 'The room that is free at eleven'
+description: 'Edgewit has OpenSearch''s six range types. One query finds the bookings that overlap yours, and one histogram shows how many rooms are taken in each hour.'
+date: 2026-12-24T10:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A booking is not a moment. It starts and it ends, and it is in the way of every other booking in between. Edgewit can now store it as one value.'
+---
+
+Three bookings on a Monday. Engel is taken from ten, and nobody wrote down until when:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/bookings -H 'content-type: application/json' -d '{
+  "mappings": {"properties": {"room": {"type": "keyword"}, "time": {"type": "date_range"}}}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/bookings/_bulk?refresh=true' -H 'content-type: application/x-ndjson' --data-binary '{"index":{}}
+{"room":"Aalto","time":{"gte":"2026-05-04T09:00","lt":"2026-05-04T11:00"}}
+{"index":{}}
+{"room":"Saarinen","time":{"gte":"2026-05-04T10:30","lt":"2026-05-04T12:00"}}
+{"index":{}}
+{"room":"Engel","time":{"gte":"2026-05-04T10:00"}}
+'
+```
+
+We want a room from 11:00 to 12:00. Which ones are taken?
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/bookings/_search -H 'content-type: application/json' -d '{
+  "query": {"range": {"time": {"gte": "2026-05-04T11:00", "lt": "2026-05-04T12:00"}}}
+}'
+```
+
+Saarinen and Engel. Aalto is free: `lt` ends its booking just before eleven.
+
+With a `start` and an `end` field the same question takes two conditions, one of them the wrong way round: `start` before 12:00
+and `end` after 11:00. And Engel, which has no `end`, is missing from the answer.
+
+## How busy is the morning?
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/bookings/_search?size=0' -H 'content-type: application/json' -d '{
+  "aggs": {"hours": {"date_histogram": {
+    "field": "time", "fixed_interval": "1h",
+    "hard_bounds": {"min": "2026-05-04T09:00", "max": "2026-05-04T13:00"}
+  }}}
+}'
+```
+
+| Hour | Rooms taken |
+|---|---|
+| 09:00 | 1 |
+| 10:00 | 3 |
+| 11:00 | 2 |
+| 12:00 | 1 |
+| 13:00 | 1 |
+
+A booking counts in every hour that it touches. `"order": {"_count": "desc"}` would put ten o'clock first.
+
+## The booking that never ends
+
+Without `hard_bounds`, Engel's booking needs a bucket for every hour until the end of the calendar, 292 million years from now. We sent that
+to an OpenSearch 3.10.1 with nothing else to do. It did not answer again until we restarted it.
+
+Edgewit counts the buckets before it makes them, sees that they need 186 TB, and answers with the error that OpenSearch has for
+this: a 429, `Data too large`.
+
+## Not only time
+
+`integer_range`, `long_range`, `float_range` and `double_range` hold prices, ages and quantities. `ip_range` holds networks: `10.0.0.0/8` is
+found by a `term` query for `10.20.30.40`.
+
+The six types came in 13.1.0, the histograms in vNEXT. The guide has [the queries](../../guides/mappings/#opening-hours-bookings-and-other-ranges)
+and [the histograms](../../guides/aggregations/#how-busy-each-hour-is), and [Upgrading to 14.0](../../project/upgrading-to-14/) says
+which requests are refused that were not before.

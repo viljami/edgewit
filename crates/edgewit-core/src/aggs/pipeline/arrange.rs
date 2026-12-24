@@ -166,12 +166,10 @@ fn check(agg: &Agg, aggs: &[Agg], parent: Option<&AggKind>, failures: &mut Vec<S
             }
         }
         _ => {
-            if let Some(
-                AggKind::Histogram { min_doc_count, .. }
-                | AggKind::DateHistogram { min_doc_count, .. },
-            ) = parent
+            if let Some(AggKind::Histogram { frame, .. } | AggKind::DateHistogram { frame, .. }) =
+                parent
             {
-                if *min_doc_count != 0 {
+                if frame.min_doc_count != 0 {
                     failures.push(format!(
                         "parent histogram of {kind} aggregation [{name}] must have min_doc_count of 0"
                     ));

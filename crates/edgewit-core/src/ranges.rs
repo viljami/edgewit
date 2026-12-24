@@ -27,6 +27,9 @@ pub enum End {
     Address(u128),
 }
 
+/// The bit of a number's sign.
+const SIGN: u64 = 1 << 63;
+
 impl End {
     /// The end that `value`, a value of a field of the type `of`, is.
     #[must_use]
@@ -82,7 +85,6 @@ impl End {
     /// The end as hexadecimal digits, which sort as the ends do.
     #[must_use]
     pub fn code(self) -> String {
-        const SIGN: u64 = 1 << 63;
         match self {
             Self::Whole(number) => format!("{:016x}", number.cast_unsigned() ^ SIGN),
             Self::Fraction(number) => {
@@ -91,6 +93,26 @@ impl End {
                 format!("{bits:016x}")
             }
             Self::Address(address) => format!("{address:032x}"),
+        }
+    }
+
+    /// The end of a range of `of` that `code` stands for.
+    fn decoded(code: &str, of: &FieldType) -> Option<Self> {
+        if let FieldType::Ip = of {
+            return Some(Self::Address(u128::from_str_radix(code, 16).ok()?));
+        }
+        Some(Self::of_bits(u64::from_str_radix(code, 16).ok()?, of))
+    }
+
+    /// The end of a range of `of`, other than of addresses, whose code is the number `bits`.
+    #[must_use]
+    pub fn of_bits(bits: u64, of: &FieldType) -> Self {
+        match of {
+            FieldType::Float | FieldType::Double if bits & SIGN == 0 => {
+                Self::Fraction(f64::from_bits(!bits))
+            }
+            FieldType::Float | FieldType::Double => Self::Fraction(f64::from_bits(bits ^ SIGN)),
+            _ => Self::Whole((bits ^ SIGN).cast_signed()),
         }
     }
 
@@ -379,6 +401,14 @@ pub fn joined(mut ranges: Vec<&str>) -> Vec<String> {
     let length = ranges.first().map_or(1, |range| range.len());
     let texts = ranges.chunks(MAX_TEXT / length);
     texts.map(<[&str]>::concat).collect()
+}
+
+/// The ranges of `of` that `text`, one of [`joined`], holds.
+pub fn split<'a>(text: &'a str, of: &'a FieldType) -> impl Iterator<Item = [End; 2]> + 'a {
+    let digits = if let FieldType::Ip = of { 32 } else { 16 };
+    let end = move |from: usize| End::decoded(text.get(from..from + digits)?, of);
+    let starts = (0..text.len()).step_by(digits * 2);
+    starts.map_while(move |from| Some([end(from)?, end(from + digits)?]))
 }
 
 #[cfg(test)]

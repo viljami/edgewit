@@ -5,8 +5,12 @@
 use tantivy::DocId;
 
 use super::{
-    auto_dates, calendar,
+    auto_dates,
     distinct::Distinct,
+    histogram::{
+        keys::{self, Grid, goes_on},
+        limits::Span,
+    },
     keyed::Keyed,
     plan::Plan,
     points::Points,
@@ -15,7 +19,7 @@ use super::{
     sample::Sample,
     significant,
     tdigest::Digest,
-    values::{Key, Val},
+    values::{Key, Val, to_f64},
     varied::Clusters,
     weighted::Weighted,
 };
@@ -306,6 +310,9 @@ pub fn collect_doc(agg: &Agg, plan: &Plan, reader: &mut Reader, state: &mut Stat
     {
         let slots = std::mem::take(&mut reader.slots);
         for &(slot, raw) in &slots {
+            if !plan.hard.is_open() && bucket_key(agg, plan.hard, &Val::Int(raw)).is_none() {
+                continue;
+            }
             let bucket = buckets.slot(
                 reader.segment,
                 reader.slot_count(),
@@ -372,13 +379,7 @@ fn collect_one(
             }
         }
         State::Buckets(buckets) => {
-            let mut keys: Vec<Key> = values
-                .iter()
-                .filter_map(|value| bucket_key(agg, value))
-                .collect();
-            keys.sort();
-            keys.dedup();
-            for key in keys {
+            keys::each(agg, plan, values, |key| {
                 let bucket = buckets.bucket(key, || Bucket::new(&agg.subs, true));
                 bucket.count += 1;
                 collect(
@@ -388,7 +389,8 @@ fn collect_one(
                     &mut bucket.subs,
                     doc,
                 );
-            }
+                goes_on()
+            });
         }
         State::Empty
         | State::Suggested(_)
@@ -428,25 +430,30 @@ fn collect_one(
     }
 }
 
-/// The bucket a value falls in.
+/// The bucket a value falls in, if it is one of those in `hard`.
 #[must_use]
-pub fn bucket_key(agg: &Agg, value: &Val) -> Option<Key> {
+pub fn bucket_key(agg: &Agg, hard: Span, value: &Val) -> Option<Key> {
     match &agg.kind {
         AggKind::Histogram {
             interval, offset, ..
         } => {
-            let x = value.number()?;
-            Some(Key::Double(
-                ((x - offset) / interval).floor() * interval + offset,
-            ))
+            let grid = Grid {
+                interval: *interval,
+                offset: *offset,
+            };
+            let index = grid.index(value.number()?);
+            // OpenSearch leaves the offset out here.
+            let start = index * interval;
+            let is_in =
+                hard.min.is_none_or(|min| start >= min) && hard.max.is_none_or(|max| start <= max);
+            is_in.then(|| Key::Double(grid.key(index)))
         }
-        AggKind::DateHistogram {
-            interval: Some(interval),
-            zone,
-            ..
-        } => {
-            let millis = value.millis()?;
-            Some(Key::Long(calendar::round_in(*interval, zone, millis)))
+        AggKind::DateHistogram { .. } => {
+            let start = agg.kind.rounding()?.round(value.millis()?);
+            let at = to_f64(start);
+            // OpenSearch leaves out the interval of the last bound, but not from ranges.
+            let is_in = hard.min.is_none_or(|min| at >= min) && hard.max.is_none_or(|max| at < max);
+            is_in.then_some(Key::Long(start))
         }
         _ => Some(value.key()),
     }

@@ -3,7 +3,11 @@
 use serde_json::Value;
 
 use super::{Agg, composite::chain_of, request::AggKind};
-use crate::search::profile::clocks::Clocks as Spent;
+use crate::{
+    fields,
+    mapping::{FieldType, Mappings},
+    search::profile::clocks::Clocks as Spent,
+};
 
 pub(super) const OPEN: usize = 0;
 pub(super) const COLLECT: usize = 1;
@@ -36,9 +40,9 @@ impl Clocks {
         self.0.iter().map(Spent::total).sum()
     }
 
-    /// Each of `aggs`, which these are the clocks of, as OpenSearch shows it.
+    /// Each of `aggs`, which these are the clocks of on a shard with `mappings`, as OpenSearch shows it.
     #[must_use]
-    pub fn shown(&self, aggs: &[Agg]) -> Vec<Value> {
+    pub fn shown(&self, aggs: &[Agg], mappings: &Mappings) -> Vec<Value> {
         let asked = |agg: &&Agg| !matches!(agg.kind, AggKind::Pipeline(_)) && !agg.is_internal();
         let shown = aggs.iter().filter(asked).map(|agg| {
             // The chain beside a `composite` does its work.
@@ -46,16 +50,23 @@ impl Clocks {
             let at = aggs.iter().position(|other| other.name == chain);
             let at = at.or_else(|| aggs.iter().position(|other| other.name == agg.name));
             let spent = &self.0[at.unwrap_or_default()];
-            let name = (collector(&agg.kind), agg.name.as_str());
+            let name = (collector(agg, mappings), agg.name.as_str());
             Value::Object(spent.shown(name, WORK, &NEVER))
         });
         shown.collect()
     }
 }
 
-/// OpenSearch's name for what collects `kind`: the name of the type and `Aggregator`.
-fn collector(kind: &AggKind) -> &'static str {
-    match kind.name() {
+/// OpenSearch's name for what collects `agg`: the name of the type and `Aggregator`.
+fn collector(agg: &Agg, mappings: &Mappings) -> &'static str {
+    let path = agg.source.field.as_deref().unwrap_or_default();
+    let is_ranges = matches!(
+        fields::with_doc_values(mappings, path),
+        Ok(Some(FieldType::Range(_)))
+    );
+    match agg.kind.name() {
+        "histogram" if is_ranges => "RangeHistogramAggregator",
+        "date_histogram" if is_ranges => "DateRangeHistogramAggregator",
         "avg" => "AvgAggregator",
         "min" => "MinAggregator",
         "max" => "MaxAggregator",

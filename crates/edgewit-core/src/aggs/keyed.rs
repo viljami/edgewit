@@ -27,7 +27,7 @@ const FEW_SLOTS: usize = 64;
 const SEEN: usize = 16;
 /// About what one bucket keeps besides its key's text and its sub-aggregations: its place in the index and in the list
 /// of buckets, which grows by doubling.
-const BUCKET: usize = 96 + 2 * size_of::<Bucket>();
+pub(super) const BUCKET: usize = 96 + 2 * size_of::<Bucket>();
 
 /// What the first bucket takes besides: the index makes room for eleven keys and the list for four buckets.
 const FIRST: usize = 11 * size_of::<(Key, u32)>() + 4 * size_of::<Bucket>();

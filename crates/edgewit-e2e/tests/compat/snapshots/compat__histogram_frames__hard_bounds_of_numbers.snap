@@ -1,0 +1,365 @@
+---
+source: crates/edgewit-e2e/tests/compat/histogram_frames.rs
+expression: "table(readings().await, asked).await"
+---
+{
+  "{\"histogram\":{\"extended_bounds\":{\"max\":10,\"min\":0},\"field\":\"none\",\"hard_bounds\":{\"max\":10},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": 0.0
+        },
+        {
+          "doc_count": 0,
+          "key": 5.0
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"extended_bounds\":{\"max\":30,\"min\":-5},\"field\":\"n\",\"hard_bounds\":{\"min\":0},\"interval\":5}}": "400 illegal_argument_exception: Extended bounds have to be inside hard bounds, hard bounds: [0.0--], extended bounds: [-5.0--30.0]",
+  "{\"histogram\":{\"extended_bounds\":{\"max\":30,\"min\":0},\"field\":\"n\",\"hard_bounds\":{\"max\":30,\"min\":0},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 0.0
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0
+        },
+        {
+          "doc_count": 0,
+          "key": 25.0
+        },
+        {
+          "doc_count": 0,
+          "key": 30.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"extended_bounds\":{\"max\":50,\"min\":0},\"field\":\"n\",\"hard_bounds\":{\"max\":30,\"min\":0},\"interval\":5}}": "400 illegal_argument_exception: Extended bounds have to be inside hard bounds, hard bounds: [0.0--30.0], extended bounds: [0.0--50.0]",
+  "{\"histogram\":{\"extended_bounds\":{\"max\":50},\"field\":\"n\",\"hard_bounds\":{\"max\":30},\"interval\":5}}": "400 illegal_argument_exception: Extended bounds have to be inside hard bounds, hard bounds: [--30.0], extended bounds: [null--50.0]",
+  "{\"histogram\":{\"extended_bounds\":{\"min\":-5},\"field\":\"n\",\"hard_bounds\":{\"max\":30},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 0,
+          "key": -5.0
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"f\",\"hard_bounds\":{\"max\":\"20\",\"min\":null},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": -5.0
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0
+        },
+        {
+          "doc_count": 1,
+          "key": 5.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"f\",\"hard_bounds\":{\"max\":200,\"min\":100},\"interval\":5}}": {
+    "x": {
+      "buckets": []
+    }
+  },
+  "{\"histogram\":{\"field\":\"f\",\"hard_bounds\":{\"max\":5,\"min\":5},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 5.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"f\",\"hard_bounds\":{\"max\":5},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": -5.0
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0
+        },
+        {
+          "doc_count": 1,
+          "key": 5.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"f\",\"hard_bounds\":{\"max\":7.5,\"min\":2.5},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 5.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"f\",\"hard_bounds\":{\"max\":8,\"min\":2},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 5.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"f\",\"hard_bounds\":{\"min\":5},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 5.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"f\",\"hard_bounds\":{},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": -5.0
+        },
+        {
+          "doc_count": 1,
+          "key": 0.0
+        },
+        {
+          "doc_count": 1,
+          "key": 5.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"max\":\"20\",\"min\":null},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 0.0
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"max\":20,\"min\":5},\"interval\":5,\"offset\":2}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 7.0
+        },
+        {
+          "doc_count": 0,
+          "key": 12.0
+        },
+        {
+          "doc_count": 0,
+          "key": 17.0
+        },
+        {
+          "doc_count": 1,
+          "key": 22.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"max\":200,\"min\":100},\"interval\":5}}": {
+    "x": {
+      "buckets": []
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"max\":5,\"min\":5},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 5.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"max\":5},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 0.0
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"max\":7.5,\"min\":2.5},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 5.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"max\":8,\"min\":2},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 5.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"min\":10},\"interval\":5,\"min_doc_count\":1,\"missing\":100}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 20.0
+        },
+        {
+          "doc_count": 1,
+          "key": 100.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{\"min\":5},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 5.0
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"n\",\"hard_bounds\":{},\"interval\":5}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 0.0
+        },
+        {
+          "doc_count": 2,
+          "key": 5.0
+        },
+        {
+          "doc_count": 0,
+          "key": 10.0
+        },
+        {
+          "doc_count": 0,
+          "key": 15.0
+        },
+        {
+          "doc_count": 1,
+          "key": 20.0
+        }
+      ]
+    }
+  },
+  "{\"histogram\":{\"field\":\"none\",\"hard_bounds\":{\"max\":4,\"min\":0},\"interval\":5,\"missing\":7}}": {
+    "x": {
+      "buckets": []
+    }
+  },
+  "{\"histogram\":{\"field\":\"t\",\"hard_bounds\":{\"max\":1577900000000},\"interval\":1000000000.0}}": {
+    "x": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 1577000000000.0,
+          "key_as_string": "2019-12-22T07:33:20.000Z"
+        }
+      ]
+    }
+  }
+}

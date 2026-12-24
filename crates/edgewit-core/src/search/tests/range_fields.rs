@@ -146,7 +146,6 @@ fn only_the_index_is_searched(
 #[case::doc_values(json!({"docvalue_fields": ["i"]}), "Field [i] of type [integer_range] is not supported in [docvalue_fields] by Edgewit")]
 #[case::format_of_numbers(json!({"fields": [{"field": "i", "format": "0.0"}]}), "Field [i] of type [integer_range] does not support custom formats in Edgewit")]
 #[case::terms(json!({"aggs": {"a": {"terms": {"field": "i"}}}}), "Field [i] of type [integer_range] is not supported for aggregation [terms]")]
-#[case::histogram(json!({"aggs": {"a": {"histogram": {"field": "i", "interval": 5}}}}), "Field [i] of type [integer_range] is not supported for aggregation [histogram]")]
 #[case::missing(json!({"aggs": {"a": {"cardinality": {"field": "i", "missing": 1}}}}), "Can't apply missing values on a class org.opensearch.search.aggregations.support.ValuesSource$Range")]
 #[case::weighted(json!({"aggs": {"a": {"weighted_avg": {"value": {"field": "i"}, "weight": {"field": "n"}}}}}), "Expected numeric type on field [i], but got [integer_range]")]
 #[case::unknown_relation(json!({"query": {"range": {"i": {"gte": 1, "relation": "x"}}}}), "x is not a valid relation")]

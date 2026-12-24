@@ -71,6 +71,18 @@ pub fn tripped() -> bool {
     TRIPPED.get()
 }
 
+/// Whether `bytes` more would take this thread's search past the limit: it then fails as if it had them.
+pub fn refuses(bytes: usize) -> bool {
+    let more = u64::try_from(bytes).unwrap_or(u64::MAX);
+    let used = USED.load(Ordering::Relaxed).saturating_add(GROWN.get());
+    let is_over = OPEN.get() > 0 && over(used.saturating_add(more));
+    if is_over {
+        GROWN.set(GROWN.get().saturating_add(more));
+        TRIPPED.set(true);
+    }
+    is_over
+}
+
 fn over(bytes: u64) -> bool {
     bytes > LIMIT.load(Ordering::Relaxed)
 }

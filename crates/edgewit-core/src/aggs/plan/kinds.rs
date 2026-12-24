@@ -7,7 +7,7 @@ use crate::{
         values::Typed,
     },
     error::{ErrorKind, IndexError},
-    mapping::DEFAULT_DATE_FORMAT,
+    mapping::{DEFAULT_DATE_FORMAT, FieldType},
 };
 
 /// The type `agg` reads the values of the field at `path`, mapped as a `kind`, as: `typed`, or what a `missing` value stands for on a field without a
@@ -77,14 +77,20 @@ pub fn check(agg: &Agg, path: &str, kind: &str, typed: Typed) -> Result<Typed, I
         }
         _ => Typed::Double,
     };
-    let is_given = typed == Typed::Unmapped && agg.source.missing.is_some();
+    let is_given = agg.source.missing.is_some()
+        || matches!(
+            agg.kind,
+            AggKind::DateHistogram { .. } | AggKind::Range { dates: Some(_), .. }
+        );
+    let is_given = is_given && typed == Typed::Unmapped;
     Ok(if is_given { given } else { typed })
 }
 
-/// Refuses an aggregation that does not just count the values of a field of ranges.
+/// Refuses an aggregation that neither counts the values of a field of ranges nor is a histogram of them.
 fn check_ranges(agg: &Agg, path: &str, kind: &str) -> Result<(), IndexError> {
     match agg.kind {
         AggKind::Missing | AggKind::Metric(Metric::ValueCount) | AggKind::Cardinality { .. } => {}
+        AggKind::Histogram { .. } | AggKind::DateHistogram { .. } if !agg.is_internal() => {}
         AggKind::WeightedAvg(_) => return Err(not_a_number(path, kind)),
         _ => return Err(unsupported(agg, path, kind)),
     }
@@ -134,6 +140,24 @@ pub fn check_whole(agg: &Agg, typed: &Typed) -> Result<(), IndexError> {
         )),
         _ => Ok(()),
     }
+}
+
+/// Refuses a histogram of ranges whose `ends`, of a field mapped as a `kind`, it has no buckets for.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception`.
+pub fn check_ends(agg: &Agg, ends: &FieldType, kind: &str) -> Result<(), IndexError> {
+    let why = match (&agg.kind, ends) {
+        (AggKind::Histogram { .. }, FieldType::Ip) => {
+            format!("Expected numeric range type but found non-numeric range [{kind}]")
+        }
+        (AggKind::DateHistogram { .. }, ends) if !matches!(ends, FieldType::Date(_)) => {
+            format!("Expected date range type but found range type [{kind}]")
+        }
+        _ => return Ok(()),
+    };
+    Err(IndexError::illegal_argument(why))
 }
 
 fn not_a_number(path: &str, kind: &str) -> IndexError {

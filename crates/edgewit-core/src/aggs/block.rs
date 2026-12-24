@@ -12,6 +12,7 @@ use tantivy::DocId;
 use crate::{breaker, search::column::spans::FINE};
 
 use super::{
+    histogram::keys::{self, goes_on},
     keyed::{Keyed, MAX_SLOTS},
     plan::Plan,
     reader::Reader,
@@ -202,13 +203,16 @@ fn gathered(
             let mut groups: BTreeMap<Key, Vec<DocId>> = BTreeMap::new();
             for &doc in docs {
                 reader.read_values(plan, doc);
-                let keys = reader.values.iter();
-                for key in keys.filter_map(|value| state::bucket_key(agg, value)) {
-                    let group = groups.entry(key).or_default();
-                    if group.last() != Some(&doc) {
-                        group.push(doc);
-                    }
-                }
+                keys::each(agg, plan, &reader.values, |key| {
+                    groups
+                        .entry(key)
+                        .or_insert_with(|| {
+                            breaker::grew(size_of::<(Key, Vec<DocId>)>());
+                            Vec::new()
+                        })
+                        .push(doc);
+                    goes_on()
+                });
             }
             for (key, group) in groups {
                 let bucket = buckets.bucket(key, || Bucket::new(&agg.subs, true));
