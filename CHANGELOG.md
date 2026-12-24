@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [14.11.0](https://github.com/viljami/edgewit/compare/v14.10.0...v14.11.0) - 2026-12-24
+
+### Added
+
+- fields searched by default, a limit for highlighting, and other names of endpoints ([#618](https://github.com/viljami/edgewit/pull/618))
+
 ## [14.10.0](https://github.com/viljami/edgewit/compare/v14.9.0...v14.10.0) - 2026-12-24
 
 ### Added
