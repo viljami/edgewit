@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 12.2.0
 ---
 
 The tokenizers [`uax_url_email`](../../guides/custom-analyzers/#addresses-in-one-piece), which keeps mail addresses and
