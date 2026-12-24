@@ -27,7 +27,7 @@ use crate::{
 #[must_use]
 pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
     let field = fields::lookup(mappings, &query.field)?;
-    let of_keyword = if matches!(field, FieldType::Keyword) {
+    let of_value = if holds_values(field) {
         keyword_analyzer(mappings, &query.field, query.analyzer.as_deref())
     } else {
         None
@@ -65,7 +65,7 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
     }
     // Its words have a score each, as those of a `keyword` do.
     let match_only = matches!(field, FieldType::Text(text) if text.match_only);
-    if query.fuzzy.is_none() && !query.last_is_prefix && of_keyword.is_none() && !match_only {
+    if query.fuzzy.is_none() && !query.last_is_prefix && of_value.is_none() && !match_only {
         return None;
     }
     // OpenSearch takes the last word for a whole one when something follows it, such as a space.
@@ -77,7 +77,7 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
     };
     let words = match (field, &query.analyzer) {
         // One that does not exist is refused where whole words are.
-        (FieldType::Text(_) | FieldType::Keyword, Some(name)) => {
+        (field, Some(name)) if matches!(field, FieldType::Text(_)) || holds_values(field) => {
             words(mappings.analyzers.analyzer(name)?)
         }
         (FieldType::Text(field), None) => words(field.search_analyzer()),
@@ -92,7 +92,7 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
             let start = starting_with(&query.field, text, query.boost);
             return Some(Query::TermPattern(start));
         }
-        (FieldType::Keyword, None) => match of_keyword {
+        (FieldType::Keyword, None) => match of_value {
             Some(analyzer) => words(analyzer),
             None => vec![text],
         },
@@ -104,21 +104,21 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
         }
     };
     let Some((last, before)) = words.split_last() else {
-        return matches!(field, FieldType::Keyword).then(|| no_words(query));
+        return holds_values(field).then(|| no_words(query.zero_terms_all, query.boost));
     };
     let boost = if before.is_empty() { query.boost } else { 1.0 };
     // OpenSearch looks a metadata field up whole here too.
     let last = if last_is_prefix && fields::metadata(&query.field).is_none() {
         Query::TermPattern(starting_with(&query.field, last.clone(), boost))
     } else {
-        word(query, last.clone(), boost)
+        lenient_word(field, query, last.clone(), boost)
     };
     if before.is_empty() {
         return Some(last);
     }
     let mut clauses: Vec<Query> = before
         .iter()
-        .map(|text| word(query, text.clone(), 1.0))
+        .map(|text| lenient_word(field, query, text.clone(), 1.0))
         .collect();
     clauses.push(last);
     let mut all = Bool {
@@ -134,9 +134,9 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
 }
 
 /// A query whose text has no words.
-fn no_words(query: &Match) -> Query {
-    if query.zero_terms_all {
-        Query::MatchAll { boost: query.boost }
+fn no_words(zero_terms_all: bool, boost: f32) -> Query {
+    if zero_terms_all {
+        Query::MatchAll { boost }
     } else {
         Query::Ids {
             values: Vec::new(),
@@ -151,8 +151,14 @@ fn no_words(query: &Match) -> Query {
 pub fn phrase(mappings: &Mappings, query: &MatchPhrase) -> Option<Query> {
     let text = text(&query.query);
     let (field, analyzer) = (query.field.as_str(), query.analyzer.as_deref());
+    if let (Some(mapped), Some(name)) = (fields::lookup(mappings, field), analyzer)
+        && holds_values(mapped)
+        && mappings.analyzers.analyzer(name)?.analyze(&text).is_empty()
+    {
+        return Some(no_words(query.zero_terms_all, query.boost));
+    }
     let words = stacked(mappings, field, analyzer, &text, Seeks::Phrase)
-        .or_else(|| words_of_keyword(mappings, field, analyzer, &text))?;
+        .or_else(|| words_of_values(mappings, field, analyzer, &text))?;
     let leaves = OneField {
         field,
         is_text: matches!(fields::lookup(mappings, field), Some(FieldType::Text(_))),
@@ -205,14 +211,14 @@ fn stacked(
 ) -> Option<Stacked> {
     let analyzer = match (fields::lookup(mappings, field)?, analyzer) {
         (FieldType::Text(field), name) => mappings.query_analyzer(field, name, seeks)?,
-        (FieldType::Keyword, Some(name)) => mappings.analyzers.analyzer(name)?,
+        (field, Some(name)) if holds_values(field) => mappings.analyzers.analyzer(name)?,
         _ => return None,
     };
     Stacked::of(&analyzer, text)
 }
 
-/// The words that `analyzer` makes of `text` for a `keyword` field, which has no phrases.
-fn words_of_keyword(
+/// The words that `analyzer` makes of `text` for a field of values, which has no phrases.
+fn words_of_values(
     mappings: &Mappings,
     field: &str,
     analyzer: Option<&str>,
@@ -220,7 +226,7 @@ fn words_of_keyword(
 ) -> Option<Stacked> {
     let mapped = fields::lookup(mappings, field)?;
     let analyzer = keyword_analyzer(mappings, field, analyzer)?;
-    matches!(mapped, FieldType::Keyword)
+    holds_values(mapped)
         .then(|| Stacked::single(&analyzer, text))
         .flatten()
 }
@@ -271,7 +277,7 @@ impl Leaves for OneField<'_> {
             return self.word(words.remove(0));
         }
         if !self.is_text {
-            // A keyword has no statistics to weigh synonyms with.
+            // A field of values has no statistics to weigh synonyms with.
             return Query::Terms {
                 field: self.field.to_owned(),
                 values: words.into_iter().map(Value::String).collect(),
@@ -302,6 +308,37 @@ fn starting_with(field: &str, start: String, boost: f32) -> TermPattern {
         case_insensitive: false,
         boost,
     }
+}
+
+/// Whether a field holds values as they are, which the words of a query with an `analyzer` are each compared with:
+/// `1 2` is `1` or `2` on a number.
+fn holds_values(field: &FieldType) -> bool {
+    !matches!(
+        field,
+        FieldType::Text(_)
+            | FieldType::Completion(_)
+            | FieldType::Binary(_)
+            | FieldType::GeoPoint
+            | FieldType::GeoShape(_)
+            | FieldType::Object(_)
+    )
+}
+
+/// Whether a word may be one that `field` cannot hold.
+fn can_refuse(field: &FieldType) -> bool {
+    holds_values(field) && !matches!(field, FieldType::Keyword)
+}
+
+/// As [`word`]; of a lenient query, one that `field` cannot hold finds nothing and leaves the other words be.
+fn lenient_word(field: &FieldType, query: &Match, text: String, boost: f32) -> Query {
+    if !query.lenient || query.fuzzy.is_some() || !can_refuse(field) {
+        return word(query, text, boost);
+    }
+    Query::Match(Match {
+        lenient: true,
+        boost,
+        ..Match::new(&query.field, Value::String(text))
+    })
 }
 
 /// The query for the word `text` of `query`.

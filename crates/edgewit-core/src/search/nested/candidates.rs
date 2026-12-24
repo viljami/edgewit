@@ -182,6 +182,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
     Some(match query {
         Query::MatchAll { .. } | Query::MatchNone | Query::Nested(_) => Vec::new(),
         Query::Ids { .. } => vec![ID],
+        Query::Exists { field, .. } if field.contains('*') => return None,
         Query::Term { field, .. }
         | Query::Terms { field, .. }
         | Query::Exists { field, .. }

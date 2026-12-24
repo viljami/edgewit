@@ -111,7 +111,7 @@ impl Parser<'_> {
     /// Clauses up to the end, or up to the `)` of a group.
     fn query(&mut self, nested: bool) -> Result<Vec<(Occur, Node)>, String> {
         let mut clauses: Vec<(Occur, Node)> = Vec::new();
-        let mut is_first = true;
+        let (mut is_first, mut is_alone) = (true, false);
         loop {
             self.skip_spaces();
             match self.peek() {
@@ -158,7 +158,13 @@ impl Parser<'_> {
             }
             let node = self.clause()?;
             self.add(&mut clauses, conj, modifier, node);
+            if is_first {
+                is_alone = modifier == Modifier::None && !clauses.is_empty();
+            }
             is_first = false;
+        }
+        if let ([(occur, _)], true) = (&mut clauses[..], is_alone) {
+            *occur = Occur::Alone;
         }
         Ok(clauses)
     }
@@ -198,20 +204,18 @@ impl Parser<'_> {
             let start = self.at;
             let word = self.word();
             if self.peek() == Some(':') && !word.is_empty() {
+                if word != "*" && matches!(term(None, &word), Node::Pattern { .. }) {
+                    return Err(format!(
+                        "Encountered \" \":\" \": \"\" at column {}.",
+                        self.at
+                    ));
+                }
                 self.at += 1;
                 self.skip_spaces();
                 field = Some(unescape(&word));
             } else {
                 self.at = start;
             }
-        }
-        if field.as_deref() == Some("_exists_") {
-            let name = unescape(&self.word());
-            return if name.is_empty() {
-                Err("_exists_ needs a field name".to_owned())
-            } else {
-                Ok(Node::Exists { field: name })
-            };
         }
         let mut slopped = false;
         let node = match self.peek() {

@@ -4,7 +4,6 @@
 
 use std::ops::Bound;
 
-use num_traits::AsPrimitive;
 use serde_json::Value;
 use tantivy::{
     Searcher, Term,
@@ -21,14 +20,13 @@ use super::{
     query::Query,
 };
 use crate::{
-    aggs::{render::java_double, zone::Zone},
-    date_math, decimal,
+    aggs::zone::Zone,
+    date_math,
     error::{ErrorKind, IndexError},
     fields::{self, Indexed},
     mapping::FieldType,
     moment::Unit,
     store::FIELDS,
-    unsigned::{self, Unsigned},
 };
 
 pub(super) type Compiled = Box<dyn TantivyQuery>;
@@ -187,79 +185,6 @@ pub(super) fn text(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
         other => other.to_string(),
-    }
-}
-
-/// A query value as the number that `field` indexes for it; `None` for a fraction in an `unsigned_long`, which holds none.
-fn indexed_number(
-    ctx: &Context<'_>,
-    field: &FieldType,
-    value: &Value,
-) -> Result<Option<Num>, IndexError> {
-    if matches!(field, FieldType::UnsignedLong) {
-        let read = unsigned_number(ctx, value)?;
-        return Ok((!read.fraction).then_some(Num::of(read.whole)));
-    }
-    let number = number(ctx, field, value)?;
-    Ok(Some(match (field, number) {
-        (FieldType::HalfFloat, Num::Float(n)) => decimal::half(n.as_()).map_or(number, Num::Float),
-        _ => number,
-    }))
-}
-
-/// A query value on an `unsigned_long` field.
-fn unsigned_number(ctx: &Context<'_>, value: &Value) -> Result<Unsigned, IndexError> {
-    unsigned::of(value).map_err(|refusal| {
-        let why = unsigned::reason(&text(value), refusal);
-        shard_error(ctx, format!("failed to create query: {why}"))
-    })
-}
-
-/// A query value as a number of `field`, but no `unsigned_long`: a whole one, or one with a fraction. That of a `half_float` still has the digits of
-/// a `float`, which a range compares with.
-fn number(ctx: &Context<'_>, field: &FieldType, value: &Value) -> Result<Num, IndexError> {
-    let parsed = match value {
-        Value::Number(number) => Some(number.clone()),
-        Value::String(text) => serde_json::from_str::<serde_json::Number>(text.trim()).ok(),
-        _ => None,
-    };
-    let bad = || {
-        shard_error(
-            ctx,
-            format!(
-                "failed to create query: For input string: \"{}\"",
-                text(value)
-            ),
-        )
-    };
-    let parsed = parsed.ok_or_else(bad)?;
-    match field {
-        FieldType::Double => parsed.as_f64().map(Num::Float).ok_or_else(bad),
-        FieldType::Float => match fields::coerce(field, &Value::Number(parsed)) {
-            Some(Indexed::Double(n)) => Ok(Num::Float(n)),
-            _ => Err(bad()),
-        },
-        FieldType::ScaledFloat(factor) => parsed
-            .as_f64()
-            .map(|n| Num::Float(factor.round(n)))
-            .ok_or_else(bad),
-        FieldType::HalfFloat => {
-            let single: f32 = parsed.as_f64().ok_or_else(bad)?.as_();
-            if decimal::half(single).is_none() {
-                return Err(shard_error(
-                    ctx,
-                    format!(
-                        "failed to create query: [half_float] supports only finite values, but got [{}]",
-                        java_double(single.into())
-                    ),
-                ));
-            }
-            Ok(Num::Float(single.into()))
-        }
-        _ => match parsed.as_i64() {
-            Some(n) => Ok(Num::Int(n)),
-            None => parsed.as_f64().map(Num::Float).ok_or_else(bad),
-        },
     }
 }
 
@@ -486,11 +411,13 @@ pub mod access;
 pub mod completion;
 mod context;
 mod exists;
+mod number;
 mod range;
 
 use access::searched;
 pub use context::Context;
 use exists::exists;
+use number::indexed_number;
 use range::range;
 
 #[cfg(test)]
