@@ -64,6 +64,7 @@ export default defineConfig({
 						{ label: 'Audit logs', slug: 'guides/audit-logs' },
 						{ label: 'Mappings', slug: 'guides/mappings' },
 						{ label: 'Parents and children', slug: 'guides/parents-and-children' },
+						{ label: 'Saved searches and alerts', slug: 'guides/saved-searches' },
 						{ label: 'Custom analyzers', slug: 'guides/custom-analyzers' },
 						{ label: 'Sorting', slug: 'guides/sorting' },
 						{ label: 'Search templates', slug: 'guides/search-templates' },

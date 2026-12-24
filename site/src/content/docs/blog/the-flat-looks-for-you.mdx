@@ -1,0 +1,69 @@
+---
+title: 'The flat looks for you'
+description: 'Edgewit has the percolator field: save the searches, and ask with a document which of them it answers.'
+date: 2026-12-24T18:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A search asks which documents match. A percolator asks which searches do.'
+---
+
+Aino wants a balcony in Helsinki for up to 1,200 a month. She has searched for it every morning for three weeks.
+
+A housing site with 100,000 people like her has two ways to spare them the mornings. It runs 100,000 searches whenever a flat comes in. Or it
+keeps the searches, and searches them with the flat.
+
+## Save the search
+
+```json
+PUT /searches
+{"mappings": {"properties": {
+  "search": {"type": "percolator"}, "user": {"type": "keyword"},
+  "text": {"type": "text"}, "city": {"type": "keyword"}, "rent": {"type": "integer"}
+}}}
+
+PUT /searches/_doc/1
+{"user": "aino", "search": {"bool": {
+  "must": {"match": {"text": "balcony"}},
+  "filter": [{"term": {"city": "Helsinki"}}, {"range": {"rent": {"lte": 1200}}}]
+}}}
+```
+
+## Ask with the flat
+
+```json
+POST /searches/_search
+{"query": {"percolate": {"field": "search", "document": {
+  "text": "Two rooms with a balcony and a sea view", "city": "Helsinki", "rent": 1150
+}}}}
+```
+
+The hit is Aino's search. The flat is stored nowhere.
+
+The same query sorts support tickets into teams, watches a log line for 400 patterns, or tags a news article with the topics that editors wrote
+down as searches. It takes many documents at once, and `highlight` marks what a search found in each.
+
+## Not all 100,000
+
+Trying every saved search would be honest work, and slow. Edgewit notes two things when a search is saved: a word that finds it, and all the
+words it cannot do without. Aino's comes up for a flat in Helsinki, and is read only if the text says "balcony" too.
+
+100,000 saved searches of two words, a city and a highest rent, on one 4-core machine, the median of 12 requests:
+
+| | Edgewit | OpenSearch 3.10.1 |
+|---|---|---|
+| One flat | 5 ms | 6 ms |
+| 100 flats at once | 62 ms | 2,401 ms |
+| Index on disk | 5 MB | 15 MB |
+| One flat, 10,000 searches of nothing but a price | 33 ms | 8 ms |
+
+The last row is the weak spot: a price range has no word to go by, so each of those searches is tried. Our first version, without the second
+note, took 27 ms for the first row. It read 500 searches from disk to find none.
+
+## Checked against OpenSearch
+
+We let a script write 4,600 searches of 46 kinds, saved them on both servers, and sent 150 requests with random documents. Every difference
+in the 34,000 matches was one we knew from ordinary searches. Along the way OpenSearch 3.10.1 surprised us: its percolator misses
+saved `match_phrase_prefix` queries, and scores `rank_feature` as 0. Edgewit finds the first and scores the second as in any search.
+
+[Saved searches and alerts](../../guides/saved-searches/) has the whole example, and
+[ADR 0238](https://github.com/viljami/edgewit/blob/main/docs/adr/0238-percolator.md) the decisions. The release is vNEXT.
