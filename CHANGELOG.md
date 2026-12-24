@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- _source, _search_shards, _segments, _shard_stores, _cat/tasks and _cat/thread_pool ([#590](https://github.com/viljami/edgewit/pull/590))
 - token_count and constant_keyword fields
 
 ## [14.0.0](https://github.com/viljami/edgewit/compare/v13.2.0...v14.0.0) - 2026-12-24
