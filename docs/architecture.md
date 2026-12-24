@@ -143,6 +143,11 @@ and `settings::knn` the index's. `search::knn` compiles the `knn` query: `scan` 
 which `search::gathered` hands on as a query of its own; `objects` does it for the vectors of `nested` objects.
 `search::script_score` scores the documents of any query with the same scan.
 
+`mustache` renders templates (ADR 0220): `reader` and `parse` read one as mustache.java does, `lookup` finds what a name
+means, and `render` writes. `search_template` makes a search of a request, and `scripts` keeps the stored ones. In `crates/edgewit`,
+`search_templates::endpoints` answers with the rendered search and `search_templates::layer`, outside users and roles, sends it on
+as a `_search` or `_msearch`.
+
 `search::{match_none, dis_max, boosting, function_score}` are the compound queries besides `bool` (ADR 0146).
 `function_score::parse` reads the request, `field_value`, `random` and `decay` each hold one kind of function, `leaf` opens
 them on a segment, and `scorer` joins their values with the query's score.

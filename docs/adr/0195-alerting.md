@@ -48,7 +48,7 @@ happened, and ten late messages about it help nobody.
 **A failing search is an alert,** in the state `ERROR`, with its last ten errors, as in OpenSearch.
 
 **What one monitor can take has limits.** Sections over a list, in one another, make a template of a few hundred bytes
-write gigabytes. So a text ends after 1 MiB, the texts of a run after 16 MiB, and 50 sections can be open. A message that is
+write gigabytes. So a text ends after 1 MiB, the texts of a run after 16 MiB, and 100 sections can be open (50 before ADR 0220). A message that is
 longer is not sent, and its action says why. All monitors together have at most 10 MiB, because the job reads them every
 second. A monitor has at most 10,000 alerts: the run that would make more fails. With more than 50 buckets, a trigger
 sends one message about all, which is OpenSearch's default for `plugins.alerting.max_actionable_alert_count`.
