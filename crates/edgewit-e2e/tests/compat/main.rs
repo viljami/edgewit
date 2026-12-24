@@ -38,6 +38,7 @@ mod binary_fields;
 mod bucket_aggs;
 mod bucket_refusals;
 mod bulk;
+mod by_query_conflicts;
 mod cardinality;
 mod cat;
 mod cat_cluster;

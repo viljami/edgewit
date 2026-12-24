@@ -458,6 +458,7 @@ mod metrics;
 mod pipelines;
 mod remote_reindex;
 mod restricted;
+mod restricted_requests;
 mod saved_objects;
 mod scrolls;
 mod search_pipelines;
