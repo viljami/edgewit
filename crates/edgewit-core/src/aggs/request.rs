@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::body;
+use super::{body, calendar::Rounding, histogram::Frame};
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind},
@@ -82,17 +82,15 @@ pub enum AggKind {
     Histogram {
         interval: f64,
         offset: f64,
-        min_doc_count: u64,
-        bounds: Option<(Value, Value)>,
-        keyed: bool,
+        frame: Box<Frame>,
     },
     DateHistogram {
         interval: Option<Interval>,
+        /// How many milliseconds after its interval starts a bucket does.
+        offset: i64,
         /// `time_zone`: where the buckets' local times are.
         zone: super::zone::Zone,
-        min_doc_count: u64,
-        bounds: Option<(Value, Value)>,
-        keyed: bool,
+        frame: Box<Frame>,
     },
     /// `range`, or `date_range` with the `time_zone` its date bounds are read and shown in.
     Range {
@@ -177,6 +175,24 @@ impl AggKind {
             Self::Nested(_) => "nested",
             Self::ReverseNested(_) => "reverse_nested",
             Self::Pipeline(pipeline) => pipeline.kind.name(),
+        }
+    }
+
+    /// Where the buckets of a `date_histogram` start.
+    #[must_use]
+    pub fn rounding(&self) -> Option<Rounding<'_>> {
+        match self {
+            Self::DateHistogram {
+                interval: Some(interval),
+                offset,
+                zone,
+                ..
+            } => Some(Rounding {
+                interval: *interval,
+                offset: *offset,
+                zone,
+            }),
+            _ => None,
         }
     }
 

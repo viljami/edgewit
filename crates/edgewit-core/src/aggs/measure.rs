@@ -53,11 +53,13 @@ pub fn value(aggs: &[Agg], states: &[State], path: &str) -> f64 {
             let own = squares.and_then(|squares| {
                 extended::value(stat, count(*n), sum.value, squares.value, sigma)
             });
+            let own = own.filter(|_| *n > 0 || stat == "sum_of_squares");
             own.unwrap_or_else(|| match stat {
                 "count" => count(*n),
                 "sum" => sum.value,
-                "min" if *n > 0 => *min,
-                "max" if *n > 0 => *max,
+                // Without a value they are where a search for them starts, as in OpenSearch.
+                "min" => *min,
+                "max" => *max,
                 "avg" if *n > 0 => sum.value / count(*n),
                 _ => f64::NAN,
             })

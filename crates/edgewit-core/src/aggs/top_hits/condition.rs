@@ -4,10 +4,7 @@ use num_traits::AsPrimitive;
 use serde_json::{Map, Value, json};
 
 use crate::{
-    aggs::{
-        calendar,
-        request::{Agg, AggKind},
-    },
+    aggs::request::{Agg, AggKind},
     date_format,
     geo::{self, Point, bounds::Bounds},
     ip, json_tree,
@@ -39,6 +36,10 @@ pub(super) fn condition(
 #[must_use]
 pub fn condition_dsl(agg: &Agg, bucket: &Value, length: Option<&str>) -> Option<Value> {
     let field = agg.source.field.as_deref()?;
+    if bucket.get("doc_count") == Some(&json!(0)) {
+        // Values that `hard_bounds` left out may lie in it.
+        return Some(json!({"match_none": {}}));
+    }
     let found = with_value(agg, field, bucket, length)?;
     let missing = agg.source.missing.as_ref();
     Some(
@@ -95,9 +96,9 @@ fn with_value(agg: &Agg, field: &str, bucket: &Value, length: Option<&str>) -> O
             let start = key?.as_f64()?;
             range(Some(json!(start)), Some(json!(start + interval)), None)
         }
-        AggKind::DateHistogram { interval, zone, .. } => {
+        AggKind::DateHistogram { .. } => {
             let start = key?.as_i64()?;
-            let end = interval.map_or(start, |interval| calendar::next_in(interval, zone, start));
+            let end = agg.kind.rounding()?.next(start);
             range(Some(json!(start)), Some(json!(end)), Some("epoch_millis"))
         }
         AggKind::AutoDates(asked) => {
@@ -159,13 +160,17 @@ fn holds(agg: &Agg, bucket: &Value, length: Option<&str>, missing: &Value) -> bo
                 .zip(number())
                 .is_some_and(|(start, number)| is_in(start, number))
         }
-        AggKind::DateHistogram { interval, zone, .. } => {
-            let end =
-                |start| interval.map_or(start, |interval| calendar::next_in(interval, zone, start));
-            let is_in = |(start, number): (i64, f64)| {
-                number >= as_f64(start) && number < as_f64(end(start))
-            };
-            key.as_i64().zip(number()).is_some_and(is_in)
+        AggKind::DateHistogram { .. } => {
+            let start = key.as_i64();
+            let end = start
+                .zip(agg.kind.rounding())
+                .map(|(start, rounding)| rounding.next(start));
+            start
+                .zip(end)
+                .zip(number())
+                .is_some_and(|((start, end), number)| {
+                    number >= as_f64(start) && number < as_f64(end)
+                })
         }
         AggKind::AutoDates(asked) => {
             let start = key.as_i64();

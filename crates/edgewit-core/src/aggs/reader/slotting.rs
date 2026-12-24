@@ -94,12 +94,16 @@ pub(super) fn slotting(agg: &Agg, typed: &Typed, columns: &Columns) -> Slotting 
         (
             AggKind::DateHistogram {
                 interval: Some(interval),
+                offset,
                 zone: Zone::UTC,
                 ..
             },
             Typed::Integer | Typed::Date(_),
         ) => match width(*interval) {
-            Some((phase, width)) => Rule::Width { phase, width },
+            Some((phase, width)) => Rule::Width {
+                phase: phase.saturating_add(*offset),
+                width,
+            },
             None => return Slotting::None,
         },
         _ => return Slotting::None,

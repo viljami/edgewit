@@ -161,7 +161,7 @@ impl Parts<'_> {
         let fetched = || fetching.shown(("fetch", "fetch"), ["process"], &[]).into();
         Ok(Run {
             collector: collector(request, collecting, aggs.as_deref().zip(Some(&*clocks))),
-            aggregations: clocks.shown(aggs.as_deref().unwrap_or_default()),
+            aggregations: clocks.shown(aggs.as_deref().unwrap_or_default(), &meta.mappings),
             fetch: (!hits.is_empty()).then(fetched).into_iter().collect(),
         })
     }
