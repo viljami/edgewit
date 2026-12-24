@@ -48,8 +48,11 @@ fn the_header_says_how_a_body_is_compressed(
 #[case::gzip(Coding::Gzip, gzip(&[0; 1000]))]
 #[case::snappy(Coding::Snappy, snappy(&[0; 1000]))]
 fn a_body_that_grows_past_the_limit_is_refused(#[case] coding: Coding, #[case] small: Bytes) {
-    assert_eq!(coding.decode(small.clone(), 1000).unwrap(), [0; 1000][..]);
-    let refused = coding.decode(small, 999).unwrap_err();
+    assert_eq!(
+        coding.decode(small.clone(), 1000, |_| Ok(())).unwrap(),
+        [0; 1000][..]
+    );
+    let refused = coding.decode(small, 999, |_| Ok(())).unwrap_err();
     assert_eq!(refused.status, StatusCode::PAYLOAD_TOO_LARGE);
 }
 
@@ -58,7 +61,26 @@ fn a_body_that_grows_past_the_limit_is_refused(#[case] coding: Coding, #[case] s
 #[case::snappy(Coding::Snappy)]
 fn a_body_that_is_not_as_it_says_is_refused(#[case] coding: Coding) {
     let refused = coding
-        .decode(Bytes::from_static(b"\x05load"), 99)
+        .decode(Bytes::from_static(b"\x05load"), 99, |_| Ok(()))
         .unwrap_err();
     assert_eq!(refused.status, StatusCode::BAD_REQUEST);
+}
+
+#[rstest]
+#[case::gzip(Coding::Gzip, gzip(&vec![0; 3 << 20]))]
+#[case::snappy(Coding::Snappy, snappy(&vec![0; 3 << 20]))]
+fn a_body_counts_as_it_grows(#[case] coding: Coding, #[case] small: Bytes) {
+    let mut counted = 0;
+    let plain = coding.decode(small.clone(), 4 << 20, |more| {
+        counted += more;
+        Ok(())
+    });
+    assert_eq!(plain.unwrap().len(), counted);
+    let mut asked = 0;
+    let refused = coding.decode(small, 4 << 20, |_| {
+        asked += 1;
+        Err(Refusal::new(StatusCode::TOO_MANY_REQUESTS, "full"))
+    });
+    assert_eq!(refused.unwrap_err().reason, "full");
+    assert_eq!(asked, 1, "it went on after the refusal");
 }
