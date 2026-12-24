@@ -7,7 +7,7 @@
 //! it, so `error.reason` reads `Failed to parse mapping [_doc]: ...` and the mapper's own message is only in
 //! `root_cause[0]` ([`refused_create_root_cause`]).
 
-use edgewit_e2e::base_url;
+use edgewit_e2e::{base_url, client};
 use reqwest::{StatusCode, header::CONTENT_TYPE};
 use serde_json::Value;
 
@@ -48,7 +48,7 @@ pub async fn refused_create_root_cause(prefix: &str, body: &str) -> Refusal {
 async fn refused_create_body(prefix: &str, body: &str) -> Value {
     let name = unique_name(prefix);
 
-    let response = reqwest::Client::new()
+    let response = client()
         .put(format!("{}/{name}", base_url()))
         .header(CONTENT_TYPE, "application/json")
         .body(body.to_owned())

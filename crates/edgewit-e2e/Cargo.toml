@@ -9,13 +9,15 @@ publish = false
 [lints]
 workspace = true
 
-[dev-dependencies]
-edgewit-testkit-ports = { path = "../edgewit-testkit-ports" }
-edgewit-testkit-snapshot = { path = "../edgewit-testkit-snapshot" }
+[dependencies]
 reqwest = { version = "0.12", default-features = false, features = [
     "json",
     "http2",
 ] }
+
+[dev-dependencies]
+edgewit-testkit-ports = { path = "../edgewit-testkit-ports" }
+edgewit-testkit-snapshot = { path = "../edgewit-testkit-snapshot" }
 tokio = { version = "1", features = [
     "macros",
     "rt-multi-thread",
