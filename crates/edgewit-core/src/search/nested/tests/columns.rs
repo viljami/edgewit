@@ -111,3 +111,19 @@ fn a_value_outside_of_objects_is_not_taken_for_theirs() {
     ]);
     assert_eq!(told(&index, &json!({"term": {"c.p": 1}})), Some((1, 2)));
 }
+
+/// Each object is counted alone.
+#[test]
+fn enough_conditions_hold_in_one_object() {
+    let index = index(&[
+        json!({"c": [{"k": "a", "p": 1}, {"k": "a"}, {"k": "b", "p": 1}, {"k": ["a", "b"]}]}),
+        json!({"c": [{"k": "a"}, {"p": 1}]}),
+    ]);
+    let should = json!([{"term": {"c.k": "a"}}, {"term": {"c.k": "b"}}, {"term": {"c.p": 1}}]);
+    let query = json!({"bool": {"should": should, "minimum_should_match": 2}});
+    let inner = json!({"sort": ["_doc"], "size": 10});
+    let nested = json!({"path": "c", "query": query, "inner_hits": inner});
+    let body = json!({"query": {"nested": nested}});
+    assert_eq!(index.hits(&body), "0: 0 2 3\n");
+    assert_eq!(told(&index, &query), Some((1, 0)));
+}
