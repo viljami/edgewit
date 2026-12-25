@@ -1,0 +1,56 @@
+//! What the text of `nested` objects is scored with: how many objects have a word, or how many documents.
+
+use super::{Nested, candidates};
+use crate::{
+    fields,
+    mapping::{FieldType, Mappings},
+    search::{bm25::object_counts, compile::Context, query::Query},
+};
+
+/// The most documents of a shard whose objects are all read for the statistics that score text.
+const WEIGHED_DOCS: u64 = 10_000;
+
+/// Whether text scores with the statistics of every object, when there are not too many.
+#[must_use]
+pub fn counts_all(ctx: &Context<'_>) -> bool {
+    let few = ctx.nesting.scope.is_some() || ctx.searcher.num_docs() <= WEIGHED_DOCS;
+    few && ctx.peers.searchers.is_empty()
+}
+
+/// Whether the documents that text is scored with tell how many of their objects have each word that `nested` scores.
+#[must_use]
+pub fn tell_words(ctx: &Context<'_>, nested: &Nested) -> bool {
+    if ctx.nesting.scope.is_some() || !candidates::is_weighed(ctx.mappings, &nested.query) {
+        return false;
+    }
+    let own = std::slice::from_ref(ctx.searcher);
+    let peers = ctx.peers.searchers;
+    let searchers = if peers.is_empty() { own } else { peers };
+    let tells = |field: &str| {
+        matches!(
+            fields::lookup(ctx.mappings, field),
+            Some(FieldType::Text(_))
+        ) && searchers
+            .iter()
+            .all(|searcher| object_counts::with_text(searcher, field).is_some())
+    };
+    counts_words_of(ctx.mappings, &nested.query, &tells)
+}
+
+/// Whether all that weighs in the scores of `query` are words of fields that `tells` is true of.
+fn counts_words_of(mappings: &Mappings, query: &Query, tells: &dyn Fn(&str) -> bool) -> bool {
+    let all = |queries: &[Query]| {
+        let mut queries = queries.iter();
+        queries.all(|query| counts_words_of(mappings, query, tells))
+    };
+    match query {
+        Query::Bool(bool) => all(&bool.must) && all(&bool.should),
+        Query::DisMax { queries, .. } => all(queries),
+        Query::Boosting(query) => counts_words_of(mappings, &query.positive, tells),
+        Query::FunctionScore(query) => counts_words_of(mappings, &query.query, tells),
+        // Its words are those of other objects.
+        Query::Nested(_) => false,
+        _ if !candidates::is_weighed(mappings, query) => true,
+        _ => candidates::reads(query).is_some_and(|fields| fields.into_iter().all(tells)),
+    }
+}

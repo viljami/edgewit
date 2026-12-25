@@ -6,7 +6,7 @@ use tantivy::schema::OwnedValue;
 
 use crate::{
     fields::{Indexed, Side},
-    search::nested::{MOST_OBJECTS, is_under},
+    search::nested::is_under,
 };
 
 /// The texts of a path that are in objects.
@@ -67,7 +67,6 @@ pub fn of(values: &[(String, Indexed)]) -> BTreeMap<&str, InObjects> {
         .into_iter()
         .map(|(path, (field, mut objects))| {
             objects.told = vec![[0; 2]; fields[field].0];
-            objects.is_mixed |= objects.told.len() > MOST_OBJECTS;
             (path, objects)
         })
         .collect()

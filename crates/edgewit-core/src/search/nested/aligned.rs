@@ -5,7 +5,7 @@
 
 use tantivy::{DocAddress, DocId, Score, SegmentReader};
 
-use super::{Nested, ScoreMode, levels, objects};
+use super::{Nested, Nesting, ScoreMode, levels, weighed};
 use crate::{
     error::IndexError,
     search::{
@@ -82,9 +82,17 @@ pub fn plan(ctx: &Context<'_>, nested: &Nested, is_scored: bool) -> Option<Plan>
     if ctx.nesting.scope.is_some() || levels(ctx.mappings, "", &nested.path).len() != 1 {
         return None;
     }
+    let counts_objects = is_scored && weighed::tell_words(ctx, nested);
+    let ctx = &Context {
+        nesting: Nesting {
+            counts_objects,
+            ..ctx.nesting
+        },
+        ..*ctx
+    };
     let mut known = Known::default();
     let mut checks = vec![check(ctx, nested, &nested.query, &mut known)?];
-    if is_scored && !known.texts.is_empty() && objects::counts_all(ctx) {
+    if is_scored && !known.texts.is_empty() && !counts_objects && weighed::counts_all(ctx) {
         // The words of every object count for the scores.
         return None;
     }

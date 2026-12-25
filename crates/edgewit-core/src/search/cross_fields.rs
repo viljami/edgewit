@@ -315,7 +315,7 @@ pub fn compile(ctx: &Context<'_>, query: &Blended) -> Result<Compiled, IndexErro
         }
         // Looked up for a word this shard lacks too: other nodes add these counts to theirs.
         let stats = stats_of(ctx, field);
-        let held = held_by(ctx, stats.weighing, &text_term(ctx, field, word));
+        let held = held_by(ctx, field, stats.weighing, &text_term(ctx, field, word));
         if held.documents > 0 {
             found.push(Found {
                 field,

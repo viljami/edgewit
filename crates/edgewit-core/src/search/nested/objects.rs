@@ -6,7 +6,10 @@ use std::{borrow::Cow, sync::Arc};
 use serde_json::Value;
 use tantivy::{DocAddress, DocId, Searcher, TantivyDocument, schema::Value as _};
 
-use super::{Nested, Nesting, candidates, is_under, levels};
+use super::{
+    Nested, Nesting, candidates, is_under, levels,
+    weighed::{counts_all, tell_words},
+};
 use crate::{
     breaker::{self, Charge, Held},
     error::IndexError,
@@ -24,8 +27,6 @@ use crate::{
 
 /// How many objects are in memory at a time.
 const BATCH: usize = 20_000;
-/// The most documents of a shard whose objects are all read for the statistics that score text.
-const WEIGHED_DOCS: u64 = 10_000;
 /// The most objects read for that.
 const WEIGHED_OBJECTS: usize = 100_000;
 
@@ -141,6 +142,7 @@ pub fn each(
     let ctx = &Context {
         nesting: Nesting {
             near: ctx.nesting.near.or(Some(&near)),
+            counts_objects: read.scored && tell_words(ctx, read.query),
             ..ctx.nesting
         },
         ..*ctx
@@ -158,7 +160,7 @@ pub fn each(
             (!read.scored, kept),
         )
     };
-    if weighed && counts_all(ctx) {
+    if weighed && !ctx.nesting.counts_objects && counts_all(ctx) {
         let mut batch = batch(ctx)?;
         if batch.fill(&everything(ctx)?, WEIGHED_OBJECTS)?.is_empty() {
             return batch.visit(Peers::default(), visit);
@@ -195,13 +197,6 @@ pub fn each(
             return Ok(());
         }
     }
-}
-
-/// Whether text scores with the statistics of every object, when there are not too many.
-#[must_use]
-pub fn counts_all(ctx: &Context<'_>) -> bool {
-    let few = ctx.nesting.scope.is_some() || ctx.searcher.num_docs() <= WEIGHED_DOCS;
-    few && ctx.peers.searchers.is_empty()
 }
 
 /// The documents that may match `nested`, in order.
@@ -408,6 +403,7 @@ impl<'a> Batch<'a> {
                 near: ctx.nesting.near,
                 counted: ctx.nesting.counted,
                 candidates: false,
+                counts_objects: ctx.nesting.counts_objects,
             },
             ..*ctx
         };

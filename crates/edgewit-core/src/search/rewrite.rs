@@ -140,7 +140,7 @@ pub fn scored(
     }
     let held = |term: &Term| {
         if is_text {
-            held_by(ctx, stats.weighing, term)
+            held_by(ctx, path, stats.weighing, term)
         } else {
             Held::once(doc_freq(ctx, term))
         }
