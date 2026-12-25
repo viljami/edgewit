@@ -202,12 +202,11 @@ pub struct Found {
 }
 
 impl Found {
-    /// Adds `other`, what another shard found.
+    /// Adds `other`, what another shard found or, while a shard still collects, another bucket.
     pub(super) fn merge(&mut self, other: Self, agg: &Agg) {
-        let Some(background) = other.background else {
-            return;
-        };
-        self.background = Some(self.background.unwrap_or(0) + background);
+        let backgrounds = [self.background, other.background];
+        self.background = backgrounds.into_iter().flatten().reduce(|a, b| a + b);
+        self.is_unread |= other.is_unread;
         self.documents += other.documents;
         for (key, bucket) in other.buckets.into_sorted() {
             if breaker::tripped() {

@@ -178,9 +178,18 @@ pub struct Clusters {
     /// Whether they come from other shards, each of which has joined its own.
     #[serde(skip)]
     pub(super) is_reduced: bool,
+    /// Whether they are those of one shard, which has joined them already.
+    #[serde(skip)]
+    is_joined: bool,
 }
 
 impl Clusters {
+    /// Joins those of a shard now, for what is counted once for each bucket.
+    pub(super) fn join(&mut self, agg: &Agg, asked: &Varied) {
+        self.all = reduce::shard(agg, asked, std::mem::take(self));
+        (self.is_sorted, self.is_joined) = (true, true);
+    }
+
     /// Sorts the numbers kept apart into clusters.
     fn settle(&mut self, agg: &Agg, asked: &Varied) {
         if std::mem::replace(&mut self.is_sorted, true) || self.all.is_empty() {
@@ -275,6 +284,7 @@ impl Clusters {
         breaker::grew(more.len() * size_of::<Cluster>());
         self.all.append(&mut more);
         (self.is_sorted, self.is_reduced) = (true, true);
+        self.is_joined = false;
     }
 }
 

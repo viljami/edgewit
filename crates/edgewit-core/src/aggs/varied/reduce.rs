@@ -59,6 +59,9 @@ pub fn shown(agg: &Agg, asked: &Varied, found: Clusters) -> Vec<Shown> {
 /// The clusters of one shard, as few as the buckets asked for: OpenSearch joins those of its threads, also of a single
 /// one, before it sends them.
 pub(super) fn shard(agg: &Agg, asked: &Varied, mut found: Clusters) -> Vec<Cluster> {
+    if found.is_joined {
+        return found.all;
+    }
     found.settle(agg, asked);
     fewer(agg, asked, found.all)
 }
