@@ -11,7 +11,7 @@ use super::{
 use crate::restrict::Restriction;
 
 /// None, one or two of `values`.
-fn some(dice: &mut Dice, values: &[Value]) -> Value {
+pub(super) fn some(dice: &mut Dice, values: &[Value]) -> Value {
     let mut one = || values[dice.roll(values.len())].clone();
     let (first, second) = (one(), one());
     match dice.roll(5) {
