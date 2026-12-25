@@ -18,7 +18,7 @@ ADR 0283 gave refused queries OpenSearch's texts and left the queries that only 
 
 ## How it was compared
 
-Both servers got the same bodies: 393 templates, settings and mappings, and 209 queries beside the 520 of ADR 0283. The refusals that are the same to the letter are in two lists, `template/tests/refused.json` (344) and `search/tests/refused.json` (577). Edgewit's own tests and the compat tests (`refused_definitions.rs`, `refused_queries.rs`) read both. 1,320 queries for boxes and circles with places in and out of range find the same points on both.
+Both servers got the same bodies: 393 templates, settings and mappings, and 209 queries beside the 520 of ADR 0283. The refusals that are the same to the letter are in two lists, `template/tests/refused.json` (343) and `search/tests/refused.json` (577). Edgewit's own tests and the compat tests (`refused_definitions.rs`, `refused_queries.rs`) read both. 1,320 queries for boxes and circles with places in and out of range find the same points on both.
 
 ## Consequences
 
