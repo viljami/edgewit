@@ -29,6 +29,8 @@ pub struct Cells {
     pub size: usize,
     /// `bounds`: only the places in this box.
     pub bounds: Option<Bounds>,
+    /// Whether every cell shows, from the least: the source of a `composite`.
+    pub is_source: bool,
 }
 
 impl Cells {
@@ -56,6 +58,7 @@ pub(super) fn parse(grid: Grid, called: &str, fields: &[&Field]) -> Result<AggKi
         },
         size: SIZE,
         bounds: None,
+        is_source: false,
     };
     let name = cells.name();
     for field in fields {

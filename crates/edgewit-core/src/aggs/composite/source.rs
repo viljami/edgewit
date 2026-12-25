@@ -154,7 +154,10 @@ pub fn parse(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
         return Err(invalid());
     };
     let kind_name = typed.name.as_str();
-    if !matches!(kind_name, "terms" | "histogram" | "date_histogram") {
+    if !matches!(
+        kind_name,
+        "terms" | "histogram" | "date_histogram" | "geotile_grid"
+    ) {
         return Err(IndexError::x_content(
             typed.value.pos,
             "composite",
@@ -227,6 +230,7 @@ pub fn parse(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
         AggKind::Histogram { frame, .. } | AggKind::DateHistogram { frame, .. } => {
             frame.min_doc_count = 1;
         }
+        AggKind::Grid(cells) => cells.is_source = true,
         _ => {}
     }
     source.has_missing = has_missing;
@@ -244,7 +248,8 @@ pub fn parse(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
 fn takes(kind: &str, name: &str) -> bool {
     match name {
         "field" | "order" | "missing_bucket" | "missing_order" => true,
-        "interval" => kind != "terms",
+        "interval" => matches!(kind, "histogram" | "date_histogram"),
+        "precision" | "bounds" => kind == "geotile_grid",
         "format" | "calendar_interval" | "fixed_interval" | "offset" | "time_zone" => {
             kind == "date_histogram"
         }
