@@ -10,6 +10,7 @@ use crate::{
     analysis::{params, registry::Analyzers},
     decimal::Factor,
     error::IndexError,
+    kept_order::Order,
     similarity::Similarities,
 };
 
@@ -69,6 +70,9 @@ pub struct Mappings {
     /// The analyzers of the index, which its settings define.
     #[serde(skip, default = "Analyzers::builtin")]
     pub analyzers: Arc<Analyzers>,
+    /// The order in which the index keeps its documents, which its settings define.
+    #[serde(skip)]
+    pub order: Order,
     /// The similarities of the index, which its settings define.
     #[serde(skip)]
     pub similarities: Arc<Similarities>,

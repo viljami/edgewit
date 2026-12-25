@@ -24,6 +24,7 @@ const SHARDS: &str = "index.number_of_shards";
 const REPLICAS: &str = "index.number_of_replicas";
 const ROUTING_SHARDS: &str = "index.number_of_routing_shards";
 const PARTITION: &str = "index.routing_partition_size";
+const SORT: &str = "index.sort.";
 const READ_ONLY: &str = "index.blocks.read_only";
 const WRITE: &str = "index.blocks.write";
 
@@ -188,6 +189,9 @@ impl Request {
             ),
             Some(0) => failures.push("max_shard_size must be greater than 0".to_owned()),
             _ => {}
+        }
+        if self.settings.keys().any(|key| key.starts_with(SORT)) {
+            failures.push("can't override index sort when resizing an index".to_owned());
         }
         if self.settings.contains_key(PARTITION) {
             failures.push(

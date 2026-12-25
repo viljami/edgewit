@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::IndexSettings;
+use super::{IndexSettings, sorted};
 
 pub(super) const DEFAULT_FIELD: &str = "index.query.default_field";
 /// Every field, which is the default too.
@@ -15,14 +15,10 @@ impl IndexSettings {
     #[must_use]
     pub fn default_fields(&self) -> Option<Vec<String>> {
         let given = self.without_effect.get(DEFAULT_FIELD)?;
-        let fields: Vec<String> = match listed(given) {
-            Some(fields) => fields,
-            None if given.is_empty() => return None,
-            None => given
-                .split(',')
-                .map(|field| field.trim().to_owned())
-                .collect(),
-        };
+        if given.is_empty() {
+            return None;
+        }
+        let fields = items(given);
         (!fields.iter().any(|field| field == EVERY)).then_some(fields)
     }
 }
@@ -40,12 +36,30 @@ fn listed(given: &str) -> Option<Vec<String>> {
     Some(items.collect())
 }
 
+/// The items of a setting that is a list, or a text with commas.
+pub(super) fn items(given: &str) -> Vec<String> {
+    match listed(given) {
+        Some(items) => items,
+        None if given.trim().is_empty() => Vec::new(),
+        None => given
+            .split(',')
+            .map(|item| item.trim().to_owned())
+            .collect(),
+    }
+}
+
+/// A list as it was given, and a text as it is.
+pub(super) fn as_given(value: &str) -> Value {
+    listed(value).map_or_else(|| value.into(), Value::from)
+}
+
 /// The setting `key` as `GET /{index}/_settings` shows it: a list as it was given.
 #[must_use]
 pub fn shown(key: &str, value: &str) -> Value {
-    match listed(value) {
-        Some(fields) if key == DEFAULT_FIELD => fields.into(),
-        _ => value.into(),
+    if key == DEFAULT_FIELD || key.starts_with(sorted::PREFIX) {
+        as_given(value)
+    } else {
+        value.into()
     }
 }
 

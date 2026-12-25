@@ -69,6 +69,9 @@ pub fn index(meta: &IndexMeta) -> Value {
     if !meta.settings.analysis.is_empty() {
         settings["analysis"] = meta.settings.analysis.render();
     }
+    if !meta.settings.sorted.is_empty() {
+        settings["sort"] = meta.settings.sorted.render();
+    }
     if !meta.settings.similarity.is_empty() {
         settings["similarity"] = meta.settings.similarity.render();
     }
@@ -102,3 +105,6 @@ pub fn index(meta: &IndexMeta) -> Value {
         "settings": { "index": settings }
     })
 }
+
+#[cfg(test)]
+mod tests;

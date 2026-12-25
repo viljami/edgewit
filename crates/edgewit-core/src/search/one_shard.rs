@@ -29,8 +29,10 @@ use crate::{
     breaker::Charge,
     catalog::IndexMeta,
     error::IndexError,
+    kept_order,
     shard::Shard,
     stop,
+    store::schema,
 };
 
 /// How one shard's hits are collected.
@@ -108,6 +110,7 @@ pub(super) fn collect_target(
         place: plan.place,
         bases: Arc::clone(&bases),
         constant: boolean::constant_score(&*query),
+        sorted: schema::order_of(searcher.schema()).is_some() && is_kept_order(meta, &fields)?,
         // Past `track_total_hits` (plus the matches the count leaves out) the total shows only a lower bound.
         count: request
             .track_total_hits
@@ -162,6 +165,17 @@ pub(super) fn collect_target(
         })
         .transpose()?;
     Ok((collected, states))
+}
+
+/// Whether the index of `meta` keeps its documents as `fields` sorts them.
+fn is_kept_order(meta: &IndexMeta, fields: &[SortField]) -> Result<bool, IndexError> {
+    let order = &meta.mappings.order;
+    if order.is_empty() || fields.is_empty() {
+        return Ok(false);
+    }
+    // Of all fields: one that the user may not see does not order what they sort by.
+    let kept = kept_order::fields(order, meta.mappings.all_fields())?;
+    Ok(SortField::follow(&kept, fields))
 }
 
 /// What tells the groups of a `collapse` apart.

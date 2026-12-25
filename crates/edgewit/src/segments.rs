@@ -12,6 +12,7 @@ use edgewit_cluster::state::Kind;
 use edgewit_core::{
     catalog::IndexMeta,
     engine::Engine,
+    kept_order,
     settings::Level,
     shard::maintenance::{Segment, segment_version},
 };
@@ -138,10 +139,11 @@ fn render_copy(meta: &IndexMeta, copy: &Copy, segments: &Segments) -> Option<Val
     };
     let routing = json!({"state": state, "primary": copy.kind == Kind::Primary, "node": node});
     let segments = segments.get(&(meta.uuid.clone(), copy.shard, node))?;
+    let sort = kept_order::shown(&meta.mappings);
     let shown: Map<String, Value> = segments
         .iter()
         .enumerate()
-        .map(|(at, segment)| (format!("_{at}"), render_segment(at, segment)))
+        .map(|(at, segment)| (format!("_{at}"), render_segment(at, segment, &sort)))
         .collect();
     Some(json!({
         "routing": routing,
@@ -151,9 +153,9 @@ fn render_copy(meta: &IndexMeta, copy: &Copy, segments: &Segments) -> Option<Val
     }))
 }
 
-/// The segment at place `at`. A refresh commits (spec §3 D5), so each one a search reads is committed.
-fn render_segment(at: usize, segment: &Segment) -> Value {
-    json!({
+/// The segment at place `at` of an index in the order `sort`. A refresh commits (spec §3 D5), so each one a search reads is committed.
+fn render_segment(at: usize, segment: &Segment, sort: &[Value]) -> Value {
+    let mut shown = json!({
         "generation": at,
         "num_docs": segment.docs,
         "deleted_docs": segment.deleted,
@@ -163,5 +165,9 @@ fn render_segment(at: usize, segment: &Segment) -> Value {
         "search": true,
         "version": segment_version(),
         "compound": false,
-    })
+    });
+    if !sort.is_empty() {
+        shown["sort"] = json!(sort);
+    }
+    shown
 }

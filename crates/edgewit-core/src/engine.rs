@@ -473,7 +473,8 @@ mod maintenance;
 ///
 /// # Errors
 ///
-/// Those of [`crate::create_body::CreateBody::parse`], [`IndexMeta::new`] and [`crate::settings::placement::check`].
+/// Those of [`crate::create_body::CreateBody::parse`], [`IndexMeta::new`], [`crate::settings::placement::check`] and
+/// [`crate::kept_order::check`].
 pub fn index_from(name: &str, body: &[u8]) -> Result<IndexMeta, IndexError> {
     let crate::create_body::CreateBody {
         settings,
@@ -487,6 +488,7 @@ pub fn index_from(name: &str, body: &[u8]) -> Result<IndexMeta, IndexError> {
         ..IndexMeta::new(name)?
     };
     crate::settings::placement::check(&meta)?;
+    crate::kept_order::check(&meta.mappings.order, &meta.mappings, name)?;
     Ok(meta)
 }
 

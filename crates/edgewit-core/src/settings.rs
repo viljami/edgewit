@@ -12,6 +12,7 @@ use crate::{
         registry::Analyzers,
     },
     error::IndexError,
+    kept_order::Order,
     mapping::{FieldType, Mappings},
     similarity::{self, Similarities},
     suggest,
@@ -133,6 +134,9 @@ pub struct IndexSettings {
     /// The analyzers the index defines, and what they are built from (ADR 0140).
     #[serde(default, skip_serializing_if = "Definitions::is_empty")]
     pub analysis: Definitions,
+    /// The order in which the index keeps its documents (ADR 0273).
+    #[serde(default, skip_serializing_if = "sorted::Sorted::is_empty")]
+    pub sorted: sorted::Sorted,
     /// How the index weighs words (ADR 0272).
     #[serde(default, skip_serializing_if = "similarity::Definitions::is_empty")]
     pub similarity: similarity::Definitions,
@@ -167,6 +171,7 @@ impl Default for IndexSettings {
             limits: Limits::default(),
             without_effect: std::collections::BTreeMap::new(),
             analysis: Definitions::default(),
+            sorted: sorted::Sorted::default(),
             similarity: similarity::Definitions::default(),
         }
     }
@@ -259,6 +264,15 @@ impl IndexSettings {
         Analyzers::build(&self.analysis, self.limits.differences())
     }
 
+    /// The order in which an index with these settings keeps its documents.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`sorted::Sorted::entries`].
+    pub fn order(&self) -> Result<Order, IndexError> {
+        self.sorted.entries().map(Arc::new)
+    }
+
     /// The similarities that an index with these settings has.
     ///
     /// # Errors
@@ -348,10 +362,16 @@ impl IndexSettings {
                     || self.lenient.set(key, value)? => {}
             // [`analysis`] has these as they were given.
             (key, _) if key.starts_with(definitions::PREFIX) => {}
-            (key, value) => match key.strip_prefix(similarity::PREFIX) {
-                Some(setting) => self.similarity.set(setting, value),
-                None => return Err(suggest::unknown_setting(key)),
-            },
+            (key, value) => {
+                if let Some(setting) = key.strip_prefix(similarity::PREFIX) {
+                    self.similarity.set(setting, value);
+                    return Ok(());
+                }
+                let sorts = key.strip_prefix(sorted::PREFIX);
+                if !sorts.map_or(Ok(false), |setting| self.sorted.set(setting, value))? {
+                    return Err(suggest::unknown_setting(key));
+                }
+            }
         }
         Ok(())
     }
@@ -450,6 +470,7 @@ pub mod remote_store;
 mod replicas;
 pub mod search;
 pub mod searchable;
+pub mod sorted;
 mod time;
 mod update;
 mod without_effect;
