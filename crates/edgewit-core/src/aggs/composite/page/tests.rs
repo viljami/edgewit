@@ -86,9 +86,10 @@ fn indices() -> Indices {
         engine.catalog().create(meta).unwrap();
         let (_, shard) = engine.index_for(name, "0").unwrap();
         for n in 0..150_usize {
+            let day = 1 + n * (n + 1) % 17;
             let doc = json!({
                 "k": format!("k{}", (n * n + place) % 13), "n": (n * 7 + place) % 11,
-                "on": n % 3 == 0, "day": format!("2026-01-{:02}", 1 + n * (n + 1) % 17),
+                "on": n % 3 == 0, "day": format!("2026-{:02}-{day:02}", 1 + day % 4),
             });
             let source = doc.to_string();
             shard
@@ -241,4 +242,67 @@ fn after_takes_a_number_as_text(indices: Indices) {
         .map(|b| &b["key"]["n"])
         .collect();
     assert_eq!(keys, [&json!(3), &json!(4)]);
+}
+
+/// The days as `format` shows them, page by page.
+fn days(indices: &Indices, format: &str, order: &str) -> Vec<String> {
+    let histogram = json!({
+        "field": "day", "calendar_interval": "day", "format": format, "order": order,
+    });
+    let mut composite = json!({"size": 3, "sources": [{"day": {"date_histogram": histogram}}]});
+    let mut shown = Vec::new();
+    loop {
+        let page = indices.aggregate(&json!({ "composite": composite }));
+        let buckets = page["buckets"].as_array().unwrap();
+        let days = buckets.iter().map(|bucket| bucket["key"]["day"].as_str());
+        shown.extend(days.map(|day| day.unwrap().to_owned()));
+        if buckets.is_empty() {
+            return shown;
+        }
+        composite["after"] = page["after_key"].clone();
+    }
+}
+
+#[rstest]
+fn dates_page_in_their_order_whatever_the_format(
+    indices: Indices,
+    #[values("asc", "desc")] order: &str,
+) {
+    let mut expected: Vec<&str> = indices
+        .docs
+        .iter()
+        .map(|doc| doc["day"].as_str().unwrap())
+        .collect();
+    expected.sort_unstable();
+    expected.dedup();
+    if order == "desc" {
+        expected.reverse();
+    }
+    let shown = days(&indices, "dd.MM.yyyy", order);
+    let turned: Vec<String> = shown
+        .iter()
+        .map(|day| day.rsplit('.').collect::<Vec<_>>().join("-"))
+        .collect();
+    assert_eq!(turned, expected);
+}
+
+/// In OpenSearch these pages never end: the next day shows as the same year.
+#[rstest]
+fn pages_end_when_days_show_as_the_same_text(indices: Indices) {
+    assert_eq!(days(&indices, "yyyy", "asc"), ["2026"; 3]);
+}
+
+#[rstest]
+#[case::no_date(json!("x"), "failed to parse date field [x] with format [yyyy-MM-dd]: [failed to parse date field [x] with format [yyyy-MM-dd]]")]
+#[case::list(json!([1]), "Invalid value for [after.day], expected comparable, got [ArrayList]")]
+#[case::object(json!({"a": 1}), "Invalid value for [after.day], expected comparable, got [HashMap]")]
+#[case::null(json!(null), "Invalid value for [after.day], expected comparable, got [null]")]
+fn an_unreadable_after_is_refused(indices: Indices, #[case] value: Value, #[case] reason: &str) {
+    let histogram = json!({"field": "day", "calendar_interval": "day", "format": "yyyy-MM-dd"});
+    let sources = json!([{"day": {"date_histogram": histogram}}]);
+    let composite = json!({"sources": sources, "after": {"day": value}});
+    let body = json!({"aggs": {"found": {"composite": composite}}}).to_string();
+    let request = request::search(Some(&json_tree::parse(&body).unwrap()), None, None).unwrap();
+    let refused = search::search(&indices.engine.targets("a,b").unwrap(), &request).unwrap_err();
+    assert_eq!(refused.detail.unwrap().cause.unwrap().reason, reason);
 }

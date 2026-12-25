@@ -1,0 +1,382 @@
+---
+source: crates/edgewit-e2e/tests/compat/composite_after.rs
+expression: all
+---
+{
+  "boolean after \"\"": "400 Bad Request \"illegal_argument_exception\": \"Cannot parse boolean [], expected either [true] or [false]\"",
+  "boolean after \"1\"": "400 Bad Request \"illegal_argument_exception\": \"Cannot parse boolean [1], expected either [true] or [false]\"",
+  "boolean after \"1.5\"": "400 Bad Request \"illegal_argument_exception\": \"Cannot parse boolean [1.5], expected either [true] or [false]\"",
+  "boolean after \"10.0.0.1\"": "400 Bad Request \"illegal_argument_exception\": \"Cannot parse boolean [10.0.0.1], expected either [true] or [false]\"",
+  "boolean after \"2024-01-31\"": "400 Bad Request \"illegal_argument_exception\": \"Cannot parse boolean [2024-01-31], expected either [true] or [false]\"",
+  "boolean after \"2024/01/31\"": "400 Bad Request \"illegal_argument_exception\": \"Cannot parse boolean [2024/01/31], expected either [true] or [false]\"",
+  "boolean after \"a1\"": "400 Bad Request \"illegal_argument_exception\": \"Cannot parse boolean [a1], expected either [true] or [false]\"",
+  "boolean after \"now\"": "400 Bad Request \"illegal_argument_exception\": \"Cannot parse boolean [now], expected either [true] or [false]\"",
+  "boolean after \"true\"": [],
+  "boolean after -1": "400 Bad Request \"illegal_argument_exception\": \"Cannot parse boolean [-1], expected either [true] or [false]\"",
+  "boolean after 1": "400 Bad Request \"illegal_argument_exception\": \"Cannot parse boolean [1], expected either [true] or [false]\"",
+  "boolean after 1.5": "400 Bad Request \"illegal_argument_exception\": \"Cannot parse boolean [1.5], expected either [true] or [false]\"",
+  "boolean after [1]": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [ArrayList]\"",
+  "boolean after null": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [null]\"",
+  "boolean after true": [],
+  "boolean after {\"a\":1}": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [HashMap]\"",
+  "date after \"\"": "400 Bad Request \"number_format_exception\": \"empty String\"",
+  "date after \"1\"": [
+    1706572800000,
+    1706659200000,
+    1706745600000,
+    1706832000000
+  ],
+  "date after \"1.5\"": [
+    1706572800000,
+    1706659200000,
+    1706745600000,
+    1706832000000
+  ],
+  "date after \"10.0.0.1\"": "400 Bad Request \"number_format_exception\": \"multiple points\"",
+  "date after \"2024-01-31\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"2024-01-31\\\"\"",
+  "date after \"2024/01/31\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"2024/01/31\\\"\"",
+  "date after \"a1\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"a1\\\"\"",
+  "date after \"now\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"now\\\"\"",
+  "date after \"true\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"true\\\"\"",
+  "date after -1": [
+    1706572800000,
+    1706659200000,
+    1706745600000,
+    1706832000000
+  ],
+  "date after 1": [
+    1706572800000,
+    1706659200000,
+    1706745600000,
+    1706832000000
+  ],
+  "date after 1.5": [
+    1706572800000,
+    1706659200000,
+    1706745600000,
+    1706832000000
+  ],
+  "date after [1]": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [ArrayList]\"",
+  "date after null": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [null]\"",
+  "date after true": "400 Bad Request \"number_format_exception\": \"For input string: \\\"true\\\"\"",
+  "date after {\"a\":1}": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [HashMap]\"",
+  "days after \"\"": "400 Bad Request \"number_format_exception\": \"empty String\"",
+  "days after \"1\"": [
+    1706572800000,
+    1706659200000,
+    1706745600000,
+    1706832000000
+  ],
+  "days after \"1.5\"": [
+    1706572800000,
+    1706659200000,
+    1706745600000,
+    1706832000000
+  ],
+  "days after \"10.0.0.1\"": "400 Bad Request \"number_format_exception\": \"multiple points\"",
+  "days after \"2024-01-31\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"2024-01-31\\\"\"",
+  "days after \"2024/01/31\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"2024/01/31\\\"\"",
+  "days after \"a1\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"a1\\\"\"",
+  "days after \"now\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"now\\\"\"",
+  "days after \"true\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"true\\\"\"",
+  "days after -1": [
+    1706572800000,
+    1706659200000,
+    1706745600000,
+    1706832000000
+  ],
+  "days after 1": [
+    1706572800000,
+    1706659200000,
+    1706745600000,
+    1706832000000
+  ],
+  "days after 1.5": [
+    1706572800000,
+    1706659200000,
+    1706745600000,
+    1706832000000
+  ],
+  "days after [1]": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [ArrayList]\"",
+  "days after null": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [null]\"",
+  "days after true": "400 Bad Request \"number_format_exception\": \"For input string: \\\"true\\\"\"",
+  "days after {\"a\":1}": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [HashMap]\"",
+  "days in a format after \"\"": "400 Bad Request \"parse_exception\": \"cannot parse empty date\"",
+  "days in a format after \"1\"": "400 Bad Request \"parse_exception\": \"failed to parse date field [1] with format [yyyy-MM-dd]: [failed to parse date field [1] with format [yyyy-MM-dd]]\"",
+  "days in a format after \"1.5\"": "400 Bad Request \"parse_exception\": \"failed to parse date field [1.5] with format [yyyy-MM-dd]: [failed to parse date field [1.5] with format [yyyy-MM-dd]]\"",
+  "days in a format after \"10.0.0.1\"": "400 Bad Request \"parse_exception\": \"failed to parse date field [10.0.0.1] with format [yyyy-MM-dd]: [failed to parse date field [10.0.0.1] with format [yyyy-MM-dd]]\"",
+  "days in a format after \"2024-01-31\"": [
+    "2024-02-01",
+    "2024-02-02"
+  ],
+  "days in a format after \"2024/01/31\"": "400 Bad Request \"parse_exception\": \"failed to parse date field [2024/01/31] with format [yyyy-MM-dd]: [failed to parse date field [2024/01/31] with format [yyyy-MM-dd]]\"",
+  "days in a format after \"a1\"": "400 Bad Request \"parse_exception\": \"failed to parse date field [a1] with format [yyyy-MM-dd]: [failed to parse date field [a1] with format [yyyy-MM-dd]]\"",
+  "days in a format after \"now\"": "400 Bad Request \"parse_exception\": \"could not read the current timestamp\"",
+  "days in a format after \"true\"": "400 Bad Request \"parse_exception\": \"failed to parse date field [true] with format [yyyy-MM-dd]: [failed to parse date field [true] with format [yyyy-MM-dd]]\"",
+  "days in a format after -1": "400 Bad Request \"parse_exception\": \"failed to parse date field [-1] with format [yyyy-MM-dd]: [failed to parse date field [-1] with format [yyyy-MM-dd]]\"",
+  "days in a format after 1": "400 Bad Request \"parse_exception\": \"failed to parse date field [1] with format [yyyy-MM-dd]: [failed to parse date field [1] with format [yyyy-MM-dd]]\"",
+  "days in a format after 1.5": "400 Bad Request \"parse_exception\": \"failed to parse date field [1.5] with format [yyyy-MM-dd]: [failed to parse date field [1.5] with format [yyyy-MM-dd]]\"",
+  "days in a format after [1]": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [ArrayList]\"",
+  "days in a format after null": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [null]\"",
+  "days in a format after true": "400 Bad Request \"parse_exception\": \"failed to parse date field [true] with format [yyyy-MM-dd]: [failed to parse date field [true] with format [yyyy-MM-dd]]\"",
+  "days in a format after {\"a\":1}": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [HashMap]\"",
+  "double after \"\"": "400 Bad Request \"number_format_exception\": \"empty String\"",
+  "double after \"1\"": [
+    2.0,
+    3.0
+  ],
+  "double after \"1.5\"": [
+    2.0,
+    3.0
+  ],
+  "double after \"10.0.0.1\"": "400 Bad Request \"number_format_exception\": \"multiple points\"",
+  "double after \"2024-01-31\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"2024-01-31\\\"\"",
+  "double after \"2024/01/31\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"2024/01/31\\\"\"",
+  "double after \"a1\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"a1\\\"\"",
+  "double after \"now\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"now\\\"\"",
+  "double after \"true\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"true\\\"\"",
+  "double after -1": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+  ],
+  "double after 1": [
+    2.0,
+    3.0
+  ],
+  "double after 1.5": [
+    2.0,
+    3.0
+  ],
+  "double after [1]": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [ArrayList]\"",
+  "double after null": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [null]\"",
+  "double after true": "400 Bad Request \"number_format_exception\": \"For input string: \\\"true\\\"\"",
+  "double after {\"a\":1}": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [HashMap]\"",
+  "histogram after \"\"": "400 Bad Request \"number_format_exception\": \"empty String\"",
+  "histogram after \"1\"": [
+    2.0,
+    3.0
+  ],
+  "histogram after \"1.5\"": [
+    2.0,
+    3.0
+  ],
+  "histogram after \"10.0.0.1\"": "400 Bad Request \"number_format_exception\": \"multiple points\"",
+  "histogram after \"2024-01-31\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"2024-01-31\\\"\"",
+  "histogram after \"2024/01/31\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"2024/01/31\\\"\"",
+  "histogram after \"a1\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"a1\\\"\"",
+  "histogram after \"now\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"now\\\"\"",
+  "histogram after \"true\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"true\\\"\"",
+  "histogram after -1": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+  ],
+  "histogram after 1": [
+    2.0,
+    3.0
+  ],
+  "histogram after 1.5": [
+    2.0,
+    3.0
+  ],
+  "histogram after [1]": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [ArrayList]\"",
+  "histogram after null": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [null]\"",
+  "histogram after true": "400 Bad Request \"number_format_exception\": \"For input string: \\\"true\\\"\"",
+  "histogram after {\"a\":1}": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [HashMap]\"",
+  "ip after \"\"": "400 Bad Request \"illegal_argument_exception\": \"'' is not an IP string literal.\"",
+  "ip after \"1\"": "400 Bad Request \"illegal_argument_exception\": \"'1' is not an IP string literal.\"",
+  "ip after \"1.5\"": "400 Bad Request \"illegal_argument_exception\": \"'1.5' is not an IP string literal.\"",
+  "ip after \"10.0.0.1\"": [
+    "10.0.0.2",
+    "10.0.0.3"
+  ],
+  "ip after \"2024-01-31\"": "400 Bad Request \"illegal_argument_exception\": \"'2024-01-31' is not an IP string literal.\"",
+  "ip after \"2024/01/31\"": "400 Bad Request \"illegal_argument_exception\": \"'2024/01/31' is not an IP string literal.\"",
+  "ip after \"a1\"": "400 Bad Request \"illegal_argument_exception\": \"'a1' is not an IP string literal.\"",
+  "ip after \"now\"": "400 Bad Request \"illegal_argument_exception\": \"'now' is not an IP string literal.\"",
+  "ip after \"true\"": "400 Bad Request \"illegal_argument_exception\": \"'true' is not an IP string literal.\"",
+  "ip after -1": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Integer\"",
+  "ip after 1": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Integer\"",
+  "ip after 1.5": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Double\"",
+  "ip after [1]": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [ArrayList]\"",
+  "ip after null": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [null]\"",
+  "ip after true": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Boolean\"",
+  "ip after {\"a\":1}": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [HashMap]\"",
+  "keyword after \"\"": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "keyword after \"1\"": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "keyword after \"1.5\"": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "keyword after \"10.0.0.1\"": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "keyword after \"2024-01-31\"": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "keyword after \"2024/01/31\"": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "keyword after \"a1\"": [
+    "a2",
+    "a3"
+  ],
+  "keyword after \"now\"": [],
+  "keyword after \"true\"": [],
+  "keyword after -1": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Integer\"",
+  "keyword after 1": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Integer\"",
+  "keyword after 1.5": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Double\"",
+  "keyword after [1]": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [ArrayList]\"",
+  "keyword after null": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [null]\"",
+  "keyword after true": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Boolean\"",
+  "keyword after {\"a\":1}": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [HashMap]\"",
+  "keyword or missing after \"\"": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "keyword or missing after \"1\"": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "keyword or missing after \"1.5\"": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "keyword or missing after \"10.0.0.1\"": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "keyword or missing after \"2024-01-31\"": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "keyword or missing after \"2024/01/31\"": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "keyword or missing after \"a1\"": [
+    "a2",
+    "a3"
+  ],
+  "keyword or missing after \"now\"": [],
+  "keyword or missing after \"true\"": [],
+  "keyword or missing after -1": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Integer\"",
+  "keyword or missing after 1": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Integer\"",
+  "keyword or missing after 1.5": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Double\"",
+  "keyword or missing after [1]": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [ArrayList]\"",
+  "keyword or missing after null": [
+    "a0",
+    "a1",
+    "a2",
+    "a3"
+  ],
+  "keyword or missing after true": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Boolean\"",
+  "keyword or missing after {\"a\":1}": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [HashMap]\"",
+  "long after \"\"": "400 Bad Request \"number_format_exception\": \"empty String\"",
+  "long after \"1\"": [
+    2,
+    3
+  ],
+  "long after \"1.5\"": [
+    2,
+    3
+  ],
+  "long after \"10.0.0.1\"": "400 Bad Request \"number_format_exception\": \"multiple points\"",
+  "long after \"2024-01-31\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"2024-01-31\\\"\"",
+  "long after \"2024/01/31\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"2024/01/31\\\"\"",
+  "long after \"a1\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"a1\\\"\"",
+  "long after \"now\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"now\\\"\"",
+  "long after \"true\"": "400 Bad Request \"number_format_exception\": \"For input string: \\\"true\\\"\"",
+  "long after -1": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "long after 1": [
+    2,
+    3
+  ],
+  "long after 1.5": [
+    2,
+    3
+  ],
+  "long after [1]": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [ArrayList]\"",
+  "long after null": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [null]\"",
+  "long after true": "400 Bad Request \"number_format_exception\": \"For input string: \\\"true\\\"\"",
+  "long after {\"a\":1}": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [HashMap]\"",
+  "unmapped after \"\"": [],
+  "unmapped after \"1\"": [],
+  "unmapped after \"1.5\"": [],
+  "unmapped after \"10.0.0.1\"": [],
+  "unmapped after \"2024-01-31\"": [],
+  "unmapped after \"2024/01/31\"": [],
+  "unmapped after \"a1\"": [],
+  "unmapped after \"now\"": [],
+  "unmapped after \"true\"": [],
+  "unmapped after -1": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Integer\"",
+  "unmapped after 1": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Integer\"",
+  "unmapped after 1.5": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Double\"",
+  "unmapped after [1]": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [ArrayList]\"",
+  "unmapped after null": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [null]\"",
+  "unmapped after true": "400 Bad Request \"illegal_argument_exception\": \"invalid value, expected string, got Boolean\"",
+  "unmapped after {\"a\":1}": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [HashMap]\"",
+  "unsigned_long after \"\"": "400 Bad Request \"illegal_argument_exception\": \"For input string: \\\"\\\"\"",
+  "unsigned_long after \"1\"": [
+    2,
+    3
+  ],
+  "unsigned_long after \"1.5\"": "400 Bad Request \"illegal_argument_exception\": \"Value [1.5] has a decimal part\"",
+  "unsigned_long after \"10.0.0.1\"": "400 Bad Request \"illegal_argument_exception\": \"For input string: \\\"10.0.0.1\\\"\"",
+  "unsigned_long after \"2024-01-31\"": "400 Bad Request \"illegal_argument_exception\": \"For input string: \\\"2024-01-31\\\"\"",
+  "unsigned_long after \"2024/01/31\"": "400 Bad Request \"illegal_argument_exception\": \"For input string: \\\"2024/01/31\\\"\"",
+  "unsigned_long after \"a1\"": "400 Bad Request \"illegal_argument_exception\": \"For input string: \\\"a1\\\"\"",
+  "unsigned_long after \"now\"": "400 Bad Request \"illegal_argument_exception\": \"For input string: \\\"now\\\"\"",
+  "unsigned_long after \"true\"": "400 Bad Request \"illegal_argument_exception\": \"For input string: \\\"true\\\"\"",
+  "unsigned_long after -1": "400 Bad Request \"illegal_argument_exception\": \"Value [-1] is out of range for an unsigned long\"",
+  "unsigned_long after 1": [
+    2,
+    3
+  ],
+  "unsigned_long after 1.5": "400 Bad Request \"illegal_argument_exception\": \"Value [1.5] has a decimal part\"",
+  "unsigned_long after [1]": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [ArrayList]\"",
+  "unsigned_long after null": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [null]\"",
+  "unsigned_long after true": "400 Bad Request \"illegal_argument_exception\": \"For input string: \\\"true\\\"\"",
+  "unsigned_long after {\"a\":1}": "400 Bad Request \"illegal_argument_exception\": \"Invalid value for [after.s], expected comparable, got [HashMap]\""
+}

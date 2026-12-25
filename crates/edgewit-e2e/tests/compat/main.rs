@@ -53,6 +53,7 @@ mod collapse_groups;
 mod combined_fields;
 mod component_templates;
 mod composite;
+mod composite_after;
 mod composite_missing;
 mod compound_queries;
 mod compound_queries_shown;

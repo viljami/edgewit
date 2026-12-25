@@ -57,6 +57,7 @@ fn defaults_search_every_field_as_best_fields() {
 #[case::bad_boost(json!({"query": "x", "fields": ["t^abc"]}), ErrorKind::NumberFormatException, "For input string: \"abc\"")]
 #[case::bad_tie_breaker(json!({"query": "x", "tie_breaker": "x"}), ErrorKind::NumberFormatException, "For input string: \"x\"")]
 #[case::fuzzy_phrase(json!({"query": "x", "fuzziness": 1, "type": "phrase"}), ErrorKind::ParsingException, "Fuzziness not allowed for type [phrase]")]
+#[case::cutoff_of_a_start(json!({"query": "x", "cutoff_frequency": 1, "type": "bool_prefix"}), ErrorKind::ParsingException, "[cutoff_frequency] not allowed for type [bool_prefix]")]
 #[case::fuzzy_phrase_prefix(json!({"query": "x", "fuzziness": 1, "type": "phrase_prefix"}), ErrorKind::ParsingException, "Fuzziness not allowed for type [phrase_prefix]")]
 #[case::slop_of_words(json!({"query": "x", "slop": 1, "type": "bool_prefix"}), ErrorKind::ParsingException, "[slop] not allowed for type [bool_prefix]")]
 #[case::unknown(json!({"query": "x", "bogus": 1}), ErrorKind::ParsingException, "[multi_match] query does not support [bogus]")]
