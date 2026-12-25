@@ -108,9 +108,9 @@
 
 | a name given twice in a JSON object | a 400 with the byte offset | the same, with line and column (17.0.0) |
 
-| `terms` with values from documents | `store: true` reads the stored field, and is a 500 without one | it reads the `_source` (vNEXT) |
+| `terms` with values from documents | `store: true` reads the stored field, and is a 500 without one | it reads the `_source` (17.1.0) |
 
-| `terms` with values from the hits of a query | as many hits as `index.max_terms_count` and `index.max_result_window` of their index allow | `index.max_result_window`, and 65,536 at most (vNEXT) |
+| `terms` with values from the hits of a query | as many hits as `index.max_terms_count` and `index.max_result_window` of their index allow | `index.max_result_window`, and 65,536 at most (17.1.0) |
 
 | Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error (3.51.0; `terms` 7.13.0) |
 
