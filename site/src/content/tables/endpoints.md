@@ -88,13 +88,13 @@
 
 | `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped` and `ignore_unavailable` |
 
-| `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics, with [`groups`](../../guides/slow-searches/#which-page-searches-the-most) of searches (vNEXT) |
+| `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics, with [`groups`](../../guides/slow-searches/#which-page-searches-the-most) of searches (19.1.0) |
 
 | `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases of indices, with a filter, a write index or a `routing` (7.9.0), and of data streams (8.1.0); `is_hidden` is a 400 |
 
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_index_template/{name}` | Composable index templates, with `composed_of` |
 
-| `POST /_index_template/_simulate_index/{index}`, `POST /_index_template/_simulate[/{name}]` | [What an index would get](../../guides/index-templates/#try-it-first) from the templates (vNEXT) |
+| `POST /_index_template/_simulate_index/{index}`, `POST /_index_template/_simulate[/{name}]` | [What an index would get](../../guides/index-templates/#try-it-first) from the templates (19.1.0) |
 
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_component_template/{name}` | Component templates |
 
