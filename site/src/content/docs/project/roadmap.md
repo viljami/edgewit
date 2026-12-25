@@ -9,8 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Lists of objects in lists, faster.** A query or an aggregation on `nested` objects inside `nested` objects, such as the parts
-   of the items of an order, still reads both from `_source`.
+1. **Text in the aggregations of lists, faster.** A `filter` on text inside a `nested` aggregation, such as the items whose
+   description has a word, still reads them from `_source`.
 
 ## Later, if you need it
 
