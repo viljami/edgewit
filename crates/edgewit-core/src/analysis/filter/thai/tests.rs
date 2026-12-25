@@ -20,6 +20,7 @@ fn repeated(text: &str, mut budget: Budget) -> Vec<(String, &str, u32)> {
         reads: Reads::Token,
         flat: false,
         budget,
+        refused: None,
     };
     Filter::RepeatThai.apply(&mut tokens);
     let place = |token: &crate::analysis::token::Token| &text[token.start..token.end];

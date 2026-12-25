@@ -22,7 +22,7 @@ fn of_several(body: &str) -> Result<Vec<Request>, String> {
 fn a_body_says_what_is_asked_of_which_document() {
     let request = read(&json!({
         "_index": "logs", "_id": 7, "routing": "r", "version": "3", "version_type": "external",
-        "fields": ["a", 1], "offsets": false, "positions": "false", "payloads": true, "termStatistics": true,
+        "fields": ["a", 1], "offsets": false, "positions": "false", "payloads": false, "termStatistics": true,
         "field_statistics": false, "per_field_analyzer": {"a": "keyword"}, "filter": {"min_doc_freq": 2},
     }))
     .unwrap();
@@ -38,6 +38,7 @@ fn a_body_says_what_is_asked_of_which_document() {
             places: Places {
                 positions: false,
                 offsets: false,
+                payloads: false,
             },
             counts: Counts {
                 of_fields: false,

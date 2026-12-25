@@ -78,15 +78,31 @@ fn another_analyzer_takes_the_place_of_the_own(#[case] name: &str, #[case] expec
 
 #[test]
 fn a_place_shows_what_is_asked() {
-    let place = Place {
+    let mut place = Place {
         position: 1,
         start: 2,
         end: 3,
+        times: 1,
+        payload: Some([1, 2, 255].into()),
+    };
+    let shown = |place: &Place, [positions, offsets, payloads]: [bool; 3]| {
+        place.shown(Kept {
+            positions,
+            offsets,
+            payloads,
+        })
     };
 
-    assert_eq!(place.shown(true, false), json!({"position": 1}));
+    assert_eq!(shown(&place, [true, false, false]), json!({"position": 1}));
     assert_eq!(
-        place.shown(false, true),
+        shown(&place, [false, true, false]),
         json!({"start_offset": 2, "end_offset": 3})
     );
+    assert_eq!(
+        shown(&place, [false, false, true]),
+        json!({"payload": "AQL/"})
+    );
+    // An empty one is none.
+    place.payload = Some([].into());
+    assert_eq!(shown(&place, [false, false, true]), json!({}));
 }

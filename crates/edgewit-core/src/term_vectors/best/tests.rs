@@ -18,10 +18,12 @@ fn best(filter: Filter, given: &[(&str, usize)], with_word: impl Fn(&str) -> u64
         position: 0,
         start: 0,
         end: 0,
+        times: 1,
+        payload: None,
     };
     let words = given
         .iter()
-        .map(|(word, times)| ((*word).to_owned(), vec![place; *times]))
+        .map(|(word, times)| ((*word).to_owned(), vec![place.clone(); *times]))
         .collect();
     let best = filter
         .best(&words, Some(9), |word| Ok(with_word(word)))
