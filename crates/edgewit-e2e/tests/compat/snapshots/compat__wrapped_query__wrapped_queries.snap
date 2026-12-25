@@ -1,0 +1,240 @@
+---
+source: crates/edgewit-e2e/tests/compat/wrapped_query.rs
+expression: out
+---
+[
+  {
+    "error": null,
+    "hits": [
+      [
+        3.0,
+        [
+          "q"
+        ]
+      ]
+    ],
+    "status": 200,
+    "wrapper": {
+      "query": "eyJtYXRjaF9hbGwiOnsiYm9vc3QiOjMsIl9uYW1lIjoicSJ9fQ=="
+    }
+  },
+  {
+    "error": null,
+    "hits": [
+      [
+        3.0,
+        [
+          "q"
+        ]
+      ]
+    ],
+    "status": 200,
+    "wrapper": {
+      "query": " eyJtYXRjaF9hbGwiOnsiYm9vc3QiOjMsIl9uYW1lIjoicSJ9fQ=="
+    }
+  },
+  {
+    "error": {
+      "col": 21,
+      "line": 1,
+      "reason": "[wrapper] query malformed, no start_object after query name",
+      "root_cause": [
+        {
+          "col": 21,
+          "line": 1,
+          "reason": "[wrapper] query malformed, no start_object after query name",
+          "type": "parsing_exception"
+        }
+      ],
+      "type": "parsing_exception"
+    },
+    "hits": [],
+    "status": 400,
+    "wrapper": []
+  },
+  {
+    "error": {
+      "col": 22,
+      "line": 1,
+      "reason": "[wrapper] query malformed",
+      "root_cause": [
+        {
+          "col": 22,
+          "line": 1,
+          "reason": "[wrapper] query malformed",
+          "type": "parsing_exception"
+        }
+      ],
+      "type": "parsing_exception"
+    },
+    "hits": [],
+    "status": 400,
+    "wrapper": {}
+  },
+  {
+    "error": {
+      "col": 22,
+      "line": 1,
+      "reason": "[wrapper] query malformed, expected `query` but was other",
+      "root_cause": [
+        {
+          "col": 22,
+          "line": 1,
+          "reason": "[wrapper] query malformed, expected `query` but was other",
+          "type": "parsing_exception"
+        }
+      ],
+      "type": "parsing_exception"
+    },
+    "hits": [],
+    "status": 400,
+    "wrapper": {
+      "other": "eyJtYXRjaF9hbGwiOnsiYm9vc3QiOjMsIl9uYW1lIjoicSJ9fQ=="
+    }
+  },
+  {
+    "error": {
+      "col": 22,
+      "line": 1,
+      "reason": "[wrapper] query malformed, expected `query` but was other",
+      "root_cause": [
+        {
+          "col": 22,
+          "line": 1,
+          "reason": "[wrapper] query malformed, expected `query` but was other",
+          "type": "parsing_exception"
+        }
+      ],
+      "type": "parsing_exception"
+    },
+    "hits": [],
+    "status": 400,
+    "wrapper": {
+      "other": 1,
+      "query": "eyJtYXRjaF9hbGwiOnsiYm9vc3QiOjMsIl9uYW1lIjoicSJ9fQ=="
+    }
+  },
+  {
+    "error": {
+      "reason": "query source text cannot be null or empty",
+      "root_cause": [
+        {
+          "reason": "query source text cannot be null or empty",
+          "type": "illegal_argument_exception"
+        }
+      ],
+      "type": "illegal_argument_exception"
+    },
+    "hits": [],
+    "status": 400,
+    "wrapper": {
+      "query": ""
+    }
+  },
+  {
+    "error": {
+      "reason": "Failed to derive xcontent",
+      "root_cause": [
+        {
+          "reason": "Failed to derive xcontent",
+          "type": "x_content_parse_exception"
+        }
+      ],
+      "type": "x_content_parse_exception"
+    },
+    "hits": [],
+    "status": 400,
+    "wrapper": {
+      "query": "WzFd"
+    }
+  },
+  {
+    "error": {
+      "reason": "query malformed, empty clause found at [1:2]",
+      "root_cause": [
+        {
+          "reason": "query malformed, empty clause found at [1:2]",
+          "type": "illegal_argument_exception"
+        }
+      ],
+      "type": "illegal_argument_exception"
+    },
+    "hits": [],
+    "status": 400,
+    "wrapper": {
+      "query": "e30="
+    }
+  },
+  {
+    "error": {
+      "col": 9,
+      "line": 1,
+      "reason": "unknown query [nope]",
+      "root_cause": [
+        {
+          "col": 9,
+          "line": 1,
+          "reason": "unknown query [nope]",
+          "type": "parsing_exception"
+        }
+      ],
+      "type": "parsing_exception"
+    },
+    "hits": [],
+    "status": 400,
+    "wrapper": {
+      "query": "eyJub3BlIjp7fX0="
+    }
+  },
+  {
+    "error": {
+      "col": 17,
+      "line": 1,
+      "reason": "[match_all] malformed query, expected [END_OBJECT] but found [FIELD_NAME]",
+      "root_cause": [
+        {
+          "col": 17,
+          "line": 1,
+          "reason": "[match_all] malformed query, expected [END_OBJECT] but found [FIELD_NAME]",
+          "type": "parsing_exception"
+        }
+      ],
+      "type": "parsing_exception"
+    },
+    "hits": [],
+    "status": 400,
+    "wrapper": {
+      "query": "eyJtYXRjaF9hbGwiOnt9LCJ4IjoxfQ=="
+    }
+  },
+  [
+    "%",
+    "json_parse_exception",
+    "Illegal character '%' (code 0x25) in base64 content"
+  ],
+  [
+    "a",
+    "json_parse_exception",
+    "Illegal character '\"' (code 0x22) in base64 content"
+  ],
+  [
+    "ab",
+    "json_parse_exception",
+    "Unexpected end of base64-encoded String: base64 variant 'MIME-NO-LINEFEEDS' expects padding (one or more '=' characters) at the end. This Base64Variant might have been incorrectly configured"
+  ],
+  [
+    "a=",
+    "json_parse_exception",
+    "Unexpected padding character ('=') as character #2 of 4-char base64 unit: padding only legal as 3rd or 4th character"
+  ],
+  [
+    "a bc",
+    "json_parse_exception",
+    "Illegal white space character (code 0x20) as character #2 of 4-char base64 unit: can only used between units"
+  ],
+  [
+    "ab=c",
+    "json_parse_exception",
+    "Illegal character 'c' (code 0x63) in base64 content"
+  ]
+]

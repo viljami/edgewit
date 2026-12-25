@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/template_simulation.rs
+expression: out
+---
+[
+  "{p}-abc: 200 {\"overlapping\":[{\"index_patterns\":[\"{p}-*\"],\"name\":\"{p}-old\"},{\"index_patterns\":[\"{p}-a*\"],\"name\":\"{p}-two\"}],\"template\":{\"aliases\":{\"{p}-all\":{}},\"mappings\":{\"dynamic\":\"false\",\"properties\":{\"a\":{\"type\":\"keyword\"}}},\"settings\":{\"index\":{\"number_of_shards\":\"2\"}}}}",
+  "{p}-b: 200 {\"overlapping\":[{\"index_patterns\":[\"{p}-*\"],\"name\":\"{p}-old\"},{\"index_patterns\":[\"{p}-a*\"],\"name\":\"{p}-two\"}],\"template\":{\"aliases\":{\"{p}-all\":{}},\"mappings\":{\"dynamic\":\"false\",\"properties\":{\"a\":{\"type\":\"keyword\"}}},\"settings\":{\"index\":{\"number_of_shards\":\"2\"}}}}",
+  "{p}-*: 200 {\"overlapping\":[{\"index_patterns\":[\"{p}-*\"],\"name\":\"{p}-old\"},{\"index_patterns\":[\"{p}-a*\"],\"name\":\"{p}-two\"}],\"template\":{\"aliases\":{\"{p}-all\":{}},\"mappings\":{\"dynamic\":\"false\",\"properties\":{\"a\":{\"type\":\"keyword\"}}},\"settings\":{\"index\":{\"number_of_shards\":\"2\"}}}}",
+  "{p}.logs-1: 200 {\"overlapping\":[],\"template\":{\"aliases\":{},\"settings\":{}}}",
+  "none-{p}: 200 {\"overlapping\":null}",
+  "{p}-a,b: 200 {\"overlapping\":[{\"index_patterns\":[\"{p}-*\"],\"name\":\"{p}-old\"},{\"index_patterns\":[\"{p}-a*\"],\"name\":\"{p}-two\"}],\"template\":{\"aliases\":{\"{p}-all\":{}},\"mappings\":{\"dynamic\":\"false\",\"properties\":{\"a\":{\"type\":\"keyword\"}}},\"settings\":{\"index\":{\"number_of_shards\":\"2\"}}}}"
+]

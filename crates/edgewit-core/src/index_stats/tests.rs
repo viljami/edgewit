@@ -1,4 +1,4 @@
-use std::{collections::HashSet, sync::Arc};
+use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use serde_json::{Value, json};
 
@@ -36,12 +36,12 @@ fn a_node_without_indices_reports_zero_totals() {
         15 << 20,
     );
     engine.recover().unwrap();
-    let totals = node_totals(&engine, SUPPORTED).unwrap();
+    let totals = node_totals(&engine, SUPPORTED, "").unwrap();
     assert_eq!(totals["docs"], json!({"count": 0, "deleted": 0}));
     assert_eq!(totals["store"]["size_in_bytes"], 0);
     assert_eq!(totals["indexing"]["is_throttled"], false);
     assert_eq!(
-        node_totals(&engine, &["docs"]).unwrap(),
+        node_totals(&engine, &["docs"], "").unwrap(),
         json!({"docs": {"count": 0, "deleted": 0}})
     );
 }
@@ -71,16 +71,43 @@ fn primaries_count_apart_from_every_copy() {
     let docs = |of: &Value| of["docs"]["count"].as_u64().unwrap();
     let shard = |number| HashSet::from([(meta.uuid.clone(), number)]);
     engine.set_local_shards(Some(shard(0)));
-    let first = docs(&node_totals(&engine, &["docs"]).unwrap());
+    let first = docs(&node_totals(&engine, &["docs"], "").unwrap());
     assert!((1..10).contains(&first), "{first}");
 
     engine.set_replica_shards(shard(1));
-    assert_eq!(docs(&node_totals(&engine, &["docs"]).unwrap()), 10);
-    let stats = stats(&engine, "logs", &["docs"]).unwrap();
+    assert_eq!(docs(&node_totals(&engine, &["docs"], "").unwrap()), 10);
+    let stats = stats(&engine, "logs", &["docs"], "").unwrap();
     for sums in [&stats["_all"], &stats["indices"]["logs"]] {
         assert_eq!(docs(&sums["primaries"]), first);
         assert_eq!(docs(&sums["total"]), 10);
     }
     assert_eq!(stats["_shards"]["total"], 2);
     assert_eq!(stats["_shards"]["successful"], 2);
+}
+
+/// The searches of the groups that are asked for, beside those of the shard.
+#[test]
+fn searches_by_group() {
+    let dir = tempfile::tempdir().unwrap();
+    let catalog = Arc::new(Catalog::open(dir.path()).unwrap());
+    let engine = Engine::new(catalog, dir.path(), 15 << 20);
+    engine.recover().unwrap();
+    engine
+        .catalog()
+        .create(IndexMeta::new("logs").unwrap())
+        .unwrap();
+    let (_, shard) = engine.index_for("logs", "1").unwrap();
+    let groups = ["shop", "site"].map(str::to_owned);
+    shard.counters.query(Duration::from_millis(7), &groups);
+    shard.counters.query(Duration::from_millis(5), &groups[..1]);
+
+    let search = |asked| node_totals(&engine, &["search"], asked).unwrap()["search"].take();
+    let all = search("s*");
+    assert_eq!(all["query_total"], 2);
+    assert_eq!(all["query_time_in_millis"], 12);
+    assert_eq!(all["fetch_total"], 2);
+    assert_eq!(all["groups"]["shop"]["query_total"], 2);
+    assert_eq!(all["groups"]["shop"]["query_time_in_millis"], 12);
+    assert_eq!(all["groups"]["site"]["query_total"], 1);
+    assert!(search("").get("groups").is_none());
 }

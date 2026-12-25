@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_groups.rs
+expression: out
+---
+[
+  "\"a\": {\"col\":10,\"line\":1,\"reason\":\"Unknown key for a VALUE_STRING in [stats].\",\"root_cause\":[{\"col\":10,\"line\":1,\"reason\":\"Unknown key for a VALUE_STRING in [stats].\",\"type\":\"parsing_exception\"}],\"type\":\"parsing_exception\"}",
+  "1: {\"col\":10,\"line\":1,\"reason\":\"Unknown key for a VALUE_NUMBER in [stats].\",\"root_cause\":[{\"col\":10,\"line\":1,\"reason\":\"Unknown key for a VALUE_NUMBER in [stats].\",\"type\":\"parsing_exception\"}],\"type\":\"parsing_exception\"}",
+  "null: {\"col\":10,\"line\":1,\"reason\":\"Unknown key for a VALUE_NULL in [stats].\",\"root_cause\":[{\"col\":10,\"line\":1,\"reason\":\"Unknown key for a VALUE_NULL in [stats].\",\"type\":\"parsing_exception\"}],\"type\":\"parsing_exception\"}",
+  "{\"a\":1}: {\"col\":10,\"line\":1,\"reason\":\"Unknown key for a START_OBJECT in [stats].\",\"root_cause\":[{\"col\":10,\"line\":1,\"reason\":\"Unknown key for a START_OBJECT in [stats].\",\"type\":\"parsing_exception\"}],\"type\":\"parsing_exception\"}",
+  "[\"a\",1]: {\"col\":15,\"line\":1,\"reason\":\"Expected [VALUE_STRING] in [stats] but found [VALUE_NUMBER]\",\"root_cause\":[{\"col\":15,\"line\":1,\"reason\":\"Expected [VALUE_STRING] in [stats] but found [VALUE_NUMBER]\",\"type\":\"parsing_exception\"}],\"type\":\"parsing_exception\"}",
+  "[[\"a\"]]: {\"col\":11,\"line\":1,\"reason\":\"Expected [VALUE_STRING] in [stats] but found [START_ARRAY]\",\"root_cause\":[{\"col\":11,\"line\":1,\"reason\":\"Expected [VALUE_STRING] in [stats] but found [START_ARRAY]\",\"type\":\"parsing_exception\"}],\"type\":\"parsing_exception\"}"
+]

@@ -1,0 +1,151 @@
+---
+source: crates/edgewit-e2e/tests/compat/source_param.rs
+expression: found
+---
+[
+  [
+    "GET /{index}/_search {\"size\": 0} &source_content_type=application/json&q=a:b ",
+    200,
+    {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    }
+  ],
+  [
+    "GET /{index}/_search {\"query\": {\"match_all\": {}}} &source_content_type=application/x-ndjson ",
+    200,
+    {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "a": "b c"
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    }
+  ],
+  [
+    "GET /{index}/_search {\"query\": {\"match_all\": {}}}  ",
+    500,
+    {
+      "error": {
+        "reason": "source and source_content_type parameters are required",
+        "root_cause": [
+          {
+            "reason": "source and source_content_type parameters are required",
+            "type": "illegal_state_exception"
+          }
+        ],
+        "type": "illegal_state_exception"
+      },
+      "status": 500
+    }
+  ],
+  [
+    "GET /{index}/_search {\"query\": {\"match_all\": {}}} &source_content_type=text/plain ",
+    500,
+    {
+      "error": {
+        "reason": "Unknown value for source_content_type [text/plain]",
+        "root_cause": [
+          {
+            "reason": "Unknown value for source_content_type [text/plain]",
+            "type": "illegal_state_exception"
+          }
+        ],
+        "type": "illegal_state_exception"
+      },
+      "status": 500
+    }
+  ],
+  [
+    "GET /{index}/_search {\"query\": {\"match_all\": {}}} &source_content_type=x ",
+    400,
+    {
+      "error": {
+        "reason": "invalid Content-Type header [x]",
+        "root_cause": [
+          {
+            "reason": "invalid Content-Type header [x]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    }
+  ],
+  [
+    "GET /{index}/_search {\"query\": {\"nope\": {}}} &source_content_type=application/json ",
+    400,
+    {
+      "error": {
+        "col": 20,
+        "line": 1,
+        "reason": "unknown query [nope]",
+        "root_cause": [
+          {
+            "col": 20,
+            "line": 1,
+            "reason": "unknown query [nope]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    }
+  ],
+  [
+    "GET /{index} {\"query\": {\"match_all\": {}}} &source_content_type=application/json ",
+    400,
+    {
+      "error": {
+        "reason": "request [/{index}] contains unrecognized parameters: [source], [source_content_type]",
+        "root_cause": [
+          {
+            "reason": "request [/{index}] contains unrecognized parameters: [source], [source_content_type]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    }
+  ],
+  [
+    "POST /{index}/_rollover {} &source_content_type=application/json ",
+    400,
+    {
+      "error": {
+        "reason": "request [/{index}/_rollover] contains unrecognized parameters: [source], [source_content_type]",
+        "root_cause": [
+          {
+            "reason": "request [/{index}/_rollover] contains unrecognized parameters: [source], [source_content_type]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    }
+  ]
+]

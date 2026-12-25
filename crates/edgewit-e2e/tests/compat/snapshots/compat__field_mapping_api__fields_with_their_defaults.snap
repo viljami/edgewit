@@ -1,0 +1,870 @@
+---
+source: crates/edgewit-e2e/tests/compat/field_mapping_api.rs
+expression: log.finish().await
+---
+[
+  {
+    "body": {
+      "{index}": {
+        "mappings": {
+          "_data_stream_timestamp": {
+            "full_name": "_data_stream_timestamp",
+            "mapping": {}
+          },
+          "_doc_count": {
+            "full_name": "_doc_count",
+            "mapping": {}
+          },
+          "_feature": {
+            "full_name": "_feature",
+            "mapping": {}
+          },
+          "_field_names": {
+            "full_name": "_field_names",
+            "mapping": {}
+          },
+          "_id": {
+            "full_name": "_id",
+            "mapping": {}
+          },
+          "_ignored": {
+            "full_name": "_ignored",
+            "mapping": {}
+          },
+          "_index": {
+            "full_name": "_index",
+            "mapping": {}
+          },
+          "_nested_path": {
+            "full_name": "_nested_path",
+            "mapping": {}
+          },
+          "_parent_join": {
+            "full_name": "_parent_join",
+            "mapping": {
+              "_parent_join": {
+                "boost": 1.0,
+                "doc_values": false,
+                "index": false,
+                "meta": {},
+                "store": false,
+                "type": "parent_join"
+              }
+            }
+          },
+          "_routing": {
+            "full_name": "_routing",
+            "mapping": {}
+          },
+          "_seq_no": {
+            "full_name": "_seq_no",
+            "mapping": {}
+          },
+          "_source": {
+            "full_name": "_source",
+            "mapping": {}
+          },
+          "_version": {
+            "full_name": "_version",
+            "mapping": {}
+          },
+          "always": {
+            "full_name": "always",
+            "mapping": {
+              "always": {
+                "type": "constant_keyword",
+                "value": "a"
+              }
+            }
+          },
+          "binary": {
+            "full_name": "binary",
+            "mapping": {
+              "binary": {
+                "doc_values": false,
+                "meta": {},
+                "store": false,
+                "type": "binary"
+              }
+            }
+          },
+          "boolean": {
+            "full_name": "boolean",
+            "mapping": {
+              "boolean": {
+                "boost": 1.0,
+                "doc_values": true,
+                "index": true,
+                "meta": {},
+                "null_value": null,
+                "store": false,
+                "type": "boolean"
+              }
+            }
+          },
+          "byte": {
+            "full_name": "byte",
+            "mapping": {
+              "byte": {
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "null_value": null,
+                "skip_list": false,
+                "store": false,
+                "type": "byte"
+              }
+            }
+          },
+          "completion": {
+            "full_name": "completion",
+            "mapping": {
+              "completion": {
+                "analyzer": "simple",
+                "max_input_length": 50,
+                "meta": {},
+                "preserve_position_increments": true,
+                "preserve_separators": true,
+                "search_analyzer": "simple",
+                "type": "completion"
+              }
+            }
+          },
+          "date": {
+            "full_name": "date",
+            "mapping": {
+              "date": {
+                "boost": 1.0,
+                "doc_values": true,
+                "format": "strict_date_optional_time||epoch_millis",
+                "ignore_malformed": true,
+                "index": true,
+                "locale": "",
+                "meta": {},
+                "null_value": null,
+                "print_format": "strict_date_optional_time",
+                "skip_list": false,
+                "store": false,
+                "type": "date"
+              }
+            }
+          },
+          "date_nanos": {
+            "full_name": "date_nanos",
+            "mapping": {
+              "date_nanos": {
+                "boost": 1.0,
+                "doc_values": true,
+                "format": "strict_date_optional_time||epoch_millis",
+                "ignore_malformed": true,
+                "index": true,
+                "locale": "",
+                "meta": {},
+                "null_value": null,
+                "print_format": "strict_date_optional_time",
+                "skip_list": false,
+                "store": false,
+                "type": "date_nanos"
+              }
+            }
+          },
+          "date_range": {
+            "full_name": "date_range",
+            "mapping": {
+              "date_range": {
+                "boost": 1.0,
+                "coerce": false,
+                "doc_values": true,
+                "format": "strict_date_optional_time||epoch_millis",
+                "ignore_malformed": true,
+                "index": true,
+                "locale": "",
+                "meta": {},
+                "store": false,
+                "type": "date_range"
+              }
+            }
+          },
+          "day": {
+            "full_name": "day",
+            "mapping": {
+              "day": {
+                "boost": 1.0,
+                "doc_values": true,
+                "format": "yyyy-MM-dd",
+                "ignore_malformed": false,
+                "index": true,
+                "locale": "fr",
+                "meta": {},
+                "null_value": null,
+                "print_format": "strict_date_optional_time",
+                "skip_list": false,
+                "store": false,
+                "type": "date"
+              }
+            }
+          },
+          "double": {
+            "full_name": "double",
+            "mapping": {
+              "double": {
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "null_value": null,
+                "skip_list": false,
+                "store": false,
+                "type": "double"
+              }
+            }
+          },
+          "double_range": {
+            "full_name": "double_range",
+            "mapping": {
+              "double_range": {
+                "boost": 1.0,
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "store": false,
+                "type": "double_range"
+              }
+            }
+          },
+          "english": {
+            "full_name": "english",
+            "mapping": {
+              "english": {
+                "analyzer": "english",
+                "boost": 1.0,
+                "eager_global_ordinals": false,
+                "fielddata": false,
+                "fielddata_frequency_filter": {
+                  "max": 2147483647.0,
+                  "min": 0.0,
+                  "min_segment_size": 0
+                },
+                "fields": {
+                  "raw": {
+                    "boost": 1.0,
+                    "doc_values": true,
+                    "eager_global_ordinals": false,
+                    "ignore_above": 5,
+                    "index": true,
+                    "index_options": "docs",
+                    "meta": {},
+                    "normalizer": "default",
+                    "norms": false,
+                    "null_value": "x",
+                    "similarity": null,
+                    "split_queries_on_whitespace": false,
+                    "store": false,
+                    "type": "keyword",
+                    "use_similarity": false
+                  },
+                  "simple": {
+                    "analyzer": "default",
+                    "boost": 1.0,
+                    "eager_global_ordinals": false,
+                    "fielddata": false,
+                    "fielddata_frequency_filter": {
+                      "max": 2147483647.0,
+                      "min": 0.0,
+                      "min_segment_size": 0
+                    },
+                    "index": true,
+                    "index_options": "positions",
+                    "index_phrases": false,
+                    "index_prefixes": null,
+                    "meta": {},
+                    "norms": true,
+                    "position_increment_gap": -1,
+                    "search_analyzer": "simple",
+                    "search_quote_analyzer": "simple",
+                    "similarity": null,
+                    "store": false,
+                    "term_vector": "no",
+                    "type": "text"
+                  }
+                },
+                "index": true,
+                "index_options": "positions",
+                "index_phrases": false,
+                "index_prefixes": null,
+                "meta": {},
+                "norms": true,
+                "position_increment_gap": -1,
+                "search_analyzer": "english",
+                "search_quote_analyzer": "english",
+                "similarity": null,
+                "store": false,
+                "term_vector": "no",
+                "type": "text"
+              }
+            }
+          },
+          "english.raw": {
+            "full_name": "english.raw",
+            "mapping": {
+              "raw": {
+                "boost": 1.0,
+                "doc_values": true,
+                "eager_global_ordinals": false,
+                "ignore_above": 5,
+                "index": true,
+                "index_options": "docs",
+                "meta": {},
+                "normalizer": "default",
+                "norms": false,
+                "null_value": "x",
+                "similarity": null,
+                "split_queries_on_whitespace": false,
+                "store": false,
+                "type": "keyword",
+                "use_similarity": false
+              }
+            }
+          },
+          "english.simple": {
+            "full_name": "english.simple",
+            "mapping": {
+              "simple": {
+                "analyzer": "default",
+                "boost": 1.0,
+                "eager_global_ordinals": false,
+                "fielddata": false,
+                "fielddata_frequency_filter": {
+                  "max": 2147483647.0,
+                  "min": 0.0,
+                  "min_segment_size": 0
+                },
+                "index": true,
+                "index_options": "positions",
+                "index_phrases": false,
+                "index_prefixes": null,
+                "meta": {},
+                "norms": true,
+                "position_increment_gap": -1,
+                "search_analyzer": "simple",
+                "search_quote_analyzer": "simple",
+                "similarity": null,
+                "store": false,
+                "term_vector": "no",
+                "type": "text"
+              }
+            }
+          },
+          "family": {
+            "full_name": "family",
+            "mapping": {
+              "family": {
+                "eager_global_ordinals": true,
+                "relations": {
+                  "parent": "child"
+                },
+                "type": "join"
+              }
+            }
+          },
+          "family#parent": {
+            "full_name": "family#parent",
+            "mapping": {
+              "family#parent": {
+                "boost": 1.0,
+                "doc_values": true,
+                "index": true,
+                "meta": {},
+                "store": false,
+                "type": "parent"
+              }
+            }
+          },
+          "flat_object": {
+            "full_name": "flat_object",
+            "mapping": {
+              "flat_object": {
+                "boost": 1.0,
+                "doc_values": true,
+                "index": true,
+                "meta": {},
+                "store": false,
+                "type": "flat_object"
+              }
+            }
+          },
+          "float": {
+            "full_name": "float",
+            "mapping": {
+              "float": {
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "null_value": null,
+                "skip_list": false,
+                "store": false,
+                "type": "float"
+              }
+            }
+          },
+          "float_range": {
+            "full_name": "float_range",
+            "mapping": {
+              "float_range": {
+                "boost": 1.0,
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "store": false,
+                "type": "float_range"
+              }
+            }
+          },
+          "geo_point": {
+            "full_name": "geo_point",
+            "mapping": {
+              "geo_point": {
+                "boost": 1.0,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "ignore_z_value": true,
+                "index": true,
+                "meta": {},
+                "null_value": null,
+                "store": false,
+                "type": "geo_point"
+              }
+            }
+          },
+          "geo_shape": {
+            "full_name": "geo_shape",
+            "mapping": {
+              "geo_shape": {
+                "boost": 1.0,
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "ignore_z_value": true,
+                "index": true,
+                "meta": {},
+                "orientation": "RIGHT",
+                "store": false,
+                "type": "geo_shape"
+              }
+            }
+          },
+          "half_float": {
+            "full_name": "half_float",
+            "mapping": {
+              "half_float": {
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "null_value": null,
+                "skip_list": false,
+                "store": false,
+                "type": "half_float"
+              }
+            }
+          },
+          "integer": {
+            "full_name": "integer",
+            "mapping": {
+              "integer": {
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "null_value": null,
+                "skip_list": false,
+                "store": false,
+                "type": "integer"
+              }
+            }
+          },
+          "integer_range": {
+            "full_name": "integer_range",
+            "mapping": {
+              "integer_range": {
+                "boost": 1.0,
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "store": false,
+                "type": "integer_range"
+              }
+            }
+          },
+          "ip": {
+            "full_name": "ip",
+            "mapping": {
+              "ip": {
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "null_value": null,
+                "store": false,
+                "type": "ip"
+              }
+            }
+          },
+          "ip_range": {
+            "full_name": "ip_range",
+            "mapping": {
+              "ip_range": {
+                "boost": 1.0,
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "store": false,
+                "type": "ip_range"
+              }
+            }
+          },
+          "keyword": {
+            "full_name": "keyword",
+            "mapping": {
+              "keyword": {
+                "boost": 1.0,
+                "doc_values": true,
+                "eager_global_ordinals": false,
+                "ignore_above": 2147483647,
+                "index": true,
+                "index_options": "docs",
+                "meta": {},
+                "normalizer": "default",
+                "norms": false,
+                "null_value": null,
+                "similarity": null,
+                "split_queries_on_whitespace": false,
+                "store": false,
+                "type": "keyword",
+                "use_similarity": false
+              }
+            }
+          },
+          "lines.n": {
+            "full_name": "lines.n",
+            "mapping": {
+              "n": {
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": false,
+                "meta": {},
+                "null_value": null,
+                "skip_list": false,
+                "store": false,
+                "type": "integer"
+              }
+            }
+          },
+          "long": {
+            "full_name": "long",
+            "mapping": {
+              "long": {
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "null_value": null,
+                "skip_list": false,
+                "store": false,
+                "type": "long"
+              }
+            }
+          },
+          "long_range": {
+            "full_name": "long_range",
+            "mapping": {
+              "long_range": {
+                "boost": 1.0,
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "store": false,
+                "type": "long_range"
+              }
+            }
+          },
+          "match_only_text": {
+            "full_name": "match_only_text",
+            "mapping": {
+              "match_only_text": {
+                "analyzer": "default",
+                "boost": 1.0,
+                "eager_global_ordinals": false,
+                "fielddata": false,
+                "fielddata_frequency_filter": {
+                  "max": 2147483647.0,
+                  "min": 0.0,
+                  "min_segment_size": 0
+                },
+                "index": true,
+                "index_options": "positions",
+                "index_phrases": false,
+                "index_prefixes": null,
+                "meta": {},
+                "norms": true,
+                "position_increment_gap": -1,
+                "search_analyzer": "default",
+                "search_quote_analyzer": "default",
+                "similarity": null,
+                "store": false,
+                "term_vector": "no",
+                "type": "match_only_text"
+              }
+            }
+          },
+          "other": {
+            "full_name": "other",
+            "mapping": {
+              "other": {
+                "path": "day",
+                "type": "alias"
+              }
+            }
+          },
+          "rank_feature": {
+            "full_name": "rank_feature",
+            "mapping": {
+              "rank_feature": {
+                "meta": {},
+                "positive_score_impact": true,
+                "type": "rank_feature"
+              }
+            }
+          },
+          "rank_features": {
+            "full_name": "rank_features",
+            "mapping": {
+              "rank_features": {
+                "meta": {},
+                "positive_score_impact": true,
+                "type": "rank_features"
+              }
+            }
+          },
+          "scaled": {
+            "full_name": "scaled",
+            "mapping": {
+              "scaled": {
+                "coerce": true,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "null_value": null,
+                "scaling_factor": 10.0,
+                "skip_list": false,
+                "store": false,
+                "type": "scaled_float"
+              }
+            }
+          },
+          "search_as_you_type": {
+            "full_name": "search_as_you_type",
+            "mapping": {
+              "search_as_you_type": {
+                "analyzer": "default",
+                "doc_values": false,
+                "index": true,
+                "index_options": "positions",
+                "max_shingle_size": 3,
+                "meta": {},
+                "norms": true,
+                "search_analyzer": "default",
+                "search_quote_analyzer": "default",
+                "similarity": null,
+                "store": false,
+                "term_vector": "no",
+                "type": "search_as_you_type"
+              }
+            }
+          },
+          "search_as_you_type._2gram": {
+            "full_name": "search_as_you_type._2gram",
+            "mapping": {
+              "search_as_you_type._2gram": {
+                "boost": 1.0,
+                "doc_values": false,
+                "index": true,
+                "meta": {},
+                "store": false,
+                "type": "shingle"
+              }
+            }
+          },
+          "search_as_you_type._3gram": {
+            "full_name": "search_as_you_type._3gram",
+            "mapping": {
+              "search_as_you_type._3gram": {
+                "boost": 1.0,
+                "doc_values": false,
+                "index": true,
+                "meta": {},
+                "store": false,
+                "type": "shingle"
+              }
+            }
+          },
+          "search_as_you_type._index_prefix": {
+            "full_name": "search_as_you_type._index_prefix",
+            "mapping": {
+              "search_as_you_type._index_prefix": {
+                "boost": 1.0,
+                "doc_values": false,
+                "index": true,
+                "meta": {},
+                "store": false,
+                "type": "prefix"
+              }
+            }
+          },
+          "short": {
+            "full_name": "short",
+            "mapping": {
+              "short": {
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "null_value": null,
+                "skip_list": false,
+                "store": false,
+                "type": "short"
+              }
+            }
+          },
+          "stored": {
+            "full_name": "stored",
+            "mapping": {
+              "stored": {
+                "analyzer": "standard",
+                "boost": 2.0,
+                "eager_global_ordinals": false,
+                "fielddata": true,
+                "fielddata_frequency_filter": {
+                  "max": 2147483647.0,
+                  "min": 0.0,
+                  "min_segment_size": 0
+                },
+                "index": true,
+                "index_options": "positions",
+                "index_phrases": false,
+                "index_prefixes": null,
+                "meta": {},
+                "norms": false,
+                "position_increment_gap": -1,
+                "search_analyzer": "standard",
+                "search_quote_analyzer": "simple",
+                "similarity": null,
+                "store": true,
+                "term_vector": "no",
+                "type": "text"
+              }
+            }
+          },
+          "text": {
+            "full_name": "text",
+            "mapping": {
+              "text": {
+                "analyzer": "default",
+                "boost": 1.0,
+                "eager_global_ordinals": false,
+                "fielddata": false,
+                "fielddata_frequency_filter": {
+                  "max": 2147483647.0,
+                  "min": 0.0,
+                  "min_segment_size": 0
+                },
+                "index": true,
+                "index_options": "positions",
+                "index_phrases": false,
+                "index_prefixes": null,
+                "meta": {},
+                "norms": true,
+                "position_increment_gap": -1,
+                "search_analyzer": "default",
+                "search_quote_analyzer": "default",
+                "similarity": null,
+                "store": false,
+                "term_vector": "no",
+                "type": "text"
+              }
+            }
+          },
+          "unsigned_long": {
+            "full_name": "unsigned_long",
+            "mapping": {
+              "unsigned_long": {
+                "coerce": false,
+                "doc_values": true,
+                "ignore_malformed": true,
+                "index": true,
+                "meta": {},
+                "null_value": null,
+                "skip_list": false,
+                "store": false,
+                "type": "unsigned_long"
+              }
+            }
+          },
+          "wildcard": {
+            "full_name": "wildcard",
+            "mapping": {
+              "wildcard": {
+                "doc_values": true,
+                "ignore_above": 2147483647,
+                "meta": {},
+                "normalizer": "default",
+                "null_value": null,
+                "type": "wildcard"
+              }
+            }
+          },
+          "words": {
+            "full_name": "words",
+            "mapping": {
+              "words": {
+                "analyzer": "standard",
+                "doc_values": true,
+                "enable_position_increments": true,
+                "index": true,
+                "meta": {},
+                "null_value": null,
+                "skip_list": false,
+                "store": false,
+                "type": "token_count"
+              }
+            }
+          }
+        }
+      }
+    },
+    "location": null,
+    "request": "GET /{index}/_mapping/field/*?include_defaults=true",
+    "status": 200
+  }
+]

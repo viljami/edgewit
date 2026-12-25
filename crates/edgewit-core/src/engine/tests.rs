@@ -382,3 +382,4 @@ fn docs(engine: &Engine, meta: &IndexMeta) -> u64 {
         .sum()
 }
 mod expire;
+mod templated;

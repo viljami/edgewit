@@ -42,6 +42,8 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::get_index(Method::GET, "/logs", Kind::Local)]
 #[case::get_mapping(Method::GET, "/logs/_mapping", Kind::Local)]
 #[case::get_template(Method::GET, "/_index_template/t", Kind::Local)]
+#[case::simulated_index(Method::POST, "/_index_template/_simulate_index/a", Kind::Local)]
+#[case::simulated_template(Method::POST, "/_index_template/_simulate", Kind::Local)]
 #[case::health(Method::GET, "/_cluster/health", Kind::Local)]
 #[case::put_doc(Method::PUT, "/logs/_doc/1", document("logs", "1"))]
 #[case::get_doc(Method::GET, "/logs/_doc/a%2Fb", document("logs", "a%2Fb"))]

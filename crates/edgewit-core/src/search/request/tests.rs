@@ -54,3 +54,23 @@ fn count_takes_only_a_query() {
     let error = count(node.as_ref()).unwrap_err();
     assert_eq!(error.reason, "request does not support [size]");
 }
+
+#[test]
+fn groups_that_count_the_search() {
+    let groups = |json: &str| {
+        let node = body(json.as_bytes()).unwrap();
+        search(node.as_ref(), None, None).map(|request| request.stats.to_vec())
+    };
+    assert_eq!(
+        groups(r#"{"stats": ["a", "b", "a"]}"#).unwrap(),
+        ["a", "b", "a"]
+    );
+    assert!(groups("{}").unwrap().is_empty());
+    let refused = groups(r#"{"stats": ["a", 1]}"#).unwrap_err();
+    assert!(
+        refused
+            .reason
+            .starts_with("Expected [VALUE_STRING] in [stats] but found ["),
+        "{refused:?}"
+    );
+}
