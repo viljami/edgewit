@@ -1,5 +1,6 @@
 //! `nested` aggregations on the columns of a segment, whose values are those of its objects one after the other (ADR
-//! 0277). The aggregations inside are then opened once for the segment, and no document is read.
+//! 0277). The aggregations inside are then opened once for the segment, and no document is read. From objects
+//! they lead on to those in them, and back (ADR 0281).
 
 use std::{
     cell::Cell,
@@ -19,7 +20,13 @@ use crate::{
     },
     fields::lookup,
     mapping::{FieldType, Mappings},
-    search::{column, nested::aligned::objects::Asked},
+    search::{
+        column,
+        nested::{
+            aligned::{objects::Asked, told_objects},
+            levels,
+        },
+    },
 };
 
 /// Opens the aggregations inside those of `aggs` that lead from the documents of `level`, the segment `reader`, to
@@ -60,10 +67,8 @@ pub fn open(
             segment,
             level,
         };
-        if let Some((objects, subs)) = shard.objects(agg, plan, path)? {
-            reader.steps = vec![Step::Down(objects)];
-            reader.subs = subs;
-            reader.is_kept = true;
+        if let Some(inside) = shard.inside(agg, plan, path, level)? {
+            inside.give(reader);
         }
     }
     Ok(())
@@ -76,28 +81,77 @@ struct Shard<'a> {
     level: &'a Arc<Level>,
 }
 
+/// Where a `nested` or `reverse_nested` leads, and the aggregations inside it opened there.
+struct Led {
+    steps: Vec<Step>,
+    subs: Vec<Reader>,
+}
+
+impl Led {
+    fn give(self, reader: &mut Reader) {
+        reader.steps = self.steps;
+        reader.subs = self.subs;
+        reader.is_kept = true;
+    }
+}
+
 impl Shard<'_> {
-    /// The objects at `path`, and the aggregations of `agg` opened on them; `None` when the columns cannot tell what
-    /// these read.
-    fn objects(
+    /// Leads from `outer` to the objects at `path`, for `agg`; `None` when the columns cannot tell what is read there.
+    fn inside(
         &self,
         agg: &Agg,
         plan: &Plan,
         path: &str,
-    ) -> tantivy::Result<Option<(Arc<Level>, Vec<Reader>)>> {
-        let mappings = &self.source.meta.mappings;
-        let levels = crate::search::nested::levels(mappings, "", path);
-        if levels
-            .iter()
-            .any(|at| *at != path && leads_to(&plan.subs, at))
-            || !can_read(&agg.subs, &plan.subs, mappings, path)
-        {
+        outer: &Arc<Level>,
+    ) -> tantivy::Result<Option<Led>> {
+        let documents = self.source.documents();
+        let levels = levels(documents.mappings, &outer.path, path);
+        let mut at = Arc::clone(outer);
+        let mut steps = Vec::new();
+        for (place, level) in levels.iter().enumerate() {
+            if *level != path && !leads_to(&plan.subs, level) {
+                continue;
+            }
+            let link = if at.path.is_empty() {
+                told_objects(&documents, level, self.segment)?
+            } else {
+                let from = levels.iter().position(|level| *level == at.path);
+                let mut between = vec![at.path.as_str()];
+                between.extend(&levels[from.map_or(0, |from| from + 1)..=place]);
+                column::objects::Objects::between(self.segment, &between)?
+            };
+            let Some(link) = link else {
+                return Ok(None);
+            };
+            at = Arc::new(Level {
+                path: (*level).to_owned(),
+                segment: None,
+                ordinal: self.source.last.fetch_sub(1, Ordering::Relaxed),
+                inside: Some(Inside {
+                    objects: Objects::Kept(link),
+                    outer: at,
+                }),
+            });
+            steps.push(Step::Down(Arc::clone(&at)));
+        }
+        let subs = self.on(agg, plan, &at)?;
+        Ok(subs.map(|subs| Led { steps, subs }))
+    }
+
+    /// The aggregations of `agg` on the objects of `level`, or `None` when the columns cannot tell what they read.
+    fn on(
+        &self,
+        agg: &Agg,
+        plan: &Plan,
+        level: &Arc<Level>,
+    ) -> tantivy::Result<Option<Vec<Reader>>> {
+        let documents = self.source.documents();
+        if !can_read(&agg.subs, &plan.subs, documents.mappings, &level.path) {
             return Ok(None);
         }
-        let Some(objects) = column::objects::Objects::of(self.segment, path)? else {
+        let Some(objects) = told_objects(&documents, &level.path, self.segment)? else {
             return Ok(None);
         };
-        let ordinal = self.source.last.fetch_sub(1, Ordering::Relaxed);
         let is_lost = Cell::new(false);
         let columns = |plan: &Plan| {
             let columns = plan.columns(self.segment)?;
@@ -105,25 +159,14 @@ impl Shard<'_> {
             is_lost.set(is_lost.get() || columns.is_none());
             Ok(columns.unwrap_or_default())
         };
-        let mut subs = Reader::open_on(&agg.subs, &plan.subs, &columns, ordinal)?;
-        if is_lost.get() {
-            return Ok(None);
-        }
-        let level = Arc::new(Level {
-            path: path.to_owned(),
-            segment: None,
-            ordinal,
-            inside: Some(Inside {
-                objects: Objects::Kept(Arc::clone(&objects)),
-                outer: Arc::clone(self.level),
-            }),
-        });
-        let is_open = self.finish(&agg.subs, &plan.subs, &mut subs, &level, &objects)?;
-        Ok(is_open.then_some((level, subs)))
+        let mut subs = Reader::open_on(&agg.subs, &plan.subs, &columns, level.ordinal)?;
+        let is_open =
+            !is_lost.get() && self.finish(&agg.subs, &plan.subs, &mut subs, level, &objects)?;
+        Ok(is_open.then_some(subs))
     }
 
-    /// Gives `readers`, those of `aggs` on the objects of `level`, their queries, and opens what leads back to the
-    /// documents. False when the columns cannot answer a query.
+    /// Gives `readers`, those of `aggs` on the objects of `level`, their queries, and opens what leads to other objects or
+    /// back to the documents. False when the columns cannot answer that.
     fn finish(
         &self,
         aggs: &[Agg],
@@ -139,9 +182,17 @@ impl Shard<'_> {
         };
         for ((agg, plan), reader) in aggs.iter().zip(plans).zip(readers) {
             if is_nested(&agg.kind) {
-                if !self.reverse(agg, plan, reader, level)? {
+                let Some(target) = &plan.target else {
+                    continue;
+                };
+                let led = match &agg.kind {
+                    AggKind::Nested(_) => self.inside(agg, plan, target, level)?,
+                    _ => self.around(agg, plan, target, level)?,
+                };
+                let Some(led) = led else {
                     return Ok(false);
-                }
+                };
+                led.give(reader);
                 continue;
             }
             for query in filter::queries(agg) {
@@ -157,54 +208,68 @@ impl Shard<'_> {
         Ok(true)
     }
 
-    /// Opens the aggregations of `agg`, a `reverse_nested`, on the documents. False when a query has an error.
-    fn reverse(
+    /// Leads from the objects of `level` back to those at `path`, or to the documents, for `agg`. `None` when the columns
+    /// cannot tell what is read there, or when a query has an error.
+    fn around(
         &self,
         agg: &Agg,
         plan: &Plan,
-        reader: &mut Reader,
+        path: &str,
         level: &Arc<Level>,
-    ) -> tantivy::Result<bool> {
-        let ordinal = self.level.ordinal;
-        let mut subs = Reader::open(&agg.subs, &plan.subs, self.segment, ordinal, true)?;
-        let Ok(weights) = filter::compile(&agg.subs, &self.source.documents()) else {
-            return Ok(false);
+    ) -> tantivy::Result<Option<Led>> {
+        let mut at = Arc::clone(level);
+        let mut steps = Vec::new();
+        while at.path != path {
+            let Some(inside) = &at.inside else {
+                break;
+            };
+            steps.push(Step::Up(Arc::clone(&at)));
+            at = Arc::clone(&inside.outer);
+        }
+        let subs = if at.inside.is_some() {
+            self.on(agg, plan, &at)?
+        } else {
+            self.documents(agg, plan)?
+        };
+        Ok(subs.map(|subs| Led { steps, subs }))
+    }
+
+    /// The aggregations of `agg` on the documents, or `None` when a query has an error.
+    fn documents(&self, agg: &Agg, plan: &Plan) -> tantivy::Result<Option<Vec<Reader>>> {
+        let (source, level) = (self.source, self.level);
+        let mut subs = Reader::open(&agg.subs, &plan.subs, self.segment, level.ordinal, true)?;
+        let Ok(weights) = filter::compile(&agg.subs, &source.documents()) else {
+            return Ok(None);
         };
         filter::open(&agg.subs, &mut subs, &mut weights.iter(), self.segment)?;
-        let (source, documents) = (self.source, self.level);
         open(
             &agg.subs,
             &plan.subs,
             &mut subs,
             source,
-            documents,
+            level,
             self.segment,
         )?;
-        reader.steps = vec![Step::Up(Arc::clone(level))];
-        reader.subs = subs;
-        reader.is_kept = true;
-        Ok(true)
+        Ok(Some(subs))
     }
 }
 
-/// Whether `aggs`, on the objects at `path`, read nothing but the columns of fields of theirs, and lead nowhere but to
-/// the documents.
+/// Whether `aggs`, on the objects at `path`, read nothing but the columns of fields of theirs. Those that lead elsewhere are
+/// asked there.
 fn can_read(aggs: &[Agg], plans: &[Plan], mappings: &Mappings, path: &str) -> bool {
     aggs.iter().zip(plans).all(|(agg, plan)| {
         let field = &*plan.path;
         let is_own = field.is_empty()
             || mappings.nested_scope(field) == Some(path) && has_values(mappings, field);
-        let is_in = |plans| can_read(&agg.subs, plans, mappings, path);
         is_own
             && match &agg.kind {
-                AggKind::ReverseNested(_) => plan.target.as_deref() == Some(""),
-                AggKind::Nested(_)
-                | AggKind::Joined(_)
+                AggKind::Nested(_) | AggKind::ReverseNested(_) => true,
+                AggKind::Joined(_)
                 | AggKind::Sampler(_)
                 | AggKind::Significant(_)
                 | AggKind::TopHits(_)
                 | AggKind::Global => false,
-                _ => is_in(&plan.subs),
+                _ => can_read(&agg.subs, &plan.subs, mappings, path),
             }
     })
 }

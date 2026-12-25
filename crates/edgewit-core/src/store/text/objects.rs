@@ -50,9 +50,9 @@ pub fn of(values: &[(String, Indexed)]) -> BTreeMap<&str, InObjects> {
                 }
             }
             Indexed::Text(..) => {
-                let mut around = fields.iter().filter(|(field, _)| is_under(path, field));
-                // Of objects in objects, the query reads `_source`.
-                let (Some((field, (count, is_open))), None) = (around.next(), around.next()) else {
+                let around = fields.iter().filter(|(field, _)| is_under(path, field));
+                let Some((field, (count, is_open))) = around.max_by_key(|(field, _)| field.len())
+                else {
                     continue;
                 };
                 let (_, objects) = found.entry(path).or_insert((field, InObjects::default()));

@@ -274,7 +274,7 @@ pub fn compile(ctx: &Context<'_>, query: &Nested) -> Result<Compiled, IndexError
 }
 
 /// Whether the index has the `nested` field of `query`; not having it is an error unless it is `ignore_unmapped`.
-fn is_mapped(ctx: &Context<'_>, query: &Nested) -> Result<bool, IndexError> {
+pub(super) fn is_mapped(ctx: &Context<'_>, query: &Nested) -> Result<bool, IndexError> {
     let path = &query.path;
     let refused = |why: String| shard_error(ctx, format!("failed to create query: [nested] {why}"));
     match fields::lookup(ctx.mappings, path) {

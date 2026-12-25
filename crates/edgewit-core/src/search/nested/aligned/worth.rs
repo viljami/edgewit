@@ -6,6 +6,7 @@ use tantivy::{DocId, Score};
 use super::{
     Plan, Segment,
     check::{Check, Known, check, least},
+    inside::Scored,
     texts::{self, on_objects},
 };
 use crate::{
@@ -39,6 +40,8 @@ pub enum Worth {
     Lowered(Box<Self>, usize, Score, Score),
     /// A `function_score`: its query, the functions, and how their scores make one.
     Rescored(Box<Self>, Vec<Function>, Modes),
+    /// A `nested`: its place among the plans inside, and its boost.
+    Inside(usize, Score),
 }
 
 /// A function that scores an object: the place of the check of its filter, and that of the function in the plan.
@@ -50,6 +53,9 @@ pub struct At<'a> {
     pub segment: &'a Segment,
     /// Which objects of the document meet each check, a bit for each.
     pub met: &'a [u64],
+    /// What the objects of each plan inside score.
+    pub inside: &'a [Scored],
+    pub doc: DocId,
     /// Its place among those of the document.
     pub place: usize,
     /// The first object of the document in the segment.
@@ -77,7 +83,7 @@ impl At<'_> {
             .iter()
             .filter(|(check, _)| check.is_none_or(|check| self.is_met(check)));
         taken.filter_map(move |(_, place)| {
-            let leaf = self.segment.functions.as_ref()?.get(*place)?;
+            let leaf = self.segment.functions.get(*place)?;
             let weight = f64::from(self.plan.functions[*place].1.unwrap_or(1.0));
             Some(leaf.score(object).map(|score| (score * weight, weight)))
         })
@@ -107,6 +113,13 @@ impl Worth {
                 let is_lowered = at.is_met(*negative);
                 lowered(positive.score(at), is_lowered.then_some(*by), *boost)
             }
+            Self::Inside(place, boost) => {
+                let inside = at.segment.inside(*place, at.doc, at.place);
+                let scores = at.inside[*place].iter();
+                let scores = scores.filter(|(object, _)| inside.contains(object));
+                let scores: Vec<Score> = scores.map(|(_, score)| *score).collect();
+                at.plan.inside[*place].join(&scores) * boost
+            }
             Self::Rescored(query, functions, modes) => {
                 let score = query.score(at);
                 if functions.is_empty() {
@@ -129,6 +142,8 @@ pub struct Reading<'a> {
     pub known: &'a mut Known,
     /// The checks so far, to which those of `should` clauses come.
     pub checks: &'a mut Vec<Check>,
+    /// Whether the scores depend on how many objects have the words of a text.
+    pub is_weighed: bool,
 }
 
 impl Reading<'_> {
@@ -164,6 +179,11 @@ impl Reading<'_> {
         }
         if let Query::FunctionScore(query) = query {
             return self.rescored(query, boost * query.boost);
+        }
+        if let Query::Nested(nested) = query {
+            let path = &self.nested.path;
+            let place = self.known.scored(self.ctx, path, nested, self.is_weighed)?;
+            return Some(Worth::Inside(place, boost * nested.boost));
         }
         if texts::field(self.ctx, query).is_some() {
             let text = self.known.texts.place(self.ctx, query)?;

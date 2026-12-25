@@ -202,11 +202,9 @@ impl<'a> Picking<'a> {
                 candidates::find(ctx, all.into_iter().collect::<Result<_, _>>()?)?
             }
         };
-        if deeper.is_empty()
-            && let Some(plan) = aligned::plan(ctx, first, false)
-        {
-            let (found, unread) = plan.places(ctx, first, &parents)?;
-            self.read_columns(ctx, &first.path, &found, &mut made)?;
+        let path = &deeper.last().unwrap_or(first).path;
+        if let Some((found, unread)) = aligned::down::down(ctx, &self.levels, &parents)? {
+            self.read_columns(ctx, path, &found, &mut made)?;
             parents = unread;
         }
         let read = Reading {

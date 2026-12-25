@@ -14,7 +14,12 @@ use crate::{
 pub const COUNT: &str = "\u{1E}o";
 /// Ends the name in [`super::NORMS`] of how many values each object has of a field: a number for each object, unless
 /// each has one value or none has any. In a document with values outside of objects, there is a number more than objects.
+/// The objects of a `nested` field in another are its values too, and there is a number for each whenever there is one
+/// (ADR 0281).
 pub const EACH: &str = "\u{1E}v";
+
+/// How many objects of a `nested` field there are so far, and whether the last one is still open.
+type Seen = (usize, bool);
 
 /// The values of one field.
 struct Values<'a> {
@@ -29,9 +34,6 @@ struct Values<'a> {
 /// The value for them in `values`, or `None` in an index without `nested` fields.
 #[must_use]
 pub(super) fn json_object(values: &[(String, Indexed)]) -> Option<OwnedValue> {
-    /// How many objects there are so far, and whether the last one is still open.
-    type Seen = (usize, bool);
-
     let mut objects: BTreeMap<&str, Seen> = BTreeMap::new();
     for (path, value) in values {
         if matches!(value, Indexed::Object(_)) {
@@ -49,26 +51,13 @@ pub(super) fn json_object(values: &[(String, Indexed)]) -> Option<OwnedValue> {
                     *is_open = *side == Side::Start;
                     *count += usize::from(*is_open);
                 }
+                if *side == Side::Start {
+                    add(&mut fields, &objects, path);
+                }
             }
             // The columns of these hold no value for each value.
             Indexed::Text(..) | Indexed::Vector { .. } | Indexed::Range(_) => {}
-            _ => {
-                let around = objects.iter().filter(|(of, _)| is_under(path, of));
-                let Some((of, (count, is_open))) = around.max_by_key(|(of, _)| of.len()) else {
-                    continue;
-                };
-                let field = fields.entry(path).or_insert_with(|| Values {
-                    of,
-                    counts: Vec::new(),
-                    is_mixed: false,
-                });
-                if *is_open {
-                    field.counts.resize(*count, 0);
-                    field.counts[count - 1] += 1;
-                } else {
-                    field.is_mixed = true;
-                }
-            }
+            _ => add(&mut fields, &objects, path),
         }
     }
     let list =
@@ -77,7 +66,7 @@ pub(super) fn json_object(values: &[(String, Indexed)]) -> Option<OwnedValue> {
     for (path, mut field) in fields {
         let (count, _) = objects[field.of];
         let is_one_each = field.counts.len() == count && field.counts.iter().all(|held| *held == 1);
-        if !is_one_each || field.is_mixed {
+        if !is_one_each || field.is_mixed || objects.contains_key(path) {
             field.counts.resize(count + usize::from(field.is_mixed), 0);
             out.push((format!("{path}{EACH}"), list(field.counts)));
         }
@@ -87,6 +76,29 @@ pub(super) fn json_object(values: &[(String, Indexed)]) -> Option<OwnedValue> {
         (format!("{path}{COUNT}"), OwnedValue::I64(count))
     }));
     Some(OwnedValue::Object(out))
+}
+
+/// Adds a value of the field at `path` to `fields`, in the last of the `objects` around it.
+fn add<'a>(
+    fields: &mut BTreeMap<&'a str, Values<'a>>,
+    objects: &BTreeMap<&'a str, Seen>,
+    path: &'a str,
+) {
+    let around = objects.iter().filter(|(of, _)| is_under(path, of));
+    let Some((of, (count, is_open))) = around.max_by_key(|(of, _)| of.len()) else {
+        return;
+    };
+    let field = fields.entry(path).or_insert_with(|| Values {
+        of,
+        counts: Vec::new(),
+        is_mixed: false,
+    });
+    if *is_open {
+        field.counts.resize(*count, 0);
+        field.counts[count - 1] += 1;
+    } else {
+        field.is_mixed = true;
+    }
 }
 
 #[cfg(test)]
