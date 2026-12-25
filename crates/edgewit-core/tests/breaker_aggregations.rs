@@ -45,11 +45,12 @@ fn engine(dir: &std::path::Path) -> Engine {
 /// Searches with `limit`; the reason when it is refused.
 fn refused(engine: &Engine, aggs: &Value, limit: u64) -> Option<String> {
     set_limit(limit);
+    let before = stats().1;
     let node = json_tree::parse(&json!({"size": 0, "aggs": aggs}).to_string()).unwrap();
     let request = request::search(Some(&node), None, None).unwrap();
     let answer = search::search(&engine.targets("a").unwrap(), &request);
     let error = answer.map(|_| ()).err()?;
-    assert_eq!(stats().1, 0, "a refused search gives everything back");
+    assert_eq!(stats().1, before, "a refused search gives everything back");
     // The cause is in the failed shards, or in the error around them.
     let text = format!("{error:?}");
     let at = text.find("[request] Data too large").unwrap_or_default();
@@ -76,7 +77,7 @@ fn every_aggregation_counts_what_it_keeps() {
     let each = |inner: Value| json!({"a": {"terms": {"field": "k", "size": DOCUMENTS}, "aggs": {"b": inner}}});
     let collected = |inner: Value| {
         least(&engine, &each(inner), |reason| {
-            reason.contains("[aggregations]") || reason.contains("[nested]")
+            reason.contains("[aggregations]")
         })
     };
     let shown = |inner: Value| least(&engine, &each(inner), |_| true);
@@ -87,6 +88,12 @@ fn every_aggregation_counts_what_it_keeps() {
         .map(|n| (n.to_string(), json!({"range": {"n": {"gte": n}}})))
         .collect();
     let small = json!({"avg": {"field": "n"}});
+    let nested = json!({"nested": {"path": "o"}, "aggs": {"c": {"terms": {"field": "o.v"}}}});
+
+    // Where each document's objects start is kept for later searches: 4 bytes a document.
+    assert_eq!(refused(&engine, &each(nested.clone()), 1 << 30), None);
+    assert_eq!(stats().1, 4 * (documents + 1));
+
     let least_of_all = collected(small.clone());
 
     // Bytes for each of the terms' buckets, besides what an `avg` in it keeps.
@@ -107,11 +114,8 @@ fn every_aggregation_counts_what_it_keeps() {
         ("percentiles", json!({"percentiles": {"field": "n"}}), 200),
         // With 20 for each of the field's 300 texts, which are read once for all buckets.
         ("terms", json!({"terms": {"field": "k"}}), 728),
-        (
-            "nested",
-            json!({"nested": {"path": "o"}, "aggs": {"c": {"terms": {"field": "o.v"}}}}),
-            1156,
-        ),
+        // Read from columns, so without the objects themselves.
+        ("nested", nested, 888),
     ] {
         let grown = collected(inner) - least_of_all;
         assert_eq!(grown / documents, expected, "{name}");
