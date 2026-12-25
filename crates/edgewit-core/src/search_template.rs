@@ -16,10 +16,35 @@ const PARSER: &str = "search_template";
 
 /// Where the template is.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Script {
+pub(crate) enum Script {
     Inline(String),
     /// The id of a stored script.
     Stored(String),
+}
+
+impl Script {
+    /// The template, ready for values.
+    ///
+    /// # Errors
+    ///
+    /// 404 `resource_not_found_exception` for a stored script that there is not, and those of [`Template::parse`].
+    pub(crate) fn template(&self, scripts: &Scripts) -> Result<Template, IndexError> {
+        match self {
+            Self::Inline(source) => {
+                check_size("inline", source.len(), source)?;
+                Template::parse(source, Escape::Json)
+            }
+            Self::Stored(id) => scripts
+                .get(id)?
+                .ok_or_else(|| {
+                    IndexError::of(
+                        ErrorKind::ResourceNotFoundException,
+                        format!("unable to find script [{id}] in cluster state"),
+                    )
+                })?
+                .template(),
+        }
+    }
 }
 
 /// A request for a template with its values.
@@ -115,25 +140,12 @@ impl TemplateRequest {
     ///
     /// # Errors
     ///
-    /// 404 `resource_not_found_exception` for a stored script that there is not; those of [`Template::parse`] and
-    /// [`Template::render`].
+    /// Those of the script and of [`Template::render`].
     pub fn render(&self, scripts: &Scripts) -> Result<String, IndexError> {
-        let template = match &self.script {
-            None => return Ok(String::new()),
-            Some(Script::Inline(source)) => {
-                check_size("inline", source.len(), source)?;
-                Template::parse(source, Escape::Json)?
-            }
-            Some(Script::Stored(id)) => scripts
-                .get(id)?
-                .ok_or_else(|| {
-                    IndexError::of(
-                        ErrorKind::ResourceNotFoundException,
-                        format!("unable to find script [{id}] in cluster state"),
-                    )
-                })?
-                .template()?,
+        let Some(script) = &self.script else {
+            return Ok(String::new());
         };
+        let template = script.template(scripts)?;
         template.render(&Value::Object(self.params.clone()), Limits::SEARCH)
     }
 

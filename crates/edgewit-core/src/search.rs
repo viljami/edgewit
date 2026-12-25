@@ -49,7 +49,7 @@ mod normalized;
 mod one_shard;
 pub mod outside;
 mod pairs;
-mod params;
+pub(crate) mod params;
 pub mod partial;
 pub mod percolate;
 pub mod phrase_prefix;

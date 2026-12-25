@@ -237,6 +237,7 @@ fn with_requests_read(
     let app = edgewit::indexed_shapes::layer(app);
     let app = edgewit::spellings::layer(edgewit::wildcards::layer(app));
     let app = edgewit::search_templates::layer(app);
+    let app = edgewit::rank_eval::layer(app);
     let app = edgewit::term_vectors::layer(app);
     let app = edgewit::source_param::layer(app);
     // Outside users and roles, whose checks of a `_bulk`'s items read its body.

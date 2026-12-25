@@ -5,7 +5,7 @@ use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    analyze, changes, documented, ppl, search, search_shards,
+    analyze, changes, documented, ppl, rank_eval, search, search_shards,
     search_templates::endpoints as templates, sql, state::AppState,
     term_vectors::endpoints as term_vectors,
 };
@@ -13,7 +13,7 @@ use crate::{
 /// `/_search` and `/_count` without an index, scroll and point in time (ADR 0034), `_analyze` (ADR 0044) and
 /// `_validate/query` and `_explain` (ADR 0045), and the change feed (ADR 0074).
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    router
+    templates_and_ratings(router)
         .routes(documented(&[Method::GET], routes!(changes::get)))
         .routes(documented(
             &[Method::GET, Method::POST],
@@ -85,6 +85,13 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             &[Method::GET, Method::POST],
             routes!(sql::get, sql::post),
         ))
+        .routes(documented(&[Method::POST], routes!(sql::close)))
+        .routes(documented(&[Method::POST], routes!(ppl::post)))
+}
+
+/// Search templates (ADR 0220), and how well searches rank rated documents (ADR 0262).
+fn templates_and_ratings(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(templates::search_all_get, templates::search_all),
@@ -103,12 +110,18 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         ))
         .routes(documented(
             &[Method::GET, Method::POST],
+            routes!(rank_eval::every_get, rank_eval::every),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(rank_eval::some_get, rank_eval::some),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
             routes!(templates::render_get, templates::render),
         ))
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(templates::render_stored_get, templates::render_stored),
         ))
-        .routes(documented(&[Method::POST], routes!(sql::close)))
-        .routes(documented(&[Method::POST], routes!(ppl::post)))
 }
