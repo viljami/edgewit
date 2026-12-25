@@ -617,7 +617,7 @@ dimmer*. Two numbers of BM25, the formula behind the scores, decide that:
 - `k1` (1.2): how much a word gains when it is there again. With 0, once is as good as five times.
 - `b` (0.75): how much a long text loses. With 0, the length does not count.
 
-`index.similarity` sets them (vNEXT):
+`index.similarity` sets them (19.11.0):
 
 ```sh
 curl -X PUT localhost:9200/products -H 'content-type: application/json' -d '
