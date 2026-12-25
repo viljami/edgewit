@@ -206,6 +206,8 @@
 
 | `error_trace` | each error has the Java stack in `stack_trace` | the first line of it: index, class, reason and causes (19.1.0) |
 
+| "did you mean" for a parameter in the URL | suggests what the route has read so far, such as `format` for `formt` anywhere | suggests what the route takes (vNEXT) |
+
 | `source` in the URL | YAML, CBOR and Smile too; empty is a 400 | JSON only; empty is no body (19.1.0) |
 
 | Groups of searches (`stats`) | no limit | a shard counts 1,000 groups (19.1.0) |

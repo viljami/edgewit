@@ -88,6 +88,18 @@ curl -G 'http://<host>:9200/logs/_search' \
 
 With `error_trace=true` every error has a `stack_trace` (19.1.0). Where OpenSearch prints its Java stack, Edgewit gives the first line of it: the index, the class and the reason of the error, and those of its causes.
 
+## Misspelled names
+
+A name that is wrong comes back with the names near it (vNEXT), as in OpenSearch. This holds for queries, aggregations
+and their parameters, for parameters in the URL and for the settings of an index.
+
+| Sent | Answer |
+|---|---|
+| `{"query": {"mtach": {}}}` | `unknown query [mtach] did you mean [match]?` |
+| `{"aggs": {"a": {"avg": {"feild": "n"}}}}` | `[avg] unknown field [feild] did you mean [field]?` |
+| `GET /logs/_search?ignore_unavailble=true` | `unrecognized parameter: [ignore_unavailble] -> did you mean [ignore_unavailable]?` |
+| `{"settings": {"number_of_shard": 1}}` | `unknown setting [index.number_of_shard] did you mean [index.number_of_shards]?` |
+
 ## Legacy templates
 
 Older shippers write `PUT /_template/{name}`, the kind of template that came before `_index_template`. Since 10.0.0 these
