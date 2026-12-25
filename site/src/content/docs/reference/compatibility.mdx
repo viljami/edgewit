@@ -88,7 +88,7 @@ or the OpenSearch Docker image's environment variables.
   `terminate_after` and `indices_boost` (7.6.0).
 - **Ranking and reasons:** `rescore` scores the best hits of each shard again with a second query, `_name` lists a query
   in the `matched_queries` of its hits, and `explain` shows how each hit got its score (7.13.0). `profile` tells what each clause and aggregation took (9.0.0, see
-  [Slow searches](../../guides/slow-searches/)).
+  [Slow searches](../../guides/slow-searches/)). `_rank_eval` scores [how well searches rank](../../guides/measuring-a-ranking/) rated documents (vNEXT).
 - **Did you mean:** `suggest` with the `term` suggester, which corrects each word, and the `phrase` suggester, which
   corrects a text by the words that follow each other in the index (8.1.0).
 - **Search as you type:** `suggest` with the `completion` suggester, by `prefix`, `fuzzy` prefix or `regex` (8.3.0), in a
