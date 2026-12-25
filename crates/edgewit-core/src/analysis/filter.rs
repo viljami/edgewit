@@ -17,6 +17,7 @@ use words::Words;
 
 pub(crate) mod cjk;
 mod compound;
+mod concatenate;
 pub mod define;
 pub mod defined;
 mod delimited;
@@ -114,6 +115,7 @@ pub enum Filter {
     CjkWidth,
     CjkBigram(cjk::Bigrams),
     Compound(compound::Compound),
+    Concatenate(concatenate::Concatenate),
     Normalize(Normalization),
     /// Marks these words, which no stemmer changes then.
     Mark(Words),
@@ -181,6 +183,7 @@ impl Filter {
             Self::Fingerprint { separator, max } => whole::fingerprint(tokens, *separator, *max),
             Self::CjkBigram(bigrams) => cjk::pairs(tokens, bigrams),
             Self::Compound(compound) => compound.apply(tokens),
+            Self::Concatenate(concatenate) => concatenate.apply(tokens),
             Self::Mark(words) => mark(tokens, words),
             Self::MarkPattern(pattern) => {
                 for token in &mut tokens.list {
@@ -324,6 +327,7 @@ impl Filter {
                 | Self::Captures { .. }
                 | Self::Common { .. }
                 | Self::Compound(_)
+                | Self::Concatenate(_)
                 | Self::Parts(_)
                 | Self::PartsGraph(_)
                 | Self::MinHash(_)
@@ -373,15 +377,19 @@ impl Filter {
     /// Whether the filter sets how often a word counts.
     #[must_use]
     pub fn has_frequencies(&self) -> bool {
-        self.has(
-            &|filter| matches!(filter, Self::Delimited(it) if it.meaning() == Meaning::Frequency),
-        )
+        self.has(&|filter| match filter {
+            Self::Delimited(delimited) => delimited.meaning() == Meaning::Frequency,
+            _ => matches!(filter, Self::Concatenate(_)),
+        })
     }
 
     /// Whether there are texts that the filter refuses.
     #[must_use]
     pub fn refuses(&self) -> bool {
-        self.has(&|filter| matches!(filter, Self::Delimited(it) if it.meaning() != IDENTITY))
+        self.has(&|filter| match filter {
+            Self::Delimited(delimited) => delimited.meaning() != IDENTITY,
+            _ => matches!(filter, Self::Concatenate(_)),
+        })
     }
 
     /// Whether the filter reads or sets Lucene's `KeywordAttribute`, which `_analyze` then shows.

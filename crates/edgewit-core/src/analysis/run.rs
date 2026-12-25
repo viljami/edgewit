@@ -9,7 +9,7 @@ use super::{
     budget::MAX_BYTES,
     chain::{Chain, Component},
     char_filter::CharFilter,
-    filter::defined::Defined,
+    filter::{Filter, defined::Defined},
     kept::Kept,
     offsets::unit_of_byte,
     params::{Params, text as setting},
@@ -149,7 +149,10 @@ fn render(
     request: &Request,
     stage: usize,
 ) -> Vec<Value> {
-    let filters = || analysis.chain.filters[..stage].iter();
+    let filters = &analysis.chain.filters[..stage];
+    // `concatenate_graph` makes new tokens, with none of what was set before.
+    let is_new = |filter: &Component<Filter>| matches!(filter.part, Filter::Concatenate(_));
+    let filters = || filters[filters.iter().rposition(is_new).unwrap_or(0)..].iter();
     let sets = Sets {
         keyword: filters().any(|filter| filter.part.marks()),
         payload: filters().any(|filter| filter.part.has_payloads()),

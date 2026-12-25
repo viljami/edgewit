@@ -90,6 +90,7 @@ impl Filter {
                 bytes: tokens.bytes.saturating_mul(3),
                 longest: tokens.longest.saturating_mul(2),
             }),
+            Self::Concatenate(concatenate) => spent(concatenate.most(tokens)),
             Self::Compound(compound) => spent(compound.most(tokens)),
             Self::Grams(grams) => spent(grams.most(tokens)),
             Self::Hunspell(hunspell) => spent(hunspell.most(tokens)),

@@ -147,6 +147,8 @@ pub enum ErrorKind {
     DateTimeParseException,
     /// A Java `RuntimeException`, such as for a `span_multi` of more words than a query may have clauses (500).
     RuntimeException,
+    /// A text with too many ways through it for `concatenate_graph` (500).
+    TooComplexToDeterminizeException,
 }
 
 impl ErrorKind {
@@ -207,6 +209,7 @@ impl ErrorKind {
             Self::MustacheException => "mustache_exception",
             Self::IndexOutOfBoundsException => "index_out_of_bounds_exception",
             Self::ArithmeticException => "arithmetic_exception",
+            Self::TooComplexToDeterminizeException => "too_complex_to_determinize_exception",
             Self::ClassCastException => "class_cast_exception",
             Self::NullPointerException => "null_pointer_exception",
             Self::InvalidShapeException => "invalid_shape_exception",

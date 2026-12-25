@@ -43,6 +43,7 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::SnapshotRestoreException
         | ErrorKind::SearchException
         | ErrorKind::FailProcessorException
+        | ErrorKind::TooComplexToDeterminizeException
         | ErrorKind::Exception
         | ErrorKind::MapperException
         | ErrorKind::PatternParse
@@ -91,13 +92,7 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         ErrorKind::SecurityException | ErrorKind::PreferenceBasedSearchNotAllowedException => {
             StatusCode::FORBIDDEN
         }
-        ErrorKind::SearchPhaseExecutionException => error
-            .detail
-            .as_ref()
-            .and_then(|detail| detail.cause.clone().or_else(|| detail.caused_by.clone()))
-            .map_or(StatusCode::BAD_REQUEST, |inner| {
-                OpenSearchError::from(inner).status
-            }),
+        ErrorKind::SearchPhaseExecutionException => of_search(error),
         // A block's status is the first part of its description, as OpenSearch reports it.
         ErrorKind::ClusterBlockException if error.reason.contains("[FORBIDDEN/") => {
             StatusCode::FORBIDDEN
@@ -109,4 +104,13 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::UnavailableShardsException
         | ErrorKind::TooManyBucketsException => StatusCode::SERVICE_UNAVAILABLE,
     }
+}
+
+/// The status of a failed search: that of its cause.
+fn of_search(error: &IndexError) -> StatusCode {
+    let cause = error.detail.as_ref();
+    let cause = cause.and_then(|detail| detail.cause.clone().or_else(|| detail.caused_by.clone()));
+    cause.map_or(StatusCode::BAD_REQUEST, |cause| {
+        OpenSearchError::from(cause).status
+    })
 }
