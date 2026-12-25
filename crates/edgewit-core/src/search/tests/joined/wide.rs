@@ -14,7 +14,7 @@ fn number(at: usize) -> usize {
 
 /// The question of an answer; some do not exist.
 fn question(answer: usize) -> usize {
-    answer * answer % (QUESTIONS + 50)
+    (answer * 7 + answer / 1000) % (QUESTIONS + 50)
 }
 
 /// Questions and answers over `segments` segments.
