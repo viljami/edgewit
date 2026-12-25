@@ -21,7 +21,7 @@ pub mod request;
 
 mod best;
 mod split;
-mod values;
+pub(crate) mod values;
 
 pub use request::{Asked, Request};
 

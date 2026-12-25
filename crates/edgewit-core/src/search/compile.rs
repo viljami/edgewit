@@ -20,12 +20,9 @@ use super::{
     query::Query,
 };
 use crate::{
-    aggs::zone::Zone,
-    date_math,
     error::{ErrorKind, IndexError},
     fields::{self, Indexed},
     mapping::FieldType,
-    moment::Unit,
     store::FIELDS,
 };
 
@@ -128,6 +125,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::Fuzzy(query) => super::fuzzy::compile(ctx, query)?,
         Query::Knn(query) => super::knn::compile(ctx, query)?,
         Query::RankFeature(query) => super::rank_feature::compile(ctx, query)?,
+        Query::DistanceFeature(query) => super::distance_feature::compile(ctx, query)?,
         Query::ScriptScore(query) => super::script_score::compile(ctx, query)?,
         Query::Nested(query) => super::nested::compile(ctx, query)?,
         Query::QueryString(query) => {
@@ -228,37 +226,6 @@ pub(super) fn text(value: &Value) -> String {
         Value::String(text) => text.clone(),
         other => other.to_string(),
     }
-}
-
-/// A query value as the column of the date field `field` holds it.
-fn date(
-    ctx: &Context<'_>,
-    field: &FieldType,
-    value: &Value,
-    round_up: bool,
-) -> Result<i64, IndexError> {
-    let format = fields::date_format(field);
-    dated(ctx.now, field, format, value, (round_up, &Zone::UTC)).map_err(|error| {
-        // The root cause of a text that is no date is the parser's own error.
-        if error.kind == ErrorKind::ParseException {
-            error
-        } else {
-            shard_error(ctx, format!("failed to create query: {}", error.reason))
-        }
-    })
-}
-
-/// As [`date`], for a value in `format`; a partial date stands for its end when the first of the last is true, and is in
-/// that zone.
-fn dated(
-    now: i64,
-    field: &FieldType,
-    format: &str,
-    value: &Value,
-    (round_up, zone): (bool, &Zone),
-) -> Result<i64, IndexError> {
-    let moment = date_math::moment(&text(value), format, now, round_up, zone)?;
-    Unit::of(field).unwrap_or(Unit::Millis).count(moment)
 }
 
 fn boolean_value(ctx: &Context<'_>, value: &Value) -> Result<bool, IndexError> {
@@ -482,6 +449,7 @@ fn terms(
 pub mod access;
 pub mod completion;
 mod context;
+mod date;
 mod exists;
 mod flag;
 mod number;
@@ -491,6 +459,8 @@ pub mod tested;
 
 use access::searched;
 pub use context::{Context, Place};
+use date::date;
+pub(super) use date::dated;
 use exists::exists;
 use number::indexed_number;
 pub use number::is_in_range;

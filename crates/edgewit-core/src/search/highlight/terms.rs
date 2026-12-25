@@ -208,6 +208,7 @@ impl Collector<'_> {
             | Query::Ids { .. }
             | Query::Knn(_)
             | Query::RankFeature(_)
+            | Query::DistanceFeature(_)
             | Query::Percolate(_)
             | Query::Related(_)
             | Query::ParentId(_)

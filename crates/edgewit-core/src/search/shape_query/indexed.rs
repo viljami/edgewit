@@ -1,6 +1,6 @@
 //! `indexed_shape`, a query whose shape is in a document, and `percolate` with the `id` of one. The server reads the document
 //! before it parses the search, on whatever node that is, and puts the shape or the document into the request ([`fill`]).
-//! So it does for the documents of a `more_like_this`, whose words it puts there.
+//! So it does for the documents of a `more_like_this`, whose words it puts there, and for the values of a `terms` lookup.
 
 use serde_json::{Value, json};
 
@@ -8,9 +8,13 @@ use crate::{
     error::{ErrorKind, IndexError},
     geo::shape::{self, Geometry, Reading},
     json_tree::{self, Field, Kind, Node, Pos},
-    search::{compile::text, more_like_this},
+    search::{
+        compile::text,
+        more_like_this,
+        terms_lookup::{Lookup, Of},
+    },
     sql::rows::value_at,
-    term_vectors::Request,
+    term_vectors::{Request, values},
 };
 
 pub(super) const PARAM: &str = "indexed_shape";
@@ -18,6 +22,8 @@ pub(super) const PARAM: &str = "indexed_shape";
 const PERCOLATE: &str = "percolate";
 /// The query that finds documents like others.
 const LIKE: &str = "more_like_this";
+/// The query whose values may be in documents.
+const TERMS: &str = "terms";
 /// Where [`fill`] puts the shape or the document. OpenSearch passes over names it does not know, so nobody else's is ever read.
 pub(in crate::search) const FOUND: &str = "_edgewit_shape";
 
@@ -25,7 +31,7 @@ pub(in crate::search) const FOUND: &str = "_edgewit_shape";
 pub(in crate::search) const REFUSED: &str = "_edgewit_refused";
 
 /// A document that a request names.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Place {
     /// Empty when a `more_like_this` names none: the document is in the indices that are searched.
     pub index: String,
@@ -37,7 +43,7 @@ pub struct Place {
 }
 
 /// What a request wants of a document.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 enum Wanted {
     /// The shape at this path.
     Shape(String),
@@ -45,6 +51,8 @@ enum Wanted {
     Whole(Option<String>),
     /// Its words.
     Words(Box<Request>),
+    /// The values of a `terms` query.
+    Values(Box<Lookup>),
 }
 
 /// The text of the parameter `name` of the object `node`.
@@ -88,6 +96,30 @@ impl Place {
         })
     }
 
+    /// The documents that the field `node` of a `terms` query names, if it does.
+    fn of_values(node: &Node) -> Option<Self> {
+        let lookup = Lookup::of_field(node)?;
+        Some(Self {
+            index: lookup.index.clone(),
+            id: match &lookup.of {
+                Of::Id(id) => id.clone(),
+                Of::Query(_) => String::new(),
+            },
+            routing: lookup.routing.clone(),
+            wanted: Wanted::Values(Box::new(lookup)),
+            at: node.pos,
+        })
+    }
+
+    /// Where the values of a `terms` query are, when the request wants these.
+    #[must_use]
+    pub fn values(&self) -> Option<&Lookup> {
+        match &self.wanted {
+            Wanted::Values(lookup) => Some(lookup),
+            _ => None,
+        }
+    }
+
     /// What to ask `_termvectors` for, when the request wants the words of the document.
     #[must_use]
     pub fn words(&self) -> Option<&Request> {
@@ -107,6 +139,7 @@ impl Place {
         match &self.wanted {
             Wanted::Shape(path) => self.shape_in(source, path),
             Wanted::Words(_) => Ok(words_in(self, answer)),
+            Wanted::Values(lookup) => Ok(lookup.values_in(answer).into()),
             Wanted::Whole(version) => {
                 let named = format!("indexed document [{}/{}]", self.index, self.id);
                 let source = source.ok_or_else(|| {
@@ -147,6 +180,15 @@ impl Place {
     }
 }
 
+impl Lookup {
+    /// The values in `document`, a hit or the answer of a `GET`; none when there is no such document.
+    #[must_use]
+    pub fn values_in(&self, document: &Value) -> Vec<Value> {
+        let source = document.get("_source").and_then(Value::as_object);
+        source.map_or_else(Vec::new, |source| values::exactly_at(source, &self.path))
+    }
+}
+
 /// The words that `answer`, that of `_termvectors`, tells of the document at `place`.
 fn words_in(place: &Place, answer: &Value) -> Value {
     let found = more_like_this::items::found(answer).map(|(index, words)| {
@@ -168,7 +210,7 @@ pub fn may_be_in(body: &[u8]) -> bool {
         body.windows(name.len())
             .any(|window| window == name.as_bytes())
     };
-    has(PARAM) || has(PERCOLATE) || has(LIKE)
+    has(PARAM) || has(PERCOLATE) || has(LIKE) || has(TERMS) && has("path")
 }
 
 /// The documents that `request` names, in the order of the request; none in one that is no JSON.
@@ -201,6 +243,13 @@ fn collect(node: &Node, out: &mut Vec<Place>) {
                     let likes = params.filter(|param| ["like", "unlike"].contains(&&*param.name));
                     let documents = likes.flat_map(|like| more_like_this::listed(&like.value));
                     out.extend(documents.filter_map(Place::of_liked));
+                } else if param.name == TERMS {
+                    for field in param.value.fields().unwrap_or_default() {
+                        match Place::of_values(&field.value) {
+                            Some(place) => out.push(place),
+                            None => collect(&field.value, out),
+                        }
+                    }
                 } else {
                     collect(&param.value, out);
                 }
@@ -242,6 +291,11 @@ pub fn fill(request: &str, found: &[(Place, Result<Value, IndexError>)]) -> Stri
     out
 }
 
+/// The error of a query that names a document which nobody read, as it is not part of a search.
+pub(in crate::search) fn unread(what: &str) -> IndexError {
+    IndexError::illegal_argument(format!("{what} is not supported here by Edgewit")).of_read()
+}
+
 /// The error that [`fill`] wrote.
 pub(in crate::search) fn refusal(value: &Value) -> IndexError {
     let part = |at: usize| value.get(at).and_then(Value::as_str).unwrap_or_default();
@@ -250,11 +304,13 @@ pub(in crate::search) fn refusal(value: &Value) -> IndexError {
         ErrorKind::VersionConflictEngineException,
         ErrorKind::IllegalStateException,
         ErrorKind::IndexNotFoundException,
+        ErrorKind::IndexClosedException,
         ErrorKind::SecurityException,
+        ErrorKind::ActionRequestValidationException,
     ];
     let kind = kinds.into_iter().find(|kind| kind.as_str() == part(0));
     let kind = kind.unwrap_or(ErrorKind::IllegalArgumentException);
-    IndexError::of_kind(kind, part(1))
+    IndexError::of_kind(kind, part(1)).of_read()
 }
 
 /// The shape that the server put into an `indexed_shape`; `None` for one without an `id`.
@@ -294,8 +350,6 @@ pub(super) fn given(node: &Node) -> Result<Option<Geometry>, IndexError> {
             };
             shape::read(&found.value.to_value(), how).map(Some)
         }
-        (Some(_), None) => Err(IndexError::illegal_argument(format!(
-            "[geo_shape] with an [{PARAM}] is not supported here by Edgewit"
-        ))),
+        (Some(_), None) => Err(unread("[geo_shape] with an [indexed_shape]")),
     }
 }
