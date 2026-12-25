@@ -66,6 +66,12 @@ fn level(
             choose((agg, asked), plan, &mut row, shard)?;
         }
         if is_in(&agg.subs) && !is_apart(&agg.kind) {
+            for state in &mut row {
+                // Buckets joined later would count the background of each.
+                if let (AggKind::Varied(asked), State::Varied(found)) = (&agg.kind, &mut **state) {
+                    found.join(agg, asked);
+                }
+            }
             let buckets = row.iter_mut().flat_map(|state| state.buckets_mut());
             let below = buckets.map(|bucket| &mut *bucket.subs).collect();
             level(&agg.subs, &plan.subs, below, shard)?;
@@ -81,9 +87,6 @@ fn choose(
     states: &mut [&mut State],
     (ctx, visible): Shard<'_>,
 ) -> Result<(), IndexError> {
-    if plan.typed == Typed::Unmapped {
-        return Ok(());
-    }
     let mut founds: Vec<_> = states
         .iter_mut()
         .filter_map(|state| match &mut **state {
@@ -91,6 +94,13 @@ fn choose(
             _ => None,
         })
         .collect();
+    if plan.typed == Typed::Unmapped {
+        // The documents of a shard without the field do not count.
+        for found in founds {
+            found.documents = 0;
+        }
+        return Ok(());
+    }
     if founds.iter().any(|found| found.is_unread) {
         return Err(std::io::Error::other("the text of a document could not be read").into());
     }
