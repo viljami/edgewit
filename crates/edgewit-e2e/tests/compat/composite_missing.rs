@@ -77,7 +77,7 @@ const REQUESTS: &[&str] = &[
 ];
 
 /// The buckets of an answer in one line, or its error.
-fn shown(status: StatusCode, answer: &Value) -> String {
+pub fn shown(status: StatusCode, answer: &Value) -> String {
     if status != StatusCode::OK {
         let error = &answer["error"];
         let cause = &error["root_cause"][0];

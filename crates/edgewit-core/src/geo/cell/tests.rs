@@ -38,3 +38,16 @@ fn the_edge_of_the_map_is_in_its_last_tile(#[case] lat: f64, #[case] lon: f64, #
 fn a_name_of_no_cell(#[case] grid: Grid, #[case] name: &str) {
     assert_eq!(grid.named(name), None);
 }
+
+/// The number of a tile holds its zoom, column and row, on the map or not.
+#[rstest]
+#[case("7/72/37", Some((7 << 58) + (72 << 29) + 37))]
+#[case("3/99/99", Some((3 << 58) + (99 << 29) + 99))]
+#[case("0/0/0", Some(0))]
+#[case("7/72", None)]
+#[case("7/72/37/1", None)]
+#[case("7/72/x", None)]
+#[case("7/72/3000000000", None)]
+fn the_number_of_a_tile(#[case] name: &str, #[case] number: Option<i64>) {
+    assert_eq!(Grid::tile(name), number);
+}

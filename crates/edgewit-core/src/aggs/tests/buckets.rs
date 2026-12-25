@@ -238,3 +238,47 @@ fn addresses_of_objects_lead_back_to_their_documents() {
         (&json!(2), &json!(1))
     );
 }
+
+/// The buckets of a `composite` with the tiles of `at`, each as its tile and its hits.
+fn tiles(visits: &Indices, precision: u8, size: usize) -> Vec<(Value, u64)> {
+    let source = json!({"field": "at", "precision": precision, "missing_bucket": true});
+    let composite = json!({"size": size, "sources": [{"tile": {"geotile_grid": source}}]});
+    let aggs = json!({"x": {"composite": composite, "aggs": {"hits": {"top_hits": {}}}}});
+    let shown = visits.aggregate("visits", &aggs).unwrap();
+    let buckets = shown["x"]["buckets"].as_array().unwrap();
+    let hits = |bucket: &Value| {
+        let total = bucket["hits"]["hits"]["total"]["value"].as_u64().unwrap();
+        assert_eq!(bucket["doc_count"], total, "{bucket}");
+        (bucket["key"]["tile"].clone(), total)
+    };
+    buckets.iter().map(hits).collect()
+}
+
+#[rstest]
+fn the_tiles_of_a_composite_come_in_their_order(visits: Indices) {
+    let expected = [
+        (json!(null), 1),
+        (json!("7/71/36"), 1),
+        (json!("7/72/37"), 2),
+    ];
+    assert_eq!(tiles(&visits, 7, 10), expected);
+}
+
+/// OpenSearch counts it once for each place.
+#[test]
+fn a_document_with_two_places_in_a_tile_counts_once_there() {
+    let visits = index_of([json!({"at": [[24.94, 60.17], [22.27, 60.45]]})]);
+    assert_eq!(tiles(&visits, 0, 10), [(json!("0/0/0"), 1)]);
+}
+
+/// A `geotile_grid` of its own stops at 10,000.
+#[test]
+fn a_composite_has_every_tile() {
+    let places: Vec<Value> = (0..10_050)
+        .map(|n| json!([f64::from(n) / 100.0, 0]))
+        .collect();
+    let visits = index_of([json!({ "at": places })]);
+    let body = json!({"x": {"composite": {"size": 20_000, "sources": [{"tile": {"geotile_grid": {"field": "at", "precision": 29}}}]}}});
+    let shown = visits.aggregate("visits", &body).unwrap();
+    assert_eq!(shown["x"]["buckets"].as_array().unwrap().len(), 10_050);
+}

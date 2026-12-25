@@ -55,6 +55,7 @@ mod component_templates;
 mod composite;
 mod composite_after;
 mod composite_missing;
+mod composite_tiles;
 mod compound_queries;
 mod compound_queries_shown;
 mod create_body;
