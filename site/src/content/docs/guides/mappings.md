@@ -804,12 +804,16 @@ which items they were, and `score_mode` how their scores make the order's (`avg`
 On 200,000 orders of five items each, a query for red items under 20 finds 23,483 orders in 44 ms; the first one after a
 restart takes a second. To be that fast, a query
 
-- is made of `term`, `terms`, `range`, `exists`, `match_all`, `bool` and `constant_score`, on `keyword`, `ip`, `date`,
+- is made of `term`, `terms`, `range`, `exists`, `match_all`, `bool` and `constant_score`, on text, `keyword`, `ip`, `date`,
   `boolean` and number fields, with at most one `should` clause needed;
 - meets orders whose items each have exactly one value of the field, or all none, and which have 64 items or fewer.
 
-For other queries and orders, Edgewit reads the items from `_source`: text in the query above makes it 3.2 seconds. A
-`filter` beside the `nested` query leaves fewer orders to read.
+Text is as quick to find with `match`, `match_phrase` and `term`, however many texts an item has (vNEXT). On 200,000 orders of
+up to nine items, a word in an item with a `range` beside it finds 66,916 orders in 0.1 seconds, where 19.11 took 4.8. That
+holds for orders written since vNEXT. `POST /orders/_update_by_query` writes the older ones again.
+
+For other queries and orders, Edgewit reads the items from `_source`. A `filter` beside the `nested` query leaves fewer
+orders to read.
 
 To count objects instead of documents, aggregate inside a `nested` aggregation, and go back to the orders with
 `reverse_nested` (5.0.0):
