@@ -38,6 +38,16 @@ fn resize() -> Access {
     "/logs-*/_search",
     index("indices:data/read/search", "logs-*", false)
 )]
+#[case::rank_eval(
+    "GET",
+    "/logs/_rank_eval",
+    index("indices:data/read/rank_eval", "logs", false)
+)]
+#[case::rank_eval_on_all(
+    "POST",
+    "/_rank_eval",
+    index("indices:data/read/rank_eval", "*", false)
+)]
 #[case::search_template(
     "GET",
     "/logs/_search/template",

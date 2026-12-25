@@ -1,0 +1,459 @@
+---
+source: crates/edgewit-e2e/tests/compat/rank_eval.rs
+expression: "[shown, failed].concat()"
+---
+[
+  [
+    "POST /P-*/_rank_eval?search_type=dfs_query_then_fetch",
+    {
+      "metric": {
+        "precision": {
+          "k": 1
+        }
+      },
+      "requests": [
+        {
+          "id": "q",
+          "ratings": [
+            {
+              "_id": "1",
+              "_index": "P-dogs",
+              "rating": 3
+            },
+            {
+              "_id": "2",
+              "_index": "P-dogs",
+              "rating": 0
+            },
+            {
+              "_id": "4",
+              "_index": "P-dogs",
+              "rating": 2
+            },
+            {
+              "_id": "5",
+              "_index": "P-dogs",
+              "rating": 1
+            }
+          ],
+          "request": {
+            "query": {
+              "match": {
+                "t": "quick"
+              }
+            }
+          }
+        }
+      ]
+    },
+    [
+      200,
+      {
+        "details": {
+          "q": {
+            "hits": [
+              {
+                "hit": {
+                  "_id": "1",
+                  "_index": "P-dogs",
+                  "_score": 0.15222855
+                },
+                "rating": 3
+              }
+            ],
+            "metric_details": {
+              "precision": {
+                "docs_retrieved": 1,
+                "relevant_docs_retrieved": 1
+              }
+            },
+            "metric_score": 1.0,
+            "unrated_docs": []
+          }
+        },
+        "failures": {},
+        "metric_score": 1.0
+      }
+    ]
+  ],
+  [
+    "POST /P-dogs,P-none/_rank_eval?ignore_unavailable=true",
+    {
+      "metric": {
+        "precision": {
+          "k": 1
+        }
+      },
+      "requests": [
+        {
+          "id": "q",
+          "ratings": [
+            {
+              "_id": "1",
+              "_index": "P-dogs",
+              "rating": 3
+            },
+            {
+              "_id": "2",
+              "_index": "P-dogs",
+              "rating": 0
+            },
+            {
+              "_id": "4",
+              "_index": "P-dogs",
+              "rating": 2
+            },
+            {
+              "_id": "5",
+              "_index": "P-dogs",
+              "rating": 1
+            }
+          ],
+          "request": {
+            "query": {
+              "match": {
+                "t": "quick"
+              }
+            }
+          }
+        }
+      ]
+    },
+    [
+      200,
+      {
+        "details": {
+          "q": {
+            "hits": [
+              {
+                "hit": {
+                  "_id": "1",
+                  "_index": "P-dogs",
+                  "_score": 0.15222855
+                },
+                "rating": 3
+              }
+            ],
+            "metric_details": {
+              "precision": {
+                "docs_retrieved": 1,
+                "relevant_docs_retrieved": 1
+              }
+            },
+            "metric_score": 1.0,
+            "unrated_docs": []
+          }
+        },
+        "failures": {},
+        "metric_score": 1.0
+      }
+    ]
+  ],
+  [
+    "POST /P-none*/_rank_eval",
+    {
+      "metric": {
+        "precision": {
+          "k": 1
+        }
+      },
+      "requests": [
+        {
+          "id": "q",
+          "ratings": [
+            {
+              "_id": "1",
+              "_index": "P-dogs",
+              "rating": 3
+            },
+            {
+              "_id": "2",
+              "_index": "P-dogs",
+              "rating": 0
+            },
+            {
+              "_id": "4",
+              "_index": "P-dogs",
+              "rating": 2
+            },
+            {
+              "_id": "5",
+              "_index": "P-dogs",
+              "rating": 1
+            }
+          ],
+          "request": {
+            "query": {
+              "match": {
+                "t": "quick"
+              }
+            }
+          }
+        }
+      ]
+    },
+    [
+      200,
+      {
+        "details": {
+          "q": {
+            "hits": [],
+            "metric_details": {
+              "precision": {
+                "docs_retrieved": 0,
+                "relevant_docs_retrieved": 0
+              }
+            },
+            "metric_score": 0.0,
+            "unrated_docs": []
+          }
+        },
+        "failures": {},
+        "metric_score": 0.0
+      }
+    ]
+  ],
+  [
+    "POST /P-dogs/_rank_eval?filter_path=metric_score",
+    {
+      "metric": {
+        "precision": {
+          "k": 1
+        }
+      },
+      "requests": [
+        {
+          "id": "q",
+          "ratings": [
+            {
+              "_id": "1",
+              "_index": "P-dogs",
+              "rating": 3
+            },
+            {
+              "_id": "2",
+              "_index": "P-dogs",
+              "rating": 0
+            },
+            {
+              "_id": "4",
+              "_index": "P-dogs",
+              "rating": 2
+            },
+            {
+              "_id": "5",
+              "_index": "P-dogs",
+              "rating": 1
+            }
+          ],
+          "request": {
+            "query": {
+              "match": {
+                "t": "quick"
+              }
+            }
+          }
+        }
+      ]
+    },
+    [
+      200,
+      {
+        "metric_score": 1.0
+      }
+    ]
+  ],
+  [
+    "POST /P-dogs/_rank_eval?search_type=x",
+    {
+      "metric": {
+        "precision": {
+          "k": 1
+        }
+      },
+      "requests": [
+        {
+          "id": "q",
+          "ratings": [
+            {
+              "_id": "1",
+              "_index": "P-dogs",
+              "rating": 3
+            },
+            {
+              "_id": "2",
+              "_index": "P-dogs",
+              "rating": 0
+            },
+            {
+              "_id": "4",
+              "_index": "P-dogs",
+              "rating": 2
+            },
+            {
+              "_id": "5",
+              "_index": "P-dogs",
+              "rating": 1
+            }
+          ],
+          "request": {
+            "query": {
+              "match": {
+                "t": "quick"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: No search type for [x]"
+  ],
+  [
+    "POST /P-dogs/_rank_eval?expand_wildcards=x",
+    {
+      "metric": {
+        "precision": {
+          "k": 1
+        }
+      },
+      "requests": [
+        {
+          "id": "q",
+          "ratings": [
+            {
+              "_id": "1",
+              "_index": "P-dogs",
+              "rating": 3
+            },
+            {
+              "_id": "2",
+              "_index": "P-dogs",
+              "rating": 0
+            },
+            {
+              "_id": "4",
+              "_index": "P-dogs",
+              "rating": 2
+            },
+            {
+              "_id": "5",
+              "_index": "P-dogs",
+              "rating": 1
+            }
+          ],
+          "request": {
+            "query": {
+              "match": {
+                "t": "quick"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: No valid expand wildcard value [x]"
+  ],
+  [
+    "POST /P-dogs/_rank_eval?routing=1",
+    {
+      "metric": {
+        "precision": {
+          "k": 1
+        }
+      },
+      "requests": [
+        {
+          "id": "q",
+          "ratings": [
+            {
+              "_id": "1",
+              "_index": "P-dogs",
+              "rating": 3
+            },
+            {
+              "_id": "2",
+              "_index": "P-dogs",
+              "rating": 0
+            },
+            {
+              "_id": "4",
+              "_index": "P-dogs",
+              "rating": 2
+            },
+            {
+              "_id": "5",
+              "_index": "P-dogs",
+              "rating": 1
+            }
+          ],
+          "request": {
+            "query": {
+              "match": {
+                "t": "quick"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: request [/P-dogs/_rank_eval] contains unrecognized parameter: [routing]"
+  ],
+  [
+    "POST /P-dogs,P-none/_rank_eval?filter_path=metric_score,failures.q.error.type,failures.q.error.reason",
+    {
+      "metric": {
+        "precision": {
+          "k": 1
+        }
+      },
+      "requests": [
+        {
+          "id": "q",
+          "ratings": [
+            {
+              "_id": "1",
+              "_index": "P-dogs",
+              "rating": 3
+            },
+            {
+              "_id": "2",
+              "_index": "P-dogs",
+              "rating": 0
+            },
+            {
+              "_id": "4",
+              "_index": "P-dogs",
+              "rating": 2
+            },
+            {
+              "_id": "5",
+              "_index": "P-dogs",
+              "rating": 1
+            }
+          ],
+          "request": {
+            "query": {
+              "match": {
+                "t": "quick"
+              }
+            }
+          }
+        }
+      ]
+    },
+    [
+      200,
+      {
+        "failures": {
+          "q": {
+            "error": {
+              "reason": "no such index [P-none]",
+              "type": "index_not_found_exception"
+            }
+          }
+        },
+        "metric_score": "NaN"
+      }
+    ]
+  ]
+]

@@ -1,0 +1,118 @@
+---
+source: crates/edgewit-e2e/tests/compat/rank_eval.rs
+expression: shown
+---
+[
+  [
+    "POST /P-dogs/_rank_eval",
+    {
+      "metric": {
+        "precision": {}
+      },
+      "requests": [
+        {
+          "id": "q",
+          "ratings": [
+            {
+              "_id": "1",
+              "_index": "P-dogs",
+              "rating": 3
+            },
+            {
+              "_id": "2",
+              "_index": "P-dogs",
+              "rating": 0
+            },
+            {
+              "_id": "4",
+              "_index": "P-dogs",
+              "rating": 2
+            },
+            {
+              "_id": "5",
+              "_index": "P-dogs",
+              "rating": 1
+            }
+          ],
+          "request": {
+            "query": {
+              "match": {
+                "t": "quick"
+              }
+            }
+          }
+        }
+      ]
+    },
+    [
+      200,
+      {
+        "details": {
+          "q": {
+            "hits": [
+              {
+                "hit": {
+                  "_id": "1",
+                  "_index": "P-dogs",
+                  "_score": 0.15222855
+                },
+                "rating": 3
+              },
+              {
+                "hit": {
+                  "_id": "2",
+                  "_index": "P-dogs",
+                  "_score": 0.12907264
+                },
+                "rating": 0
+              },
+              {
+                "hit": {
+                  "_id": "3",
+                  "_index": "P-dogs",
+                  "_score": 0.11203128
+                },
+                "rating": null
+              },
+              {
+                "hit": {
+                  "_id": "4",
+                  "_index": "P-dogs",
+                  "_score": 0.098965004
+                },
+                "rating": 2
+              },
+              {
+                "hit": {
+                  "_id": "6",
+                  "_index": "P-dogs",
+                  "_score": 0.08862822
+                },
+                "rating": null
+              }
+            ],
+            "metric_details": {
+              "precision": {
+                "docs_retrieved": 5,
+                "relevant_docs_retrieved": 2
+              }
+            },
+            "metric_score": 0.4,
+            "unrated_docs": [
+              {
+                "_id": "3",
+                "_index": "P-dogs"
+              },
+              {
+                "_id": "6",
+                "_index": "P-dogs"
+              }
+            ]
+          }
+        },
+        "failures": {},
+        "metric_score": 0.4
+      }
+    ]
+  ]
+]

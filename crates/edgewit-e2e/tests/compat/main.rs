@@ -183,6 +183,7 @@ mod query_string_stop_words;
 mod range_field_queries;
 mod range_fields;
 mod range_histograms;
+mod rank_eval;
 mod rank_features;
 mod refresh;
 mod refresh_interval;
