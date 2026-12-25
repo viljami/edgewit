@@ -1,4 +1,6 @@
-//! Queries for text that positions answer (ADR 0274) find and score what reading `_source` does.
+//! Queries for text that positions answer (ADR 0274, 0276) find and score what reading `_source` does.
+
+use std::collections::BTreeMap;
 
 use rstest::{fixture, rstest};
 use serde_json::{Value, json};
@@ -39,13 +41,13 @@ impl Dice {
 
 const WORDS: [&str; 6] = ["red", "oak", "lamp", "desk", "red", "shade"];
 
-/// Documents whose objects have one text, several, an empty one or none.
-#[fixture]
-fn texts() -> Index {
+/// Documents whose objects have one text, several, an empty one or none; one has more objects than are told apart.
+fn documents() -> Vec<Value> {
     let mut dice = Dice(7);
-    let docs: Vec<Value> = (0..150)
-        .map(|_| {
-            let objects = (0..dice.roll(5)).map(|_| {
+    (0..150)
+        .map(|number| {
+            let count = if number == 9 { 70 } else { dice.roll(5) };
+            let objects = (0..count).map(|_| {
                 let mut object = json!({"p": dice.roll(4)});
                 match dice.roll(6) {
                     0 => {}
@@ -57,8 +59,12 @@ fn texts() -> Index {
             });
             json!({"c": objects.collect::<Vec<_>>()})
         })
-        .collect();
-    index(&docs)
+        .collect()
+}
+
+#[fixture]
+fn texts() -> Index {
+    index(&documents())
 }
 
 fn leaf(dice: &mut Dice) -> Value {
@@ -92,19 +98,64 @@ fn query(dice: &mut Dice) -> Value {
     json!({ "bool": bool })
 }
 
-/// The ids and scores of `query` on each object, joined as `mode` says.
-fn found(index: &Index, query: &Value, mode: &str) -> Vec<(String, f64)> {
-    let nested = json!({"nested": {"path": "c", "score_mode": mode, "query": query}});
-    let body = json!({"size": 200, "query": nested, "sort": ["_doc"], "track_scores": true});
+/// The ids and scores of what `query` finds, with the statistics of every shard or of this one, which are the same.
+fn scored(index: &Index, query: &Value, dfs: bool) -> Vec<(String, f64)> {
+    let body = json!({"size": 1000, "query": query, "sort": ["_doc"], "track_scores": true});
     let node = json_tree::parse(&body.to_string()).unwrap();
     let mut request = request::search(Some(&node), None, None).unwrap();
-    // The words of documents weigh, as in an index with many.
-    request.dfs = true;
+    request.dfs = dfs;
     let (targets, _) = index.engine.search_targets("a").unwrap();
     let hits = search::search(&targets, &request).unwrap().hits;
     hits.iter()
-        .map(|hit| (hit["_id"].to_string(), hit["_score"].as_f64().unwrap()))
+        .map(|hit| {
+            (
+                hit["_id"].as_str().unwrap().to_owned(),
+                hit["_score"].as_f64().unwrap(),
+            )
+        })
         .collect()
+}
+
+/// The ids and scores of `query` on each object, joined as `mode` says.
+fn found(index: &Index, query: &Value, mode: &str) -> Vec<(String, f64)> {
+    let nested = json!({"nested": {"path": "c", "score_mode": mode, "query": query}});
+    scored(index, &nested, true)
+}
+
+/// Each object weighs as a document of its own, whose words are counted.
+#[rstest]
+fn objects_score_as_documents_do(texts: Index, #[values(false, true)] dfs: bool) {
+    let mut owners = Vec::new();
+    let mut objects = Vec::new();
+    for (owner, document) in documents().iter().enumerate() {
+        for object in document["c"].as_array().unwrap() {
+            owners.push(owner.to_string());
+            objects.push(object.clone());
+        }
+    }
+    let alone = index(&objects);
+    let mut dice = Dice(3);
+    for _ in 0..120 {
+        let query = query(&mut dice);
+        let mut expected: BTreeMap<String, f64> = BTreeMap::new();
+        let own = serde_json::from_str::<Value>(&query.to_string().replace("c.", "")).unwrap();
+        for (object, score) in scored(&alone, &own, dfs) {
+            let best = expected
+                .entry(owners[object.parse::<usize>().unwrap()].clone())
+                .or_default();
+            *best = best.max(score);
+        }
+        let nested = json!({"nested": {"path": "c", "score_mode": "max", "query": query}});
+        let told: BTreeMap<String, f64> = scored(&texts, &nested, dfs).into_iter().collect();
+        assert!(told.keys().eq(expected.keys()), "{query}");
+        for (id, score) in &told {
+            let expected = expected[id];
+            assert!(
+                (score - expected).abs() <= expected * 2.5e-7,
+                "{score} is not {expected}: {query}"
+            );
+        }
+    }
 }
 
 #[rstest]

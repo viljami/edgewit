@@ -31,7 +31,7 @@ fn index(docs: &[Value]) -> Index {
     engine.recover().unwrap();
     let mut meta = IndexMeta::new("a").unwrap();
     meta.mappings = Mappings::parse(&json!({"properties": {
-        "n": {"type": "long"},
+        "n": {"type": "long"}, "x": {"type": "text"}, "p": {"type": "long"},
         "c": {"type": "nested", "properties": {
             "k": {"type": "keyword"}, "p": {"type": "long"}, "x": {"type": "text"},
             "once": {"type": "text", "index_options": "docs"}, "counted": {"type": "text", "index_options": "freqs"},
