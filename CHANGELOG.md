@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.9.0](https://github.com/viljami/edgewit/compare/v19.8.0...v19.9.0) - 2026-12-25
+
+### Added
+
+- parts of compound words by their hyphens
+
+### Other
+
+- update Cargo.lock dependencies
+- edgewit-hunspell counts towards releases
+
 ## [19.8.0](https://github.com/viljami/edgewit/compare/v19.7.0...v19.8.0) - 2026-12-25
 
 ### Added
