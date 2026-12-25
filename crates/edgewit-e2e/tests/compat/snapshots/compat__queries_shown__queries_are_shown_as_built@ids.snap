@@ -1,0 +1,15 @@
+---
+source: crates/edgewit-e2e/tests/compat/queries_shown.rs
+expression: found
+---
+{
+  "{\"ids\":{\"values\":[\"b\",\"a-b\",\"12\"]}}": "_id:([fe 12] [ff 61 2d 62] [ff 62])",
+  "{\"ids\":{\"values\":[]}}": "MatchNoDocsQuery(\"User requested \"match_none\" query.\")",
+  "{\"prefix\":{\"wild\":\"ab\"}}": "WildcardMatchingQuery(wild:\"ab*\")",
+  "{\"regexp\":{\"wild\":{\"boost\":2,\"value\":\"a.*b\"}}}": "(WildcardMatchingQuery(wild:\"/a.*b/\"))^2.0",
+  "{\"term\":{\"_id\":\"abcd\"}}": "_id:([69 b7 1d])",
+  "{\"term\":{\"wild\":\"hello\"}}": "WildcardMatchingQuery(wild:\"hello\")",
+  "{\"terms\":{\"_id\":[\"2\",\"1\"]}}": "_id:([fe 1f] [fe 2f])",
+  "{\"terms\":{\"wild\":[\"a\",\"b\"]}}": "WildcardMatchingQuery(wild:\"a|b\")",
+  "{\"wildcard\":{\"wild\":\"h*\"}}": "WildcardMatchingQuery(wild:\"h*\")"
+}

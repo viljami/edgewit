@@ -1,0 +1,16 @@
+---
+source: crates/edgewit-e2e/tests/compat/queries_shown.rs
+expression: found
+---
+{
+  "{\"range\":{\"flag\":{\"gt\":false,\"lt\":true}}}": "MatchNoDocsQuery(\"\")",
+  "{\"range\":{\"flag\":{\"gt\":false}}}": "flag:T",
+  "{\"range\":{\"flag\":{\"gte\":false}}}": "FieldExistsQuery [field=flag]",
+  "{\"range\":{\"flag\":{\"lt\":true}}}": "flag:F",
+  "{\"range\":{\"flag\":{\"lte\":false}}}": "flag:F",
+  "{\"range\":{\"flag\":{}}}": "ConstantScore(FieldExistsQuery [field=flag])",
+  "{\"term\":{\"flag\":\"false\"}}": "flag:F",
+  "{\"term\":{\"flag\":true}}": "flag:T",
+  "{\"terms\":{\"flag\":[true,false]}}": "FieldExistsQuery [field=flag]",
+  "{\"terms\":{\"flag\":[true,true]}}": "flag:T"
+}

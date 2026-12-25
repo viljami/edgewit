@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/queries_shown.rs
+expression: found
+---
+{
+  "{\"bool\":{\"boost\":2,\"must_not\":[{\"term\":{\"k\":\"a\"}},{\"term\":{\"t\":\"b\"}}]}}": "(-ConstantScore(k:a) -t:b #*:*)^2.0",
+  "{\"bool\":{\"boost\":3}}": "(ApproximateScoreQuery(originalQuery=*:*, approximationQuery=Approximate(*:*)))^3.0",
+  "{\"bool\":{\"filter\":{\"bool\":{\"must_not\":{\"term\":{\"t\":\"b\"}}}}}}": "#(-t:b #*:*)",
+  "{\"bool\":{\"must\":{\"bool\":{}}}}": "+ApproximateScoreQuery(originalQuery=*:*, approximationQuery=Approximate(*:*))",
+  "{\"bool\":{}}": "ApproximateScoreQuery(originalQuery=*:*, approximationQuery=Approximate(*:*))",
+  "{\"dis_max\":{\"queries\":[{\"bool\":{}}]}}": "(ApproximateScoreQuery(originalQuery=*:*, approximationQuery=Approximate(*:*)))"
+}

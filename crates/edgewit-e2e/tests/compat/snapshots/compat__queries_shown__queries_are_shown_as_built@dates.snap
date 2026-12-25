@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/queries_shown.rs
+expression: found
+---
+{
+  "{\"range\":{\"date\":{\"format\":\"yyyy\",\"gte\":\"2020\",\"lt\":\"2021\"}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=date:[1577836800000 TO 1609459199999], dvQuery=date:[1577836800000 TO 1609459199999]), approximationQuery=Approximate(date:[1577836800000 TO 1609459199999]))",
+  "{\"range\":{\"date\":{\"gt\":\"2020||/M\",\"lte\":\"2021||/M\"}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=date:[1580515200000 TO 1612137599999], dvQuery=date:[1580515200000 TO 1612137599999]), approximationQuery=Approximate(date:[1580515200000 TO 1612137599999]))",
+  "{\"range\":{\"date\":{\"gte\":\"2020-01-01\",\"time_zone\":\"+02:00\"}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=date:[1577829600000 TO 9223372036854775807], dvQuery=date:[1577829600000 TO 9223372036854775807]), approximationQuery=Approximate(date:[1577829600000 TO 9223372036854775807]))",
+  "{\"range\":{\"nanos\":{\"lt\":\"2026-01-02\"}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=nanos:[-9223372036854775808 TO 1767311999999999999], dvQuery=nanos:[-9223372036854775808 TO 1767311999999999999]), approximationQuery=Approximate(nanos:[-9223372036854775808 TO 1767311999999999999]))",
+  "{\"term\":{\"date\":\"2026-01-02\"}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=date:[1767312000000 TO 1767398399999], dvQuery=date:[1767312000000 TO 1767398399999]), approximationQuery=Approximate(date:[1767312000000 TO 1767398399999]))",
+  "{\"term\":{\"date\":0}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=date:[0 TO 0], dvQuery=date:[0 TO 0]), approximationQuery=Approximate(date:[0 TO 0]))",
+  "{\"term\":{\"nanos\":\"2026-01-02\"}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=nanos:[1767312000000000000 TO 1767398399999999999], dvQuery=nanos:[1767312000000000000 TO 1767398399999999999]), approximationQuery=Approximate(nanos:[1767312000000000000 TO 1767398399999999999]))",
+  "{\"terms\":{\"date\":[\"2026-01-02\",\"2026\"]}}": "ConstantScore(ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=date:[1767312000000 TO 1767398399999], dvQuery=date:[1767312000000 TO 1767398399999]), approximationQuery=Approximate(date:[1767312000000 TO 1767398399999])) ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=date:[1767225600000 TO 1767311999999], dvQuery=date:[1767225600000 TO 1767311999999]), approximationQuery=Approximate(date:[1767225600000 TO 1767311999999])))"
+}

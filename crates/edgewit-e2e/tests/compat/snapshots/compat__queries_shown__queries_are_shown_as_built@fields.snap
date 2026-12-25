@@ -1,0 +1,22 @@
+---
+source: crates/edgewit-e2e/tests/compat/queries_shown.rs
+expression: found
+---
+{
+  "{\"bool\":{\"must\":{\"multi_match\":{\"fields\":[\"t\",\"u\"],\"query\":\"a b\"}}}}": "+((t:a t:b) | (u:a u:b))",
+  "{\"bool\":{\"must\":{\"multi_match\":{\"fields\":[\"t\"],\"query\":\"a b\"}}}}": "+(t:a t:b)",
+  "{\"match_phrase\":{\"m\":\"a b\"}}": "SourceFieldMatchQuery (delegate query: [ #m:a #m:b ], filter query: [ m:\"a b\"])",
+  "{\"multi_match\":{\"boost\":3,\"fields\":[\"t^2\",\"u\"],\"query\":\"a b\"}}": "(((t:a t:b)^2.0 | (u:a u:b)))^3.0",
+  "{\"multi_match\":{\"boost\":3,\"fields\":[\"t^2\"],\"query\":\"a b\"}}": "((t:a t:b)^2.0)^3.0",
+  "{\"multi_match\":{\"fields\":[\"t\",\"no\"],\"query\":\"a\"}}": "t:a",
+  "{\"multi_match\":{\"fields\":[\"t\",\"u\"],\"minimum_should_match\":2,\"query\":\"a b\"}}": "(((t:a t:b)~2) | ((u:a u:b)~2))",
+  "{\"multi_match\":{\"fields\":[\"t\",\"u\"],\"query\":\"\"}}": "(MatchNoDocsQuery(\"Matching no documents because no terms present\") | MatchNoDocsQuery(\"Matching no documents because no terms present\"))",
+  "{\"multi_match\":{\"fields\":[\"t\",\"u\"],\"query\":\"a b\",\"tie_breaker\":0.3}}": "((t:a t:b) | (u:a u:b))~0.3",
+  "{\"multi_match\":{\"fields\":[\"t\",\"u\"],\"query\":\"a b\",\"type\":\"bool_prefix\"}}": "((t:a t:b*) | (u:a u:b*))~1.0",
+  "{\"multi_match\":{\"fields\":[\"t\",\"u\"],\"query\":\"a b\",\"type\":\"most_fields\"}}": "((t:a t:b) | (u:a u:b))~1.0",
+  "{\"multi_match\":{\"fields\":[\"t\",\"u\"],\"query\":\"a b\",\"type\":\"phrase\"}}": "(t:\"a b\" | u:\"a b\")",
+  "{\"multi_match\":{\"fields\":[\"t\",\"u\"],\"query\":\"a b\",\"type\":\"phrase_prefix\"}}": "(t:\"a b*\" | u:\"a b*\")",
+  "{\"multi_match\":{\"fields\":[\"t\",\"u\"],\"query\":\"a\",\"type\":\"cross_fields\"}}": "blended(terms:[t:a, u:a])",
+  "{\"multi_match\":{\"fields\":[\"t\"],\"query\":\"a b\"}}": "t:a t:b",
+  "{\"multi_match\":{\"fields\":[\"t^3\",\"u\"],\"operator\":\"and\",\"query\":\"a b\",\"type\":\"cross_fields\"}}": "+blended(terms:[t:a^3.0, u:a]) +blended(terms:[t:b^3.0, u:b])"
+}

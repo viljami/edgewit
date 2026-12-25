@@ -1,0 +1,15 @@
+---
+source: crates/edgewit-e2e/tests/compat/queries_shown.rs
+expression: found
+---
+{
+  "{\"range\":{\"ip\":{\"gt\":\"10.0.0.1\",\"lt\":\"10.0.0.9\"}}}": "IndexOrDocValuesQuery(indexQuery=ip:[10.0.0.2 TO 10.0.0.8], dvQuery=ip:[[0 0 0 0 0 0 0 0 0 0 ff ff a 0 0 2] TO [0 0 0 0 0 0 0 0 0 0 ff ff a 0 0 8]])",
+  "{\"range\":{\"ip\":{\"gte\":\"10.0.0.0\"}}}": "IndexOrDocValuesQuery(indexQuery=ip:[10.0.0.0 TO ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff], dvQuery=ip:[[0 0 0 0 0 0 0 0 0 0 ff ff a 0 0 0] TO [ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff]])",
+  "{\"range\":{\"ip\":{\"lt\":\"::\"}}}": "MatchNoDocsQuery(\"\")",
+  "{\"term\":{\"address\":\"2001:db8::1\"}}": "address:[2001:db8:0:0:0:0:0:1 TO 2001:db8:0:0:0:0:0:1]",
+  "{\"term\":{\"ip\":\"10.0.0.0/8\"}}": "IndexOrDocValuesQuery(indexQuery=ip:[10.0.0.0 TO 10.255.255.255], dvQuery=ip:[[0 0 0 0 0 0 0 0 0 0 ff ff a 0 0 0] TO [0 0 0 0 0 0 0 0 0 0 ff ff a ff ff ff]])",
+  "{\"term\":{\"ip\":\"10.0.0.1\"}}": "IndexOrDocValuesQuery(indexQuery=ip:[10.0.0.1 TO 10.0.0.1], dvQuery=ip:[[0 0 0 0 0 0 0 0 0 0 ff ff a 0 0 1] TO [0 0 0 0 0 0 0 0 0 0 ff ff a 0 0 1]])",
+  "{\"term\":{\"ip\":\"::1\"}}": "IndexOrDocValuesQuery(indexQuery=ip:[0:0:0:0:0:0:0:1 TO 0:0:0:0:0:0:0:1], dvQuery=ip:[[0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1] TO [0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1]])",
+  "{\"terms\":{\"address\":[\"10.0.0.1\",\"::1\"]}}": "address:{0:0:0:0:0:0:0:1 10.0.0.1}",
+  "{\"terms\":{\"ip\":[\"10.0.0.1\"]}}": "IndexOrDocValuesQuery(indexQuery=ip:[10.0.0.1 TO 10.0.0.1], dvQuery=ip:[[0 0 0 0 0 0 0 0 0 0 ff ff a 0 0 1] TO [0 0 0 0 0 0 0 0 0 0 ff ff a 0 0 1]])"
+}

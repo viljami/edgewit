@@ -1,0 +1,25 @@
+---
+source: crates/edgewit-e2e/tests/compat/queries_shown.rs
+expression: found
+---
+{
+  "{\"range\":{\"byte\":{\"gt\":1.5,\"lt\":9.5}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=byte:[2 TO 9], dvQuery=byte:[2 TO 9]), approximationQuery=Approximate(byte:[2 TO 9]))",
+  "{\"range\":{\"byte\":{\"gte\":-1.5,\"lte\":-0.5}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=byte:[-1 TO -1], dvQuery=byte:[-1 TO -1]), approximationQuery=Approximate(byte:[-1 TO -1]))",
+  "{\"range\":{\"byte\":{}}}": "ConstantScore(FieldExistsQuery [field=byte])",
+  "{\"range\":{\"long\":{\"boost\":2,\"gte\":1}}}": "(ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=long:[1 TO 9223372036854775807], dvQuery=long:[1 TO 9223372036854775807]), approximationQuery=Approximate(long:[1 TO 9223372036854775807])))^2.0",
+  "{\"range\":{\"long\":{\"gt\":9223372036854775807}}}": "MatchNoDocsQuery(\"\")",
+  "{\"range\":{\"long\":{\"gt\":9}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=long:[10 TO 9223372036854775807], dvQuery=long:[10 TO 9223372036854775807]), approximationQuery=Approximate(long:[10 TO 9223372036854775807]))",
+  "{\"range\":{\"scaled\":{\"gt\":1.239,\"lt\":2.001}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=scaled:[125 TO 199], dvQuery=scaled:[125 TO 199]), approximationQuery=Approximate(scaled:[125 TO 199]))",
+  "{\"range\":{\"unsigned\":{\"gt\":1}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=unsigned:[2 TO 18446744073709551615], dvQuery=unsigned:[2 TO 18446744073709551615]), approximationQuery=Approximate(unsigned:[2 TO 18446744073709551615]))",
+  "{\"term\":{\"byte\":5.5}}": "MatchNoDocsQuery(\"Value [5.5] has a decimal part\")",
+  "{\"term\":{\"byte\":500}}": "IndexOrDocValuesQuery(indexQuery=byte:[500 TO 500], dvQuery=byte:[500 TO 500])",
+  "{\"term\":{\"byte\":5}}": "IndexOrDocValuesQuery(indexQuery=byte:[5 TO 5], dvQuery=byte:[5 TO 5])",
+  "{\"term\":{\"long\":-7}}": "IndexOrDocValuesQuery(indexQuery=long:[-7 TO -7], dvQuery=long:[-7 TO -7])",
+  "{\"term\":{\"scaled\":1.239}}": "IndexOrDocValuesQuery(indexQuery=scaled:[124 TO 124], dvQuery=scaled:[124 TO 124])",
+  "{\"term\":{\"unsigned\":18446744073709551615}}": "IndexOrDocValuesQuery(indexQuery=unsigned:[18446744073709551615 TO 18446744073709551615], dvQuery=unsigned:[18446744073709551615 TO 18446744073709551615])",
+  "{\"terms\":{\"byte\":[5.5,3]}}": "IndexOrDocValuesQuery(indexQuery=byte:{3}, dvQuery=byte: [3])",
+  "{\"terms\":{\"byte\":[5.5]}}": "MatchNoDocsQuery(\"All values have a decimal part\")",
+  "{\"terms\":{\"long\":[20,15,1,5,20]}}": "IndexOrDocValuesQuery(indexQuery=long:{1 5 15 20}, dvQuery=long: [1, 20, 5, 15])",
+  "{\"terms\":{\"scaled\":[1.5,2]}}": "IndexOrDocValuesQuery(indexQuery=scaled:{150 200}, dvQuery=scaled: [200, 150])",
+  "{\"terms\":{\"unsigned\":[5,3]}}": "IndexOrDocValuesQuery(indexQuery=unsigned:{3 5}, dvQuery=: [5, 3])"
+}

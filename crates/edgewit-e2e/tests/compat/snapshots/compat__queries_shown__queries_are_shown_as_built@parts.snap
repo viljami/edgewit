@@ -1,0 +1,22 @@
+---
+source: crates/edgewit-e2e/tests/compat/queries_shown.rs
+expression: found
+---
+{
+  "{\"exists\":{\"field\":\"_id\"}}": "ConstantScore(*:*)",
+  "{\"exists\":{\"field\":\"column\"}}": "ConstantScore(FieldExistsQuery [field=column])",
+  "{\"exists\":{\"field\":\"object\"}}": "ConstantScore(FieldExistsQuery [field=object.a] _field_names:object.b)",
+  "{\"exists\":{\"field\":\"object.*\"}}": "ConstantScore(ConstantScore(FieldExistsQuery [field=object.a]) ConstantScore(_field_names:object.b))",
+  "{\"exists\":{\"field\":\"points\"}}": "ConstantScore(_field_names:points)",
+  "{\"exists\":{\"field\":\"t\"}}": "ConstantScore(FieldExistsQuery [field=t])",
+  "{\"exists\":{\"field\":\"u\"}}": "ConstantScore(_field_names:u)",
+  "{\"range\":{\"column\":{\"lt\":5}}}": "column:[-2147483648 TO 4]",
+  "{\"range\":{\"points\":{\"gte\":1}}}": "ApproximateScoreQuery(originalQuery=points:[1 TO 2147483647], approximationQuery=Approximate(points:[1 TO 2147483647]))",
+  "{\"range\":{\"word\":{\"gt\":\"a\",\"lt\":\"c\"}}}": "word:{a TO c}",
+  "{\"term\":{\"column\":5}}": "column:[5 TO 5]",
+  "{\"term\":{\"points\":3}}": "points:[3 TO 3]",
+  "{\"term\":{\"word\":\"ab\"}}": "word:[[61 62] TO [61 62]]",
+  "{\"terms\":{\"column\":[5,1]}}": "column: [1, 5]",
+  "{\"terms\":{\"points\":[5,1]}}": "points:{1 5}",
+  "{\"terms\":{\"word\":[\"b\",\"a\"]}}": "word:(a b)"
+}

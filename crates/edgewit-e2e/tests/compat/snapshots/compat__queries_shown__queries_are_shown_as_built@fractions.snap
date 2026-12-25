@@ -1,0 +1,20 @@
+---
+source: crates/edgewit-e2e/tests/compat/queries_shown.rs
+expression: found
+---
+{
+  "{\"range\":{\"double\":{\"gt\":0.1,\"lt\":0.3}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=double:[0.10000000000000002 TO 0.29999999999999993], dvQuery=double:[4591870180066957723 TO 4599075939470750514]), approximationQuery=Approximate(double:[0.10000000000000002 TO 0.29999999999999993]))",
+  "{\"range\":{\"float\":{\"gt\":1.1}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=float:[1.1000001 TO Infinity], dvQuery=float:[1066192078 TO 2139095040]), approximationQuery=Approximate(float:[1.1000001 TO Infinity]))",
+  "{\"range\":{\"float\":{\"gte\":-0.1,\"lt\":0}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=float:[-0.1 TO -0.0], dvQuery=float:[-1036831950 TO -1]), approximationQuery=Approximate(float:[-0.1 TO -0.0]))",
+  "{\"range\":{\"half\":{\"gt\":-2,\"lt\":0}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=half:[-1.9990234 TO -0.0], dvQuery=half:[-16384 TO -1]), approximationQuery=Approximate(half:[-1.9990234 TO -0.0]))",
+  "{\"range\":{\"half\":{\"gt\":0}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=half:[5.9604645E-8 TO Infinity], dvQuery=half:[1 TO 31744]), approximationQuery=Approximate(half:[5.9604645E-8 TO Infinity]))",
+  "{\"range\":{\"half\":{\"lt\":3}}}": "ApproximateScoreQuery(originalQuery=IndexOrDocValuesQuery(indexQuery=half:[-Infinity TO 2.9980469], dvQuery=half:[-31745 TO 16895]), approximationQuery=Approximate(half:[-Infinity TO 2.9980469]))",
+  "{\"term\":{\"double\":-0.5}}": "IndexOrDocValuesQuery(indexQuery=double:[-0.5 TO -0.5], dvQuery=double:[-4602678819172646913 TO -4602678819172646913])",
+  "{\"term\":{\"double\":1e+21}}": "IndexOrDocValuesQuery(indexQuery=double:[1.0E21 TO 1.0E21], dvQuery=double:[4921056587992461136 TO 4921056587992461136])",
+  "{\"term\":{\"float\":1.1}}": "IndexOrDocValuesQuery(indexQuery=float:[1.1 TO 1.1], dvQuery=float:[1066192077 TO 1066192077])",
+  "{\"term\":{\"float\":16777216}}": "IndexOrDocValuesQuery(indexQuery=float:[1.6777216E7 TO 1.6777216E7], dvQuery=float:[1266679808 TO 1266679808])",
+  "{\"term\":{\"half\":-2}}": "IndexOrDocValuesQuery(indexQuery=half:[-2.0 TO -2.0], dvQuery=half:[-16385 TO -16385])",
+  "{\"term\":{\"half\":0.1}}": "IndexOrDocValuesQuery(indexQuery=half:[0.099975586 TO 0.099975586], dvQuery=half:[11878 TO 11878])",
+  "{\"terms\":{\"float\":[1.1,2]}}": "IndexOrDocValuesQuery(indexQuery=float:{1.1 2.0}, dvQuery=float: [1073741824, 1066192077])",
+  "{\"terms\":{\"half\":[65504]}}": "IndexOrDocValuesQuery(indexQuery=half:{65504.0}, dvQuery=half: [31743])"
+}

@@ -1,0 +1,23 @@
+---
+source: crates/edgewit-e2e/tests/compat/queries_shown.rs
+expression: found
+---
+{
+  "{\"exists\":{\"field\":\"no\"}}": "MatchNoDocsQuery(\"User requested \"match_none\" query.\")",
+  "{\"fuzzy\":{\"no\":\"a\"}}": "MatchNoDocsQuery(\"User requested \"match_none\" query.\")",
+  "{\"match\":{\"no\":{\"boost\":2,\"query\":\"a\"}}}": "MatchNoDocsQuery(\"unmapped fields [no]\")",
+  "{\"match\":{\"object\":\"a\"}}": "MatchNoDocsQuery(\"unmapped fields [object]\")",
+  "{\"match_bool_prefix\":{\"no\":\"a\"}}": "MatchNoDocsQuery(\"unmapped fields [no]\")",
+  "{\"match_phrase\":{\"no\":\"a b\"}}": "MatchNoDocsQuery(\"unmapped fields [no]\")",
+  "{\"match_phrase_prefix\":{\"no\":\"a\"}}": "MatchNoDocsQuery(\"unmapped fields [no]\")",
+  "{\"multi_match\":{\"fields\":[\"no\",\"none\"],\"query\":\"a\"}}": "MatchNoDocsQuery(\"unmapped fields []\")",
+  "{\"nested\":{\"ignore_unmapped\":true,\"path\":\"no\",\"query\":{\"match_all\":{}}}}": "MatchNoDocsQuery(\"\")",
+  "{\"prefix\":{\"no\":\"a\"}}": "MatchNoDocsQuery(\"User requested \"match_none\" query.\")",
+  "{\"range\":{\"no\":{\"gte\":1}}}": "MatchNoDocsQuery(\"User requested \"match_none\" query.\")",
+  "{\"regexp\":{\"no\":\"a\"}}": "no:/a/",
+  "{\"term\":{\"no\":{\"boost\":2,\"value\":\"a\"}}}": "MatchNoDocsQuery(\"User requested \"match_none\" query.\")",
+  "{\"term\":{\"object\":\"a\"}}": "MatchNoDocsQuery(\"User requested \"match_none\" query.\")",
+  "{\"terms\":{\"k\":[]}}": "MatchNoDocsQuery(\"User requested \"match_none\" query.\")",
+  "{\"terms\":{\"no\":[\"a\"]}}": "MatchNoDocsQuery(\"User requested \"match_none\" query.\")",
+  "{\"wildcard\":{\"no\":\"a\"}}": "MatchNoDocsQuery(\"User requested \"match_none\" query.\")"
+}
