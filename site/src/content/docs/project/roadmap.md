@@ -10,7 +10,7 @@ on the [releases page](../releases/).
 ## Next
 
 1. **The first `nested` query, faster.** The first query on a field of `nested` objects reads the `_source` of each document it
-   looks at, to learn which values belong to which object. The columns tell that since vNEXT.
+   looks at, to learn which values belong to which object. The columns tell that since 19.15.0.
 
 ## Later, if you need it
 

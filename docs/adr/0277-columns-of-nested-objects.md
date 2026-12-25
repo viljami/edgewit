@@ -11,7 +11,7 @@ A column holds the values of all objects of a document, one after the other, but
 - **Each document tells how many objects each `nested` field has,** in a column of its own, 0 included. Where its objects do not have one value each of a field, it also tells how many each has. Most documents need the first number only.
 - **The objects of a segment are numbered through.** The values of a column are then those of the objects in order, so the column serves as one of objects: only which values are whose is made anew, when a search first asks, and kept (at most an eighth of `indices.breaker.request.limit` for the objects, and as much for the values).
 - **The aggregations inside run on these columns** as they do on documents, once a segment and not once a block. The queries of `filter`, `filters` and `adjacency_matrix` are tested on the columns too, and `reverse_nested` leads back to the documents.
-- **`_source` is still read, as before,** in a segment with a document written before vNEXT or with a value that a dotted name puts outside of all objects, for aggregations that read a field outside of the objects or lead to objects in them, for queries of text, and for users who do not see every field.
+- **`_source` is still read, as before,** in a segment with a document written before 19.15.0 or with a value that a dotted name puts outside of all objects, for aggregations that read a field outside of the objects or lead to objects in them, for queries of text, and for users who do not see every field.
 
 ## How it was compared
 
@@ -34,4 +34,4 @@ A column holds the values of all objects of a document, one after the other, but
 | `terms`, in the buckets of a `histogram` of documents | 67 | 18 |
 
 - Before, `terms` with an `avg` took 4,100 ms, `terms` with a `reverse_nested` 3,890, and `filter` with an `avg` 4,377.
-- Documents written before vNEXT need to be written again to be fast: `POST /{index}/_update_by_query`.
+- Documents written before 19.15.0 need to be written again to be fast: `POST /{index}/_update_by_query`.
