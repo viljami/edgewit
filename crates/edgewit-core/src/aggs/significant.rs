@@ -22,10 +22,11 @@ use super::{
 };
 use crate::{
     breaker,
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     json_tree::{Field, Kind},
     search::query::{self, Query},
     settings::Limits,
+    suggest,
 };
 use heuristic::Heuristic;
 use text::{Copies, Texts};
@@ -175,10 +176,7 @@ fn of_text(name: &str, texts: Option<&mut Texts>, field: &Field) -> Result<bool,
 /// `field`, which is neither a parameter nor a heuristic.
 fn unknown(agg: &str, field: &Field) -> IndexError {
     let (name, pos) = (&field.name, field.value.pos);
-    let cause = IndexError::of(
-        ErrorKind::NamedObjectNotFoundException,
-        format!("[{}:{}] unknown field [{name}]", pos.line, pos.col),
-    );
+    let cause = suggest::not_found(name, pos);
     let what = format!("unknown field [{name}]");
     IndexError::x_content(field.pos, agg, &what, Some(cause.clone())).rooted_in(cause)
 }

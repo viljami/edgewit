@@ -12,6 +12,7 @@ use crate::{
         compile::text,
         query::{self, Query, float, object},
     },
+    suggest,
 };
 
 /// Parses `{"function_score": {"query": {…}, "functions": […]}}`, or with one function in place of the list.
@@ -224,18 +225,17 @@ fn rule(param: &Field) -> Result<(Rule, Option<String>), IndexError> {
                 "[{NAME}] [script_score] is not supported by Edgewit"
             )));
         }
-        other => match decay::Shape::named(other) {
-            Some(shape) => Rule::Decay(decay::parse(shape, &param.value)?),
-            // OpenSearch's words, whatever the name.
-            None => {
-                return Err(IndexError::parsing(
-                    format!(
-                        "unknown query [{NAME}] did you mean any of [random_score, script_score]?"
-                    ),
-                    param.value.pos,
-                ));
-            }
-        },
+        other => {
+            let shape = decay::Shape::named(other).ok_or_else(|| {
+                let at = param.value.pos;
+                // OpenSearch's words, whatever the name.
+                let what = format!(
+                    "unknown query [{NAME}] did you mean any of [random_score, script_score]?"
+                );
+                IndexError::parsing(what, at).with_caused_by(suggest::not_found(other, at))
+            })?;
+            Rule::Decay(decay::parse(shape, &param.value)?)
+        }
     };
     Ok((rule, name.map(word)))
 }

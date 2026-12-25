@@ -5,8 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::unknown;
-use crate::{catalog::IndexMeta, error::IndexError};
+use crate::{catalog::IndexMeta, error::IndexError, suggest::unknown_setting};
 
 const STORE_TYPE: &str = "index.store.type";
 const REMOTE_SNAPSHOT: &str = "remote_snapshot";
@@ -49,7 +48,7 @@ pub(super) fn parse(given: &[(String, Option<String>)]) -> Result<Option<Searcha
                 .is_some_and(|name| names.contains(&name))
     };
     if let Some((key, _)) = given.iter().find(|(key, _)| !is_name(key)) {
-        return Err(unknown(key));
+        return Err(unknown_setting(key));
     }
     let get = |name: &str| {
         let key = format!("{PREFIX}{name}");

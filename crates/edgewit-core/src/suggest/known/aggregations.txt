@@ -1,0 +1,37 @@
+adjacency_matrix filters separator show_only_intersecting
+auto_date_histogram buckets field format minimum_interval missing script time_zone valueType value_type
+avg field format missing script valueType value_type
+bucket_script buckets_path format gap_policy script
+bucket_sort from gap_policy size sort
+cardinality execution_hint field missing precision_threshold rehash script valueType value_type
+composite after size sources
+cumulative_sum buckets_path format
+date_histogram calendar_interval extended_bounds field fixed_interval format hard_bounds interval keyed min_doc_count missing offset order script time_zone valueType value_type
+date_range field format keyed missing ranges script time_zone valueType value_type
+diversified_sampler execution_hint field max_docs_per_value missing script shard_size valueType value_type
+extended_stats field format missing script sigma valueType value_type
+geo_bounds field missing valueType value_type wrap_longitude
+geo_centroid field missing script valueType value_type
+geo_distance center distance_type field keyed missing origin point por ranges script unit valueType value_type
+geohash_grid bounds field missing precision shard_size size valueType value_type
+geotile_grid bounds field missing precision shard_size size valueType value_type
+histogram extended_bounds field format hard_bounds interval keyed min_doc_count missing offset order script valueType value_type
+ip_range field keyed missing ranges valueType value_type
+max field format missing script valueType value_type
+median_absolute_deviation compression field format missing script valueType value_type
+min field format missing script valueType value_type
+missing field format missing script valueType value_type
+moving_fn buckets_path format gap_policy script shift window
+multi_terms collect_mode min_doc_count order shard_min_doc_count shard_size show_term_doc_count_error size terms
+percentile_ranks HDR TDIGEST TDigest field format hdr keyed missing script tdigest valueType value_type values
+percentiles HDR TDIGEST TDigest field format hdr keyed missing percents script tdigest valueType value_type
+range field format keyed missing ranges script valueType value_type
+rare_terms exclude field format include max_doc_count missing precision script valueType value_type
+significant_terms background_filter exclude execution_hint field format include min_doc_count missing script shard_min_doc_count shard_size size valueType value_type
+significant_text background_filter exclude field filter_duplicate_text include min_doc_count shard_min_doc_count shard_size size source_fields
+stats field format missing script valueType value_type
+sum field format missing script valueType value_type
+terms collect_mode exclude execution_hint field format include min_doc_count missing order script shard_min_doc_count shard_size show_term_doc_count_error size valueType value_type
+value_count field format missing script valueType value_type
+variable_width_histogram buckets field format initial_buffer missing script shard_size time_zone valueType value_type
+weighted_avg format value valueType value_type weight

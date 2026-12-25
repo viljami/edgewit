@@ -6,6 +6,7 @@ use crate::{
     java_number,
     json_tree::{Field, Kind, Node, Pos},
     search::query::{Query, not_negative, object},
+    suggest,
 };
 
 const NAME: &str = "rank_feature";
@@ -143,6 +144,5 @@ fn wrong_type(parser: &str, param: &Field) -> IndexError {
 }
 
 fn unknown(parser: &str, param: &Field) -> IndexError {
-    let what = format!("unknown field [{}]", param.name);
-    IndexError::x_content(param.pos, parser, &what, None)
+    suggest::unknown_field(parser, param)
 }

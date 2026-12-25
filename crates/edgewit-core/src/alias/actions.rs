@@ -8,7 +8,9 @@ use crate::{
     catalog::{IndexMeta, Indices, check_blocks, glob_matches},
     data_stream::{self, aliases::Targets},
     error::{ErrorKind, IndexError},
+    json_tree::{self, Field, Kind, Node, Pos},
     settings::Level,
+    suggest,
 };
 
 /// One action of `POST /_aliases`.
@@ -33,60 +35,82 @@ pub enum Action {
 ///
 /// # Errors
 ///
-/// `parse_exception` for an empty body, `illegal_argument_exception` for no actions, an unknown action or key, or a
-/// missing index or alias.
+/// `parse_exception` for an empty body, `illegal_argument_exception` for no actions or a missing index or alias, and
+/// `x_content_parse_exception` for an unknown action or key.
 pub fn parse_actions(body: &[u8]) -> Result<Vec<Action>, IndexError> {
     if body.iter().all(u8::is_ascii_whitespace) {
         return Err(IndexError::parse("request body is required"));
     }
-    let body: Value = serde_json::from_slice(body).map_err(|err| {
+    let not_json = |why: String| {
         IndexError::of(
             ErrorKind::JsonParseException,
-            format!("failed to parse the request body: {err}"),
+            format!("failed to parse the request body: {why}"),
         )
-    })?;
-    let actions = match body.get("actions") {
-        Some(Value::Array(actions)) => actions.as_slice(),
-        Some(action @ Value::Object(_)) => std::slice::from_ref(action),
-        _ => &[],
     };
+    let text = str::from_utf8(body).map_err(|err| not_json(err.to_string()))?;
+    let body = json_tree::parse(text).map_err(not_json)?;
+    let mut actions: &[Node] = &[];
+    for field in body.fields().unwrap_or_default() {
+        if field.name != "actions" {
+            return Err(suggest::unknown_field("aliases", field));
+        }
+        actions = match &field.value.kind {
+            Kind::Array(items) => items,
+            _ => std::slice::from_ref(&field.value),
+        };
+    }
     if actions.is_empty() {
         return Err(IndexError::illegal_argument("No action specified"));
     }
     actions.iter().map(parse_action).collect()
 }
 
-fn parse_action(action: &Value) -> Result<Action, IndexError> {
-    let Some((kind, fields)) = action
-        .as_object()
-        .and_then(|object| object.iter().next())
-        .and_then(|(kind, fields)| Some((kind.as_str(), fields.as_object()?)))
-    else {
+/// The error of `parser` for `why`, which it met in the value of its field `name`.
+fn failed(parser: &str, name: &str, at: Pos, why: IndexError) -> IndexError {
+    let what = format!("failed to parse field [{name}]");
+    IndexError::x_content(at, parser, &what, Some(why))
+}
+
+fn parse_action(action: &Node) -> Result<Action, IndexError> {
+    let Some(action) = action.fields().and_then(<[Field]>::first) else {
         return Err(IndexError::illegal_argument(
             "[alias_action] malformed action",
         ));
     };
+    let (kind, at) = (action.name.as_str(), action.value.pos);
     if !matches!(kind, "add" | "remove" | "remove_index") {
-        return Err(IndexError::illegal_argument(format!(
-            "[alias_action] unknown field [{kind}]"
-        )));
+        let why = suggest::unknown_field("alias_action", action);
+        return Err(failed("aliases", "actions", at, why));
     }
+    let fields = action.value.fields().ok_or_else(|| {
+        let token = action.value.token();
+        let what = format!("{kind} doesn't support values of type: {token}");
+        let why = IndexError::x_content(at, "alias_action", &what, None);
+        failed("aliases", "actions", at, why)
+    })?;
     let mut indices = Vec::new();
     let mut aliases = Vec::new();
     let mut settings = Vec::new();
     let mut must_exist = None;
-    for (key, value) in fields {
+    for field in fields {
+        let (key, value) = (&field.name, field.value.to_value());
         match key.as_str() {
-            "index" => indices.push(string(key, value)?),
-            "indices" => indices.extend(strings(key, value)?),
-            "alias" if kind != "remove_index" => aliases.push(string(key, value)?),
-            "aliases" if kind != "remove_index" => aliases.extend(strings(key, value)?),
+            "index" => indices.push(string(key, &value)?),
+            "indices" => indices.extend(strings(key, &value)?),
+            "alias" if kind != "remove_index" => aliases.push(string(key, &value)?),
+            "aliases" if kind != "remove_index" => aliases.extend(strings(key, &value)?),
             "must_exist" if kind == "remove" => must_exist = value.as_bool(),
             name if kind == "add" && KEYS.contains(&name) => settings.push((key, value)),
             _ => {
-                return Err(IndexError::illegal_argument(format!(
-                    "[{kind}] unknown field [{key}]"
-                )));
+                let at = field.value.pos;
+                let why = if key.starts_with("alias") && kind == "remove_index" {
+                    let why = format!("[{key}] is unsupported for [REMOVE_INDEX]");
+                    failed(kind, key, at, IndexError::illegal_argument(why))
+                } else {
+                    suggest::unknown_field(kind, field)
+                };
+                let why = failed("alias_action", kind, at, why);
+                return Err(failed("aliases", "actions", at, why));
             }
         }
     }
@@ -107,7 +131,7 @@ fn parse_action(action: &Value) -> Result<Action, IndexError> {
             }
             let mut alias = Alias::default();
             for (key, value) in settings {
-                alias.set(&aliases.join(","), key, value)?;
+                alias.set(&aliases.join(","), key, &value)?;
             }
             Action::Add {
                 indices,

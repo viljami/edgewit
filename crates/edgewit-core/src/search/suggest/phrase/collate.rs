@@ -15,6 +15,7 @@ use crate::{
         rescore::io,
     },
     stop::Pace,
+    suggest,
 };
 
 /// The options of `collate`.
@@ -106,9 +107,8 @@ fn template(node: &Node) -> Result<String, IndexError> {
                     field.name
                 )));
             }
-            (name, _) => {
-                let what = format!("unknown field [{name}]");
-                return Err(IndexError::x_content(field.pos, PARSER, &what, None));
+            (_, _) => {
+                return Err(suggest::unknown_field(PARSER, field));
             }
         }
     }

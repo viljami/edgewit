@@ -9,6 +9,7 @@ use crate::{
     java_number,
     json_tree::{Field, Kind, Node},
     search::query::{Query, not_negative, object},
+    suggest,
 };
 
 const NAME: &str = "distance_feature";
@@ -29,8 +30,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             "_name" => drop(text(param)?),
             "boost" => boost = weight(param)?,
             _ => {
-                let what = format!("unknown field [{}]", param.name);
-                return Err(IndexError::x_content(param.pos, NAME, &what, None));
+                return Err(suggest::unknown_field(NAME, param));
             }
         }
     }

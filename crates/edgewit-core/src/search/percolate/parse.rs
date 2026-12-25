@@ -11,6 +11,7 @@ use crate::{
         query::{Query, boost, object},
         shape_query::indexed::{FOUND, REFUSED, refusal},
     },
+    suggest,
 };
 
 const NAME: &str = "percolate";
@@ -54,13 +55,8 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             },
             FOUND => found = Some(Ok(node.to_text())),
             REFUSED => found = Some(Err(refusal(&node.to_value()))),
-            other => {
-                return Err(IndexError::x_content(
-                    param.pos,
-                    NAME,
-                    &format!("unknown field [{other}]"),
-                    None,
-                ));
+            _ => {
+                return Err(suggest::unknown_field(NAME, param));
             }
         }
     }

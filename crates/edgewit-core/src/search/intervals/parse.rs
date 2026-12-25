@@ -7,12 +7,11 @@ use crate::{
     search::{
         fuzzy::Fuzziness,
         lucene_regex,
-        params::{
-            expected, failed, flag, object, refused, required, string, unbuilt, unknown, whole,
-        },
+        params::{expected, failed, flag, object, refused, required, string, unbuilt, whole},
         query::{self, Query},
         term_pattern::Kind as Pattern,
     },
+    suggest,
 };
 
 const NAME: &str = "intervals";
@@ -366,4 +365,9 @@ fn fuzzy(body: &Node) -> Result<Rule, IndexError> {
         analyzer,
         use_field,
     })
+}
+
+/// The error for a parameter that `rule` does not have.
+fn unknown(rule: &str, param: &Field) -> IndexError {
+    suggest::unknown_among(rule, param, &suggest::known::rule(rule))
 }

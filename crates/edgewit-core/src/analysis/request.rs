@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{self, Kind, Node},
+    suggest,
 };
 
 const PARSER: &str = "analyze_request";
@@ -72,13 +73,8 @@ pub fn parse(body: &[u8], indexed: bool) -> Result<Request, IndexError> {
             "char_filter" => request.char_filters = components(value, "char_filter")?,
             "explain" => request.explain = boolean(value)?,
             "attributes" => request.attributes = Some(strings(value, "attributes")?),
-            other => {
-                return Err(IndexError::x_content(
-                    field.pos,
-                    PARSER,
-                    &format!("unknown field [{other}]"),
-                    None,
-                ));
+            _ => {
+                return Err(suggest::unknown_field(PARSER, field));
             }
         }
     }

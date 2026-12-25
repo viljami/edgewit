@@ -8,6 +8,7 @@ use crate::{
     error::IndexError,
     json_tree::{Field, Kind},
     search::{fuzzy::Fuzziness, lucene_regex, rescore},
+    suggest,
 };
 
 /// The most states that an automaton may have.
@@ -156,8 +157,7 @@ impl Parser {
     }
 
     pub fn unknown(&self, field: &Field) -> IndexError {
-        let what = format!("unknown field [{}]", field.name);
-        IndexError::x_content(field.pos, self.0, &what, None)
+        suggest::unknown_field(self.0, field)
     }
 
     pub fn other_kind(&self, field: &Field) -> IndexError {

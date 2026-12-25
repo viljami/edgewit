@@ -10,6 +10,7 @@ use crate::{
     mustache::{Escape, Limits, Template},
     scripts::{Scripts, check_size, unsupported},
     search::request::{self, first_value},
+    suggest,
 };
 
 const PARSER: &str = "search_template";
@@ -97,9 +98,8 @@ impl TemplateRequest {
                 | "search_pipeline",
                 _,
             ) => return Err(unsupported(PARSER, field)),
-            (name, _) => {
-                let what = format!("unknown field [{name}]");
-                return Err(IndexError::x_content(field.pos, PARSER, &what, None));
+            (_, _) => {
+                return Err(suggest::unknown_field(PARSER, field));
             }
         }
         Ok(())

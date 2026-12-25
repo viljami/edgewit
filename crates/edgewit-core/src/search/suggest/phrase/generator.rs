@@ -8,6 +8,7 @@ use crate::{
         options,
         spelling::{Mode, Order, Spelling},
     },
+    suggest,
 };
 
 /// OpenSearch's name for the parser of a generator.
@@ -91,9 +92,8 @@ impl Generator {
                     _ => return Err(refused(field, format!("Illegal max_edits value {edits}"))),
                 };
             }
-            name => {
-                let what = format!("unknown field [{name}]");
-                return Err(IndexError::x_content(field.pos, PARSER, &what, None));
+            _ => {
+                return Err(suggest::unknown_field(PARSER, field));
             }
         }
         Ok(())

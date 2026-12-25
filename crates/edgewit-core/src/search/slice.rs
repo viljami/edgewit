@@ -23,6 +23,7 @@ use crate::{
     fields::{self, ID},
     json_tree::{Field as JsonField, Kind},
     mapping::FieldType,
+    suggest,
 };
 
 /// The seed of OpenSearch's `TermsSliceQuery`.
@@ -100,13 +101,8 @@ pub fn parse(node: &JsonField) -> Result<Slice, IndexError> {
                     return Err(failed(param, "field name is null or empty"));
                 }
             }
-            name => {
-                return Err(IndexError::x_content(
-                    param.pos,
-                    "slice",
-                    &format!("unknown field [{name}]"),
-                    None,
-                ));
+            _ => {
+                return Err(suggest::unknown_field("slice", param));
             }
         }
     }

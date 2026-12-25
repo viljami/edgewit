@@ -11,6 +11,7 @@ use crate::{
         compile::text,
         query::{self, Query, not_negative, object},
     },
+    suggest,
     vector::read,
 };
 
@@ -123,9 +124,8 @@ impl Given {
                 "method_parameters" => method_parameters(param)?,
                 "rescore" => given.oversample = rescore(param)?,
                 "_name" => {}
-                name => {
-                    let why = format!("unknown field [{name}]");
-                    return Err(IndexError::x_content(param.pos, NAME, &why, None));
+                _ => {
+                    return Err(suggest::unknown_field(NAME, param));
                 }
             }
         }
@@ -274,8 +274,7 @@ fn rescore(param: &Field) -> Result<Option<f32>, IndexError> {
     let mut oversample = None;
     for field in fields {
         if field.name != "oversample_factor" {
-            let why = format!("unknown field [{}]", field.name);
-            let cause = IndexError::x_content(field.pos, "rescore", &why, None);
+            let cause = suggest::unknown_field("rescore", field);
             return Err(wrapped(param, field.value.pos, cause));
         }
         let factor = float(field)?;

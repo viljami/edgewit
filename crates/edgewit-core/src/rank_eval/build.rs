@@ -5,6 +5,7 @@ use crate::{
     error::IndexError,
     json_tree::{Field, Kind, Node, Pos},
     search::params,
+    suggest,
 };
 
 /// An error, and where the parser stood when it came.
@@ -77,7 +78,11 @@ impl Shape {
 
     /// The error for a field that these objects do not have.
     pub fn unknown(&self, field: &Field) -> Stopped {
-        at(field.value.pos, params::unknown(self.name, field))
+        let known = [self.required, self.optional].concat();
+        at(
+            field.value.pos,
+            suggest::unknown_among(self.name, field, &known),
+        )
     }
 
     /// The error for a value of a kind that `field` does not take.

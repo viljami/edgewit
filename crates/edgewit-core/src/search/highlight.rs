@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::{
     error::IndexError,
     json_tree::{Field, Kind, Node},
+    suggest,
 };
 
 pub mod length;
@@ -126,8 +127,10 @@ pub fn parse(field: &Field) -> Result<Highlight, IndexError> {
                 known => known,
             };
             known.map_err(|err| {
-                let what = "failed to parse field [fields]";
-                IndexError::x_content(entry.value.pos, ALL, what, Some(err))
+                let at = entry.value.pos;
+                let what = format!("failed to parse field [{}]", pattern.name);
+                let err = IndexError::x_content(at, "fields", &what, Some(err));
+                IndexError::x_content(at, ALL, "failed to parse field [fields]", Some(err))
             })?;
         }
         highlight.fields.push(options);
@@ -222,12 +225,7 @@ fn count(entry: &Field, parser: &str) -> Result<usize, IndexError> {
 }
 
 fn unknown(parser: &str, entry: &Field) -> IndexError {
-    IndexError::x_content(
-        entry.pos,
-        parser,
-        &format!("unknown field [{}]", entry.name),
-        None,
-    )
+    suggest::unknown_field(parser, entry)
 }
 
 fn wrong(entry: &Field, parser: &str) -> IndexError {
