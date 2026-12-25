@@ -155,13 +155,19 @@ fn a_field_must_be_an_object(#[case] field: Value) {
     assert_eq!(refused.reason, reason);
 }
 
-/// An empty PHP array becomes an empty list.
+/// An empty PHP array becomes an empty list. With its neural search plugin OpenSearch answers other than a list or an
+/// object inside a field with a 500.
 #[test]
 fn properties_may_be_an_empty_list() {
     let mappings = Mappings::parse(&json!({"properties": []})).unwrap();
     assert!(mappings.properties.is_empty());
-    let refused = Mappings::parse(&json!({"properties": [1]})).unwrap_err();
-    assert_eq!(refused.reason, "properties must be a map type");
+    for bad in [json!([1]), json!(3)] {
+        let inside = json!({"properties": {"a": {"properties": bad}}});
+        for mappings in [json!({"properties": bad}), inside] {
+            let refused = Mappings::parse(&mappings).unwrap_err();
+            assert_eq!(refused.reason, "properties must be a map type");
+        }
+    }
 }
 
 #[rstest]

@@ -1820,12 +1820,6 @@
   [
     "create",
     "refused-definitions",
-    "{\"mappings\": {\"properties\": {\"a\": {\"properties\": 3}}}}",
-    "mapper_parsing_exception Failed to parse mapping [_doc]: properties must be a map type <- parse_exception properties must be a map type"
-  ],
-  [
-    "create",
-    "refused-definitions",
     "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"keyword\", \"fields\": 3}}}}",
     "mapper_parsing_exception Failed to parse mapping [_doc]: expected map for property [fields] on field [3] or [fields] but got a class java.lang.Integer <- mapper_parsing_exception expected map for property [fields] on field [3] or [fields] but got a class java.lang.Integer"
   ],
