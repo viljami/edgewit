@@ -129,10 +129,15 @@ fn actions_parse_lists_and_single_names() {
     ErrorKind::IllegalArgumentException,
     "One of [alias] or [aliases] is required"
 )]
+#[case::no_actions(
+    r#"{"action":[]}"#,
+    ErrorKind::XContentParseException,
+    "[1:2] [aliases] unknown field [action] did you mean [actions]?"
+)]
 #[case::unknown_action(
     r#"{"actions":[{"bogus":{}}]}"#,
-    ErrorKind::IllegalArgumentException,
-    "[alias_action] unknown field [bogus]"
+    ErrorKind::XContentParseException,
+    "[1:22] [aliases] failed to parse field [actions]"
 )]
 #[case::hidden(
     r#"{"actions":[{"add":{"index":"a","alias":"x","is_hidden":true}}]}"#,

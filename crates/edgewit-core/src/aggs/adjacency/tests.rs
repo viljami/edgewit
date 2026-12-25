@@ -42,7 +42,7 @@ fn the_query_of_a_key_takes_every_pair_that_has_it() {
 
 #[rstest]
 #[case::text(json!({"filters": {"a": "x"}}), "[_na] query malformed, must start with start_object")]
-#[case::query(json!({"filters": {"a": {"foo": {}}}}), "unknown query [foo]")]
+#[case::query(json!({"filters": {"a": {"foo": {}}}}), "[1:57] unknown field [foo]")]
 #[case::list(
     json!({"filters": [{}]}),
     "[filters] doesn't support arrays. Use a single object with multiple fields."
