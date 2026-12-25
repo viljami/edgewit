@@ -7,7 +7,7 @@ use tantivy::{
 };
 
 use super::{
-    BoostMode, ScoreMode,
+    BoostMode, Modes, ScoreMode,
     leaf::{Leaf, Source},
 };
 use crate::{
@@ -42,9 +42,7 @@ impl Clone for Weighted {
 pub struct Rescored {
     pub query: Compiled,
     pub functions: Vec<Weighted>,
-    pub score_mode: ScoreMode,
-    pub boost_mode: BoostMode,
-    pub max_boost: f32,
+    pub modes: Modes,
     pub min_score: Option<f32>,
     pub boost: f32,
     /// Whether it stands where scores do not count.
@@ -135,7 +133,7 @@ impl RescoredWeight {
                         .as_ref()
                         .map(|filter| filter.scorer(reader, 1.0))
                         .transpose()?,
-                    leaf: function.source.open(reader)?,
+                    leaf: function.source.on_documents(reader)?,
                     weight: function.weight,
                 })
             })
@@ -147,9 +145,7 @@ impl RescoredWeight {
         let mut found = Rescoring {
             query: self.query.scorer(reader, boost * rescored.boost)?,
             functions: self.functions(reader)?,
-            score_mode: rescored.score_mode,
-            boost_mode: rescored.boost_mode,
-            max_boost: rescored.max_boost,
+            modes: rescored.modes,
             min_score: rescored.min_score,
             is_filter: self.is_filter,
             alive: reader.alive_bitset().cloned(),
@@ -165,9 +161,7 @@ impl RescoredWeight {
 struct Rescoring {
     query: Box<dyn Scorer>,
     functions: Vec<Function>,
-    score_mode: ScoreMode,
-    boost_mode: BoostMode,
-    max_boost: f32,
+    modes: Modes,
     min_score: Option<f32>,
     /// Whether nobody asks for the scores.
     is_filter: bool,
@@ -230,9 +224,35 @@ impl Rescoring {
         if self.functions.is_empty() {
             return Ok(score);
         }
-        let factor = self.score_mode.join(&mut self.functions, doc);
+        self.modes.join(score, taken(&mut self.functions, doc), doc)
+    }
+}
+
+/// What those of `functions` that take `doc` give it, each with its weight.
+fn taken(
+    functions: &mut [Function],
+    doc: DocId,
+) -> impl Iterator<Item = tantivy::Result<(f64, f64)>> {
+    let functions = functions.iter_mut();
+    let taken = functions.filter_map(move |function| function.takes(doc).then_some(function));
+    taken.map(move |function| Ok((function.score(doc)?, function.weight())))
+}
+
+impl Modes {
+    /// The score of `doc` from the query's and those of the functions that take it, each with its weight.
+    ///
+    /// # Errors
+    ///
+    /// Those of the functions, and OpenSearch's `exception` for a negative score.
+    pub fn join(
+        self,
+        score: Score,
+        functions: impl Iterator<Item = tantivy::Result<(f64, f64)>>,
+        doc: DocId,
+    ) -> Result<Score, IndexError> {
+        let factor = self.score.join(functions);
         let factor = factor.map_err(|err| IndexError::from(std::io::Error::other(err)))?;
-        let joined = self.boost_mode.join(score, factor, self.max_boost);
+        let joined = self.boost.join(score, factor, self.max_boost);
         if joined < 0.0 || joined.is_nan() {
             return Err(IndexError::of(
                 ErrorKind::Exception,
@@ -280,16 +300,16 @@ impl Scorer for Rescoring {
 }
 
 impl ScoreMode {
-    /// The factor that `functions` give `doc`: 1 when none takes it.
-    fn join(self, functions: &mut [Function], doc: DocId) -> tantivy::Result<f64> {
+    /// The factor that the scores of `functions` make, each with its weight: 1 without any.
+    fn join(
+        self,
+        functions: impl Iterator<Item = tantivy::Result<(f64, f64)>>,
+    ) -> tantivy::Result<f64> {
         let mut joined: Option<f64> = None;
         let mut weights = 0.0;
         for function in functions {
-            if !function.takes(doc) {
-                continue;
-            }
-            let score = function.score(doc)?;
-            weights += function.weight();
+            let (score, weight) = function?;
+            weights += weight;
             joined = Some(match (self, joined) {
                 (Self::First, _) => return Ok(score),
                 (_, None) => score,
@@ -368,16 +388,16 @@ impl Weight for RescoredWeight {
             return Ok(query);
         }
         let mut functions = self.functions(reader)?;
-        let factor = f32_of(self.rescored.score_mode.join(&mut functions, doc)?);
+        let factor = f32_of(self.rescored.modes.score.join(taken(&mut functions, doc))?);
         let factor = self.explain_factor(self.functions(reader)?, doc, factor)?;
-        let max_boost = self.rescored.max_boost;
+        let max_boost = self.rescored.modes.max_boost;
         let mut least = Explanation::new("min of:", factor.value().min(max_boost));
         least.add_detail(factor);
         least.add_const("maxBoost", max_boost);
-        if self.rescored.boost_mode == BoostMode::Replace {
+        if self.rescored.modes.boost == BoostMode::Replace {
             return Ok(least);
         }
-        let mut joined = Explanation::new(self.rescored.boost_mode.shown(), score);
+        let mut joined = Explanation::new(self.rescored.modes.boost.shown(), score);
         joined.add_detail(query);
         joined.add_detail(least);
         Ok(joined)
@@ -426,7 +446,7 @@ impl RescoredWeight {
         let mut all = Explanation::new_with_string(
             format!(
                 "function score, score mode [{}]",
-                self.rescored.score_mode.name()
+                self.rescored.modes.score.name()
             ),
             factor,
         );

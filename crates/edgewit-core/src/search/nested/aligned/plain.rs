@@ -42,6 +42,22 @@ pub fn plain(ctx: &Context<'_>, query: &Query) -> Option<Query> {
             tie_breaker: *tie_breaker,
             boost: *boost,
         },
+        Query::FunctionScore(query) => {
+            let mut scored = query.clone();
+            scored.query = plain(ctx, &query.query)?;
+            for function in &mut scored.functions {
+                if let Some(filter) = &function.filter {
+                    function.filter = Some(plain(ctx, filter)?);
+                }
+            }
+            Query::FunctionScore(scored)
+        }
+        Query::Boosting(query) => {
+            let mut lowered = query.clone();
+            lowered.positive = plain(ctx, &query.positive)?;
+            lowered.negative = plain(ctx, &query.negative)?;
+            Query::Boosting(lowered)
+        }
         Query::QueryString(query) => plain(ctx, &query_string::expand_inside(ctx, query).ok()?)?,
         Query::MultiMatch(query) => plain(ctx, &multi_match::as_queries(ctx, query)?)?,
         Query::Match(words) => match by_word(ctx.mappings, words) {

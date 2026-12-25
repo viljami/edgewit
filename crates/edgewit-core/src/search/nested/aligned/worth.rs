@@ -1,17 +1,27 @@
 //! What an object scores when each clause that matches it scores the same for every object.
 
-use tantivy::Score;
+use num_traits::AsPrimitive;
+use tantivy::{DocId, Score};
 
-use super::{Check, Known, check, least, texts};
+use super::{
+    Plan, Segment,
+    check::{Check, Known, check, least},
+    texts::{self, on_objects},
+};
 use crate::{
+    fields,
     mapping::Mappings,
     search::{
         bm25::f32_of,
+        boosting::lowered,
         compile::Context,
         dis_max::best,
-        nested::{Nested, candidates},
+        function_score::{FunctionScore, Modes},
+        nested::{Nested, candidates, levels},
         query::{Bool, Query},
+        rewrite::Method,
     },
+    stop,
 };
 
 /// The score of the objects that a query matches.
@@ -24,31 +34,89 @@ pub enum Worth {
     Sum(Vec<Self>, Vec<(usize, Self)>),
     /// A `dis_max`: the best of its queries, each with the place of its check, and so much of the others.
     Best(Vec<(usize, Self)>, Score),
+    /// A `boosting`: its positive query, the place of the check of the negative one, by which the score is lowered, and the
+    /// boost.
+    Lowered(Box<Self>, usize, Score, Score),
+    /// A `function_score`: its query, the functions, and how their scores make one.
+    Rescored(Box<Self>, Vec<Function>, Modes),
+}
+
+/// A function that scores an object: the place of the check of its filter, and that of the function in the plan.
+type Function = (Option<usize>, usize);
+
+/// An object that matches, in a document of a segment.
+pub struct At<'a> {
+    pub plan: &'a Plan,
+    pub segment: &'a Segment,
+    /// Which objects of the document meet each check, a bit for each.
+    pub met: &'a [u64],
+    /// Its place among those of the document.
+    pub place: usize,
+    /// The first object of the document in the segment.
+    pub first: DocId,
+}
+
+impl At<'_> {
+    fn is_met(&self, check: usize) -> bool {
+        self.met[check] >> self.place & 1 == 1
+    }
+
+    /// Its number in the segment.
+    fn object(&self) -> DocId {
+        let place: DocId = self.place.as_();
+        self.first + place
+    }
+
+    /// What the functions that take the object give it, each with its weight.
+    fn functions(
+        &self,
+        functions: &[Function],
+    ) -> impl Iterator<Item = tantivy::Result<(f64, f64)>> {
+        let object = self.object();
+        let taken = functions
+            .iter()
+            .filter(|(check, _)| check.is_none_or(|check| self.is_met(check)));
+        taken.filter_map(move |(_, place)| {
+            let leaf = self.segment.functions.as_ref()?.get(*place)?;
+            let weight = f64::from(self.plan.functions[*place].1.unwrap_or(1.0));
+            Some(leaf.score(object).map(|score| (score * weight, weight)))
+        })
+    }
 }
 
 impl Worth {
-    /// Of an object for which `is_met` tells whether it meets a check, and `of_text` what it scores for a text query.
-    pub fn score(
-        &self,
-        is_met: &impl Fn(usize) -> bool,
-        of_text: &impl Fn(usize) -> Score,
-    ) -> Score {
+    pub fn score(&self, at: &At<'_>) -> Score {
         match self {
             Self::Same(score) => *score,
-            Self::Text(text) => of_text(*text),
+            Self::Text(text) => at.segment.texts[*text].score(at.place),
             Self::Sum(must, should) => {
-                let should = should.iter().filter(|(check, _)| is_met(*check));
+                let should = should.iter().filter(|(check, _)| at.is_met(*check));
                 let sum = |clauses: &mut dyn Iterator<Item = &Self>| {
-                    let scores = clauses.map(|clause| f64::from(clause.score(is_met, of_text)));
+                    let scores = clauses.map(|clause| f64::from(clause.score(at)));
                     f32_of(scores.fold(0.0, |sum, score| sum + score))
                 };
                 // Two sums, rounded each, as `boolean` adds them.
                 sum(&mut must.iter()) + sum(&mut should.map(|(_, clause)| clause))
             }
             Self::Best(queries, tie_breaker) => {
-                let met = queries.iter().filter(|(check, _)| is_met(*check));
-                let scores = met.map(|(_, query)| query.score(is_met, of_text));
+                let met = queries.iter().filter(|(check, _)| at.is_met(*check));
+                let scores = met.map(|(_, query)| query.score(at));
                 best(scores, f64::from(*tie_breaker))
+            }
+            Self::Lowered(positive, negative, by, boost) => {
+                let is_lowered = at.is_met(*negative);
+                lowered(positive.score(at), is_lowered.then_some(*by), *boost)
+            }
+            Self::Rescored(query, functions, modes) => {
+                let score = query.score(at);
+                if functions.is_empty() {
+                    return score;
+                }
+                let joined = modes.join(score, at.functions(functions), at.object());
+                joined.unwrap_or_else(|error| {
+                    stop::fail(error);
+                    0.0
+                })
             }
         }
     }
@@ -78,11 +146,24 @@ impl Reading<'_> {
         {
             let mut parts = Vec::with_capacity(queries.len());
             for query in queries {
-                let check = check(self.ctx, &self.nested.path, query, self.known)?;
-                self.checks.push(check);
-                parts.push((self.checks.len() - 1, self.worth(query, boost * own)?));
+                let check = self.check(query)?;
+                parts.push((check, self.worth(query, boost * own)?));
             }
             return Some(Worth::Best(parts, *tie_breaker));
+        }
+        if let Query::Boosting(query) = query {
+            let positive = self.worth(&query.positive, 1.0)?;
+            let negative = self.check(&query.negative)?;
+            let boost = boost * query.boost;
+            return Some(Worth::Lowered(
+                Box::new(positive),
+                negative,
+                query.negative_boost,
+                boost,
+            ));
+        }
+        if let Query::FunctionScore(query) = query {
+            return self.rescored(query, boost * query.boost);
         }
         if texts::field(self.ctx, query).is_some() {
             let text = self.known.texts.place(self.ctx, query)?;
@@ -90,6 +171,40 @@ impl Reading<'_> {
             return Some(Worth::Text(text));
         }
         same(self.ctx.mappings, query).map(|own| Worth::Same(own * boost))
+    }
+
+    /// The place of what `query` asks.
+    fn check(&mut self, query: &Query) -> Option<usize> {
+        let check = check(self.ctx, &self.nested.path, query, self.known)?;
+        self.checks.push(check);
+        Some(self.checks.len() - 1)
+    }
+
+    fn rescored(&mut self, query: &FunctionScore, boost: Score) -> Option<Worth> {
+        let ctx = &on_objects(self.ctx);
+        let path = &self.nested.path;
+        let is_other = |field: &str| {
+            let is_mapped = fields::lookup(ctx.mappings, field).is_some();
+            is_mapped && levels(ctx.mappings, "", field).last() != Some(&path.as_str())
+        };
+        if query.fields().any(is_other) {
+            return None;
+        }
+        let mut functions = Vec::with_capacity(query.functions.len());
+        for function in &query.functions {
+            let filter = match function.filter() {
+                Some(filter) => Some(self.check(filter)?),
+                None => None,
+            };
+            let source = function.rule.on(ctx).ok()?;
+            if !source.is_of_values() {
+                return None;
+            }
+            self.known.functions.push((source, function.weight));
+            functions.push((filter, self.known.functions.len() - 1));
+        }
+        let scored = self.worth(&query.query, boost)?;
+        Some(Worth::Rescored(Box::new(scored), functions, query.modes()))
     }
 
     fn sum(&mut self, bool: &Bool, boost: Score) -> Option<Worth> {
@@ -125,9 +240,7 @@ impl Reading<'_> {
                 }
                 continue;
             }
-            let check = check(self.ctx, &self.nested.path, query, self.known)?;
-            self.checks.push(check);
-            let at = self.checks.len() - 1;
+            let at = self.check(query)?;
             match self.worth(query, boost)? {
                 Worth::Sum(all, inner) if all.is_empty() && is_any(query) => should.extend(inner),
                 worth => should.push((at, worth)),
@@ -167,6 +280,10 @@ fn same(mappings: &Mappings, query: &Query) -> Option<Score> {
         }
         Query::Range(range) => Some(range.boost),
         Query::TermPattern(pattern) => Some(pattern.boost),
+        // A score of its own would be that of a text.
+        Query::Fuzzy(query) if query.options.rewrite.is_some_and(Method::is_constant) => {
+            Some(query.boost * query.fields.first()?.1)
+        }
         Query::MatchNone | Query::Ids { .. } => Some(0.0),
         _ => None,
     }

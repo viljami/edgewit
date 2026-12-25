@@ -16,6 +16,7 @@ use crate::{
         more_like_this,
         query::{Bool, Query, Range},
         query_string,
+        rewrite::Method,
         term_pattern::TermPattern,
     },
     stop::Pace,
@@ -195,6 +196,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         }
         Query::RankFeature(query) => query.has_mean(),
         Query::TermPattern(query) => query.rewrite.is_some_and(|method| !method.is_constant()),
+        Query::Fuzzy(query) => !query.options.rewrite.is_some_and(Method::is_constant),
         // One value of a flag is a `term`.
         Query::Terms { field, .. } => {
             matches!(fields::lookup(mappings, field), Some(FieldType::Boolean))
@@ -216,7 +218,6 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::Spans(_)
         | Query::Intervals(_)
         | Query::Span(_)
-        | Query::Fuzzy(_)
         | Query::QueryString(_)
         | Query::PhrasePrefix(_)
         | Query::Related(_)
@@ -294,6 +295,11 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
             }
             fields
         }
+        Query::Fuzzy(query) => query
+            .fields
+            .iter()
+            .map(|(field, _)| field.as_str())
+            .collect(),
         // They name fields by patterns, or none for all of them.
         Query::CombinedWord(query) => query
             .fields
@@ -308,8 +314,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::MultiMatch(_)
         | Query::CombinedFields(_)
         | Query::MoreLikeThis(_)
-        | Query::QueryString(_)
-        | Query::Fuzzy(_) => return None,
+        | Query::QueryString(_) => return None,
     })
 }
 

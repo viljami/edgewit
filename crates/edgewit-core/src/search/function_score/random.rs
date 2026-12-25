@@ -10,6 +10,7 @@ use tantivy::{
     store::StoreReader,
 };
 
+use super::leaf::Values;
 use crate::{
     aggs::render::java_double,
     error::IndexError,
@@ -160,19 +161,28 @@ pub enum OnSegment {
 }
 
 impl OnShard {
-    pub fn open(&self, reader: &SegmentReader) -> tantivy::Result<OnSegment> {
-        Ok(match &self.by {
-            By::Place(bases) => {
-                OnSegment::Place(bases.get(&reader.segment_id()).copied().unwrap_or(0))
+    /// Whether the number comes from a value of a field.
+    pub fn is_of_values(&self) -> bool {
+        matches!(self.by, By::Value(..))
+    }
+
+    pub fn open(&self, values: &Values<'_>) -> tantivy::Result<Option<OnSegment>> {
+        Ok(match (&self.by, values) {
+            (By::Value(path, field), _) => values
+                .in_millis(path, Unit::of(field))?
+                .map(OnSegment::Values),
+            (By::Place(bases), Values::Documents(reader)) => {
+                let base = bases.get(&reader.segment_id());
+                Some(OnSegment::Place(base.copied().unwrap_or(0)))
             }
-            By::Id(field) => OnSegment::Ids(self.ids(reader, *field)?),
-            By::Value(path, field) => {
-                OnSegment::Values(Columns::in_millis(reader, path, Unit::of(field))?)
+            (By::Id(field), Values::Documents(reader)) => {
+                Some(OnSegment::Ids(self.ids(reader, *field)?))
             }
-            By::SeqNo => OnSegment::SeqNos(
+            (By::SeqNo, Values::Documents(reader)) => Some(OnSegment::SeqNos(
                 reader.get_store_reader(BLOCKS)?,
                 reader.schema().get_field(SEQ_NO)?,
-            ),
+            )),
+            (_, Values::Objects(..)) => None,
         })
     }
 

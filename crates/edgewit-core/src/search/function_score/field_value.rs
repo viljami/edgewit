@@ -1,9 +1,9 @@
 //! `field_value_factor`: a number of the document, times a factor, through a function.
 
-use tantivy::{DocId, SegmentReader, query::Explanation};
+use tantivy::{DocId, query::Explanation};
 
 use super::{
-    leaf::{Numbers, numeric},
+    leaf::{Numbers, Values, numeric},
     parse::{double, no_constant},
 };
 use crate::{
@@ -144,11 +144,11 @@ pub struct OnShard {
 }
 
 impl OnShard {
-    pub fn open(&self, reader: &SegmentReader) -> tantivy::Result<Numbers> {
+    pub fn open(&self, values: &Values<'_>) -> tantivy::Result<Option<Numbers>> {
         if self.is_mapped {
-            Numbers::open(reader, &self.function.field, self.dates)
+            Numbers::open(values, &self.function.field, self.dates)
         } else {
-            Ok(Numbers::default())
+            Ok(Some(Numbers::default()))
         }
     }
 }

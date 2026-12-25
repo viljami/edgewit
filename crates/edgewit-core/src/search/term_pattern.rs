@@ -248,6 +248,19 @@ pub(super) fn matcher(ctx: &Context<'_>, query: &TermPattern) -> Option<Matcher>
     Matcher::new(&normalized::pattern(ctx.mappings, query)).ok()
 }
 
+/// The words that `query` finds in a `text` field; `None` when they are more than `most`, or only some of them count, or
+/// when it has an error.
+pub(super) fn words(ctx: &Context<'_>, query: &TermPattern, most: usize) -> Option<Vec<String>> {
+    if runs::starting(ctx.mappings, query).is_some() {
+        return None;
+    }
+    let scan = TermScan::new(ctx.schema.text, &query.field, matcher(ctx, query)?, None);
+    let terms = scan.within(ctx, most + 1).ok()?;
+    let words = terms.iter().map(|term| term.get(scan.base.len()..));
+    let words = words.map(|word| Some(std::str::from_utf8(word?).ok()?.to_owned()));
+    (terms.len() <= most).then(|| words.collect())?
+}
+
 /// The documents with a term of the field at `path` that starts with `prefix`.
 #[must_use]
 pub fn starting(ctx: &Context<'_>, path: &str, prefix: &str) -> Compiled {
@@ -302,8 +315,21 @@ impl TermScan {
 
     /// The matching terms that `method` keeps, in order.
     fn terms(&self, ctx: &Context<'_>, method: Method) -> Result<Vec<Term>, IndexError> {
+        let found = self.within(ctx, method.sought().unwrap_or(usize::MAX))?;
+        method.check(found.len())?;
+        let mut terms = Vec::with_capacity(found.len());
+        for bytes in found {
+            let mut term = Term::from_field_json_path(self.field, "", false);
+            term.clear_with_type(Type::Json);
+            term.append_bytes(&bytes);
+            terms.push(term);
+        }
+        Ok(terms)
+    }
+
+    /// The first `most` of the matching terms, as the index has them.
+    fn within(&self, ctx: &Context<'_>, most: usize) -> Result<BTreeSet<Vec<u8>>, IndexError> {
         let io = |error: TantivyError| shard_error(ctx, error.to_string());
-        let most = method.sought().unwrap_or(usize::MAX);
         let mut found = BTreeSet::new();
         let mut pace = Pace::default();
         for reader in ctx.searcher.segment_readers() {
@@ -330,15 +356,7 @@ impl TermScan {
                 found.pop_last();
             }
         }
-        method.check(found.len())?;
-        let mut terms = Vec::with_capacity(found.len());
-        for bytes in found {
-            let mut term = Term::from_field_json_path(self.field, "", false);
-            term.clear_with_type(Type::Json);
-            term.append_bytes(&bytes);
-            terms.push(term);
-        }
-        Ok(terms)
+        Ok(found)
     }
 
     /// The documents with a matching term: through the keyword column when the terms cover many documents, else

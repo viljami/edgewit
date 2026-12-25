@@ -1,6 +1,6 @@
 //! The functions on a segment.
 
-use tantivy::{DocId, SegmentReader, query::Explanation};
+use tantivy::{DocId, SegmentReader, TantivyError, query::Explanation};
 
 use super::{
     decay,
@@ -13,7 +13,7 @@ use crate::{
     mapping::FieldType,
     moment::Unit,
     search::{
-        column::{Columns, Num},
+        column::{Columns, Num, objects::Objects},
         compile::{Context, shard_error},
     },
 };
@@ -56,8 +56,12 @@ pub struct Numbers(Columns);
 
 impl Numbers {
     /// Those of `path`, whose dates count in `dates`; they are read in milliseconds.
-    pub fn open(reader: &SegmentReader, path: &str, dates: Option<Unit>) -> tantivy::Result<Self> {
-        Columns::in_millis(reader, path, dates).map(Self)
+    pub fn open(
+        values: &Values<'_>,
+        path: &str,
+        dates: Option<Unit>,
+    ) -> tantivy::Result<Option<Self>> {
+        Ok(values.in_millis(path, dates)?.map(Self))
     }
 
     /// Those of `doc` from the least, a boolean as 0 or 1.
@@ -87,16 +91,80 @@ pub enum Leaf {
     Decay(decay::OnShard, decay::OnSegment),
 }
 
-impl Source {
-    pub fn open(&self, reader: &SegmentReader) -> tantivy::Result<Leaf> {
-        Ok(match self {
-            Self::One => Leaf::One,
-            Self::FieldValue(value) => {
-                Leaf::FieldValue(value.function.clone(), value.open(reader)?)
+/// Whose values the functions read in a segment.
+pub enum Values<'a> {
+    Documents(&'a SegmentReader),
+    /// The objects of a `nested` field, as if they were documents.
+    Objects(&'a SegmentReader, &'a Objects),
+}
+
+impl Values<'_> {
+    /// Those of `path`; `None` when it is not known which are whose.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn open(&self, path: &str) -> tantivy::Result<Option<Columns>> {
+        match self {
+            Self::Documents(reader) => Columns::open(reader, path).map(Some),
+            Self::Objects(reader, objects) => {
+                objects.columns(reader, path, Columns::open(reader, path)?)
             }
-            Self::Random(random) => Leaf::Random(random.clone(), random.open(reader)?),
-            Self::Decay(decay) => Leaf::Decay(decay.clone(), decay.open(reader)?),
+        }
+    }
+
+    /// [`Self::open`] with dates, which count in `dates`, in milliseconds.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn in_millis(&self, path: &str, dates: Option<Unit>) -> tantivy::Result<Option<Columns>> {
+        let columns = self.open(path)?;
+        Ok(match (columns, dates) {
+            (Some(columns), Some(stored)) => Some(columns.dates(stored, Unit::Millis)?),
+            (columns, _) => columns,
         })
+    }
+}
+
+impl Source {
+    /// Whether it reads nothing but values of fields.
+    #[must_use]
+    pub fn is_of_values(&self) -> bool {
+        match self {
+            Self::Random(random) => random.is_of_values(),
+            _ => true,
+        }
+    }
+
+    /// The function on the values of a segment; `None` when it is not known which are whose.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn open(&self, values: &Values<'_>) -> tantivy::Result<Option<Leaf>> {
+        Ok(match self {
+            Self::One => Some(Leaf::One),
+            Self::FieldValue(value) => value
+                .open(values)?
+                .map(|numbers| Leaf::FieldValue(value.function.clone(), numbers)),
+            Self::Random(random) => random
+                .open(values)?
+                .map(|segment| Leaf::Random(random.clone(), segment)),
+            Self::Decay(decay) => decay
+                .open(values)?
+                .map(|segment| Leaf::Decay(decay.clone(), segment)),
+        })
+    }
+
+    /// The function on the documents of a segment.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn on_documents(&self, reader: &SegmentReader) -> tantivy::Result<Leaf> {
+        let leaf = self.open(&Values::Documents(reader))?;
+        leaf.ok_or_else(|| TantivyError::InternalError("a document has its values".to_owned()))
     }
 }
 
