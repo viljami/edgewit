@@ -3,9 +3,9 @@
 
 use std::cmp::Ordering;
 
-use serde_json::{Number, Value};
+use serde_json::{Map, Value};
 
-use super::{CHAIN, Composite, SourceSpec, value_order};
+use super::{CHAIN, Composite, SourceSpec, after, value_order};
 use crate::aggs::{
     keyed::Keyed,
     measure,
@@ -16,7 +16,7 @@ use crate::aggs::{
     state::{Bucket, State},
     values::{Key, Typed},
 };
-use crate::breaker;
+use crate::{breaker, error::IndexError};
 
 /// Leaves, in the chain of each `composite` and `multi_terms` of `aggs`, the buckets that [`super::collapse`] shows. The
 /// state of a `multi_terms` becomes the documents in its other buckets, which [`noted`] shows for [`other`].
@@ -51,7 +51,6 @@ pub fn cut(aggs: &[Agg], plans: &[Plan], states: &mut [State]) {
 /// The sources of a chain, each with its plan.
 struct Levels<'a> {
     levels: Vec<(&'a SourceSpec, &'a Plan)>,
-    is_multi: bool,
 }
 
 impl<'a> Levels<'a> {
@@ -65,10 +64,7 @@ impl<'a> Levels<'a> {
             }
             levels.push((spec, plan));
         }
-        Self {
-            levels,
-            is_multi: composite.multi.is_some(),
-        }
+        Self { levels }
     }
 
     /// Whether `depth` is the last source, whose buckets are the rows.
@@ -81,39 +77,63 @@ impl<'a> Levels<'a> {
         chain.iter().filter(|(_, b)| b.count > 0)
     }
 
-    /// The value of source `depth` that a row shows for `key`, as `flatten` reads it.
-    fn shown(&self, depth: usize, key: &Key) -> Value {
+    /// The value of source `depth` in a row with `key`, as [`after::read`] gives it: a date as its milliseconds, an
+    /// address as its bytes.
+    fn value(&self, depth: usize, key: &Key) -> Value {
         let (spec, plan) = self.levels[depth];
-        if matches!(key, Key::Nothing) {
-            return Value::Null;
+        if let (Typed::Ip, Key::Text(text)) = (&plan.typed, key) {
+            return Value::String(text.to_string());
         }
         let (value, text) = shown_key(&spec.kind, plan, key);
-        let text = text.map(Value::String);
-        match (&spec.kind, &spec.source.format) {
-            (AggKind::DateHistogram { .. }, Some(_)) => text.unwrap_or(Value::Null),
-            (AggKind::Terms { .. }, _) if self.is_multi => text.unwrap_or(value),
-            (AggKind::Terms { .. }, _) if plan.typed == Typed::Bool => {
-                Value::Bool(text.is_some_and(|text| text == "true"))
+        match (&spec.kind, &plan.typed) {
+            (AggKind::Terms { .. }, Typed::Bool) if text.is_some() => {
+                Value::Bool(text.as_deref() == Some("true"))
             }
             _ => value,
         }
     }
 
-    /// `value`, which [`shown`](Self::shown) gives or the request has in `after`, as source `depth` orders it: addresses by
-    /// their bytes, and a number may be given as text.
-    fn ordered(&self, depth: usize, value: Value) -> Value {
-        let Value::String(text) = &value else {
-            return value;
-        };
-        let read = match self.levels[depth].1.typed {
-            Typed::Ip => crate::ip::encode(text).map(Value::String),
-            Typed::Integer | Typed::Unsigned | Typed::Double | Typed::Float => {
-                text.parse::<Number>().ok().map(Value::Number)
-            }
-            _ => None,
-        };
-        read.unwrap_or(value)
+    /// The values of `after`, in the order of the sources; one that is not there counts as none.
+    fn after<'b>(&self, after: &'b Map<String, Value>) -> Result<Vec<After<'b>>, IndexError> {
+        let values = self.levels.iter().map(|(spec, plan)| {
+            let given = after.get(&spec.name).unwrap_or(&Value::Null);
+            let value = after::read(spec, &plan.typed, given)?;
+            let text = given.as_str().filter(|_| spec.source.format.is_some());
+            Ok(After { value, text })
+        });
+        values.collect()
     }
+
+    /// Where `key` of source `depth`, whose value is `value`, stands to `after`. A date that shows as the same text is the
+    /// same: with the format `yyyy` the pages would never end if a later day of the year came after it.
+    fn past(&self, depth: usize, key: &Key, value: &Value, after: &After<'_>) -> Ordering {
+        let (spec, plan) = self.levels[depth];
+        let is_same = |text| shown_key(&spec.kind, plan, key).1.as_deref() == Some(text);
+        if after.text.is_some_and(is_same) {
+            return Ordering::Equal;
+        }
+        spec.compare(Some(value), Some(&after.value))
+    }
+}
+
+/// The value of a source in `after`.
+struct After<'a> {
+    /// As the source reads it.
+    value: Value,
+    /// The text of a date with a `format`.
+    text: Option<&'a str>,
+}
+
+/// Refuses an `after` of `composite`, whose chain runs as `plan`, that its sources cannot read.
+///
+/// # Errors
+///
+/// Those of [`after::read`].
+pub fn check_after(composite: &Composite, plan: &Plan) -> Result<(), IndexError> {
+    let Some(after) = &composite.after else {
+        return Ok(());
+    };
+    Levels::new(composite, plan).after(after).map(|_| ())
 }
 
 /// The chain inside `bucket`, a bucket of a source that is not the last.
@@ -124,18 +144,10 @@ fn below(bucket: &Bucket) -> Option<&Keyed> {
     }
 }
 
-/// The keys of the first `size` rows after `after`, or `None` when `after` lacks a source, which is an error.
+/// The keys of the first `size` rows after `after`, or `None` when a source cannot read it, which is an error.
 fn first(levels: &Levels<'_>, composite: &Composite, chain: &Keyed) -> Option<Vec<Vec<Key>>> {
     let after = match &composite.after {
-        Some(after) => {
-            let names = levels.levels.iter().map(|(spec, _)| &spec.name);
-            Some(
-                names
-                    .enumerate()
-                    .map(|(depth, name)| Some(levels.ordered(depth, after.get(name)?.clone())))
-                    .collect::<Option<Vec<_>>>()?,
-            )
-        }
+        Some(after) => Some(levels.after(after).ok()?),
         None => None,
     };
     let mut rows = Vec::new();
@@ -149,7 +161,7 @@ fn first(levels: &Levels<'_>, composite: &Composite, chain: &Keyed) -> Option<Ve
 fn page(
     levels: &Levels<'_>,
     chains: &[(Vec<Key>, &Keyed)],
-    after: Option<&[Value]>,
+    after: Option<&[After<'_>]>,
     size: usize,
     rows: &mut Vec<Vec<Key>>,
 ) {
@@ -162,7 +174,7 @@ fn page(
         .flat_map(|(keys, chain)| {
             let buckets = Levels::buckets(chain);
             buckets.map(|(key, bucket)| {
-                let value = levels.ordered(depth, levels.shown(depth, key));
+                let value = levels.value(depth, key);
                 (value, keys.as_slice(), key, bucket)
             })
         })
@@ -173,7 +185,7 @@ fn page(
             return;
         }
         let past = after.map_or(Ordering::Greater, |after| {
-            spec.compare(Some(&same[0].0), Some(&after[depth]))
+            levels.past(depth, same[0].2, &same[0].0, &after[depth])
         });
         if past.is_lt() || past.is_eq() && levels.is_last(depth) {
             continue;

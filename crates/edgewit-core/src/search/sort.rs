@@ -30,6 +30,7 @@ mod values;
 
 pub use keys::SegmentKeys;
 pub use nested::{Documents, Picked, pick};
+pub(crate) use resolve::{java_text as text_of, unsigned_key};
 
 /// One sort value of a hit.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]

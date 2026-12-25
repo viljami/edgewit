@@ -191,23 +191,21 @@ impl Counter<'_> {
                 ..self.shape(&query.query, scores)?
             },
             Query::MatchAll { .. } => Shape::whole(vec![EVERY_DOCUMENT]),
-            Query::TermPattern(pattern) if pattern.rewrite.is_some() => {
-                match term_pattern::clauses(self.ctx, pattern)? {
-                    Some(terms) => Shape {
-                        form: Form::Any,
-                        boosted: changes(pattern.boost, pattern.rewrite),
-                        clauses: terms
-                            .iter()
-                            .map(|term| Clause {
-                                key: hash(term),
-                                leaves: 1,
-                            })
-                            .collect(),
-                        not: Vec::new(),
-                    },
-                    None => self.alone(query),
-                }
-            }
+            Query::TermPattern(pattern) => match term_pattern::clauses(self.ctx, pattern)? {
+                Some(terms) => Shape {
+                    form: Form::Any,
+                    boosted: changes(pattern.boost, pattern.rewrite),
+                    clauses: terms
+                        .iter()
+                        .map(|term| Clause {
+                            key: hash(term),
+                            leaves: 1,
+                        })
+                        .collect(),
+                    not: Vec::new(),
+                },
+                None => self.alone(query),
+            },
             leaf => self.alone(leaf),
         })
     }

@@ -141,7 +141,7 @@ fn meta(name: &str, value: &Value) -> Result<Option<Value>, IndexError> {
 }
 
 /// The name of the class that Java reads `value` as.
-pub(super) fn java_class(value: &Value) -> &'static str {
+pub(crate) fn java_class(value: &Value) -> &'static str {
     match value {
         Value::Null => "null",
         Value::Bool(_) => "Boolean",
