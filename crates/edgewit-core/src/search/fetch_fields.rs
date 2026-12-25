@@ -10,11 +10,11 @@ use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use serde_json::{Map, Value};
 
 use crate::{
-    aggs::render::java_double,
+    aggs::{decimal::Decimal, render::java_double},
     catalog::glob_matches,
     date_format, date_render, decimal,
     document::preview,
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     fields::{self, Indexed, SOURCE, VERSION},
     geo::shape,
     json_tree::{Field, Kind},
@@ -25,6 +25,8 @@ use crate::{
     sql::rows::value_at,
     vector::read::encode,
 };
+
+use chosen::{Chosen, is_count, is_number, resolve};
 
 /// One requested field or pattern, and the format its dates show in.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,7 +101,7 @@ pub fn render(
 ) -> Result<Map<String, Value>, IndexError> {
     let wanted = resolve(mappings, requested, false)?;
     let mut sorted = resolve(mappings, docvalue, true)?;
-    sorted.retain(|path, _| mappings.holds(scope, path));
+    sorted.retain(|chosen| mappings.holds(scope, &chosen.path));
     if wanted.is_empty() && sorted.is_empty() {
         return Ok(Map::new());
     }
@@ -127,7 +129,14 @@ pub fn render(
         } else {
             fields::of_source(mappings, source)
         });
-        for (path, (field, format)) in chosen {
+        // The values of a field that `docvalue_fields` names twice follow each other.
+        let mut named: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+        for Chosen {
+            path,
+            field,
+            format,
+        } in chosen
+        {
             let target = &*mappings.target(&path);
             if !docvalues && skipped.iter().any(|skipped| skipped == target) {
                 continue;
@@ -135,7 +144,7 @@ pub fn render(
             let of = (field, format.as_deref());
             if let Some(shown) = given(mappings, source, target, of, docvalues)? {
                 if !shown.is_empty() {
-                    out.insert(path, Value::Array(shown));
+                    named.entry(path).or_default().extend(shown);
                 }
                 continue;
             }
@@ -163,21 +172,33 @@ pub fn render(
                     found.dedup();
                 }
             }
-            let shown = found
-                .iter()
-                .map(|value| match (field, value) {
-                    (FieldType::GeoPoint, Indexed::Keyword(text)) => geo(text, docvalues),
+            let pattern = format
+                .as_deref()
+                .filter(|_| docvalues && is_number(field) || is_count(mappings, target));
+            let pattern = pattern.map(Decimal::parse).transpose()?;
+            let shown = found.iter().map(|value| {
+                if let Some(pattern) = &pattern {
+                    return in_pattern(pattern, value);
+                }
+                match (field, value) {
+                    (FieldType::GeoPoint, Indexed::Keyword(text)) => {
+                        geo(text, format.as_deref(), docvalues)
+                    }
                     (_, Indexed::Half(number)) if docvalues => {
                         decimal::half(*number).map_or(Value::Null, Value::from)
+                    }
+                    (FieldType::Float, Indexed::Double(number)) if docvalues => {
+                        Value::from(*number)
                     }
                     (FieldType::ScaledFloat(factor), Indexed::Double(number)) if !docvalues => {
                         Value::from(factor.shown(*number))
                     }
                     _ => show(field, format.as_deref(), value),
-                })
-                .collect();
-            out.insert(path, Value::Array(shown));
+                }
+            });
+            named.entry(path).or_default().extend(shown);
         }
+        out.extend(named.into_iter().map(|(path, shown)| (path, shown.into())));
     }
     Ok(out)
 }
@@ -302,91 +323,17 @@ fn shapes(
         .collect()
 }
 
-type Chosen<'a> = BTreeMap<String, (&'a FieldType, Option<String>)>;
-
-/// The mapped leaves each spec names, with their types and formats.
-fn resolve<'a>(
-    mappings: &'a Mappings,
-    specs: &[FieldSpec],
-    docvalues: bool,
-) -> Result<Chosen<'a>, IndexError> {
-    let mut out = Chosen::new();
-    if specs.is_empty() {
-        return Ok(out);
+/// OpenSearch reads the pattern for an `unsigned_long`, and shows the number without it.
+fn in_pattern(pattern: &Decimal, value: &Indexed) -> Value {
+    match value {
+        Indexed::Long(number) => pattern.show_whole(*number).into(),
+        Indexed::Double(number) => pattern.show(*number).into(),
+        Indexed::Half(number) => decimal::half(*number)
+            .map(|number| pattern.show(number))
+            .into(),
+        Indexed::Unsigned(number) => Value::from(*number),
+        _ => Value::Null,
     }
-    if docvalues {
-        let is_named = |name| {
-            specs
-                .iter()
-                .any(|spec| spec.field.starts_with('_') && glob_matches(&spec.field, name))
-        };
-        for name in fields::METADATA {
-            if is_named(name) {
-                fields::with_doc_values(mappings, name)?;
-            }
-        }
-    }
-    // A path inside a `flat_object` is in no mapping: only its name asks for it.
-    let inside = specs
-        .iter()
-        .map(|spec| spec.field.clone())
-        .filter(|path| mappings.flat(&mappings.target(path)).is_some());
-    for leaf in fields::leaves(mappings).into_iter().chain(inside) {
-        let Some(spec) = specs.iter().find(|spec| glob_matches(&spec.field, &leaf)) else {
-            continue;
-        };
-        if !docvalues && mappings.is_join_parent(&leaf) {
-            if spec.field.contains('*') {
-                continue;
-            }
-            return Err(IndexError::of(
-                ErrorKind::UnsupportedOperationException,
-                "Cannot fetch values for internal field [parent].",
-            ));
-        }
-        let found = if docvalues {
-            fields::with_doc_values(mappings, &leaf)?
-        } else {
-            fields::lookup(mappings, &leaf)
-        };
-        let Some(field) = found else {
-            continue;
-        };
-        if spec.format.is_some() && mappings.flat(&mappings.target(&leaf)).is_some() {
-            return Err(IndexError::illegal_argument(format!(
-                "Field [{leaf}] of type [flat_object] doesn't support formats."
-            )));
-        }
-        if docvalues && matches!(field, FieldType::GeoShape(_) | FieldType::Range(_)) {
-            return Err(IndexError::illegal_argument(format!(
-                "Field [{leaf}] of type [{}] is not supported in [docvalue_fields] by Edgewit",
-                field.name()
-            )));
-        }
-        if spec.format.is_some() {
-            check_format(&leaf, field, docvalues)?;
-        }
-        out.insert(leaf, (field, spec.format.clone()));
-    }
-    Ok(out)
-}
-
-/// Refuses a `format` for a `field`, found at `leaf`, that has none.
-fn check_format(leaf: &str, field: &FieldType, docvalues: bool) -> Result<(), IndexError> {
-    let why = match field {
-        FieldType::Binary(_) | FieldType::RankFeatures | FieldType::Percolator if !docvalues => {
-            " doesn't support formats.".to_owned()
-        }
-        FieldType::GeoShape(_) | FieldType::Binary(_) => return Ok(()),
-        FieldType::RankFeature => " of type [rank_feature] doesn't support formats.".to_owned(),
-        FieldType::Range(ends) if Unit::of(ends).is_some() => return Ok(()),
-        field if Unit::of(field).is_some() => return Ok(()),
-        field => format!(
-            " of type [{}] does not support custom formats in Edgewit",
-            field.name()
-        ),
-    };
-    Err(IndexError::illegal_argument(format!("Field [{leaf}]{why}")))
 }
 
 /// A value's sort key in doc values: numbers, dates and booleans by value, text by its bytes.
@@ -411,13 +358,17 @@ fn key(value: &Indexed) -> (f64, String) {
     }
 }
 
-/// A `geo_point` as OpenSearch shows it: `lat, lon` text among doc values, `GeoJSON` among `fields`.
-fn geo(indexed: &str, docvalues: bool) -> Value {
+/// A `geo_point` as OpenSearch shows it: `lat, lon` text among doc values, `GeoJSON` or `wkt` among `fields`.
+fn geo(indexed: &str, format: Option<&str>, docvalues: bool) -> Value {
     match crate::geo::Point::from_indexed(indexed) {
         Some(point) if docvalues => {
             let point = point.stored();
             let [lat, lon] = [point.lat, point.lon].map(java_double);
             format!("{lat}, {lon}").into()
+        }
+        Some(point) if format == Some("wkt") => {
+            let [lat, lon] = [point.lat, point.lon].map(java_double);
+            format!("POINT ({lon} {lat})").into()
         }
         Some(point) => point.geojson(),
         None => Value::Null,
@@ -463,6 +414,8 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
         )),
     }
 }
+
+mod chosen;
 
 #[cfg(test)]
 mod tests;

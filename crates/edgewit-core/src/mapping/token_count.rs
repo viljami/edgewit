@@ -91,6 +91,12 @@ fn analyzer<'a>(options: &'a Options, path: &str) -> Option<&'a str> {
 }
 
 impl Mappings {
+    /// Whether the field at `path` is a `token_count`.
+    #[must_use]
+    pub fn counts_words(&self, path: &str) -> bool {
+        is_marked(&self.options, path)
+    }
+
     /// Checks that the index has the analyzer of each `token_count` in `options`.
     ///
     /// # Errors
