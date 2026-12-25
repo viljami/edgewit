@@ -18,12 +18,10 @@ use crate::{
     search::{
         column::Columns,
         compile::Context,
-        nested::{Nested, objects},
+        nested::{MOST_OBJECTS, Nested, objects},
     },
 };
 
-/// The most objects of a document whose values are looked at at once.
-const MOST: usize = 64;
 /// How many fields of segments are remembered, and in how many bytes, before all are forgotten.
 const FIELDS: usize = 1024;
 const BYTES: usize = 16 << 20;
@@ -104,7 +102,7 @@ pub fn learn(
             }
         }
     }
-    let is_whole = of.is_whole() && objects.len() <= MOST;
+    let is_whole = of.is_whole() && objects.len() <= MOST_OBJECTS;
     for ((counts, proven), columns) in counts.iter().zip(proven).zip(columns) {
         let held = columns.count(at.doc_id);
         let without = held == 0 && counts.iter().all(|count| *count == 0);
