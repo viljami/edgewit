@@ -18,46 +18,27 @@ use super::super::{
     bm25::{Scored, Stats, f32_of},
     column::Columns,
 };
-use crate::{mapping::words::Weighing, stop::Pace};
+use crate::stop::Pace;
 
-/// Lucene's `BM25Similarity` defaults.
-const K1: f32 = 1.2;
-const B: f32 = 0.75;
-
-/// The keyword terms to score, each with its weight (boosts times idf), in term order.
+/// The keyword terms to score, each with its score, which is the same in each document that has it, in term order.
 #[derive(Debug, Clone)]
 pub struct KeywordTerms {
     pub field: Field,
     pub terms: Vec<(Term, f32)>,
-    /// `1 / (k1 * ((1 - b) + b / avgdl))`: the norm of a document of length 1.
-    pub norm_inverse: f32,
 }
 
 impl KeywordTerms {
-    /// `BM25Similarity`'s cached norm for length 1, from the statistics of a keyword path; infinite where the boost alone
-    /// counts.
-    #[must_use]
-    pub fn norm_inverse(stats: Stats) -> f32 {
-        if stats.weighing == Weighing::Boost {
-            return f32::INFINITY;
-        }
-        let avgdl = f32_of(as_f64(stats.sum_total_term_freq) / as_f64(stats.doc_count));
-        1.0 / (K1 * ((1.0 - B) + B * 1.0 / avgdl))
-    }
-
     fn scored(&self, reader: &SegmentReader) -> tantivy::Result<Scored> {
         let index = reader.inverted_index(self.field)?;
         let mut sums: BTreeMap<DocId, f64> = BTreeMap::new();
         let mut pace = Pace::default();
-        for (term, weight) in &self.terms {
+        for (term, score) in &self.terms {
             let Some(mut postings) = index.read_postings(term, IndexRecordOption::Basic)? else {
                 continue;
             };
-            // Lucene's `BM25Scorer.score` with a frequency of 1.
-            let score = weight - weight / (1.0 + self.norm_inverse);
             let mut doc = postings.doc();
             while doc != TERMINATED && !pace.late() {
-                *sums.entry(doc).or_default() += f64::from(score);
+                *sums.entry(doc).or_default() += f64::from(*score);
                 doc = postings.advance();
             }
         }
@@ -156,8 +137,4 @@ pub fn with_value(reader: &SegmentReader, path: &str) -> tantivy::Result<u64> {
     }
     cache.insert(key, count);
     Ok(count)
-}
-
-fn as_f64(value: u64) -> f64 {
-    num_traits::AsPrimitive::as_(value)
 }

@@ -10,11 +10,9 @@ use super::{Limits, MoreLikeThis};
 use crate::{
     error::IndexError,
     fields, java_hash,
-    mapping::{FieldType, words::Weighing},
-    search::{
-        bm25::Stats, compile::Context, fuzzy::keyword::KeywordTerms, heap::Heap, query::Query,
-        suggest::words::Words,
-    },
+    mapping::FieldType,
+    search::{bm25::Stats, compile::Context, heap::Heap, query::Query, suggest::words::Words},
+    similarity::{Held, Weighing},
 };
 
 /// Words and how often each is there, in the order they came.
@@ -104,10 +102,9 @@ impl Searched<'_> {
             sum_total_term_freq: words.occurrences()?,
         };
         // Lucene's `BM25Scorer.score` for a word that is there once, in a field without `norms`.
-        let weight = boost * stats.idf(documents);
         Ok(Query::ConstantScore {
             filter: Box::new(clause(1.0)),
-            boost: weight - weight / (1.0 + KeywordTerms::norm_inverse(stats)),
+            boost: stats.once(Held::once(documents), boost),
         })
     }
 }

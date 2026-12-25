@@ -23,6 +23,7 @@ use super::{
     term_pattern::{Kind, TermPattern},
 };
 use crate::{
+    aggs::render::java_double,
     fields,
     mapping::{FieldType, Mappings, Seeks},
 };
@@ -240,11 +241,8 @@ pub(super) fn boosted(query: String, boost: f32) -> String {
 /// Java's `Float.toString` for the boosts people write: `2.0`, `0.5`.
 #[must_use]
 pub fn java_float(value: f32) -> String {
-    if value.fract() == 0.0 && value.abs() < 1e7 {
-        format!("{value:.1}")
-    } else {
-        value.to_string()
-    }
+    // The digits of the `float`, not those of the `double` that it is nearest to.
+    java_double(value.to_string().parse().unwrap_or(f64::NAN))
 }
 
 fn text(value: &Value) -> String {

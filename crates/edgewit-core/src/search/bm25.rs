@@ -5,45 +5,37 @@
 //! A [`TextQuery`] scores clauses (single terms, or phrases) and sums the matching ones in `f32`, in clause order,
 //! which gives OpenSearch's scores to the last bit.
 
-use std::{
-    collections::BTreeMap,
-    sync::{Mutex, PoisonError},
-};
-
 use num_traits::AsPrimitive;
 use tantivy::{
     DocId, DocSet, Score, Searcher, SegmentReader, TERMINATED, Term,
-    columnar::{Column, DynamicColumn},
-    index::SegmentId,
     query::{EnableScoring, Explanation, Query, Scorer, Weight},
     schema::IndexRecordOption,
 };
 
 use crate::{
-    mapping::words::Weighing,
-    store::{NORMS, SHARED},
+    similarity::{Formula, Held, Length, Terms, Weighing},
+    stop::Pace,
 };
 
 pub mod combined;
 mod explain;
 mod impacts;
+mod norms;
 mod places;
 mod scored;
 mod scorer;
 pub mod spans;
+mod weigher;
 
+pub use norms::uncounted;
 pub use scored::Scored;
 
-use crate::stop::Pace;
+use norms::{Lengths, Norms, norms};
 use places::Place;
 use scorer::{Bounded, ClauseDocs, TextScorer};
 
-/// Lucene's `BM25Similarity` defaults.
-const K1: f32 = 1.2;
-const B: f32 = 0.75;
-
 /// Collection statistics of one `text` path: documents with at least one token, and all their tokens.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Stats {
     pub doc_count: u64,
     pub sum_total_term_freq: u64,
@@ -69,26 +61,49 @@ impl Stats {
     }
 
     /// `BM25Similarity.scorer`'s cache: `1 / (k1 * ((1 - b) + b * length / avgdl))` for every encoded length. Without
-    /// norms every length is 1. Where the boost alone counts it is infinite, with which any frequency gives the whole weight.
+    /// norms every length is 1.
     fn norm_cache(self) -> [f32; 256] {
-        let of = |length: u32| 1.0 / (K1 * ((1.0 - B) + B * u32_f32(length) / self.avgdl()));
-        match self.weighing {
-            Weighing::Boost => [f32::INFINITY; 256],
-            Weighing::AnyLength => [of(1); 256],
-            Weighing::Full => {
-                let mut cache = [0.0_f32; 256];
-                for (byte, slot) in (0_u8..=255).zip(cache.iter_mut()) {
-                    *slot = of(byte4_to_int(byte));
-                }
-                cache
-            }
+        if self.weighing.length == Length::One {
+            return [self.norm_inverse(1); 256];
+        }
+        let mut cache = [0.0_f32; 256];
+        for (byte, slot) in (0_u8..=255).zip(cache.iter_mut()) {
+            *slot = self.norm_inverse(byte4_to_int(byte));
+        }
+        cache
+    }
+
+    /// That of one length. Where the boost alone counts it is infinite, with which any frequency gives the whole weight.
+    fn norm_inverse(self, length: u32) -> f32 {
+        match self.weighing.formula.bm25() {
+            Some((k1, b)) => 1.0 / (k1 * ((1.0 - b) + b * u32_f32(length) / self.avgdl())),
+            None => f32::INFINITY,
         }
     }
 
-    /// Lucene's `idf`: `(float) Math.log(1 + (docCount - docFreq + 0.5) / (docFreq + 0.5))`; 1 where the boost alone counts.
+    /// What multiplies the idf for a query's `boost`.
+    fn boost(self, boost: f32) -> f32 {
+        match self.weighing.formula {
+            Formula::LegacyBm25 { k1, .. } => boost * (1.0 + k1),
+            _ => boost,
+        }
+    }
+
+    /// The score of a term that a text without lengths has once.
+    #[must_use]
+    pub fn once(self, held: Held, boost: f32) -> f32 {
+        if let Some(terms) = Terms::of(self, &[held], boost) {
+            return terms.score(1.0, int_to_byte4(1));
+        }
+        let weight = self.boost(boost) * self.idf(held.documents);
+        weight - weight / (1.0 + self.norm_inverse(1))
+    }
+
+    /// Lucene's `idf`: `(float) Math.log(1 + (docCount - docFreq + 0.5) / (docFreq + 0.5))`; 1 where another formula than
+    /// BM25 counts.
     #[must_use]
     pub fn idf(self, doc_freq: u64) -> f32 {
-        if self.weighing == Weighing::Boost {
+        if self.weighing.formula.bm25().is_none() {
             return 1.0;
         }
         f32_of(idf_f64(doc_freq, self.doc_count))
@@ -96,14 +111,13 @@ impl Stats {
 
     /// The idf of a phrase: each term's `f32` idf, summed in `f64`, as Lucene's `idfExplain` for several terms.
     #[must_use]
-    pub fn phrase_idf(self, doc_freqs: &[u64]) -> f32 {
-        if self.weighing == Weighing::Boost {
+    pub fn phrase_idf(self, held: &[Held]) -> f32 {
+        if self.weighing.formula.bm25().is_none() {
             return 1.0;
         }
         f32_of(
-            doc_freqs
-                .iter()
-                .fold(0.0, |sum, &doc_freq| sum + f64::from(self.idf(doc_freq))),
+            held.iter()
+                .fold(0.0, |sum, term| sum + f64::from(self.idf(term.documents))),
         )
     }
 }
@@ -111,108 +125,6 @@ impl Stats {
 fn idf_f64(doc_freq: u64, doc_count: u64) -> f64 {
     let (doc_freq, doc_count) = (u64_f64(doc_freq), u64_f64(doc_count));
     (1.0 + (doc_count - doc_freq + 0.5) / (doc_freq + 0.5)).ln()
-}
-
-/// The `_norms` column of `path` in a segment: tantivy keeps a JSON number as `i64` or `u64`.
-enum Norms {
-    I64(Column<i64>),
-    U64(Column<u64>),
-}
-
-impl Norms {
-    fn at(&self, doc: DocId) -> Option<i64> {
-        match self {
-            Self::I64(column) => column.first(doc),
-            Self::U64(column) => column
-                .first(doc)
-                .and_then(|length| i64::try_from(length).ok()),
-        }
-    }
-
-    fn first(&self, doc: DocId) -> i64 {
-        match self {
-            Self::I64(column) => column.first(doc).unwrap_or(0),
-            Self::U64(column) => column
-                .first(doc)
-                .and_then(|length| i64::try_from(length).ok())
-                .unwrap_or(0),
-        }
-    }
-}
-
-/// Documents with a `text` value at `path` but no tokens in it, in segments without deleted documents: those that
-/// Lucene's hit count leaves out of an `exists` query, since it counts such a segment from the term statistics.
-#[must_use]
-pub fn uncounted(searcher: &Searcher, path: &str) -> u64 {
-    searcher
-        .segment_readers()
-        .iter()
-        .filter(|reader| !reader.has_deletes())
-        .map(|reader| Lengths::of(reader, path).empty)
-        .sum()
-}
-
-/// What a segment's lengths column of one text path holds, read once per segment and path: a segment never changes
-/// once written, and deletes leave its columns as they are.
-#[derive(Debug, Clone, Copy, Default)]
-struct Lengths {
-    /// Documents with text at the path, and their lengths summed.
-    with_text: u64,
-    total: u64,
-    /// Documents whose text at the path has no terms.
-    empty: u64,
-}
-
-impl Lengths {
-    fn of(reader: &SegmentReader, path: &str) -> Self {
-        static CACHE: Mutex<BTreeMap<(SegmentId, String), Lengths>> = Mutex::new(BTreeMap::new());
-        let key = (reader.segment_id(), path.to_owned());
-        if let Some(found) = CACHE
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&key)
-        {
-            return *found;
-        }
-        let mut lengths = Self::default();
-        if let Some(column) = norms(reader, path) {
-            for doc in 0..reader.max_doc() {
-                match column.at(doc) {
-                    Some(0) => lengths.empty += 1,
-                    Some(length) => {
-                        lengths.with_text += 1;
-                        lengths.total += u64::try_from(length).unwrap_or(0);
-                    }
-                    None => {}
-                }
-            }
-        }
-        if let Some(column) = norms(reader, &format!("{path}{SHARED}")) {
-            for doc in 0..reader.max_doc() {
-                lengths.total += u64::try_from(column.first(doc)).unwrap_or(0);
-            }
-        }
-        let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
-        // Merged-away segments leave entries behind: start over now and then rather than grow without end.
-        if cache.len() >= 4096 {
-            cache.clear();
-        }
-        cache.insert(key, lengths);
-        lengths
-    }
-}
-
-fn norms(reader: &SegmentReader, path: &str) -> Option<Norms> {
-    reader
-        .fast_fields()
-        .dynamic_column_handles(&format!("{NORMS}.{path}"))
-        .ok()?
-        .into_iter()
-        .find_map(|handle| match handle.open().ok()? {
-            DynamicColumn::I64(column) => Some(Norms::I64(column)),
-            DynamicColumn::U64(column) => Some(Norms::U64(column)),
-            _ => None,
-        })
 }
 
 /// One scoring clause: a term, or a phrase of terms at relative positions.
@@ -226,9 +138,9 @@ pub struct Clause {
     /// The clause's own boost; those around it multiply it before the idf, as Lucene nests boosts.
     pub boost: f32,
     pub idf: f32,
-    /// How many documents hold each term, `others` included, for the explanation (`_explain`, ADR 0045); the most of
-    /// them for synonyms, which are one term to the score.
-    pub doc_freqs: Vec<u64>,
+    /// How often the field has each term, `others` included, for the explanation (`_explain`, ADR 0045) and the formulas
+    /// other than BM25; synonyms are one term to the score.
+    pub held: Vec<Held>,
     /// How far a phrase's terms may move from their places (`match_phrase`'s `slop`); 0 for the exact phrase.
     pub slop: u32,
 }
@@ -284,14 +196,17 @@ impl Weight for TextQuery {
         reader: &SegmentReader,
         callback: &mut dyn FnMut(DocId, Score) -> Score,
     ) -> tantivy::Result<()> {
+        if !self.stats.weighing.is_bounded() {
+            return self.score_all(threshold, reader, callback);
+        }
         if let [clause] = self.clauses.as_slice()
             && let Some(term) = clause.term()
         {
-            let norms = norms(reader, &self.path);
+            let norms = self.norms(reader);
             if let Some(blocks) = impacts::blocks(reader, term, norms.as_ref())? {
                 let cache = self.stats.norm_cache();
                 let scoring = impacts::Scoring {
-                    weight: clause.boost * clause.idf,
+                    weight: self.stats.boost(clause.boost) * clause.idf,
                     norms: norms.as_ref(),
                     cache: &cache,
                 };
@@ -302,7 +217,7 @@ impl Weight for TextQuery {
             && clause.terms.len() > 1
             && clause.slop == 0
         {
-            let norms = norms(reader, &self.path);
+            let norms = self.norms(reader);
             let cache = self.stats.norm_cache();
             for docs in self.clause_docs(reader, 1.0)? {
                 scorer::phrase(docs, norms.as_ref(), &cache, threshold, callback);
@@ -311,7 +226,7 @@ impl Weight for TextQuery {
         }
         // A minimum of 1 or none, or a single clause such as a sloppy phrase: any clause may match.
         if self.minimum <= 1 || self.clauses.len() == 1 {
-            let norms = norms(reader, &self.path);
+            let norms = self.norms(reader);
             let mut bounded = Vec::with_capacity(self.clauses.len());
             for (clause, docs) in self.clauses.iter().zip(self.clause_docs(reader, 1.0)?) {
                 let mut blocks = Vec::with_capacity(clause.terms.len());
@@ -331,8 +246,29 @@ impl Weight for TextQuery {
         if scorer::conjunction::prune(self, reader, threshold, callback)? {
             return Ok(());
         }
+        self.score_all(threshold, reader, callback)
+    }
+
+    fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
+        self.explanation(reader, doc)?.ok_or_else(|| {
+            tantivy::TantivyError::InvalidArgument(format!("document {doc} does not match"))
+        })
+    }
+}
+
+impl TextQuery {
+    fn norms(&self, reader: &SegmentReader) -> Option<Norms> {
+        norms(reader, &self.path, self.stats.weighing.length)
+    }
+
+    /// Scores every match, without a bound to skip by.
+    fn score_all(
+        &self,
+        mut threshold: Score,
+        reader: &SegmentReader,
+        callback: &mut dyn FnMut(DocId, Score) -> Score,
+    ) -> tantivy::Result<()> {
         let mut scorer = self.score_segment(reader, 1.0)?;
-        let mut threshold = threshold;
         let mut pace = Pace::default();
         let mut doc = scorer.doc();
         while doc != TERMINATED {
@@ -348,19 +284,11 @@ impl Weight for TextQuery {
         Ok(())
     }
 
-    fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
-        self.explanation(reader, doc)?.ok_or_else(|| {
-            tantivy::TantivyError::InvalidArgument(format!("document {doc} does not match"))
-        })
-    }
-}
-
-impl TextQuery {
     fn score_segment(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<TextScorer> {
         Ok(TextScorer::new(
             self.clause_docs(reader, boost)?,
             self.minimum,
-            norms(reader, &self.path),
+            self.norms(reader),
             &self.stats.norm_cache(),
         ))
     }
@@ -392,8 +320,10 @@ impl TextQuery {
                 postings.push(place);
             }
             // Lucene's `BM25Scorer.weight`: the boosts, then the idf, in `f32`.
-            let weight = boost * self.boost * clause.boost * clause.idf;
-            clauses.push(ClauseDocs::new(postings, clause.clone(), weight));
+            let boost = boost * self.boost * clause.boost;
+            let weight = self.stats.boost(boost) * clause.idf;
+            let terms = Terms::of(self.stats, &clause.held, boost);
+            clauses.push(ClauseDocs::new(postings, clause.clone(), weight, terms));
         }
         Ok(clauses)
     }
@@ -453,7 +383,8 @@ fn u64_f64(value: u64) -> f64 {
     value.as_()
 }
 
-fn u32_f32(value: u32) -> f32 {
+#[must_use]
+pub fn u32_f32(value: u32) -> f32 {
     value.as_()
 }
 

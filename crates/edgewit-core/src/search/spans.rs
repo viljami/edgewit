@@ -10,9 +10,9 @@ use super::{
     compile::{Compiled, Context, access::check_phrase, shard_error},
     limits::{max_clauses, too_many},
     places::expand,
-    text::{doc_freq, stats_of, text_term},
+    text::{held_by, stats_of, text_term},
 };
-use crate::error::IndexError;
+use crate::{error::IndexError, similarity::Held};
 pub use part::Part;
 
 /// What stands at a place of a phrase.
@@ -88,10 +88,10 @@ pub fn compile(ctx: &Context<'_>, query: &Spans) -> Result<Compiled, IndexError>
 pub fn of_part(ctx: &Context<'_>, path: &str, part: Part<Placed>, boost: f32) -> Compiled {
     let terms: BTreeSet<&Term> = part.words().into_iter().map(|word| &word.term).collect();
     let stats = stats_of(ctx, path);
-    let mut doc_freqs: Vec<u64> = terms.iter().map(|term| doc_freq(ctx, term)).collect();
-    doc_freqs.retain(|doc_freq| *doc_freq > 0);
+    let held = terms.iter().map(|term| held_by(ctx, stats.weighing, term));
+    let held: Vec<Held> = held.filter(|term| term.documents > 0).collect();
     // Without a text in the field there is nothing to weigh the spans by, when the words are from another field.
-    if doc_freqs.is_empty() || stats.doc_count == 0 {
+    if held.is_empty() || stats.doc_count == 0 {
         return Box::new(EmptyQuery);
     }
     Box::new(SpansQuery {
@@ -99,8 +99,8 @@ pub fn of_part(ctx: &Context<'_>, path: &str, part: Part<Placed>, boost: f32) ->
         path: path.to_owned(),
         part,
         boost,
-        idf: stats.phrase_idf(&doc_freqs),
-        doc_freqs,
+        idf: stats.phrase_idf(&held),
+        held,
         stats,
     })
 }

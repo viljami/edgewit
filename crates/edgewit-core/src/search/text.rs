@@ -1,10 +1,8 @@
 //! Full-text queries for one shard (ADR 0011): query text analyzed with the field's search analyzer and scored with
 //! BM25 as OpenSearch scores it (`bm25`). On a field that is not `text`, `match` is a `term` query.
 
-use std::convert::Infallible;
-
 use tantivy::{
-    Searcher, Term,
+    Term,
     query::{AllQuery, ConstScoreQuery, EmptyQuery},
 };
 
@@ -13,15 +11,18 @@ use super::{
     by_word::{self, by_word},
     compile::{self, Compiled, Context, shard_error},
     full_text::{Match, MatchPhrase, Operator},
-    minimum, pairs,
-    statistics::Key,
-    unreadable,
+    minimum, pairs, unreadable,
 };
 use crate::{
     analysis::{Analyzer, Token},
     fields,
     mapping::{FieldType, Seeks, TextField},
+    similarity::Held,
 };
+
+mod counted;
+
+pub(super) use counted::{doc_freq, held_by, stats_of};
 
 /// `term` on a `text` field: the exact token, scored with BM25.
 #[must_use]
@@ -396,33 +397,31 @@ fn clause(
         .iter()
         .map(|(text, position)| (text_term(ctx, path, text), *position))
         .collect();
-    let doc_freqs: Vec<u64> = terms.iter().map(|(term, _)| doc_freq(ctx, term)).collect();
+    let held: Vec<Held> = terms
+        .iter()
+        .map(|(term, _)| held_by(ctx, stats.weighing, term))
+        .collect();
     // The boost of a field is that of its words, not of its phrases.
-    let (idf, boost) = match doc_freqs.as_slice() {
-        [doc_freq] => (stats.idf(*doc_freq), boost * ctx.mappings.boost(path)),
-        _ => (stats.phrase_idf(&doc_freqs), boost),
+    let (idf, boost) = match held.as_slice() {
+        [term] => (stats.idf(term.documents), boost * ctx.mappings.boost(path)),
+        _ => (stats.phrase_idf(&held), boost),
     };
     Clause {
         terms,
         others: Vec::new(),
         boost,
         idf,
-        doc_freqs,
+        held,
         slop: 0,
     }
 }
 
-/// How many documents hold `word` at `path`.
-pub(super) fn term_doc_freq(ctx: &Context<'_>, path: &str, word: &str) -> u64 {
-    doc_freq(ctx, &text_term(ctx, path, word))
-}
-
-/// `word` at `path`, weighed as if `doc_freq` documents held it.
+/// `word` at `path`, weighed as if the field had it as often as `held` says.
 pub(super) fn term_among(
     ctx: &Context<'_>,
     path: &str,
     word: &str,
-    (doc_freq, stats): (u64, Stats),
+    (held, stats): (Held, Stats),
     boost: f32,
 ) -> Compiled {
     Box::new(TextQuery {
@@ -432,36 +431,14 @@ pub(super) fn term_among(
             terms: vec![(text_term(ctx, path, word), 0)],
             others: Vec::new(),
             boost: boost * ctx.mappings.boost(path),
-            idf: stats.idf(doc_freq),
-            doc_freqs: vec![doc_freq],
+            idf: stats.idf(held.documents),
+            held: vec![held],
             slop: 0,
         }],
         minimum: 1,
         boost: 1.0,
         stats,
     })
-}
-
-/// The collection statistics text scores with: this shard's, or with `dfs_query_then_fetch` every shard's summed.
-pub(super) fn stats_of(ctx: &Context<'_>, path: &str) -> Stats {
-    let read = |searcher: &Searcher| {
-        let stats = Stats::collect(searcher, path);
-        Ok::<_, Infallible>([stats.doc_count, stats.sum_total_term_freq, 0])
-    };
-    let Ok([doc_count, sum_total_term_freq, _]) = ctx.counted(|| Key::Text(path.to_owned()), read);
-    Stats {
-        weighing: ctx.mappings.weighing(path),
-        doc_count,
-        sum_total_term_freq,
-    }
-}
-
-/// How many documents hold `term`: on this shard, or with `dfs_query_then_fetch` on every shard.
-pub(super) fn doc_freq(ctx: &Context<'_>, term: &Term) -> u64 {
-    let read =
-        |searcher: &Searcher| Ok::<_, Infallible>([searcher.doc_freq(term).unwrap_or(0), 0, 0]);
-    let Ok([holding, ..]) = ctx.counted(|| Key::Term(term.clone()), read);
-    holding
 }
 
 /// The tokens of `text` for the `text` field at `path`, with their positions: what a phrase query on it

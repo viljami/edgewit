@@ -7,7 +7,7 @@ use super::{
     IndexSettings, PARTITION_SIZE, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis, flat,
     lenient, without_effect,
 };
-use crate::{analysis::definitions, error::IndexError, mapping::Mappings};
+use crate::{analysis::definitions, error::IndexError, mapping::Mappings, similarity};
 
 /// A `PUT /{index}/_settings` body.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,7 +93,10 @@ impl IndexSettings {
             .filter(|key| {
                 [SHARDS, TIMESTAMP_FIELD, REPLICATION_TYPE, PARTITION_SIZE].contains(key)
                     || without_effect::is_fixed(key)
-                    || (!closed && (lenient::has(key) || key.starts_with(definitions::PREFIX)))
+                    || (!closed
+                        && (lenient::has(key)
+                            || key.starts_with(definitions::PREFIX)
+                            || key.starts_with(similarity::PREFIX)))
             })
             .collect();
         if !fixed.is_empty() {

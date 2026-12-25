@@ -31,7 +31,7 @@ use crate::{
     fields,
     mapping::{FieldType, Mappings},
     shard::Shard,
-    stop,
+    similarity, stop,
 };
 
 /// What Lucene says of a document that has the words of a phrase, but not side by side.
@@ -321,19 +321,13 @@ pub fn tree(explanation: &Explanation) -> Value {
 }
 
 fn node(mut fields: Map<String, Value>) -> Value {
-    let description = fields.remove("description").unwrap_or_default();
+    let mut description = fields.remove("description").unwrap_or_default();
     let mut value = fields.remove("value").unwrap_or_default();
-    let counted = description
-        .as_str()
-        .is_some_and(|text| text.starts_with("n, ") || text.starts_with("N, "));
-    if let Some(number) = value.as_f64() {
-        let number: f32 = number.as_();
-        value = if counted {
-            let count: u64 = number.round().as_();
-            json!(count)
-        } else {
-            score_value(number)
-        };
+    if let Some((count, what)) = description.as_str().and_then(similarity::counted) {
+        value = count.into();
+        description = what.into();
+    } else if let Some(number) = value.as_f64() {
+        value = score_value(number.as_());
     }
     let details: Vec<Value> = match fields.remove("details") {
         Some(Value::Array(details)) => details
