@@ -9,7 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **The last analysis parts.** `hyphenation_decompounder`, then the filters for payloads.
+1. **The last analysis parts.** The filters for payloads: `delimited_payload`, `delimited_term_freq` and `type_as_payload`.
 
 ## Smaller steps
 
