@@ -65,7 +65,9 @@ async fn nested_searches_that_read_too_much_are_refused_and_the_node_goes_on() {
     let kept = used().await;
     assert!((500 * 4..10_000).contains(&kept), "{kept}");
 
-    let refused = search(json!({"match_all": {}})).await;
+    // Scores of a function are worked out from the objects themselves.
+    let weighted = json!({"function_score": {"query": {"match_all": {}}, "weight": 2}});
+    let refused = search(weighted).await;
     refused.assert_status(StatusCode::TOO_MANY_REQUESTS);
     let error = refused.json::<Value>();
     let cause = &error["error"]["root_cause"][0];
@@ -87,7 +89,8 @@ async fn nested_searches_that_read_too_much_are_refused_and_the_node_goes_on() {
 
     // What the columns tell needs no objects (ADR 0219).
     let of_one = json!({"term": {"items.k": "k1"}});
-    for (query, total) in [(json!({"bool": {"must_not": [of_one]}}), 499), (of_one, 1)] {
+    let others = json!({"bool": {"must_not": [of_one]}});
+    for (query, total) in [(json!({"match_all": {}}), 500), (others, 499), (of_one, 1)] {
         let answer = search(query).await;
         answer.assert_status_ok();
         assert_eq!(answer.json::<Value>()["hits"]["total"]["value"], total);

@@ -17,6 +17,7 @@ use crate::{
 };
 
 mod by_object;
+mod columns;
 
 struct Index {
     _dir: tempfile::TempDir,
