@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.19.0](https://github.com/viljami/edgewit/compare/v19.18.0...v19.19.0) - 2026-12-25
+
+### Added
+
+- refused queries name every cause in OpenSearch's words
+
 ## [19.18.0](https://github.com/viljami/edgewit/compare/v19.17.0...v19.18.0) - 2026-12-25
 
 ### Added
