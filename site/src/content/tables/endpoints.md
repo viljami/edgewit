@@ -154,6 +154,8 @@
 
 | `GET`, `POST [/{index}]/_search/template`, `[/{index}]/_msearch/template`, `/_render/template[/{id}]` | [Search templates](../../guides/search-templates/) in mustache (13.2.0) |
 
+| `GET`, `POST [/{index}]/_rank_eval` | [How well searches rank](../../guides/measuring-a-ranking/) rated documents: `precision`, `recall`, `mean_reciprocal_rank`, `dcg`, `expected_reciprocal_rank`, with templates (vNEXT) |
+
 | `PUT`, `POST /_scripts/{id}[/{context}]`, `GET`, `DELETE /_scripts/{id}` | Stored search templates; `lang` is `mustache` (13.2.0) |
 
 | `PUT`, `GET`, `DELETE /_search/pipeline/{id}`, `GET /_search/pipeline` | [Search pipelines](../../guides/search-pipelines/) with seven processors, `?search_pipeline=` and `index.search.default_pipeline` (14.3.0) |

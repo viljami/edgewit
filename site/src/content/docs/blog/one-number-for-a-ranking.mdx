@@ -1,0 +1,40 @@
+---
+title: 'One number for a ranking'
+description: 'Edgewit now has _rank_eval: six notes, seven ratings, and three versions of a query that score 0.55, 0.91 and 0.96.'
+date: 2026-12-25T18:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Is the new query better, or only different? Seven ratings answer it: the three versions of a query in this post score 0.55, 0.91 and 0.96.'
+---
+
+A search for "pump pressure" gives the order list second. The note that says "Pump 4 lost pressure" is not found at all: the
+words stand in its title, and the query reads the text.
+
+So the query gets a second field. Now the note is first. But what happened to "boiler alarm", which worked yesterday?
+
+## Ratings instead of opinions
+
+Seven ratings settle it. For each of the two searches, someone who knows the boiler room says how much each note helps, from 0
+to 3. `_rank_eval` runs both searches and compares the order of the hits with the ratings:
+
+| Fields searched | "pump pressure" finds | "boiler alarm" finds | Score |
+|---|---|---|---|
+| `text` | 2, 5, 3 | 6, 4, 3 | 0.55 |
+| `title`, `text` | 1, 2, 5, 3 | 6, 3, 4 | 0.91 |
+| `title^3`, `text` | 1, 3, 2, 5 | 3, 4, 6 | 0.96 |
+
+The best order there is scores 1. The third version puts the alarm in the boiler room first, and pays for it with notes 2 and 3
+in the wrong order for "pump pressure". The answer shows both, search by search.
+
+OpenSearch 3.10.1 gives the same scores for all three, to the last digit.
+
+## What it took
+
+Edgewit had most of the parts. [Templates](../../guides/search-templates/) write the searches, and `_msearch` runs them, in a
+cluster and with the rights of whoever asks. What was missing is the arithmetic of five metrics, and errors that say where a
+request went wrong: 64 of them are compared with OpenSearch's, down to the column.
+
+The seven ratings can go into the tests of your application. When someone changes the query next year, the number tells them what
+they broke.
+
+The guide has the whole request: [Measuring a ranking](../../guides/measuring-a-ranking/).
