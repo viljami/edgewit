@@ -9,8 +9,10 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Errors of invalid queries and templates, word for word.** A query that does not parse and an index template with a wrong
-   setting are refused with OpenSearch's status and type, but not yet with its whole text.
+1. **Errors of invalid index templates, word for word.** A template with a wrong setting is refused with OpenSearch's status,
+   but not yet with its type and whole text. Queries have both since vNEXT.
+2. **Queries that OpenSearch refuses, refused.** Edgewit still answers some, such as a `term` with a list or a
+   `geo_distance` of 0 metres. This is a major version, because a search that works today will fail.
 
 ## Later, if you need it
 
