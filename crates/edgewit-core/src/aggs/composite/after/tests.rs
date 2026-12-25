@@ -72,6 +72,16 @@ fn a_histogram_reads_numbers(#[case] source: Value, #[case] value: Value, #[case
     assert_eq!(after(&source, &Typed::Unmapped, &value), expected);
 }
 
+/// Recorded on OpenSearch 3.10.1. The tile 3/2/3 has the number below; a number stands for itself.
+#[rstest]
+#[case::tile(json!("3/2/3"), "864691129528877059")]
+#[case::number(json!(5), "5")]
+#[case::text(json!("x"), "! Invalid geotile_grid hash string of x. Must be three integers in a form \"zoom/x/y\".")]
+fn a_map_reads_tiles(#[case] value: Value, #[case] expected: &str) {
+    let source = json!({"geotile_grid": {"field": "f"}});
+    assert_eq!(after(&source, &Typed::Unmapped, &value), expected);
+}
+
 #[rstest]
 #[case::text(json!("02.01.1970"), "82800000")]
 #[case::math(json!("01.01.1970||+1d"), "82800000")]

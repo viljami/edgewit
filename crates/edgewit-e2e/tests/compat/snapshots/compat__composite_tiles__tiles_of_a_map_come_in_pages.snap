@@ -1,0 +1,76 @@
+---
+source: crates/edgewit-e2e/tests/compat/composite_tiles.rs
+expression: "lines.join(\"\\n\")"
+---
+{"sources":[{"g":{"geotile_grid":{"field":"p"}}}]}
+  {"g":"7/0/0"} 1 8.0, {"g":"7/37/48"} 2 7.0, {"g":"7/64/64"} 1 6.0, {"g":"7/72/37"} 3 7.0, {"g":"7/127/127"} 1 7.0 | after {"g":"7/127/127"}
+{"sources":[{"g":{"geotile_grid":{"field":"p","precision":3}}}]}
+  {"g":"3/0/0"} 1 8.0, {"g":"3/2/3"} 2 7.0, {"g":"3/4/2"} 3 7.0, {"g":"3/4/4"} 1 6.0, {"g":"3/7/7"} 1 7.0 | after {"g":"3/7/7"}
+{"sources":[{"g":{"geotile_grid":{"field":"p","precision":29}}}]}
+  {"g":"29/0/0"} 1 8.0, {"g":"29/158227788/201878335"} 2 7.0, {"g":"29/268435456/268435456"} 1 6.0, {"g":"29/305628679/155398767"} 2 5.0, {"g":"29/305643592/155398767"} 1 2.0, {"g":"29/536870911/536870911"} 1 7.0 | after {"g":"29/536870911/536870911"}
+{"sources":[{"g":{"geotile_grid":{"field":"p","precision":"3"}}}]}
+  {"g":"3/0/0"} 1 8.0, {"g":"3/2/3"} 2 7.0, {"g":"3/4/2"} 3 7.0, {"g":"3/4/4"} 1 6.0, {"g":"3/7/7"} 1 7.0 | after {"g":"3/7/7"}
+{"sources":[{"g":{"geotile_grid":{"field":"p","precision":"100km"}}}]}
+  400 Bad Request "x_content_parse_exception": "[1:94] [geotile_grid] failed to parse field [precision]" < "x_content_parse_exception" < "number_format_exception": "For input string: \"100km\""
+{"sources":[{"g":{"geotile_grid":{"field":"p","precision":30}}}]}
+  400 Bad Request "x_content_parse_exception": "[1:94] [geotile_grid] failed to parse field [precision]" < "x_content_parse_exception" < "illegal_argument_exception": "Invalid geotile_grid precision of 30. Must be between 0 and 29."
+{"sources":[{"g":{"geotile_grid":{"field":"p","precision":-1}}}]}
+  400 Bad Request "x_content_parse_exception": "[1:94] [geotile_grid] failed to parse field [precision]" < "x_content_parse_exception" < "illegal_argument_exception": "Invalid geotile_grid precision of -1. Must be between 0 and 29."
+{"sources":[{"g":{"geotile_grid":{"field":"p","precision":"x"}}}]}
+  400 Bad Request "x_content_parse_exception": "[1:94] [geotile_grid] failed to parse field [precision]" < "x_content_parse_exception" < "number_format_exception": "For input string: \"x\""
+{"sources":[{"g":{"geotile_grid":{"field":"p","precision":3,"order":"desc"}}}]}
+  {"g":"3/7/7"} 1 7.0, {"g":"3/4/4"} 1 6.0, {"g":"3/4/2"} 3 7.0, {"g":"3/2/3"} 2 7.0, {"g":"3/0/0"} 1 8.0 | after {"g":"3/0/0"}
+{"sources":[{"g":{"geotile_grid":{"field":"p","precision":3,"missing_bucket":true}}}]}
+  {"g":null} 1 5.0, {"g":"3/0/0"} 1 8.0, {"g":"3/2/3"} 2 7.0, {"g":"3/4/2"} 3 7.0, {"g":"3/4/4"} 1 6.0, {"g":"3/7/7"} 1 7.0 | after {"g":"3/7/7"}
+{"sources":[{"g":{"geotile_grid":{"field":"p","precision":3,"missing_bucket":true,"missing_order":"last"}}}]}
+  {"g":"3/0/0"} 1 8.0, {"g":"3/2/3"} 2 7.0, {"g":"3/4/2"} 3 7.0, {"g":"3/4/4"} 1 6.0, {"g":"3/7/7"} 1 7.0, {"g":null} 1 5.0 | after {"g":null}
+{"sources":[{"g":{"geotile_grid":{"field":"p","precision":3,"missing_bucket":true,"order":"desc","missing_order":"first"}}}]}
+  {"g":null} 1 5.0, {"g":"3/7/7"} 1 7.0, {"g":"3/4/4"} 1 6.0, {"g":"3/4/2"} 3 7.0, {"g":"3/2/3"} 2 7.0, {"g":"3/0/0"} 1 8.0 | after {"g":"3/0/0"}
+{"sources":[{"g":{"geotile_grid":{"field":"nope","precision":3}}}]}
+   | after null
+{"sources":[{"g":{"geotile_grid":{"field":"nope","precision":3,"missing_bucket":true}}}]}
+  {"g":null} 8 36.0 | after {"g":null}
+{"size":1,"sources":[{"g":{"geotile_grid":{"field":"p","precision":3}}}]}
+  {"g":"3/0/0"} 1 8.0 | after {"g":"3/0/0"}
+{"size":1,"after":{"g":"3/2/3"},"sources":[{"g":{"geotile_grid":{"field":"p","precision":3}}}]}
+  {"g":"3/4/2"} 3 7.0 | after {"g":"3/4/2"}
+{"after":{"g":"3/4/2"},"sources":[{"g":{"geotile_grid":{"field":"p","precision":3,"order":"desc"}}}]}
+  {"g":"3/2/3"} 2 7.0, {"g":"3/0/0"} 1 8.0 | after {"g":"3/0/0"}
+{"after":{"g":"4/2/3"},"sources":[{"g":{"geotile_grid":{"field":"p","precision":3}}}]}
+   | after null
+{"after":{"g":"3/99/99"},"sources":[{"g":{"geotile_grid":{"field":"p","precision":3}}}]}
+   | after null
+{"after":{"g":5},"sources":[{"g":{"geotile_grid":{"field":"p","precision":3}}}]}
+  {"g":"3/0/0"} 1 8.0, {"g":"3/2/3"} 2 7.0, {"g":"3/4/2"} 3 7.0, {"g":"3/4/4"} 1 6.0, {"g":"3/7/7"} 1 7.0 | after {"g":"3/7/7"}
+{"after":{"g":null},"sources":[{"g":{"geotile_grid":{"field":"p","precision":3,"missing_bucket":true}}}]}
+  {"g":"3/0/0"} 1 8.0, {"g":"3/2/3"} 2 7.0, {"g":"3/4/2"} 3 7.0, {"g":"3/4/4"} 1 6.0, {"g":"3/7/7"} 1 7.0 | after {"g":"3/7/7"}
+{"after":{"g":null},"sources":[{"g":{"geotile_grid":{"field":"p","precision":3}}}]}
+  400 Bad Request "illegal_argument_exception": "Invalid value for [after.g], expected comparable, got [null]" < "search_phase_execution_exception"
+{"after":{"g":"x"},"sources":[{"g":{"geotile_grid":{"field":"p","precision":3}}}]}
+  400 Bad Request "illegal_argument_exception": "Invalid geotile_grid hash string of x. Must be three integers in a form \"zoom/x/y\"." < "search_phase_execution_exception"
+{"after":{"g":"3/2"},"sources":[{"g":{"geotile_grid":{"field":"p","precision":3}}}]}
+  400 Bad Request "illegal_argument_exception": "Invalid geotile_grid hash string of 3/2. Must be three integers in a form \"zoom/x/y\"." < "search_phase_execution_exception"
+{"sources":[{"g":{"geotile_grid":{"field":"p","precision":3}}},{"k":{"terms":{"field":"k"}}}]}
+  {"g":"3/2/3","k":"a"} 1 3.0, {"g":"3/2/3","k":"c"} 1 4.0, {"g":"3/4/2","k":"a"} 1 1.0, {"g":"3/4/2","k":"b"} 1 2.0, {"g":"3/4/2","k":"c"} 1 4.0, {"g":"3/7/7","k":"z"} 1 7.0 | after {"g":"3/7/7","k":"z"}
+{"sources":[{"k":{"terms":{"field":"k","missing_bucket":true}}},{"g":{"geotile_grid":{"field":"p","precision":3,"missing_bucket":true}}}]}
+  {"g":"3/0/0","k":null} 1 8.0, {"g":"3/4/4","k":null} 1 6.0, {"g":"3/2/3","k":"a"} 1 3.0, {"g":"3/4/2","k":"a"} 1 1.0, {"g":"3/4/2","k":"b"} 1 2.0, {"g":"3/2/3","k":"c"} 1 4.0, {"g":"3/4/2","k":"c"} 1 4.0, {"g":null,"k":"d"} 1 5.0, {"g":"3/7/7","k":"z"} 1 7.0 | after {"g":"3/7/7","k":"z"}
+{"size":2,"after":{"g":"3/4/2","k":"a"},"sources":[{"g":{"geotile_grid":{"field":"p","precision":3}}},{"k":{"terms":{"field":"k"}}}]}
+  {"g":"3/4/2","k":"b"} 1 2.0, {"g":"3/4/2","k":"c"} 1 4.0 | after {"g":"3/4/2","k":"c"}
+{"sources":[{"g":{"geotile_grid":{"field":"elsewhere","precision":3}}}]}
+  {"g":"3/0/0"} 1 8.0, {"g":"3/2/3"} 2 7.0, {"g":"3/4/2"} 3 7.0, {"g":"3/4/4"} 1 6.0, {"g":"3/7/7"} 1 7.0 | after {"g":"3/7/7"}
+{"sources":[{"g":{"geotile_grid":{"field":"p","precision":3,"bounds":{"top_left":[0,90],"bottom_right":[30,0]}}}}]}
+  {"g":"3/4/2"} 3 7.0, {"g":"3/4/4"} 1 6.0 | after {"g":"3/4/4"}
+{"sources":[{"g":{"geotile_grid":{"field":"p","bounds":5}}}]}
+  400 Bad Request "x_content_parse_exception": "[1:91] [geotile_grid] bounds doesn't support values of type: VALUE_NUMBER" < "x_content_parse_exception"
+{"sources":[{"g":{"geotile_grid":{"field":"p","format":"x"}}}]}
+  400 Bad Request "x_content_parse_exception": "[1:82] [geotile_grid] unknown field [format]" < "x_content_parse_exception"
+{"sources":[{"g":{"geotile_grid":{"field":"p","shard_size":3}}}]}
+  400 Bad Request "x_content_parse_exception": "[1:82] [geotile_grid] unknown field [shard_size]" < "x_content_parse_exception"
+{"sources":[{"g":{"geotile_grid":{"field":"p","size":3}}}]}
+  400 Bad Request "x_content_parse_exception": "[1:82] [geotile_grid] unknown field [size]" < "x_content_parse_exception"
+{"sources":[{"g":{"geotile_grid":{"field":"f"}}}]}
+  400 Bad Request "illegal_argument_exception": "Field [f] of type [double] is not supported for aggregation [geotile_grid]" < "search_phase_execution_exception"
+{"sources":[{"g":{"geotile_grid":{"field":"k"}}}]}
+  400 Bad Request "illegal_argument_exception": "Field [k] of type [keyword] is not supported for aggregation [geotile_grid]" < "search_phase_execution_exception"
+{"sources":[{"g":{"geohash_grid":{"field":"p"}}}]}
+  400 Bad Request "parsing_exception": "invalid source type: geohash_grid" < "x_content_parse_exception"
