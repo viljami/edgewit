@@ -3,7 +3,7 @@ title: The newest and the nearest first
 description: Rank search hits by how recent or how near they are, with distance_feature.
 ---
 
-Two events match "jazz". One is tonight, around the corner. The other is next year, two countries away. `distance_feature` (vNEXT) adds to the score of what is near a date or a place:
+Two events match "jazz". One is tonight, around the corner. The other is next year, two countries away. `distance_feature` (17.1.0) adds to the score of what is near a date or a place:
 
 ```bash
 curl -X PUT 'localhost:9200/events' -H 'content-type: application/json' -d '{

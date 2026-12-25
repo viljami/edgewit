@@ -3,7 +3,7 @@ title: Filters with values from documents
 description: Filter by a list that is kept in another document or index, with a terms lookup.
 ---
 
-Ann follows 800 people. Her timeline shows what they wrote. The application could send 800 names with each search, or say where they are (vNEXT):
+Ann follows 800 people. Her timeline shows what they wrote. The application could send 800 names with each search, or say where they are (17.1.0):
 
 ```bash
 curl -X PUT 'localhost:9200/posts' -H 'content-type: application/json' -d '{
