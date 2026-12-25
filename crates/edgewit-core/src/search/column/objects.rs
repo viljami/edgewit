@@ -119,12 +119,12 @@ impl Objects {
                 starts.extend(outer.map(|_| start));
                 continue;
             }
-            let from = starts.len();
             for count in each.iter().flat_map(|each| each.values_for_doc(doc)) {
                 starts.push(start);
                 start = start.saturating_add(DocId::try_from(count).unwrap_or(DocId::MAX));
             }
-            if starts.len() - from != outer.len() || start != inner.end {
+            // Those in no object are not among the numbers.
+            if start != inner.end {
                 return Ok(None);
             }
         }

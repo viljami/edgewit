@@ -268,7 +268,7 @@ pub fn told_objects(
     path: &str,
     reader: &SegmentReader,
 ) -> tantivy::Result<Option<Arc<Objects>>> {
-    if ctx.mappings.restricted.is_some() {
+    if !ctx.mappings.shows_all_values() {
         return Ok(None);
     }
     let levels = levels(ctx.mappings, "", path);
