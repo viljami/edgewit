@@ -32,6 +32,7 @@ fn compiled(body: &Value) -> Result<(), IndexError> {
         "p": payloads, "p2": payloads, "t": {"type": "text"}, "k": {"type": "keyword"},
         "c": {"type": "completion", "analyzer": "a"},
         "quoted": {"type": "text", "search_quote_analyzer": "a"},
+        "spoken": {"type": "text", "analyzer": "a", "search_quote_analyzer": "standard"},
     }}))
     .unwrap();
     meta.mappings.bind(&analyzers).unwrap();
@@ -54,7 +55,11 @@ const NO_NUMBER: &str = "For input string: \"x\"";
 #[case::completion(json!({"match": {"c": "a|x"}}))]
 #[case::phrase(json!({"match_phrase": {"p": "a|x b"}}))]
 #[case::phrase_of_a_field(json!({"match_phrase": {"quoted": "a|x b"}}))]
+#[case::phrase_of_a_completion(json!({"match_phrase": {"c": "a|x b"}}))]
+#[case::phrase_of_a_keyword(json!({"match_phrase": {"k": {"query": "a|x b", "analyzer": "a"}}}))]
 #[case::phrase_prefix(json!({"match_phrase_prefix": {"p": "b a|x"}}))]
+#[case::phrase_prefix_of_a_completion(json!({"match_phrase_prefix": {"c": "a|x b"}}))]
+#[case::phrase_prefix_of_a_keyword(json!({"match_phrase_prefix": {"k": {"query": "a|x b", "analyzer": "a"}}}))]
 #[case::bool_prefix(json!({"match_bool_prefix": {"p": "a|x b"}}))]
 #[case::fields(json!({"multi_match": {"query": "a|x", "fields": ["t", "p"]}}))]
 #[case::cross_fields(json!({"multi_match": {"query": "a|x", "fields": ["p", "p2"], "type": "cross_fields"}}))]
@@ -99,6 +104,8 @@ fn like_a_text(#[case] param: &str) {
 #[case::another_field(json!({"match": {"t": "a|x"}}))]
 #[case::words_of_a_quoted_field(json!({"match": {"quoted": "a|x"}}))]
 #[case::another_analyzer(json!({"match": {"p": {"query": "a|x", "analyzer": "standard"}}}))]
+#[case::another_analyzer_for_a_completion(json!({"match": {"c": {"query": "a|x", "analyzer": "standard"}}}))]
+#[case::phrase_of_a_spoken_field(json!({"multi_match": {"query": "a|x b", "fields": ["spoken"], "type": "phrase"}}))]
 #[case::one_term(json!({"term": {"p": "a|x"}}))]
 #[case::no_field(json!({"match": {"gone": "a|x"}}))]
 fn read(#[case] body: Value) {

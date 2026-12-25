@@ -190,3 +190,59 @@ fn explain_shows_the_attributes_that_filters_read(#[case] filters: &str, #[case]
     let token = &answer["detail"]["tokenfilters"][0]["tokens"][0];
     assert_eq!(token["keyword"], keyword, "{token}");
 }
+
+/// A token has a `payload`, or `null`, once a filter sets them, and `char_group` has a `termFrequency` only then.
+#[rstest]
+#[case::neither("lowercase", &[], None, None)]
+#[case::payload("delimited_payload", &[], Some(json!("[3f 80 0 0]")), None)]
+#[case::payload_before("delimited_payload", &["lowercase"], Some(json!("[3f 80 0 0]")), None)]
+#[case::kind("type_as_payload", &[], Some(json!("[77 6f 72 64]")), None)]
+#[case::frequency("delimited_term_freq", &[], None, Some(json!(1)))]
+fn explain_shows_what_filters_set(
+    #[case] filter: &str,
+    #[case] after: &[&str],
+    #[case] payload: Option<Value>,
+    #[case] frequency: Option<Value>,
+) {
+    let mut filters = vec![filter];
+    filters.extend(after);
+    let body = json!({
+        "tokenizer": {"type": "char_group", "tokenize_on_chars": ["whitespace"]}, "explain": true,
+        "filter": filters, "text": "a|1",
+    });
+
+    let answer = answer(&body, false).unwrap();
+
+    let stages = answer["detail"]["tokenfilters"].as_array().unwrap();
+    let token = &stages.last().unwrap()["tokens"][0];
+    assert_eq!(token.get("payload"), payload.as_ref());
+    assert_eq!(token.get("termFrequency"), frequency.as_ref());
+    let token = &answer["detail"]["tokenizer"]["tokens"][0];
+    assert_eq!(
+        (token.get("payload"), token.get("termFrequency")),
+        (None, None)
+    );
+}
+
+/// The types of the tokens that a filter makes.
+#[rstest]
+#[case::fingerprint("whitespace", json!("fingerprint"), "b a", &["a b fingerprint"])]
+#[case::parts("standard", json!("word_delimiter"), "a_b", &["a <ALPHANUM>", "b <ALPHANUM>"])]
+#[case::synonyms(
+    "whitespace", json!({"type": "synonym_graph", "synonyms": ["ab, x y"]}), "ab",
+    &["x SYNONYM", "ab word", "y SYNONYM"]
+)]
+#[case::shingles("whitespace", json!("shingle"), "a b", &["a word", "a b shingle", "b word"])]
+fn types_of_made_tokens(
+    #[case] tokenizer: &str,
+    #[case] filter: Value,
+    #[case] text: &str,
+    #[case] expected: &[&str],
+) {
+    let body = json!({"tokenizer": tokenizer, "filter": [filter], "text": text});
+    let made = tokens(&body, false).into_iter();
+    let made: Vec<String> = made
+        .map(|(text, _, _, kind, _)| format!("{text} {kind}"))
+        .collect();
+    assert_eq!(made, expected);
+}
