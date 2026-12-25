@@ -12,7 +12,7 @@ const REQUESTS: &[(&str, &str, &str)] = &[
     // Queries.
     ("POST", "/P-1/_search", r#"{"query":{"mtach":{}}}"#),
     ("POST", "/P-1/_search", r#"{"query":{"trem":{}}}"#),
-    ("POST", "/P-1/_search", r#"{"query":{"terms_st":{}}}"#),
+    ("POST", "/P-1/_search", r#"{"query":{"match_phras":{}}}"#),
     ("POST", "/P-1/_search", r#"{"query":{"match_al":{}}}"#),
     ("POST", "/P-1/_search", r#"{"query":{"foo":{}}}"#),
     ("POST", "/P-1/_search", r#"{"query":{"macth_phrase":{}}}"#),
