@@ -9,8 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **OpenSearch's scores for text in `nested` objects on large shards.** Above 10,000 documents, such a score counts the
-   documents that have a word. OpenSearch counts the objects, so some hits come in another order.
+1. **Aggregations over `nested` objects, faster.** `terms` with an `avg` over the 1,000,899 objects of 200,000 documents takes
+   4.1 seconds, because the objects are read from `_source`. OpenSearch takes 64 ms.
 
 ## Later, if you need it
 
