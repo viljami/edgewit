@@ -6,13 +6,9 @@ use crate::analysis::Token;
 /// Words by their positions and how many each spans.
 fn graph(words: &[(u32, u32)]) -> Graph {
     let tokens = words.iter().map(|&(position, length)| Token {
-        text: String::new(),
         position,
-        start: 0,
-        end: 0,
-        kind: "word",
         length,
-        keyword: false,
+        ..Token::default()
     });
     Graph::of(&tokens.collect::<Vec<_>>())
 }

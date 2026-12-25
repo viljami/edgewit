@@ -26,7 +26,7 @@ fn words_are_counted(#[case] value: Value, #[case] expected: Option<i64>) {
     let counter = mapped(&json!({}))
         .counter(&FieldType::Integer, "n")
         .unwrap();
-    assert_eq!(counter.count(&value), expected);
+    assert_eq!(counter.count(&value), expected.map(Ok));
 }
 
 /// An `english` analyzer leaves out `the`, in the middle and at the end, and puts no two words at one position.
@@ -36,7 +36,10 @@ fn words_are_counted(#[case] value: Value, #[case] expected: Option<i64>) {
 fn words_left_out_count_unless_told_otherwise(#[case] gaps: bool, #[case] expected: i64) {
     let mappings = mapped(&json!({"analyzer": "english", "enable_position_increments": gaps}));
     let counter = mappings.counter(&FieldType::Integer, "n").unwrap();
-    assert_eq!(counter.count(&json!("the fox the dog the")), Some(expected));
+    assert_eq!(
+        counter.count(&json!("the fox the dog the")),
+        Some(Ok(expected))
+    );
 }
 
 #[test]

@@ -108,7 +108,7 @@ fn terms_have_a_longest_length(
 ) {
     let term = match too_long(&parts, &"a".repeat(letters)) {
         Some(TooLong::Term(term)) => Some(term.len()),
-        Some(TooLong::Tokens) => panic!("too many tokens"),
+        Some(other) => panic!("{other:?}"),
         None => None,
     };
 

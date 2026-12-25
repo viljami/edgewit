@@ -11,9 +11,8 @@ fn tokens(words: &[(&str, u32, u32)]) -> Vec<Token> {
             position,
             start: at * 10,
             end: at * 10 + text.len(),
-            kind: "word",
             length,
-            keyword: false,
+            ..Token::default()
         })
         .collect()
 }

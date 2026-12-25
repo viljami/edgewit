@@ -148,3 +148,43 @@ fn values_without_tokens_have_length_zero() {
         ])
     );
 }
+
+/// A word that counts three times is there three times, where it stands.
+#[test]
+fn words_that_count_more_than_once() {
+    let counted = with_filter(&json!({"type": "delimited_term_freq"}));
+    let (encoded, length, shared) = encode(&["a|3 b", "a|2"], &counted);
+
+    let (a, b): (String, String) = ("a".into(), "b".into());
+    assert_eq!(
+        read_back(&encoded),
+        [
+            (a.clone(), 0),
+            (a.clone(), 0),
+            (a.clone(), 0),
+            (b, 1),
+            (a.clone(), 102),
+            (a, 102)
+        ]
+    );
+    assert_eq!((length, shared), (6, 0));
+
+    // An index that keeps each word once counts it once.
+    let (encoded, length, _) = encode(&["a|3 b"], &counted.once());
+    assert_eq!((read_back(&encoded).len(), length), (2, 2));
+}
+
+/// Of the words at one place, the first makes the text longer, and the others are left out of its length once.
+#[test]
+fn words_at_one_place_that_count_more_than_once() {
+    let mut definitions = Definitions::default();
+    definitions.set("filter.g.type", &json!("edge_ngram"));
+    definitions.set("filter.g.max_gram", &json!(2));
+    definitions.set("analyzer.a.tokenizer", &json!("whitespace"));
+    definitions.set("analyzer.a.filter", &json!(["delimited_term_freq", "g"]));
+    let analyzers = Analyzers::build(&definitions, Differences::ANY).unwrap();
+    let (encoded, length, shared) = encode(&["ab|3"], &analyzers.analyzer("a").unwrap());
+
+    assert_eq!(read_back(&encoded).len(), 6);
+    assert_eq!((length, shared), (5, 1));
+}
