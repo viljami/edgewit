@@ -6,6 +6,7 @@ use super::{
     ENGLISH_STOP_WORDS, Filter, Lowercase,
     cjk::Bigrams,
     compound::Compound,
+    concatenate::Concatenate,
     delimited::Delimited,
     grams::Grams,
     hunspell::Hunspell,
@@ -28,7 +29,7 @@ use crate::{
 };
 
 /// OpenSearch's token filters that Edgewit does not have.
-const OPENSEARCH_ONLY: [&str; 3] = ["concatenate_graph", "condition", "predicate_token_filter"];
+const OPENSEARCH_ONLY: [&str; 2] = ["condition", "predicate_token_filter"];
 
 /// The filters that OpenSearch has no version of without a definition.
 const NEEDS_SETTINGS: [&str; 13] = [
@@ -139,6 +140,7 @@ impl Filter {
             "cjk_bigram" => Self::CjkBigram(Bigrams::define(params)?),
             "dictionary_decompounder" => Self::Compound(Compound::define(name, params, false)?),
             "hyphenation_decompounder" => Self::Compound(Compound::define(name, params, true)?),
+            "concatenate_graph" => Self::Concatenate(Concatenate::define(params)?),
             "ngram" | "nGram" => Self::Grams(Grams::define(params, Some(differences.ngrams()))?),
             "edge_ngram" => Self::Grams(Grams::define(params, None)?),
             // OpenSearch's words, though it is a filter.

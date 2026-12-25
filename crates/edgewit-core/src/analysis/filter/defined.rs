@@ -115,6 +115,12 @@ impl Defined {
                     let own = before.filters.split_off(chain.filters.len());
                     chains.push(own.into_iter().map(|filter| filter.part).collect());
                 }
+                let joins = |filter: &Filter| matches!(filter, Filter::Concatenate(_));
+                if chains.iter().flatten().any(joins) {
+                    return Err(Refusal::on_use(format!(
+                        "Multiplexing filter [{name}] cannot have a [concatenate_graph] filter"
+                    )));
+                }
                 Ok(Filter::Several(chains))
             }
         }
