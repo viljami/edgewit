@@ -1,5 +1,6 @@
 //! The settings of `index.analysis` by their keys.
 
+use rstest::rstest;
 use serde_json::json;
 
 use super::Definitions;
@@ -41,4 +42,15 @@ fn a_component_without_settings_is_refused() {
         "Failed to get setting group for [index.analysis.filter.] setting prefix and setting [index.analysis.filter.x] \
          because of a missing '.'"
     );
+}
+
+#[rstest]
+#[case::file("filter.f.synonyms_path", true)]
+#[case::list("filter.f.synonyms", false)]
+#[case::other_file("filter.f.stopwords_path", false)]
+#[case::no_filter("analyzer.a.synonyms_path", false)]
+fn synonyms_in_a_file(#[case] key: &str, #[case] expected: bool) {
+    let mut definitions = Definitions::default();
+    definitions.set(key, &json!("a.txt"));
+    assert_eq!(definitions.has_synonyms_file(), expected);
 }

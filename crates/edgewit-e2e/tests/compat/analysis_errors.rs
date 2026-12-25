@@ -118,6 +118,44 @@ async fn hunspell_without_its_dictionary(#[case] mut filter: Value, #[case] whic
     );
 }
 
+/// Lists in files: neither server has these. Edgewit adds the path as the cause; OpenSearch has it in its log.
+#[rstest]
+#[case::stop(json!({"type": "stop", "stopwords_path": "no.txt"}), "IOException while reading stopwords_path: file not readable")]
+#[case::keep(json!({"type": "keep", "keep_words_path": "no.txt"}), "IOException while reading keep_words_path: file not readable")]
+#[case::keep_with_both(json!({"type": "keep", "keep_words_path": "no.txt", "keep_words": ["a"]}), "keep requires either `keep_words` or `keep_words_path` to be configured")]
+#[case::keywords(json!({"type": "keyword_marker", "keywords_path": "no.txt"}), "IOException while reading keywords_path: file not readable")]
+#[case::keywords_and_a_pattern(json!({"type": "keyword_marker", "keywords_path": "no.txt", "keywords_pattern": "a"}), "cannot specify both `keywords_pattern` and `keywords` or `keywords_path`")]
+#[case::articles(json!({"type": "elision", "articles_path": "no.txt"}), "IOException while reading articles_path: file not readable")]
+#[case::common_words(json!({"type": "common_grams", "common_words_path": "no.txt"}), "IOException while reading common_words_path: file not readable")]
+#[case::stems(json!({"type": "stemmer_override", "rules_path": "no.txt"}), "IOException while reading rules_path: file not readable")]
+#[case::parts(json!({"type": "dictionary_decompounder", "word_list_path": "no.txt"}), "IOException while reading word_list_path: file not readable")]
+#[case::letters(json!({"type": "word_delimiter", "type_table_path": "no.txt"}), "IOException while reading type_table_path: file not readable")]
+#[case::words_to_leave(json!({"type": "word_delimiter_graph", "protected_words_path": "no.txt"}), "IOException while reading protected_words_path: file not readable")]
+#[case::synonyms(json!({"type": "synonym", "synonyms_path": "no.txt"}), "Failed to build analyzers: [my] | [my] IOException while reading synonyms_path_path: file not readable")]
+#[case::synonyms_beside_a_list(json!({"type": "synonym_graph", "synonyms_path": "no.txt", "synonyms": ["a, b"]}), "Failed to build analyzers: [my] | [my] IOException while reading synonyms_path: file not readable")]
+#[case::outside(json!({"type": "stop", "stopwords_path": "a/../../no.txt"}), "Resource path must be inside config directory: a/../../no.txt")]
+#[tokio::test]
+async fn files(#[case] filter: Value, #[case] expected: &str) {
+    let analysis = json!({
+        "filter": {"it": filter},
+        "analyzer": {"my": {"tokenizer": "standard", "filter": ["it"]}},
+    });
+
+    let expected = format!("illegal_argument_exception: {expected}");
+    assert_eq!(refused_create(&analysis).await, expected);
+}
+
+#[rstest]
+#[case::mappings(json!({"char_filter": {"it": {"type": "mapping", "mappings_path": "no.txt"}}}), "mappings_path")]
+#[case::analyzer(json!({"analyzer": {"my": {"type": "english", "stopwords_path": "no.txt"}}}), "stopwords_path")]
+#[tokio::test]
+async fn files_of_others(#[case] analysis: Value, #[case] setting: &str) {
+    let expected = format!(
+        "illegal_argument_exception: IOException while reading {setting}: file not readable"
+    );
+    assert_eq!(refused_create(&analysis).await, expected);
+}
+
 #[rstest]
 #[case::tokenizer_of_an_unknown_type(json!({"type": "zz"}), "illegal_argument_exception: Unknown tokenizer type [zz] for [it]")]
 #[case::tokenizer_without_a_type(json!({"max": 1}), "illegal_argument_exception: tokenizer [it] must specify either an analyzer type, or a tokenizer")]

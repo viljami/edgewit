@@ -15,17 +15,13 @@ use crate::{
     json!({"filter": {"f": {"type": "delimited_payload"}}}),
     "filter [delimited_payload] is not supported by Edgewit: see the compatibility page"
 )]
-#[case::file(
-    json!({"filter": {"f": {"type": "stop", "stopwords_path": "stop.txt"}}}),
-    "[stopwords_path] is not supported by Edgewit: see the compatibility page"
-)]
-#[case::synonyms_in_a_file(
-    json!({"filter": {"f": {"type": "synonym_graph", "synonyms_path": "synonyms.txt"}}}),
-    "[synonyms_path] is not supported by Edgewit: see the compatibility page"
-)]
 #[case::synonyms_in_a_set_and_here(
     json!({"filter": {"f": {"type": "synonym", "synonyms": ["a, b"], "synonyms_set": "s"}}}),
     "a synonym filter has either [synonyms] or [synonyms_set], not both"
+)]
+#[case::synonyms_in_a_set_and_a_file(
+    json!({"filter": {"f": {"type": "synonym", "synonyms_path": "a.txt", "synonyms_set": "s"}}}),
+    "a synonym filter has either [synonyms_path] or [synonyms_set], not both"
 )]
 #[case::synonyms_set_for_indexing(
     json!({"filter": {"f": {"type": "synonym", "synonyms_set": "s", "updateable": false}}}),

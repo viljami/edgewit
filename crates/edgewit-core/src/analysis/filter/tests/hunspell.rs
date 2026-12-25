@@ -10,14 +10,18 @@ use crate::analysis::{
     registry::Analyzers,
 };
 
-fn analyzers(locale: &str, given: Differences) -> Result<Arc<Analyzers>, String> {
-    folder();
+fn definitions(locale: &str) -> Definitions {
     let mut definitions = Definitions::default();
     definitions.set("filter.it.type", &json!("hunspell"));
     definitions.set("filter.it.locale", &json!(locale));
     definitions.set("analyzer.a.tokenizer", &json!("whitespace"));
     definitions.set("analyzer.a.filter", &json!(["it"]));
-    Analyzers::build(&definitions, given).map_err(|error| error.reason)
+    definitions
+}
+
+fn analyzers(locale: &str, given: Differences) -> Result<Arc<Analyzers>, String> {
+    folder();
+    Analyzers::build(&definitions(locale), given).map_err(|error| error.reason)
 }
 
 /// The words are counted, and those that have no stem too.
@@ -45,18 +49,17 @@ fn stems_take_from_the_budget(#[case] words: usize, #[case] refused: bool) {
     assert_eq!(analyzer.too_long(&"a ".repeat(words)).is_some(), refused);
 }
 
-/// An index that exists keeps an analyzer whose dictionary is gone, and says so when it is opened.
+/// An index that exists keeps an analyzer whose dictionary is gone, without stems, and says so when it is opened.
 #[test]
 fn a_dictionary_that_is_gone() {
     let reason = "Failed to load hunspell dictionary for locale: gone";
-    assert_eq!(
-        analyzers("gone", Differences::default()).unwrap_err(),
-        reason
-    );
-    let stored = analyzers("gone", Differences::ANY).unwrap();
-    assert_eq!(stored.check_files().unwrap_err().reason, reason);
-    let there = analyzers("large", Differences::ANY).unwrap();
-    assert_eq!(there.check_files(), Ok(()));
+    assert_eq!(analyzers("gone", Differences::ANY).unwrap_err(), reason);
+    let limits = Differences::default();
+    let stored = Analyzers::rebuild(&definitions("gone"), limits, Differences::ANY).unwrap();
+    let cause = stored.check_files().unwrap_err().detail.unwrap().caused_by;
+    assert_eq!(cause.unwrap().reason, reason);
+    let tokens = stored.analyzer("a").unwrap().analyze("a b");
+    assert_eq!(tokens.len(), 2);
 }
 
 /// An updateable filter is for searches only.

@@ -8,7 +8,7 @@ use std::{
 
 use axum::http::{Method, StatusCode};
 use axum_test::TestServer;
-use edgewit_core::{analysis::dictionaries, catalog::Catalog, engine::Engine};
+use edgewit_core::{analysis::files, catalog::Catalog, engine::Engine};
 use rstest::rstest;
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -16,7 +16,7 @@ use tempfile::TempDir;
 /// The folder of all tests here: a process has one.
 static FOLDER: LazyLock<TempDir> = LazyLock::new(|| {
     let folder = tempfile::tempdir().unwrap();
-    dictionaries::read_from(folder.path());
+    files::read_from(folder.path());
     folder
 });
 
@@ -191,7 +191,7 @@ async fn an_index_without_its_dictionary_waits_for_it() {
             let (status, answer) = send(&server, request, body).await;
             assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{request}");
             let reason = "Failed to load hunspell dictionary for locale: gone";
-            assert_eq!(answer["error"]["reason"], reason);
+            assert_eq!(answer["error"]["caused_by"]["reason"], reason);
         }
         let (_, found) = send(&server, "GET /other/_search", &find).await;
         assert_eq!(found["hits"]["total"]["value"], 1);
