@@ -306,3 +306,16 @@ fn an_unreadable_after_is_refused(indices: Indices, #[case] value: Value, #[case
     let refused = search::search(&indices.engine.targets("a,b").unwrap(), &request).unwrap_err();
     assert_eq!(refused.detail.unwrap().cause.unwrap().reason, reason);
 }
+
+#[rstest]
+#[case::false_as_text(json!("false"), json!([true]))]
+#[case::true_as_text(json!("true"), json!([]))]
+#[case::none(json!(null), json!([false, true]))]
+fn booleans_come_after(indices: Indices, #[case] value: Value, #[case] expected: Value) {
+    let source = json!({"terms": {"field": "on", "missing_bucket": true}});
+    let composite = json!({"sources": [{"on": source}], "after": {"on": value}});
+    let page = indices.aggregate(&json!({ "composite": composite }));
+    let buckets = page["buckets"].as_array().unwrap().iter();
+    let keys: Vec<&Value> = buckets.map(|bucket| &bucket["key"]["on"]).collect();
+    assert_eq!(json!(keys), expected);
+}

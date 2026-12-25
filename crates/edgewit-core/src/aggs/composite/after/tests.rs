@@ -89,3 +89,16 @@ fn a_format_reads_dates(
         expected
     );
 }
+
+/// The format of a field in another language has its name before it, which the source does not give.
+#[rstest]
+fn the_format_is_that_of_the_field() {
+    let days = json!({"field": "f", "calendar_interval": "day", "format": "dd MMM yyyy"});
+    let typed = Typed::Date("{de}dd MMM yyyy".to_owned());
+    let read = after(
+        &json!({ "date_histogram": days }),
+        &typed,
+        &json!("01 Mai 1970"),
+    );
+    assert_eq!(read, "10368000000");
+}
