@@ -65,6 +65,14 @@ async fn analyzers(#[case] analysis: Value, #[case] expected: &str) {
 #[case::min_hash_of_empty_sets(json!({"type": "min_hash", "hash_set_size": -1}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] hashSetSize must be greater than zero")]
 #[case::min_hash_of_too_many(json!({"type": "min_hash", "hash_count": 33}), "illegal_argument_exception: [min_hash] hash_count * bucket_count * hash_set_size must be less than or equal to: [16384] but was [16896]")]
 #[case::min_hash_of_a_word(json!({"type": "min_hash", "bucket_count": "x"}), "settings_exception: Failed to parse int setting [bucket_count] with value [x]")]
+#[case::hunspell_without_a_locale(json!({"type": "hunspell"}), "illegal_argument_exception: The 'locale' parameter is required for hunspell token filter. Set it to the hunspell dictionary locale (e.g., 'en_US').")]
+#[case::hunspell_in_another_folder(json!({"type": "hunspell", "locale": "../en"}), "illegal_argument_exception: Invalid locale: [../en]. Only alphanumeric characters, hyphens, and underscores are allowed.")]
+#[case::hunspell_that_ends_with_a_sign(json!({"type": "hunspell", "lang": "en_"}), "illegal_argument_exception: Invalid locale: [en_]. Only alphanumeric characters, hyphens, and underscores are allowed.")]
+#[case::hunspell_of_no_name(json!({"type": "hunspell", "language": ""}), "illegal_argument_exception: Invalid locale: value cannot be null or empty.")]
+#[case::hunspell_path_without_a_locale(json!({"type": "hunspell", "ref_path": "my/words"}), "illegal_argument_exception: When using ref_path, the 'locale' parameter is required for hunspell token filter")]
+#[case::hunspell_path_from_the_root(json!({"type": "hunspell", "ref_path": "/my", "locale": "en"}), "illegal_argument_exception: Invalid ref_path: [/my]. Only alphanumeric characters, hyphens, underscores, and forward slashes are allowed.")]
+#[case::hunspell_path_with_dots(json!({"type": "hunspell", "ref_path": "my/../x", "locale": "en"}), "illegal_argument_exception: Invalid ref_path: [my/../x]. Only alphanumeric characters, hyphens, underscores, and forward slashes are allowed.")]
+#[case::hunspell_updateable_or_not(json!({"type": "hunspell", "locale": "zz", "updateable": "x"}), "illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.")]
 #[case::limit_of_0(json!({"type": "limit", "max_token_count": 0}), "illegal_argument_exception: Failed to build analyzers: [my] | [my] maxTokenCount must be greater than zero")]
 #[case::keep_types_without_types(json!({"type": "keep_types"}), "illegal_argument_exception: keep_types requires `types` to be configured")]
 #[case::keep_types_mode(json!({"type": "keep_types", "types": ["a"], "mode": "x"}), "illegal_argument_exception: `keep_types` tokenfilter mode can only be [include] or [exclude] but was [x].")]
@@ -87,6 +95,27 @@ async fn filters(#[case] filter: Value, #[case] expected: &str) {
     });
 
     assert_eq!(refused_create(&analysis).await, expected);
+}
+
+/// Edgewit adds the reason as the cause; OpenSearch has it in its log.
+#[rstest]
+#[case::by_locale(json!({"locale": "zz_ZZ"}), "locale: zz_ZZ")]
+#[case::in_a_folder(json!({"locale": "zz", "ref_path": "my/words"}), "ref_path [my/words] locale [zz]")]
+#[case::before_the_other_settings(json!({"locale": "zz", "dedup": "x"}), "locale: zz")]
+#[tokio::test]
+async fn hunspell_without_its_dictionary(#[case] mut filter: Value, #[case] which: &str) {
+    filter["type"] = json!("hunspell");
+    let body = json!({"settings": {"analysis": {"filter": {"it": filter}}}});
+    let path = format!("/{}", unique_name("analysis-hunspell"));
+    let (status, answer) = call("PUT", &path, Some(&body.to_string())).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+    assert_eq!(
+        answer["error"]["root_cause"],
+        json!([{
+            "type": "illegal_state_exception",
+            "reason": format!("Failed to load hunspell dictionary for {which}"),
+        }])
+    );
 }
 
 #[rstest]

@@ -122,6 +122,7 @@ fn an_index_that_exists_keeps_its_long_pieces(#[case] settings: &[(&str, Value)]
         ngrams: Some(1),
         shingles: Some(1),
         synonyms: None,
+        stored: false,
     };
 
     assert!(Analyzers::build(&definitions, limits).is_err());

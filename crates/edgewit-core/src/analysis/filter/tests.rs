@@ -74,7 +74,7 @@ fn filters_of_patterns(#[case] filter: Result<Option<Filter>, Refusal>, #[case] 
 
 /// What OpenSearch has and Edgewit does not is refused by name, never accepted and ignored.
 #[rstest]
-#[case(json!({"type": "hunspell"}), "filter [hunspell] is not supported by Edgewit: see the compatibility page")]
+#[case(json!({"type": "delimited_payload"}), "filter [delimited_payload] is not supported by Edgewit: see the compatibility page")]
 #[case(json!({"type": "keep", "keep_words_path": "a.txt"}), "[keep_words_path] is not supported by Edgewit: see the compatibility page")]
 #[case(json!({"type": "dictionary_decompounder", "word_list_path": "a.txt"}), "[word_list_path] is not supported by Edgewit: see the compatibility page")]
 fn filters_that_edgewit_does_not_have(#[case] settings: Value, #[case] reason: &str) {
@@ -147,6 +147,7 @@ fn indic_vowel_signs_become_one(#[case] written: &str, #[case] joined: &str) {
     assert_eq!(after(filter, written), [(joined.to_owned(), 0)]);
 }
 
+mod hunspell;
 mod min_hash;
 mod several;
 
