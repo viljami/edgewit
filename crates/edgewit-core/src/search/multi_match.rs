@@ -375,9 +375,18 @@ pub(super) fn queries(mappings: &Mappings, query: &MultiMatch) -> Vec<Query> {
     if query.kind == Type::CrossFields {
         return vec![cross_fields::rewrite(mappings, query)];
     }
-    resolve(mappings, query)
-        .iter()
-        .map(|(field, weight)| field_query(query, field, query.boost * weight))
+    let each = each_field(mappings, query).into_iter();
+    each.map(|(_, query)| query).collect()
+}
+
+/// The fields that `query` looks into, each with its query.
+pub(super) fn each_field(mappings: &Mappings, query: &MultiMatch) -> Vec<(String, Query)> {
+    let fields = resolve(mappings, query).into_iter();
+    fields
+        .map(|(field, weight)| {
+            let on_field = field_query(query, &field, query.boost * weight);
+            (field, on_field)
+        })
         .collect()
 }
 

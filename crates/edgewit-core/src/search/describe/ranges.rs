@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use super::constant_exists;
+use super::presence::exists;
 use crate::{
     fields,
     mapping::{FieldType, Mappings},
@@ -17,7 +17,7 @@ use crate::{
 pub(super) fn range(mappings: &Mappings, of: &FieldType, range: &Range) -> String {
     let path = &range.field;
     if range.is_unbounded() {
-        return constant_exists(mappings, path);
+        return exists(mappings, path);
     }
     let Ok([low, high]) = ends(now(), of, range) else {
         return path.clone();

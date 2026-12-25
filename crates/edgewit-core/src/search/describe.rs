@@ -13,13 +13,13 @@ use super::{
     combined_fields,
     compile::Context,
     covering::{NUM_TERMS, Needed, TermsSet},
-    cross_fields::Blended,
     fuzzy::Fuzzy,
     match_none::REASON,
     minimum::minimum_should_match,
     more_like_this, normalized,
     query::{Bool, Query},
     runs,
+    slice::encode_id,
     term_pattern::{Kind, TermPattern},
 };
 use crate::{
@@ -27,10 +27,16 @@ use crate::{
     mapping::{FieldType, Mappings, Seeks},
 };
 
+mod columns;
 mod full_text;
+mod multi;
 pub mod places;
+mod points;
+mod presence;
 mod range;
 mod ranges;
+
+pub(super) use multi::only;
 
 const MATCH_ALL: &str =
     "ApproximateScoreQuery(originalQuery=*:*, approximationQuery=Approximate(*:*))";
@@ -61,20 +67,15 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             field,
             values,
             boost,
-        } => {
-            let shown = ranges::terms(mappings, field, values);
-            boosted(
-                shown.unwrap_or_else(|| terms(mappings, field, values)),
-                *boost,
-            )
-        }
+        } => boosted(terms(mappings, field, values), *boost),
         Query::TermsSet(query) => covering(mappings, query),
+        Query::Range(asked) if presence::is_unmapped(mappings, &asked.field) => presence::nothing(),
         Query::Range(asked) => {
             let asked = normalized::range(mappings, asked);
             boosted(range::range(mappings, &asked), asked.boost)
         }
-        Query::Exists { field, boost } => boosted(constant_exists(mappings, field), *boost),
-        Query::Ids { values, boost } => boosted(format!("_id:({})", values.join(" ")), *boost),
+        Query::Exists { field, boost } => boosted(presence::exists(mappings, field), *boost),
+        Query::Ids { values, boost } => boosted(ids(values), *boost),
         Query::Bool(query) => boolean(mappings, query),
         Query::Match(query) => full_text::matched(mappings, query),
         Query::MatchPhrase(query) => match by_word::phrase(mappings, query) {
@@ -94,7 +95,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         } => boosted(best(mappings, queries, *tie_breaker), *boost),
         // Without the fields that the user may not see.
         Query::AllFields(query) | Query::Outside(query) => describe(query, mappings),
-        Query::MatchNone | Query::Refused(_) => format!("MatchNoDocsQuery(\"{REASON}\")"),
+        Query::MatchNone | Query::Refused(_) => presence::nothing(),
         Query::Boosting(query) => boosted(boosting(mappings, query), query.boost),
         Query::FunctionScore(query) => boosted(
             format!(
@@ -107,7 +108,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         Query::CombinedFields(query) => combined_fields::shown(mappings, query),
         Query::CombinedWord(query) => combined_fields::shown_word(query),
         Query::MoreLikeThis(query) => boosted(more_like_this::shown(query), query.boost),
-        Query::Blended(query) => blended(query),
+        Query::Blended(query) => multi::blended(query),
         Query::Places(query) => boosted(
             constant(mappings, &query.field, places::query(query)),
             query.boost,
@@ -117,13 +118,14 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             super::span_query::shown::rule(mappings, &query.rule),
             query.boost,
         ),
-        Query::Intervals(query) => super::intervals::describe(mappings, query).map_or_else(
-            || format!("MatchNoDocsQuery(\"{REASON}\")"),
-            |shown| boosted(shown, query.boost),
-        ),
-        Query::MultiMatch(_) => "multi_match".to_owned(),
+        Query::Intervals(query) => super::intervals::describe(mappings, query)
+            .map_or_else(presence::nothing, |shown| boosted(shown, query.boost)),
+        Query::MultiMatch(query) => multi::shown(mappings, query),
         Query::QueryString(query) => format!("query_string({})", query.query),
         Query::PhrasePrefix(query) => full_text::phrase_prefix(mappings, query),
+        Query::Nested(query) if fields::lookup(mappings, &query.path).is_none() => {
+            "MatchNoDocsQuery(\"\")".to_owned()
+        }
         Query::Nested(query) => boosted(
             format!(
                 "ToParentBlockJoinQuery ({})",
@@ -151,14 +153,6 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
     }
 }
 
-fn blended(query: &Blended) -> String {
-    let each = query.each();
-    let shown: Vec<String> = each
-        .map(|(field, word, boost)| boosted(format!("{field}:{word}"), boost))
-        .collect();
-    format!("({})", shown.join(" | "))
-}
-
 fn boosting(mappings: &Mappings, query: &Boosting) -> String {
     format!(
         "FunctionScoreQuery({}, scored by boost(queryboost(score({}))^{}))",
@@ -166,16 +160,6 @@ fn boosting(mappings: &Mappings, query: &Boosting) -> String {
         describe(&query.negative, mappings),
         java_float(query.negative_boost)
     )
-}
-
-/// An `exists` query, which looks for the field's name in a document where the field keeps no doc values.
-fn constant_exists(mappings: &Mappings, field: &str) -> String {
-    let is_text = matches!(fields::lookup(mappings, field), Some(FieldType::Text(_)));
-    if is_text || mappings.has_doc_values(field) {
-        format!("ConstantScore(FieldExistsQuery [field={field}])")
-    } else {
-        format!("ConstantScore(_field_names:{field})")
-    }
 }
 
 /// A `dis_max` query's.
@@ -190,17 +174,51 @@ fn best(mappings: &Mappings, queries: &[Query], tie_breaker: f32) -> String {
     format!("({}){tie}", shown.join(" | "))
 }
 
+/// The documents with these ids, as OpenSearch codes them.
+fn ids(ids: &[String]) -> String {
+    let coded: BTreeSet<Vec<u8>> = ids.iter().map(|id| encode_id(id)).collect();
+    if coded.is_empty() {
+        return presence::nothing();
+    }
+    let shown: Vec<String> = coded.iter().map(|id| points::bytes(id)).collect();
+    format!("_id:({})", shown.join(" "))
+}
+
 /// The terms of a `terms` query, each once and in order.
 fn terms(mappings: &Mappings, field: &str, values: &[Value]) -> String {
+    if values.is_empty() || presence::is_unmapped(mappings, field) {
+        return presence::nothing();
+    }
+    if field == "_id" {
+        let values: Vec<String> = values.iter().map(text).collect();
+        return ids(&values);
+    }
+    if let Some(shown) =
+        ranges::terms(mappings, field, values).or_else(|| points::terms(mappings, field, values))
+    {
+        return shown;
+    }
     let values = values.iter();
     let listed: BTreeSet<String> = values
         .map(|value| mappings.normalize(field, text(value)))
         .collect();
     let listed: Vec<String> = listed.into_iter().collect();
+    if mappings.is_wildcard(field) {
+        return wild(field, &listed.join("|"));
+    }
     format!("{field}:({})", listed.join(" "))
 }
 
+/// A query on a `wildcard` field.
+fn wild(field: &str, pattern: &str) -> String {
+    format!("WildcardMatchingQuery({field}:\"{pattern}\")")
+}
+
 fn near(mappings: &Mappings, query: &Fuzzy) -> String {
+    let mut names = query.fields.iter().map(|(field, _)| field);
+    if names.all(|field| presence::is_unmapped(mappings, field)) {
+        return presence::nothing();
+    }
     let edits = query.options.fuzziness.distance(&query.value);
     let fields = query.fields.iter();
     let shown: Vec<String> = fields
@@ -211,7 +229,8 @@ fn near(mappings: &Mappings, query: &Fuzzy) -> String {
 
 /// `query` with its boost, as Lucene's `BoostQuery` shows it: `(query)^2.0`.
 pub(super) fn boosted(query: String, boost: f32) -> String {
-    if (boost - 1.0).abs() < f32::EPSILON {
+    // OpenSearch drops a query that finds nothing with its boost.
+    if (boost - 1.0).abs() < f32::EPSILON || query == presence::nothing() {
         query
     } else {
         format!("({query})^{}", java_float(boost))
@@ -235,8 +254,13 @@ fn text(value: &Value) -> String {
 }
 
 fn term(mappings: &Mappings, field: &str, value: &Value) -> String {
+    if presence::is_unmapped(mappings, field) {
+        return presence::nothing();
+    }
     let of_field = mappings.boost(field);
-    if let Some(shown) = ranges::term(mappings, field, value) {
+    if let Some(shown) =
+        ranges::term(mappings, field, value).or_else(|| points::term(mappings, field, value))
+    {
         return boosted(shown, of_field);
     }
     let value = text(value);
@@ -249,7 +273,12 @@ fn term(mappings: &Mappings, field: &str, value: &Value) -> String {
                 shown
             };
         }
-        Some(kind) if range::integer_bounds(kind).is_some() => range::points(field, &value, &value),
+        _ if field == "_id" => ids(&[value]),
+        _ if mappings.is_wildcard(field) => wild(field, &mappings.normalize(field, value)),
+        _ if !mappings.is_indexed(field) => {
+            let bytes = points::bytes(mappings.normalize(field, value).as_bytes());
+            format!("{field}:[{bytes} TO {bytes}]")
+        }
         _ if mappings.is_joined(field) => format!("{field}:{value}"),
         _ => format!(
             "ConstantScore({field}:{})",
@@ -262,6 +291,10 @@ fn term(mappings: &Mappings, field: &str, value: &Value) -> String {
 /// Lucene's `BooleanQuery`: `must` as `+`, `must_not` as `-`, `should` bare and `filter` as `#`, in OpenSearch's
 /// order, a nested one in parentheses, and `~n` for `minimum_should_match`.
 fn boolean(mappings: &Mappings, query: &Bool) -> String {
+    let nothing_asked = query.must.is_empty() && query.should.is_empty() && query.filter.is_empty();
+    if nothing_asked && query.must_not.is_empty() {
+        return boosted(MATCH_ALL.to_owned(), query.boost);
+    }
     let mut clauses = Vec::new();
     let groups: [(&str, &[Query]); 4] = [
         ("+", &query.must),
@@ -273,6 +306,9 @@ fn boolean(mappings: &Mappings, query: &Bool) -> String {
         for clause in group {
             clauses.push(format!("{prefix}{}", within(clause, mappings)));
         }
+    }
+    if nothing_asked {
+        clauses.push("#*:*".to_owned());
     }
     let mut shown = clauses.join(" ");
     if let Some(minimum) = query
@@ -300,7 +336,14 @@ fn within(query: &Query, mappings: &Mappings) -> String {
 fn is_boolean(query: &Query, mappings: &Mappings) -> bool {
     let unboosted = |boost: f32| (boost - 1.0).abs() < f32::EPSILON;
     match query {
-        Query::Bool(query) => unboosted(query.boost),
+        Query::Bool(query) => {
+            let groups = [&query.must, &query.should, &query.filter, &query.must_not];
+            unboosted(query.boost) && groups.iter().any(|group| !group.is_empty())
+        }
+        Query::MultiMatch(query) => {
+            unboosted(query.boost)
+                && multi::only(mappings, query).is_some_and(|query| is_boolean(&query, mappings))
+        }
         Query::Match(query) => {
             if let Some(words) = by_word(mappings, query) {
                 return is_boolean(&words, mappings);
@@ -378,7 +421,20 @@ fn pattern(mappings: &Mappings, query: &TermPattern) -> String {
     if let Some(start) = runs::starting(mappings, query) {
         return describe(&start, mappings);
     }
+    // As in OpenSearch, a `regexp` runs on a field that is not there.
+    let is_regexp = matches!(query.kind, Kind::Regexp(_));
+    if !is_regexp && presence::is_unmapped(mappings, &query.field) {
+        return presence::nothing();
+    }
     let query = normalized::pattern(mappings, query);
+    if mappings.is_wildcard(&query.field) {
+        let pattern = match query.kind {
+            Kind::Prefix => format!("{}*", query.value),
+            Kind::Term | Kind::Wildcard => query.value.clone(),
+            Kind::Regexp(_) => format!("/{}/", query.value),
+        };
+        return boosted(wild(&query.field, &pattern), query.boost);
+    }
     let shown = match query.kind {
         Kind::Prefix => format!("{}:{}*", query.field, query.value),
         Kind::Term | Kind::Wildcard => format!("{}:{}", query.field, query.value),

@@ -14,16 +14,29 @@ use super::{
     Filters, aliased, clauses,
     column::Columns,
     combined_fields, compile,
-    describe::{describe, expanded},
+    describe::{self, describe, expanded},
     filtered,
+    full_text::{Match, MatchPhrase, Operator},
     match_none::REASON,
+    multi_match::Type,
     nested::Nesting,
     now,
+    phrase_prefix::PhrasePrefix,
     query::Query,
     related::Related,
     sort::score_value,
 };
-use crate::{catalog::IndexMeta, error::IndexError, mapping::Mappings, shard::Shard, stop};
+use crate::{
+    catalog::IndexMeta,
+    error::IndexError,
+    fields,
+    mapping::{FieldType, Mappings},
+    shard::Shard,
+    stop,
+};
+
+/// What Lucene says of a document that has the words of a phrase, but not side by side.
+const NO_PHRASE: &str = "no matching phrase";
 
 /// Document `id` of `shard` against `query` (through `meta`'s alias filter): `None` when the document is not
 /// there, else whether it matches and the explanation.
@@ -93,7 +106,21 @@ pub fn at(
                     Query::CombinedFields(query) if combined_fields::is_one_word(mappings, query) => {
                         "no matching term".to_owned()
                     }
-                    _ => format!("{} doesn't match id {doc}", describe(query, mappings)),
+                    Query::MatchPhrase(MatchPhrase { field, query, analyzer, .. })
+                        if has_words(ctx, (reader, doc), &words(field, query, analyzer.as_ref(), false))? =>
+                    {
+                        NO_PHRASE.to_owned()
+                    }
+                    Query::PhrasePrefix(PhrasePrefix { field, query, analyzer, .. })
+                        if has_words(
+                            ctx,
+                            (reader, doc),
+                            &words(field, &query.as_str().into(), analyzer.as_ref(), true),
+                        )? =>
+                    {
+                        NO_PHRASE.to_owned()
+                    }
+                    _ => unmatched(query, mappings, doc),
                 },
                 "details": [],
             }),
@@ -142,13 +169,121 @@ fn shown(query: &Query, mappings: &Mappings, mut tree: Value) -> Value {
             if inner.must.is_empty() && inner.should.is_empty() && inner.must_not.is_empty() =>
         {
             match inner.filter.as_slice() {
-                [only] => format!("{}^0.0", describe(only, mappings)).into(),
-                _ => describe(query, mappings).into(),
+                [only] => format!("{}^0.0", executed(&describe(only, mappings))).into(),
+                _ => executed(&describe(query, mappings)).into(),
             }
         }
-        _ => describe(query, mappings).into(),
+        _ => executed(&describe(query, mappings)).into(),
     };
     tree
+}
+
+/// The words of a phrase, wherever they stand.
+fn words(field: &str, text: &Value, analyzer: Option<&String>, last_is_prefix: bool) -> Match {
+    Match {
+        operator: Operator::And,
+        analyzer: analyzer.cloned(),
+        last_is_prefix,
+        lenient: true,
+        ..Match::new(field, text.clone())
+    }
+}
+
+/// Whether the document has all `words` in a field that is scored.
+fn has_words(
+    ctx: &compile::Context<'_>,
+    (reader, doc): (&SegmentReader, DocId),
+    words: &Match,
+) -> Result<bool, IndexError> {
+    if !is_scored(ctx.mappings, &words.field) {
+        return Ok(false);
+    }
+    let compiled = compile::compile(&Query::Match(words.clone()), ctx)?;
+    let weight = compiled.weight(EnableScoring::disabled_from_searcher(ctx.searcher));
+    let mut scorer = weight
+        .and_then(|weight| weight.scorer(reader, 1.0))
+        .map_err(io)?;
+    Ok(scorer.doc() <= doc && scorer.seek(doc) == doc)
+}
+
+/// Whether the field at `path` is a `text` whose words are scored.
+fn is_scored(mappings: &Mappings, path: &str) -> bool {
+    matches!(fields::lookup(mappings, path), Some(FieldType::Text(text)) if !text.match_only)
+}
+
+/// Why Lucene says that `doc` does not match `query`: the reason that nothing would, if there is one.
+fn unmatched(query: &Query, mappings: &Mappings, doc: DocId) -> String {
+    let shown = executed(&describe(query, mappings));
+    let reason = shown.strip_prefix("MatchNoDocsQuery(\"");
+    if let Some(reason) = reason.and_then(|reason| reason.strip_suffix("\")")) {
+        return reason.to_owned();
+    }
+    let is_one_word = !shown.contains([' ', '*', '~', '"']);
+    match query {
+        Query::FunctionScore(query) => unmatched(&query.query, mappings, doc),
+        Query::Boosting(query) => unmatched(&query.positive, mappings, doc),
+        Query::DisMax { queries, .. } if queries.len() > 1 => "No matching clause".to_owned(),
+        Query::MultiMatch(query) if query.kind != Type::CrossFields => {
+            describe::only(mappings, query).map_or_else(
+                || "No matching clause".to_owned(),
+                |only| unmatched(&only, mappings, doc),
+            )
+        }
+        Query::MatchPhrase(MatchPhrase { field, .. })
+        | Query::PhrasePrefix(PhrasePrefix { field, .. })
+            if is_scored(mappings, field) && shown.contains(":\"") =>
+        {
+            "no matching terms".to_owned()
+        }
+        Query::Term { field, .. }
+        | Query::Match(Match { field, .. })
+        | Query::MatchPhrase(MatchPhrase { field, .. })
+            if is_scored(mappings, field) && is_one_word =>
+        {
+            "no matching term".to_owned()
+        }
+        _ => format!("{shown} doesn't match id {doc}"),
+    }
+}
+
+/// The part of a query, `shown` as [`describe`] does, that looks at a single document: the approximation of a query that
+/// has one, and the doc values of one that can use them. A boost stands behind it without parentheses.
+fn executed(shown: &str) -> String {
+    if let Some((query, boost)) = shown
+        .strip_prefix('(')
+        .and_then(|shown| shown.rsplit_once(")^"))
+        .filter(|(query, boost)| is_closed(query) && !boost.contains(')'))
+    {
+        return format!("{}^{boost}", executed(query));
+    }
+    let part = |wrapper: &str, last: &str| {
+        let (_, part) = shown.strip_prefix(wrapper)?.rsplit_once(last)?;
+        part.strip_suffix(')')
+    };
+    match part("ApproximateScoreQuery(", ", approximationQuery=") {
+        Some("Approximate(*:*)") => "*:*".to_owned(),
+        Some(approximation) => approximation.to_owned(),
+        None => part("IndexOrDocValuesQuery(", ", dvQuery=")
+            .unwrap_or(shown)
+            .to_owned(),
+    }
+}
+
+/// Whether every parenthesis that closes in `text` opened in it.
+fn is_closed(text: &str) -> bool {
+    let mut open = 0_usize;
+    text.chars().all(|symbol| match symbol {
+        '(' => {
+            open += 1;
+            true
+        }
+        ')' if open == 0 => false,
+        ')' => {
+            open -= 1;
+            true
+        }
+        _ => true,
+    })
 }
 
 /// The live document holding `term`.
