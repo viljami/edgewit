@@ -1,0 +1,48 @@
+---
+title: 'Pies, psy, psów'
+description: 'Edgewit now reads Hunspell dictionaries, so a search for a dog finds the dogs in Polish too: 900,000 words in 15 languages, compared with OpenSearch.'
+date: 2026-12-25T20:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'No rule turns "psów" into "pies". A dictionary does, and the one that checks your spelling already knows.'
+---
+
+A Polish shop sells things for dogs. The dog is `pies`, two are `psy`, and "for dogs" is `dla psów`. Someone types `pies`, and
+the page says that nothing was found.
+
+A stemmer takes endings off words. That works for `jumping`, and for most of the 35 languages whose analyzers Edgewit has. It
+cannot work here: only the `p` stays where it was.
+
+## The list already exists
+
+The program that underlines a misspelled word in red has a list of the right ones. LibreOffice and Firefox read theirs in the
+Hunspell format: a file of words, and a file of the endings and beginnings that each may take. Read the other way round, the
+two files lead from `psów` back to `pies`.
+
+| Word | Stems in the dictionary |
+|---|---|
+| `psów` | `pies` |
+| `książkach` | `książka` |
+| `domów` | `dom`, `domówić` |
+
+`domów` is "of the houses", and also "finish what you are saying!". The dictionary does not guess: both stems stand at the
+word's place, and a search for either finds it.
+
+OpenSearch has had this as the token filter `hunspell`. Now Edgewit has it, with the same settings and the same files in a
+folder of the data directory.
+
+## 900,000 words later
+
+The format has grown for 20 years. A German rule adds `ge-` at the front only together with `-t` at the end. A word in capitals
+may have an `ß` where the text has `SS`. A Turkish `I` is not the capital of `i`.
+
+So we let both servers stem the same words: 60,000 in each of 15 languages, with their endings mixed up, and then 1,300 made-up
+dictionaries of random rules. Two differences are left, and we kept both:
+
+- For the Hungarian `kioktatást`, OpenSearch answers `oktat` and `oktatatás`. The second is no word. The first stem was written
+  over the text before the second was read from it. Edgewit answers `oktat` and `kioktatás`.
+- One of the made-up dictionaries turned a prefix into itself, again and again. It stopped the OpenSearch node with a stack
+  overflow. Edgewit stops after five prefixes.
+
+The dictionaries are not part of Edgewit, because each has a licence of its own. The guide shows where they go:
+[Dictionaries](../../guides/custom-analyzers/#dictionaries).

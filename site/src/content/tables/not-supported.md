@@ -17,7 +17,7 @@
 
 | Mapping parameters | a `fielddata_frequency_filter` that leaves words out; `index_options: freqs` on `keyword` |
 
-| Analysis | the filters `condition`, `predicate_token_filter`, `delimited_payload`, `delimited_term_freq`, `type_as_payload`, `concatenate_graph`, `hyphenation_decompounder`, `hunspell`; word lists from files (`*_path`) |
+| Analysis | the filters `condition`, `predicate_token_filter`, `delimited_payload`, `delimited_term_freq`, `type_as_payload`, `concatenate_graph`, `hyphenation_decompounder`; word lists from files (`*_path`) |
 
 | Index APIs | payloads in `_termvectors`; `_cat/pit_segments`; `slice` in `_search_shards` |
 

@@ -9,7 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **The last analysis parts.** `hunspell`, and filters with a condition.
+1. **The last analysis parts.** Word lists from files, then `hyphenation_decompounder` and the filters for payloads.
 
 ## Smaller steps
 

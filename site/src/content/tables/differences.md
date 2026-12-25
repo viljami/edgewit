@@ -21,6 +21,7 @@
 
 | Metadata names | `_id`, `_source` and eight more are refused in a document and a mapping | the same (8.0.0, see [Upgrading to 8.0](../../project/upgrading-to-8/)); `_doc_count` is a field like any other |
 
+| `hunspell` | the second stem of a word can have the first written over it: `oktat`, `oktatatás` for Hungarian `kioktatást` | `oktat`, `kioktatás`; an error about a dictionary says what is wrong with it (vNEXT) |
 | Normalizers | `normalizer` and `split_queries_on_whitespace` on `keyword` fields | the same (7.12.0), errors included (see [Normalizers](../../guides/custom-analyzers/#normalizers)). When a normalizer changes its own output again, such as `a => aa`, the `inner_hits` of a `collapse` may be those of another value |
 
 | `_id`, `_index`, `_seq_no` | fields to query, sort and aggregate on; an empty `_index` is a 503 | the same (14.2.0), errors included; an empty `_index` is a 400; `_seq_no` has values in every index made from 9.0.0 on, in an older one after you reindex it |
