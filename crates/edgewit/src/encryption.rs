@@ -145,13 +145,14 @@ pub fn unlock(config: &Config) -> Result<(), String> {
 }
 
 /// The directories whose files Edgewit shares, by the setting that names them, which stay plain also inside `data_dir`:
-/// other nodes read the snapshot repositories, and people put the databases of the `geoip` processor there.
+/// other nodes read the snapshot repositories, and people put the databases of the `geoip` processor and the files of analyzers there.
 fn plain_dirs(config: &Config) -> Vec<(&'static str, PathBuf)> {
     let repos = config.path.repo.iter().cloned();
     let mut dirs: Vec<_> = repos.map(|dir| ("path.repo", dir)).collect();
     let databases = config.ingest.geoip.database_path.clone();
     let databases = databases.unwrap_or_else(|| config.data_dir.join(geo::DIR));
     dirs.push(("ingest.geoip.database_path", databases));
+    dirs.push(("path.analysis", config.analysis_dir()));
     dirs
 }
 

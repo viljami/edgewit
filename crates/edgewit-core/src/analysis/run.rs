@@ -209,6 +209,7 @@ fn extras(
 fn analysis(request: &Request, mappings: Option<&Mappings>) -> Result<Analysis, IndexError> {
     let indexed = mappings.is_some();
     let analyzers = mappings.map_or_else(Analyzers::builtin, |mappings| mappings.analyzers.clone());
+    analyzers.check_files()?;
     if let Some(name) = &request.analyzer {
         let analyzer = analyzer(&analyzers, name, indexed)?;
         return Ok(of(name, &analyzer, indexed));

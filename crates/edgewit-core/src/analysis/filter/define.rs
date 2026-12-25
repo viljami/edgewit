@@ -7,6 +7,7 @@ use super::{
     cjk::Bigrams,
     compound::Compound,
     grams::Grams,
+    hunspell::Hunspell,
     min_hash::MinHash,
     normalization::Normalization,
     parts::Parts,
@@ -26,12 +27,11 @@ use crate::{
 };
 
 /// OpenSearch's token filters that Edgewit does not have.
-const OPENSEARCH_ONLY: [&str; 8] = [
+const OPENSEARCH_ONLY: [&str; 7] = [
     "concatenate_graph",
     "condition",
     "delimited_payload",
     "delimited_term_freq",
-    "hunspell",
     "hyphenation_decompounder",
     "predicate_token_filter",
     "type_as_payload",
@@ -161,6 +161,7 @@ impl Filter {
             "word_delimiter" => Self::Parts(Box::new(Parts::define(params, false)?)),
             "word_delimiter_graph" => Self::PartsGraph(Box::new(Parts::define(params, true)?)),
             "min_hash" => Self::MinHash(MinHash::define(params)?),
+            "hunspell" => Self::Hunspell(Hunspell::define(params, differences.stored)?),
             "flatten_graph" => Self::Flatten,
             "standard" => {
                 return Err(Refusal::on_use(

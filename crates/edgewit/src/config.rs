@@ -5,6 +5,7 @@ pub mod cluster;
 mod env;
 pub mod forward;
 pub mod notifications;
+pub mod paths;
 pub mod plugins;
 pub mod pressure;
 pub mod reindex;
@@ -54,6 +55,7 @@ const KEYS: &[&str] = &[
     "transport.tls.cert_file",
     "transport.tls.key_file",
     "transport.tls.ca_file",
+    "path.analysis",
     "path.repo",
     "ingest.geoip.database_path",
     "notifications.ca_file",
@@ -140,7 +142,7 @@ pub struct Config {
     #[serde(default)]
     pub transport: cluster::Transport,
     #[serde(default)]
-    pub path: Paths,
+    pub path: paths::Paths,
     #[serde(default)]
     pub ingest: Ingest,
     #[serde(default)]
@@ -156,15 +158,6 @@ pub struct Config {
     /// What the audit event of this configuration shows, secrets hidden (ADR 0076).
     #[serde(skip)]
     pub audited: serde_json::Value,
-}
-
-/// `path.*`.
-#[derive(Debug, Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Paths {
-    /// `path.repo`: the directories snapshot repositories may live in (ADR 0025). None by default, so no
-    /// repository can be registered until it is set, as in OpenSearch.
-    pub repo: Vec<PathBuf>,
 }
 
 /// `ingest.*`.

@@ -92,6 +92,7 @@ impl Filter {
             }),
             Self::Compound(compound) => spent(compound.most(tokens)),
             Self::Grams(grams) => spent(grams.most(tokens)),
+            Self::Hunspell(hunspell) => spent(hunspell.most(tokens)),
             Self::Shingles(shingles) => spent(shingles.most(tokens)),
             Self::Captures { patterns, .. } => {
                 let groups: usize = patterns.iter().map(JavaRegex::groups).sum();

@@ -138,8 +138,10 @@ impl Engine {
             for number in (0..meta.settings.number_of_shards).filter(|n| is_pending(&meta.uuid, *n))
             {
                 self.open_copy(meta, number).map_err(|err| {
+                    let cause = err.detail.as_ref().and_then(|more| more.caused_by.as_ref());
+                    let cause = cause.map_or(String::new(), |cause| format!(": {}", cause.reason));
                     io::Error::other(format!(
-                        "index [{}] shard [{number}]: {}",
+                        "index [{}] shard [{number}]: {}{cause}",
                         meta.name, err.reason
                     ))
                 })?;
