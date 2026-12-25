@@ -10,7 +10,7 @@ ADR 0219 answers a `nested` query from columns where each object of a document h
 
 - **The columns of objects answer.** Since ADR 0277 each document tells how many objects it has and which values are whose. A query looks at the values of each object, so gaps and lists are as quick as single values, and nothing has to be learned.
 - **`minimum_should_match` above 1** is counted on columns too.
-- **As before:** a document of more than 64 objects is read from `_source`. So are the objects of a segment with a document written before vNEXT or with a value outside of all objects, by the rules of ADR 0219, and those for a user who does not see every field.
+- **As before:** a document of more than 64 objects is read from `_source`. So are the objects of a segment with a document written before 19.15.0 or with a value outside of all objects, by the rules of ADR 0219, and those for a user who does not see every field.
 
 ## How it was compared
 
