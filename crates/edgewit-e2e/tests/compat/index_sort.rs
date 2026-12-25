@@ -190,7 +190,7 @@ async fn documents_are_kept_in_order(#[case] sort: Value) {
         .unwrap()
         .to_owned();
     let shown = json!({"ids": ids(&all), "total": first["hits"]["total"], "sort": segment["sort"]});
-    assert_json_snapshot!(format!("index_sort_{case}"), shown);
+    assert_json_snapshot!(format!("index_sort_order@{case}"), shown);
 }
 
 /// An order is chosen once: not by an update, open or closed, nor by a copy with other shards, which keeps it.
