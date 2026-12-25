@@ -26,7 +26,7 @@ fn both(field: &str, low: &str, high: &str) -> String {
 #[case::exists(json!({"exists": {"field": "i"}}), "ConstantScore(FieldExistsQuery [field=i])")]
 #[case::term(json!({"term": {"i": 7}}), &both("i", "7", "7"))]
 #[case::terms(json!({"terms": {"i": [8, 7]}}), &format!("ConstantScore({} {})", both("i", "8", "8"), both("i", "7", "7")))]
-#[case::no_terms(json!({"terms": {"i": []}}), "i:()")]
+#[case::no_terms(json!({"terms": {"i": []}}), r#"MatchNoDocsQuery("User requested "match_none" query.")"#)]
 fn queries_on_ranges_are_shown_as_in_lucene(#[case] body: Value, #[case] expected: &str) {
     let mappings = Mappings::parse(&json!({"properties": {
         "i": {"type": "integer_range"},

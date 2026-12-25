@@ -1,0 +1,27 @@
+---
+source: crates/edgewit-e2e/tests/compat/queries_shown.rs
+expression: found
+---
+{
+  "{\"boosting\":{\"negative\":{\"term\":{\"k\":\"a\"}},\"negative_boost\":0.5,\"positive\":{\"match\":{\"t\":\"dog\"}}}}": "no matching term",
+  "{\"dis_max\":{\"queries\":[{\"term\":{\"t\":\"dog\"}},{\"term\":{\"t\":\"cat\"}}]}}": "No matching clause",
+  "{\"function_score\":{\"query\":{\"match\":{\"t\":\"dog\"}}}}": "no matching term",
+  "{\"ids\":{\"values\":[\"1\"]}}": "_id:([fe 1f])",
+  "{\"match\":{\"no\":\"a\"}}": "unmapped fields [no]",
+  "{\"match\":{\"t\":\"\"}}": "Matching no documents because no terms present",
+  "{\"match\":{\"t\":\"dog\"}}": "no matching term",
+  "{\"match_all\":{\"boost\":2}}": "*:*^2.0",
+  "{\"match_all\":{}}": "*:*",
+  "{\"match_phrase\":{\"t\":\"fox dog\"}}": "no matching terms",
+  "{\"match_phrase\":{\"t\":\"fox quick\"}}": "no matching phrase",
+  "{\"match_phrase_prefix\":{\"t\":\"dog qui\"}}": "no matching terms",
+  "{\"match_phrase_prefix\":{\"t\":\"fox qui\"}}": "no matching phrase",
+  "{\"multi_match\":{\"fields\":[\"no\"],\"query\":\"dog\"}}": "unmapped fields []",
+  "{\"multi_match\":{\"fields\":[\"t\",\"u\"],\"query\":\"dog\"}}": "No matching clause",
+  "{\"multi_match\":{\"fields\":[\"t\"],\"query\":\"dog\"}}": "no matching term",
+  "{\"range\":{\"byte\":{\"gte\":1}}}": "Approximate(byte:[1 TO 2147483647])",
+  "{\"range\":{\"byte\":{\"gte\":9}}}": "Approximate(byte:[9 TO 2147483647]) doesn't match id 0",
+  "{\"term\":{\"k\":{\"boost\":2,\"value\":\"a\"}}}": "ConstantScore(k:a)^2.0",
+  "{\"term\":{\"no\":\"a\"}}": "User requested \"match_none\" query.",
+  "{\"term\":{\"t\":\"dog\"}}": "no matching term"
+}

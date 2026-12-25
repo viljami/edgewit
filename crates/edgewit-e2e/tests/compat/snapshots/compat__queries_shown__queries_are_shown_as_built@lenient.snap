@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/queries_shown.rs
+expression: found
+---
+{
+  "{\"match\":{\"byte\":{\"lenient\":true,\"query\":\"x\"}}}": "MatchNoDocsQuery(\"failed [byte] query, caused by number_format_exception:[For input string: \"x\"]\")",
+  "{\"match\":{\"date\":{\"lenient\":true,\"query\":\"x\"}}}": "MatchNoDocsQuery(\"failed [date] query, caused by parse_exception:[failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]]\")",
+  "{\"match\":{\"double\":{\"lenient\":true,\"query\":\"x\"}}}": "MatchNoDocsQuery(\"failed [double] query, caused by number_format_exception:[For input string: \"x\"]\")",
+  "{\"match\":{\"flag\":{\"lenient\":true,\"query\":\"x\"}}}": "MatchNoDocsQuery(\"failed [flag] query, caused by illegal_argument_exception:[Can't parse boolean value [x], expected [true] or [false]]\")",
+  "{\"match\":{\"ip\":{\"lenient\":true,\"query\":\"x\"}}}": "MatchNoDocsQuery(\"failed [ip] query, caused by illegal_argument_exception:['x' is not an IP string literal.]\")",
+  "{\"multi_match\":{\"fields\":[\"long\",\"t\"],\"lenient\":true,\"query\":\"x\"}}": "(t:x | MatchNoDocsQuery(\"failed [long] query, caused by number_format_exception:[For input string: \"x\"]\"))"
+}

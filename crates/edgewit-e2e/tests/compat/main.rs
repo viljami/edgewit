@@ -174,6 +174,7 @@ mod ppl;
 mod profile;
 mod protective_settings;
 mod ql_functions;
+mod queries_shown;
 mod query_boosts;
 mod query_limits;
 mod query_string;

@@ -177,7 +177,7 @@ fn parameters_that_leave_no_words(texts: Texts, #[case] more: Value) {
 #[rstest]
 #[case::texts(json!(["a b", 5]), json!({}), "like:[a b, 5]")]
 #[case::boost(json!("a"), json!({"boost": 2}), "(like:[a])^2.0")]
-#[case::document(json!([{"_id": "1"}, "a"]), json!({}), "-_id:(1) like:[a]")]
+#[case::document(json!([{"_id": "1"}, "a"]), json!({}), "-_id:([fe 1f]) like:[a]")]
 #[case::document_included(json!({"_id": "1"}), json!({"include": true}), "like:null")]
 fn a_query_is_shown(
     texts: Texts,
