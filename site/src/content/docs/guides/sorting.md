@@ -93,6 +93,44 @@ curl localhost:9200/cafes/_search -H 'Content-Type: application/json' -d '{
 }'
 ```
 
+## An index in order
+
+A shop looks up the latest orders of one customer after another. Tell the index to keep its documents that way:
+
+```sh
+curl -X PUT localhost:9200/orders -H 'Content-Type: application/json' -d '{
+  "settings": { "index": {
+    "sort.field": ["customer", "at"],
+    "sort.order": ["asc", "desc"]
+  } },
+  "mappings": { "properties": {
+    "customer": { "type": "keyword" },
+    "at": { "type": "date" }
+  } }
+}'
+```
+
+A search with the same `sort` stops after its first hits:
+
+```sh
+curl localhost:9200/orders/_search -H 'Content-Type: application/json' -d '{
+  "size": 10,
+  "sort": [{ "customer": "asc" }, { "at": "desc" }]
+}'
+```
+
+Of 200,000 orders of 4,000 customers, the first 10 take 1.3 ms instead of 5.4 ms. The index takes 16% more disk, and 15% more
+time to fill.
+
+- The `sort` of the search may also be the first fields of the index's: `customer` alone stops early too, `at` alone does not.
+- `mode` and `missing` belong to the order. `index.sort.mode` takes `min` or `max`, and `index.sort.missing` takes `_first` or `_last`.
+- The fields can be numbers, dates, `boolean`, `ip`, `keyword` and `token_count`, but not fields of `nested` objects.
+- The order is chosen when the index is created. For another one, create a new index and copy the documents with `_reindex`.
+- `track_total_hits: true` counts every match, so the search reads them all.
+
+A sort by one number or date is fast without this: the search skips blocks of documents that cannot be among the first.
+`index.sort` came in vNEXT.
+
 ## What differs from OpenSearch
 
 `_script` is refused. [Differences](../../reference/compatibility/) lists the rest.
