@@ -200,11 +200,11 @@
 
 | `fields` | shows unmapped fields with `include_unmapped`; `format` on numbers | mapped fields only; a `format` on a field that is not a date is a 400 |
 
-| `error_trace` | each error has the Java stack in `stack_trace` | the first line of it: index, class, reason and causes (vNEXT) |
+| `error_trace` | each error has the Java stack in `stack_trace` | the first line of it: index, class, reason and causes (19.1.0) |
 
-| `source` in the URL | YAML, CBOR and Smile too; empty is a 400 | JSON only; empty is no body (vNEXT) |
+| `source` in the URL | YAML, CBOR and Smile too; empty is a 400 | JSON only; empty is no body (19.1.0) |
 
-| Groups of searches (`stats`) | no limit | a shard counts 1,000 groups (vNEXT) |
+| Groups of searches (`stats`) | no limit | a shard counts 1,000 groups (19.1.0) |
 
 | `_field_caps` | `index_filter` in the body | no `index_filter` (a body is a 400) |
 

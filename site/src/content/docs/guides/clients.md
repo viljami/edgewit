@@ -76,7 +76,7 @@ curl "http://<host>:9200/logs/_search?size=0&typed_keys&filter_path=aggregations
 
 ## Clients that send no body with a `GET`
 
-Some HTTP libraries drop the body of a `GET`. Send the same request as a `POST`, or put the body in the URL (vNEXT):
+Some HTTP libraries drop the body of a `GET`. Send the same request as a `POST`, or put the body in the URL (19.1.0):
 
 ```sh
 curl -G 'http://<host>:9200/logs/_search' \
@@ -86,7 +86,7 @@ curl -G 'http://<host>:9200/logs/_search' \
 
 ## Errors with their causes in one line
 
-With `error_trace=true` every error has a `stack_trace` (vNEXT). Where OpenSearch prints its Java stack, Edgewit gives the first line of it: the index, the class and the reason of the error, and those of its causes.
+With `error_trace=true` every error has a `stack_trace` (19.1.0). Where OpenSearch prints its Java stack, Edgewit gives the first line of it: the index, the class and the reason of the error, and those of its causes.
 
 ## Legacy templates
 
