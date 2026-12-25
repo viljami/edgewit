@@ -140,7 +140,7 @@ impl Shared {
 
     fn read(&mut self, param: &Field) -> Result<(), IndexError> {
         match param.name.as_str() {
-            _ if param.value.kind == Kind::Null => {}
+            _ if query::is_nothing(&param.value) => {}
             "query" if param.value.fields().is_some() => {
                 let (query, found) = named::collecting(|| query::parse(&param.value));
                 self.query = Some(query?);

@@ -50,10 +50,7 @@ impl Common {
     fn query(self, name: &str, field: &Field, shape: Shape, degrees: &[Degree]) -> Query {
         let mut outside = degrees.iter().filter(|degree| !degree.is_on_map());
         let field = field.name.clone();
-        let Some(first) = outside
-            .clone()
-            .min_by_key(|degree| degree.name != "latitude")
-        else {
+        let Some(first) = outside.clone().min_by_key(|degree| degree.turn()) else {
             return Query::Geo {
                 field,
                 shape,
@@ -102,6 +99,12 @@ impl Degree {
 
     fn most(&self) -> f64 {
         if self.name == "latitude" { 90.0 } else { 180.0 }
+    }
+
+    /// When Lucene looks at it: at the lower left corner of a box first.
+    fn turn(&self) -> Option<usize> {
+        let turns = ["bottom", "left", "top", "right"];
+        turns.iter().position(|of| *of == self.of)
     }
 
     fn is_on_map(&self) -> bool {
