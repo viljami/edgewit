@@ -49,6 +49,28 @@ about almost every document.
 - `aggregations`: each one with `collect_count`, the documents it read. Its time includes the aggregations inside it.
 - `fetch`: reading and showing the hits of the page, highlights included.
 
+## Which page searches the most
+
+Name what a search is for in `stats`, or in the URL as `?stats=search-box`:
+
+```sh
+curl 'localhost:9200/shop/_search' -H 'Content-Type: application/json' -d '{
+  "query": { "match": { "name": "lamp" } },
+  "stats": ["search-box"]
+}'
+
+curl 'localhost:9200/shop/_stats/search?groups=*&filter_path=_all.total.search.groups.*.query*'
+```
+
+```json
+{ "_all": { "total": { "search": { "groups": {
+  "search-box": { "query_total": 1, "query_time_in_millis": 0, "query_current": 0 }
+} } } } }
+```
+
+`groups` takes names, `*` patterns or `_all`; `_nodes/stats/indices/search` takes it too. The counts start at 0 when the server starts, one per
+shard searched. Keep the names few: a shard counts 1,000 of them.
+
 ## What to know
 
 - Hits, scores and aggregations are the same with and without `profile`. Edgewit runs the search as always, then twice

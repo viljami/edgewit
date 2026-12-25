@@ -1,0 +1,68 @@
+---
+title: 'The queries come along'
+description: 'Edgewit now has every OpenSearch query that needs neither a Painless script nor a language model. Four notes from a boiler room, eight queries, and the same scores on both servers.'
+date: 2026-12-25T10:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'An application that moves from OpenSearch brings its queries with it. Since 19.1 Edgewit answers all of them, except those that run a Painless script or ask a language model.'
+---
+
+Four notes from a boiler room:
+
+| Note | Title | Text | Date | Tags | Needs |
+|---|---|---|---|---|---|
+| 1 | Pump 4 lost pressure | The valve closed too early and the pump lost pressure. | 20 December | pump, valve | 2 |
+| 2 | Valve replaced | Replaced the valve of pump 4. Pressure is back. | 21 December | pump, valve | 1 |
+| 3 | Pressure alarm in the boiler room | The alarm rang twice. No pressure was lost at the pump. | 2 November | alarm, boiler | 2 |
+| 4 | Boiler serviced | Yearly service of the boiler. All valves were checked. | a year ago | boiler | 1 |
+
+The word `pressure` finds three of them. The questions people ask are narrower:
+
+| Question | Query | Notes, best first |
+|---|---|---|
+| Where does "pump" come before "pressure", at most one word apart? | `intervals` | 1, 2 |
+| And in any order, up to three words apart? | `span_near` | 2, 1 |
+| Which have both "valve" and "pressure", in the title or the text? | `combined_fields` | 2, 1 |
+| What else is like note 1? | `more_like_this` | 2, 3, 4 |
+| "Pressure", with the newest first among equals? | `distance_feature` | 2, 1, 3 |
+| Which share a tag with note 3? | `terms` with a lookup | 3, 4 |
+| Which have as many of my three tags as they need? | `terms_set` | 1, 2, 4 |
+| "Pressure", but alarms last? | `boosting` | 2, 1, 3 |
+
+OpenSearch 3.10.1 gives the same notes in the same order with the same scores, to four decimals.
+
+## One of them
+
+The fifth asks for the word, and adds up to one point for a date close to 22 December. Seven days away, it adds half:
+
+```json
+{ "query": { "bool": {
+  "must": { "match": { "text": "pressure" } },
+  "should": { "distance_feature": { "field": "at", "origin": "2026-12-22", "pivot": "7d" } }
+} } }
+```
+
+| Note | Score of the word | With the date |
+|---|---|---|
+| 2 | 0.167 | 0.945 |
+| 1 | 0.160 | 0.860 |
+| 3 | 0.154 | 0.275 |
+
+## Where they came from
+
+- **14.x:** `terms_set`, `rank_feature`, `percolate`, `has_child`, `has_parent` and `parent_id`. `function_score`, `dis_max` and `boosting` got faster.
+- **15.4 and 16.x:** [words near each other](../../guides/words-near-each-other/) with `intervals` and the `span` queries, [several fields as one](../../guides/several-fields/) with `combined_fields`, and [similar documents](../../guides/similar-documents/) with
+  `more_like_this`.
+- **17.1:** [newest and nearest](../../guides/newest-and-nearest/) with `distance_feature`, and `terms` with a lookup.
+- **18.0:** `rewrite`, which says [how the words behind a pattern score](../../guides/ranking-by-parts-of-words/).
+- **19.1:** `wrapper`, for clients that send a query as Base64.
+
+## What stays behind
+
+- **`script`, and `script_score` with Painless.** Edgewit runs no scripts in a search.
+- **`neural`, `hybrid` and `template`.** They need a language model on the server. [Vectors](../../guides/vector-search/) that your application makes are searched with `knn`.
+
+- **`common`.** OpenSearch has deprecated it in favour of `match`.
+
+All are refused with a 400 that names them. The
+[compatibility page](../../reference/compatibility/) has the smaller differences, query by query.

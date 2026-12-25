@@ -799,6 +799,8 @@ GET /logs-*/_mapping/field/message,host.*
 ```
 
 Use it to compare one field over many indices. An index that does not have the field answers `"mappings": {}`.
+With
+`?include_defaults=true` each field also shows the parameters it leaves at their defaults (vNEXT).
 
 ## How large mappings may grow
 

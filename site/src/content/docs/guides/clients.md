@@ -74,6 +74,20 @@ curl "http://<host>:9200/logs/_search?size=0&typed_keys&filter_path=aggregations
 `term#`, `phrase#` or `completion#`. The same clients send `request_cache`, `batched_reduce_size` and
 `max_concurrent_shard_requests`. Edgewit accepts them, and they change nothing.
 
+## Clients that send no body with a `GET`
+
+Some HTTP libraries drop the body of a `GET`. Send the same request as a `POST`, or put the body in the URL (vNEXT):
+
+```sh
+curl -G 'http://<host>:9200/logs/_search' \
+  --data-urlencode 'source={"query": {"match": {"message": "timeout"}}}' \
+  --data-urlencode 'source_content_type=application/json'
+```
+
+## Errors with their causes in one line
+
+With `error_trace=true` every error has a `stack_trace` (vNEXT). Where OpenSearch prints its Java stack, Edgewit gives the first line of it: the index, the class and the reason of the error, and those of its causes.
+
 ## Legacy templates
 
 Older shippers write `PUT /_template/{name}`, the kind of template that came before `_index_template`. Since 10.0.0 these
