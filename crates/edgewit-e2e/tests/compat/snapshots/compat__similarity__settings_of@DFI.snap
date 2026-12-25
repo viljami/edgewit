@@ -1,0 +1,8 @@
+---
+source: crates/edgewit-e2e/tests/compat/similarity.rs
+expression: seen
+---
+{
+  "{\"independence_measure\":\"x\"}": "400 Bad Request illegal_argument_exception: Unsupported IndependenceMeasure [x], expected one of [standardized, saturated, chisquared]",
+  "{}": "400 Bad Request illegal_argument_exception: Unsupported IndependenceMeasure [null], expected one of [standardized, saturated, chisquared]"
+}

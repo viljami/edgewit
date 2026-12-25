@@ -65,3 +65,16 @@ fn tokens_are_as_in_opensearch() {
         assert_eq!(answered(&filters, &text), expected, "{filters} of {text}");
     }
 }
+
+/// The filler ends where the next word starts.
+#[test]
+fn a_shingle_that_ends_with_a_filler() {
+    let filters = json!([
+        {"type": "stop", "stopwords": ["x"]},
+        {"type": "shingle", "max_shingle_size": 3},
+    ]);
+    assert_eq!(
+        answered(&filters, &json!("a x  b")),
+        "a 0-1 @0 | a _ 0-5 @0 x2 | a _ b 0-6 @0 x3 | _ b 5-6 @1 x2 | b 5-6 @2"
+    );
+}

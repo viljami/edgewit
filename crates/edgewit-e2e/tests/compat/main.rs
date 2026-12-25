@@ -231,6 +231,7 @@ mod shapes;
 mod shard_apis;
 mod shards;
 mod significant_aggs;
+mod similarity;
 mod simple_query_string;
 mod slice;
 mod small_field_types;

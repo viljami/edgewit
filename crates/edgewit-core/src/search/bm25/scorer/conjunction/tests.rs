@@ -48,10 +48,10 @@ fn docs(reader: &SegmentReader, field: Field) -> Vec<ClauseDocs> {
                 terms: vec![(term, 0)],
                 boost: 1.0,
                 idf: weight,
-                doc_freqs: Vec::new(),
+                held: Vec::new(),
                 slop: 0,
             };
-            ClauseDocs::new(vec![Place::new([postings]).unwrap()], clause, weight)
+            ClauseDocs::new(vec![Place::new([postings]).unwrap()], clause, weight, None)
         })
         .collect()
 }

@@ -2,7 +2,18 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::mapping::MappingUpdate;
+use crate::{
+    mapping::MappingUpdate,
+    similarity::{Formula, Length},
+};
+
+/// By `formula`, with every text as long as one word.
+fn weighed(formula: Formula) -> Weighing {
+    Weighing {
+        formula,
+        length: Length::One,
+    }
+}
 
 /// The field `f` with `parameters` as `GET` shows it, without its type, or why it is refused.
 fn shown(kind: &str, parameters: &Value) -> Result<Value, String> {
@@ -47,12 +58,12 @@ fn a_filter_is_checked(#[case] filter: Value, #[case] reason: &str) {
 }
 
 #[rstest]
-#[case::all(json!({}), true, false, Weighing::Full, 1.0)]
-#[case::docs(json!({"index_options": "docs"}), false, true, Weighing::Full, 1.0)]
-#[case::freqs(json!({"index_options": "freqs"}), false, false, Weighing::Full, 1.0)]
-#[case::offsets(json!({"index_options": "offsets"}), true, false, Weighing::Full, 1.0)]
-#[case::any_length(json!({"norms": false}), true, false, Weighing::AnyLength, 1.0)]
-#[case::boost(json!({"similarity": "boolean", "norms": false, "boost": "1.1"}), true, false, Weighing::Boost, 1.1)]
+#[case::all(json!({}), true, false, Weighing::default(), 1.0)]
+#[case::docs(json!({"index_options": "docs"}), false, true, Weighing::default(), 1.0)]
+#[case::freqs(json!({"index_options": "freqs"}), false, false, Weighing::default(), 1.0)]
+#[case::offsets(json!({"index_options": "offsets"}), true, false, Weighing::default(), 1.0)]
+#[case::any_length(json!({"norms": false}), true, false, weighed(Formula::default()), 1.0)]
+#[case::boost(json!({"similarity": "boolean", "norms": false, "boost": "1.1"}), true, false, weighed(Formula::Boost), 1.1)]
 fn what_a_field_keeps_and_weighs(
     #[case] parameters: Value,
     #[case] places: bool,
@@ -79,15 +90,18 @@ fn pairs_and_starts_of_a_field() {
     assert!(mappings.keeps_pairs("f"));
     assert!(mappings.has_fielddata("f"));
     assert_eq!(mappings.keeps_starts("f"), Some(Lengths { min: 2, max: 4 }));
-    assert_eq!(mappings.weighing("f._index_phrase"), Weighing::Full);
-    assert_eq!(mappings.weighing("f._index_prefix"), Weighing::AnyLength);
-
-    let constant = parsed(
-        "text",
-        &json!({"index_prefixes": {}, "similarity": "boolean"}),
+    assert_eq!(mappings.weighing("f._index_phrase"), Weighing::default());
+    assert_eq!(
+        mappings.weighing("f._index_prefix"),
+        weighed(Formula::default())
     );
-    let weighing = constant.unwrap().weighing("f._index_prefix");
-    assert_eq!(weighing, Weighing::Boost);
+
+    let given = json!({"index_prefixes": {}, "similarity": "boolean"});
+    let constant = parsed("text", &given).unwrap();
+    assert_eq!(
+        constant.weighing("f._index_prefix"),
+        weighed(Formula::Boost)
+    );
 }
 
 /// The places of `match_only_text` are read from the documents.

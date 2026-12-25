@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/similarity.rs
+expression: seen
+---
+{
+  "{\"lambda\":1}": "400 Bad Request illegal_argument_exception: Unknown settings for similarity of type [LMDirichlet]: [lambda]",
+  "{\"mu\":-1}": "400 Bad Request illegal_argument_exception: illegal mu value: -1.0, must be a non-negative finite value",
+  "{\"mu\":0}": "accepted"
+}

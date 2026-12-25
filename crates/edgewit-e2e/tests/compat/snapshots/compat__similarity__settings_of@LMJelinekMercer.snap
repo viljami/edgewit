@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/similarity.rs
+expression: seen
+---
+{
+  "{\"lambda\":0}": "400 Bad Request illegal_argument_exception: lambda must be in the range (0 .. 1]",
+  "{\"lambda\":1.1}": "400 Bad Request illegal_argument_exception: lambda must be in the range (0 .. 1]",
+  "{\"lambda\":1}": "accepted"
+}

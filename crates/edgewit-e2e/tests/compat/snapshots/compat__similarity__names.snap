@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/similarity.rs
+expression: seen
+---
+{
+  "S 1": "accepted",
+  "base": "accepted",
+  "default": "accepted",
+  "text": "400 Bad Request settings_exception: Failed to get setting group for [] setting prefix and setting [s] because of a missing '.'",
+  "unknown": "400 Bad Request illegal_argument_exception: Unknown Similarity type [bm25] for [s]",
+  "untyped": "400 Bad Request illegal_argument_exception: Similarity [s] must have an associated type"
+}

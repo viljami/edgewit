@@ -43,10 +43,10 @@ fn clause(index: &Index, field: Field, words: &[&str], slop: u32) -> ClauseDocs 
         terms,
         boost: 1.0,
         idf: 1.0,
-        doc_freqs: Vec::new(),
+        held: Vec::new(),
         slop,
     };
-    ClauseDocs::new(postings.unwrap_or_default(), clause, 1.0)
+    ClauseDocs::new(postings.unwrap_or_default(), clause, 1.0, None)
 }
 
 fn docs(mut scorer: TextScorer) -> Vec<DocId> {

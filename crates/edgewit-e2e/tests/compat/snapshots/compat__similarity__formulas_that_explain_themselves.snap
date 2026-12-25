@@ -1,0 +1,979 @@
+---
+source: crates/edgewit-e2e/tests/compat/similarity.rs
+expression: seen
+---
+{
+  "any_length": {
+    "description": "weight(any_length:lamp",
+    "details": [
+      {
+        "description": "score(freq=1.0), computed as boost * idf * tf from:",
+        "details": [
+          {
+            "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+            "details": [
+              {
+                "description": "n, number of documents containing term",
+                "details": [],
+                "value": 4
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 6
+              }
+            ],
+            "value": "0.4418"
+          },
+          {
+            "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+            "details": [
+              {
+                "description": "freq, occurrences of term within document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "k1, term saturation parameter",
+                "details": [],
+                "value": "1.2000"
+              },
+              {
+                "description": "b, length normalization parameter",
+                "details": [],
+                "value": "0.0000"
+              },
+              {
+                "description": "dl, length of field",
+                "details": [],
+                "value": "2.0000"
+              },
+              {
+                "description": "avgdl, average length of field",
+                "details": [],
+                "value": "4.6667"
+              }
+            ],
+            "value": "0.4545"
+          }
+        ],
+        "value": "0.2008"
+      }
+    ],
+    "value": "0.2008"
+  },
+  "default": {
+    "description": "weight(default:lamp",
+    "details": [
+      {
+        "description": "score(freq=1.0), computed as boost * idf * tf from:",
+        "details": [
+          {
+            "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+            "details": [
+              {
+                "description": "n, number of documents containing term",
+                "details": [],
+                "value": 4
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 6
+              }
+            ],
+            "value": "0.4418"
+          },
+          {
+            "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+            "details": [
+              {
+                "description": "freq, occurrences of term within document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "k1, term saturation parameter",
+                "details": [],
+                "value": "0.3000"
+              },
+              {
+                "description": "b, length normalization parameter",
+                "details": [],
+                "value": "0.3000"
+              },
+              {
+                "description": "dl, length of field",
+                "details": [],
+                "value": "2.0000"
+              },
+              {
+                "description": "avgdl, average length of field",
+                "details": [],
+                "value": "4.6667"
+              }
+            ],
+            "value": "0.8009"
+          }
+        ],
+        "value": "0.3539"
+      }
+    ],
+    "value": "0.3539"
+  },
+  "dfi_chisquared": {
+    "description": "weight(dfi_chisquared:lamp",
+    "details": [
+      {
+        "description": "score(DFISimilarity, freq=1.0), computed as boost * log2(measure + 1) from:",
+        "details": [
+          {
+            "description": "boost, query boost",
+            "details": [],
+            "value": "1.0000"
+          },
+          {
+            "description": "measure, computed as independence.score(freq, expected) from:",
+            "details": [
+              {
+                "description": "freq, occurrences of term within document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "expected, computed as (F + 1) * dl / (T + 1) from:",
+                "details": [
+                  {
+                    "description": "F, total number of occurrences of term across all docs",
+                    "details": [],
+                    "value": 9
+                  },
+                  {
+                    "description": "dl, length of field",
+                    "details": [],
+                    "value": "2.0000"
+                  },
+                  {
+                    "description": "T, total number of tokens in the field",
+                    "details": [],
+                    "value": 28
+                  }
+                ],
+                "value": "0.6897"
+              }
+            ],
+            "value": "0.1397"
+          }
+        ],
+        "value": "0.1886"
+      }
+    ],
+    "value": "0.1886"
+  },
+  "dfi_saturated": {
+    "description": "weight(dfi_saturated:lamp",
+    "details": [
+      {
+        "description": "score(DFISimilarity, freq=1.0), computed as boost * log2(measure + 1) from:",
+        "details": [
+          {
+            "description": "boost, query boost",
+            "details": [],
+            "value": "1.0000"
+          },
+          {
+            "description": "measure, computed as independence.score(freq, expected) from:",
+            "details": [
+              {
+                "description": "freq, occurrences of term within document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "expected, computed as (F + 1) * dl / (T + 1) from:",
+                "details": [
+                  {
+                    "description": "F, total number of occurrences of term across all docs",
+                    "details": [],
+                    "value": 9
+                  },
+                  {
+                    "description": "dl, length of field",
+                    "details": [],
+                    "value": "2.0000"
+                  },
+                  {
+                    "description": "T, total number of tokens in the field",
+                    "details": [],
+                    "value": 28
+                  }
+                ],
+                "value": "0.6897"
+              }
+            ],
+            "value": "0.4500"
+          }
+        ],
+        "value": "0.5361"
+      }
+    ],
+    "value": "0.5361"
+  },
+  "dfi_standardized": {
+    "description": "weight(dfi_standardized:lamp",
+    "details": [
+      {
+        "description": "score(DFISimilarity, freq=1.0), computed as boost * log2(measure + 1) from:",
+        "details": [
+          {
+            "description": "boost, query boost",
+            "details": [],
+            "value": "1.0000"
+          },
+          {
+            "description": "measure, computed as independence.score(freq, expected) from:",
+            "details": [
+              {
+                "description": "freq, occurrences of term within document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "expected, computed as (F + 1) * dl / (T + 1) from:",
+                "details": [
+                  {
+                    "description": "F, total number of occurrences of term across all docs",
+                    "details": [],
+                    "value": 9
+                  },
+                  {
+                    "description": "dl, length of field",
+                    "details": [],
+                    "value": "2.0000"
+                  },
+                  {
+                    "description": "T, total number of tokens in the field",
+                    "details": [],
+                    "value": 28
+                  }
+                ],
+                "value": "0.6897"
+              }
+            ],
+            "value": "0.3737"
+          }
+        ],
+        "value": "0.4581"
+      }
+    ],
+    "value": "0.4581"
+  },
+  "dfr_g": {
+    "description": "weight(dfr_g:lamp",
+    "details": [
+      {
+        "description": "score(DFRSimilarity, freq=1.0), computed as boost * basicModel.score(stats, tfn) * afterEffect.score(stats, tfn) from:",
+        "details": [
+          {
+            "description": "NormalizationH2, computed as tf * log2(1 + c * avgfl / fl) from:",
+            "details": [
+              {
+                "description": "tf, number of occurrences of term in the document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "c, hyper-parameter",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "avgfl, average length of field across all documents",
+                "details": [],
+                "value": "4.6667"
+              },
+              {
+                "description": "fl, field length of the document",
+                "details": [],
+                "value": "2.0000"
+              }
+            ],
+            "value": "1.7370"
+          },
+          {
+            "description": "BasicModelG, computed as log2(lambda + 1) + tfn * log2((1 + lambda) / lambda) from:",
+            "details": [
+              {
+                "description": "tfn, normalized term frequency",
+                "details": [],
+                "value": "1.7370"
+              },
+              {
+                "description": "lambda, computed as F / (N + F) from:",
+                "details": [
+                  {
+                    "description": "F, total number of occurrences of term across all docs + 1",
+                    "details": [],
+                    "value": "10.0000"
+                  },
+                  {
+                    "description": "N, total number of documents with field",
+                    "details": [],
+                    "value": "6.0000"
+                  }
+                ],
+                "value": "0.6250"
+              }
+            ],
+            "value": "3.0949"
+          },
+          {
+            "description": "AfterEffectL, computed as 1 / (tfn + 1) from:",
+            "details": [
+              {
+                "description": "tfn, normalized term frequency",
+                "details": [],
+                "value": "1.7370"
+              }
+            ],
+            "value": "0.3654"
+          }
+        ],
+        "value": "1.1308"
+      }
+    ],
+    "value": "1.1308"
+  },
+  "dfr_if": {
+    "description": "weight(dfr_if:lamp",
+    "details": [
+      {
+        "description": "score(DFRSimilarity, freq=1.0), computed as boost * basicModel.score(stats, tfn) * afterEffect.score(stats, tfn) from:",
+        "details": [
+          {
+            "description": "NormalizationH1, computed as tf * c * (avgfl / fl) from:",
+            "details": [
+              {
+                "description": "tf, number of occurrences of term in the document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "c, hyper-parameter",
+                "details": [],
+                "value": "2.0000"
+              },
+              {
+                "description": "avgfl, average length of field across all documents",
+                "details": [],
+                "value": "4.6667"
+              },
+              {
+                "description": "fl, field length of the document",
+                "details": [],
+                "value": "2.0000"
+              }
+            ],
+            "value": "4.6667"
+          },
+          {
+            "description": "BasicModelIF, computed as tfn * log2(1 + (N + 1) / (F + 0.5)) from:",
+            "details": [
+              {
+                "description": "tfn, normalized term frequency",
+                "details": [],
+                "value": "4.6667"
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 6
+              },
+              {
+                "description": "F, total number of occurrences of term across all documents",
+                "details": [],
+                "value": 9
+              }
+            ],
+            "value": "3.7168"
+          },
+          {
+            "description": "AfterEffectB, computed as (F + 1) / (n * (tfn + 1)) from:",
+            "details": [
+              {
+                "description": "tfn, normalized term frequency",
+                "details": [],
+                "value": "4.6667"
+              },
+              {
+                "description": "F, total number of occurrences of term across all documents + 1",
+                "details": [],
+                "value": 9
+              },
+              {
+                "description": "n, number of documents containing term + 1",
+                "details": [],
+                "value": 4
+              },
+              {
+                "description": "tfn, normalized term frequency",
+                "details": [],
+                "value": "4.6667"
+              }
+            ],
+            "value": "0.3882"
+          }
+        ],
+        "value": "1.4430"
+      }
+    ],
+    "value": "1.4430"
+  },
+  "dfr_in": {
+    "description": "weight(dfr_in:lamp",
+    "details": [
+      {
+        "description": "score(DFRSimilarity, freq=1.0), computed as boost * basicModel.score(stats, tfn) * afterEffect.score(stats, tfn) from:",
+        "details": [
+          {
+            "description": "NormalizationH3, computed as (tf + mu * ((F+1) / (T+1))) / (fl + mu) * mu from:",
+            "details": [
+              {
+                "description": "tf, number of occurrences of term in the document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "mu, smoothing parameter",
+                "details": [],
+                "value": "800.0000"
+              },
+              {
+                "description": "F,  total number of occurrences of term across all documents",
+                "details": [],
+                "value": "9.0000"
+              },
+              {
+                "description": "T, total number of tokens of the field across all documents",
+                "details": [],
+                "value": "28.0000"
+              },
+              {
+                "description": "fl, field length of the document",
+                "details": [],
+                "value": "2.0000"
+              }
+            ],
+            "value": "276.1716"
+          },
+          {
+            "description": "BasicModelIn, computed as tfn * log2((N + 1) / (n + 0.5)) from:",
+            "details": [
+              {
+                "description": "tfn, normalized term frequency",
+                "details": [],
+                "value": "276.1716"
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 6
+              },
+              {
+                "description": "n, number of documents containing term",
+                "details": [],
+                "value": 4
+              }
+            ],
+            "value": "176.0401"
+          },
+          {
+            "description": "AfterEffectL, computed as 1 / (tfn + 1) from:",
+            "details": [
+              {
+                "description": "tfn, normalized term frequency",
+                "details": [],
+                "value": "276.1716"
+              }
+            ],
+            "value": "0.0036"
+          }
+        ],
+        "value": "0.6351"
+      }
+    ],
+    "value": "0.6351"
+  },
+  "dfr_ine": {
+    "description": "weight(dfr_ine:lamp",
+    "details": [
+      {
+        "description": "score(DFRSimilarity, freq=1.0), computed as boost * basicModel.score(stats, tfn) * afterEffect.score(stats, tfn) from:",
+        "details": [
+          {
+            "description": "NormalizationZ, computed as tf * Math.pow(avgfl / fl, z) from:",
+            "details": [
+              {
+                "description": "tf, number of occurrences of term in the document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "avgfl, average length of field across all documents",
+                "details": [],
+                "value": "4.6667"
+              },
+              {
+                "description": "fl, field length of the document",
+                "details": [],
+                "value": "2.0000"
+              },
+              {
+                "description": "z, relates to specificity of the language",
+                "details": [],
+                "value": "0.3000"
+              }
+            ],
+            "value": "1.2894"
+          },
+          {
+            "description": "BasicModelIne, computed as tfn * log2((N + 1) / (ne + 0.5)) from:",
+            "details": [
+              {
+                "description": "tfn, normalized term frequency",
+                "details": [],
+                "value": "1.2894"
+              },
+              {
+                "description": "ne, computed as N * (1 - Math.pow((N - 1) / N, F)) from:",
+                "details": [
+                  {
+                    "description": "F, total number of occurrences of term across all docs",
+                    "details": [],
+                    "value": "9.0000"
+                  },
+                  {
+                    "description": "N, total number of documents with field",
+                    "details": [],
+                    "value": "6.0000"
+                  }
+                ],
+                "value": "4.8372"
+              }
+            ],
+            "value": "0.5045"
+          },
+          {
+            "description": "AfterEffectB, computed as (F + 1) / (n * (tfn + 1)) from:",
+            "details": [
+              {
+                "description": "tfn, normalized term frequency",
+                "details": [],
+                "value": "1.2894"
+              },
+              {
+                "description": "F, total number of occurrences of term across all documents + 1",
+                "details": [],
+                "value": 9
+              },
+              {
+                "description": "n, number of documents containing term + 1",
+                "details": [],
+                "value": 4
+              },
+              {
+                "description": "tfn, normalized term frequency",
+                "details": [],
+                "value": "1.2894"
+              }
+            ],
+            "value": "0.9609"
+          }
+        ],
+        "value": "0.4848"
+      }
+    ],
+    "value": "0.4848"
+  },
+  "dirichlet": {
+    "description": "weight(dirichlet:lamp",
+    "details": [
+      {
+        "description": "score(LMDirichletSimilarity, freq=1.0), computed as boost * (term weight + document norm) from:",
+        "details": [
+          {
+            "description": "mu",
+            "details": [],
+            "value": "5.0000"
+          },
+          {
+            "description": "term weight, computed as log(1 + freq /(mu * P)) from:",
+            "details": [
+              {
+                "description": "freq, number of occurrences of term in the document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "P, probability that the current term is generated by the collection",
+                "details": [],
+                "value": "0.3448"
+              }
+            ],
+            "value": "0.4574"
+          },
+          {
+            "description": "document norm, computed as log(mu / (dl + mu))",
+            "details": [],
+            "value": "-0.3365"
+          },
+          {
+            "description": "dl, length of field",
+            "details": [],
+            "value": "2.0000"
+          },
+          {
+            "description": "collection probability",
+            "details": [],
+            "value": "0.3448"
+          }
+        ],
+        "value": "0.1210"
+      }
+    ],
+    "value": "0.1210"
+  },
+  "every_word": {
+    "description": "weight(every_word:lamp",
+    "details": [
+      {
+        "description": "score(freq=1.0), computed as boost * idf * tf from:",
+        "details": [
+          {
+            "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+            "details": [
+              {
+                "description": "n, number of documents containing term",
+                "details": [],
+                "value": 4
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 6
+              }
+            ],
+            "value": "0.4418"
+          },
+          {
+            "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+            "details": [
+              {
+                "description": "freq, occurrences of term within document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "k1, term saturation parameter",
+                "details": [],
+                "value": "1.2000"
+              },
+              {
+                "description": "b, length normalization parameter",
+                "details": [],
+                "value": "0.7500"
+              },
+              {
+                "description": "dl, length of field",
+                "details": [],
+                "value": "2.0000"
+              },
+              {
+                "description": "avgdl, average length of field",
+                "details": [],
+                "value": "4.6667"
+              }
+            ],
+            "value": "0.5932"
+          }
+        ],
+        "value": "0.2621"
+      }
+    ],
+    "value": "0.2621"
+  },
+  "flat": {
+    "description": "weight(flat:lamp",
+    "details": [
+      {
+        "description": "score(BooleanWeight), computed from:",
+        "details": [
+          {
+            "description": "boost, query boost",
+            "details": [],
+            "value": "1.0000"
+          }
+        ],
+        "value": "1.0000"
+      }
+    ],
+    "value": "1.0000"
+  },
+  "ib_ll": {
+    "description": "weight(ib_ll:lamp",
+    "details": [
+      {
+        "description": "score(IBSimilarity, freq=1.0), computed as boost * distribution.score(stats, normalization.tfn(stats, freq, docLen), lambda.lambda(stats)) from:",
+        "details": [
+          {
+            "description": "no normalization",
+            "details": [],
+            "value": 1
+          },
+          {
+            "description": "LambdaDF, computed as (n + 1) / (N + 1) from:",
+            "details": [
+              {
+                "description": "n, number of documents containing term",
+                "details": [],
+                "value": 4
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 6
+              }
+            ],
+            "value": "0.7143"
+          },
+          {
+            "description": "DistributionLL",
+            "details": [],
+            "value": "0.8755"
+          }
+        ],
+        "value": "0.8755"
+      }
+    ],
+    "value": "0.8755"
+  },
+  "ib_spl": {
+    "description": "weight(ib_spl:lamp",
+    "details": [
+      {
+        "description": "score(IBSimilarity, freq=1.0), computed as boost * distribution.score(stats, normalization.tfn(stats, freq, docLen), lambda.lambda(stats)) from:",
+        "details": [
+          {
+            "description": "NormalizationH2, computed as tf * log2(1 + c * avgfl / fl) from:",
+            "details": [
+              {
+                "description": "tf, number of occurrences of term in the document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "c, hyper-parameter",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "avgfl, average length of field across all documents",
+                "details": [],
+                "value": "4.6667"
+              },
+              {
+                "description": "fl, field length of the document",
+                "details": [],
+                "value": "2.0000"
+              }
+            ],
+            "value": "1.7370"
+          },
+          {
+            "description": "LambdaTTF, computed as (F + 1) / (N + 1) from:",
+            "details": [
+              {
+                "description": "F, total number of occurrences of term across all documents",
+                "details": [],
+                "value": 9
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 6
+              }
+            ],
+            "value": "1.4286"
+          },
+          {
+            "description": "DistributionSPL",
+            "details": [],
+            "value": "0.8983"
+          }
+        ],
+        "value": "0.8983"
+      }
+    ],
+    "value": "0.8983"
+  },
+  "jelinek_mercer": {
+    "description": "weight(jelinek_mercer:lamp",
+    "details": [
+      {
+        "description": "score(LMJelinekMercerSimilarity, freq=1.0), computed as boost * log(1 + ((1 - lambda) * freq / dl) /(lambda * P)) from:",
+        "details": [
+          {
+            "description": "lambda",
+            "details": [],
+            "value": "0.1000"
+          },
+          {
+            "description": "P, probability that the current term is generated by the collection",
+            "details": [],
+            "value": "0.3448"
+          },
+          {
+            "description": "freq, number of occurrences of term in the document",
+            "details": [],
+            "value": "1.0000"
+          },
+          {
+            "description": "dl, length of field",
+            "details": [],
+            "value": "2.0000"
+          },
+          {
+            "description": "collection probability",
+            "details": [],
+            "value": "0.3448"
+          }
+        ],
+        "value": "2.6426"
+      }
+    ],
+    "value": "2.6426"
+  },
+  "legacy": {
+    "description": "weight(legacy:lamp",
+    "details": [
+      {
+        "description": "score(freq=1.0), computed as boost * idf * tf from:",
+        "details": [
+          {
+            "description": "boost",
+            "details": [],
+            "value": "2.2000"
+          },
+          {
+            "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+            "details": [
+              {
+                "description": "n, number of documents containing term",
+                "details": [],
+                "value": 4
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 6
+              }
+            ],
+            "value": "0.4418"
+          },
+          {
+            "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+            "details": [
+              {
+                "description": "freq, occurrences of term within document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "k1, term saturation parameter",
+                "details": [],
+                "value": "1.2000"
+              },
+              {
+                "description": "b, length normalization parameter",
+                "details": [],
+                "value": "0.7500"
+              },
+              {
+                "description": "dl, length of field",
+                "details": [],
+                "value": "2.0000"
+              },
+              {
+                "description": "avgdl, average length of field",
+                "details": [],
+                "value": "4.6667"
+              }
+            ],
+            "value": "0.5932"
+          }
+        ],
+        "value": "0.5766"
+      }
+    ],
+    "value": "0.5766"
+  },
+  "once": {
+    "description": "weight(once:lamp",
+    "details": [
+      {
+        "description": "score(freq=1.0), computed as boost * idf * tf from:",
+        "details": [
+          {
+            "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+            "details": [
+              {
+                "description": "n, number of documents containing term",
+                "details": [],
+                "value": 4
+              },
+              {
+                "description": "N, total number of documents with field",
+                "details": [],
+                "value": 6
+              }
+            ],
+            "value": "0.4418"
+          },
+          {
+            "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+            "details": [
+              {
+                "description": "freq, occurrences of term within document",
+                "details": [],
+                "value": "1.0000"
+              },
+              {
+                "description": "k1, term saturation parameter",
+                "details": [],
+                "value": "0.0000"
+              },
+              {
+                "description": "b, length normalization parameter",
+                "details": [],
+                "value": "0.7500"
+              },
+              {
+                "description": "dl, length of field",
+                "details": [],
+                "value": "2.0000"
+              },
+              {
+                "description": "avgdl, average length of field",
+                "details": [],
+                "value": "4.6667"
+              }
+            ],
+            "value": "1.0000"
+          }
+        ],
+        "value": "0.4418"
+      }
+    ],
+    "value": "0.4418"
+  }
+}

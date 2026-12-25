@@ -1,0 +1,10 @@
+---
+source: crates/edgewit-e2e/tests/compat/similarity.rs
+expression: seen
+---
+{
+  "{\"distribution\":\"ll\",\"lambda\":\"df\"}": "400 Bad Request illegal_argument_exception: Unsupported Normalization [null]",
+  "{\"distribution\":\"ll\"}": "400 Bad Request illegal_argument_exception: Unsupported Lambda [null]",
+  "{\"distribution\":\"x\"}": "400 Bad Request illegal_argument_exception: Unsupported Distribution [x]",
+  "{}": "400 Bad Request illegal_argument_exception: Unsupported Distribution [null]"
+}
