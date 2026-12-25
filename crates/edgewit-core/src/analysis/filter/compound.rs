@@ -1,7 +1,12 @@
-//! `dictionary_decompounder`, after Lucene 10.6's `DictionaryCompoundWordTokenFilter`: a word such as `Donaudampfschiff`, and at
-//! its place each word of a list that is in it. Under the Apache licence 2.0, copyright The Apache Software Foundation.
+//! `dictionary_decompounder` and `hyphenation_decompounder`, after Lucene 10.6's `CompoundWordTokenFilterBase`: a word such as
+//! `Donaudampfschiff`, and at its place each word of a list that is in it. Under the Apache licence 2.0, copyright The Apache Software Foundation.
+
+mod hyphenated;
+mod patterns;
 
 use std::collections::BTreeSet;
+
+use hyphenated::Hyphenated;
 
 use super::{
     growth::Size,
@@ -27,13 +32,16 @@ pub struct Compound {
     lengths: BTreeSet<usize>,
     /// Only the longest part at each place, and none inside it.
     longest: bool,
+    /// Where parts start and end; anywhere without them.
+    hyphenated: Option<Hyphenated>,
 }
 
 impl Compound {
     /// # Errors
     ///
-    /// OpenSearch's for a missing `word_list` or a size below 0, and those of [`Params::lines`].
-    pub fn define(name: &str, params: &Params) -> Result<Self, Refusal> {
+    /// OpenSearch's for a missing `word_list` or a size below 0, those of [`Params::lines`], and for a filter that is
+    /// `hyphenated` those of [`Hyphenated::define`].
+    pub fn define(name: &str, params: &Params, hyphenated: bool) -> Result<Self, Refusal> {
         let sizes = [
             ("min_word_size", 5, "minWordSize"),
             ("min_subword_size", 2, "minSubwordSize"),
@@ -51,6 +59,8 @@ impl Compound {
         })?;
         let list: Vec<String> = words::of_lines(lines).collect();
         let ignore_case = params.flag("word_list_case", false)?;
+        let hyphenated = hyphenated.then(|| Hyphenated::define(params, given[1], given[2]));
+        let hyphenated = hyphenated.transpose()?;
         let mut checked = Vec::new();
         for (size, (_, _, lucene)) in given.into_iter().zip(sizes) {
             let size = usize::try_from(size);
@@ -58,18 +68,22 @@ impl Compound {
                 .push(size.map_err(|_| Refusal::on_use(format!("{lucene} cannot be negative")))?);
         }
         let lengths = list.iter().map(|word| units(word));
-        let lengths = lengths.filter(|length| (checked[1]..=checked[2]).contains(length));
+        // Hyphenated parts may be one letter longer than the word that is found.
+        let least = checked[1].saturating_sub(usize::from(hyphenated.is_some()));
+        let lengths = lengths.filter(|length| (least..=checked[2]).contains(length));
         Ok(Self {
             lengths: lengths.collect(),
             list: Words::new(list, ignore_case),
             min_word: checked[0],
             longest,
+            hyphenated,
         })
     }
 
-    /// The most that it makes of `tokens`: at each letter, a part of each length.
+    /// The most that it makes of `tokens`: at each letter, a part of each length, or two of hyphenated ones.
     pub fn most(&self, tokens: Size) -> Size {
-        let each = |most: usize| tokens.bytes.saturating_mul(most);
+        let same = 1 + usize::from(self.hyphenated.is_some());
+        let each = |most: usize| tokens.bytes.saturating_mul(most).saturating_mul(same);
         // A UTF-16 unit takes three bytes at most.
         let letters: usize = self.lengths.iter().map(|length| length * 3).sum();
         Size {
@@ -83,41 +97,53 @@ impl Compound {
         let (steps, after) = tokens.take();
         let mut found = Vec::with_capacity(steps.len());
         for (step, token) in steps {
-            let is_long = units(&token.text) >= self.min_word;
-            let first = found.len();
-            found.push((step, token));
-            let mut next = 0;
-            while is_long
-                && !tokens.budget.is_spent()
-                && let word = &found[first].1
-                && let Some(letter) = word.text[next..].chars().next()
-            {
-                let rest = &word.text[next..];
-                let mut skipped = letter.len_utf8();
-                let mut parts = self.starts(rest);
-                if self.longest {
-                    parts.drain(..parts.len().saturating_sub(1));
-                    skipped = parts
-                        .first()
-                        .map_or(skipped, |part| skipped.max(part.len()));
-                }
-                next += skipped;
-                let parts: Vec<_> = parts
-                    .into_iter()
-                    .take_while(|part| tokens.budget.spend(part.len()))
-                    .map(|part| {
-                        let part = Token {
-                            text: part.to_owned(),
-                            kind: PART,
-                            ..*word
-                        };
-                        (0, part)
-                    })
-                    .collect();
-                found.extend(parts);
+            let mut parts = Vec::new();
+            if units(&token.text) >= self.min_word {
+                let add = |part: String| {
+                    let fits = tokens.budget.spend(part.len());
+                    if fits {
+                        parts.push(part);
+                    }
+                    fits
+                };
+                _ = match &self.hyphenated {
+                    Some(hyphenated) => hyphenated.parts(self, &token.text, add),
+                    None => self.parts(&token.text, add),
+                };
             }
+            let parts = parts.into_iter().map(|text| {
+                let part = Token {
+                    text,
+                    kind: PART,
+                    ..token
+                };
+                (0, part)
+            });
+            let parts: Vec<_> = parts.collect();
+            found.push((step, token));
+            found.extend(parts);
         }
         tokens.put(found, after);
+    }
+
+    /// Gives `add` each part of `word`, until it takes no more.
+    fn parts(&self, word: &str, mut add: impl FnMut(String) -> bool) -> Option<()> {
+        let mut next = 0;
+        while let Some(letter) = word[next..].chars().next() {
+            let mut skipped = letter.len_utf8();
+            let mut parts = self.starts(&word[next..]);
+            if self.longest {
+                parts.drain(..parts.len().saturating_sub(1));
+                skipped = parts
+                    .first()
+                    .map_or(skipped, |part| skipped.max(part.len()));
+            }
+            next += skipped;
+            for part in parts {
+                add(part.to_owned()).then_some(())?;
+            }
+        }
+        Some(())
     }
 
     /// The words of the list that `rest` starts with, from the shortest.

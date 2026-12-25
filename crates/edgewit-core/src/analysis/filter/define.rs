@@ -27,12 +27,11 @@ use crate::{
 };
 
 /// OpenSearch's token filters that Edgewit does not have.
-const OPENSEARCH_ONLY: [&str; 7] = [
+const OPENSEARCH_ONLY: [&str; 6] = [
     "concatenate_graph",
     "condition",
     "delimited_payload",
     "delimited_term_freq",
-    "hyphenation_decompounder",
     "predicate_token_filter",
     "type_as_payload",
 ];
@@ -143,7 +142,8 @@ impl Filter {
             "apostrophe" => Self::Apostrophe,
             "cjk_width" => Self::CjkWidth,
             "cjk_bigram" => Self::CjkBigram(Bigrams::define(params)?),
-            "dictionary_decompounder" => Self::Compound(Compound::define(name, params)?),
+            "dictionary_decompounder" => Self::Compound(Compound::define(name, params, false)?),
+            "hyphenation_decompounder" => Self::Compound(Compound::define(name, params, true)?),
             "ngram" | "nGram" => Self::Grams(Grams::define(params, Some(differences.ngrams()))?),
             "edge_ngram" => Self::Grams(Grams::define(params, None)?),
             // OpenSearch's words, though it is a filter.
