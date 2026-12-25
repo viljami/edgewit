@@ -18,7 +18,6 @@ use super::{
     filtered,
     full_text::{Match, MatchPhrase, Operator},
     match_none::REASON,
-    multi_match::Type,
     nested::Nesting,
     now,
     phrase_prefix::PhrasePrefix,
@@ -184,7 +183,6 @@ fn words(field: &str, text: &Value, analyzer: Option<&String>, last_is_prefix: b
         operator: Operator::And,
         analyzer: analyzer.cloned(),
         last_is_prefix,
-        lenient: true,
         ..Match::new(field, text.clone())
     }
 }
@@ -213,7 +211,8 @@ fn is_scored(mappings: &Mappings, path: &str) -> bool {
 
 /// Why Lucene says that `doc` does not match `query`: the reason that nothing would, if there is one.
 fn unmatched(query: &Query, mappings: &Mappings, doc: DocId) -> String {
-    let shown = executed(&describe(query, mappings));
+    let shown = describe(query, mappings);
+    let shown = executed(unboosted(&shown).map_or(&*shown, |(query, _)| query));
     let reason = shown.strip_prefix("MatchNoDocsQuery(\"");
     if let Some(reason) = reason.and_then(|reason| reason.strip_suffix("\")")) {
         return reason.to_owned();
@@ -222,13 +221,15 @@ fn unmatched(query: &Query, mappings: &Mappings, doc: DocId) -> String {
     match query {
         Query::FunctionScore(query) => unmatched(&query.query, mappings, doc),
         Query::Boosting(query) => unmatched(&query.positive, mappings, doc),
-        Query::DisMax { queries, .. } if queries.len() > 1 => "No matching clause".to_owned(),
-        Query::MultiMatch(query) if query.kind != Type::CrossFields => {
-            describe::only(mappings, query).map_or_else(
-                || "No matching clause".to_owned(),
-                |only| unmatched(&only, mappings, doc),
-            )
-        }
+        Query::Blended(_) => "No matching clause".to_owned(),
+        Query::DisMax { queries, .. } => match queries.as_slice() {
+            [only] => unmatched(only, mappings, doc),
+            _ => "No matching clause".to_owned(),
+        },
+        Query::MultiMatch(query) => describe::only(mappings, query).map_or_else(
+            || "No matching clause".to_owned(),
+            |only| unmatched(&only, mappings, doc),
+        ),
         Query::MatchPhrase(MatchPhrase { field, .. })
         | Query::PhrasePrefix(PhrasePrefix { field, .. })
             if is_scored(mappings, field) && shown.contains(":\"") =>
@@ -249,11 +250,7 @@ fn unmatched(query: &Query, mappings: &Mappings, doc: DocId) -> String {
 /// The part of a query, `shown` as [`describe`] does, that looks at a single document: the approximation of a query that
 /// has one, and the doc values of one that can use them. A boost stands behind it without parentheses.
 fn executed(shown: &str) -> String {
-    if let Some((query, boost)) = shown
-        .strip_prefix('(')
-        .and_then(|shown| shown.rsplit_once(")^"))
-        .filter(|(query, boost)| is_closed(query) && !boost.contains(')'))
-    {
+    if let Some((query, boost)) = unboosted(shown) {
         return format!("{}^{boost}", executed(query));
     }
     let part = |wrapper: &str, last: &str| {
@@ -267,6 +264,12 @@ fn executed(shown: &str) -> String {
             .unwrap_or(shown)
             .to_owned(),
     }
+}
+
+/// The query and the boost of `(query)^boost`.
+fn unboosted(shown: &str) -> Option<(&str, &str)> {
+    let (query, boost) = shown.strip_prefix('(')?.rsplit_once(")^")?;
+    (is_closed(query) && !boost.contains(')')).then_some((query, boost))
 }
 
 /// Whether every parenthesis that closes in `text` opened in it.
