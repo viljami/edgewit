@@ -1,11 +1,17 @@
 //! What templates give a new index.
 
+use serde_json::Value;
+
 use super::Engine;
 use crate::{
     error::IndexError,
     scripts::Scripts,
     search_pipeline::store::Pipelines,
-    template::{self, IndexTemplate, legacy::LegacyTemplates},
+    template::{
+        self, IndexTemplate,
+        legacy::LegacyTemplates,
+        simulate::{self, Asked},
+    },
 };
 
 impl Engine {
@@ -27,6 +33,16 @@ impl Engine {
         &self.search_pipelines
     }
 
+    /// What `asked` shows of the templates ([`simulate::simulate`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`simulate::simulate`].
+    pub fn simulate_template(&self, asked: Asked) -> Result<Option<Value>, IndexError> {
+        let stored = (&self.templates, &self.components, &self.legacy_templates);
+        simulate::simulate(asked, stored.0, stored.1, stored.2)
+    }
+
     /// The create body of a new index `name`: `body` over the composable template that matches, or else over the legacy ones.
     pub(super) fn templated(&self, name: &str, body: &[u8]) -> Result<Vec<u8>, IndexError> {
         let hidden = template::hidden::asked(body);
@@ -41,7 +57,11 @@ impl Engine {
                 "cannot create index with name [{name}], because it matches with template [{template}] that creates \
                  data streams only, use create data stream api instead"
             ))),
-            Some((_, template)) => Ok(template::merge(&self.components.compose(template)?, body)),
+            Some((_, template)) => {
+                let mut composed = self.components.compose(template)?;
+                composed.name_aliases(name);
+                Ok(template::merge(&composed, body))
+            }
             None => self.legacy_templates.apply(name, body),
         }
     }

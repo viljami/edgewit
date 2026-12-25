@@ -85,6 +85,7 @@ pub mod terms_lookup;
 pub mod text;
 pub mod typed_keys;
 pub mod validate;
+pub mod wrapper;
 
 use std::{
     borrow::Cow,
@@ -250,7 +251,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         let before = charge.held();
         let started = std::time::Instant::now();
         let shard_result = collect_target(meta, shard, request, engine_aggs.as_deref(), &plan);
-        shard.counters.query(started.elapsed());
+        shard.counters.query(started.elapsed(), &request.stats);
         let (collected, shard_aggs) = shard_result.map_err(|err| err.on_shard(&meta.name))?;
         if let (Some(reduction), Some((plans, states))) = (&mut aggregated, shard_aggs) {
             if targets.len() == 1 {

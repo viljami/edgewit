@@ -126,6 +126,11 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         ] => Kind::Manager,
         ["_plugins", "_alerting", "monitors", "_search"] => Kind::Local,
         ["_plugins", "_replication", _, "_start"] if write => Kind::RemoteMetadata,
+        ["_index_template", "_simulate_index", _] | ["_index_template", "_simulate", ..]
+            if *method == Method::POST =>
+        {
+            Kind::Local
+        }
         [
             "_index_template" | "_component_template" | "_template" | "_data_stream" | "_scripts",
             ..,
@@ -198,7 +203,8 @@ pub fn router(context: Arc<Context>) -> Router {
         async move { coordinate(&context, request).await }
     });
     let router = crate::guards::layer(router, engine, node);
-    let router = crate::filter_path::layer(crate::manager_timeout::layer(router));
+    let router = crate::error_trace::layer(crate::manager_timeout::layer(router));
+    let router = crate::filter_path::layer(router);
     crate::opaque_id::layer(crate::metrics::layer(router))
 }
 

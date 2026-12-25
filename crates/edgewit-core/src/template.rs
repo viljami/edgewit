@@ -8,6 +8,7 @@ pub mod component;
 mod data_stream;
 pub mod hidden;
 pub mod legacy;
+pub mod simulate;
 pub(crate) mod store;
 
 use std::{
@@ -103,6 +104,16 @@ impl IndexTemplate {
             .any(|pattern| glob_matches(pattern, index))
     }
 
+    /// Puts the name of the index where an alias has `{index}`.
+    pub(crate) fn name_aliases(&mut self, index: &str) {
+        if let Some(aliases) = &mut self.aliases {
+            *aliases = std::mem::take(aliases)
+                .into_iter()
+                .map(|(name, alias)| (name.replace("{index}", index), alias))
+                .collect();
+        }
+    }
+
     /// Whether some index could match both templates: a pattern of one matches a pattern of the other.
     fn overlaps(&self, other: &Self) -> bool {
         self.index_patterns.iter().any(|mine| {
@@ -171,30 +182,7 @@ impl Templates {
                     self.kind
                 )));
             }
-            let priority = template.priority.unwrap_or(0);
-            let clashes: Vec<(&String, &IndexTemplate)> = map
-                .iter()
-                .filter(|(other, existing)| {
-                    other.as_str() != name
-                        && existing.priority.unwrap_or(0) == priority
-                        && existing.overlaps(&template)
-                })
-                .collect();
-            if !clashes.is_empty() {
-                let names: Vec<&str> = clashes.iter().map(|(other, _)| other.as_str()).collect();
-                let patterns: Vec<String> = clashes
-                    .iter()
-                    .map(|(other, existing)| format!("{other} => [{}]", existing.index_patterns.join(", ")))
-                    .collect();
-                return Err(IndexError::illegal_argument(format!(
-                    "index template [{name}] has index patterns [{}] matching patterns from existing templates [{}] \
-                     with patterns ({}) that have the same priority [{priority}], multiple index templates may not \
-                     match during index creation, please use a different priority",
-                    template.index_patterns.join(", "),
-                    names.join(", "),
-                    patterns.join(","),
-                )));
-            }
+            clash(map, name, &template)?;
             let refused = template.leaves_streams(name);
             map.insert(name.to_owned(), template);
             data_stream::check_streams(map, streams, &refused)
@@ -274,6 +262,39 @@ impl Templates {
     pub fn reload(&self) {
         self.store.reload();
     }
+}
+
+/// Refuses `template`, to be stored as `name`, when another one in `map` has its priority and an index could match both.
+fn clash(
+    map: &BTreeMap<String, IndexTemplate>,
+    name: &str,
+    template: &IndexTemplate,
+) -> Result<(), IndexError> {
+    let priority = template.priority.unwrap_or(0);
+    let clashes: Vec<(&String, &IndexTemplate)> = map
+        .iter()
+        .filter(|(other, existing)| {
+            other.as_str() != name
+                && existing.priority.unwrap_or(0) == priority
+                && existing.overlaps(template)
+        })
+        .collect();
+    if !clashes.is_empty() {
+        let names: Vec<&str> = clashes.iter().map(|(other, _)| other.as_str()).collect();
+        let patterns: Vec<String> = clashes
+            .iter()
+            .map(|(other, existing)| format!("{other} => [{}]", existing.index_patterns.join(", ")))
+            .collect();
+        return Err(IndexError::illegal_argument(format!(
+            "index template [{name}] has index patterns [{}] matching patterns from existing templates [{}] \
+             with patterns ({}) that have the same priority [{priority}], multiple index templates may not \
+             match during index creation, please use a different priority",
+            template.index_patterns.join(", "),
+            names.join(", "),
+            patterns.join(","),
+        )));
+    }
+    Ok(())
 }
 
 /// Of the templates in `map` that match `index`, the one with the highest priority.

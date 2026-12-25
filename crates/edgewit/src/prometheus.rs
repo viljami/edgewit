@@ -47,9 +47,10 @@ pub async fn metrics(
     let (stats, indices) = {
         let (node, engine) = (Arc::clone(&node), Arc::clone(&engine));
         blocking(move || {
-            let stats = nodes_stats::stats(&node, &engine, NODE_METRICS, index_stats::SUPPORTED)?;
+            let stats =
+                nodes_stats::stats(&node, &engine, NODE_METRICS, (index_stats::SUPPORTED, ""))?;
             let every = edgewit_core::catalog::with_hidden("_all");
-            let indices = index_stats::stats(&engine, &every, index_stats::SUPPORTED)?;
+            let indices = index_stats::stats(&engine, &every, index_stats::SUPPORTED, "")?;
             Ok((stats, indices))
         })
         .await?

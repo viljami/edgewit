@@ -3,8 +3,12 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{join, typing};
+use super::{Skips, join, typing};
 use crate::catalog::glob_matches;
+
+pub mod defaults;
+
+use defaults::filled;
 
 /// The metadata fields every index with a mapping has.
 const METADATA: &[&str] = &[
@@ -27,9 +31,14 @@ const PARENT_JOIN: &str = "_parent_join";
 
 /// The fields of `mappings`, as `GET /{index}/_mapping` shows them, whose full name matches one of `patterns`, each
 /// with its full name and its definition under the last part of that name. Objects are no fields, and `_all` names
-/// none. A metadata field has a definition where the index sets one, and an index without a mapping has none.
+/// none. A metadata field has a definition where the index sets one, and an index without a mapping has none. With `defaults`
+/// each definition has the parameters that it does not set too.
 #[must_use]
-pub fn matching(mappings: &Value, patterns: &[&str]) -> Map<String, Value> {
+pub fn matching(
+    mappings: &Value,
+    patterns: &[&str],
+    defaults: Option<Skips>,
+) -> Map<String, Value> {
     let mut out = Map::new();
     if mappings.as_object().is_none_or(Map::is_empty) {
         return out;
@@ -37,7 +46,11 @@ pub fn matching(mappings: &Value, patterns: &[&str]) -> Map<String, Value> {
     let mut add = |path: &str, name: &str, definition: Option<&Value>| {
         let matches = |pattern: &&str| *pattern != "_all" && glob_matches(pattern, path);
         if patterns.iter().any(matches) {
-            let mapping = definition.map_or_else(|| json!({}), |set| json!({ name: set }));
+            let shown = definition.map(|set| match defaults {
+                Some(skips) => filled(set, skips),
+                None => set.clone(),
+            });
+            let mapping = shown.map_or_else(|| json!({}), |shown| json!({ name: shown }));
             let shown = json!({ "full_name": path, "mapping": mapping });
             out.insert(path.to_owned(), shown);
         }

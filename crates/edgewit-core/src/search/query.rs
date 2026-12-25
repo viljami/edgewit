@@ -198,6 +198,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         | "span_first" | "span_containing" | "span_within" | "span_field_masking"
         | "field_masking_span") => super::span_query::parse(name, body),
         "constant_score" => super::constant_score::parse(body),
+        "wrapper" => super::wrapper::parse(body),
         "_geo_bucket" => super::geo_query::bucket(body),
         "geo_bounding_box" => super::geo_query::bounding_box(body),
         "geo_distance" => super::geo_query::distance(body),

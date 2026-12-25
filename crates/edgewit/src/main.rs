@@ -127,14 +127,7 @@ async fn serve() -> ExitCode {
     tracing::info!("listening on {}{https}", config.bind);
     let cluster = cluster.map(|context| Arc::clone(&context.cluster));
     background::spawn(&engine, &node, &config, cluster);
-    // Outside users and roles, which check the documents it reads.
-    let app = edgewit::indexed_shapes::layer(app);
-    let app = edgewit::spellings::layer(edgewit::wildcards::layer(app));
-    let app = edgewit::search_templates::layer(app);
-    let app = edgewit::term_vectors::layer(app);
-    // Outside users and roles, whose checks of a `_bulk`'s items read its body.
-    let app = edgewit::pressure::layer(app, Arc::clone(&node.pressure));
-    let app = edgewit::limits::limit_body(app, config.limits.max_body_bytes);
+    let app = with_requests_read(app, &config, &node);
     edgewit::serve_limited(
         listener,
         app,
@@ -232,6 +225,23 @@ fn tls_and_warnings(
         tracing::warn!("{warning}");
     }
     Ok(tls)
+}
+
+/// `app` behind what reads or changes a request before users and roles are checked.
+fn with_requests_read(
+    app: axum::Router,
+    config: &edgewit::config::Config,
+    node: &edgewit::node::Node,
+) -> axum::Router {
+    // Outside users and roles, which check the documents it reads.
+    let app = edgewit::indexed_shapes::layer(app);
+    let app = edgewit::spellings::layer(edgewit::wildcards::layer(app));
+    let app = edgewit::search_templates::layer(app);
+    let app = edgewit::term_vectors::layer(app);
+    let app = edgewit::source_param::layer(app);
+    // Outside users and roles, whose checks of a `_bulk`'s items read its body.
+    let app = edgewit::pressure::layer(app, Arc::clone(&node.pressure));
+    edgewit::limits::limit_body(app, config.limits.max_body_bytes)
 }
 
 /// `api` with the paths of `sidecars` forwarded to them (ADR 0051), and their names.

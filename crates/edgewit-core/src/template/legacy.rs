@@ -8,7 +8,7 @@ mod parse;
 use std::{cmp::Reverse, path::Path};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 pub use self::parse::parse;
 use super::{IndexTemplate, body, store::Store};
@@ -154,7 +154,7 @@ impl LegacyTemplates {
                 for template in others {
                     fill(&mut all, &template.parts);
                 }
-                name_aliases(&mut all, index);
+                all.name_aliases(index);
                 body::merge_with(&all, body, mappings::over)
             }
         })
@@ -178,16 +178,6 @@ fn fill(template: &mut IndexTemplate, lower: &IndexTemplate) {
         (Some(own), Some(lower)) => Some(mappings::over(lower, &own)),
         (own, lower) => own.or_else(|| lower.clone()),
     };
-}
-
-/// Puts the name of the index where an alias has `{index}`.
-fn name_aliases(template: &mut IndexTemplate, index: &str) {
-    if let Some(aliases) = &mut template.aliases {
-        *aliases = std::mem::take(aliases)
-            .into_iter()
-            .map(|(name, alias)| (name.replace("{index}", index), alias))
-            .collect::<Map<_, _>>();
-    }
 }
 
 #[cfg(test)]

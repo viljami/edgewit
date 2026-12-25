@@ -12,7 +12,7 @@ use axum::{
 use edgewit_core::{
     engine::Engine,
     error::{ErrorKind, IndexError},
-    template,
+    template::{self, IndexTemplate},
 };
 use serde_json::{Value, json};
 
@@ -23,6 +23,8 @@ use crate::{
     indices::{blocking, bodiless},
     params, render,
 };
+
+pub mod simulate;
 
 /// Accepted besides `create`; `cause`, `timeout` and `cluster_manager_timeout` change nothing on one node.
 const PUT_PARAMS: &[&str] = &["create", "cause", "timeout", "cluster_manager_timeout"];
@@ -59,25 +61,30 @@ pub async fn put(
         if parsed.data_stream.is_some() {
             check_nodes(cluster.as_deref())?;
         }
-        let missing = engine.component_templates().missing(&parsed.composed_of)?;
-        if !missing.is_empty() {
-            return Err(IndexError::of(
-                ErrorKind::InvalidIndexTemplateException,
-                format!(
-                    "index_template [{name}] invalid, cause [index template [{name}] specifies component templates \
-                     [{}] that do not exist]",
-                    missing.join(", ")
-                ),
-            ));
-        }
-        template::hidden::check_composed(&name, &parsed, engine.component_templates())?;
-        engine
-            .component_templates()
-            .check_composed(&name, &parsed)?;
+        validate(&engine, &name, &parsed)?;
         engine.put_template(&name, parsed, create)
     })
     .await?;
     Ok(render::json(&json!({"acknowledged": true}), pretty))
+}
+
+/// Refuses the template `name` when it names component templates that do not exist or do not fit it.
+fn validate(engine: &Engine, name: &str, template: &IndexTemplate) -> Result<(), IndexError> {
+    let missing = engine
+        .component_templates()
+        .missing(&template.composed_of)?;
+    if !missing.is_empty() {
+        return Err(IndexError::of(
+            ErrorKind::InvalidIndexTemplateException,
+            format!(
+                "index_template [{name}] invalid, cause [index template [{name}] specifies component templates \
+                 [{}] that do not exist]",
+                missing.join(", ")
+            ),
+        ));
+    }
+    template::hidden::check_composed(name, template, engine.component_templates())?;
+    engine.component_templates().check_composed(name, template)
 }
 
 /// Handles `POST /_index_template/{name}`, the same as `PUT`.

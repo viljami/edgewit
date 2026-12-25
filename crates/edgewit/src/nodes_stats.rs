@@ -20,7 +20,7 @@ use crate::{node::Node, nodes, rollups::answer, search::pool};
 
 pub mod system;
 
-/// The URL parameters OpenSearch 3.10.1 takes here; they change nothing on one node.
+/// The URL parameters OpenSearch 3.10.1 takes here; all but `groups` change nothing on one node.
 const PARAMS: &[&str] = &[
     "level",
     "completion_fields",
@@ -263,6 +263,7 @@ async fn respond(
     let nodes = selection.nodes.map(str::to_owned);
     let metrics = selection.metrics.map(str::to_owned);
     let index_metrics = selection.index_metrics.map(str::to_owned);
+    let groups = crate::stats::groups(query);
     answer(uri, query, PARAMS, move || {
         let metrics = selected_metrics(&path, metrics.as_deref(), index_metrics.as_deref())?;
         let index_metrics = selected_index_metrics(&path, index_metrics.as_deref())?;
@@ -273,7 +274,7 @@ async fn respond(
         {
             found.insert(
                 node.id.clone(),
-                stats(&node, &engine, &metrics, &index_metrics)?,
+                stats(&node, &engine, &metrics, (&index_metrics, &groups))?,
             );
         }
         let count = found.len();
@@ -291,7 +292,7 @@ pub(crate) fn stats(
     node: &Node,
     engine: &Engine,
     metrics: &[&str],
-    index_metrics: &[&str],
+    (index_metrics, groups): (&[&str], &str),
 ) -> Result<Value, IndexError> {
     let address = node.publish_address();
     let mut out = json!({
@@ -304,7 +305,7 @@ pub(crate) fn stats(
         "attributes": node.attributes,
     });
     if metrics.contains(&"indices") {
-        out["indices"] = index_stats::node_totals(engine, index_metrics)?;
+        out["indices"] = index_stats::node_totals(engine, index_metrics, groups)?;
     }
     // One CPU sample per request: a second one would cover only the microseconds since the first.
     let cpu = ["os", "process"]

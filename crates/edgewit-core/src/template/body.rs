@@ -140,6 +140,15 @@ pub(super) fn check_mappings(composed: &IndexTemplate) -> Result<(), IndexError>
     CreateBody::parse(&own_body(composed)).map(|_| ())
 }
 
+/// The mappings of an index that the composed template makes, as `GET /{index}` shows them.
+///
+/// # Errors
+///
+/// Those of [`CreateBody::parse`].
+pub(super) fn mappings(composed: &IndexTemplate) -> Result<Value, IndexError> {
+    Ok(CreateBody::parse(&own_body(composed))?.mappings.render())
+}
+
 /// Refuses a composed template whose settings define analyzers that cannot be built.
 ///
 /// # Errors
