@@ -135,7 +135,9 @@ fn what_nothing_reads_is_not_indexed() {
     mappings.follows_options = true;
     let source = json!({"gone": "a", "column": "b", "term": "c", "words": "d", "day": 0, "o": {"gone": "e", "n": 1}});
     let paths = |values: Vec<(String, Indexed)>| -> Vec<String> {
-        values.into_iter().map(|(path, _)| path).collect()
+        let fields = values.into_iter();
+        let fields = fields.filter(|(_, value)| !matches!(value, Indexed::Object(_)));
+        fields.map(|(path, _)| path).collect()
     };
     let mut found = paths(indexed(&mappings, "1", &source.to_string()));
     found.sort();

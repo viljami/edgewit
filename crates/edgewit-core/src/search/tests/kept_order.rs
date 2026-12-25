@@ -156,6 +156,19 @@ fn a_sort_in_the_order_of_the_index_stops_early(#[case] sort: Value) {
 #[case::other_way(json!({"field": "k"}), json!([{"k": "desc"}]))]
 #[case::other_field(json!({"field": "k"}), json!([{"k": "asc"}, {"n": "asc"}]))]
 #[case::other_first(json!({"field": ["n", "k"]}), json!([{"k": "asc"}]))]
+#[case::other_missing(json!({"field": "k"}), json!([{"k": {"order": "asc", "missing": "_first"}}]))]
+#[case::other_missing_number(json!({"field": ["k", "n"]}), json!([{"k": "asc"}, {"n": {"order": "asc", "missing": "_first"}}]))]
+#[case::other_mode(json!({"field": "k"}), json!([{"k": {"order": "asc", "mode": "max"}}]))]
+#[case::last_written_first(json!({"field": "k"}), json!([{"k": "asc"}, {"_doc": "desc"}]))]
+#[case::by_place_backwards(json!({}), json!([{"_doc": "desc"}]))]
 fn other_sorts_read_every_match(#[case] order: Value, #[case] sort: Value) {
     assert_eq!(read(&order, &sort), 240);
+}
+
+#[rstest]
+#[case::place(json!(["_doc"]))]
+#[case::shard_and_place(json!(["_shard_doc"]))]
+#[case::equal_scores(json!(["_score"]))]
+fn a_sort_by_place_stops_early(#[case] sort: Value) {
+    assert_eq!(read(&json!({}), &sort), 10);
 }

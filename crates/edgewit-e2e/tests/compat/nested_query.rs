@@ -2,6 +2,7 @@
 //! <https://docs.opensearch.org/3.10/query-dsl/joining/nested/>
 
 mod unmatched;
+mod words;
 
 use std::fmt::Write as _;
 
