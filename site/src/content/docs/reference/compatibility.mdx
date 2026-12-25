@@ -84,7 +84,7 @@ or the OpenSearch Docker image's environment variables.
 - **Simple query string:** `simple_query_string` with `+`, `|`, `-`, `"phrases"~2`, `fox*`, `quikc~1`, `(groups)` and `flags`,
   joined as OpenSearch joins them: `a | b + c` is `(a | b) + c` (7.0.0).
 - **Paging and sorting:** `from`/`size`, [`sort`](../../guides/sorting/) by field, `_doc` or `_score`, by distance and by the objects of a list (14.7.0), `search_after`, `_source` filtering,
-  [`fields` and `docvalue_fields`](../../guides/formats-in-hits/) (with a `format` for dates, and since vNEXT for numbers), `track_total_hits`, `collapse` with `inner_hits` (in a cluster too, across nodes, 3.45.0; with a group for the documents without a value, `search_after` and any number of values since 15.3.0), and `post_filter`, `min_score`,
+  [`fields` and `docvalue_fields`](../../guides/formats-in-hits/) (with a `format` for dates, and since 19.0.0 for numbers), `track_total_hits`, `collapse` with `inner_hits` (in a cluster too, across nodes, 3.45.0; with a group for the documents without a value, `search_after` and any number of values since 15.3.0), and `post_filter`, `min_score`,
   `terminate_after` and `indices_boost` (7.6.0).
 - **Ranking and reasons:** `rescore` scores the best hits of each shard again with a second query, `_name` lists a query
   in the `matched_queries` of its hits, and `explain` shows how each hit got its score (7.13.0). `profile` tells what each clause and aggregation took (9.0.0, see
