@@ -51,6 +51,7 @@ const TYPES: &[(&str, &str)] = &[
         "indices:data/read/msearch/template",
         "MultiSearchTemplateRequest",
     ),
+    ("indices:data/read/rank_eval", "RankEvalRequest"),
     ("indices:data/read/scroll", "SearchScrollRequest"),
     ("indices:data/read/scroll/clear", "ClearScrollRequest"),
     ("indices:data/read/search", "SearchRequest"),

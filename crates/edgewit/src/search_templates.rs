@@ -9,16 +9,16 @@ use std::sync::Arc;
 
 use axum::{
     Router,
-    body::{Body, Bytes, to_bytes},
-    extract::{Query, Request, State},
-    http::{StatusCode, Uri, header, request::Parts},
+    body::{Bytes, to_bytes},
+    extract::{Request, State},
+    http::{StatusCode, request::Parts},
     middleware::{self, Next},
     response::{IntoResponse, Response},
 };
 use serde_json::Value;
 use tower::ServiceExt;
 
-use crate::{filter_path, params, render};
+use crate::{render, sent_on};
 
 /// The URL parameters that go on to the search. What the others say of it, the template says.
 const SENT_ON: &[&str] = &[
@@ -66,8 +66,7 @@ async fn run(State(searches): State<Arc<Router>>, request: Request, next: Next) 
     let Some(rendered) = answer.extensions_mut().remove::<Rendered>() else {
         return answer;
     };
-    let query = Query::<Vec<(String, String)>>::try_from_uri(&parts.uri)
-        .map_or_else(|_| Vec::new(), |Query(query)| query);
+    let query = sent_on::query(&parts.uri);
     let search = search(parts, &path, rendered.body);
     let answer = match Router::clone(&searches).oneshot(search).await {
         Ok(answer) => answer,
@@ -76,21 +75,14 @@ async fn run(State(searches): State<Arc<Router>>, request: Request, next: Next) 
     if answer.status() != StatusCode::OK {
         return answer;
     }
-    let is_pretty = params::boolean(&query, "pretty")
-        .ok()
-        .flatten()
-        .unwrap_or(false);
     let answer = finish(
         answer,
         rendered.refused,
         path.ends_with("_msearch"),
-        is_pretty,
+        sent_on::is_pretty(&query),
     )
     .await;
-    match params::last(&query, "filter_path") {
-        Some(paths) => filter_path::filtered(answer, paths, is_pretty).await,
-        None => answer,
-    }
+    sent_on::filtered(answer, &query).await
 }
 
 /// The path of the search that the template at `path` makes.
@@ -103,7 +95,7 @@ fn searched_path(path: &str) -> Option<&str> {
 }
 
 /// The search with `body` that the request of `parts` for a template makes.
-fn search(mut parts: Parts, path: &str, body: Bytes) -> Request {
+fn search(parts: Parts, path: &str, body: Bytes) -> Request {
     let kept: Vec<&str> = parts
         .uri
         .query()
@@ -112,10 +104,7 @@ fn search(mut parts: Parts, path: &str, body: Bytes) -> Request {
         .filter(|pair| SENT_ON.contains(&pair.split('=').next().unwrap_or_default()))
         .collect();
     let uri = format!("{path}?{}", kept.join("&"));
-    parts.uri = uri.parse::<Uri>().unwrap_or_default();
-    parts.headers.remove(header::CONTENT_LENGTH);
-    parts.headers.remove(header::TRANSFER_ENCODING);
-    Request::from_parts(parts, Body::from(body))
+    sent_on::request(parts, &uri, body)
 }
 
 /// The answer of the search as one of a template: with its `status`, or with the errors of the `refused` templates among

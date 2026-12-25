@@ -52,6 +52,15 @@ pub fn token_of(value: &Value) -> &'static str {
 }
 
 impl Node {
+    /// Where the value's last token starts: the closing brace or bracket, or the value itself.
+    #[must_use]
+    pub const fn closes(&self) -> Pos {
+        match self.kind {
+            Kind::Array(_) | Kind::Object(_) => self.end,
+            _ => self.pos,
+        }
+    }
+
     /// OpenSearch's (Jackson's) name for the token this value starts with.
     #[must_use]
     pub fn token(&self) -> &'static str {

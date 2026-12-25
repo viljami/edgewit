@@ -44,6 +44,8 @@ const APPLIED: &[&str] = &[
     "indices:data/read/search",
     // The search that the template makes comes with the restrictions (ADR 0220).
     "indices:data/read/search/template",
+    // So do the searches that are rated (ADR 0262).
+    "indices:data/read/rank_eval",
     "indices:data/read/get",
     "indices:data/read/mget",
     "indices:data/read/field_caps",

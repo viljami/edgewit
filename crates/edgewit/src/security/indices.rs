@@ -10,6 +10,7 @@ use edgewit_security::{action::CREATE_INDEX, privileges::Privileges};
 const SEARCHES: &[&str] = &[
     "indices:data/read/search",
     "indices:data/read/search/template",
+    "indices:data/read/rank_eval",
 ];
 
 /// The actions that list aliases.
