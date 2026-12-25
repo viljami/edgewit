@@ -53,5 +53,5 @@ curl 'localhost:9200/shop/_explain/1?filter_path=matched,explanation.description
 | `no matching terms` | lacks a word of the phrase |
 | `no matching phrase` | has all the words, but not in this order |
 
-Dates, numbers, `multi_match` and missing fields are shown this way since vNEXT. The
+Dates, numbers, `multi_match` and missing fields are shown this way since 19.2.0. The
 [slow searches](../slow-searches/) guide shows what each part of a query takes.

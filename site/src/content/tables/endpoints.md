@@ -78,7 +78,7 @@
 
 | `POST /_plugins/_ppl` | PPL `source=` with `where`, `fields`, `sort`, `head`, `rename`, `stats ... by` with [`span`](../../guides/sql/#groups), `eval`, `dedup`, `top` and `rare`, answered in `jdbc`, `csv` or `raw` |
 
-| `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query [as Lucene shows it](../../guides/how-a-query-is-read/) (`multi_match`, dates and missing fields as in OpenSearch since vNEXT), without the `dls` filter of the user's roles (3.55.0). In a cluster too, on the shards' nodes (3.45.0) |
+| `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query [as Lucene shows it](../../guides/how-a-query-is-read/) (`multi_match`, dates and missing fields as in OpenSearch since 19.2.0), without the `dls` filter of the user's roles (3.55.0). In a cluster too, on the shards' nodes (3.45.0) |
 
 | `GET`, `POST /{index}/_explain/{id}` | Whether a document matches, and the explanation of its score (BM25 for text queries). In a cluster too, on the document's node (3.45.0) |
 
