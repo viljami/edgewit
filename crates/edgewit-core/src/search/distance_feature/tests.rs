@@ -63,6 +63,7 @@ const DAYS: &str = "0:0.50000 1:0.66667 2:0.11111 4:0.50000";
 #[case::half_a_day("d", json!({"pivot": "12h"}), "0:0.33333 1:0.50000 2:0.05882 4:0.33333")]
 #[case::longer_than_the_nanoseconds_hold("d", json!({"pivot": "1000000d"}), "0:1.00000 1:1.00000 2:0.99999 4:1.00000")]
 #[case::boosted("d", json!({"boost": 2.5}), "0:1.25000 1:1.66667 2:0.27778 4:1.25000")]
+#[case::boosted_by_a_text("d", json!({"boost": "2", "_name": "x"}), "0:1.00000 1:1.33333 2:0.22222 4:1.00000")]
 #[case::places("g", json!({}), "0:1.00000 1:0.15443 2:0.06026 4:0.47731")]
 #[case::places_as_an_array("g", json!({"origin": [10, 10]}), "0:1.00000 1:0.15443 2:0.06026 4:0.47731")]
 #[case::places_with_the_suffix_of_a_double("g", json!({"pivot": "1d"}), "0:1.00000 1:0.00002 2:0.00001 4:0.00009")]
@@ -80,6 +81,13 @@ fn finds_what_opensearch_finds(
     #[case] found: &str,
 ) {
     assert_eq!(texts.found(&near(field, &more)), found);
+}
+
+#[rstest]
+#[case::boosted_and_filtered(json!({"must": near("d", &json!({})), "filter": {"range": {"n": {"gte": 2}}}, "boost": 2}), "2:0.22222 4:1.00000")]
+#[case::given_twice(json!({"should": [near("d", &json!({})), near("d", &json!({}))]}), "0:1.00000 1:1.33333 2:0.22222 4:1.00000")]
+fn counts_beside_other_queries(texts: Texts, #[case] bool: Value, #[case] found: &str) {
+    assert_eq!(texts.found(&json!({ "bool": bool })), found);
 }
 
 #[rstest]

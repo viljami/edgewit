@@ -96,8 +96,15 @@ fn the_error_of_the_read_is_that_of_the_query(#[case] kind: ErrorKind) {
     let request = terms(&json!({"index": "i", "path": "p", "id": "1"}));
     let place = places(&request).remove(0);
     let why = crate::error::IndexError::of(kind, "why");
-    let error = parsed(&fill(&request, &[(place, Err(why))])).unwrap_err();
-    assert_eq!((error.kind, error.reason.as_str()), (kind, "why"));
+    let filled = fill(&request, &[(place, Err(why))]);
+    // No parser around the query wraps it.
+    for query in [
+        filled.clone(),
+        format!("{{\"bool\": {{\"filter\": {filled}}}}}"),
+    ] {
+        let error = parsed(&query).unwrap_err();
+        assert_eq!((error.kind, error.reason.as_str()), (kind, "why"));
+    }
 }
 
 /// Such as one in a saved query, also below another.
@@ -143,4 +150,22 @@ fn values_are_those_at_the_path(#[case] path: &str, #[case] expected: Value) {
         expected
     );
     assert_eq!(json!(lookup.values_in(&json!({"found": false}))), json!([]));
+}
+
+#[test]
+fn the_default_type_of_a_value_is_no_change() {
+    let query = json!({"terms": {"k": ["x"], "value_type": "default"}}).to_string();
+    let plain = json!({"terms": {"k": ["x"]}}).to_string();
+    assert_eq!(parsed(&query), parsed(&plain));
+}
+
+#[rstest]
+#[case::null(json!(null), "[terms] unknown token [VALUE_NULL] after [k]")]
+#[case::nothing(json!({}), "Required [index, path]")]
+#[case::no_index(json!({"id": "1", "path": "p"}), "Required [index]")]
+#[case::no_path(json!({"id": "1", "index": "i"}), "Required [path]")]
+#[case::store(json!({"id": "1", "index": "i", "path": "p", "store": "x"}), "[1:56] [terms_lookup] failed to parse field [store]")]
+#[case::number_for_store(json!({"id": "1", "index": "i", "path": "p", "store": 1}), "[1:56] [terms_lookup] store doesn't support values of type: VALUE_NUMBER")]
+fn a_lookup_that_cannot_be_read_is_refused(#[case] params: Value, #[case] why: &str) {
+    assert_eq!(parsed(&terms(&params)).unwrap_err().reason, why);
 }
