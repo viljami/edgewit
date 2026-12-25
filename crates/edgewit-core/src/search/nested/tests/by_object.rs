@@ -88,6 +88,7 @@ fn query(dice: &mut Dice) -> Value {
             bool[kind] = json!(clauses);
         }
     }
+    bool["boost"] = json!(*dice.pick(&[1.0, 1.0, 0.7]));
     json!({ "bool": bool })
 }
 
@@ -128,6 +129,21 @@ fn positions_tell_what_objects_do(
             );
         }
     }
+}
+
+/// The words of a `match` are added up with the clauses around it, to the last digit.
+#[rstest]
+#[case::any_word(json!({"should": [{"match": {"c.x": "red oak lamp"}}, {"term": {"c.x": "desk"}}, {"range": {"c.p": {"gte": 1}}}]}))]
+#[case::every_word(json!({"must": [{"match": {"c.x": {"query": "red oak lamp", "operator": "and"}}}, {"term": {"c.x": "desk"}}]}))]
+#[case::inner(json!({"must": [{"bool": {"must": [{"term": {"c.x": "red"}}, {"term": {"c.x": "oak"}}]}}, {"term": {"c.x": "desk"}}]}))]
+#[case::inner_any(json!({"should": [{"bool": {"should": [{"term": {"c.x": "red"}}, {"term": {"c.x": "oak"}}]}}, {"term": {"c.x": "desk"}}]}))]
+#[case::both(json!({"must": [{"match": {"c.x": "red oak"}}], "should": [{"term": {"c.x": "desk"}}, {"term": {"c.x": "lamp"}}]}))]
+fn sums_are_rounded_alike(texts: Index, #[case] bool: Value) {
+    let query = json!({ "bool": bool });
+    let read = json!({"function_score": {"query": query}});
+    let told = found(&texts, &query, "sum");
+    assert!(told.len() > 5, "{told:?}");
+    assert_eq!(told, found(&texts, &read, "sum"));
 }
 
 /// How many documents `query` finds from columns alone, and of how many it must read the objects.

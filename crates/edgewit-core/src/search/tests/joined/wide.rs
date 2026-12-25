@@ -1,0 +1,157 @@
+//! Searches that so many documents match that every id of the shard gets a number first (ADR 0275).
+
+use std::collections::BTreeMap;
+
+use super::*;
+
+const QUESTIONS: usize = 1100;
+const ANSWERS: usize = 4000;
+
+/// The `n` of a question or an answer.
+fn number(at: usize) -> usize {
+    at * 7 % 5
+}
+
+/// The question of an answer; some do not exist.
+fn question(answer: usize) -> usize {
+    answer * answer % (QUESTIONS + 50)
+}
+
+/// Questions and answers over `segments` segments.
+fn posts(segments: usize) -> Items {
+    let items = empty();
+    let each = ANSWERS / segments;
+    for answer in 0..ANSWERS {
+        let source =
+            json!({"j": child("a", &format!("q{}", question(answer))), "n": number(answer)});
+        items.put(&format!("a{answer}"), &source);
+        if answer % 3 == 0 && answer / 3 < QUESTIONS {
+            let at = answer / 3;
+            items.put(&format!("q{at}"), &json!({"j": "q", "n": number(at)}));
+        }
+        if answer % each == each - 1 {
+            items.engine.refresh("items").unwrap();
+        }
+    }
+    items
+}
+
+/// The ids that `query` finds, each with its score.
+fn scores(items: &Items, query: &Value) -> BTreeMap<String, f64> {
+    let hits = items
+        .search(&json!({"query": query, "size": 10_000}))
+        .unwrap()
+        .hits;
+    hits.iter()
+        .map(|hit| {
+            (
+                hit["_id"].as_str().unwrap().to_owned(),
+                hit["_score"].as_f64().unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// `n` as the score of the documents where it is at least 1.
+fn by_number() -> Value {
+    let query = json!({"range": {"n": {"gte": 1}}});
+    json!({"function_score": {"query": query, "field_value_factor": {"field": "n"}, "boost_mode": "replace"}})
+}
+
+#[rstest]
+#[case::one_segment(1)]
+#[case::several_segments(4)]
+fn parents_have_what_their_children_make(#[case] segments: usize) {
+    let mut made: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for answer in (0..ANSWERS).filter(|answer| number(*answer) > 0) {
+        if question(answer) < QUESTIONS {
+            made.entry(format!("q{}", question(answer)))
+                .or_default()
+                .push(number(answer));
+        }
+    }
+    let items = posts(segments);
+
+    for mode in ["sum", "max", "none"] {
+        let query = json!({"has_child": {"type": "a", "query": by_number(), "score_mode": mode, "min_children": 3}});
+        let expected =
+            made.iter()
+                .filter(|(_, numbers)| numbers.len() >= 3)
+                .map(|(id, numbers)| {
+                    let score = match mode {
+                        "sum" => numbers.iter().sum(),
+                        "max" => *numbers.iter().max().unwrap(),
+                        _ => 1,
+                    };
+                    (id.clone(), f64::from(u32::try_from(score).unwrap()))
+                });
+        assert_eq!(scores(&items, &query), expected.collect(), "{mode}");
+    }
+}
+
+/// What was written since the last search is found too.
+#[rstest]
+#[case::one_segment(1)]
+#[case::several_segments(4)]
+fn children_have_the_score_of_their_parent(#[case] segments: usize) {
+    let items = posts(segments);
+    let query = json!({"has_parent": {"parent_type": "q", "score": true, "query": {
+        "function_score": {"field_value_factor": {"field": "n"}, "boost_mode": "replace"},
+    }}});
+    let mut expected: BTreeMap<String, f64> = (0..ANSWERS)
+        .filter(|answer| question(*answer) < QUESTIONS)
+        .map(|answer| {
+            let score = u32::try_from(number(question(answer))).unwrap();
+            (format!("a{answer}"), f64::from(score))
+        })
+        .collect();
+    assert_eq!(scores(&items, &query), expected);
+
+    items.put("a", &json!({"j": child("a", "new"), "n": 1}));
+    items.put("new", &json!({"j": "q", "n": 9}));
+    items.engine.refresh("items").unwrap();
+
+    expected.insert("a".to_owned(), 9.0);
+    assert_eq!(scores(&items, &query), expected);
+}
+
+#[rstest]
+#[case::one_segment(1)]
+#[case::several_segments(4)]
+fn buckets_lead_to_many_relatives(#[case] segments: usize) {
+    let items = posts(segments);
+    let sum = json!({"n": {"sum": {"field": "n"}}});
+    let body = json!({"size": 0, "aggs": {"by": {
+        "terms": {"field": "n", "order": {"_key": "asc"}},
+        "aggs": {"down": {"children": {"type": "a"}, "aggs": sum}, "up": {"parent": {"type": "a"}, "aggs": sum}},
+    }}});
+    let expected = (0..5).map(|n| {
+        let down: Vec<usize> = (0..ANSWERS)
+            .filter(|answer| question(*answer) < QUESTIONS && number(question(*answer)) == n)
+            .map(number)
+            .collect();
+        let mut up: Vec<usize> = (0..ANSWERS)
+            .filter(|answer| number(*answer) == n)
+            .map(question)
+            .filter(|question| *question < QUESTIONS)
+            .collect();
+        up.sort_unstable();
+        up.dedup();
+        let up: Vec<usize> = up.into_iter().map(number).collect();
+        [down, up].map(|led| (led.len(), led.iter().sum::<usize>()))
+    });
+
+    let shown = aggregated(&items, &body);
+
+    let buckets = shown["by"]["buckets"].as_array().unwrap().iter();
+    let shown = buckets.map(|bucket| {
+        ["down", "up"].map(|side| {
+            let sum = bucket[side]["n"]["value"].as_f64().unwrap();
+            (bucket[side]["doc_count"].clone(), sum)
+        })
+    });
+    let expected = expected.map(|sides| {
+        sides.map(|(count, sum)| (json!(count), f64::from(u32::try_from(sum).unwrap())))
+    });
+    assert_eq!(shown.collect::<Vec<_>>(), expected.collect::<Vec<_>>());
+}

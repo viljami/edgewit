@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 use super::{IndexMeta, Items, open, request, search};
 use crate::{json_tree, mapping::Mappings, search::query, shard::Change};
 
+mod wide;
+
 fn empty() -> Items {
     let dir = tempfile::tempdir().unwrap();
     let engine = open(dir.path());
