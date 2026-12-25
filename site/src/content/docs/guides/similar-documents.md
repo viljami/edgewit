@@ -71,7 +71,7 @@ Every shard counts its own documents, so two shards may choose different words. 
 
 ## Near copies
 
-Since vNEXT. A news site gets the same story three times, with a word changed. `more_like_this` on the words also finds every other story about the bridge. To find only the copies, index a second field with
+Since 19.7.0. A news site gets the same story three times, with a word changed. `more_like_this` on the words also finds every other story about the bridge. To find only the copies, index a second field with
 the `min_hash` of three words in a row:
 
 ```bash
