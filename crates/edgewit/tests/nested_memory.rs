@@ -79,9 +79,9 @@ async fn nested_searches_that_read_too_much_are_refused_and_the_node_goes_on() {
         "{error}"
     );
 
-    // No object has a field outside of them, which only reading them tells.
+    // Whose `_id` an object has is told by the objects themselves.
     let mut inside = inside;
-    inside["n"] = json!({"max": {"field": "n"}});
+    inside["n"] = json!({"value_count": {"field": "_id"}});
     let refused = of_items(&inside).await;
     refused.assert_status(StatusCode::TOO_MANY_REQUESTS);
     let error = refused.json::<Value>();
