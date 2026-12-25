@@ -808,7 +808,7 @@ On 200,000 orders of five items each, a query for red items under 20 finds 23,48
 - may have `prefix`, `wildcard`, `regexp` and `fuzzy` on `keyword` fields and on text (19.16.0);
 - may write these as `match`, `match_phrase`, `multi_match`, `query_string` or `simple_query_string` (19.16.0);
 - may change scores with `function_score` or `boosting` (19.16.0), but not with a `min_score`;
-- may ask for objects in the items with a `nested` query inside, for orders written since vNEXT;
+- may ask for objects in the items with a `nested` query inside, for orders written since 19.17.0;
 - meets orders of 64 items or fewer, written since 19.15.0.
 
 In older orders, each item must have exactly one value of the field, or all none, and the first query after a restart takes
@@ -857,7 +857,7 @@ GET /orders/_search
 
 This finds orders with a red item that has an oak part, and gives the average weight of the parts of each color. On 625,018
 parts in 249,924 items, such a query takes 13 to 67 ms and such an aggregation 20 to 40, where 19.16 took 0.4 to 6.5
-seconds (vNEXT). Orders written before that need `POST /orders/_update_by_query`.
+seconds (19.17.0). Orders written before that need `POST /orders/_update_by_query`.
 
 Objects that change on their own, such as the offers of a product, are better off as
 [documents with a parent](../parents-and-children/).

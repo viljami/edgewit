@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.17.0](https://github.com/viljami/edgewit/compare/v19.16.0...v19.17.0) - 2026-12-25
+
+### Added
+
+- objects in nested objects answered from columns
+
+### Fixed
+
+- searches on nested objects by a role with a document query read columns
+
 ## [19.16.0](https://github.com/viljami/edgewit/compare/v19.15.0...v19.16.0) - 2026-12-25
 
 ### Added
