@@ -17,9 +17,9 @@
 
 | Mapping parameters | a `fielddata_frequency_filter` that leaves words out; `index_options: freqs` on `keyword` |
 
-| Analysis | the filters `condition`, `predicate_token_filter`, `delimited_payload`, `delimited_term_freq`, `type_as_payload`, `concatenate_graph` |
+| Analysis | the filters `condition`, `predicate_token_filter`, `concatenate_graph` |
 
-| Index APIs | payloads in `_termvectors`; `_cat/pit_segments`; `slice` in `_search_shards` |
+| Index APIs | `_cat/pit_segments`; `slice` in `_search_shards` |
 
 | Cluster APIs | `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 

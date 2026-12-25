@@ -70,6 +70,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_analyze?pretty' -H 'content-t
 | Filters on letters | `lowercase` (also `greek`, `irish`, `turkish`), `uppercase`, `asciifolding`, `scandinavian_folding`, `decimal_digit`, `cjk_width`, `trim`, `truncate`, `reverse`, `pattern_replace`, `elision`, `apostrophe`, `classic`, and the `*_normalization` of 9 languages |
 | Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, [`min_hash`](../similar-documents/#near-copies) (19.7.0), `cjk_bigram` (`ignored_scripts` and `output_unigrams` in 10.0.0) |
 | Filters that add tokens (7.10.0) | `synonym_graph`, `synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter_graph`, `word_delimiter`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, [`dictionary_decompounder`](#compound-words) (10.0.0), [`hyphenation_decompounder`](#compound-words) (19.9.0), with `flatten_graph` and `remove_duplicates` to tidy up after them |
+| Filters that weigh or mark tokens | [`delimited_term_freq`](#words-with-a-weight), `delimited_payload`, `type_as_payload` (vNEXT) |
 | Stemmers | `stemmer` with every language of OpenSearch (all since 10.0.0), `snowball`, `porter_stem`, `kstem` (10.0.0), `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, and `dutch_stem`, `french_stem`, `german_stem`, `russian_stem` (10.0.0), [`hunspell`](#dictionaries) (19.8.0), with `keyword_marker` and `stemmer_override` for the words they get wrong |
 | Built-in analyzers with settings | `standard`, `stop`, `pattern`, `fingerprint`, the 35 languages with `stopwords` and `stem_exclusion`, and `snowball` with `language` and `stopwords` (12.2.0) |
 
@@ -244,6 +245,46 @@ A listed word counts wherever its letters are: with `kinder`, `rat` and `atlas` 
 
 It takes the settings above, and `no_sub_matches` and `no_overlapping_matches` to leave out parts inside others and parts that
 overlap.
+
+## Words with a weight
+
+Since vNEXT. A tag can say more than whether it applies: a classifier that is 90% sure of `beach` and 20% sure of `dog` should
+put the photo high for the first and low for the second. Write the weight behind the word, and `delimited_term_freq` counts it
+that often:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/photos -H 'content-type: application/json' -d '{
+  "settings": {"analysis": {"analyzer": {
+    "weighed": {"tokenizer": "whitespace", "filter": ["delimited_term_freq"]}
+  }}},
+  "mappings": {"properties": {"tags": {
+    "type": "text", "analyzer": "weighed", "search_analyzer": "whitespace",
+    "index_options": "freqs", "norms": false
+  }}}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/photos/_bulk?refresh=true' -H 'content-type: application/x-ndjson' -d '
+{"index": {"_id": "1"}}
+{"tags": "beach|2 dog|9"}
+{"index": {"_id": "2"}}
+{"tags": "beach|9 dog|2"}
+'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/photos/_search -H 'content-type: application/json' \
+  -d '{"query": {"match": {"tags": "beach"}}}'
+```
+
+Photo 2 comes first. Three things to know:
+
+- **`index_options` must be `freqs`**, because a word that counts nine times is still at one place. The field then has no
+  phrase queries.
+- **A weight is a whole number from 1**, and the weights of a document add up to at most 100,000. A document with another one
+  is refused with a 400.
+- **`norms: false`** leaves the length out of the score. With it, a photo with many sure tags counts as a long text.
+
+For one number per document or a few named ones, [`rank_feature`](../mappings/) needs no analyzer.
+
+`delimited_payload` keeps the number, or any text, as bytes with the word (`"encoding"`: `float`, `int` or `identity`), and
+`type_as_payload` keeps the token's type. [`_termvectors`](../words-of-a-document/) and `_analyze` with `"explain": true` show
+them in Base64 and in hexadecimal digits; no query reads them.
 
 ## Synonyms
 
