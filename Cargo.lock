@@ -985,7 +985,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-hunspell"
-version = "0.0.0"
+version = "19.8.0"
 dependencies = [
  "encoding_rs",
  "rstest",
