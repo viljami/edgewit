@@ -1,0 +1,38 @@
+---
+source: crates/edgewit-e2e/tests/compat/terms_lookup.rs
+expression: answers
+---
+{
+  "_count": 2,
+  "_delete_by_query": 2,
+  "_explain": {
+    "description": "k:(a c)",
+    "details": [],
+    "value": 1.0
+  },
+  "_msearch": [
+    {
+      "relation": "eq",
+      "value": 2
+    },
+    "no such index [none]"
+  ],
+  "_validate": "k:(a c)",
+  "_validate without the index": [
+    404,
+    "no such index [none]"
+  ],
+  "filter": 2,
+  "filter without the index": [
+    404,
+    "no such index [none]"
+  ],
+  "must_not": {
+    "relation": "eq",
+    "value": 2
+  },
+  "post_filter": {
+    "relation": "eq",
+    "value": 2
+  }
+}

@@ -68,6 +68,8 @@ fn numbers_that_fit(items: &Items, #[case] query: Value, #[case] ids: &str) {
 #[case::text(json!({"term": {"n": "3000000000"}}), "Value [[33 30 30 30 30 30 30 30 30 30]] is out of range for an integer")]
 #[case::long(json!({"term": {"l": 9_223_372_036_854_775_808_u64}}), "Value [9223372036854775808] is out of range for a long")]
 #[case::below_a_long(json!({"term": {"l": -1e19}}), "Value [-1.0E19] is out of range for a long")]
+#[case::text_on_a_long(json!({"term": {"l": "9223372036854775808"}}), "Value [9223372036854775808] is out of range for a long")]
+#[case::match_on_an_integer(json!({"match": {"n": 3_000_000_000_i64}}), "Value [[33 30 30 30 30 30 30 30 30 30]] is out of range for an integer")]
 #[case::letter_on_a_long(json!({"term": {"l": "1d"}}), "For input string: \"1d\"")]
 #[case::blank_on_a_long(json!({"term": {"l": " 1"}}), "For input string: \" 1\"")]
 fn numbers_that_do_not(items: &Items, #[case] query: Value, #[case] why: &str) {
@@ -108,4 +110,12 @@ fn a_minimum_that_is_one(items: &Items, #[case] least: &str, #[case] ids: &str) 
 fn a_range_ends(#[case] field: FieldType, #[case] within: f64, #[case] beyond: f64) {
     let is_in = |number| is_in_range(&field, number);
     assert_eq!((is_in(within), is_in(beyond)), (true, false));
+}
+
+#[rstest]
+#[case::without_optional_clauses(json!({"bool": {"must": {"match": {"t": "a"}}, "minimum_should_match": 1}}), "")]
+#[case::beside_and(json!({"match": {"t": {"query": "a b", "operator": "and", "minimum_should_match": 1}}}), "")]
+#[case::of_none_beside_and(json!({"match": {"t": {"query": "a b", "operator": "and", "minimum_should_match": 0}}}), "0")]
+fn a_minimum_counts_optional_clauses(items: &Items, #[case] query: Value, #[case] ids: &str) {
+    assert_eq!(found(items, &query).as_deref(), Ok(ids));
 }

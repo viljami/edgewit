@@ -1,0 +1,22 @@
+---
+source: crates/edgewit-e2e/tests/compat/distance_feature.rs
+expression: compared(queries).await
+---
+{
+  "[]": "400 Bad Request parsing_exception parsing_exception [distance_feature] query malformed, no start_object after query name",
+  "x": "400 Bad Request parsing_exception parsing_exception [distance_feature] query malformed, no start_object after query name",
+  "{_name:1,field:d,origin:2024-01-01,pivot:1d}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:55] [distance_feature] _name doesn't support values of type: VALUE_NUMBER",
+  "{_name:z,field:d,origin:2024-01-01,pivot:1d}": "0: 0.5, 1: 0.6666667, 2: 0.11111111, 4: 0.5, 6: 2.238639e-6",
+  "{boost:0,field:d,origin:2024-01-01,pivot:1d}": "0: 0.0, 1: 0.0, 2: 0.0, 4: 0.0, 6: 0.0",
+  "{boost:1e+38,field:d,origin:2024-01-01,pivot:1000d}": "0: 9.99001e+37, 1: 9.995002e+37, 2: 9.920634999999999e+37, 4: 9.99001e+37, 6: 2.2336434999999998e+35",
+  "{boost:2,field:d,origin:2024-01-01,pivot:1d}": "0: 1.0, 1: 1.3333334, 2: 0.22222222, 4: 1.0, 6: 4.477278e-6",
+  "{boost:2.5,field:d,origin:2024-01-01,pivot:1d}": "0: 1.25, 1: 1.6666666, 2: 0.2777778, 4: 1.25, 6: 5.5965975e-6",
+  "{boost:[],field:d,origin:2024-01-01,pivot:1d}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:55] [distance_feature] boost doesn't support values of type: START_ARRAY",
+  "{boost:x,field:d,origin:2024-01-01,pivot:1d}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:55] [distance_feature] failed to parse field [boost]",
+  "{field:1,origin:2024-01-01,pivot:1d}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:55] [distance_feature] field doesn't support values of type: VALUE_NUMBER",
+  "{field:d,foo:1,origin:2024-01-01,pivot:1d}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:59] [distance_feature] unknown field [foo]",
+  "{field:d,origin:now}": "400 Bad Request illegal_argument_exception illegal_argument_exception Required [pivot]",
+  "{field:d,pivot:1d}": "400 Bad Request illegal_argument_exception illegal_argument_exception Required [origin]",
+  "{origin:now}": "400 Bad Request illegal_argument_exception illegal_argument_exception Required [field, pivot]",
+  "{}": "400 Bad Request illegal_argument_exception illegal_argument_exception Required [field, origin, pivot]"
+}

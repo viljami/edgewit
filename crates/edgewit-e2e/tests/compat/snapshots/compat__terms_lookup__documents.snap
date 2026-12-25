@@ -1,0 +1,31 @@
+---
+source: crates/edgewit-e2e/tests/compat/terms_lookup.rs
+expression: answers
+---
+{
+  "{k:{id:,index:V,path:l}}": "400 Bad Request action_request_validation_exception action_request_validation_exception Validation Failed: 1: id is missing;",
+  "{k:{id:1,index:V*,path:l}}": "404 Not Found index_not_found_exception index_not_found_exception no such index [V*]",
+  "{k:{id:1,index:V,none,path:l}}": "404 Not Found index_not_found_exception index_not_found_exception no such index [V,none]",
+  "{k:{id:1,index:V,path:l,store:1}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:142] [terms_lookup] store doesn't support values of type: VALUE_NUMBER",
+  "{k:{id:1,index:V,path:l,store:x}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:142] [terms_lookup] failed to parse field [store]",
+  "{k:{id:1,index:V,path:l}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:46] [terms_lookup] id doesn't support values of type: VALUE_NUMBER",
+  "{k:{id:1,index:V,path:stored,store:false}}": "0: 1.0, 1: 1.0",
+  "{k:{id:1,index:V,path:stored,store:true}}": "0: 1.0, 1: 1.0",
+  "{k:{id:1,index:none,path:l}}": "404 Not Found index_not_found_exception index_not_found_exception no such index [none]",
+  "{k:{id:2,index:V,path:l}}": "3: 1.0",
+  "{k:{id:none,index:V,path:l}}": "",
+  "{k:{id:r,index:V,path:l,routing:z}}": "1: 1.0",
+  "{k:{id:r,index:V,path:l}}": "1: 1.0",
+  "{k:{index:V*,path:l,query:{match_all:{}}}}": "0: 1.0, 1: 1.0, 2: 1.0, 3: 1.0",
+  "{k:{index:V,none,path:l,query:{match_all:{}}}}": "404 Not Found index_not_found_exception index_not_found_exception no such index [V,none]",
+  "{k:{index:V,path:l,query:{bool:{must_not:{terms:{l:{id:2,index:V,path:l}}}}}}}": "0: 1.0, 1: 1.0, 2: 1.0",
+  "{k:{index:V,path:l,query:{ids:{values:[r]}},routing:z}}": "1: 1.0",
+  "{k:{index:V,path:l,query:{match_all:{}}}}": "0: 1.0, 1: 1.0, 2: 1.0, 3: 1.0",
+  "{k:{index:V,path:l,query:{term:{_id:2}}}}": "3: 1.0",
+  "{k:{index:V,path:l,query:{term:{l:a}}}}": "0: 1.0, 2: 1.0",
+  "{k:{index:V,path:l,query:{term:{l:zz}}}}": "",
+  "{k:{index:V,path:l,query:{terms:{l:{id:2,index:V,path:l}}}}}": "3: 1.0",
+  "{k:{index:V,path:l,query:{terms:{l:{index:V,path:l,query:{term:{l:c}}}}}}}": "0: 1.0, 2: 1.0",
+  "{k:{index:V,path:stored,query:{match_all:{}},store:true}}": "0: 1.0, 1: 1.0",
+  "{k:{index:none,path:l,query:{match_all:{}}}}": "404 Not Found index_not_found_exception index_not_found_exception no such index [none]"
+}
