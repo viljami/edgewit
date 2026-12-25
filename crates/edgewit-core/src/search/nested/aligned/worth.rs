@@ -2,7 +2,7 @@
 
 use tantivy::Score;
 
-use super::{Check, Known, check, texts};
+use super::{Check, Known, check, least, texts};
 use crate::{
     mapping::Mappings,
     search::{
@@ -131,7 +131,7 @@ fn is_plain(query: &Query) -> bool {
 /// Whether Lucene takes the clauses of `query`, a `bool` in `should`, into the one around it.
 fn is_any(query: &Query) -> bool {
     matches!(query, Query::Bool(bool)
-        if bool.boost.to_bits() == 1.0_f32.to_bits() && bool.filter.is_empty() && bool.must_not.is_empty())
+        if least(bool) <= 1 && bool.boost.to_bits() == 1.0_f32.to_bits() && bool.filter.is_empty() && bool.must_not.is_empty())
 }
 
 /// The boost of `query` when that is all it scores.
