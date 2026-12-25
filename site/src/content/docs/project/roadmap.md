@@ -9,8 +9,9 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **The first `nested` query, faster.** The first query on a field of `nested` objects reads the `_source` of each document it
-   looks at, to learn which values belong to which object. The columns tell that since 19.15.0.
+1. **Every query on `nested` objects, faster.** `prefix`, `wildcard`, `query_string` or a `match` on a `keyword`, beside another
+   condition, still read the objects from `_source`: 1 to 4 seconds for the 1,000,899 objects of 200,000 documents.
+   OpenSearch takes up to 30 ms.
 
 ## Later, if you need it
 

@@ -801,16 +801,18 @@ GET /orders/_search
 This finds orders with one red item under 20, not those with a red item for 50 and a blue one for 10. `inner_hits` shows
 which items they were, and `score_mode` how their scores make the order's (`avg`, `sum`, `min`, `max` or `none`).
 
-On 200,000 orders of five items each, a query for red items under 20 finds 23,483 orders in 44 ms; the first one after a
-restart takes a second. To be that fast, a query
+On 200,000 orders of five items each, a query for red items under 20 finds 23,483 orders in 44 ms. To be that fast, a query
 
 - is made of `term`, `terms`, `range`, `exists`, `match_all`, `bool` and `constant_score`, on text, `keyword`, `ip`, `date`,
-  `boolean` and number fields, with at most one `should` clause needed;
-- meets orders whose items each have exactly one value of the field, or all none, and which have 64 items or fewer.
+  `boolean` and number fields;
+- meets orders of 64 items or fewer, written since vNEXT.
+
+In older orders, each item must have exactly one value of the field, or all none, and the first query after a restart takes
+a second to find out. `POST /orders/_update_by_query` writes them again.
 
 Text is as quick to find with `match`, `match_phrase` and `term`, however many texts an item has (19.13.0). On 200,000 orders of
 up to nine items, a word in an item with a `range` beside it finds 66,916 orders in 0.1 seconds, where 19.11 took 4.8. That
-holds for orders written since 19.13.0. `POST /orders/_update_by_query` writes the older ones again.
+holds for orders written since 19.13.0.
 
 Items are scored as OpenSearch scores them, by how many items have a word (19.14.0). On a shard of more than 10,000 orders, this
 needs all of them written since 19.13; else a word counts once for each order.
