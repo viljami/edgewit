@@ -244,20 +244,24 @@ impl<'a> Reading<'a> {
         analyzer(ctx, "keyword", "analyzer").map(Self::Analyzed)
     }
 
-    #[must_use]
-    pub fn words(&self, text: &str) -> Vec<Token> {
-        match self {
-            Self::Analyzed(analyzer) => analyzer.analyze(text),
+    /// # Errors
+    ///
+    /// Java's for a text that a filter cannot read.
+    pub fn words(&self, text: &str) -> Result<Vec<Token>, IndexError> {
+        Ok(match self {
+            Self::Analyzed(analyzer) => {
+                analyzer.check(text)?;
+                analyzer.analyze(text)
+            }
             Self::Normalized(normalizer) => vec![Token {
                 text: normalizer.normalize(text),
                 position: 0,
                 start: 0,
                 end: text.len(),
                 kind: "word",
-                length: 1,
-                keyword: false,
+                ..Token::default()
             }],
-        }
+        })
     }
 
     /// The filter that joins neighbouring words, if there is one.

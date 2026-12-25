@@ -100,7 +100,7 @@ pub fn rewrite(ctx: &Context<'_>, query: &MoreLikeThis) -> Result<Query, IndexEr
 
     let mut skipped = Skipped::new(&query.stop_words, query.limits);
     for text in &query.unlike.texts {
-        skipped.add(first, analyzer(text));
+        skipped.add(first, analyzer(text)?);
     }
     let mut parts = Vec::new();
     if !query.like.items.is_empty() {
@@ -118,7 +118,7 @@ pub fn rewrite(ctx: &Context<'_>, query: &MoreLikeThis) -> Result<Query, IndexEr
     if !query.like.texts.is_empty() {
         let mut counted = Counted::default();
         for text in &query.like.texts {
-            for word in analyzer(text).into_iter().take(READ) {
+            for word in analyzer(text)?.into_iter().take(READ) {
                 if !skipped.has(first, &word) {
                     counted.add(word, 1);
                 }
@@ -199,18 +199,24 @@ fn has_words(mappings: &Mappings, path: &str) -> bool {
 
 /// The words of `text`, as a search of the field at `path` splits it, or the analyzer `named`. As in OpenSearch, an analyzer
 /// that the index lacks changes nothing.
-fn words_of(ctx: &Context<'_>, path: &str, named: Option<&str>, text: &str) -> Vec<String> {
+fn words_of(
+    ctx: &Context<'_>,
+    path: &str,
+    named: Option<&str>,
+    text: &str,
+) -> Result<Vec<String>, IndexError> {
     let analyzers = &ctx.mappings.analyzers;
     let split = |analyzer: Analyzer| {
+        analyzer.check(text)?;
         let tokens = analyzer.analyze(text).into_iter();
-        tokens.map(|token| token.text).collect()
+        Ok(tokens.map(|token| token.text).collect())
     };
     if let Some(analyzer) = named.and_then(|name| analyzers.analyzer(name)) {
         return split(analyzer);
     }
     match fields::lookup(ctx.mappings, path) {
         Some(FieldType::Text(field)) => split(field.search_analyzer()),
-        Some(FieldType::Keyword) => vec![ctx.mappings.normalize(path, text.to_owned())],
+        Some(FieldType::Keyword) => Ok(vec![ctx.mappings.normalize(path, text.to_owned())]),
         _ => {
             let analyzer = analyzers.default_search();
             split(analyzer.unwrap_or_else(|| analyzers.default_analyzer()))

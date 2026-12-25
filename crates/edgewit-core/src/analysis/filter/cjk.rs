@@ -142,8 +142,7 @@ fn cut(
         start,
         end,
         kind,
-        length: 1,
-        keyword: false,
+        ..Token::default()
     };
     let is_alone = run.len() == 1;
     for (at, &(first, start, end)) in run.iter().enumerate() {

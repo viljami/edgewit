@@ -152,7 +152,7 @@ pub fn common(tokens: &mut Tokens<'_>, words: &Words) {
                 end: token.end,
                 kind: GRAM,
                 length: 2,
-                keyword: false,
+                ..Token::default()
             };
             found.push((0, gram));
         }

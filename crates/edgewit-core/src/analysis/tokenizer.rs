@@ -212,8 +212,7 @@ impl Tokenizer {
                     start,
                     end,
                     kind,
-                    length: 1,
-                    keyword: false,
+                    ..Token::default()
                 }
             })
             .collect()

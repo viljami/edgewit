@@ -119,7 +119,7 @@ impl Expander<'_> {
         }
         let mut searched = self.weighted(field, |_| true);
         searched.retain(|(name, _)| match fields::lookup(self.mappings, name) {
-            Some(FieldType::Text(kind)) => !self.analyzer(kind).analyze(text).is_empty(),
+            Some(FieldType::Text(kind)) => !self.analyzer(kind).finds_nothing(text),
             _ => true,
         });
         match searched.as_slice() {

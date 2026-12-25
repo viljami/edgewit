@@ -115,7 +115,7 @@ impl Compound {
                 let part = Token {
                     text,
                     kind: PART,
-                    ..token
+                    ..token.clone()
                 };
                 (0, part)
             });

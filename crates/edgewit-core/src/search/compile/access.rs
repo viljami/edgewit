@@ -3,7 +3,7 @@
 
 use super::{Context, shard_error};
 use crate::{
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     fields,
     mapping::{FieldType, Mappings, typing::Typed},
 };
@@ -74,8 +74,8 @@ pub fn no_phrases(ctx: &Context<'_>, path: &str, kind: &str) -> IndexError {
 /// OpenSearch's error for a phrase on a field that has no positions.
 #[must_use]
 pub fn no_positions(ctx: &Context<'_>, path: &str) -> IndexError {
-    let reason = format!(
-        "failed to create query: field:[{path}] was indexed without position data; cannot run PhraseQuery"
-    );
-    shard_error(ctx, reason)
+    let reason =
+        format!("field:[{path}] was indexed without position data; cannot run PhraseQuery");
+    let cause = IndexError::of(ErrorKind::IllegalStateException, reason.clone());
+    shard_error(ctx, format!("failed to create query: {reason}")).with_caused_by(cause)
 }

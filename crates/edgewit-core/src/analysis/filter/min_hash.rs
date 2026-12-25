@@ -95,8 +95,7 @@ impl MinHash {
                     start: 0,
                     end,
                     kind: KIND,
-                    length: 1,
-                    keyword: false,
+                    ..Token::default()
                 };
                 if !tokens.budget.spend(token.text.len()) {
                     break;

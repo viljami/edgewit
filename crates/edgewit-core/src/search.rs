@@ -63,6 +63,7 @@ pub mod ranges;
 pub mod rank_feature;
 pub mod refused;
 pub mod related;
+mod unreadable;
 
 mod render_hit;
 pub mod request;

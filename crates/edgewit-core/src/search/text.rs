@@ -15,6 +15,7 @@ use super::{
     full_text::{Match, MatchPhrase, Operator},
     minimum, pairs,
     statistics::Key,
+    unreadable,
 };
 use crate::{
     analysis::{Analyzer, Token},
@@ -110,7 +111,9 @@ fn analyze(ctx: &Context<'_>, query: &Analysis<'_>) -> Result<Analyzed, crate::e
         Seeks::Words
     };
     let analyzer = analyzer(ctx, query.name, query.analyzer, text_field, seeks)?;
-    let (tokens, end) = analyzer.analyze_to_end(&compile::text(query.query));
+    let text = compile::text(query.query);
+    unreadable::check(ctx, &analyzer, &text)?;
+    let (tokens, end) = analyzer.analyze_to_end(&text);
     if !tokens.is_empty() {
         let phrase = if query.name == "match_phrase" {
             tokens.len()
@@ -291,7 +294,9 @@ pub fn disjunction_parts(
         text_field,
         Seeks::Words,
     )?;
-    let tokens = analyzer.analyze(&compile::text(&query.query));
+    let text = compile::text(&query.query);
+    unreadable::check(ctx, &analyzer, &text)?;
+    let tokens = analyzer.analyze(&text);
     // A `minimum_should_match` above 1 makes it no pure disjunction.
     if query
         .minimum_should_match
@@ -475,8 +480,9 @@ pub(super) fn tokens(
     let Some(FieldType::Text(field)) = fields::lookup(ctx.mappings, path) else {
         return Ok(Vec::new());
     };
-    let tokens = analyzer(ctx, "match_phrase_prefix", analyzer_name, field, seeks)?.analyze(text);
-    let tokens = tokens.into_iter();
+    let analyzer = analyzer(ctx, "match_phrase_prefix", analyzer_name, field, seeks)?;
+    unreadable::check(ctx, &analyzer, text)?;
+    let tokens = analyzer.analyze(text).into_iter();
     Ok(tokens.map(|token| (token.text, token.position)).collect())
 }
 

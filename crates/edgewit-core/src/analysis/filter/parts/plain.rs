@@ -75,8 +75,7 @@ impl Word<'_, '_> {
                 start,
                 end,
                 kind: self.token.kind,
-                length: 1,
-                keyword: false,
+                ..Token::default()
             },
         ));
     }

@@ -77,10 +77,13 @@ pub fn start(form: &str) -> String {
 /// for a text with a character that it keeps to itself.
 pub fn check(field: &CompletionField, path: &str, value: &Value) -> Result<(), IndexError> {
     let inputs = inputs(field, path, value).map_err(failed)?;
-    let mut texts = inputs
-        .iter()
-        .filter_map(|input| kept(&input.text, field.max_input_length));
-    texts.try_for_each(allowed).map_err(failed)
+    let texts = || {
+        let texts = inputs.iter();
+        texts.filter_map(|input| kept(&input.text, field.max_input_length))
+    };
+    texts().try_for_each(allowed).map_err(failed)?;
+    let analyzer = field.index_analyzer();
+    texts().try_for_each(|text| analyzer.check(text))
 }
 
 /// Checks `text`, a value of the field that a completion field is a multi-field of.
@@ -90,7 +93,10 @@ pub fn check(field: &CompletionField, path: &str, value: &Value) -> Result<(), I
 /// As [`check`].
 pub fn check_text(field: &CompletionField, text: &str) -> Result<(), IndexError> {
     match kept(text, field.max_input_length) {
-        Some(text) => allowed(text).map_err(failed),
+        Some(text) => {
+            allowed(text).map_err(failed)?;
+            field.index_analyzer().check(text)
+        }
         None => Ok(()),
     }
 }

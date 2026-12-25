@@ -2,31 +2,46 @@
 
 use std::collections::BTreeMap;
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Map, Value};
 
+use super::Kept;
 use crate::{
-    analysis::{Analyzer, normalizer::Normalizer},
+    analysis::{Analyzer, Token, normalizer::Normalizer},
+    error::{ErrorKind, IndexError},
     fields,
     mapping::{FieldType, Mappings},
 };
 
 /// Where a word stands: Java counts the offsets in UTF-16, over all values of the field with one between two.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
     pub position: u32,
     pub start: usize,
     pub end: usize,
+    /// How often the index counts the word here.
+    pub times: u32,
+    pub payload: Option<Box<[u8]>>,
+}
+
+/// How often a word with these `places` counts.
+pub fn times(places: &[Place]) -> u64 {
+    places.iter().map(|place| u64::from(place.times)).sum()
 }
 
 impl Place {
-    pub fn shown(self, positions: bool, offsets: bool) -> Value {
+    pub(super) fn shown(&self, kept: Kept) -> Value {
         let mut shown = Map::new();
-        if positions {
+        if kept.positions {
             shown.insert("position".to_owned(), self.position.into());
         }
-        if offsets {
+        if kept.offsets {
             shown.insert("start_offset".to_owned(), self.start.into());
             shown.insert("end_offset".to_owned(), self.end.into());
+        }
+        let payload = self.payload.as_ref().filter(|payload| !payload.is_empty());
+        if let Some(payload) = payload.filter(|_| kept.payloads) {
+            shown.insert("payload".to_owned(), STANDARD.encode(payload).into());
         }
         Value::Object(shown)
     }
@@ -54,6 +69,22 @@ impl<'a> Split<'a> {
         }
     }
 
+    /// Whether the words of `values` can be read.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's plain `exception` for a text that a filter refuses, with the reason as its cause.
+    pub fn check(&self, values: &[String]) -> Result<(), IndexError> {
+        let Self::Analyzed(analyzer) = self else {
+            return Ok(());
+        };
+        let checked = values.iter().try_for_each(|value| analyzer.check(value));
+        checked.map_err(|why| {
+            let failed = "failed to execute term vector request";
+            IndexError::of(ErrorKind::Exception, failed).with_caused_by(why)
+        })
+    }
+
     /// The words of `values`, each with its places in an index.
     pub fn words(&self, values: &[String]) -> BTreeMap<String, Vec<Place>> {
         self.placed(values, false)
@@ -68,11 +99,15 @@ impl<'a> Split<'a> {
     fn placed(&self, values: &[String], again: bool) -> BTreeMap<String, Vec<Place>> {
         let mut words: BTreeMap<String, Vec<Place>> = BTreeMap::new();
         let mut before = 0;
-        let mut add = |word: String, position: u32, [start, end]: [usize; 2]| {
-            words.entry(word).or_default().push(Place {
+        let mut add = |word: Token, position: u32, [start, end]: [usize; 2]| {
+            // OpenSearch counts each word of a field that it splits again once.
+            let times = if again { 1 } else { word.frequency };
+            words.entry(word.text).or_default().push(Place {
                 position,
                 start,
                 end,
+                times,
+                payload: word.payload,
             });
         };
         match self {
@@ -85,7 +120,7 @@ impl<'a> Split<'a> {
                     for token in analyzer.analyze(value) {
                         let position = u32::saturating_add(base, token.position);
                         let offsets = [token.start, token.end].map(|at| before + units.at(at));
-                        add(token.text, position, offsets);
+                        add(token, position, offsets);
                         next = Some(position.saturating_add(gap).saturating_add(1));
                     }
                     if next.is_some() {
@@ -98,7 +133,8 @@ impl<'a> Split<'a> {
                     let units = Units::of(value);
                     for token in tokens {
                         let offsets = [token.start, token.end].map(|at| before + units.at(at));
-                        add(token.text, token.position, offsets);
+                        let position = token.position;
+                        add(token, position, offsets);
                     }
                     before += units.at(value.len()) + 1;
                 }
@@ -107,6 +143,10 @@ impl<'a> Split<'a> {
                 for (value, position) in values.iter().zip(0..) {
                     let word = normalizer.map_or_else(|| value.clone(), |it| it.normalize(value));
                     let end = before + Units::of(value).at(value.len());
+                    let word = Token {
+                        text: word,
+                        ..Token::default()
+                    };
                     add(word, position, [before, end]);
                     before = end + 1;
                 }

@@ -6,6 +6,7 @@ use super::{
     ENGLISH_STOP_WORDS, Filter, Lowercase,
     cjk::Bigrams,
     compound::Compound,
+    delimited::Delimited,
     grams::Grams,
     hunspell::Hunspell,
     min_hash::MinHash,
@@ -27,14 +28,7 @@ use crate::{
 };
 
 /// OpenSearch's token filters that Edgewit does not have.
-const OPENSEARCH_ONLY: [&str; 6] = [
-    "concatenate_graph",
-    "condition",
-    "delimited_payload",
-    "delimited_term_freq",
-    "predicate_token_filter",
-    "type_as_payload",
-];
+const OPENSEARCH_ONLY: [&str; 3] = ["concatenate_graph", "condition", "predicate_token_filter"];
 
 /// The filters that OpenSearch has no version of without a definition.
 const NEEDS_SETTINGS: [&str; 13] = [
@@ -73,8 +67,9 @@ impl Filter {
             })),
             "edge_ngram" => Ok(Some(Self::Grams(Grams::first_letter()))),
             "nGram" | "edgeNGram" => Err(renamed(name)),
-            // The one type that no index can define.
+            // The two types that no index can define.
             "keyword_repeat" => Ok(Some(Self::Repeat)),
+            "type_as_payload" => Ok(Some(Self::TypeAsPayload)),
             _ => Self::define(name, name, &Params::default(), &Differences::default()),
         }
     }
@@ -163,6 +158,8 @@ impl Filter {
             "min_hash" => Self::MinHash(MinHash::define(params)?),
             "hunspell" => Self::Hunspell(Hunspell::define(params)?),
             "flatten_graph" => Self::Flatten,
+            "delimited_payload" => Self::Delimited(Delimited::payload(params)?),
+            "delimited_term_freq" => Self::Delimited(Delimited::frequency(params)?),
             "standard" => {
                 return Err(Refusal::on_use(
                     "The [standard] token filter has been removed.",

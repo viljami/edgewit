@@ -136,19 +136,23 @@ pub struct Counter {
 }
 
 impl Counter {
-    /// The number of words of `value`; none of an object.
+    /// The number of words of `value`, or why the analyzer cannot read it; none of an object.
     #[must_use]
-    pub fn count(&self, value: &Value) -> Option<i64> {
+    pub fn count(&self, value: &Value) -> Option<Result<i64, IndexError>> {
         if value.is_object() {
             return None;
         }
-        let (tokens, end) = self.analyzer.analyze_to_end(&params::text(value));
+        let text = params::text(value);
+        if let Err(why) = self.analyzer.check(&text) {
+            return Some(Err(why));
+        }
+        let (tokens, end) = self.analyzer.analyze_to_end(&text);
         if self.gaps {
-            return Some(end.into());
+            return Some(Ok(end.into()));
         }
         let mut positions: Vec<u32> = tokens.iter().map(|token| token.position).collect();
         positions.dedup();
-        i64::try_from(positions.len()).ok()
+        i64::try_from(positions.len()).ok().map(Ok)
     }
 }
 

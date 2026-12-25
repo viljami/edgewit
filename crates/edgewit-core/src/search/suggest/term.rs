@@ -63,5 +63,5 @@ pub fn entries(
             choices: choices.collect(),
         })
     };
-    reading.words(text).into_iter().map(entry).collect()
+    reading.words(text)?.into_iter().map(entry).collect()
 }

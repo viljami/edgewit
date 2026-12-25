@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::split::Place;
+use super::split::{Place, times};
 use crate::{
     error::IndexError,
     search::{bm25::f32_of, heap::Heap},
@@ -51,15 +51,15 @@ impl Filter {
             .min(words.len());
         let mut queue: Heap<f32, &String> = Heap::default();
         for (word, places) in words {
-            let times = i32::try_from(places.len()).unwrap_or(i32::MAX);
-            if self.is_noise(word, times) {
+            let count = i32::try_from(times(places)).unwrap_or(i32::MAX);
+            if self.is_noise(word, count) {
                 continue;
             }
             let found = with_word(word)?.max(1);
             if !self.accepts(found) {
                 continue;
             }
-            let score = f32_of(f64::from(times)) * idf(found, documents.unwrap_or(1));
+            let score = f32_of(f64::from(count)) * idf(found, documents.unwrap_or(1));
             if queue.entries().len() < limit {
                 queue.add(score, word);
             } else if queue.first().is_some_and(|(least, _)| *least < score) {

@@ -216,8 +216,7 @@ impl Paths {
                 start,
                 end,
                 kind: WORD,
-                length: 1,
-                keyword: false,
+                ..Token::default()
             })
             .collect()
     }

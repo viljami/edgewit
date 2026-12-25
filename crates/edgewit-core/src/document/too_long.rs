@@ -60,12 +60,16 @@ pub fn check_keyword(mappings: &Mappings, path: &str, value: &str) -> Result<(),
 
 /// Lucene's error for a token that is too long for its index, and Edgewit's for a text with too many of them.
 pub fn error(field: &str, why: &TooLong) -> IndexError {
-    let TooLong::Term(term) = why else {
-        return IndexError::illegal_argument(format!(
-            "the analyzer of field [{field}] makes more than {} MB of tokens from one text, which is more than Edgewit \
-             can hold",
-            MAX_BYTES / 1024 / 1024
-        ));
+    let term = match why {
+        TooLong::Term(term) => term,
+        TooLong::Refused(why) => return why.as_ref().clone(),
+        TooLong::Tokens => {
+            return IndexError::illegal_argument(format!(
+                "the analyzer of field [{field}] makes more than {} MB of tokens from one text, which is more than \
+                 Edgewit can hold",
+                MAX_BYTES / 1024 / 1024
+            ));
+        }
     };
     let start: Vec<String> = term
         .bytes()

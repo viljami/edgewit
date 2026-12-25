@@ -51,6 +51,14 @@ impl Analyzers {
         Arc::clone(&BUILTIN)
     }
 
+    /// Whether an analyzer that the index defines cannot read some texts.
+    #[must_use]
+    pub fn refuses(&self) -> bool {
+        self.defined
+            .values()
+            .any(|analyzer| analyzer.chain().refuses())
+    }
+
     /// Builds what `definitions` define, in an index with these limits.
     ///
     /// # Errors

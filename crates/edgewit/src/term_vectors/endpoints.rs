@@ -370,7 +370,7 @@ fn from_url(request: &mut Request, query: &Params) -> Result<(), OpenSearchError
     for (name, slot) in [
         ("offsets", &mut asked.places.offsets),
         ("positions", &mut asked.places.positions),
-        ("payloads", &mut false),
+        ("payloads", &mut asked.places.payloads),
         ("termStatistics", &mut asked.counts.of_words),
         ("fieldStatistics", &mut asked.counts.of_fields),
     ] {

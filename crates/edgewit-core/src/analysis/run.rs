@@ -59,6 +59,10 @@ pub fn analyze(request: &Request, mappings: Option<&Mappings>) -> Result<Value, 
             MAX_BYTES / 1024 / 1024
         )));
     }
+    let stages = texts.iter().flat_map(|text| &text.stages);
+    if let Some(refused) = stages.into_iter().find_map(|tokens| tokens.refused.clone()) {
+        return Err(refused);
+    }
     let last = if request.explain {
         analysis.chain.filters.len()
     } else {
@@ -145,9 +149,13 @@ fn render(
     request: &Request,
     stage: usize,
 ) -> Vec<Value> {
-    let marks = analysis.chain.filters[..stage]
-        .iter()
-        .any(|filter| filter.part.marks());
+    let filters = || analysis.chain.filters[..stage].iter();
+    let sets = Sets {
+        keyword: filters().any(|filter| filter.part.marks()),
+        payload: filters().any(|filter| filter.part.has_payloads()),
+        frequency: analysis.chain.tokenizer.part.counts()
+            || filters().any(|filter| filter.part.has_frequencies()),
+    };
     let mut out = Vec::new();
     let mut position_base = 0_i64;
     let mut offset_base = 0;
@@ -168,10 +176,7 @@ fn render(
                 fields.insert("positionLength".to_owned(), token.length.into());
             }
             if request.explain {
-                let keyword = marks.then_some(token.keyword);
-                let frequency = analysis.chain.tokenizer.part.counts();
-                let attributes = request.attributes.as_deref();
-                extras(&mut fields, token, attributes, keyword, frequency);
+                extras(&mut fields, token, request.attributes.as_deref(), &sets);
             }
             out.push(Value::Object(fields));
         }
@@ -181,29 +186,42 @@ fn render(
     out
 }
 
-/// The token attributes `explain` adds, those in `attributes` only when it is given. `keyword` is for a chain that has a
-/// filter which reads it, `frequency` whether the tokenizer's tokens have one.
+/// The attributes that a part of the chain sets or reads, which are shown then.
+struct Sets {
+    keyword: bool,
+    payload: bool,
+    frequency: bool,
+}
+
+/// The token attributes `explain` adds, those in `attributes` only when it is given.
 fn extras(
     fields: &mut Map<String, Value>,
     token: &Token,
     attributes: Option<&[String]>,
-    keyword: Option<bool>,
-    frequency: bool,
+    sets: &Sets,
 ) {
     let shown = |name: &str| attributes.is_none_or(|list| list.iter().any(|a| a == name));
     if shown("bytes") {
-        let hex: Vec<String> = token.text.bytes().map(|byte| format!("{byte:x}")).collect();
-        fields.insert("bytes".to_owned(), format!("[{}]", hex.join(" ")).into());
+        fields.insert("bytes".to_owned(), hex(token.text.as_bytes()).into());
     }
-    if let Some(keyword) = keyword.filter(|_| shown("keyword")) {
-        fields.insert("keyword".to_owned(), keyword.into());
+    if sets.keyword && shown("keyword") {
+        fields.insert("keyword".to_owned(), token.keyword.into());
+    }
+    if sets.payload && shown("payload") {
+        let payload = token.payload.as_deref().map(hex);
+        fields.insert("payload".to_owned(), payload.into());
     }
     if shown("positionLength") {
         fields.insert("positionLength".to_owned(), token.length.into());
     }
-    if frequency && shown("termFrequency") {
-        fields.insert("termFrequency".to_owned(), 1.into());
+    if sets.frequency && shown("termFrequency") {
+        fields.insert("termFrequency".to_owned(), token.frequency.into());
     }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    let hex: Vec<String> = bytes.iter().map(|byte| format!("{byte:x}")).collect();
+    format!("[{}]", hex.join(" "))
 }
 
 fn analysis(request: &Request, mappings: Option<&Mappings>) -> Result<Analysis, IndexError> {

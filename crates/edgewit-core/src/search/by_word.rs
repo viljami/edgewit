@@ -150,7 +150,7 @@ pub fn phrase(mappings: &Mappings, query: &MatchPhrase) -> Option<Query> {
     let (field, analyzer) = (query.field.as_str(), query.analyzer.as_deref());
     if let (Some(mapped), Some(name)) = (fields::lookup(mappings, field), analyzer)
         && holds_values(mapped)
-        && mappings.analyzers.analyzer(name)?.analyze(&text).is_empty()
+        && mappings.analyzers.analyzer(name)?.finds_nothing(&text)
     {
         return Some(no_words(query.zero_terms_all, query.boost));
     }

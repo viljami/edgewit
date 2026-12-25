@@ -52,7 +52,8 @@ pub fn apply(tokens: &mut Tokens<'_>, chains: &[Vec<Filter>]) {
                 None => gone = left.cast_signed() - moved.cast_signed(),
             }
             found.append(&mut made);
-            if tokens.budget.is_spent() {
+            tokens.refused = alone.refused;
+            if tokens.budget.is_spent() || tokens.refused.is_some() {
                 break 'words;
             }
         }

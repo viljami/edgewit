@@ -154,7 +154,7 @@ impl Ready<'_> {
             return Ok(entry);
         };
         let phrase = self.phrase;
-        let mut slots = phrase.slots(sources, &self.reading.words(text))?;
+        let mut slots = phrase.slots(sources, &self.reading.words(text)?)?;
         if slots.is_empty() || slots.len() >= phrase.token_limit {
             return Ok(entry);
         }

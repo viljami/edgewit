@@ -48,6 +48,8 @@ pub fn limit(tokens: &mut Tokens<'_>, max: usize, all: bool) {
     };
     tokens.end = last.position + if all { after } else { gap + 1 };
     if !all {
+        // It read no more tokens than those.
+        tokens.refused = None;
         tokens.end_offset = match tokens.reads {
             Reads::Token => last.end,
             Reads::Delimiter => {
@@ -86,7 +88,6 @@ pub fn fingerprint(tokens: &mut Tokens<'_>, separator: char, max: usize) {
         start: 0,
         end: tokens.end_offset,
         kind: FINGERPRINT,
-        length: 1,
-        keyword: false,
+        ..Token::default()
     });
 }

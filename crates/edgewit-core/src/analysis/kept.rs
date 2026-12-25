@@ -65,6 +65,7 @@ fn starts(token: &Token, min: usize, max: usize) -> impl Iterator<Item = Token> 
     let ends = ends.take(max).skip(min.saturating_sub(1));
     ends.map(|end| Token {
         text: token.text[..end].to_owned(),
+        frequency: 1,
         ..token.clone()
     })
 }
