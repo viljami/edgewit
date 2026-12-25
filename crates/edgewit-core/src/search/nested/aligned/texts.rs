@@ -54,6 +54,11 @@ impl Texts {
         self.0.is_empty()
     }
 
+    /// The fields that have them.
+    pub fn fields(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(|text| &*text.query.path)
+    }
+
     /// The place of `query`, when it asks for words of a text.
     pub fn place(&mut self, ctx: &Context<'_>, query: &Query) -> Option<usize> {
         let of = (std::ptr::from_ref(query), 0);

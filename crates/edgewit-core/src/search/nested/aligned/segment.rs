@@ -57,7 +57,8 @@ impl Segment {
         Self::opened(plan, ctx, path, reader).map_err(|err| std::io::Error::other(err).into())
     }
 
-    fn opened(
+    /// The same, with tantivy's failures.
+    pub fn opened(
         plan: &Plan,
         ctx: &Context<'_>,
         path: &str,
