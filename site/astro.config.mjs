@@ -66,6 +66,7 @@ export default defineConfig({
 						{ label: 'Parents and children', slug: 'guides/parents-and-children' },
 						{ label: 'Saved searches and alerts', slug: 'guides/saved-searches' },
 						{ label: 'Custom analyzers', slug: 'guides/custom-analyzers' },
+						{ label: 'Templates for new indices', slug: 'guides/index-templates' },
 						{ label: 'Sorting', slug: 'guides/sorting' },
 						{ label: 'Dates and numbers in hits', slug: 'guides/formats-in-hits' },
 						{ label: 'Search templates', slug: 'guides/search-templates' },
