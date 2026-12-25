@@ -928,6 +928,7 @@ dependencies = [
  "base64 0.22.1",
  "crc32fast",
  "earcut",
+ "edgewit-hunspell",
  "edgewit-testkit-mmdb",
  "fancy-regex",
  "flate2",
@@ -978,6 +979,13 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "edgewit-hunspell"
+version = "19.7.0"
+dependencies = [
+ "encoding_rs",
 ]
 
 [[package]]

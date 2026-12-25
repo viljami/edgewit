@@ -197,6 +197,18 @@ impl Analyzers {
         }
     }
 
+    /// Makes sure that the files are there which the filters need.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `illegal_state_exception` for a dictionary that could not be read.
+    pub fn check_files(&self) -> Result<(), IndexError> {
+        self.filters.values().try_for_each(|filter| match filter {
+            Ok(Defined::Ready(filter)) => filter.check_files(),
+            _ => Ok(()),
+        })
+    }
+
     /// The index's limits.
     #[must_use]
     pub fn differences(&self) -> Differences {

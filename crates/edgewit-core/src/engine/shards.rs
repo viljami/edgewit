@@ -101,6 +101,7 @@ impl Engine {
             to,
             segments: meta.settings.segment_replication,
         });
+        meta.mappings.analyzers.check_files()?;
         let backup = self.backup(meta, number)?;
         if let Some(backup) = &backup {
             self.bring_back(backup, meta, number)?;

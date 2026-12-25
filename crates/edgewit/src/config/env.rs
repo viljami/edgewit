@@ -52,6 +52,7 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
     ("transport.host", "transport.host"),
     ("transport.publish_host", "transport.publish_host"),
     ("path.repo", "path.repo"),
+    ("path.analysis", "path.analysis"),
     // Edgewit's own: whoever writes them as the others would think that the files are encrypted.
     ("encryption.key_file", "encryption.key_file"),
     ("encryption.old_key_file", "encryption.old_key_file"),

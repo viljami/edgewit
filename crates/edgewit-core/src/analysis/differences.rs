@@ -10,6 +10,9 @@ pub struct Differences {
     pub shingles: Option<u64>,
     /// No setting: only [`Self::ANY`] has another than the default.
     pub synonyms: Option<usize>,
+    /// No setting either: whether the definitions are of an index that exists, which a node keeps also without the files
+    /// that its analyzers read.
+    pub stored: bool,
 }
 
 impl Differences {
@@ -18,6 +21,7 @@ impl Differences {
         ngrams: Some(u64::MAX),
         shingles: Some(u64::MAX),
         synonyms: Some(usize::MAX),
+        stored: true,
     };
 
     /// Those of such an index that reads synonyms sets, whose rules may be new.
