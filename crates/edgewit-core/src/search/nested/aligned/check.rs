@@ -1,6 +1,7 @@
 //! What a query asks of an object, for the columns to answer.
 
 use super::{
+    inside::Inside,
     texts::{self, Texts},
     words::{self, Words},
 };
@@ -9,7 +10,7 @@ use crate::search::{
     compile::{Context, tested},
     function_score::leaf::Source,
     minimum::minimum_should_match,
-    nested::levels,
+    nested::{Nested, levels},
     query::{Bool, Query},
 };
 
@@ -27,6 +28,8 @@ pub enum Check {
     /// At least so many of them.
     Least(usize, Vec<Self>),
     Not(Box<Self>),
+    /// An object in it meets a `nested` query, by its place in [`Known`].
+    Inside(usize),
 }
 
 /// What the checks of a plan read.
@@ -36,6 +39,7 @@ pub struct Known {
     pub texts: Texts,
     /// The functions of `function_score` queries, each with its weight.
     pub functions: Vec<(Source, Option<f32>)>,
+    pub inside: Vec<Inside>,
 }
 
 impl Known {
@@ -46,6 +50,38 @@ impl Known {
             self.fields.push(field.to_owned());
             self.fields.len() - 1
         })
+    }
+
+    /// The place of `nested`, on the objects in those at `path`, whose scores nobody reads yet.
+    fn inside(&mut self, ctx: &Context<'_>, path: &str, nested: &Nested) -> Option<usize> {
+        let known = self.known(nested);
+        known.or_else(|| Some(self.add(Inside::new(ctx, path, nested, (false, false))?)))
+    }
+
+    fn known(&self, nested: &Nested) -> Option<usize> {
+        let mut inside = self.inside.iter();
+        inside.position(|inside| std::ptr::eq(inside.of, nested))
+    }
+
+    fn add(&mut self, inside: Inside) -> usize {
+        self.inside.push(inside);
+        self.inside.len() - 1
+    }
+
+    /// The place of `nested` with its scores, which depend on its words when `is_weighed`.
+    pub fn scored(
+        &mut self,
+        ctx: &Context<'_>,
+        path: &str,
+        nested: &Nested,
+        is_weighed: bool,
+    ) -> Option<usize> {
+        let inside = Inside::new(ctx, path, nested, (true, is_weighed))?;
+        let Some(place) = self.known(nested) else {
+            return Some(self.add(inside));
+        };
+        self.inside[place] = inside;
+        Some(place)
     }
 }
 
@@ -66,6 +102,7 @@ pub fn check(ctx: &Context<'_>, path: &str, query: &Query, known: &mut Known) ->
             check(ctx, path, &scored.query, known)
         }
         Query::Boosting(query) => check(ctx, path, &query.positive, known),
+        Query::Nested(nested) => known.inside(ctx, path, nested).map(Check::Inside),
         Query::Bool(bool) => {
             let mut every = all(&bool.must)?;
             every.extend(all(&bool.filter)?);

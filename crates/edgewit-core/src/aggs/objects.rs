@@ -134,7 +134,7 @@ enum Objects {
         /// The document of `outer` each object is in, in order.
         parents: Vec<DocId>,
     },
-    /// Those of a segment, whose columns have what is read of them.
+    /// Those of a segment, whose columns have what is read of them, by the documents or objects of `outer` they are in.
     Kept(Arc<column::objects::Objects>),
 }
 
@@ -252,6 +252,14 @@ impl Step {
     }
 }
 
+impl Reader {
+    /// Where its steps lead from `docs`, in order: in order too, each once.
+    fn lead(&self, docs: &[DocId]) -> Vec<DocId> {
+        let docs = docs.to_vec();
+        self.steps.iter().fold(docs, |docs, step| step.take(&docs))
+    }
+}
+
 /// Reads the objects of `docs`, documents of `level`, that `aggs` need, and opens the aggregations on them.
 ///
 /// # Errors
@@ -275,10 +283,8 @@ pub fn prepare(
             continue;
         };
         if reader.is_kept {
-            if let [step] = &*reader.steps
-                && let Some(at) = step.target().map(Arc::clone)
-            {
-                let docs = step.take(docs);
+            if let Some(at) = reader.steps.last().and_then(Step::target).map(Arc::clone) {
+                let docs = reader.lead(docs);
                 filter::mark(&agg.subs, &mut reader.subs, &docs);
                 prepare(&agg.subs, &plan.subs, &mut reader.subs, source, &at, &docs)?;
             }
@@ -371,10 +377,7 @@ pub fn collect(
         return false;
     }
     if let (Some(bucket), Some(_)) = (buckets.first_mut(), &plan.target) {
-        let mut docs = docs.to_vec();
-        for step in &reader.steps {
-            docs = step.take(&docs);
-        }
+        let docs = reader.lead(docs);
         bucket.count += u64::try_from(docs.len()).unwrap_or(u64::MAX);
         if !docs.is_empty() {
             block::collect(

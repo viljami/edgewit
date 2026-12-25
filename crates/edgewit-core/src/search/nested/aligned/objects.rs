@@ -3,10 +3,9 @@
 use tantivy::DocId;
 
 use super::{
-    Resolved,
     check::{Known, check},
     plain::plain,
-    resolved,
+    segment::{Resolved, resolved},
 };
 use crate::search::{column::Columns, compile::Context, query::Query};
 
@@ -34,7 +33,7 @@ impl Asked {
         let Some(query) = query.and_then(|query| check(ctx, path, &query, &mut known)) else {
             return Ok(None);
         };
-        if !known.texts.is_empty() {
+        if !known.texts.is_empty() || !known.inside.is_empty() {
             return Ok(None);
         }
         let columns = known.fields.iter().map(|field| open(field));
@@ -59,7 +58,7 @@ impl Asked {
             Resolved::Every => true,
             Resolved::Value(field, tests) => tests.any(&self.columns[*field], object),
             // No query with one gets here.
-            Resolved::Text(_) => false,
+            Resolved::Text(_) | Resolved::Inside(_) => false,
             Resolved::All(checks) => checks.iter().all(|check| self.is_met(check, object)),
             Resolved::Any(checks) => checks.iter().any(|check| self.is_met(check, object)),
             Resolved::Least(least, checks) => {

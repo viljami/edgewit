@@ -58,6 +58,11 @@ pub fn plain(ctx: &Context<'_>, query: &Query) -> Option<Query> {
             lowered.negative = plain(ctx, &query.negative)?;
             Query::Boosting(lowered)
         }
+        Query::Nested(nested) => {
+            let mut inside = nested.clone();
+            *inside.query = plain(ctx, &nested.query)?;
+            Query::Nested(inside)
+        }
         Query::QueryString(query) => plain(ctx, &query_string::expand_inside(ctx, query).ok()?)?,
         Query::MultiMatch(query) => plain(ctx, &multi_match::as_queries(ctx, query)?)?,
         Query::Match(words) => match by_word(ctx.mappings, words) {

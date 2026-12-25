@@ -29,10 +29,12 @@ pub fn words(ctx: &Context<'_>, nested: &Nested) -> (bool, bool) {
 }
 
 fn tell(ctx: &Context<'_>, query: &Query) -> bool {
-    if ctx.nesting.scope.is_some() {
-        return false;
-    }
-    let own = std::slice::from_ref(ctx.searcher);
+    let documents = match (ctx.nesting.scope, ctx.nesting.counted) {
+        (None, _) => ctx.searcher,
+        (Some(_), Some(documents)) => documents,
+        (Some(_), None) => return false,
+    };
+    let own = std::slice::from_ref(documents);
     let peers = ctx.peers.searchers;
     let searchers = if peers.is_empty() { own } else { peers };
     let tells = |field: &str| {
@@ -57,8 +59,7 @@ fn counts_words_of(mappings: &Mappings, query: &Query, tells: &dyn Fn(&str) -> b
         Query::DisMax { queries, .. } => all(queries),
         Query::Boosting(query) => counts_words_of(mappings, &query.positive, tells),
         Query::FunctionScore(query) => counts_words_of(mappings, &query.query, tells),
-        // Its words are those of other objects.
-        Query::Nested(_) => false,
+        Query::Nested(nested) => counts_words_of(mappings, &nested.query, tells),
         _ if !candidates::is_weighed(mappings, query) => true,
         _ => candidates::reads(query).is_some_and(|fields| fields.into_iter().all(tells)),
     }

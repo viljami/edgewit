@@ -21,7 +21,7 @@ use crate::{
 /// The name of the only column that is built to have its index.
 const NAME: &str = "values";
 
-/// The objects of one `nested` field in a segment.
+/// The objects of one `nested` field in a segment, by the documents they are in, or by the objects of another field.
 #[derive(Debug)]
 pub struct Objects {
     /// The first object of each document, and after the last document's how many there are.
@@ -64,6 +64,72 @@ impl Objects {
         let objects = Arc::new(Self { starts });
         KEPT.keep(reader, path, Arc::clone(&objects), bytes);
         Ok(Some(objects))
+    }
+
+    /// Those of the last of `levels`, `nested` fields each in the one before, by the objects of the first that they are in
+    /// (ADR 0281). `None` when a document was indexed before it told, or has some in none.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn between(reader: &SegmentReader, levels: &[&str]) -> tantivy::Result<Option<Arc<Self>>> {
+        static KEPT: Kept<Arc<Objects>> = Kept::new(8);
+        let key = levels.join("\u{1E}");
+        if let Some(found) = KEPT.get(reader, &key) {
+            return Ok(Some(found));
+        }
+        let mut starts: Option<Vec<DocId>> = None;
+        for step in levels.windows(2) {
+            let Some(next) = Self::step(reader, step[0], step[1])? else {
+                return Ok(None);
+            };
+            starts = Some(match starts {
+                None => next,
+                Some(starts) => starts.iter().map(|start| next[*start as usize]).collect(),
+            });
+        }
+        let Some(starts) = starts else {
+            return Ok(None);
+        };
+        let bytes = starts.len() * size_of::<DocId>();
+        breaker::grew(bytes);
+        let objects = Arc::new(Self { starts });
+        KEPT.keep(reader, &key, Arc::clone(&objects), bytes);
+        Ok(Some(objects))
+    }
+
+    /// The first object at `inner` of each at `outer`, the `nested` field around it, and after the last one's how many
+    /// there are.
+    fn step(
+        reader: &SegmentReader,
+        outer: &str,
+        inner: &str,
+    ) -> tantivy::Result<Option<Vec<DocId>>> {
+        let (Some(around), Some(inside)) = (Self::of(reader, outer)?, Self::of(reader, inner)?)
+        else {
+            return Ok(None);
+        };
+        let each = Columns::open_in(reader, NORMS, &format!("{inner}{EACH}"))?;
+        let each = each.only_i64();
+        let mut starts = Vec::with_capacity(around.starts.len());
+        for doc in 0..reader.max_doc() {
+            let (outer, inner) = (around.inside(doc), inside.inside(doc));
+            let mut start = inner.start;
+            if inner.is_empty() {
+                starts.extend(outer.map(|_| start));
+                continue;
+            }
+            let from = starts.len();
+            for count in each.iter().flat_map(|each| each.values_for_doc(doc)) {
+                starts.push(start);
+                start = start.saturating_add(DocId::try_from(count).unwrap_or(DocId::MAX));
+            }
+            if starts.len() - from != outer.len() || start != inner.end {
+                return Ok(None);
+            }
+        }
+        starts.push(inside.count());
+        Ok(Some(starts))
     }
 
     /// How many there are.
