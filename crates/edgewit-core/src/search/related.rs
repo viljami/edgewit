@@ -26,8 +26,10 @@ mod tally;
 
 pub use parse::{has_child, has_parent, parent_id};
 
-/// Up to this many ids are looked up one by one; for more, all documents of the other side are read.
-const FEW: usize = 1024;
+/// Up to this many ids are looked up one by one, or one for [`SPARSE`] documents if that is more. Else all documents of the
+/// other side are read.
+const FEW: u64 = 1024;
+const SPARSE: u64 = 128;
 /// How many matches are read at a time.
 const BLOCK: usize = 1 << 16;
 
@@ -161,13 +163,8 @@ pub fn compile(ctx: &Context<'_>, query: &Related) -> Result<Compiled, IndexErro
     if ctx.nesting.scope().is_some() || ctx.mappings.hides(&path) {
         return Ok(Box::new(EmptyQuery));
     }
-    let mut ids = Ids::default();
-    let tallies = tallies(
-        ctx,
-        &query.on_own(ctx, join.field, parent),
-        query.score_mode,
-        (&path, &mut ids),
-    )?;
+    let inner = query.on_own(ctx, join.field, parent);
+    let (ids, tallies) = tallies(ctx, &inner, query.score_mode, &path)?;
     let taken = tallies.iter().map(|tally| {
         query
             .takes(tally.count)
@@ -181,7 +178,7 @@ pub fn compile(ctx: &Context<'_>, query: &Related) -> Result<Compiled, IndexErro
     each(ctx, &others, false, &mut |segment, matches| {
         let reader = ctx.searcher.segment_reader(segment);
         let docs = matches.iter().map(|(doc, _)| *doc);
-        let numbers = ids.known(reader, &path, docs)?;
+        let numbers = ids.known((segment, reader), &path, docs)?;
         for ((doc, _), number) in matches.iter().zip(numbers) {
             if let Some(score) = number.and_then(|number| *taken.get(number)?) {
                 documents.add(DocAddress::new(segment, *doc), score);
@@ -192,13 +189,13 @@ pub fn compile(ctx: &Context<'_>, query: &Related) -> Result<Compiled, IndexErro
     Ok(Box::new(documents.finish()?))
 }
 
-/// What the documents that match the inner query make of each id at `path`, by its number in `ids`.
+/// What the documents that match the inner query make of each id at `path`, by its number.
 fn tallies(
     ctx: &Context<'_>,
     query: &Query,
     mode: ScoreMode,
-    (path, ids): (&str, &mut Ids),
-) -> Result<Vec<Tally>, IndexError> {
+    path: &str,
+) -> Result<(Ids, Vec<Tally>), IndexError> {
     let scored = !ctx.nesting.is_unscored() && mode != ScoreMode::None;
     let nesting = Nesting::default();
     let inner = &Context {
@@ -208,10 +205,10 @@ fn tallies(
     };
     let compiled = super::clauses::compile(query, inner)?;
     let mut tallies: Vec<Tally> = Vec::new();
-    each(inner, &*compiled, scored, &mut |segment, matches| {
+    let mut tally = |ids: &mut Ids, segment, matches: &[(DocId, Score)]| {
         let reader = ctx.searcher.segment_reader(segment);
         let docs = matches.iter().map(|(doc, _)| *doc);
-        let numbers = ids.numbered(reader, path, docs)?;
+        let numbers = ids.numbered((segment, reader), path, docs)?;
         breaker::grew((ids.len() - tallies.len()) * size_of::<Tally>());
         tallies.resize(ids.len(), Tally::default());
         for ((_, score), number) in matches.iter().zip(numbers) {
@@ -219,9 +216,34 @@ fn tallies(
                 tally.add(*score);
             }
         }
-        Ok(())
+        Ok::<_, IndexError>(())
+    };
+    // The first matches wait until there are enough of them to tell which numbers are worth it.
+    let enough = Ids::worth_all(ctx.searcher, path)?;
+    let mut waiting: Vec<(u32, Vec<(DocId, Score)>)> = Vec::new();
+    let mut count = 0;
+    let mut all = None;
+    each(inner, &*compiled, scored, &mut |segment, matches| {
+        count += matches.len();
+        if count < enough {
+            breaker::grew(size_of_val(matches));
+            waiting.push((segment, matches.to_vec()));
+            return Ok(());
+        }
+        let ids = match &mut all {
+            Some(ids) => ids,
+            None => all.insert(Ids::of(ctx.searcher, path, count)?),
+        };
+        for (segment, matches) in waiting.drain(..) {
+            tally(ids, segment, &matches)?;
+        }
+        tally(ids, segment, matches)
     })?;
-    Ok(tallies)
+    let mut ids = all.map_or_else(|| Ids::of(ctx.searcher, path, count), Ok)?;
+    for (segment, matches) in waiting {
+        tally(&mut ids, segment, &matches)?;
+    }
+    Ok((ids, tallies))
 }
 
 /// The documents of `relation` that may have one of `ids` at `path`, and that the user's role shows.
@@ -256,9 +278,11 @@ fn others(
         (Occur::Must, Box::new(TermSetQuery::new(terms)) as Compiled)
     };
     let mut clauses = vec![set(field, &mut found.iter().map(String::as_str))];
-    if ids.len() <= FEW {
-        let few = ids.iter().filter(|(_, number)| is_taken(*number));
-        clauses.push(set(path, &mut few.map(|(id, _)| id)));
+    if let Ids::Met(ids) = ids
+        && ids.len() as u64 <= FEW.max(ctx.searcher.num_docs() / SPARSE)
+    {
+        let few = ids.iter().filter(|(_, number)| is_taken(**number));
+        clauses.push(set(path, &mut few.map(|(id, _)| &**id)));
     }
     BooleanQuery::new(clauses)
 }
