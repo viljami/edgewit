@@ -144,7 +144,7 @@ fn only_the_index_is_searched(
 #[rstest]
 #[case::sort(json!({"sort": ["i"]}), "can't sort on integer_range field without using specific sorting feature, like geo_distance")]
 #[case::doc_values(json!({"docvalue_fields": ["i"]}), "Field [i] of type [integer_range] is not supported in [docvalue_fields] by Edgewit")]
-#[case::format_of_numbers(json!({"fields": [{"field": "i", "format": "0.0"}]}), "Field [i] of type [integer_range] does not support custom formats in Edgewit")]
+#[case::format_of_numbers(json!({"fields": [{"field": "i", "format": "0.0"}]}), "Field [i] of type [integer_range] doesn't support formats.")]
 #[case::terms(json!({"aggs": {"a": {"terms": {"field": "i"}}}}), "Field [i] of type [integer_range] is not supported for aggregation [terms]")]
 #[case::missing(json!({"aggs": {"a": {"cardinality": {"field": "i", "missing": 1}}}}), "Can't apply missing values on a class org.opensearch.search.aggregations.support.ValuesSource$Range")]
 #[case::weighted(json!({"aggs": {"a": {"weighted_avg": {"value": {"field": "i"}, "weight": {"field": "n"}}}}}), "Expected numeric type on field [i], but got [integer_range]")]

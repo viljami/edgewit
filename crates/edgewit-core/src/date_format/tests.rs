@@ -1,7 +1,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{for_field, parses, split_locale, with_locale};
+use super::{check_given, for_field, parses, split_locale, with_locale};
 
 const DEFAULT: &str = "strict_date_optional_time||epoch_millis";
 
@@ -225,4 +225,22 @@ fn a_month_that_is_none_is_none_without_a_year() {
     };
     assert_eq!(super::parse("M d", "13 1", fill), None);
     assert_eq!(super::parse("M d", "1 32", fill), None);
+}
+
+#[rstest]
+#[case::names_and_patterns("strict_date||dd/MM/yyyy", None)]
+#[case::letter("yyyy||foo", Some(("Invalid format: [foo]: Unknown pattern letter: f", Some("Unknown pattern letter: f"))))]
+#[case::empty("", Some(("No date pattern provided", None)))]
+#[case::ends_open("yyyy||", Some(("Cannot have empty element in multi date format pattern: yyyy||", None)))]
+fn a_format_of_a_search(#[case] format: &str, #[case] refused: Option<(&str, Option<&str>)>) {
+    let error = check_given(format).err();
+    let found = error.as_ref().map(|error| {
+        let cause = error
+            .detail
+            .as_ref()
+            .and_then(|more| more.caused_by.as_ref())
+            .map(|cause| cause.reason.as_str());
+        (error.reason.as_str(), cause)
+    });
+    assert_eq!(found, refused);
 }

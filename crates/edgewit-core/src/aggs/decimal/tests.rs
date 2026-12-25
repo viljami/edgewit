@@ -158,3 +158,17 @@ fn shows_exponents_as_java_does(#[case] pattern: &str, #[case] shown: &str) {
     let format = Decimal::parse(pattern).unwrap();
     assert_eq!(values.map(|value| format.show(value)).join(" "), shown);
 }
+
+#[rstest]
+#[case::every_digit("0", 9_007_199_254_740_993, "9007199254740993")]
+#[case::groups_and_zeros("#,##0.0#", -9_007_199_254_740_993, "-9,007,199,254,740,993.0")]
+#[case::percent("0%", 9_007_199_254_740_993, "900719925474099300%")]
+#[case::beyond_a_long("0%", i64::MAX, "922337203685477580700%")]
+#[case::least("0", i64::MIN, "-9223372036854775808")]
+#[case::negative_in_brackets("0;(0)", -5, "(5)")]
+#[case::empty("", 1_234_567, "1,234,567")]
+#[case::zero("#.##", 0, "0")]
+#[case::exponent("0.0E0", 1234, "1.2E3")]
+fn shows_whole_numbers(#[case] pattern: &str, #[case] value: i64, #[case] shown: &str) {
+    assert_eq!(Decimal::parse(pattern).unwrap().show_whole(value), shown);
+}

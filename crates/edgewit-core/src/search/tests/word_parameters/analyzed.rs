@@ -91,3 +91,19 @@ fn formats(items: Items, #[case] agg: Value, #[case] expected: Value) {
     let found = serde_json::to_value(found.aggregations).unwrap();
     assert_eq!(found["a"], expected);
 }
+
+/// A histogram of dates reads its format on a field that no index has too; `terms` does not.
+#[rstest]
+#[case::dates(json!({"max": {"field": "at", "format": "foo"}}), true)]
+#[case::histogram(json!({"date_histogram": {"field": "none", "calendar_interval": "day", "format": "foo"}}), true)]
+#[case::fitted_histogram(json!({"auto_date_histogram": {"field": "none", "format": "foo"}}), true)]
+#[case::ranges(json!({"date_range": {"field": "none", "format": "foo", "ranges": [{"to": "now"}]}}), true)]
+#[case::terms(json!({"terms": {"field": "none", "format": "foo"}}), false)]
+fn formats_without_a_date(items: Items, #[case] agg: Value, #[case] refused: bool) {
+    let found = items.search(&json!({"aggs": {"a": agg}}));
+    let reason = found
+        .err()
+        .map(|error| error.detail.unwrap().cause.unwrap().reason);
+    let expected = refused.then_some("Invalid format: [foo]: Unknown pattern letter: f");
+    assert_eq!(reason.as_deref(), expected);
+}

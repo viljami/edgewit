@@ -1,0 +1,25 @@
+---
+source: crates/edgewit-e2e/tests/compat/request_formats.rs
+expression: out
+---
+[
+  "range: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "range of format first: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "range of keywords: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "range unmapped: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "range of numbers: 1",
+  "date histogram: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "date histogram unmapped: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "auto date histogram: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "auto date histogram unmapped: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "date range: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "date range unmapped: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "range of dates: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "histogram: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "terms: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "terms unmapped: {\"a\":{\"buckets\":[],\"doc_count_error_upper_bound\":0,\"sum_other_doc_count\":0}}",
+  "max: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "stats: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "composite: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "top hits: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\""
+]

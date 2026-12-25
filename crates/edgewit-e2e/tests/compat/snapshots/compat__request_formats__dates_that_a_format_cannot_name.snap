@@ -1,0 +1,34 @@
+---
+source: crates/edgewit-e2e/tests/compat/request_formats.rs
+expression: out
+---
+[
+  "at in [yyyy||]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Cannot have empty element in multi date format pattern: yyyy||\\\"\"",
+  "at in []: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"No date pattern provided\\\"\"",
+  "at in [foo]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "at in [#]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [#]: Pattern includes reserved character: '#'\\\"\"",
+  "at in [{]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [{]: Pattern includes reserved character: '{'\\\"\"",
+  "at in [yyyy-MM-dd'T]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [yyyy-MM-dd'T]: Pattern ends with an incomplete string literal: yyyy-MM-dd'T\\\"\"",
+  "at in [strict_nothing]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [strict_nothing]: Unknown pattern letter: t\\\"\"",
+  "nanos in [yyyy||]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Cannot have empty element in multi date format pattern: yyyy||\\\"\"",
+  "nanos in []: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"No date pattern provided\\\"\"",
+  "nanos in [foo]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "nanos in [#]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [#]: Pattern includes reserved character: '#'\\\"\"",
+  "nanos in [{]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [{]: Pattern includes reserved character: '{'\\\"\"",
+  "nanos in [yyyy-MM-dd'T]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [yyyy-MM-dd'T]: Pattern ends with an incomplete string literal: yyyy-MM-dd'T\\\"\"",
+  "nanos in [strict_nothing]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [strict_nothing]: Unknown pattern letter: t\\\"\"",
+  "at in [yyyy||]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Cannot have empty element in multi date format pattern: yyyy||\\\"\"",
+  "at in []: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"No date pattern provided\\\"\"",
+  "at in [foo]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "at in [#]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [#]: Pattern includes reserved character: '#'\\\"\"",
+  "at in [{]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [{]: Pattern includes reserved character: '{'\\\"\"",
+  "at in [yyyy-MM-dd'T]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [yyyy-MM-dd'T]: Pattern ends with an incomplete string literal: yyyy-MM-dd'T\\\"\"",
+  "at in [strict_nothing]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [strict_nothing]: Unknown pattern letter: t\\\"\"",
+  "days in [yyyy||]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Cannot have empty element in multi date format pattern: yyyy||\\\"\"",
+  "days in []: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"No date pattern provided\\\"\"",
+  "days in [foo]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [foo]: Unknown pattern letter: f\\\"\"",
+  "days in [#]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [#]: Pattern includes reserved character: '#'\\\"\"",
+  "days in [{]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [{]: Pattern includes reserved character: '{'\\\"\"",
+  "days in [yyyy-MM-dd'T]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [yyyy-MM-dd'T]: Pattern ends with an incomplete string literal: yyyy-MM-dd'T\\\"\"",
+  "days in [strict_nothing]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Invalid format: [strict_nothing]: Unknown pattern letter: t\\\"\""
+]
