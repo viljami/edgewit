@@ -3,13 +3,15 @@
 //! ([`proven`] knows of which documents that is so). The inner query then runs on the columns of such a document, and its
 //! `_source` stays unread.
 
+use std::sync::Arc;
+
 use tantivy::{DocAddress, DocId, Score, SegmentReader};
 
-use super::{Nested, Nesting, ScoreMode, levels, weighed};
+use super::{MOST_OBJECTS, Nested, Nesting, ScoreMode, levels, weighed};
 use crate::{
     error::IndexError,
     search::{
-        column::{Columns, Test, each::Tests},
+        column::{Columns, Test, each::Tests, objects::Objects},
         compile::{Context, tested},
         minimum::minimum_should_match,
         query::{Bool, Query},
@@ -34,6 +36,8 @@ enum Check {
     Text(usize),
     All(Vec<Self>),
     Any(Vec<Self>),
+    /// At least so many of them.
+    Least(usize, Vec<Self>),
     Not(Box<Self>),
 }
 
@@ -49,6 +53,9 @@ pub struct Plan {
 
 /// A segment as a plan reads it.
 struct Segment {
+    /// Its objects, when the documents tell how many they have (ADR 0277). The columns are then those of the objects.
+    objects: Option<Arc<Objects>>,
+    /// Without them, of which documents the columns can tell.
     proven: Vec<Proven>,
     columns: Vec<Columns>,
     texts: Vec<Opened>,
@@ -63,6 +70,8 @@ enum Resolved {
     Text(usize),
     All(Vec<Self>),
     Any(Vec<Self>),
+    /// At least so many of them.
+    Least(usize, Vec<Self>),
     Not(Box<Self>),
 }
 
@@ -108,10 +117,8 @@ pub fn plan(ctx: &Context<'_>, nested: &Nested, is_scored: bool) -> Option<Plan>
     } else {
         Worth::Same(0.0)
     };
-    // Without a value, nothing tells how many objects there are.
     let Known { fields, texts } = known;
-    let has_values = !fields.is_empty() || !texts.is_empty();
-    has_values.then_some(Plan {
+    Some(Plan {
         fields,
         texts,
         checks,
@@ -140,8 +147,9 @@ fn check(ctx: &Context<'_>, path: &str, query: &Query, known: &mut Known) -> Opt
             let should = all(&bool.should)?;
             match least(bool) {
                 0 => {}
-                1 if !should.is_empty() => every.push(Check::Any(should)),
-                _ => return None,
+                _ if should.is_empty() => return None,
+                1 => every.push(Check::Any(should)),
+                least => every.push(Check::Least(least, should)),
             }
             if !bool.must_not.is_empty() {
                 every.push(Check::Not(Box::new(Check::Any(all(&bool.must_not)?))));
@@ -234,7 +242,8 @@ impl Plan {
         let mut unread = Vec::new();
         let mut pace = Pace::default();
         for docs in parents.chunk_by(|a, b| a.segment_ord == b.segment_ord) {
-            let segment = Segment::open(self, ctx.searcher.segment_reader(docs[0].segment_ord))?;
+            let reader = ctx.searcher.segment_reader(docs[0].segment_ord);
+            let segment = Segment::open(self, ctx, &nested.path, reader)?;
             for &at in docs {
                 if pace.late() {
                     return Ok(unread);
@@ -255,9 +264,10 @@ impl Plan {
                     unread.push(at);
                     continue;
                 }
-                match segment.objects(doc) {
-                    Some(count) => visit(&segment, at, count),
-                    None => unread.push(at),
+                match segment.count(doc) {
+                    Some(0) => {}
+                    Some(count) if count <= MOST_OBJECTS => visit(&segment, at, count),
+                    _ => unread.push(at),
                 }
             }
         }
@@ -285,29 +295,55 @@ impl Plan {
 }
 
 impl Segment {
-    fn open(plan: &Plan, reader: &SegmentReader) -> Result<Self, IndexError> {
-        let columns = plan.fields.iter().map(|field| Columns::open(reader, field));
-        let columns: Vec<Columns> = columns
-            .collect::<Result<_, _>>()
-            .map_err(std::io::Error::other)?;
+    fn open(
+        plan: &Plan,
+        ctx: &Context<'_>,
+        path: &str,
+        reader: &SegmentReader,
+    ) -> Result<Self, IndexError> {
+        let fields = &plan.fields;
+        let opened = Self::columns(fields, ctx, path, reader).map_err(std::io::Error::other)?;
+        let (objects, columns) = opened;
+        let proven = fields.iter().filter(|_| objects.is_none());
         Ok(Self {
-            proven: plan
-                .fields
-                .iter()
-                .map(|field| Proven::of(reader, field))
-                .collect(),
+            proven: proven.map(|field| Proven::of(reader, field)).collect(),
             checks: plan
                 .checks
                 .iter()
                 .map(|check| resolved(check, &columns))
                 .collect(),
+            objects,
             columns,
             texts: plan.texts.open(reader).map_err(std::io::Error::other)?,
         })
     }
 
-    /// How many objects `doc` has, or `None` when none has a value that the query reads.
-    fn objects(&self, doc: DocId) -> Option<usize> {
+    /// The columns of `fields` as the objects at `path` have them, with these; or else as the documents do.
+    fn columns(
+        fields: &[String],
+        ctx: &Context<'_>,
+        path: &str,
+        reader: &SegmentReader,
+    ) -> tantivy::Result<(Option<Arc<Objects>>, Vec<Columns>)> {
+        if let Some(objects) = told_objects(ctx, path, reader)? {
+            let of_objects = |field: &String| {
+                let columns = Columns::open(reader, field)?;
+                objects.columns(reader, field, columns)
+            };
+            let columns = fields.iter().map(of_objects);
+            if let Some(columns) = columns.collect::<tantivy::Result<Option<_>>>()? {
+                return Ok((Some(objects), columns));
+            }
+        }
+        let columns = fields.iter().map(|field| Columns::open(reader, field));
+        Ok((None, columns.collect::<tantivy::Result<_>>()?))
+    }
+
+    /// How many objects `doc` has, or `None` when nothing tells.
+    fn count(&self, doc: DocId) -> Option<usize> {
+        if let Some(objects) = &self.objects {
+            return Some(objects.inside(doc).len());
+        }
         let counts = self.columns.iter().map(|columns| columns.count(doc));
         let counts = counts.chain(self.texts.iter().filter_map(|text| text.go(doc)));
         counts.max().filter(|count| *count > 0)
@@ -317,7 +353,18 @@ impl Segment {
     fn met(&self, check: &Resolved, doc: DocId, every: u64) -> u64 {
         match check {
             Resolved::Every => every,
-            Resolved::Value(field, tests) => tests.met(&self.columns[*field], doc),
+            Resolved::Value(field, tests) => {
+                let columns = &self.columns[*field];
+                match &self.objects {
+                    Some(objects) => {
+                        let objects = objects.inside(doc).take(MOST_OBJECTS).enumerate();
+                        objects.fold(0, |met, (place, object)| {
+                            met | u64::from(tests.any(columns, object)) << place
+                        })
+                    }
+                    None => tests.met(columns, doc),
+                }
+            }
             Resolved::Text(text) => self.texts[*text].met(),
             Resolved::All(checks) => checks.iter().fold(every, |met, check| {
                 if met == 0 {
@@ -330,9 +377,36 @@ impl Segment {
                 let met = checks.iter().map(|check| self.met(check, doc, every));
                 met.fold(0, |all, met| all | met)
             }
+            Resolved::Least(least, checks) => {
+                let met = checks.iter().map(|check| self.met(check, doc, every));
+                let met: Vec<u64> = met.collect();
+                let is_enough = |object: &u32| {
+                    let count = met.iter().filter(|met| *met >> object & 1 == 1).count();
+                    count >= *least
+                };
+                let enough = (0..u64::BITS).filter(is_enough);
+                enough.fold(0, |all, object| all | 1 << object)
+            }
             Resolved::Not(check) => !self.met(check, doc, every),
         }
     }
+}
+
+/// The objects at `path` in the segment `reader`, when the documents tell how many they have. A user who does not see
+/// every field may see fewer.
+///
+/// # Errors
+///
+/// Any tantivy failure.
+pub fn told_objects(
+    ctx: &Context<'_>,
+    path: &str,
+    reader: &SegmentReader,
+) -> tantivy::Result<Option<Arc<Objects>>> {
+    if ctx.mappings.restricted.is_some() {
+        return Ok(None);
+    }
+    Objects::of(reader, path)
 }
 
 fn resolved(check: &Check, columns: &[Columns]) -> Resolved {
@@ -348,6 +422,7 @@ fn resolved(check: &Check, columns: &[Columns]) -> Resolved {
         Check::Text(text) => Resolved::Text(*text),
         Check::All(checks) => Resolved::All(all(checks)),
         Check::Any(checks) => Resolved::Any(all(checks)),
+        Check::Least(least, checks) => Resolved::Least(*least, all(checks)),
         Check::Not(check) => Resolved::Not(Box::new(resolved(check, columns))),
     }
 }

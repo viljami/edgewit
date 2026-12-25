@@ -53,6 +53,10 @@ impl Asked {
             Resolved::Text(_) => false,
             Resolved::All(checks) => checks.iter().all(|check| self.is_met(check, object)),
             Resolved::Any(checks) => checks.iter().any(|check| self.is_met(check, object)),
+            Resolved::Least(least, checks) => {
+                let met = checks.iter().filter(|check| self.is_met(check, object));
+                met.count() >= *least
+            }
             Resolved::Not(check) => !self.is_met(check, object),
         }
     }

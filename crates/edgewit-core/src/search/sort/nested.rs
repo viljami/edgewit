@@ -206,7 +206,7 @@ impl<'a> Picking<'a> {
             && let Some(plan) = aligned::plan(ctx, first, false)
         {
             let (found, unread) = plan.places(ctx, first, &parents)?;
-            self.read_columns(ctx, &found, &mut made)?;
+            self.read_columns(ctx, &first.path, &found, &mut made)?;
             parents = unread;
         }
         let read = Reading {
@@ -222,19 +222,43 @@ impl<'a> Picking<'a> {
         Ok(made.finish())
     }
 
-    /// The keys of the documents `found`, whose values are their objects' in order, a bit for each that counts.
+    /// The keys of the documents `found`, with a bit for each of their objects at `path` that counts. Where the documents
+    /// do not tell which values are whose, each object has one.
     fn read_columns(
         &self,
         ctx: &Context<'_>,
+        path: &str,
         found: &[(DocAddress, u64)],
         made: &mut Keys,
     ) -> Result<(), IndexError> {
         for docs in found.chunk_by(|a, b| a.0.segment_ord == b.0.segment_ord) {
             let segment = ctx.searcher.segment_reader(docs[0].0.segment_ord);
-            let columns = values::open(self.field, segment).map_err(std::io::Error::other)?;
+            let open = || values::open(self.field, segment);
+            let columns = open().map_err(std::io::Error::other)?;
             let points = RefCell::default();
+            let objects = aligned::told_objects(ctx, path, segment);
+            let objects = objects.map_err(std::io::Error::other)?;
+            let of_objects = match &objects {
+                Some(objects) => open()
+                    .and_then(|columns| objects.columns(segment, &self.field.spec.field, columns))
+                    .map_err(std::io::Error::other)?,
+                None => None,
+            };
             for &(at, found) in docs {
                 let chosen = self.most.map_or(found, |most| first(found, most));
+                if let (Some(objects), Some(columns)) = (&objects, &of_objects) {
+                    let inside = objects.inside(at.doc_id).zip(0..u64::BITS);
+                    let inside = inside.filter(|(_, bit)| chosen >> bit & 1 == 1);
+                    let docs: Vec<DocId> = inside.map(|(object, _)| object).collect();
+                    let points = &points;
+                    let of = Several {
+                        columns,
+                        points,
+                        docs: &docs,
+                    };
+                    made.add(at, values::key(self.field, &of))?;
+                    continue;
+                }
                 let of = One {
                     columns: &columns,
                     points: &points,
