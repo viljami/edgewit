@@ -95,6 +95,9 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_flush", &["get", "post"]),
     ("/_forcemerge", &["post"]),
     ("/_index_template", &["get"]),
+    ("/_index_template/_simulate", &["post"]),
+    ("/_index_template/_simulate/{name}", &["post"]),
+    ("/_index_template/_simulate_index/{index}", &["post"]),
     (
         "/_index_template/{name}",
         &["delete", "get", "head", "post", "put"],
