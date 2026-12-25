@@ -9,9 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Every query on `nested` objects, faster.** `prefix`, `wildcard`, `query_string` or a `match` on a `keyword`, beside another
-   condition, still read the objects from `_source`: 1 to 4 seconds for the 1,000,899 objects of 200,000 documents.
-   OpenSearch takes up to 30 ms.
+1. **Every query on `nested` objects, faster.** `function_score`, and `prefix` or `match_phrase_prefix` on text, still read the
+   objects from `_source`: 1 to 3 seconds for the 1,000,899 objects of 200,000 documents. OpenSearch takes up to 130 ms.
 
 ## Later, if you need it
 

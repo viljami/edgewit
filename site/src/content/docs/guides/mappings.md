@@ -803,8 +803,10 @@ which items they were, and `score_mode` how their scores make the order's (`avg`
 
 On 200,000 orders of five items each, a query for red items under 20 finds 23,483 orders in 44 ms. To be that fast, a query
 
-- is made of `term`, `terms`, `range`, `exists`, `match_all`, `bool` and `constant_score`, on text, `keyword`, `ip`, `date`,
-  `boolean` and number fields;
+- is made of `term`, `terms`, `range`, `exists`, `match_all`, `bool`, `constant_score` and `dis_max`, on text, `keyword`, `ip`,
+  `date`, `boolean` and number fields;
+- may have `prefix`, `wildcard`, `regexp` and `fuzzy` on `keyword` fields (vNEXT), `fuzzy` as a filter;
+- may write these as `match`, `match_phrase`, `multi_match`, `query_string` or `simple_query_string` (vNEXT);
 - meets orders of 64 items or fewer, written since 19.15.0.
 
 In older orders, each item must have exactly one value of the field, or all none, and the first query after a restart takes
