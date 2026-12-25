@@ -70,7 +70,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_analyze?pretty' -H 'content-t
 | Filters on letters | `lowercase` (also `greek`, `irish`, `turkish`), `uppercase`, `asciifolding`, `scandinavian_folding`, `decimal_digit`, `cjk_width`, `trim`, `truncate`, `reverse`, `pattern_replace`, `elision`, `apostrophe`, `classic`, and the `*_normalization` of 9 languages |
 | Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, [`min_hash`](../similar-documents/#near-copies) (19.7.0), `cjk_bigram` (`ignored_scripts` and `output_unigrams` in 10.0.0) |
 | Filters that add tokens (7.10.0) | `synonym_graph`, `synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter_graph`, `word_delimiter`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, [`dictionary_decompounder`](#compound-words) (10.0.0), with `flatten_graph` and `remove_duplicates` to tidy up after them |
-| Stemmers | `stemmer` with every language of OpenSearch (all since 10.0.0), `snowball`, `porter_stem`, `kstem` (10.0.0), `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, and `dutch_stem`, `french_stem`, `german_stem`, `russian_stem` (10.0.0), with `keyword_marker` and `stemmer_override` for the words they get wrong |
+| Stemmers | `stemmer` with every language of OpenSearch (all since 10.0.0), `snowball`, `porter_stem`, `kstem` (10.0.0), `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, and `dutch_stem`, `french_stem`, `german_stem`, `russian_stem` (10.0.0), [`hunspell`](#dictionaries) (vNEXT), with `keyword_marker` and `stemmer_override` for the words they get wrong |
 | Built-in analyzers with settings | `standard`, `stop`, `pattern`, `fingerprint`, the 35 languages with `stopwords` and `stem_exclusion`, and `snowball` with `language` and `stopwords` (12.2.0) |
 
 `stopwords` takes your own words, and lists by name such as `_finnish_`.
@@ -98,6 +98,48 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_analyze -H 'content-ty
   "text": "Talossa on ikkunoita"
 }'
 ```
+
+## Dictionaries
+
+Since vNEXT. Rules cannot know that the plural of `pies`, Polish for dog, is `psy`, and no `language` above is Polish. The
+filter `hunspell` looks words up in the dictionaries that LibreOffice and Firefox check spelling with. [LibreOffice's
+collection](https://github.com/LibreOffice/dictionaries) has dozens of languages.
+
+1. **Put the files into the data directory**, in a folder with the name that the filter gets as `locale`:
+
+   ```sh
+   mkdir -p data/analysis/hunspell/pl_PL
+   cp pl_PL.aff pl_PL.dic data/analysis/hunspell/pl_PL/
+   ```
+
+   [`path.analysis`](../configuration/) names another folder than `analysis`. Every node of a cluster needs the files.
+
+2. **Try some words:**
+
+   ```sh
+   curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_analyze -H 'content-type: application/json' -d '{
+     "tokenizer": "standard",
+     "filter": ["lowercase", {"type": "hunspell", "locale": "pl_PL"}],
+     "text": "psów w książkach domów"
+   }'
+   ```
+
+| Word | Stems |
+|---|---|
+| `psów` | `pies` |
+| `książkach` | `książka` |
+| `domów` | `dom`, `domówić` |
+
+A word with several stems has all of them at its place, so a search for any finds it. `"longest_only": true` keeps the longest.
+A word that is not in the dictionary stays as it is: put a stemmer after `hunspell`, if there is one, to shorten those too.
+
+- **Memory:** a dictionary is read when an index first names it, and stays in memory: 13 MB for English, 32 MB for
+  Hungarian, 95 MB for a Turkish one with 9 MB of words.
+- **Capitals:** `Dog` in a text is the `dog` of the dictionary, but `paris` is not its `Paris`. With `lowercase` first, as
+  above, names have stems only when a `settings.yml` in the folder says `ignore_case: true`.
+- **A dictionary that is gone:** its index answers 500 and names the folder, and other indices work. Put the files back and
+  start the node again.
+- **A dictionary that changed** is read at the next start. Reindex the texts then, as after [any change](#changing-an-analyzer).
 
 ## Addresses in one piece
 
