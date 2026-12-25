@@ -142,11 +142,12 @@ fn a_sort_goes_from_objects_to_objects(random: Index, #[case] nested: Value) {
 /// Each object meets the conditions alone, by the objects in it.
 #[rstest]
 #[case::in_one(json!({"bool": {"must": [{"term": {"c.k": "a"}}, inside("c.in", "avg", &json!({"term": {"c.in.p": 1}}))]}}), Some((1, 0)))]
-#[case::in_none(json!({"bool": {"must_not": inside("c.in", "avg", &json!({"match_all": {}}))}}), Some((2, 0)))]
+#[case::in_none(json!({"bool": {"must_not": inside("c.in", "avg", &json!({"match_all": {}}))}}), Some((1, 0)))]
 #[case::two_in_one(json!({"bool": {"must": [
     inside("c.in", "avg", &json!({"term": {"c.in.p": 1}})),
     inside("c.in", "avg", &json!({"term": {"c.in.p": 2}})),
 ]}}), Some((1, 0)))]
+#[case::words_kept_once(inside("c.in", "avg", &json!({"match": {"c.in.once": "red"}})), None)]
 #[case::unmapped(json!({"nested": {"path": "c.none", "ignore_unmapped": true, "query": {"match_all": {}}}}), None)]
 #[case::not_inside(json!({"nested": {"path": "c", "query": {"match_all": {}}}}), None)]
 #[case::field_of_those_around(inside("c.in", "avg", &json!({"term": {"c.k": "a"}})), None)]
@@ -154,7 +155,7 @@ fn no_source_is_read(#[case] query: Value, #[case] expected: Option<(usize, usiz
     let index = index(&[
         json!({"c": [{"k": "a", "in": [{"p": 1}, {"p": 2}]}, {"k": "b"}]}),
         json!({"c": [{"k": "a", "in": {"p": 2}}, {"k": "b", "in": {"p": 1}}]}),
-        json!({"c": {"k": "a"}}),
+        json!({"c": {"k": "a", "in": {"once": "red"}}}),
         json!({"c": []}),
     ]);
     assert_eq!(asked(&index, ("c", &query), true), expected);

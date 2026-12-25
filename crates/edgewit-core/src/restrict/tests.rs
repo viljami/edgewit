@@ -370,6 +370,24 @@ fn a_restricted_field_has_no_other_name(people: People, #[case] restriction: Res
     assert_eq!(seen.aliases(), [("o.own".to_owned(), "owner")]);
 }
 
+/// The columns of `nested` objects have what a user sees who sees every value.
+#[rstest]
+#[case::some_documents(Restriction::new(vec![query::Query::MatchNone], &[]), true)]
+#[case::hidden(hidden_ssn(), false)]
+#[case::masked(Restriction { masks: Some(Masked(Arc::new(MaskSsn))), ..Restriction::default() }, false)]
+fn a_role_may_leave_every_value(
+    people: People,
+    #[case] restriction: Restriction,
+    #[case] expected: bool,
+) {
+    let meta = people.engine.catalog().get("people").unwrap();
+    assert!(meta.mappings.shows_all_values());
+    let restrictions = Restrictions::from([("people".to_owned(), restriction)]);
+    let seen = restrict_meta(meta, &restrictions).mappings;
+    assert_eq!(seen.shows_all_values(), expected);
+    assert_eq!(seen.searched().shows_all_values(), expected);
+}
+
 /// Else a role that leaves documents out by the other name would show them.
 #[rstest]
 #[case::hidden(&["~ssn"], None)]

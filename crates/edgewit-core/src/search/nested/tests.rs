@@ -42,6 +42,7 @@ fn index(docs: &[Value]) -> Index {
             "d": {"type": "date"}, "g": {"type": "geo_point"},
             "in": {"type": "nested", "properties": {
                 "k": {"type": "keyword"}, "p": {"type": "long"}, "x": {"type": "text"},
+                "once": {"type": "text", "index_options": "docs"},
                 "last": {"type": "nested", "properties": {"p": {"type": "long"}}},
             }},
         }},
