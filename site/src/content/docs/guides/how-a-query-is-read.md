@@ -47,7 +47,7 @@ curl 'localhost:9200/shop/_validate/query?explain=true&filter_path=explanations.
 ```
 
 Read it from the end: the last part is the cause. A search with this query is a 400, and `error.root_cause` has the same
-reason. The texts are those of OpenSearch 3.10.1 since vNEXT, so a client or a script that looks for one finds it.
+reason. The texts are those of OpenSearch 3.10.1 since 19.19.0, so a client or a script that looks for one finds it.
 
 ## One document
 

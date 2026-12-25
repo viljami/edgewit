@@ -163,7 +163,7 @@
 
 | `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |
 
-| Errors | malformed JSON and the syntax of a `query_string` are explained in the words of their Java parsers | malformed JSON gets Edgewit's own message, a `query_string` that does not parse has no `caused_by`; other refused queries name [every cause](../../guides/how-a-query-is-read/#a-query-that-is-refused) (vNEXT) |
+| Errors | malformed JSON and the syntax of a `query_string` are explained in the words of their Java parsers | malformed JSON gets Edgewit's own message, a `query_string` that does not parse has no `caused_by`; other refused queries name [every cause](../../guides/how-a-query-is-read/#a-query-that-is-refused) (19.19.0) |
 
 | Unknown route or method | a plain string error | the structured error shape, with OpenSearch's wording in `reason` |
 
