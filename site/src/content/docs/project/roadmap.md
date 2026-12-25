@@ -9,8 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Text in the aggregations of lists, faster.** A `filter` on text inside a `nested` aggregation, such as the items whose
-   description has a word, still reads them from `_source`.
+1. **Errors of invalid queries and templates, word for word.** A query that does not parse and an index template with a wrong
+   setting are refused with OpenSearch's status and type, but not yet with its whole text.
 
 ## Later, if you need it
 
