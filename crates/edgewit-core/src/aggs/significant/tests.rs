@@ -84,11 +84,35 @@ fn shards_come_together() {
     };
     let mut all = Found::default();
     all.merge(found(5, Some(20), 2, 3), &agg);
-    all.merge(found(100, None, 100, 100), &agg);
+    all.merge(Found::default(), &agg);
     all.merge(found(7, Some(30), 4, 6), &agg);
 
     assert_eq!((all.documents, all.background), (12, Some(50)));
     assert_eq!(all.counts, BTreeMap::from([(Key::Text("a".into()), 9)]));
     let counts: Vec<u64> = all.buckets.iter().map(|(_, bucket)| bucket.count).collect();
     assert_eq!(counts, [6]);
+}
+
+/// While a shard collects, no bucket has a background yet. One whose texts could not be read makes the other unread.
+#[test]
+fn buckets_of_a_shard_come_together() {
+    let agg = agg(NAME, &json!({"field": "x"})).unwrap();
+    let found = |documents, count, is_unread| {
+        let mut found = Found {
+            documents,
+            is_unread,
+            ..Found::default()
+        };
+        let bucket = || Bucket::new(&[], true);
+        found.buckets.bucket(Key::Long(1), bucket).count = count;
+        found
+    };
+    let mut all = found(3, 1, false);
+    all.merge(found(4, 2, true), &agg);
+    all.merge(found(5, 0, false), &agg);
+
+    assert_eq!((all.documents, all.background), (12, None));
+    assert!(all.is_unread);
+    let counts: Vec<u64> = all.buckets.iter().map(|(_, bucket)| bucket.count).collect();
+    assert_eq!(counts, [3]);
 }

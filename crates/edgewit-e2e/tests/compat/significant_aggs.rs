@@ -5,6 +5,7 @@
 use std::fmt::Write;
 
 use reqwest::StatusCode;
+use rstest::rstest;
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -366,4 +367,50 @@ async fn refused_significant_values() {
         ],
     );
     insta::assert_json_snapshot!(shown.await);
+}
+
+/// A `variable_width_histogram` joins buckets while it collects and again before it answers. What is in one is still
+/// compared with each document of the index once. OpenSearch counts the values themselves in the wrong bucket there.
+#[rstest]
+#[case::of_a_shard(1, [24, 18, 18])]
+#[case::of_three_shards(3, [20, 18, 22])]
+#[tokio::test]
+async fn the_background_of_joined_buckets(#[case] shards: u32, #[case] documents: [u64; 3]) {
+    let index = reports(shards).await;
+    let inside = json!({"some": {"significant_terms": {"field": "level"}}});
+    let asked = json!({"field": "level", "buckets": 3, "shard_size": 6, "initial_buffer": 12});
+    let aggs = json!({"x": {"variable_width_histogram": asked, "aggs": inside}});
+    let answer = aggregated(&index, &json!({"match": {"about": "theft"}}), &aggs).await;
+    delete_index_quietly(&index).await;
+
+    let buckets = answer["x"]["buckets"].as_array().unwrap();
+    let counts: Vec<_> = buckets
+        .iter()
+        .map(|bucket| (&bucket["some"]["doc_count"], &bucket["some"]["bg_count"]))
+        .collect();
+    let all = json!(120);
+    let documents = documents.map(Value::from);
+    let expected: Vec<_> = documents.iter().map(|count| (count, &all)).collect();
+    assert_eq!(counts, expected, "{answer}");
+}
+
+/// Their documents count neither with the others nor in the background, whichever index answers first.
+#[rstest]
+#[case::first("a-without")]
+#[case::last("z-without")]
+#[tokio::test]
+async fn documents_of_an_index_without_the_field(#[case] name: &str) {
+    let index = reports(1).await;
+    let other = unique_name(name);
+    let path = format!("/{other}/_doc/1?refresh=true");
+    let (status, answer) = call("PUT", &path, Some(r#"{"about": "flood"}"#)).await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
+    let aggs = json!({"x": {"significant_terms": {"field": "kind"}}});
+    let both = format!("{index},{other}");
+    let answer = aggregated(&both, &json!({"match": {"about": "flood"}}), &aggs).await;
+    delete_index_quietly(&index).await;
+    delete_index_quietly(&other).await;
+
+    let counts = (&answer["x"]["doc_count"], &answer["x"]["bg_count"]);
+    assert_eq!(counts, (&json!(30), &json!(120)), "{answer}");
 }
