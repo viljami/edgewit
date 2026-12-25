@@ -1,7 +1,8 @@
 //! The files that analyzers read: dictionaries and lists of words, below one folder, as those below OpenSearch's `config`.
 
 use std::{
-    fs, io,
+    fmt::Display,
+    fs,
     path::{self, Component, Path, PathBuf},
     sync::{PoisonError, RwLock},
 };
@@ -26,17 +27,26 @@ pub fn folder() -> PathBuf {
     place.clone().unwrap_or_else(|| PathBuf::from(DIR))
 }
 
+/// Where the file `value` of a setting is.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` for one outside the folder.
+pub fn path(value: &str) -> Result<PathBuf, IndexError> {
+    below(&folder(), value).ok_or_else(|| {
+        IndexError::illegal_argument(format!(
+            "Resource path must be inside config directory: {value}"
+        ))
+    })
+}
+
 /// The file that the setting `name` has as its `value`.
 ///
 /// # Errors
 ///
-/// OpenSearch's `illegal_argument_exception` for a file outside the folder, or that cannot be read.
+/// Those of [`path`], and OpenSearch's `illegal_argument_exception` for one that cannot be read.
 pub fn read(name: &str, value: &str) -> Result<Vec<u8>, IndexError> {
-    let path = below(&folder(), value).ok_or_else(|| {
-        IndexError::illegal_argument(format!(
-            "Resource path must be inside config directory: {value}"
-        ))
-    })?;
+    let path = path(value)?;
     fs::read(&path).map_err(|error| {
         IndexError::illegal_argument(format!(
             "IOException while reading {name}: file not readable"
@@ -58,8 +68,8 @@ pub fn text(name: &str, bytes: Vec<u8>) -> Result<String, IndexError> {
     })
 }
 
-/// Why the file or folder at `path` cannot be read, which OpenSearch writes to its log only.
-fn reason(path: &Path, error: &io::Error) -> IndexError {
+/// Why the file at `path` cannot be read, which OpenSearch writes to its log only.
+pub fn reason(path: &Path, error: &dyn Display) -> IndexError {
     IndexError::of(ErrorKind::Exception, format!("{}: {error}", path.display()))
 }
 
