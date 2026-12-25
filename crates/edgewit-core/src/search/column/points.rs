@@ -1,8 +1,8 @@
 //! The places that documents have in a `geo_point` field, read from the texts of its column ([`crate::geo`]).
 
-use tantivy::{DocId, columnar::StrColumn};
+use tantivy::DocId;
 
-use super::Columns;
+use super::{Columns, Keywords};
 use crate::{breaker, geo::Point, stop::Pace};
 
 /// The points of a segment are all read once one in so many of them has been asked for. Reading one alone takes about as
@@ -55,7 +55,7 @@ fn read(columns: &Columns, doc: DocId) -> Vec<Point> {
 }
 
 /// Every point of `column`, or none when the search has no time left or the column cannot be read.
-fn all(column: &StrColumn) -> Option<Vec<(i32, i32)>> {
+fn all(column: &Keywords) -> Option<Vec<(i32, i32)>> {
     breaker::grew(column.num_terms() * size_of::<(i32, i32)>());
     let mut points = Vec::with_capacity(column.num_terms());
     let mut stream = column.dictionary().stream().ok()?;

@@ -361,7 +361,7 @@ impl Weight for CoveringWeight {
 
 /// [`Minimum`] on a segment.
 enum Open<'a> {
-    Field(Columns),
+    Field(Box<Columns>),
     Script(&'a DocScript, Vec<(&'a str, Columns)>),
 }
 
@@ -369,7 +369,7 @@ impl Minimum {
     fn open(&self, reader: &SegmentReader) -> tantivy::Result<Open<'_>> {
         let open = |field: &OnShard| Columns::in_millis(reader, &field.path, field.dates);
         Ok(match self {
-            Self::Field(field) => Open::Field(open(field)?),
+            Self::Field(field) => Open::Field(Box::new(open(field)?)),
             Self::Script(script, fields) => {
                 let fields = fields
                     .iter()

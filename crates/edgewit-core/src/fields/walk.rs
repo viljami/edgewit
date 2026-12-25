@@ -74,6 +74,9 @@ impl<'a> Found<'a> {
         let mut found = Self::nothing(mappings, Reads::Index);
         found.id = id;
         found.objects = mappings.has_nested();
+        let nested = mappings.nested();
+        let nested = nested.map(|path| (path.to_owned(), Indexed::Object(Side::Neither)));
+        found.values.extend(nested);
         found.reading(source)
     }
 

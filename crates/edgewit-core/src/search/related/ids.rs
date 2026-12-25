@@ -4,7 +4,10 @@ use std::{collections::HashMap, io, sync::Arc};
 
 use tantivy::{DocId, Searcher, SegmentOrdinal, SegmentReader};
 
-use crate::{breaker, search::column::Columns};
+use crate::{
+    breaker,
+    search::column::{Columns, Keywords},
+};
 use ordinals::Ordinals;
 
 mod ordinals;
@@ -32,7 +35,7 @@ impl Ids {
         let mut ids = 0;
         for reader in searcher.segment_readers() {
             let columns = Columns::open(reader, path).map_err(io::Error::other)?;
-            ids += columns.only_text().map_or(0, |column| column.num_terms());
+            ids += columns.only_text().map_or(0, Keywords::num_terms);
         }
         Ok(MANY.max(ids / 4))
     }

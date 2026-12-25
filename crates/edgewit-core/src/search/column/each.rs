@@ -14,6 +14,12 @@ impl Tests {
         Self(tests.map(|test| texts::in_segment(columns, test)).collect())
     }
 
+    /// Whether a value of `doc` passes.
+    #[must_use]
+    pub fn any(&self, columns: &Columns, doc: DocId) -> bool {
+        self.0.iter().any(|test| columns.any(doc, test))
+    }
+
     /// Which of the values of `doc`, at most 64, pass: a bit for each.
     #[must_use]
     pub fn met(&self, columns: &Columns, doc: DocId) -> u64 {

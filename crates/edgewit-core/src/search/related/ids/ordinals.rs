@@ -10,7 +10,10 @@ use std::{
 
 use tantivy::{DocId, Searcher, SegmentOrdinal, SegmentReader, index::SegmentId};
 
-use crate::{search::column::Columns, stop::Pace};
+use crate::{
+    search::column::{Columns, Keywords},
+    stop::Pace,
+};
 
 /// How many bytes are kept before all are forgotten.
 const BYTES: usize = 64 << 20;
@@ -56,7 +59,7 @@ impl Ordinals {
             .collect::<io::Result<_>>()?;
         let texts = || columns.iter().map(Columns::only_text);
         if let [column] = &*texts().collect::<Vec<_>>() {
-            let len = column.map_or(0, |column| column.num_terms());
+            let len = column.map_or(0, Keywords::num_terms);
             return Ok(Self {
                 len,
                 segments: Vec::new(),
@@ -66,9 +69,7 @@ impl Ordinals {
         let mut streams = Vec::new();
         let mut next = BinaryHeap::new();
         for (segment, column) in texts().enumerate() {
-            segments.push(Vec::with_capacity(
-                column.map_or(0, |column| column.num_terms()),
-            ));
+            segments.push(Vec::with_capacity(column.map_or(0, Keywords::num_terms)));
             let mut stream = column
                 .map(|column| column.dictionary().stream())
                 .transpose()?;

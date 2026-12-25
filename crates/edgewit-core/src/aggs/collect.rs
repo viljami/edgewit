@@ -350,7 +350,7 @@ impl Collector for Aggregating {
             tally::start(aggs, &mut readers);
             Ok::<_, tantivy::TantivyError>(readers)
         };
-        let readers = match &self.clocks {
+        let mut readers = match &self.clocks {
             None => open(self.part.clone())?,
             Some(clocks) => {
                 let each = self.part.clone();
@@ -359,6 +359,14 @@ impl Collector for Aggregating {
                 each.into_iter().flatten().collect()
             }
         };
+        let objects = self.source.as_ref();
+        let objects =
+            objects.map(|source| (Arc::clone(source), Arc::new(Level::root(reader, segment))));
+        if let Some((source, level)) = &objects {
+            let part = self.part.clone();
+            let (aggs, plans) = (&self.aggs[part.clone()], &self.plans[part]);
+            objects::kept::open(aggs, plans, &mut readers, source, level, reader)?;
+        }
         Ok(SegmentAggregating {
             aggs: Arc::clone(&self.aggs),
             plans: Arc::clone(&self.plans),
@@ -367,10 +375,7 @@ impl Collector for Aggregating {
             part: self.part.clone(),
             clocks: self.clocks.clone(),
             readers,
-            objects: self
-                .source
-                .as_ref()
-                .map(|source| (Arc::clone(source), Arc::new(Level::root(reader, segment)))),
+            objects,
             docs: Vec::with_capacity(BLOCK),
             scores: self.bases.as_ref().map(|bases| {
                 let base = bases.get(segment as usize).copied();

@@ -9,7 +9,7 @@ use std::{
 
 use tantivy::{
     DocId, Score, SegmentReader,
-    columnar::{Column, DynamicColumn, StrColumn},
+    columnar::{Column, DynamicColumn},
     query::{EnableScoring, Explanation, Query, Scorer, Weight},
 };
 
@@ -19,13 +19,17 @@ pub mod among;
 mod cover;
 mod dates;
 pub mod each;
+mod kept;
+mod keywords;
 mod num;
+pub mod objects;
 pub mod points;
 mod scan;
 pub mod spans;
 pub mod texts;
 mod words;
 
+pub use keywords::Keywords;
 pub use num::Num;
 use scan::ColumnScan;
 pub use texts::Ords;
@@ -170,7 +174,7 @@ fn float_range(lower: &Bound<Num>, upper: &Bound<Num>) -> Option<RangeInclusive<
 pub struct Columns {
     numbers: Vec<NumColumn>,
     bools: Vec<Column<bool>>,
-    text: Option<StrColumn>,
+    text: Option<Keywords>,
     /// Masks the texts (see [`cover`]).
     cover: Option<Box<cover::Cover>>,
 }
@@ -214,7 +218,7 @@ impl Columns {
     pub fn open(reader: &SegmentReader, path: &str) -> tantivy::Result<Self> {
         let mut columns = Self::open_in(reader, FIELDS, path)?;
         if columns.is_empty() {
-            columns.text = words::column(reader, path)?;
+            columns.text = words::column(reader, path)?.map(Keywords::from);
         }
         Ok(columns)
     }
@@ -242,7 +246,7 @@ impl Columns {
                 DynamicColumn::U64(column) => columns.numbers.push(NumColumn::U64(column)),
                 DynamicColumn::F64(column) => columns.numbers.push(NumColumn::F64(column)),
                 DynamicColumn::Bool(column) => columns.bools.push(column),
-                DynamicColumn::Str(column) => columns.text = Some(column),
+                DynamicColumn::Str(column) => columns.text = Some(column.into()),
                 _ => {}
             }
         }
@@ -278,7 +282,7 @@ impl Columns {
 
     /// The path's keyword column when it holds keywords alone, as they are: none when they are masked.
     #[must_use]
-    pub fn only_text(&self) -> Option<&StrColumn> {
+    pub fn only_text(&self) -> Option<&Keywords> {
         self.text
             .as_ref()
             .filter(|_| self.cover.is_none())
@@ -407,7 +411,7 @@ impl Columns {
 }
 
 /// The text of the ordinal `ord`.
-fn text_of(column: &StrColumn, ord: u64) -> Option<String> {
+fn text_of(column: &Keywords, ord: u64) -> Option<String> {
     let mut text = String::new();
     column.ord_to_str(ord, &mut text).ok()?.then_some(text)
 }
