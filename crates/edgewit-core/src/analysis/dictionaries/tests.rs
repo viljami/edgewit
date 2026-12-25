@@ -7,8 +7,8 @@ use rstest::rstest;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-use super::{Source, load, read_from};
-use crate::analysis::params::Params;
+use super::{Source, load};
+use crate::analysis::{files, params::Params};
 
 const LOCALE: &str = "Only alphanumeric characters, hyphens, and underscores are allowed.";
 const FOLDER: &str =
@@ -19,7 +19,7 @@ const FOLDER: &str =
 pub(crate) fn folder() -> &'static TempDir {
     static FOLDER: LazyLock<TempDir> = LazyLock::new(|| {
         let folder = tempfile::tempdir().unwrap();
-        read_from(folder.path());
+        files::read_from(folder.path());
         let write = |name: &str, words: &str| {
             let folder = folder.path().join("hunspell").join(name);
             fs::create_dir_all(&folder).unwrap();

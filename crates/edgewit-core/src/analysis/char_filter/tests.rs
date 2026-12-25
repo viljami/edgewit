@@ -25,7 +25,6 @@ fn only_html_strip_has_a_name_of_its_own() {
 #[rstest]
 #[case::no_arrow(json!({"type": "mapping", "mappings": ["a=>b", "c"]}), "Line [2]: Invalid mapping rule : [c]")]
 #[case::escape(json!({"type": "mapping", "mappings": ["a=>\\u00"]}), "Invalid escaped char in [\\u00]")]
-#[case::file(json!({"type": "mapping", "mappings_path": "a.txt"}), "[mappings_path] is not supported by Edgewit: see the compatibility page")]
 fn refused_mappings(#[case] settings: Value, #[case] reason: &str) {
     assert_eq!(define(&settings), Err(reason.to_owned()));
 }

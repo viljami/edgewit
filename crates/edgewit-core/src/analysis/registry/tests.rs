@@ -1,13 +1,13 @@
 //! What an index finds under a name. The errors for wrong definitions are in the compat tests (`analysis_errors.rs`).
 
-use std::sync::Arc;
+use std::{fs, sync::Arc};
 
 use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::Analyzers;
 use crate::{
-    analysis::{definitions::Definitions, differences::Differences},
+    analysis::{definitions::Definitions, dictionaries::tests::folder, differences::Differences},
     error::IndexError,
 };
 
@@ -122,7 +122,6 @@ fn an_index_that_exists_keeps_its_long_pieces(#[case] settings: &[(&str, Value)]
         ngrams: Some(1),
         shingles: Some(1),
         synonyms: None,
-        stored: false,
     };
 
     assert!(Analyzers::build(&definitions, limits).is_err());
@@ -166,5 +165,51 @@ fn analyzers_cannot_wait_for_each_other() {
     assert_eq!(
         error.reason,
         "Circular analyzer dependency detected via synonym_analyzer: [a, b]"
+    );
+}
+
+/// An index that exists keeps its analyzers when a file is gone or wrong, and says so; a new one is refused.
+#[rstest]
+#[case::there("the", None)]
+#[case::gone("", Some("IOException while reading rules_path: file not readable"))]
+#[case::changed("a", Some("Line [1]: Invalid keyword override rule: a"))]
+fn files_of_an_index_that_exists(#[case] text: &str, #[case] refused: Option<&str>) {
+    let name = format!("rules-{}.txt", text.len());
+    if !text.is_empty() {
+        let rules = text.replace("the", "the => it");
+        fs::write(folder().path().join(&name), rules).unwrap();
+    }
+    let definitions = definitions(&[
+        ("filter.f.type", json!("stemmer_override")),
+        ("filter.f.rules_path", json!(name)),
+        ("analyzer.a.tokenizer", json!("standard")),
+        ("analyzer.a.filter", json!("f")),
+    ]);
+    let new = Analyzers::build(&definitions, Differences::default());
+    assert_eq!(new.err().map(|error| error.reason).as_deref(), refused);
+
+    let limits = Differences::default();
+    let stored = Analyzers::rebuild(&definitions, limits, Differences::ANY).unwrap();
+    let error = stored.check_files().err();
+    let cause = error.map(|error| {
+        assert_eq!(
+            error.reason,
+            "the files that the analyzers of the index read are missing or have changed"
+        );
+        error.detail.unwrap().caused_by.unwrap().reason
+    });
+    assert_eq!(cause.as_deref(), refused);
+    let expected = if refused.is_none() { "it" } else { "the" };
+    assert_eq!(words(&stored, "a", "the"), [expected]);
+}
+
+/// What no file causes is an error of its own.
+#[test]
+fn an_index_that_exists_with_a_wrong_definition() {
+    let definitions = definitions(&[("filter.f.type", json!("zz"))]);
+    let error = Analyzers::rebuild(&definitions, Differences::default(), Differences::ANY);
+    assert_eq!(
+        error.unwrap_err().reason,
+        "Unknown filter type [zz] for [f]"
     );
 }

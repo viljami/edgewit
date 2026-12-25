@@ -43,6 +43,7 @@ fn after(filter: Filter, text: &str) -> Vec<(String, u32)> {
     "The A an",
     &[("an", 2)]
 )]
+#[case::keep(json!({"type": "keep", "keep_words": ["a"]}), "a b", &[("a", 0)])]
 fn filters(#[case] settings: Value, #[case] text: &str, #[case] expected: &[(&str, u32)]) {
     let filter = define(&settings).unwrap().unwrap();
     let expected: Vec<(String, u32)> = expected
@@ -72,11 +73,18 @@ fn filters_of_patterns(#[case] filter: Result<Option<Filter>, Refusal>, #[case] 
     assert_eq!(filter.unwrap().unwrap().normalizes(), normalizes);
 }
 
+#[rstest]
+#[case::neither(json!({"type": "keep"}), "keep requires either `keep_words` or `keep_words_path` to be configured")]
+#[case::both(json!({"type": "keep", "keep_words": ["a"], "keep_words_path": "a.txt"}), "keep requires either `keep_words` or `keep_words_path` to be configured")]
+#[case::outside(json!({"type": "keep", "keep_words_path": "../a.txt"}), "Resource path must be inside config directory: ../a.txt")]
+fn words_to_keep(#[case] settings: Value, #[case] reason: &str) {
+    assert_eq!(define(&settings).unwrap_err().into_error().reason, reason);
+}
+
 /// What OpenSearch has and Edgewit does not is refused by name, never accepted and ignored.
 #[rstest]
 #[case(json!({"type": "delimited_payload"}), "filter [delimited_payload] is not supported by Edgewit: see the compatibility page")]
-#[case(json!({"type": "keep", "keep_words_path": "a.txt"}), "[keep_words_path] is not supported by Edgewit: see the compatibility page")]
-#[case(json!({"type": "dictionary_decompounder", "word_list_path": "a.txt"}), "[word_list_path] is not supported by Edgewit: see the compatibility page")]
+#[case(json!({"type": "dutch_stem", "stem_exclusion_path": "a.txt"}), "[stem_exclusion_path] is not supported by Edgewit: see the compatibility page")]
 fn filters_that_edgewit_does_not_have(#[case] settings: Value, #[case] reason: &str) {
     assert_eq!(define(&settings).unwrap_err().into_error().reason, reason);
 }
