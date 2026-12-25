@@ -372,7 +372,7 @@ pub(crate) fn murmur3(data: &[u8], seed: u32) -> i32 {
 
 /// The bytes OpenSearch indexes an `_id` as (`Uid.encodeId`): digits packed two to a byte, URL-safe base64
 /// decoded, anything else as UTF-8, each marked so that they cannot collide.
-fn encode_id(id: &str) -> Vec<u8> {
+pub(super) fn encode_id(id: &str) -> Vec<u8> {
     if !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()) {
         let digits = id.as_bytes();
         let mut out = vec![0xfe];

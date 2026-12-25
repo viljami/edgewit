@@ -463,6 +463,7 @@ pub use context::{Context, Place};
 use date::date;
 pub(super) use date::dated;
 use exists::exists;
+pub(super) use exists::{in_every_document, leaves};
 use number::indexed_number;
 pub use number::is_in_range;
 use range::range;

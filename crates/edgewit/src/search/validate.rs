@@ -157,7 +157,7 @@ async fn answer(
     let pretty = render::is_pretty(query)?;
     let explain = params::boolean(query, "explain")?.unwrap_or(false);
     let all_shards = params::boolean(query, "all_shards")?.unwrap_or(false);
-    params::boolean(query, "rewrite")?;
+    let rewrite = params::boolean(query, "rewrite")?.unwrap_or(false);
     let catalog = state.engine.catalog();
     let index = index_options::needed(catalog, query, &index)?;
     // A closed index is not checked, also when it is named.
@@ -216,7 +216,8 @@ async fn answer(
         })
         .await?
     };
-    let answer = respond(&checked, explain, all_shards);
+    // As in OpenSearch, any of the three shows the query.
+    let answer = respond(&checked, explain || rewrite || all_shards, all_shards);
     Ok(render::json(&answer, pretty))
 }
 

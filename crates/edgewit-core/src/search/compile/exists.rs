@@ -49,30 +49,38 @@ pub fn query(ctx: &Context<'_>, path: &str, boost: f32) -> Result<Compiled, Inde
 /// Documents with a value of the field at `path`, of a field in the object there, or of one that the pattern `path` matches.
 #[must_use]
 pub fn exists(ctx: &Context<'_>, path: &str, boost: f32) -> Compiled {
-    let mut leaves = Vec::new();
     if in_every_document(path) {
         return constant(Box::new(AllQuery), boost);
     }
+    if !path.contains('*') && fields::lookup(ctx.mappings, path).is_none() {
+        return Box::new(EmptyQuery);
+    }
+    any_of(ctx, leaves(ctx.mappings, path), boost)
+}
+
+/// The fields that `exists` on `path` looks for, each with its [`column_root`].
+pub(in crate::search) fn leaves(mappings: &Mappings, path: &str) -> Vec<(String, &'static str)> {
+    let mut leaves = Vec::new();
     if path.contains('*') {
-        for (leaf, _) in expand(ctx.mappings, &[(path.to_owned(), 1.0)]) {
-            if let Some(field) = fields::lookup(ctx.mappings, &leaf) {
+        for (leaf, _) in expand(mappings, &[(path.to_owned(), 1.0)]) {
+            if let Some(field) = fields::lookup(mappings, &leaf) {
                 leaves.push((leaf, column_root(field)));
             }
         }
-        return any_of(ctx, leaves, boost);
+        return leaves;
     }
-    match fields::lookup(ctx.mappings, path) {
-        None => return Box::new(EmptyQuery),
+    match fields::lookup(mappings, path) {
+        None => {}
         Some(FieldType::Object(properties)) => {
-            collect_leaves(ctx.mappings, properties, path, &mut leaves);
+            collect_leaves(mappings, properties, path, &mut leaves);
         }
-        Some(field) => leaves.push((ctx.mappings.target(path).into_owned(), column_root(field))),
+        Some(field) => leaves.push((mappings.target(path).into_owned(), column_root(field))),
     }
-    any_of(ctx, leaves, boost)
+    leaves
 }
 
 /// Whether every document has the field at `path`, or one that this pattern matches.
-fn in_every_document(path: &str) -> bool {
+pub(in crate::search) fn in_every_document(path: &str) -> bool {
     fields::IN_EVERY_DOCUMENT
         .iter()
         .any(|name| glob(path, name))
