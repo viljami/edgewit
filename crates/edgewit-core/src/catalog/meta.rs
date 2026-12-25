@@ -63,11 +63,8 @@ impl<'de> Deserialize<'de> for IndexMeta {
         let mut meta = Self::deserialize(deserializer)?;
         meta.mappings.skips = meta.settings.lenient.skips();
         meta.mappings.knn = meta.settings.knn();
-        let similarities = meta.settings.similarities().map_err(|error| {
-            de::Error::custom(format!("index [{}]: {}", meta.name, error.reason))
-        })?;
-        meta.mappings.similarities = similarities;
-        meta.rebuild_analyzers().map_err(|error| {
+        let defined = meta.define().and_then(|()| meta.rebuild_analyzers());
+        defined.map_err(|error| {
             de::Error::custom(format!("index [{}]: {}", meta.name, error.reason))
         })?;
         Ok(meta)
@@ -75,6 +72,13 @@ impl<'de> Deserialize<'de> for IndexMeta {
 }
 
 impl IndexMeta {
+    /// Gives the mappings what the settings define for them, but for analyzers.
+    fn define(&mut self) -> Result<(), IndexError> {
+        self.mappings.order = self.settings.order()?;
+        self.mappings.similarities = self.settings.similarities()?;
+        Ok(())
+    }
+
     /// Applies a `PUT /{index}/_settings` change.
     ///
     /// # Errors
@@ -85,7 +89,7 @@ impl IndexMeta {
             .update(update, &self.name, &self.uuid, &self.mappings, self.closed)?;
         self.mappings.skips = self.settings.lenient.skips();
         self.mappings.knn = self.settings.knn();
-        self.mappings.similarities = self.settings.similarities()?;
+        self.define()?;
         if self.closed {
             self.mappings.bind(&self.settings.analyzers()?)
         } else {

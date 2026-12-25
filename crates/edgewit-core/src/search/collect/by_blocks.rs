@@ -34,6 +34,7 @@ impl TopHits {
             return Ok(None);
         };
         if self.scoring
+            || self.in_doc_order()
             || self.keep == 0
             || self.after.is_some()
             || self.groups.is_some()

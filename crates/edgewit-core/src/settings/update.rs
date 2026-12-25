@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::{
     IndexSettings, PARTITION_SIZE, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis, flat,
-    lenient, without_effect,
+    lenient, sorted, without_effect,
 };
 use crate::{analysis::definitions, error::IndexError, mapping::Mappings, similarity};
 
@@ -96,7 +96,8 @@ impl IndexSettings {
                     || (!closed
                         && (lenient::has(key)
                             || key.starts_with(definitions::PREFIX)
-                            || key.starts_with(similarity::PREFIX)))
+                            || key.starts_with(similarity::PREFIX)
+                            || key.starts_with(sorted::PREFIX)))
             })
             .collect();
         if !fixed.is_empty() {
@@ -104,6 +105,11 @@ impl IndexSettings {
                 "Can't update non dynamic settings [[{}]] for open indices [[{name}/{uuid}]]",
                 fixed.join(", ")
             )));
+        }
+        let is_final = |(key, _): &&(String, _)| key.starts_with(sorted::PREFIX);
+        if let Some((key, _)) = update.settings.iter().find(is_final) {
+            let reason = format!("final {name} setting [{key}], not updateable");
+            return Err(IndexError::settings(reason));
         }
         for (key, value) in &update.settings {
             self.set(key, value.as_deref())?;

@@ -4,11 +4,11 @@ use std::{io, sync::PoisonError};
 
 use tantivy::{Searcher, TantivyDocument, schema::Value};
 
-use super::View;
+use super::{SEQ_NO, View, schema};
 
 impl View {
     /// Each segment's first global doc id, by `searcher`'s segment ordinal, with the segments in the order they were
-    /// written: by the `_seq_no` of their first document. Lucene's doc ids follow that order, so hits that tie on
+    /// written: by the lowest `_seq_no` of their documents. Lucene's doc ids follow that order, so hits that tie on
     /// every sort key come out as OpenSearch orders them; tantivy lists segments in no fixed order (#134).
     ///
     /// # Errors
@@ -28,6 +28,10 @@ impl View {
             } else {
                 let first = if reader.max_doc() == 0 {
                     u64::MAX
+                } else if schema::order_of(reader.schema()).is_some() {
+                    // Its first document is the first to be sorted, not to be written.
+                    let column = reader.fast_fields().u64(SEQ_NO);
+                    column.map_err(io::Error::other)?.min_value()
                 } else {
                     let doc: TantivyDocument = reader
                         .get_store_reader(0)?

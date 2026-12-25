@@ -30,8 +30,12 @@ use tantivy::{
 
 use crate::{
     fields::{self, Indexed, SEQ_NO},
+    kept_order::{self, Place},
     mapping::Mappings,
-    search::column::{ColumnQuery, Num, Test},
+    search::{
+        column::{ColumnQuery, Num, Test},
+        sort::SortField,
+    },
 };
 
 /// The JSON field of mapped values.
@@ -90,6 +94,9 @@ pub struct Store {
     fields: Field,
     text: Field,
     norms: Field,
+    /// The field with the keys that order the documents of an index with `index.sort`, and what they are made of.
+    order: Option<Field>,
+    kept: Vec<SortField>,
     /// The highest `_seq_no` in each segment without a column of them, as [`Store::written_since`] read it.
     newest_seq_nos: HashMap<tantivy::index::SegmentId, u64>,
     /// The next `_seq_no` the last commit recorded: the searcher holds every operation below it (ADR 0074).
@@ -119,9 +126,11 @@ impl Store {
         } else if dir.exists() && !Self::has_fields(dir)? {
             fs::rename(dir, &old)?;
         }
-        let (mut store, next_seq_no) = Self::open_dir(dir, memory)?;
+        let kept = kept_order::fields(&mappings.order, mappings)
+            .map_err(|error| io::Error::other(error.reason))?;
+        let (mut store, next_seq_no) = Self::open_dir(dir, memory, kept)?;
         if old.exists() {
-            let (previous, committed) = Self::open_dir(&old, memory)?;
+            let (previous, committed) = Self::open_dir(&old, memory, Vec::new())?;
             tracing::info!("rebuilding {} with indexed fields", dir.display());
             for (id, doc) in previous.all()? {
                 store.put(&id, &doc, &fields::indexed(mappings, &id, &doc.source))?;
@@ -147,10 +156,10 @@ impl Store {
             .all(|name| schema.get_field(name).is_ok()))
     }
 
-    fn open_dir(dir: &Path, memory: usize) -> io::Result<(Self, u64)> {
+    fn open_dir(dir: &Path, memory: usize, kept: Vec<SortField>) -> io::Result<(Self, u64)> {
         crate::atomic_file::create_dir_all(dir)?;
         let files = Files::open(dir)?;
-        let (mut store, committed) = Self::over(sealed::over(files.clone(), dir), memory)?;
+        let (mut store, committed) = Self::ordered(sealed::over(files.clone(), dir), memory, kept)?;
         store.files = Some(files);
         Ok((store, committed))
     }
@@ -161,15 +170,29 @@ impl Store {
     ///
     /// Any tantivy or I/O failure.
     pub fn over(directory: Box<dyn Directory>, memory: usize) -> io::Result<(Self, u64)> {
-        let (schema, [id, source, version, seq_no, fields, text, norms]) = schema::fixed();
+        Self::ordered(directory, memory, Vec::new())
+    }
+
+    /// [`Store::over`], with the documents of a new index in the order of `kept`.
+    fn ordered(
+        directory: Box<dyn Directory>,
+        memory: usize,
+        kept: Vec<SortField>,
+    ) -> io::Result<(Self, u64)> {
+        let (_, [id, source, version, seq_no, fields, text, norms]) = schema::fixed();
         // An index being rebuilt predates `_fields`: it opens with its own schema, and only its stored fields are read.
         let index = if Index::exists(&*directory).map_err(io::Error::other)? {
             Index::open(directory)
         } else {
-            Index::create(directory, schema, settings())
+            Index::create(
+                directory,
+                schema::ordered(&kept),
+                settings(!kept.is_empty()),
+            )
         }
         .map_err(io::Error::other)?;
         text::register(&index);
+        let order = schema::order_of(&index.schema());
         let fields = index.schema().get_field(FIELDS).unwrap_or(fields);
         let text = index.schema().get_field(TEXT).unwrap_or(text);
         let norms = index.schema().get_field(NORMS).unwrap_or(norms);
@@ -200,6 +223,8 @@ impl Store {
             fields,
             text,
             norms,
+            order,
+            kept,
             newest_seq_nos: HashMap::new(),
             committed: next_seq_no,
             lost: false,
@@ -286,6 +311,12 @@ impl Store {
         document.add_u64(self.version, doc.version);
         document.add_u64(self.seq_no, doc.seq_no);
         memory::add_values(&mut document, &self.schema_fields(), values);
+        if let Some(field) = self.order {
+            match kept_order::place(&self.kept, values) {
+                Place::Number(place) => document.add_u64(field, place),
+                Place::Bytes(place) => document.add_bytes(field, &place),
+            }
+        }
         let size = id.len() + doc.source.len() + queue::size(values);
         self.writer()?;
         let queued = self.queue.enter(document, size, self.memory);
@@ -416,9 +447,11 @@ impl Store {
 
 /// New indices' settings: the document store compressed with zstd in 16 KiB blocks, which keeps `_source` about a
 /// third smaller than LZ4 and reads as fast (ADR 0082). An index made before keeps its own settings in its
-/// `meta.json`, and every segment records its own compressor, so old and new segments read side by side.
-fn settings() -> IndexSettings {
+/// `meta.json`, and every segment records its own compressor, so old and new segments read side by side. The documents
+/// of one that is `ordered` are sorted.
+fn settings(ordered: bool) -> IndexSettings {
     IndexSettings {
+        sort_by_field: ordered.then(schema::by_order),
         docstore_compression: Compressor::Zstd(ZstdCompressor {
             compression_level: Some(3),
         }),
@@ -447,7 +480,7 @@ pub mod memory;
 mod merge;
 mod order;
 mod queue;
-mod schema;
+pub(crate) mod schema;
 pub(crate) mod sealed;
 mod segments;
 mod stored;

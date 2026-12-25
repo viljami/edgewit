@@ -148,6 +148,7 @@ pub(super) fn mappings(composed: &IndexTemplate) -> Result<Value, IndexError> {
 pub(super) fn check_analyzers(composed: &IndexTemplate) -> Result<(), IndexError> {
     let body = CreateBody::read_parts(&own_body(composed))?;
     body.settings.analyzers()?;
+    body.settings.order()?;
     body.settings.similarities().map(drop)
 }
 

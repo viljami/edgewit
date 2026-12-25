@@ -33,6 +33,7 @@ impl Default for Mappings {
             follows_options: true,
             unindexed: Unindexed::default(),
             analyzers: Analyzers::builtin(),
+            order: Arc::default(),
             similarities: Arc::default(),
             skips: Skips::default(),
             knn: SearchedBy::default(),

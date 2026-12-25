@@ -17,6 +17,7 @@ use crate::{
     catalog::IndexMeta,
     date_math,
     error::{ErrorKind, IndexError},
+    mapping::Mappings,
     moment::Unit,
     restrict::Masked,
 };
@@ -27,6 +28,7 @@ mod mode;
 mod nested;
 mod resolve;
 mod values;
+pub mod written;
 
 pub use keys::SegmentKeys;
 pub use nested::{Documents, Picked, pick};
@@ -147,7 +149,7 @@ impl SortKind {
 }
 
 /// The `mode` of an entry that gives none.
-fn best(descending: bool) -> SortMode {
+pub(super) fn best(descending: bool) -> SortMode {
     if descending {
         SortMode::Max
     } else {
@@ -187,6 +189,52 @@ impl SortField {
             masks: None,
         };
         specs.iter().map(|spec| on.field(spec)).collect()
+    }
+
+    /// The entries `specs`, which order the documents of an index with `mappings`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::resolve`].
+    pub fn kept(specs: &[SortSpec], mappings: &Mappings) -> Result<Vec<Self>, IndexError> {
+        let on = resolve::On {
+            mappings,
+            index: "",
+            uuid: "",
+            documents: true,
+            masks: None,
+        };
+        specs.iter().map(|spec| on.field(spec)).collect()
+    }
+
+    /// Whether this entry orders documents as `other` does.
+    fn orders_as(&self, other: &Self) -> bool {
+        let mode = |of: &Self| of.spec.mode.unwrap_or(best(of.spec.descending));
+        let units = |of: &Self| of.dates.as_ref().map(|dates| (dates.stored, dates.wanted));
+        self.kind == other.kind
+            && self.spec.field == other.spec.field
+            && self.spec.descending == other.spec.descending
+            && self.missing == other.missing
+            // A keyword that is missing is no key of its own.
+            && (self.kind.numeric() || self.spec.missing == other.spec.missing)
+            && mode(self) == mode(other)
+            && units(self) == units(other)
+            && [self, other].iter().all(|of| of.is_mapped && of.picked.is_none() && of.masks.is_none())
+    }
+
+    /// Whether the documents of an index that keeps them in the order `kept` come as `fields` sorts them.
+    #[must_use]
+    pub fn follow(kept: &[Self], fields: &[Self]) -> bool {
+        let mut kept = kept.iter();
+        for field in fields {
+            if matches!(field.kind, SortKind::Doc | SortKind::ShardDoc) {
+                return !field.spec.descending;
+            }
+            if !kept.next().is_some_and(|kept| kept.orders_as(field)) {
+                return false;
+            }
+        }
+        true
     }
 
     /// Whether a document sorts by its smallest value ascending, or its largest descending.

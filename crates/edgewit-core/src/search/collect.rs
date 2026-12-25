@@ -5,7 +5,7 @@
 use std::{
     cmp::Ordering,
     collections::BTreeSet,
-    ops::Bound,
+    ops::{Bound, Range},
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering::Relaxed},
@@ -31,6 +31,7 @@ use crate::{
 };
 
 mod by_blocks;
+mod by_ords;
 pub mod gate;
 
 /// How many documents one value-range lookup of a sort column covers.
@@ -77,6 +78,8 @@ pub struct TopHits {
     pub bases: Arc<Vec<u64>>,
     /// Whether every match scores the same, as a `constant_score`-like query gives it.
     pub constant: bool,
+    /// Whether the index keeps its documents in the order of the sort (`index.sort`).
+    pub sorted: bool,
     /// How many matches must be counted before a segment may stop early; `u64::MAX` to count every one.
     pub count: u64,
     /// The matches counted by the segments already collected, so a later segment stops as soon as it holds its
@@ -99,13 +102,14 @@ impl TopHits {
     }
 
     /// Whether matches arrive in the sort's own order, so the first `keep` of a segment are its best: the sort only
-    /// has `_doc` ascending, and `_score` when every match scores the same.
+    /// has `_doc` ascending, and `_score` when every match scores the same, or it is the index's own.
     fn in_doc_order(&self) -> bool {
-        self.fields.iter().all(|field| match field.kind {
-            SortKind::Score => self.constant,
-            SortKind::Doc | SortKind::ShardDoc => !field.spec.descending,
-            _ => false,
-        })
+        self.sorted
+            || self.fields.iter().all(|field| match field.kind {
+                SortKind::Score => self.constant,
+                SortKind::Doc | SortKind::ShardDoc => !field.spec.descending,
+                _ => false,
+            })
     }
 }
 
@@ -163,6 +167,7 @@ impl Collector for TopHits {
             max_doc: reader.max_doc(),
             block: None,
             lookup: true,
+            ords: None,
         })
     }
 
@@ -275,6 +280,9 @@ pub struct SegmentHits {
     block: Option<(DocId, Vec<DocId>)>,
     /// Whether the first sort field may still have a value-range lookup.
     lookup: bool,
+    /// Which texts of the first sort field, by their place among the segment's, can still be kept; `None` until the first
+    /// document after the last hit kept changes.
+    ords: Option<Range<u64>>,
 }
 
 impl SegmentHits {
@@ -293,7 +301,7 @@ impl SegmentHits {
     /// Whether `doc` sorts after the last hit kept on the first sort key alone (or ties it on the only key), so it
     /// cannot be kept; a cheap check that needs no other key.
     fn behind(&mut self, doc: DocId, global: u64, score: Score) -> bool {
-        if self.outside_block(doc) {
+        if self.outside_block(doc) || self.outside_ords(doc) {
             return true;
         }
         let (Some(worst), Some(field)) = (&self.worst, self.fields.first()) else {
@@ -403,6 +411,7 @@ impl SegmentCollector for SegmentHits {
                 .checked_sub(1)
                 .and_then(|last| self.collected.hits.get(last));
             self.worst = last.map(|hit| hit.keys.clone());
+            self.ords = None;
         }
     }
 
