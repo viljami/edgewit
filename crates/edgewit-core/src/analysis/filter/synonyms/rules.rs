@@ -4,7 +4,7 @@ use super::{
     Phrase,
     rule::{split, unescape},
 };
-use crate::analysis::{chain::Chain, params::Params, refusal::Refusal};
+use crate::analysis::{chain::Chain, files, params::Params, refusal::Refusal};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rules {
@@ -17,6 +17,24 @@ pub struct Rules {
     lenient: bool,
 }
 
+/// The lines of the list `synonyms`, and those of the file that `synonyms_path` names when it is given: as OpenSearch reads
+/// them, in the place of the list's.
+fn lines(params: &Params) -> Result<Vec<String>, Refusal> {
+    let owned = |text: &str| files::lines(text).map(str::to_owned).collect::<Vec<_>>();
+    if params.list("synonyms").is_some() {
+        let rules = params.lines("synonyms").map_err(Refusal::Use)?;
+        let rules = rules.into_iter().flatten();
+        return Ok(rules.flat_map(|(_, rule)| owned(&rule)).collect());
+    }
+    // OpenSearch adds `_path` to the name of the setting in the errors of this one.
+    let file = params.file("synonyms_path", "synonyms_path_path");
+    let file = file.map_err(Refusal::Use)?.ok_or_else(|| {
+        Refusal::on_use("synonym requires either `synonyms` or `synonyms_path` to be configured")
+    })?;
+    let text = String::from_utf8(file).map_err(|_| Refusal::on_use("Failed to build synonyms"))?;
+    Ok(owned(&text))
+}
+
 impl Rules {
     /// The rules that `params` give.
     ///
@@ -27,16 +45,7 @@ impl Rules {
         let format = params.string("format").unwrap_or_default();
         let (expand, lenient) = (params.flag("expand", true)?, params.flag("lenient", false)?);
         Ok(Self {
-            lines: params
-                .lines("synonyms")
-                .ok_or_else(|| {
-                    Refusal::on_use(
-                        "synonym requires either `synonyms` or `synonyms_path` to be configured",
-                    )
-                })?
-                .into_iter()
-                .flat_map(|(_, rule)| rule.lines().map(str::to_owned).collect::<Vec<_>>())
-                .collect(),
+            lines: lines(params)?,
             wordnet: format.eq_ignore_ascii_case("wordnet"),
             expand,
             lenient,

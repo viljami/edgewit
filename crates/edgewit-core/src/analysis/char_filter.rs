@@ -106,8 +106,7 @@ impl CharFilter {
 }
 
 fn mappings(params: &Params) -> Result<BTreeMap<String, String>, IndexError> {
-    params.refuse(&["mappings_path"])?;
-    let rules = params.lines("mappings").ok_or_else(|| {
+    let rules = params.lines("mappings")?.ok_or_else(|| {
         IndexError::illegal_argument(
             "mapping requires either `mappings` or `mappings_path` to be configured",
         )

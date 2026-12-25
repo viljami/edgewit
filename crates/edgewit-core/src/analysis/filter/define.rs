@@ -161,7 +161,7 @@ impl Filter {
             "word_delimiter" => Self::Parts(Box::new(Parts::define(params, false)?)),
             "word_delimiter_graph" => Self::PartsGraph(Box::new(Parts::define(params, true)?)),
             "min_hash" => Self::MinHash(MinHash::define(params)?),
-            "hunspell" => Self::Hunspell(Hunspell::define(params, differences.stored)?),
+            "hunspell" => Self::Hunspell(Hunspell::define(params)?),
             "flatten_graph" => Self::Flatten,
             "standard" => {
                 return Err(Refusal::on_use(
@@ -232,8 +232,13 @@ fn stop(params: &Params) -> Result<Words, Refusal> {
 }
 
 fn keep(params: &Params) -> Result<Words, Refusal> {
-    params.refuse(&["keep_words_path"])?;
-    let words = params.lines("keep_words").ok_or_else(|| {
+    let both = params.list("keep_words").is_some() && params.string("keep_words_path").is_some();
+    let words = if both {
+        None
+    } else {
+        params.lines("keep_words")?
+    };
+    let words = words.ok_or_else(|| {
         IndexError::illegal_argument(
             "keep requires either `keep_words` or `keep_words_path` to be configured",
         )
@@ -308,24 +313,19 @@ fn replace(name: &str, params: &Params) -> Result<Filter, Refusal> {
 }
 
 fn articles(params: &Params) -> Result<Words, Refusal> {
-    params.refuse(&["articles_path"])?;
-    let articles = params.lines("articles").ok_or_else(|| {
+    let articles = words::listed(params, "articles")?.ok_or_else(|| {
         IndexError::illegal_argument(
             "elision filter requires [articles] or [articles_path] setting",
         )
     })?;
-    Ok(Words::new(
-        words::of_lines(articles),
-        params.flag("articles_case", false)?,
-    ))
+    Ok(Words::new(articles, params.flag("articles_case", false)?))
 }
 
 fn marker(params: &Params) -> Result<Filter, Refusal> {
-    params.refuse(&["keywords_path"])?;
     let ignore_case = params.flag("ignore_case", false)?;
-    let words = params.lines("keywords");
     if let Some(pattern) = params.string("keywords_pattern") {
-        if words.is_some() {
+        let words = ["keywords", "keywords_path"];
+        if words.iter().any(|name| params.string(name).is_some()) {
             return Err(IndexError::illegal_argument(
                 "cannot specify both `keywords_pattern` and `keywords` or `keywords_path`",
             )
@@ -333,7 +333,7 @@ fn marker(params: &Params) -> Result<Filter, Refusal> {
         }
         return Ok(Filter::MarkPattern(JavaRegex::whole(&pattern)?));
     }
-    let words = words.ok_or_else(|| {
+    let words = params.lines("keywords")?.ok_or_else(|| {
         IndexError::illegal_argument(
             "keyword filter requires either `keywords`, `keywords_path`, or `keywords_pattern` to be configured",
         )
@@ -387,8 +387,7 @@ fn renamed(name: &str) -> Refusal {
 
 /// `rules` such as `running, ran => run`. Of two for one word the first counts.
 fn overrides(params: &Params) -> Result<BTreeMap<String, String>, Refusal> {
-    params.refuse(&["rules_path"])?;
-    let rules = params.lines("rules").ok_or_else(|| {
+    let rules = params.lines("rules")?.ok_or_else(|| {
         IndexError::illegal_argument(
             "stemmer override filter requires either `rules` or `rules_path` to be configured",
         )

@@ -18,7 +18,7 @@ use super::{
     refusal::Refusal,
     tokenizer::Tokenizer,
 };
-use crate::error::IndexError;
+use crate::error::{ErrorKind, IndexError};
 
 /// The analyzer of a text field that names none.
 pub const DEFAULT: &str = "default";
@@ -39,6 +39,8 @@ pub struct Analyzers {
     defined: BTreeMap<String, Analyzer>,
     normalizers: BTreeMap<String, Normalizer>,
     differences: Differences,
+    /// Why the files that they read count as empty: for an index that exists, no shard of which can be open then.
+    unread: Option<IndexError>,
 }
 
 impl Analyzers {
@@ -76,6 +78,7 @@ impl Analyzers {
             defined: BTreeMap::new(),
             normalizers: BTreeMap::new(),
             differences,
+            unread: None,
         };
         let mut failed = Vec::new();
         for (name, params) in order(definitions)? {
@@ -100,11 +103,12 @@ impl Analyzers {
     }
 
     /// Builds what `definitions` define for an index that has them, whatever its limits are now: `stored`
-    /// are those that its definitions keep.
+    /// are those that its definitions keep. Files that are gone, or have changed to what cannot be read, are for
+    /// [`Self::check_files`] to tell.
     ///
     /// # Errors
     ///
-    /// Those of [`Analyzers::build`].
+    /// Those of [`Analyzers::build`] that no file causes.
     pub fn rebuild(
         definitions: &Definitions,
         differences: Differences,
@@ -113,9 +117,27 @@ impl Analyzers {
         if definitions.is_empty() {
             return Self::build(definitions, differences);
         }
-        let mut built = Self::build(definitions, stored)?;
-        Arc::make_mut(&mut built).differences = differences;
+        let (mut built, unread) = match Self::build(definitions, stored) {
+            Ok(built) => (built, None),
+            Err(error) => match Self::build(&definitions.without_files(), stored) {
+                Ok(built) => (built, Some(error)),
+                Err(_) => return Err(error),
+            },
+        };
+        let changed = Arc::make_mut(&mut built);
+        changed.differences = differences;
+        changed.unread = unread;
         Ok(built)
+    }
+
+    /// These in an index with other limits, which count for new analyzers only.
+    #[must_use]
+    pub fn with_differences(self: &Arc<Self>, differences: Differences) -> Arc<Self> {
+        let mut analyzers = Arc::clone(self);
+        if differences != self.differences {
+            Arc::make_mut(&mut analyzers).differences = differences;
+        }
+        analyzers
     }
 
     /// The analyzer `name`.
@@ -197,15 +219,18 @@ impl Analyzers {
         }
     }
 
-    /// Makes sure that the files are there which the filters need.
+    /// Makes sure that the files were there which the analyzers read.
     ///
     /// # Errors
     ///
-    /// OpenSearch's `illegal_state_exception` for a dictionary that could not be read.
+    /// `illegal_state_exception` with the reason as its cause.
     pub fn check_files(&self) -> Result<(), IndexError> {
-        self.filters.values().try_for_each(|filter| match filter {
-            Ok(Defined::Ready(filter)) => filter.check_files(),
-            _ => Ok(()),
+        self.unread.clone().map_or(Ok(()), |cause| {
+            Err(IndexError::of(
+                ErrorKind::IllegalStateException,
+                "the files that the analyzers of the index read are missing or have changed",
+            )
+            .with_caused_by(cause))
         })
     }
 

@@ -1,5 +1,4 @@
-//! The Hunspell dictionaries of this node: folders with an `.aff` file and `.dic` files, which someone puts there, as in
-//! OpenSearch's `config` folder.
+//! The Hunspell dictionaries of this node: folders with an `.aff` file and `.dic` files, which someone puts there.
 
 use std::{
     collections::BTreeMap,
@@ -10,28 +9,17 @@ use std::{
 
 use edgewit_hunspell::Dictionary;
 
-use super::params::Params;
+use super::{files, params::Params};
 use crate::error::{ErrorKind, IndexError};
 
-/// The folder in the data directory that has the files for analyzers, unless `path.analysis` says another.
-pub const DIR: &str = "analysis";
-
-/// The folder of the dictionaries in it.
+/// The folder of the dictionaries among the files for analyzers.
 const HUNSPELL: &str = "hunspell";
-
-static FOLDER: RwLock<Option<PathBuf>> = RwLock::new(None);
 
 /// The dictionaries that were read, by folder. A file that changes is read again after a restart.
 static READ: RwLock<BTreeMap<PathBuf, Arc<Dictionary>>> = RwLock::new(BTreeMap::new());
 
 /// Held while a dictionary is read: one that several shards or requests need at once is read once.
 static READING: Mutex<()> = Mutex::new(());
-
-/// Reads dictionaries below `folder` from now on.
-pub fn read_from(folder: &Path) {
-    let mut place = FOLDER.write().unwrap_or_else(PoisonError::into_inner);
-    *place = Some(folder.to_owned());
-}
 
 /// Which dictionary a filter has.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,8 +86,7 @@ impl Source {
     }
 
     fn folder(&self) -> PathBuf {
-        let place = FOLDER.read().unwrap_or_else(PoisonError::into_inner);
-        let mut folder = place.clone().unwrap_or_else(|| PathBuf::from(DIR));
+        let mut folder = files::folder();
         folder.extend(&self.group);
         folder.join(HUNSPELL).join(&self.locale)
     }

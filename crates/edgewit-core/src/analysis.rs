@@ -16,6 +16,7 @@ pub mod char_filter;
 pub mod definitions;
 pub mod dictionaries;
 pub mod differences;
+pub mod files;
 pub mod filter;
 pub mod kept;
 pub mod language;

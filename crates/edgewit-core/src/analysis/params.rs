@@ -5,46 +5,63 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
+use super::{files, tokenizer::is_whitespace};
 use crate::error::IndexError;
 
 /// The settings of a component, by name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Params(BTreeMap<String, Value>);
+pub struct Params {
+    settings: BTreeMap<String, Value>,
+    /// Whether files count as empty: for an index that exists, whose files are gone or have changed.
+    pub(super) without_files: bool,
+}
 
 impl Params {
     /// From an object in a request, such as `{"type": "length", "min": 2}`.
     #[must_use]
     pub fn new(object: &Map<String, Value>) -> Self {
-        Self(
-            object
-                .iter()
+        let settings = object.iter();
+        Self {
+            settings: settings
                 .map(|(name, value)| (name.clone(), value.clone()))
                 .collect(),
-        )
+            without_files: false,
+        }
+    }
+
+    /// None yet, of a component of an index.
+    pub(super) fn of_index(without_files: bool) -> Self {
+        Self {
+            without_files,
+            ..Self::default()
+        }
     }
 
     pub(crate) fn insert(&mut self, name: &str, value: Value) {
-        self.0.insert(name.to_owned(), value);
+        self.settings.insert(name.to_owned(), value);
     }
 
     pub(crate) fn remove(&mut self, name: &str) {
-        self.0.remove(name);
+        self.settings.remove(name);
     }
 
     #[must_use]
     pub fn has(&self, name: &str) -> bool {
-        self.0.contains_key(name)
+        self.settings.contains_key(name)
     }
 
     #[must_use]
     pub fn string(&self, name: &str) -> Option<String> {
-        self.0.get(name).filter(|value| !value.is_null()).map(text)
+        self.settings
+            .get(name)
+            .filter(|value| !value.is_null())
+            .map(text)
     }
 
     /// A list, or a string with commas; `None` for an empty string.
     #[must_use]
     pub fn list(&self, name: &str) -> Option<Vec<String>> {
-        Some(match self.0.get(name)? {
+        Some(match self.settings.get(name)? {
             Value::Null => return None,
             Value::String(text) if text.is_empty() => return None,
             Value::Array(items) => items.iter().map(text).collect(),
@@ -56,21 +73,36 @@ impl Params {
         })
     }
 
-    /// The lines of a list of words or rules, numbered from 1, without the comments, which start with `#`. A rule for `#`
-    /// itself, such as `# => ALPHA`, is none.
-    #[must_use]
-    pub fn lines(&self, name: &str) -> Option<Vec<(usize, String)>> {
-        let is_comment = |line: &str| {
-            line.strip_prefix('#')
-                .is_some_and(|rest| !rest.trim_start().starts_with("=>"))
+    /// The lines of the words or rules `name`, numbered from 1, without the comments, which start with `#`. A rule for
+    /// `#` itself, such as `# => ALPHA`, is none. They are those of the file that `{name}_path` names, or else the list's.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`files::read`] and [`files::text`].
+    pub fn lines(&self, name: &str) -> Result<Option<Vec<(usize, String)>>, IndexError> {
+        let path = format!("{name}_path");
+        let words = match self.file(&path, &path)? {
+            Some(bytes) => Some(words(&files::text(&path, bytes)?)),
+            None => self.list(name),
         };
-        let lines = self.list(name)?.into_iter().zip(1..);
-        Some(
-            lines
-                .filter(|(line, _)| !is_comment(line))
-                .map(|(line, number)| (number, line))
-                .collect(),
-        )
+        Ok(words.map(|words| without_comments(words).collect()))
+    }
+
+    /// The file that the setting `name` names; errors call the setting `shown`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`files::read`].
+    pub fn file(&self, name: &str, shown: &str) -> Result<Option<Vec<u8>>, IndexError> {
+        let path = self.string(name);
+        path.map(|path| {
+            if self.without_files {
+                Ok(Vec::new())
+            } else {
+                files::read(shown, &path)
+            }
+        })
+        .transpose()
     }
 
     /// # Errors
@@ -117,6 +149,25 @@ impl Params {
             None => Ok(()),
         }
     }
+}
+
+/// The `lines` that are no comment, numbered from 1.
+fn without_comments(lines: Vec<String>) -> impl Iterator<Item = (usize, String)> {
+    let is_comment = |line: &str| {
+        line.strip_prefix('#')
+            .is_some_and(|rest| !rest.trim_start().starts_with("=>"))
+    };
+    let lines = (1..).zip(lines);
+    lines.filter(move |(_, line)| !is_comment(line))
+}
+
+/// The lines of a file that are not blank, without the spaces around them.
+fn words(text: &str) -> Vec<String> {
+    let is_blank = |line: &str| line.chars().all(is_whitespace);
+    files::lines(text)
+        .filter(|line| !is_blank(line))
+        .map(|line| line.trim_matches(|c| c <= ' ').to_owned())
+        .collect()
 }
 
 /// A setting's value as OpenSearch's flat settings hold it: a string.

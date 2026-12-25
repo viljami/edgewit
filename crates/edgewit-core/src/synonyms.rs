@@ -189,9 +189,12 @@ pub fn fill(sets: Option<&Sets>, params: &mut Params) -> Result<(), IndexError> 
     let Some(name) = params.string(PARAM) else {
         return Ok(());
     };
-    if params.has("synonyms") {
+    if let Some(own) = ["synonyms", "synonyms_path"]
+        .iter()
+        .find(|own| params.has(own))
+    {
         return Err(IndexError::illegal_argument(format!(
-            "a synonym filter has either [synonyms] or [{PARAM}], not both"
+            "a synonym filter has either [{own}] or [{PARAM}], not both"
         )));
     }
     if !params.flag("updateable", true)? {

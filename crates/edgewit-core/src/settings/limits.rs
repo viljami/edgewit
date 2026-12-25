@@ -140,7 +140,6 @@ impl Limits {
             ngrams: self.max_ngram_diff,
             shingles: self.max_shingle_diff,
             synonyms: None,
-            stored: false,
         }
     }
 

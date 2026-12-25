@@ -38,11 +38,10 @@ impl Parts {
     ///
     /// # Errors
     ///
-    /// OpenSearch's error for a setting it cannot read, and Edgewit's for a list in a file.
+    /// OpenSearch's error for a setting it cannot read, and those of [`Params::lines`].
     pub fn define(params: &Params, graph: bool) -> Result<Self, Refusal> {
-        params.refuse(&["type_table_path", "protected_words_path"])?;
         let kinds = params
-            .lines("type_table")
+            .lines("type_table")?
             .map(|lines| {
                 let kinds = lines.into_iter().map(|(line, rule)| {
                     kind(&rule).map_err(|why| {
@@ -59,7 +58,7 @@ impl Parts {
                 on |= *rule as u16;
             }
         }
-        let protected = params.lines("protected_words").unwrap_or_default();
+        let protected = params.lines("protected_words")?.unwrap_or_default();
         Ok(Self {
             on,
             kinds,

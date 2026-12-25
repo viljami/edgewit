@@ -149,7 +149,6 @@ impl Unread {
     ///
     /// Edgewit's `illegal_argument_exception` for what only OpenSearch has, and OpenSearch's for a flag it cannot read.
     pub fn define(params: &Params, graph: bool, most: usize) -> Result<Self, Refusal> {
-        params.refuse(&["synonyms_path"])?;
         if params.has(sets::PARAM) {
             return Err(not_supported(
                 &format!("[{}] here", sets::PARAM),

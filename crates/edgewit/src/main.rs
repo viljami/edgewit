@@ -4,7 +4,7 @@
 use std::{path::Path, process::ExitCode, sync::Arc, time::Duration};
 
 use edgewit_core::{
-    analysis::dictionaries,
+    analysis::files,
     catalog::Catalog,
     definitions::{self, DefinitionError, Outcome},
     engine::Engine,
@@ -44,7 +44,7 @@ fn open_catalog(config: &edgewit::config::Config) -> Result<Catalog, String> {
     edgewit::node::claim(&config.data_dir).map_err(unusable)?;
     edgewit::encryption::unlock(config)?;
     // Before the indices, whose analyzers can need them.
-    dictionaries::read_from(&config.analysis_dir());
+    files::read_from(&config.analysis_dir());
     let catalog = Catalog::open(&config.data_dir).map_err(unusable)?;
     if let Some(dir) = &config.index_definitions_dir {
         apply_definitions(&catalog, dir).map_err(|err| err.to_string())?;

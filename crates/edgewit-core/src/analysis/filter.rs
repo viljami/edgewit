@@ -5,10 +5,7 @@
 use std::collections::BTreeMap;
 
 use super::{budget::Budget, refusal::Refusal, stemmer::Stemmer, token::Tokens};
-use crate::{
-    error::IndexError,
-    java_regex::{JavaRegex, Replacement},
-};
+use crate::java_regex::{JavaRegex, Replacement};
 use grams::Grams;
 use normalization::Normalization;
 use parts::Parts;
@@ -295,18 +292,6 @@ impl Filter {
             Self::Several(chains) => chains.iter().flatten().any(Self::is_updateable),
             _ => false,
         }
-    }
-
-    /// Makes sure that the files are there which the filter needs.
-    ///
-    /// # Errors
-    ///
-    /// OpenSearch's `illegal_state_exception` for a dictionary that could not be read.
-    pub fn check_files(&self) -> Result<(), IndexError> {
-        if let Self::Hunspell(hunspell) = self {
-            return hunspell.check_files();
-        }
-        Ok(())
     }
 
     /// Whether the filter can put two tokens at one position, or have one span several.
