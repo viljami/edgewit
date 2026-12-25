@@ -839,7 +839,7 @@ Each color shows how many items have it, their average price, and in how many or
 
 On a million items of 200,000 orders, colors with an average price take 21 ms (19.15.0), where 19.13 took 4.1 seconds. That
 holds for orders written since 19.15.0; `POST /orders/_update_by_query` writes the older ones again. A `filter`
-inside may ask for words of a text and for objects in the items (vNEXT); if it does, orders of more than 64 items are read from
+inside may ask for words of a text and for objects in the items (19.18.0); if it does, orders of more than 64 items are read from
 `_source`. On a million items, a `match` in a `filter` with an average price takes 118 ms.
 
 Items can have lists of their own. Map `items.parts` as `nested` too, and go from one to the other in a query or an
