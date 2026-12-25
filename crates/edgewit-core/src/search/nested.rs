@@ -30,6 +30,7 @@ pub mod candidates;
 pub mod inner_hits;
 mod joined;
 pub mod objects;
+mod weighed;
 
 /// The most objects of a document that columns tell apart: a query keeps a bit for each.
 pub const MOST_OBJECTS: usize = 64;
@@ -70,6 +71,8 @@ pub struct Nesting<'a> {
     counted: Option<&'a Searcher>,
     /// Whether it looks for the documents whose objects may match, not for matches.
     candidates: bool,
+    /// Whether words are counted by object, where the documents tell them apart, and not by document.
+    counts_objects: bool,
 }
 
 impl<'a> Nesting<'a> {
@@ -115,6 +118,12 @@ impl<'a> Nesting<'a> {
     #[must_use]
     pub fn is_on_documents(&self) -> bool {
         self.scope.is_none() && !self.candidates
+    }
+
+    /// Whether a word counts once for each object that has it.
+    #[must_use]
+    pub fn counts_objects(&self) -> bool {
+        self.counts_objects
     }
 
     /// Whether its queries look for the documents whose objects may match.

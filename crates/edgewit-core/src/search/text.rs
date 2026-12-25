@@ -399,7 +399,7 @@ fn clause(
         .collect();
     let held: Vec<Held> = terms
         .iter()
-        .map(|(term, _)| held_by(ctx, stats.weighing, term))
+        .map(|(term, _)| held_by(ctx, path, stats.weighing, term))
         .collect();
     // The boost of a field is that of its words, not of its phrases.
     let (idf, boost) = match held.as_slice() {

@@ -8,7 +8,7 @@ use super::{
     norms::{self, InObjects},
     scorer::ClauseDocs,
 };
-use crate::similarity::Length;
+use crate::{search::nested::MOST_OBJECTS, similarity::Length};
 
 /// A query on the texts of objects, in one segment.
 pub struct ByObject {
@@ -45,7 +45,7 @@ impl ByObject {
             return Some(Vec::new());
         }
         let (places, lengths) = self.objects.as_ref()?.of(doc);
-        if places.is_empty() || places.len() != lengths.len() {
+        if places.is_empty() || places.len() > MOST_OBJECTS || places.len() != lengths.len() {
             return None;
         }
         let mut found = vec![(0, 0.0_f64); places.len()];

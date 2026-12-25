@@ -88,7 +88,7 @@ pub fn compile(ctx: &Context<'_>, query: &Places) -> Result<Compiled, IndexError
 /// and else they are synonyms.
 fn found(ctx: &Context<'_>, path: &str, places: &[Place], query: &Places, apart: bool) -> Compiled {
     let stats = stats_of(ctx, path);
-    let held = |term: &Term| held_by(ctx, stats.weighing, term);
+    let held = |term: &Term| held_by(ctx, path, stats.weighing, term);
     let clause = |places: &[Place]| -> Clause {
         let mut found = Clause {
             boost: query.boost,

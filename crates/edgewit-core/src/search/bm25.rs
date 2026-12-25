@@ -22,6 +22,7 @@ pub mod combined;
 mod explain;
 mod impacts;
 mod norms;
+pub mod object_counts;
 mod places;
 mod scored;
 mod scorer;

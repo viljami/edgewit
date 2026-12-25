@@ -88,7 +88,9 @@ pub fn compile(ctx: &Context<'_>, query: &Spans) -> Result<Compiled, IndexError>
 pub fn of_part(ctx: &Context<'_>, path: &str, part: Part<Placed>, boost: f32) -> Compiled {
     let terms: BTreeSet<&Term> = part.words().into_iter().map(|word| &word.term).collect();
     let stats = stats_of(ctx, path);
-    let held = terms.iter().map(|term| held_by(ctx, stats.weighing, term));
+    let held = terms
+        .iter()
+        .map(|term| held_by(ctx, path, stats.weighing, term));
     let held: Vec<Held> = held.filter(|term| term.documents > 0).collect();
     // Without a text in the field there is nothing to weigh the spans by, when the words are from another field.
     if held.is_empty() || stats.doc_count == 0 {
