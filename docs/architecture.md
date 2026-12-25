@@ -142,8 +142,8 @@ instead, `aligned::proven` remembers where that is, and `aligned::worth` adds up
 have a field, and `search::outside` leaves out of a query what they do not have (ADR 0241).
 
 `mapping::join` reads a `join` field and names its hidden fields, and `document::joined` checks the relation of a document (ADR 0232).
-`search::related` finds children by their parents and parents by their children: `ids` numbers the ids it meets over the segments, and
-`tally` counts and scores the matches of each. `aggs::joined` keeps the documents of a bucket while a search runs, and leads to their
+`search::related` finds children by their parents and parents by their children: `ids` numbers the ids it meets over the segments, or all of the
+shard when many documents match (`ids::ordinals`, ADR 0275), and `tally` counts and scores the matches of each. `aggs::joined` keeps the documents of a bucket while a search runs, and leads to their
 relatives once it has.
 
 `search::intervals` finds words by where they are (ADR 0245): `parse` reads the rules, `build` turns them into `source`s with the analyzers and the
