@@ -137,7 +137,8 @@ orders buckets. `decimal` writes and reads numbers in a `format` (ADR 0156).
 memory (`objects`, `store::memory`), runs the inner query there and joins its scores (`joined`); `inner_hits` does it
 again for the hits shown (ADR 0117). Where each object has one value of a field, `aligned` answers from the columns
 instead, `aligned::proven` remembers where that is, and `aligned::worth` adds up the scores (ADR 0219). For text, `store::text::objects` keeps how many positions each object takes, and
-`bm25::by_object` scores each object by the words within them (ADR 0274). `aggs::nested` parses and checks the `nested` and `reverse_nested` aggregations, and
+`bm25::by_object` scores each object by the words within them (ADR 0274), and `bm25::object_counts` counts the objects that have
+a word (ADR 0276). `aggs::nested` parses and checks the `nested` and `reverse_nested` aggregations, and
 `aggs::objects` runs them over the objects of each block of documents. `mapping::nesting` tells whether documents, or the objects of a field,
 have a field, and `search::outside` leaves out of a query what they do not have (ADR 0241).
 
