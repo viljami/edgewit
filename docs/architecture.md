@@ -177,7 +177,8 @@ which `search::gathered` hands on as a query of its own; `objects` does it for t
 `mustache` renders templates (ADR 0220): `reader` and `parse` read one as mustache.java does, `lookup` finds what a name
 means, and `render` writes. `search_template` makes a search of a request, and `scripts` keeps the stored ones. In `crates/edgewit`,
 `search_templates::endpoints` answers with the rendered search and `search_templates::layer`, outside users and roles, sends it on
-as a `_search` or `_msearch`.
+as a `_search` or `_msearch`. `rank_eval` does the same for `_rank_eval` (ADR 0262), whose requests and metrics are in
+`edgewit_core::rank_eval`; `sent_on` has what the two share.
 
 `search_pipeline` has the processors of search pipelines (ADR 0228), `request` and `response`, and `store` keeps the pipelines. In
 `crates/edgewit`, `search::piped` runs one around a search, on the body as JSON and on the rendered answer.
