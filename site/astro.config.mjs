@@ -71,6 +71,8 @@ export default defineConfig({
 						{ label: 'Search pipelines', slug: 'guides/search-pipelines' },
 						{ label: 'SQL and PPL', slug: 'guides/sql' },
 						{ label: 'Several fields at once', slug: 'guides/several-fields' },
+						{ label: 'The newest and the nearest first', slug: 'guides/newest-and-nearest' },
+						{ label: 'Values from documents', slug: 'guides/values-from-documents' },
 						{ label: 'Similar documents', slug: 'guides/similar-documents' },
 						{ label: 'Words near each other', slug: 'guides/words-near-each-other' },
 						{ label: 'Search as you type', slug: 'guides/search-as-you-type' },
