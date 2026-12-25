@@ -83,6 +83,7 @@ export default defineConfig({
 						{ label: 'Highlighting', slug: 'guides/highlighting' },
 						{ label: 'The words of a document', slug: 'guides/words-of-a-document' },
 						{ label: 'Aggregations', slug: 'guides/aggregations' },
+						{ label: 'How a query is read', slug: 'guides/how-a-query-is-read' },
 						{ label: 'Slow searches', slug: 'guides/slow-searches' },
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
 						{ label: 'Streaming data in', slug: 'guides/ingestion' },

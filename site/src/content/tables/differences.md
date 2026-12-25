@@ -35,6 +35,8 @@
 | `collapse` with `search_after` | `hits.total` and the aggregations miss documents before the value, and the group without a value may be missing | every match counts, and the group is shown (15.3.0) |
 | `collapse` on `scaled_float`, `boolean`, `date`, `ip` and `wildcard` fields, or on several values | 400, or a 500 for several values | works; a document with several values is in the group of the least one |
 
+| `_validate/query` with `rewrite=true` | the query as Lucene rewrites it for what the index holds | the query [as it is built](../../guides/how-a-query-is-read/), as with `explain=true` (vNEXT) |
+
 | `explain` in a search | `_shard`, `_node` and `_explanation` in each hit | the same scores and steps (7.13.0); `_node` is `edgewit`, and the filter of an alias and the step for `indices_boost` are left out. Accepted without effect before |
 
 | `profile` | the clauses, collectors, aggregations and phases of the search, each timed as it runs | the same structure and names (9.0.0), timed in two more runs, so the answer stays the same (see [Slow searches](../../guides/slow-searches/)); the words of a `match` are one clause, and an aggregation's time includes those inside it |
