@@ -16,6 +16,7 @@ use super::{
     fuzzy,
     phrase_prefix::{MAX_EXPANSIONS, PhrasePrefix},
     query::{Bool, Query, boost, not_negative, object, unsupported},
+    refused::Refused,
     source::glob,
 };
 use crate::{
@@ -154,6 +155,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             body.end,
         ));
     }
+    let bad_rewrite = fuzzy.refused();
     parsed.max_expansions = fuzzy.max_expansions();
     parsed.fuzzy = fuzzy.finish("multi_match")?;
     let refused = match unfit {
@@ -164,7 +166,12 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         }
         Some("slop") if parsed.kind == Type::BoolPrefix => "[slop]",
         Some(_) if parsed.kind == Type::BoolPrefix => "[cutoff_frequency]",
-        _ => return Ok(Query::MultiMatch(parsed)),
+        _ => {
+            return Ok(match bad_rewrite {
+                Some(reason) => Refused::query(None, reason),
+                None => Query::MultiMatch(parsed),
+            });
+        }
     };
     Err(IndexError::parsing(
         format!("{refused} not allowed for type [{}]", parsed.kind.name()),

@@ -12,6 +12,7 @@ use crate::{
         fuzzy,
         limits::max_clauses,
         normalized, places,
+        rewrite::Method,
         term_pattern::{Kind, Matcher},
         text::text_term,
     },
@@ -43,6 +44,10 @@ pub fn of(ctx: &Context<'_>, like: &Like) -> Result<Vec<String>, IndexError> {
     let failed = |why: &str| shard_error(ctx, format!("failed to create query: {why}"));
     let matcher = match (like, mapped) {
         (_, None) => return Ok(Vec::new()),
+        (Like::Refused(_), Some(_)) => {
+            compile::compile(&like.query(), ctx)?;
+            return Ok(Vec::new());
+        }
         (Like::Pattern(query), Some(field)) if query.kind == Kind::Prefix => {
             if !matches!(field, FieldType::Text(_)) {
                 return Err(failed(&format!(
@@ -76,8 +81,7 @@ pub fn of(ctx: &Context<'_>, like: &Like) -> Result<Vec<String>, IndexError> {
             return Err(failed(&unlike(class)));
         }
         (Like::Fuzzy(query), Some(_)) => {
-            let found = fuzzy::clauses(ctx, query, true)?;
-            return Ok(found.into_iter().map(|(_, word)| word).collect());
+            return fuzzy::words(ctx, query);
         }
         // Refuses the type of the field.
         (Like::Pattern(_), Some(_)) => {
@@ -100,6 +104,10 @@ fn matching(
     matcher: &Matcher,
     like: &Like,
 ) -> Result<Vec<String>, IndexError> {
+    let best = match like {
+        Like::Pattern(query) => query.rewrite.and_then(Method::best),
+        _ => None,
+    };
     let mut start = base.to_vec();
     start.extend_from_slice(matcher.prefix().as_bytes());
     let mut found = std::collections::BTreeSet::new();
@@ -113,6 +121,9 @@ fn matching(
             let word = std::str::from_utf8(&stream.key()[base.len()..]).unwrap_or_default();
             if matcher.matches(word) && !found.contains(word) {
                 found.insert(word.to_owned());
+            }
+            if best.is_some_and(|best| found.len() > best) {
+                found.pop_last();
             }
             if found.len() > max_clauses() {
                 let why = format!(

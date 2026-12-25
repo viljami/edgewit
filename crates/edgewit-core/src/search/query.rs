@@ -55,6 +55,8 @@ pub enum Query {
     Spans(super::spans::Spans),
     /// `prefix`, `wildcard` and `regexp`.
     TermPattern(super::term_pattern::TermPattern),
+    /// One whose `rewrite` is no method.
+    Refused(super::refused::Refused),
     /// `fuzzy`, and the `term~2` of `query_string`.
     Fuzzy(super::fuzzy::Fuzzy),
     /// `query_string` and `q=` (M10), and `simple_query_string` in its terms.
@@ -364,6 +366,7 @@ fn term(body: &Node) -> Result<Query, IndexError> {
             field: field.name.clone(),
             value: super::compile::text(&value),
             case_insensitive,
+            rewrite: None,
             boost: boost_value,
         }));
     }

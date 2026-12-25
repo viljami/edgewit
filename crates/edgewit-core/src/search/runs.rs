@@ -6,6 +6,7 @@ use serde_json::Value;
 use super::{
     places::{Place, Places},
     query::Query,
+    rewrite::Method,
     term_pattern::{Kind, TermPattern},
 };
 use crate::mapping::{
@@ -126,10 +127,15 @@ fn literal(pattern: &str) -> Option<String> {
     Some(out)
 }
 
-/// As [`weighed`], with the constant score of a `prefix`; on the field of the starts itself OpenSearch weighs them.
+/// As [`weighed`], with the constant score of a `prefix` unless its `rewrite` scores its terms; on the field of the starts
+/// itself OpenSearch weighs them.
 #[must_use]
 pub fn starting(mappings: &Mappings, query: &TermPattern) -> Option<Query> {
     let found = weighed(mappings, query)?;
+    let is_plain = |method| matches!(method, Method::Constant | Method::ConstantBoolean);
+    if query.rewrite.is_some_and(|method| !is_plain(method)) {
+        return Some(found);
+    }
     Some(match found {
         Query::Term {
             field,

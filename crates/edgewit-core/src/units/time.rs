@@ -1,5 +1,5 @@
 //! Time values as OpenSearch's `TimeValue.parseTimeValue` reads them for a request or a setting: `-1`, `0`, or a whole
-//! number of at least `-1` with a unit, like `5s` or `100ms`, case-insensitive.
+//! number of at least `-1` with a unit, like `5s` or `100ms`, case-insensitive but for `m`: `1M` would be a month.
 
 use std::time::Duration;
 
@@ -32,6 +32,7 @@ pub fn time_value(name: &str, value: &str) -> Result<Option<Duration>, IndexErro
     let Some((number, nanos)) = UNITS.iter().find_map(|(unit, nanos)| {
         normalized
             .strip_suffix(unit)
+            .filter(|_| *unit != "m" || value.ends_with('m'))
             .map(|number| (number.trim(), *nanos))
     }) else {
         return match normalized {

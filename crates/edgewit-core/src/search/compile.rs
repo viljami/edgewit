@@ -122,6 +122,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::Places(query) => super::places::compile(ctx, query)?,
         Query::Spans(query) => super::spans::compile(ctx, query)?,
         Query::TermPattern(query) => super::term_pattern::compile(ctx, query)?,
+        Query::Refused(query) => super::refused::compile(ctx, query)?,
         Query::Fuzzy(query) => super::fuzzy::compile(ctx, query)?,
         Query::Knn(query) => super::knn::compile(ctx, query)?,
         Query::RankFeature(query) => super::rank_feature::compile(ctx, query)?,

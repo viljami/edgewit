@@ -24,6 +24,8 @@ use super::{
     multi_match::{self, MultiMatch},
     query::{Bool, Query},
     query_string,
+    rewrite::Method,
+    term_pattern,
     text::tokens,
 };
 use crate::{
@@ -189,6 +191,23 @@ impl Counter<'_> {
                 ..self.shape(&query.query, scores)?
             },
             Query::MatchAll { .. } => Shape::whole(vec![EVERY_DOCUMENT]),
+            Query::TermPattern(pattern) if pattern.rewrite.is_some() => {
+                match term_pattern::clauses(self.ctx, pattern)? {
+                    Some(terms) => Shape {
+                        form: Form::Any,
+                        boosted: changes(pattern.boost, pattern.rewrite),
+                        clauses: terms
+                            .iter()
+                            .map(|term| Clause {
+                                key: hash(term),
+                                leaves: 1,
+                            })
+                            .collect(),
+                        not: Vec::new(),
+                    },
+                    None => self.alone(query),
+                }
+            }
             leaf => self.alone(leaf),
         })
     }
@@ -393,7 +412,7 @@ impl Counter<'_> {
                 [_] => Form::Any,
                 _ => Form::Whole,
             },
-            boosted: query.boost.to_bits() != 1.0_f32.to_bits(),
+            boosted: changes(query.boost, query.options.rewrite),
             clauses: terms
                 .iter()
                 .map(|(field, word)| Clause {
@@ -451,6 +470,11 @@ impl Counter<'_> {
         }
         hash(&format!("{query:?}"))
     }
+}
+
+/// Whether a score is not the sum of those of its terms, by a boost or a method that scores them all the same.
+fn changes(boost: f32, rewrite: Option<Method>) -> bool {
+    boost.to_bits() != 1.0_f32.to_bits() || rewrite.is_some_and(Method::is_constant)
 }
 
 fn hash(value: &impl Hash) -> u64 {

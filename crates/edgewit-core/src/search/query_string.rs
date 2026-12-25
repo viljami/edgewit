@@ -13,6 +13,8 @@ use super::{
     multi_match::{self, Type},
     outside,
     query::{Query, boost, object, unsupported},
+    refused::Refused,
+    rewrite::Method,
     simple_query_string::{flags::Flags, syntax as simple},
 };
 use crate::{aggs::zone::Zone, error::IndexError, json_tree::Node as JsonNode, mapping::Mappings};
@@ -49,6 +51,8 @@ pub struct QueryString {
     pub long_synonyms: LongSynonyms,
     /// `fuzziness` and the `fuzzy_*` parameters, for `term~`.
     pub fuzzy: fuzzy::Options,
+    /// How the terms that a pattern finds are scored.
+    pub rewrite: Option<Method>,
     pub boost: f32,
     /// How its operators are read if it is a `simple_query_string`, whose fields each add to the score of a word.
     pub simple: Option<Flags>,
@@ -78,6 +82,7 @@ impl QueryString {
             phrase_slop: 0,
             long_synonyms: LongSynonyms::Phrases,
             fuzzy: fuzzy::Options::default(),
+            rewrite: None,
             boost: 1.0,
             simple: None,
             zone: None,
@@ -106,6 +111,7 @@ impl QueryString {
 pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
     let mut parsed = QueryString::from_url("", None, Operator::Or);
     let (mut query, mut is_escaped) = (None, false);
+    let (mut rewrite, mut fuzzy_rewrite) = (None, None);
     for param in object("query_string", body)? {
         let value = no_null("query_string", param)?;
         match param.name.as_str() {
@@ -133,8 +139,7 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             "fuzziness"
             | "fuzzy_max_expansions"
             | "fuzzy_prefix_length"
-            | "fuzzy_transpositions"
-            | "fuzzy_rewrite" => {
+            | "fuzzy_transpositions" => {
                 let name = param.name.trim_start_matches("fuzzy_");
                 parsed.fuzzy.set("query_string", name, value)?;
             }
@@ -142,8 +147,9 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             | "analyze_wildcard"
             | "enable_position_increments"
             | "max_determinized_states"
-            | "quote_field_suffix"
-            | "rewrite" => {}
+            | "quote_field_suffix" => {}
+            "rewrite" => rewrite = Some(Method::parse(&text(value))),
+            "fuzzy_rewrite" => fuzzy_rewrite = Some(Method::parse(&text(value))),
             "escape" => is_escaped = value.to_value() == Value::Bool(true),
             "time_zone" => parsed.zone = Some(Zone::of_query(&text(value))?),
             _ => return Err(unsupported("query_string", param)),
@@ -156,6 +162,13 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
         ));
     };
     parsed.query = if is_escaped { escaped(&query) } else { query };
+    match (fuzzy_rewrite.transpose(), rewrite.transpose()) {
+        (Ok(fuzzy), Ok(rewrite)) => {
+            parsed.fuzzy.rewrite = fuzzy;
+            parsed.rewrite = rewrite;
+        }
+        (Err(reason), _) | (_, Err(reason)) => return Ok(Refused::query(None, reason)),
+    }
     Ok(Query::QueryString(parsed))
 }
 

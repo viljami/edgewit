@@ -226,6 +226,7 @@ impl Builder<'_> {
                     field: inside.to_owned(),
                     value,
                     case_insensitive: *case_insensitive,
+                    rewrite: None,
                     boost: 1.0,
                 };
                 self.pattern(&pattern, max_expansions.unwrap_or(MAX_EXPANSIONS))
@@ -273,6 +274,7 @@ impl Builder<'_> {
             field: starts.clone(),
             value: format!("{start}{more}"),
             case_insensitive: false,
+            rewrite: None,
             boost: 1.0,
         };
         let longer = self.pattern(&longer, MAX_EXPANSIONS)?;

@@ -259,6 +259,7 @@ fn marked(source: &Source) -> Option<Word> {
                 field: String::new(),
                 value: value.clone(),
                 case_insensitive: *case_insensitive,
+                rewrite: None,
                 boost: 1.0,
             });
             matcher.ok().map(Word::Pattern)

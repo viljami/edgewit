@@ -94,7 +94,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         } => boosted(best(mappings, queries, *tie_breaker), *boost),
         // Without the fields that the user may not see.
         Query::AllFields(query) | Query::Outside(query) => describe(query, mappings),
-        Query::MatchNone => format!("MatchNoDocsQuery(\"{REASON}\")"),
+        Query::MatchNone | Query::Refused(_) => format!("MatchNoDocsQuery(\"{REASON}\")"),
         Query::Boosting(query) => boosted(boosting(mappings, query), query.boost),
         Query::FunctionScore(query) => boosted(
             format!(

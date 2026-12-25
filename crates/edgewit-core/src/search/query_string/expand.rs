@@ -22,7 +22,6 @@ use crate::{
         multi_match::{self, MultiMatch, Type},
         phrase_prefix::MAX_EXPANSIONS,
         query::{Bool, Query, Range},
-        runs,
         term_pattern::{Kind as PatternKind, TermPattern},
     },
 };
@@ -34,6 +33,8 @@ pub(super) struct Expander<'a> {
     /// Whether a query can run: a lenient query leaves out those that cannot.
     pub runs: &'a dyn Fn(&Query) -> bool,
 }
+
+mod pattern;
 
 impl Expander<'_> {
     fn fields(&self, field: Option<&str>) -> Vec<(String, f32)> {
@@ -266,6 +267,7 @@ impl Expander<'_> {
                         field: name,
                         value: "*".to_owned(),
                         case_insensitive: false,
+                        rewrite: None,
                         boost: boost * weight,
                     });
                 }
@@ -372,46 +374,6 @@ impl Expander<'_> {
         })
     }
 
-    /// A wildcard pattern on each field it may reach.
-    fn pattern(&self, field: Option<&str>, pattern: &str, boost: f32) -> Result<Query, String> {
-        if !self.query.allow_leading_wildcard && pattern.starts_with(['*', '?']) {
-            return Err("'*' or '?' not allowed as first character in WildcardQuery".to_owned());
-        }
-        Ok(self.terms(field, PatternKind::Wildcard, pattern, boost))
-    }
-
-    /// A wildcard pattern or a regular expression on each field it may reach; on text it is normalized by
-    /// the query's analyzer, or the field's. A field that is neither `keyword` nor `text` fails the query, unless
-    /// it is lenient.
-    fn terms(&self, field: Option<&str>, kind: PatternKind, pattern: &str, boost: f32) -> Query {
-        let patterns = self
-            .weighted(field, |kind| {
-                !matches!(kind, FieldType::GeoPoint | FieldType::GeoShape(_))
-            })
-            .into_iter()
-            .map(|(name, weight)| {
-                let value = match fields::lookup(self.mappings, &name) {
-                    Some(FieldType::Text(text)) => normalize(&self.analyzer(text), kind, pattern),
-                    _ => pattern.to_owned(),
-                };
-                let pattern = TermPattern {
-                    kind,
-                    value,
-                    field: name,
-                    case_insensitive: false,
-                    boost: boost * weight,
-                };
-                let start = runs::open_ended(pattern.clone());
-                let found = match self.query.simple {
-                    Some(_) => runs::starting(self.mappings, &start),
-                    None => runs::weighed(self.mappings, &start),
-                };
-                found.unwrap_or(Query::TermPattern(pattern))
-            })
-            .collect();
-        self.best_of(patterns)
-    }
-
     /// `term~` or `term~N` on each field it may reach, as one `dis_max`: within `N` edits (at most 2), or as far as
     /// `fuzziness` allows for a bare `~`. A field that is neither `keyword` nor `text` fails the query, unless it is
     /// lenient.
@@ -478,18 +440,4 @@ fn boosted(query: Query, boost: f32) -> Query {
             boost,
         },
     }
-}
-
-/// `pattern` in the letters of `analyzer`'s tokens; a wildcard pattern piece by piece between its wildcards.
-fn normalize(analyzer: &Analyzer, kind: PatternKind, pattern: &str) -> String {
-    if kind != PatternKind::Wildcard {
-        return analyzer.normalize(pattern);
-    }
-    pattern
-        .split_inclusive(['*', '?'])
-        .map(|piece| {
-            let text = piece.trim_end_matches(['*', '?']);
-            analyzer.normalize(text) + &piece[text.len()..]
-        })
-        .collect()
 }

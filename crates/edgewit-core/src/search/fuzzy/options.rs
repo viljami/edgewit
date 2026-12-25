@@ -1,9 +1,9 @@
-//! How far a fuzzy term may be from the terms it finds, how many it finds and how they score.
+//! How far a fuzzy term may be from the terms it finds, how many it finds and how they are scored.
 //! <https://docs.opensearch.org/3.10/query-dsl/term/fuzzy/>
 
 use super::super::{
     full_text::{flag, text, whole},
-    limits,
+    rewrite::Method,
 };
 use crate::{
     error::IndexError,
@@ -94,18 +94,6 @@ impl Fuzziness {
     }
 }
 
-/// How the matching terms are scored.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Rewrite {
-    /// Lucene's `top_terms_blended_freqs_N`, the default with `max_expansions` terms.
-    #[default]
-    Blended,
-    /// `top_terms_blended_freqs_N`, with `N` terms.
-    BlendedTop(usize),
-    /// Every matching term, each document scoring the boost.
-    Constant,
-}
-
 /// The options a fuzzy term is expanded with.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Options {
@@ -113,7 +101,8 @@ pub struct Options {
     pub prefix_length: i64,
     pub max_expansions: i64,
     pub transpositions: bool,
-    pub rewrite: Rewrite,
+    /// `rewrite`, or `fuzzy_rewrite`.
+    pub rewrite: Option<Method>,
 }
 
 impl Default for Options {
@@ -123,7 +112,7 @@ impl Default for Options {
             prefix_length: 0,
             max_expansions: 50,
             transpositions: true,
-            rewrite: Rewrite::Blended,
+            rewrite: None,
         }
     }
 }
@@ -133,8 +122,7 @@ impl Options {
     ///
     /// # Errors
     ///
-    /// OpenSearch's error for a value that is not what the parameter takes, and Edgewit's own for a scoring `rewrite`
-    /// it does not have.
+    /// OpenSearch's error for a value that is not what the parameter takes.
     pub fn set(&mut self, query: &str, name: &str, node: &Node) -> Result<bool, IndexError> {
         match name {
             "fuzziness" if matches!(node.kind, Kind::Bool(_)) => {
@@ -146,47 +134,13 @@ impl Options {
             "prefix_length" => self.prefix_length = whole(query, name, node)?,
             "max_expansions" => self.max_expansions = whole(query, name, node)?,
             "transpositions" => self.transpositions = flag(node)?,
-            "rewrite" => self.rewrite(query, node)?,
             _ => return Ok(false),
         }
         Ok(true)
     }
 
-    /// The most terms a fuzzy term becomes, at most as many as a `bool` may hold; `None` for all of them, which count as
-    /// one clause.
-    pub(super) fn terms(&self, max_expansions: usize) -> Option<usize> {
-        let size = match self.rewrite {
-            Rewrite::Blended => max_expansions,
-            Rewrite::BlendedTop(size) => size,
-            Rewrite::Constant => return None,
-        };
-        Some(size.min(limits::max_clauses()))
-    }
-
-    /// Reads `rewrite` (or `fuzzy_rewrite`): the constant-score methods and `top_terms_blended_freqs_N`.
-    ///
-    /// # Errors
-    ///
-    /// Edgewit's own `parsing_exception` for the other scoring methods.
-    pub fn rewrite(&mut self, query: &str, node: &Node) -> Result<(), IndexError> {
-        let name = text(node);
-        self.rewrite = match name.as_str() {
-            "constant_score" | "constant_score_boolean" | "constant_score_blended" => {
-                Rewrite::Constant
-            }
-            other => match other
-                .strip_prefix("top_terms_blended_freqs_")
-                .and_then(|size| size.parse().ok())
-            {
-                Some(size) => Rewrite::BlendedTop(size),
-                None => {
-                    return Err(IndexError::parsing(
-                        format!("[{query}] query rewrite [{other}] is not supported by Edgewit"),
-                        node.pos,
-                    ));
-                }
-            },
-        };
-        Ok(())
+    /// How its terms are scored: Lucene's `top_terms_blended_freqs_N` with `max_expansions` terms, unless given.
+    pub(super) fn method(&self, max_expansions: u32) -> Method {
+        self.rewrite.unwrap_or(Method::TopBlended(max_expansions))
     }
 }

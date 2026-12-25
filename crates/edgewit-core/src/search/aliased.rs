@@ -139,6 +139,10 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         Query::Shape(query) => &mut query.field,
         Query::RankFeature(query) => &mut query.field,
         Query::DistanceFeature(query) => &mut query.field,
+        Query::Refused(query) => match &mut query.field {
+            Some(field) => field,
+            None => return,
+        },
         Query::Percolate(query) => &mut query.field,
         Query::Match(query) => &mut query.field,
         Query::MatchPhrase(query) => &mut query.field,

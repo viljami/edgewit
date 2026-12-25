@@ -21,6 +21,13 @@ pub fn time_ms(text: &str) -> Option<u64> {
     scaled(text, &UNITS)
 }
 
+/// [`time_ms`] of a text that a request gives, where `1M` is refused as in OpenSearch: it would be a month. Policies saved
+/// before Edgewit 18 may have it, as a minute.
+#[must_use]
+pub fn given_ms(text: &str) -> Option<u64> {
+    time_ms(text).filter(|_| !text.trim_end().ends_with('M'))
+}
+
 /// A byte size such as `1gb`, `500mb` or `10b`, in bytes.
 #[must_use]
 pub fn bytes(text: &str) -> Option<u64> {

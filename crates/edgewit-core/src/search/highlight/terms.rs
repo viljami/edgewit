@@ -174,17 +174,7 @@ impl Collector<'_> {
                     self.word(&field, word);
                 }
             }
-            Query::TermPattern(query) => {
-                if let Some(start) = runs::starting(self.mappings, query) {
-                    return self.collect(&start);
-                }
-                // One that does not parse marks nothing.
-                if let Ok(matcher) =
-                    term_pattern::Matcher::new(&normalized::pattern(self.mappings, query))
-                {
-                    self.word(&query.field, Word::Pattern(matcher));
-                }
-            }
+            Query::TermPattern(query) => self.pattern(query),
             Query::QueryString(query) => {
                 if let Some(query) = query_string::outline(self.mappings, query) {
                     self.collect(&query);
@@ -209,6 +199,7 @@ impl Collector<'_> {
             | Query::Knn(_)
             | Query::RankFeature(_)
             | Query::DistanceFeature(_)
+            | Query::Refused(_)
             | Query::Percolate(_)
             | Query::Related(_)
             | Query::ParentId(_)
@@ -347,6 +338,17 @@ impl Collector<'_> {
         );
     }
 
+    fn pattern(&mut self, query: &TermPattern) {
+        if let Some(start) = runs::starting(self.mappings, query) {
+            return self.collect(&start);
+        }
+        // One that does not parse marks nothing.
+        if let Ok(matcher) = term_pattern::Matcher::new(&normalized::pattern(self.mappings, query))
+        {
+            self.word(&query.field, Word::Pattern(matcher));
+        }
+    }
+
     fn fuzzy(&mut self, query: &Fuzzy) {
         let rule = Rule::of(query);
         for (field, _) in &query.fields {
@@ -363,6 +365,7 @@ pub fn starting_with(field: &str, start: &str) -> Option<Word> {
         field: field.to_owned(),
         value: start.to_owned(),
         case_insensitive: false,
+        rewrite: None,
         boost: 1.0,
     });
     matcher.ok().map(Word::Pattern)
