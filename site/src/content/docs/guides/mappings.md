@@ -805,7 +805,7 @@ On 200,000 orders of five items each, a query for red items under 20 finds 23,48
 
 - is made of `term`, `terms`, `range`, `exists`, `match_all`, `bool` and `constant_score`, on text, `keyword`, `ip`, `date`,
   `boolean` and number fields;
-- meets orders of 64 items or fewer, written since vNEXT.
+- meets orders of 64 items or fewer, written since 19.15.0.
 
 In older orders, each item must have exactly one value of the field, or all none, and the first query after a restart takes
 a second to find out. `POST /orders/_update_by_query` writes them again.
