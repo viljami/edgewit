@@ -207,19 +207,24 @@ pub(super) fn scores_from_columns(index: &Index, query: &Value) -> Option<(usize
     asked(index, ("c", query), true)
 }
 
+/// The query `query` on the objects at `path`.
+pub(super) fn nested(path: &str, query: &Value) -> Nested {
+    let body = json!({"query": {"nested": {"path": path, "query": query}}});
+    let node = json_tree::parse(&body.to_string());
+    let request = request::search(Some(&node.unwrap()), None, None).unwrap();
+    let Query::Nested(nested) = request.query else {
+        panic!("no nested query");
+    };
+    nested
+}
+
 /// [`told`] of a query on the objects of a field.
 pub(super) fn asked(
     index: &Index,
     (path, query): (&str, &Value),
     is_scored: bool,
 ) -> Option<(usize, usize)> {
-    let body = json!({"query": {"nested": {"path": path, "query": query}}});
-    let node = json_tree::parse(&body.to_string());
-    let request = request::search(Some(&node.unwrap()), None, None).unwrap();
-    let Query::Nested(nested) = &request.query else {
-        panic!("no nested query");
-    };
-    let nested: &Nested = nested;
+    let nested = &nested(path, query);
     let (targets, _) = index.engine.search_targets("a").unwrap();
     let (meta, shard) = &targets[0];
     let searcher = shard.searcher();

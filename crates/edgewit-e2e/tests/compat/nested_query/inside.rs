@@ -134,3 +134,33 @@ async fn aggregations_and_sorts_go_from_objects_to_objects() {
     t.finish().await;
     assert_json_snapshot!(answers);
 }
+
+/// Inside a `nested` aggregation, a query may ask for words and for the objects inside, and a field of the document has
+/// no value (ADR 0282).
+#[tokio::test]
+async fn filters_of_objects_ask_for_words_and_objects_in_them() {
+    let mut t = orders("nested-filters").await;
+    let part = |query: Value| nested("items.parts", query);
+    let low = json!({"range": {"items.parts.v": {"lt": 2}}});
+    let average = json!({"d": {"avg": {"field": "items.p"}}});
+    let mut answers = Vec::new();
+    for aggs in [
+        json!({"b": {"filter": {"match": {"items.x": "red oak"}}, "aggs": average}}),
+        json!({"b": {"filter": {"match_phrase": {"items.x": "red oak"}}, "aggs": {"c": {"reverse_nested": {}}}}}),
+        json!({"b": {"filter": {"bool": {"must_not": {"match": {"items.x": "oak"}}}}, "aggs": average}}),
+        json!({"b": {"filters": {"filters": {
+            "word": {"term": {"items.x": "rod"}}, "start": {"prefix": {"items.x": "r"}}, "part": part(low.clone()),
+        }}, "aggs": average}}),
+        json!({"b": {"terms": {"field": "items.k"}, "aggs": {"c": {"filter": part(json!({"match": {"items.parts.w": "red"}}))}}}}),
+        json!({"b": {"filter": {"bool": {"must": {"match": {"items.x": "red"}}, "must_not": part(low)}}, "aggs": average}}),
+        json!({"b": {"nested": {"path": "items.parts"}, "aggs": {"c": {"filter": {"match": {"items.parts.w": "red"}}}}}}),
+        json!({"b": {"max": {"field": "n"}}, "c": {"terms": {"field": "n"}}, "d": {"missing": {"field": "n"}}, "e": {"value_count": {"field": "items.parts.v"}}}),
+    ] {
+        let body = json!({"size": 0, "aggs": {"a": {"nested": {"path": "items"}, "aggs": aggs}}});
+        let body = body.to_string();
+        let answer = t.send("POST", "/{index}/_search", Some(&body)).await;
+        answers.push(json!({"aggs": aggs, "answer": answer["aggregations"]["a"]}));
+    }
+    t.finish().await;
+    assert_json_snapshot!(answers);
+}

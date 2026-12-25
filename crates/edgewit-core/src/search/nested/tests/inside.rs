@@ -2,14 +2,19 @@
 
 use rstest::{fixture, rstest};
 use serde_json::{Value, json};
+use tantivy::DocAddress;
 
 use super::{
     Index,
-    by_object::{Dice, asked, scored},
+    by_object::{Dice, asked, nested, scored},
     columns::some,
     index,
 };
-use crate::restrict::Restriction;
+use crate::{
+    restrict::Restriction,
+    search::{compile::Context, nested::aligned::down::down},
+    shard::Change,
+};
 
 /// Up to four objects, each with up to two values of a field and up to four objects in it; one document has more than are
 /// told apart by bits.
@@ -172,4 +177,31 @@ fn an_object_outside_is_read() {
     assert_eq!(asked(&index, ("c.in", &query), false), Some((0, 2)));
     let query = inside("c.in", "none", &query);
     assert_eq!(asked(&index, ("c", &query), false), Some((0, 2)));
+}
+
+/// Steps from objects to those in them are taken in each segment, without reading a document.
+#[test]
+fn steps_go_down_in_every_segment() {
+    let documents = [
+        json!({"c": [{"k": "a", "in": [{"p": 1}, {"p": 2}]}, {"k": "b", "in": {"p": 1}}]}),
+        json!({"c": [{"k": "b", "in": {"p": 1}}, {"k": "a", "in": [{"p": 2}, {"p": 1}]}]}),
+    ];
+    let index = index(&documents);
+    let (_, shard) = index.engine.index_for("a", "2").unwrap();
+    let source = documents[1].to_string();
+    shard.write("2", |_| Ok(Change::Index(source))).unwrap();
+    index.engine.refresh("a").unwrap();
+    let steps = [
+        ("c", json!({"term": {"c.k": "a"}})),
+        ("c.in", json!({"term": {"c.in.p": 1}})),
+    ];
+    let steps = steps.map(|(path, query)| nested(path, &query));
+    let (targets, _) = index.engine.search_targets("a").unwrap();
+    let (meta, shard) = &targets[0];
+    let searcher = shard.searcher();
+    let ctx = Context::of((meta, shard), &searcher, 0);
+    let parents = [(0, 0), (0, 1), (1, 0)].map(|(segment, doc)| DocAddress::new(segment, doc));
+    let (found, unread) = down(&ctx, &steps, &parents).unwrap().unwrap();
+    let places: Vec<u64> = found.iter().map(|(_, places)| *places).collect();
+    assert_eq!((places, unread), (vec![0b001, 0b100, 0b100], Vec::new()));
 }

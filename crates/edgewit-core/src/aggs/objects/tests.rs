@@ -66,9 +66,9 @@ fn mappings() -> Value {
             "at": {"type": "geo_point"}, "big": {"type": "unsigned_long"}, "x": {"type": "text"},
             "stored": {"type": "keyword", "index": false}, "short": {"type": "keyword", "ignore_above": 2},
             "from": {"type": "keyword", "copy_to": "c.to"}, "to": {"type": "keyword"},
-            "o": {"properties": {"q": {"type": "integer"}}},
+            "o": {"properties": {"q": {"type": "integer"}}}, "r": {"type": "integer_range"},
             "in": {"type": "nested", "properties": {
-                "v": {"type": "long"}, "t": {"type": "keyword"},
+                "v": {"type": "long"}, "t": {"type": "keyword"}, "x": {"type": "text"},
                 "last": {"type": "nested", "properties": {"w": {"type": "long"}}},
             }},
         }},
@@ -80,7 +80,8 @@ fn document(dice: &mut Dice, number: usize) -> Value {
     let objects = (0..count).map(|_| {
         let inner = (0..dice.roll(4)).map(|_| {
             let last: Vec<Value> = (0..dice.roll(3)).map(|w| json!({ "w": w })).collect();
-            json!({"v": dice.some(|n| json!(n)), "t": format!("t{}", dice.roll(4)), "last": last})
+            let x = dice.some(|n| json!(format!("w{n} w{}", n % 3)));
+            json!({"v": dice.some(|n| json!(n)), "t": format!("t{}", dice.roll(4)), "x": x, "last": last})
         });
         let inner: Vec<Value> = inner.collect();
         json!({
@@ -92,7 +93,7 @@ fn document(dice: &mut Dice, number: usize) -> Value {
             "at": dice.some(|n| json!({"lat": n, "lon": 2 * n})), "big": dice.some(|n| json!(u64::MAX - n as u64)),
             "stored": dice.some(|n| json!(format!("s{n}"))), "short": dice.some(|n| json!(format!("s{n}"))),
             "from": dice.some(|n| json!(format!("f{n}"))), "to": dice.some(|n| json!(format!("t{n}"))),
-            "o": dice.some(|n| json!({"q": n})), "in": inner,
+            "o": dice.some(|n| json!({"q": n})), "in": inner, "r": dice.some(|n| json!({"gte": n, "lte": n + 3})),
         })
     });
     let objects: Vec<Value> = objects.collect();
@@ -208,11 +209,9 @@ fn columns_tell_what_objects_have(random: Index, #[case] inside: Value) {
 
 /// What the columns do not have is read from each document.
 #[rstest]
-#[case::field_outside(json!({"a": {"max": {"field": "n"}}}))]
 #[case::documents_elsewhere(json!({"a": {"children": {"type": "other"}}}))]
-#[case::deeper_field(json!({"a": {"sum": {"field": "c.in.v"}}}))]
-#[case::words(json!({"a": {"filter": {"match": {"c.x": "w1 w2"}}}}))]
-#[case::back_with_words(json!({"a": {"filter": {"term": {"c.x": "w1"}}, "aggs": {"b": {"reverse_nested": {}}}}}))]
+#[case::ranges(json!({"a": {"histogram": {"field": "c.r", "interval": 5}}}))]
+#[case::ids(json!({"a": {"value_count": {"field": "_id"}}}))]
 fn other_objects_are_read(random: Index, #[case] inside: Value) {
     let aggs = json!({"in": {"nested": {"path": "c"}, "aggs": inside}});
     let told = random.found(&aggs, Restriction::default());
@@ -246,19 +245,55 @@ fn columns_lead_from_objects_to_objects(random: Index, #[case] path: &str, #[cas
     assert_eq!(random.kept(&json!({"in": nested})), [true; 3]);
 }
 
-/// What is asked of the objects inside, or of those around, may take `_source`.
+/// A segment with a document of more objects than there are bits for is read, when words or objects inside are asked for.
 #[rstest]
-#[case::inside("c", json!({"a": {"nested": {"path": "c.in"}, "aggs": {"b": {"max": {"field": "c.id"}}}}}))]
-#[case::around("c.in", json!({"a": {"reverse_nested": {"path": "c"}, "aggs": {"b": {"filter": {"match": {"c.x": "w1 w2"}}}}}}))]
-fn objects_that_columns_cannot_tell_of_are_read(
-    random: Index,
-    #[case] path: &str,
-    #[case] inside: Value,
-) {
+#[case::words("c", json!({"a": {"filter": {"match": {"c.x": "w1 w2"}}}}))]
+#[case::objects_inside("c", json!({"a": {"filter": {"nested": {"path": "c.in", "query": {"term": {"c.in.v": 3}}}}}}))]
+#[case::words_inside("c", json!({"a": {"nested": {"path": "c.in"}, "aggs": {"b": {"filter": {"match": {"c.in.x": "w1"}}}}}}))]
+#[case::words_around("c.in", json!({"a": {"reverse_nested": {"path": "c"}, "aggs": {"b": {"filter": {"match": {"c.x": "w1 w2"}}}}}}))]
+fn a_document_of_many_objects_is_read(random: Index, #[case] path: &str, #[case] inside: Value) {
     let aggs = json!({"in": {"nested": {"path": path}, "aggs": inside}});
     let told = random.found(&aggs, Restriction::default());
     assert_eq!(told, random.found(&aggs, reading()));
-    assert_eq!(random.kept(&aggs), [false; 3]);
+    let read = random.kept(&aggs).into_iter().filter(|is_kept| !is_kept);
+    assert_eq!(read.count(), 1);
+}
+
+/// The same documents, but for the one with more objects than there are bits for.
+#[fixture]
+fn few() -> Index {
+    let index = index(&mappings());
+    let mut dice = Dice(17);
+    for number in 10..400 {
+        index.write(number, &document(&mut dice, number));
+        if number % 150 == 149 {
+            index.engine.refresh("a").unwrap();
+        }
+    }
+    index.engine.refresh("a").unwrap();
+    index
+}
+
+/// Words, and the objects inside, are told from the document that the objects are in (ADR 0282). A field that is not
+/// theirs has no value.
+#[rstest]
+#[case::words(json!({"a": {"filter": {"match": {"c.x": "w1 w2"}}, "aggs": {"b": {"stats": {"field": "c.id"}}}}}))]
+#[case::without_a_word(json!({"a": {"filter": {"bool": {"filter": {"range": {"c.p": {"gte": 4}}}, "must_not": {"match": {"c.x": "w1"}}}}, "aggs": {"b": {"reverse_nested": {}}}}}))]
+#[case::by_a_word(json!({"a": {"terms": {"field": "c.is"}, "aggs": {"b": {"filters": {"filters": {"x": {"term": {"c.x": "w1"}}, "y": {"prefix": {"c.x": "w2"}}}}, "aggs": {"d": {"max": {"field": "c.p"}}}}}}}))]
+#[case::objects_inside(json!({"a": {"filter": {"nested": {"path": "c.in", "query": {"range": {"c.in.v": {"gte": 3}}}}}, "aggs": {"b": {"avg": {"field": "c.id"}}}}}))]
+#[case::words_inside(json!({"a": {"nested": {"path": "c.in"}, "aggs": {"b": {"filter": {"match": {"c.in.x": "w1 w3"}}, "aggs": {"d": {"max": {"field": "c.in.v"}}}}}}}))]
+#[case::field_outside(json!({"a": {"max": {"field": "n"}}, "b": {"terms": {"field": "tag", "missing": "none"}}, "c": {"missing": {"field": "n"}}}))]
+#[case::deeper_field(json!({"a": {"sum": {"field": "c.in.v"}}, "b": {"value_count": {"field": "c.in.t"}}}))]
+fn documents_tell_of_their_objects(few: Index, #[case] inside: Value) {
+    let nested = json!({"nested": {"path": "c"}, "aggs": inside});
+    for aggs in [
+        json!({"in": nested}),
+        json!({"of": {"terms": {"field": "tag"}, "aggs": {"in": nested}}}),
+    ] {
+        let told = few.found(&aggs, Restriction::default());
+        assert_eq!(told, few.found(&aggs, reading()), "{aggs}");
+    }
+    assert_eq!(few.kept(&json!({"in": nested})), [true; 3]);
 }
 
 /// A document whose values do not say which object they are in, in one segment of two.
