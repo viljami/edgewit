@@ -156,6 +156,7 @@ fn indic_vowel_signs_become_one(#[case] written: &str, #[case] joined: &str) {
 }
 
 mod hunspell;
+mod hyphenated;
 mod min_hash;
 mod several;
 

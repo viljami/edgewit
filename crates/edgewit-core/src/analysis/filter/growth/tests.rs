@@ -11,7 +11,8 @@ use crate::analysis::{
 
 /// The filter of `settings`, in a chain after a tokenizer of words between spaces, or for `cjk_bigram` the usual one.
 fn chain(settings: &Value) -> Chain {
-    folder();
+    let patterns = "<h><classes>日</classes><patterns>1日</patterns></h>";
+    std::fs::write(folder().path().join("growth.xml"), patterns).unwrap();
     let mut definitions = Definitions::default();
     let is_cjk = settings["type"] == "cjk_bigram";
     let tokenizer = if is_cjk { "standard" } else { "whitespace" };
@@ -65,6 +66,7 @@ fn size(tokens: &[Token]) -> Size {
 #[case::fingerprint(json!({"type": "fingerprint", "separator": "+"}), "a b c d e f")]
 #[case::characters_and_pairs(json!({"type": "cjk_bigram", "output_unigrams": true}), "日本語カタカナ a")]
 #[case::compound(json!({"type": "dictionary_decompounder", "word_list": ["日", "日日", "日日日"], "min_subword_size": 1}), "日日日日日日日日日日")]
+#[case::hyphenated(json!({"type": "hyphenation_decompounder", "word_list": ["日", "日日", "日日日"], "min_subword_size": 1, "hyphenation_patterns_path": "growth.xml"}), "日日日日日日日日日日")]
 #[case::folded(json!({"type": "asciifolding", "preserve_original": true}), "ﬃ Æ é")]
 fn a_filter_makes_no_more_than_it_says(#[case] settings: Value, #[case] text: &str) {
     let chain = chain(&settings);
