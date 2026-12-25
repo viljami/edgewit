@@ -2,6 +2,7 @@
 //! <https://docs.opensearch.org/3.10/query-dsl/joining/nested/>
 
 mod functions;
+mod inside;
 mod patterns;
 mod unmatched;
 mod words;

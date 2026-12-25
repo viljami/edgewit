@@ -99,7 +99,7 @@ fn query(dice: &mut Dice) -> Value {
 }
 
 /// The ids and scores of what `query` finds, with the statistics of every shard or of this one, which are the same.
-fn scored(index: &Index, query: &Value, dfs: bool) -> Vec<(String, f64)> {
+pub(super) fn scored(index: &Index, query: &Value, dfs: bool) -> Vec<(String, f64)> {
     let body = json!({"size": 1000, "query": query, "sort": ["_doc"], "track_scores": true});
     let node = json_tree::parse(&body.to_string()).unwrap();
     let mut request = request::search(Some(&node), None, None).unwrap();
@@ -199,17 +199,22 @@ fn sums_are_rounded_alike(texts: Index, #[case] bool: Value) {
 
 /// How many documents `query` finds from columns alone, and of how many it must read the objects.
 pub(super) fn told(index: &Index, query: &Value) -> Option<(usize, usize)> {
-    asked(index, query, false)
+    asked(index, ("c", query), false)
 }
 
 /// [`told`] of a query whose scores count.
 pub(super) fn scores_from_columns(index: &Index, query: &Value) -> Option<(usize, usize)> {
-    asked(index, query, true)
+    asked(index, ("c", query), true)
 }
 
-fn asked(index: &Index, query: &Value, is_scored: bool) -> Option<(usize, usize)> {
-    let node =
-        json_tree::parse(&json!({"query": {"nested": {"path": "c", "query": query}}}).to_string());
+/// [`told`] of a query on the objects of a field.
+pub(super) fn asked(
+    index: &Index,
+    (path, query): (&str, &Value),
+    is_scored: bool,
+) -> Option<(usize, usize)> {
+    let body = json!({"query": {"nested": {"path": path, "query": query}}});
+    let node = json_tree::parse(&body.to_string());
     let request = request::search(Some(&node.unwrap()), None, None).unwrap();
     let Query::Nested(nested) = &request.query else {
         panic!("no nested query");
