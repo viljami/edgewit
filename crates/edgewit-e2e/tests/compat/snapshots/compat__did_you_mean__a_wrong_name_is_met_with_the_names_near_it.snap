@@ -10,10 +10,10 @@ POST /P-1/_search {"query":{"trem":{}}}
   400 Bad Request parsing_exception: unknown query [trem]
     <- named_object_not_found_exception: [1:18] unknown field [trem]
   root parsing_exception: unknown query [trem]
-POST /P-1/_search {"query":{"terms_st":{}}}
-  400 Bad Request parsing_exception: unknown query [terms_st] did you mean any of [terms_set, terms]?
-    <- named_object_not_found_exception: [1:22] unknown field [terms_st]
-  root parsing_exception: unknown query [terms_st] did you mean any of [terms_set, terms]?
+POST /P-1/_search {"query":{"match_phras":{}}}
+  400 Bad Request parsing_exception: unknown query [match_phras] did you mean any of [match_phrase, match_phrase_prefix, match_all, match_none]?
+    <- named_object_not_found_exception: [1:25] unknown field [match_phras]
+  root parsing_exception: unknown query [match_phras] did you mean any of [match_phrase, match_phrase_prefix, match_all, match_none]?
 POST /P-1/_search {"query":{"match_al":{}}}
   400 Bad Request parsing_exception: unknown query [match_al] did you mean any of [match_all, match, match_none, match_phrase]?
     <- named_object_not_found_exception: [1:22] unknown field [match_al]
