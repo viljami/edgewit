@@ -4,9 +4,13 @@ use rstest::{fixture, rstest};
 use serde_json::{Value, json};
 
 use super::Method;
-use crate::search::{
-    limits::max_clauses,
-    tests::recorded::{Recorded, Texts},
+use crate::{
+    json_tree,
+    search::{
+        limits::max_clauses,
+        query,
+        tests::recorded::{Recorded, Texts},
+    },
 };
 
 fn recorded() -> Recorded<Value> {
@@ -93,10 +97,15 @@ fn finds_nothing(texts: Texts, #[case] query: Value) {
 /// One text with as many words that start with `do` as `count`.
 fn many(count: usize) -> Texts {
     let words: Vec<String> = (0..count).map(|n| format!("do{n:04}")).collect();
-    let body =
-        json!({"mappings": {"properties": {"t": {"type": "text"}, "k": {"type": "keyword"}}}});
+    let properties = json!({
+        "t": {"type": "text"}, "k": {"type": "keyword"}, "p": {"type": "text", "index_prefixes": {}},
+    });
+    let body = json!({"mappings": {"properties": properties}});
     let texts = Texts::new(&body, &[], &[]);
-    texts.write("0", &json!({"t": words.join(" "), "k": words}));
+    texts.write(
+        "0",
+        &json!({"t": words.join(" "), "p": words.join(" "), "k": words}),
+    );
     texts
 }
 
@@ -146,4 +155,53 @@ fn clauses_of_a_dis_max(#[case] others: usize, #[case] expected: &str) {
     queries.extend((0..others).map(|other| json!({"term": {"t": other.to_string()}})));
     let query = json!({"dis_max": {"queries": queries}});
     assert_eq!(many(max_clauses()).found(&query), expected);
+}
+
+/// `index_prefixes` keeps the starts of two to five letters.
+#[rstest]
+#[case::kept("do", 1)]
+#[case::one_letter_short("d", 1)]
+#[case::longer_than_kept("do0000", 1)]
+fn a_start_that_is_kept_is_one_clause(#[case] start: &str, #[case] others: usize) {
+    let mut should = vec![json!({"prefix": {"p": {"value": start, "rewrite": "scoring_boolean"}}})];
+    should.extend((0..others).map(|other| json!({"term": {"p": other.to_string()}})));
+    let found = many(max_clauses()).found(&json!({"bool": {"should": should}}));
+    assert!(found.starts_with("0:"), "{found}");
+}
+
+#[rstest]
+fn a_scored_pattern_scores_nested_objects(#[values("prefix", "wildcard")] kind: &str) {
+    let words = json!({"type": "nested", "properties": {"t": {"type": "text"}}});
+    let body = json!({"mappings": {"properties": {"o": words}}});
+    let texts = Texts::new(&body, &[], &[]);
+    texts.write("0", &json!({"o": [{"t": "dog"}, {"t": "a dog and a cat"}]}));
+    texts.write("1", &json!({"o": [{"t": "cat"}]}));
+    let pattern = if kind == "prefix" { "do" } else { "do*" };
+    let nested = |query: Value| texts.found(&json!({"nested": {"path": "o", "query": query}}));
+    let scored = nested(json!({kind: {"o.t": {"value": pattern, "rewrite": "scoring_boolean"}}}));
+    assert_eq!(scored, nested(json!({"term": {"o.t": "dog"}})));
+}
+
+#[rstest]
+#[case::leading(false, "*og", "! Failed to parse query [*og]")]
+#[case::allowed(true, "*og", "1:1.00000")]
+#[case::not_leading(false, "d*g", "1:1.00000")]
+fn a_leading_wildcard_may_be_refused(
+    #[case] allowed: bool,
+    #[case] pattern: &str,
+    #[case] expected: &str,
+) {
+    let body = json!({"mappings": {"properties": {"t": {"type": "text"}}}});
+    let texts = Texts::new(&body, &[], &[]);
+    texts.write("1", &json!({"t": "dog"}));
+    let query = json!({"query": pattern, "fields": ["t"], "allow_leading_wildcard": allowed});
+    assert_eq!(texts.found(&json!({ "query_string": query })), expected);
+}
+
+#[rstest]
+#[case::value(json!({"value": null}), "[fuzzy] unexpected token [VALUE_NULL] after [value]")]
+#[case::method(json!({"value": "x", "rewrite": null}), "[fuzzy] unexpected token [VALUE_NULL] after [rewrite]")]
+fn fuzzy_takes_no_null(#[case] body: Value, #[case] reason: &str) {
+    let node = json_tree::parse(&json!({"fuzzy": {"t": body}}).to_string()).unwrap();
+    assert_eq!(query::parse(&node).unwrap_err().reason, reason);
 }
