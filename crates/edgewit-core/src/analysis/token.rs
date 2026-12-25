@@ -1,6 +1,7 @@
 //! What an analyzer turns text into.
 
 use super::budget::Budget;
+use crate::error::IndexError;
 
 /// One token: its text, its position (0-based, counted per analyzed text), its byte offsets in the text, and its
 /// Lucene type, such as `<ALPHANUM>` or `word`.
@@ -15,6 +16,27 @@ pub struct Token {
     pub length: u32,
     /// Lucene's `KeywordAttribute`: stemmers leave the token as it is.
     pub keyword: bool,
+    /// How often the index counts it.
+    pub frequency: u32,
+    /// The bytes that an index keeps with this place of the word.
+    pub payload: Option<Box<[u8]>>,
+}
+
+/// One that a filter makes anew.
+impl Default for Token {
+    fn default() -> Self {
+        Self {
+            text: String::new(),
+            position: 0,
+            start: 0,
+            end: 0,
+            kind: "word",
+            length: 1,
+            keyword: false,
+            frequency: 1,
+            payload: None,
+        }
+    }
 }
 
 /// How far a tokenizer has read when it emits a token.
@@ -49,6 +71,8 @@ pub struct Tokens<'a> {
     pub flat: bool,
     /// What the tokens may still grow by.
     pub budget: Budget,
+    /// Why a filter could not read the token after the last one.
+    pub refused: Option<IndexError>,
 }
 
 impl Tokens<'_> {

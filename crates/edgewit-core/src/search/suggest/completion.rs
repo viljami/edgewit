@@ -204,7 +204,9 @@ impl Completion {
         let text = prefix
             .or(text)
             .ok_or_else(|| IndexError::illegal_argument("The required text option is missing"))?;
-        let mut starts = forms(&field.search_analyzer(), field.reads(), text);
+        let analyzer = field.search_analyzer();
+        analyzer.check(text)?;
+        let mut starts = forms(&analyzer, field.reads(), text);
         Ok(match &self.fuzzy {
             Some(fuzzy) if !starts.is_empty() => {
                 Finds::Near(Near::new(&starts, is_separated, fuzzy))

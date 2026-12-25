@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use super::{budget::Budget, refusal::Refusal, stemmer::Stemmer, token::Tokens};
 use crate::java_regex::{JavaRegex, Replacement};
+use delimited::{Delimited, Encoding, Meaning};
 use grams::Grams;
 use normalization::Normalization;
 use parts::Parts;
@@ -18,6 +19,7 @@ pub(crate) mod cjk;
 mod compound;
 pub mod define;
 pub mod defined;
+mod delimited;
 mod flatten;
 pub mod grams;
 pub mod growth;
@@ -40,6 +42,9 @@ pub const ENGLISH_STOP_WORDS: [&str; 33] = [
     "no", "not", "of", "on", "or", "such", "that", "the", "their", "then", "there", "these",
     "they", "this", "to", "was", "will", "with",
 ];
+
+/// The one reading of a delimited text that never fails.
+const IDENTITY: Meaning = Meaning::Payload(Encoding::Identity);
 
 /// What `lowercase` does with the letters of some languages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,6 +156,10 @@ pub enum Filter {
     Synonyms(Box<Synonyms>),
     /// `flatten_graph`.
     Flatten,
+    /// `delimited_payload` and `delimited_term_freq`.
+    Delimited(Delimited),
+    /// `type_as_payload`: the type of a token as the bytes that an index keeps with it.
+    TypeAsPayload,
     /// `multiplexer`: what each of the chains makes of a word.
     Several(Vec<Vec<Filter>>),
 }
@@ -220,6 +229,12 @@ impl Filter {
             Self::Hunspell(hunspell) => hunspell.apply(tokens),
             Self::Synonyms(synonyms) => synonyms.apply(tokens),
             Self::Flatten => flatten::apply(tokens),
+            Self::Delimited(delimited) => delimited.apply(tokens),
+            Self::TypeAsPayload => {
+                for token in &mut tokens.list {
+                    token.payload = Some(token.kind.as_bytes().into());
+                }
+            }
             Self::Several(chains) => multiplexer::apply(tokens, chains),
             _ => tokens.change(|word| self.change(word)),
         }
@@ -336,6 +351,37 @@ impl Filter {
             | Self::Stem(Stemmer::Persian) => true,
             _ => false,
         }
+    }
+
+    /// Whether the filter, or one in it, is one that `is`.
+    fn has(&self, is: &impl Fn(&Self) -> bool) -> bool {
+        match self {
+            Self::Several(chains) => chains.iter().flatten().any(|filter| filter.has(is)),
+            _ => is(self),
+        }
+    }
+
+    /// Whether the filter sets payloads, which `_analyze` then shows.
+    #[must_use]
+    pub fn has_payloads(&self) -> bool {
+        self.has(&|filter| match filter {
+            Self::Delimited(delimited) => delimited.meaning() != Meaning::Frequency,
+            _ => matches!(filter, Self::TypeAsPayload),
+        })
+    }
+
+    /// Whether the filter sets how often a word counts.
+    #[must_use]
+    pub fn has_frequencies(&self) -> bool {
+        self.has(
+            &|filter| matches!(filter, Self::Delimited(it) if it.meaning() == Meaning::Frequency),
+        )
+    }
+
+    /// Whether there are texts that the filter refuses.
+    #[must_use]
+    pub fn refuses(&self) -> bool {
+        self.has(&|filter| matches!(filter, Self::Delimited(it) if it.meaning() != IDENTITY))
     }
 
     /// Whether the filter reads or sets Lucene's `KeywordAttribute`, which `_analyze` then shows.

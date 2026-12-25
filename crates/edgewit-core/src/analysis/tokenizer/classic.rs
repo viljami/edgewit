@@ -51,8 +51,7 @@ pub fn tokens(text: &str, max: usize) -> Vec<Token> {
                 start,
                 end,
                 kind,
-                length: 1,
-                keyword: false,
+                ..Token::default()
             });
         }
         position += 1;

@@ -180,8 +180,7 @@ impl Shingles {
                 start: end,
                 end,
                 kind: "word",
-                length: 1,
-                keyword: false,
+                ..Token::default()
             }));
         }
         places

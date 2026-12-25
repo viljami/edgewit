@@ -267,7 +267,7 @@ fn relation(join: &Join<'_>, value: &Value, out: &mut Found<'_>) {
 /// Adds what `field` indexes of `value`, which is no array, and the multi-fields of `text`.
 fn scalar(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
     if let Some(counter) = out.mappings.counter(field, path) {
-        let count = counter.count(value).map(Indexed::Long);
+        let count = counter.count(value).and_then(Result::ok).map(Indexed::Long);
         out.values
             .extend(count.map(|count| (path.to_owned(), count)));
         sub_fields(field, path, value, out);

@@ -62,7 +62,7 @@ impl<'a> Gone<'a> {
         analyzers.as_ref().is_some_and(|analyzers| {
             analyzers
                 .iter()
-                .all(|analyzer| analyzer.analyze(text).is_empty())
+                .all(|analyzer| analyzer.finds_nothing(text))
         })
     }
 

@@ -198,13 +198,15 @@ pub fn compile(ctx: &Context<'_>, query: &Intervals) -> Result<Compiled, IndexEr
         mappings,
         index: Some((ctx.searcher, ctx.schema.text)),
     };
-    let source = builder.rule(&query.rule, &query.field).map_err(|error| {
-        if error.kind == ErrorKind::IllegalArgumentException {
-            shard_error(ctx, format!("failed to create query: {}", error.reason))
-        } else {
-            error
-        }
-    })?;
+    let source = builder
+        .rule(&query.rule, &query.field)
+        .map_err(|error| match error.kind {
+            ErrorKind::IllegalArgumentException | ErrorKind::NumberFormatException => {
+                let reason = format!("failed to create query: {}", error.reason);
+                shard_error(ctx, reason).with_caused_by(error)
+            }
+            _ => error,
+        })?;
     Ok(Box::new(IntervalsQuery {
         text: ctx.schema.text,
         field: query.field.clone(),

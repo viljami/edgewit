@@ -149,8 +149,10 @@ impl Rules {
 
     /// The words of `text`, which must follow each other; none when they do not and that is no reason to fail.
     fn phrase(&self, chain: &Chain, text: &str) -> Option<Phrase> {
-        let (steps, _) = chain.run(text).take();
+        let mut tokens = chain.run(text);
+        let (steps, _) = tokens.take();
         let fits = !steps.is_empty()
+            && tokens.refused.is_none()
             && steps
                 .iter()
                 .all(|(step, token)| *step == 1 && !token.text.is_empty());

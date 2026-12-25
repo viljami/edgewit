@@ -70,6 +70,7 @@ impl Builder<'_> {
                     .as_ref()
                     .and_then(|name| self.mappings.analyzers.analyzer(name))
                     .unwrap_or_else(|| field.search_analyzer());
+                analyzer.check(query)?;
                 let source = words(&analyzer.analyze_query(query).0, *together)?;
                 self.filtered(
                     fixed(use_field.as_ref(), source),

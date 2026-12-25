@@ -56,8 +56,7 @@ fn edges(entry: &Entry, words: &[Step], next: &mut u32) -> Vec<Edge> {
                     start: first.start,
                     end: last.end,
                     kind: SYNONYM,
-                    length: 1,
-                    keyword: false,
+                    ..Token::default()
                 })
                 .collect()
         })

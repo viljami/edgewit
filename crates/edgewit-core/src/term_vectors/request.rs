@@ -17,6 +17,8 @@ pub use super::best::Filter;
 pub struct Places {
     pub positions: bool,
     pub offsets: bool,
+    /// The bytes that a filter put with the word.
+    pub payloads: bool,
 }
 
 /// Which counts are shown.
@@ -49,6 +51,7 @@ impl Default for Asked {
             places: Places {
                 positions: true,
                 offsets: true,
+                payloads: true,
             },
             counts: Counts {
                 of_fields: true,
@@ -98,8 +101,7 @@ impl Request {
                 }
                 "offsets" => asked.places.offsets = flag(value)?,
                 "positions" => asked.places.positions = flag(value)?,
-                // Edgewit keeps no payloads.
-                "payloads" => drop(flag(value)?),
+                "payloads" => asked.places.payloads = flag(value)?,
                 "term_statistics" | "termStatistics" => asked.counts.of_words = flag(value)?,
                 "field_statistics" | "fieldStatistics" => asked.counts.of_fields = flag(value)?,
                 "dfs" => {
@@ -243,6 +245,7 @@ impl Asked {
         let mut body = json!({
             "positions": self.places.positions,
             "offsets": self.places.offsets,
+            "payloads": self.places.payloads,
             "field_statistics": self.counts.of_fields,
             "term_statistics": self.counts.of_words,
             "per_field_analyzer": self.analyzers,

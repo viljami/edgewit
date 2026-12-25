@@ -49,6 +49,8 @@ pub enum TooLong {
     Term(String),
     /// All its tokens take more than [`budget::MAX_BYTES`].
     Tokens,
+    /// A filter cannot read it.
+    Refused(Box<IndexError>),
 }
 
 /// An analyzer, which is cheap to clone.
@@ -218,6 +220,12 @@ impl Analyzer {
         self.analyze_to_end(text).0
     }
 
+    /// Whether `text` has no tokens, though the filters can read it.
+    #[must_use]
+    pub fn finds_nothing(&self, text: &str) -> bool {
+        self.analyze(text).is_empty() && self.check(text).is_ok()
+    }
+
     /// The tokens of `text`, and the first position after it, which words left out at its end have too.
     #[must_use]
     pub fn analyze_to_end(&self, text: &str) -> (Vec<Token>, u32) {
@@ -281,10 +289,11 @@ impl Analyzer {
     /// Why `text` cannot be indexed, if so.
     #[must_use]
     pub fn too_long(&self, text: &str) -> Option<TooLong> {
-        if !self.0.chain.may_be_too_long(text.len()) {
+        if !self.0.chain.may_be_too_long(text.len()) && !self.0.chain.refuses() {
             return None;
         }
-        let tokens = self.0.chain.run(text);
+        let mut tokens = self.0.chain.run(text);
+        let refused = tokens.refused.take();
         if tokens.budget.is_spent() {
             return Some(TooLong::Tokens);
         }
@@ -294,7 +303,32 @@ impl Analyzer {
                 found = Some(TooLong::Term(token.text));
             }
         });
-        found
+        found.or(refused.map(|why| TooLong::Refused(Box::new(why))))
+    }
+
+    /// Reads `text` as a search does.
+    ///
+    /// # Errors
+    ///
+    /// Java's for a text that a filter cannot read.
+    pub fn check(&self, text: &str) -> Result<(), IndexError> {
+        if !self.0.chain.refuses() {
+            return Ok(());
+        }
+        self.0.chain.run(text).refused.map_or(Ok(()), Err)
+    }
+
+    /// How often the index counts words of `text` that are there once: the most of one, and all of them together. `None` when no
+    /// filter says so.
+    #[must_use]
+    pub fn frequencies(&self, text: &str) -> Option<(u32, u64)> {
+        let mut filters = self.0.chain.filters.iter();
+        if !filters.any(|filter| filter.part.has_frequencies()) {
+            return None;
+        }
+        let tokens = self.analyze(text);
+        let counts = || tokens.iter().map(|token| token.frequency);
+        Some((counts().max().unwrap_or(1), counts().map(u64::from).sum()))
     }
 }
 

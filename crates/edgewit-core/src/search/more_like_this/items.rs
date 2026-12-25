@@ -59,6 +59,7 @@ impl Item {
             places: Places {
                 positions: false,
                 offsets: false,
+                payloads: false,
             },
             ..Asked::default()
         };

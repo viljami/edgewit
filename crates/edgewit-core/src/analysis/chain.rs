@@ -58,6 +58,7 @@ impl Chain {
                 reads: self.tokenizer.part.reads(),
                 flat: false,
                 budget,
+                refused: None,
             };
         }
         let mut filtered = Filtered::new(text);
@@ -81,6 +82,7 @@ impl Chain {
             reads: self.tokenizer.part.reads(),
             flat: false,
             budget,
+            refused: None,
         }
     }
 
@@ -107,6 +109,12 @@ impl Chain {
         }
         // Another case or a stem of a word can take a few times more bytes.
         tokens.longest > MAX_TERM_BYTES / 4 || spent > MAX_BYTES
+    }
+
+    /// Whether there are texts that a filter refuses.
+    #[must_use]
+    pub fn refuses(&self) -> bool {
+        self.filters.iter().any(|filter| filter.part.refuses())
     }
 
     /// The chain as it reads the rules of a synonym filter after it: without the synonyms of the ones before.

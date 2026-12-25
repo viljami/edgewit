@@ -4,7 +4,6 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use num_traits::AsPrimitive;
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -25,7 +24,7 @@ pub(crate) mod values;
 
 pub use request::{Asked, Request};
 
-use split::{Place, Split};
+use split::{Place, Split, times};
 
 /// The id under which OpenSearch reads a document that is only in the request.
 pub const ONLY_ASKED: &str = "_id_for_tv_api";
@@ -35,12 +34,15 @@ pub const ONLY_ASKED: &str = "_id_for_tv_api";
 struct Kept {
     positions: bool,
     offsets: bool,
+    payloads: bool,
 }
 
 impl Kept {
-    const ALL: Self = Self {
+    /// Of a field that is split again, whose payloads OpenSearch leaves out.
+    const AGAIN: Self = Self {
         positions: true,
         offsets: true,
+        payloads: false,
     };
 
     /// What a field keeps with `term_vector: {given}`.
@@ -48,6 +50,7 @@ impl Kept {
         Self {
             positions: given.contains("positions"),
             offsets: given.contains("offsets"),
+            payloads: given.contains("payloads"),
         }
     }
 }
@@ -75,9 +78,9 @@ pub fn of(
     let mut found = match &asked.document {
         Some(document) => {
             document::check(&Rules::of(meta), ONLY_ASKED, document)?;
-            only_asked(mappings, asked, chosen.as_deref(), source)
+            only_asked(mappings, asked, chosen.as_deref(), source)?
         }
-        None => stored(mappings, asked, chosen.as_deref(), (id, source)),
+        None => stored(mappings, asked, chosen.as_deref(), (id, source))?,
     };
     // One that the document lacks has no words.
     found.retain(|_, field| !field.words.is_empty());
@@ -106,12 +109,10 @@ pub fn words(
     };
     document::check(rules, ONLY_ASKED, document)?;
     let source = Value::Object(document.clone()).to_string();
-    let found = only_asked(mappings, asked, chosen(mappings, asked).as_deref(), &source);
+    let found = only_asked(mappings, asked, chosen(mappings, asked).as_deref(), &source)?;
     let counted = |field: Field| {
         let words = field.words.into_iter();
-        words
-            .map(|(word, places)| (word, places.len().as_()))
-            .collect()
+        words.map(|(word, places)| (word, times(&places))).collect()
     };
     Ok(found
         .into_iter()
@@ -135,7 +136,7 @@ fn stored(
     asked: &Asked,
     chosen: Option<&[String]>,
     (id, source): (&str, &str),
-) -> Fields {
+) -> Result<Fields, IndexError> {
     let is_chosen = |path: &String| chosen.is_none_or(|chosen| chosen.contains(path));
     let mut found = Fields::new();
     let mut again = Vec::new();
@@ -158,21 +159,22 @@ fn stored(
             && (mappings.term_vector(path).is_none() || asked.analyzers.contains_key(path))
     });
     if again.is_empty() {
-        return found;
+        return Ok(found);
     }
     let source = serde_json::from_str(source).unwrap_or_default();
     for path in again {
         let texts = values::at(&source, &path);
         if !texts.is_empty() {
             let split = Split::of(mappings, &path, asked.analyzers.get(&path));
+            split.check(&texts)?;
             let field = Field {
                 words: split.words_again(&texts),
-                kept: Kept::ALL,
+                kept: Kept::AGAIN,
             };
             found.insert(path, field);
         }
     }
-    found
+    Ok(found)
 }
 
 /// The fields of a document that is only in the request.
@@ -181,7 +183,7 @@ fn only_asked(
     asked: &Asked,
     chosen: Option<&[String]>,
     source: &str,
-) -> Fields {
+) -> Result<Fields, IndexError> {
     in_index(mappings, ONLY_ASKED, source)
         .into_iter()
         .filter(|(path, _)| chosen.is_none_or(|chosen| chosen.contains(path)))
@@ -190,11 +192,12 @@ fn only_asked(
                 Some(name) => Split::of(mappings, &path, Some(name)),
                 None => split,
             };
+            split.check(&texts)?;
             let field = Field {
                 words: split.words_again(&texts),
-                kept: Kept::ALL,
+                kept: Kept::AGAIN,
             };
-            (path, field)
+            Ok((path, field))
         })
         .collect()
 }
@@ -292,11 +295,14 @@ fn field_shown(
             term.insert("doc_freq".to_owned(), documents.into());
             term.insert("ttf".to_owned(), times.into());
         }
-        term.insert("term_freq".to_owned(), places.len().into());
-        let positions = asked.places.positions && field.kept.positions;
-        let offsets = asked.places.offsets && field.kept.offsets;
-        if positions || offsets {
-            let tokens = places.iter().map(|place| place.shown(positions, offsets));
+        term.insert("term_freq".to_owned(), times(&places).into());
+        let kept = Kept {
+            positions: asked.places.positions && field.kept.positions,
+            offsets: asked.places.offsets && field.kept.offsets,
+            payloads: asked.places.payloads && field.kept.payloads,
+        };
+        if kept.positions || kept.offsets || kept.payloads {
+            let tokens = places.iter().map(|place| place.shown(kept));
             term.insert("tokens".to_owned(), tokens.collect());
         }
         if let Some(score) = score {

@@ -76,6 +76,7 @@ pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Resu
         single: RefCell::default(),
         paths: RefCell::default(),
         vectors: RefCell::default(),
+        weight: Cell::new(0),
     };
     walk.object(&rules.mappings.properties, "", Level::default(), document)?;
     fields::check_contexts(rules.mappings, document)?;
@@ -99,6 +100,8 @@ struct Walk<'a> {
     paths: RefCell<flat::Paths>,
     /// The paths of the vectors seen outside of `nested` fields.
     vectors: RefCell<Vec<String>>,
+    /// How often its words count by a `delimited_term_freq`.
+    weight: Cell<u64>,
 }
 
 impl Walk<'_> {
@@ -213,8 +216,11 @@ impl Walk<'_> {
                 .refusal(shown, field.name(), value)
                 .with_caused_by(IndexError::illegal_argument(why)));
         }
-        if let Some(value) = value.as_str() {
+        // One that is only in a request is not indexed.
+        let is_indexed = self.id != crate::term_vectors::ONLY_ASKED;
+        if let Some(value) = value.as_str().filter(|_| is_indexed) {
             too_long::check(self.mappings, full, text, value)?;
+            weighed::check(self.mappings, full, text, value, &self.weight)?;
         }
         self.sub_fields(&text.fields, full, at, value)
     }
@@ -267,7 +273,11 @@ impl Walk<'_> {
             }
             _ if let Some(counter) = self.mappings.counter(field, full) => {
                 match counter.count(value) {
-                    Some(_) => Ok(()),
+                    Some(Ok(_)) => Ok(()),
+                    Some(Err(why)) => {
+                        let error = self.refusal(full, "integer", value);
+                        Err(error.with_caused_by(why))
+                    }
                     None => self.no_text(field, full, value),
                 }
             }
@@ -451,25 +461,6 @@ fn is_empty(value: &Value) -> bool {
         .is_some_and(|items| items.iter().all(is_empty))
 }
 
-/// The value as OpenSearch previews it: Java's `toString` of the parsed value (`{x=1}` for an object).
-pub(crate) fn preview(value: &Value) -> String {
-    match value {
-        Value::String(text) => text.clone(),
-        Value::Object(object) => {
-            let fields: Vec<String> = object
-                .iter()
-                .map(|(key, value)| format!("{key}={}", preview(value)))
-                .collect();
-            format!("{{{}}}", fields.join(", "))
-        }
-        Value::Array(items) => {
-            let items: Vec<String> = items.iter().map(preview).collect();
-            format!("[{}]", items.join(", "))
-        }
-        other => other.to_string(),
-    }
-}
-
 mod cause;
 mod features;
 mod fits;
@@ -477,17 +468,20 @@ mod joined;
 mod level;
 pub(crate) mod object;
 mod percolator;
+mod preview;
 mod ranges;
 mod rules;
 mod shapes;
 pub(crate) mod spread;
 mod too_long;
 mod vectors;
+mod weighed;
 
 pub(crate) use cause::of_number_or_text as cause_of;
 pub(crate) use fits::fits;
 pub use joined::Routed;
 use level::Level;
+pub(crate) use preview::preview;
 pub use rules::Rules;
 
 #[cfg(test)]

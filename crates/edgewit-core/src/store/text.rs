@@ -28,6 +28,9 @@ const TOKEN_SEP: char = '\u{1F}';
 /// Separates a token's position from its text.
 const POSITION_SEP: char = '\u{1E}';
 
+/// Separates how often a token counts from its position, when that is more than once.
+const TIMES_SEP: char = '*';
+
 /// The tokenizers of an index with [`TOKENIZER`].
 #[must_use]
 pub fn tokenizers() -> TokenizerManager {
@@ -110,6 +113,12 @@ fn encode(values: &[&str], analyzer: &Analyzer) -> (String, u32, u32) {
             encoded.push(TOKEN_SEP);
         }
         encoded.push_str(&token.position.to_string());
+        let mut times = 1;
+        if token.frequency > 1 && !analyzer.keeps_once() {
+            times = token.frequency;
+            encoded.push(TIMES_SEP);
+            encoded.push_str(&times.to_string());
+        }
         encoded.push(POSITION_SEP);
         encoded.extend(
             token
@@ -120,8 +129,9 @@ fn encode(values: &[&str], analyzer: &Analyzer) -> (String, u32, u32) {
         // The length of a text whose words are kept once is how many it has, wherever they are.
         if last == Some(token.position) && !analyzer.keeps_once() {
             shared += 1;
+            length += times - 1;
         } else {
-            length += 1;
+            length += times;
         }
         last = Some(token.position);
     });
@@ -139,6 +149,7 @@ impl Tokenizer for Positioned {
         PositionedStream {
             parts: text.split(TOKEN_SEP),
             token: Token::default(),
+            again: 0,
         }
     }
 }
@@ -146,17 +157,25 @@ impl Tokenizer for Positioned {
 struct PositionedStream<'a> {
     parts: std::str::Split<'a, char>,
     token: Token,
+    /// How often `token` still counts.
+    again: u32,
 }
 
 impl TokenStream for PositionedStream<'_> {
     fn advance(&mut self) -> bool {
+        if let Some(left) = self.again.checked_sub(1) {
+            self.again = left;
+            return true;
+        }
         for part in self.parts.by_ref() {
             let Some((position, text)) = part.split_once(POSITION_SEP) else {
                 continue;
             };
-            let Ok(position) = position.parse() else {
+            let (position, times) = position.split_once(TIMES_SEP).unwrap_or((position, "1"));
+            let (Ok(position), Ok(times)) = (position.parse(), times.parse::<u32>()) else {
                 continue;
             };
+            self.again = times.saturating_sub(1);
             self.token.position = position;
             self.token.position_length = 1;
             self.token.text.clear();

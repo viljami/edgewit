@@ -77,7 +77,7 @@ fn push(found: &mut Vec<Step>, words: Vec<Added>, mut step: u32, (start, end): (
             end: word.end.unwrap_or(end),
             kind: SYNONYM,
             length: word.length,
-            keyword: false,
+            ..Token::default()
         };
         found.push((std::mem::take(&mut step), token));
     }
