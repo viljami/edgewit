@@ -1,0 +1,2078 @@
+[
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.number_of_shards\": 0}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [0] for setting [index.number_of_shards] must be >= 1;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.number_of_shards\": 0}}}",
+    "illegal_argument_exception Failed to parse value [0] for setting [index.number_of_shards] must be >= 1"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.number_of_shards\": 0}}",
+    "illegal_argument_exception Failed to parse value [0] for setting [index.number_of_shards] must be >= 1"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.number_of_shards\": \"x\"}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [x] for setting [index.number_of_shards];]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.number_of_shards\": \"x\"}}}",
+    "illegal_argument_exception Failed to parse value [x] for setting [index.number_of_shards] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.number_of_shards\": \"x\"}}",
+    "illegal_argument_exception Failed to parse value [x] for setting [index.number_of_shards] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.number_of_replicas\": -1}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [-1] for setting [index.number_of_replicas] must be >= 0;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.number_of_replicas\": -1}}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.number_of_replicas] must be >= 0"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.number_of_replicas\": -1}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.number_of_replicas] must be >= 0"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.number_of_replicas\": \"x\"}}}",
+    "settings_exception Failed to parse int setting [index.number_of_replicas] with value [x] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.number_of_replicas\": \"x\"}}}",
+    "illegal_argument_exception Failed to parse value [x] for setting [index.number_of_replicas] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.number_of_replicas\": \"x\"}}",
+    "illegal_argument_exception Failed to parse value [x] for setting [index.number_of_replicas] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.zz\": 1}}}",
+    "settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.zz\": 1}}}",
+    "settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.zz\": 1}}",
+    "settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"zz\": 1}}}",
+    "settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"zz\": 1}}}",
+    "settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"zz\": 1}}",
+    "settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.refresh_interval\": \"1q\"}}}",
+    "illegal_argument_exception failed to parse setting [index.refresh_interval] with value [1q] as a time value: unit is missing or unrecognized"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.refresh_interval\": \"1q\"}}}",
+    "illegal_argument_exception failed to parse setting [index.refresh_interval] with value [1q] as a time value: unit is missing or unrecognized"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.refresh_interval\": \"1q\"}}",
+    "illegal_argument_exception failed to parse setting [index.refresh_interval] with value [1q] as a time value: unit is missing or unrecognized"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.refresh_interval\": -5}}}",
+    "illegal_argument_exception failed to parse setting [index.refresh_interval] with value [-5] as a time value: unit is missing or unrecognized"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.refresh_interval\": -5}}}",
+    "illegal_argument_exception failed to parse setting [index.refresh_interval] with value [-5] as a time value: unit is missing or unrecognized"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.refresh_interval\": -5}}",
+    "illegal_argument_exception failed to parse setting [index.refresh_interval] with value [-5] as a time value: unit is missing or unrecognized"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.max_result_window\": 0}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [0] for setting [index.max_result_window] must be >= 1;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.max_result_window\": 0}}}",
+    "illegal_argument_exception Failed to parse value [0] for setting [index.max_result_window] must be >= 1"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.max_result_window\": 0}}",
+    "illegal_argument_exception Failed to parse value [0] for setting [index.max_result_window] must be >= 1"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.number_of_shards\": 2000}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [2000] for setting [index.number_of_shards] must be <= 1024;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.number_of_shards\": 2000}}}",
+    "illegal_argument_exception Failed to parse value [2000] for setting [index.number_of_shards] must be <= 1024"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.number_of_shards\": 2000}}",
+    "illegal_argument_exception Failed to parse value [2000] for setting [index.number_of_shards] must be <= 1024"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.number_of_shards\": 0, \"index.number_of_replicas\": -1}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [-1] for setting [index.number_of_replicas] must be >= 0;2: Failed to parse value [0] for setting [index.number_of_shards] must be >= 1;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.number_of_shards\": 0, \"index.number_of_replicas\": -1}}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.number_of_replicas] must be >= 0 + illegal_argument_exception Failed to parse value [0] for setting [index.number_of_shards] must be >= 1"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.number_of_shards\": 0, \"index.number_of_replicas\": -1}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.number_of_replicas] must be >= 0 + illegal_argument_exception Failed to parse value [0] for setting [index.number_of_shards] must be >= 1"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.zz\": 1, \"index.yy\": 2}}}",
+    "settings_exception unknown setting [index.yy] please check that any required plugins are installed, or check the breaking changes documentation for removed settings + settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.zz\": 1, \"index.yy\": 2}}}",
+    "settings_exception unknown setting [index.yy] please check that any required plugins are installed, or check the breaking changes documentation for removed settings + settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.zz\": 1, \"index.yy\": 2}}",
+    "settings_exception unknown setting [index.yy] please check that any required plugins are installed, or check the breaking changes documentation for removed settings + settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.codec\": \"zz\"}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: unknown value for [index.codec] must be one of [default, lz4, best_compression, zlib] but was: zz;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.codec\": \"zz\"}}}",
+    "illegal_argument_exception unknown value for [index.codec] must be one of [default, lz4, best_compression, zlib] but was: zz"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.codec\": \"zz\"}}",
+    "illegal_argument_exception unknown value for [index.codec] must be one of [default, lz4, best_compression, zlib] but was: zz"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.blocks.read\": \"maybe\"}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [maybe] as only [true] or [false] are allowed.;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.blocks.read\": \"maybe\"}}}",
+    "illegal_argument_exception Failed to parse value [maybe] as only [true] or [false] are allowed."
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.blocks.read\": \"maybe\"}}",
+    "illegal_argument_exception Failed to parse value [maybe] as only [true] or [false] are allowed."
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.uuid\": \"x\"}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: private index setting [index.uuid] can not be set explicitly;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.uuid\": \"x\"}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: private index setting [index.uuid] can not be set explicitly;]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.uuid\": \"x\"}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: private index setting [index.uuid] can not be set explicitly;]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.hidden\": \"x\"}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [x] as only [true] or [false] are allowed.;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.hidden\": \"x\"}}}",
+    "illegal_argument_exception Failed to parse value [x] as only [true] or [false] are allowed."
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.hidden\": \"x\"}}",
+    "illegal_argument_exception Failed to parse value [x] as only [true] or [false] are allowed."
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.analysis.analyzer.a.type\": \"zz\"}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception Unknown analyzer type [zz] for [a]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.analysis.analyzer.a.type\": \"zz\"}}}",
+    "illegal_argument_exception Unknown analyzer type [zz] for [a]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.analysis.analyzer.a.type\": \"zz\"}}",
+    "illegal_argument_exception Unknown analyzer type [zz] for [a]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.analysis.analyzer.a.tokenizer\": \"zz\"}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception Failed to build analyzers: [a] + illegal_argument_exception [a] Custom Analyzer [a] failed to find tokenizer under name [zz] <- illegal_argument_exception Custom Analyzer [a] failed to find tokenizer under name [zz]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.analysis.analyzer.a.tokenizer\": \"zz\"}}}",
+    "illegal_argument_exception Failed to build analyzers: [a] + illegal_argument_exception [a] Custom Analyzer [a] failed to find tokenizer under name [zz] <- illegal_argument_exception Custom Analyzer [a] failed to find tokenizer under name [zz]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.analysis.analyzer.a.tokenizer\": \"zz\"}}",
+    "illegal_argument_exception Failed to build analyzers: [a] + illegal_argument_exception [a] Custom Analyzer [a] failed to find tokenizer under name [zz] <- illegal_argument_exception Custom Analyzer [a] failed to find tokenizer under name [zz]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.analysis.analyzer.a\": {\"type\": \"custom\"}}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception Failed to build analyzers: [a] + illegal_argument_exception [a] Custom Analyzer [a] must be configured with a tokenizer <- illegal_argument_exception Custom Analyzer [a] must be configured with a tokenizer"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.analysis.analyzer.a\": {\"type\": \"custom\"}}}}",
+    "illegal_argument_exception Failed to build analyzers: [a] + illegal_argument_exception [a] Custom Analyzer [a] must be configured with a tokenizer <- illegal_argument_exception Custom Analyzer [a] must be configured with a tokenizer"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.analysis.analyzer.a\": {\"type\": \"custom\"}}}",
+    "illegal_argument_exception Failed to build analyzers: [a] + illegal_argument_exception [a] Custom Analyzer [a] must be configured with a tokenizer <- illegal_argument_exception Custom Analyzer [a] must be configured with a tokenizer"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.analysis.filter.a\": {\"type\": \"zz\"}}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception Unknown filter type [zz] for [a]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.analysis.filter.a\": {\"type\": \"zz\"}}}}",
+    "illegal_argument_exception Unknown filter type [zz] for [a]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.analysis.filter.a\": {\"type\": \"zz\"}}}",
+    "illegal_argument_exception Unknown filter type [zz] for [a]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.number_of_routing_shards\": 3, \"index.number_of_shards\": 2}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: the number of source shards [2] must be a factor of [3];]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.number_of_routing_shards\": 3, \"index.number_of_shards\": 2}}}",
+    "illegal_argument_exception the number of source shards [2] must be a factor of [3]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.number_of_routing_shards\": 3, \"index.number_of_shards\": 2}}",
+    "illegal_argument_exception the number of source shards [2] must be a factor of [3]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.sort.field\": [\"a\"], \"index.sort.order\": [\"x\"]}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Illegal sort order:x;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.sort.field\": [\"a\"], \"index.sort.order\": [\"x\"]}}}",
+    "illegal_argument_exception Illegal sort order:x"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.sort.field\": [\"a\"], \"index.sort.order\": [\"x\"]}}",
+    "illegal_argument_exception Illegal sort order:x"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.max_ngram_diff\": -1}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [-1] for setting [index.max_ngram_diff] must be >= 0;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.max_ngram_diff\": -1}}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.max_ngram_diff] must be >= 0"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.max_ngram_diff\": -1}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.max_ngram_diff] must be >= 0"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.mapping.total_fields.limit\": -1}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [-1] for setting [index.mapping.total_fields.limit] must be >= 0;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.mapping.total_fields.limit\": -1}}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.mapping.total_fields.limit] must be >= 0"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.mapping.total_fields.limit\": -1}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.mapping.total_fields.limit] must be >= 0"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.auto_expand_replicas\": \"zz\"}}}",
+    "illegal_argument_exception failed to parse [index.auto_expand_replicas] from value: [zz] at index -1"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.auto_expand_replicas\": \"zz\"}}}",
+    "illegal_argument_exception failed to parse [index.auto_expand_replicas] from value: [zz] at index -1"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.auto_expand_replicas\": \"zz\"}}",
+    "illegal_argument_exception failed to parse [index.auto_expand_replicas] from value: [zz] at index -1"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.translog.durability\": \"zz\"}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: No enum constant org.opensearch.index.translog.Translog.Durability.ZZ;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.translog.durability\": \"zz\"}}}",
+    "illegal_argument_exception No enum constant org.opensearch.index.translog.Translog.Durability.ZZ"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.translog.durability\": \"zz\"}}",
+    "illegal_argument_exception No enum constant org.opensearch.index.translog.Translog.Durability.ZZ"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.similarity.default.type\": \"zz\"}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception Unknown Similarity type [zz] for [default]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.similarity.default.type\": \"zz\"}}}",
+    "illegal_argument_exception Unknown Similarity type [zz] for [default]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.similarity.default.type\": \"zz\"}}",
+    "illegal_argument_exception Unknown Similarity type [zz] for [default]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.lifecycle.name\": \"x\"}}}",
+    "settings_exception unknown setting [index.lifecycle.name] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.lifecycle.name\": \"x\"}}}",
+    "settings_exception unknown setting [index.lifecycle.name] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.lifecycle.name\": \"x\"}}",
+    "settings_exception unknown setting [index.lifecycle.name] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.provided_name\": \"x\"}}}",
+    "settings_exception unknown setting [index.provided_name] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.provided_name\": \"x\"}}}",
+    "settings_exception unknown setting [index.provided_name] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.provided_name\": \"x\"}}",
+    "settings_exception unknown setting [index.provided_name] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.priority\": -1}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [-1] for setting [index.priority] must be >= 0;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.priority\": -1}}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.priority] must be >= 0"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.priority\": -1}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.priority] must be >= 0"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.refresh_interval\": \"1q\", \"index.zz\": 1}}}",
+    "illegal_argument_exception failed to parse setting [index.refresh_interval] with value [1q] as a time value: unit is missing or unrecognized"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.refresh_interval\": \"1q\", \"index.zz\": 1}}}",
+    "illegal_argument_exception failed to parse setting [index.refresh_interval] with value [1q] as a time value: unit is missing or unrecognized + settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"settings\": {\"index.refresh_interval\": \"1q\", \"index.zz\": 1}}",
+    "illegal_argument_exception failed to parse setting [index.refresh_interval] with value [1q] as a time value: unit is missing or unrecognized + settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": {\"properties\": {\"a\": {\"type\": \"zz\"}}}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception invalid composite mappings for [refused-definitions] <- mapper_parsing_exception Failed to parse mapping [_doc]: No handler for type [zz] declared on field [a] <- mapper_parsing_exception No handler for type [zz] declared on field [a]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": {\"properties\": {\"a\": {\"type\": \"zz\"}}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: No handler for type [zz] declared on field [a] <- mapper_parsing_exception No handler for type [zz] declared on field [a]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"mappings\": {\"properties\": {\"a\": {\"type\": \"zz\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: No handler for type [zz] declared on field [a] <- mapper_parsing_exception No handler for type [zz] declared on field [a]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": {\"properties\": {\"a\": {\"type\": \"text\", \"analyzer\": \"zz\"}}}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception invalid composite mappings for [refused-definitions] <- mapper_parsing_exception Failed to parse mapping [_doc]: analyzer [zz] has not been configured in mappings <- illegal_argument_exception analyzer [zz] has not been configured in mappings"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": {\"properties\": {\"a\": {\"type\": \"text\", \"analyzer\": \"zz\"}}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: analyzer [zz] has not been configured in mappings <- illegal_argument_exception analyzer [zz] has not been configured in mappings"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"mappings\": {\"properties\": {\"a\": {\"type\": \"text\", \"analyzer\": \"zz\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: analyzer [zz] has not been configured in mappings <- illegal_argument_exception analyzer [zz] has not been configured in mappings"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": {\"properties\": 3}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception invalid composite mappings for [refused-definitions] <- mapper_parsing_exception Failed to parse mapping [_doc]: properties must be a map type <- parse_exception properties must be a map type"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": {\"properties\": 3}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: properties must be a map type <- parse_exception properties must be a map type"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"mappings\": {\"properties\": 3}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: properties must be a map type <- parse_exception properties must be a map type"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": {\"zz\": 1}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception invalid composite mappings for [refused-definitions] <- mapper_parsing_exception Failed to parse mapping [_doc]: Root mapping definition has unsupported parameters:  [zz : 1] <- mapper_parsing_exception Root mapping definition has unsupported parameters:  [zz : 1]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": {\"zz\": 1}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Root mapping definition has unsupported parameters:  [zz : 1] <- mapper_parsing_exception Root mapping definition has unsupported parameters:  [zz : 1]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"mappings\": {\"zz\": 1}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Root mapping definition has unsupported parameters:  [zz : 1] <- mapper_parsing_exception Root mapping definition has unsupported parameters:  [zz : 1]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": {\"properties\": {\"a\": {}}}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception invalid composite mappings for [refused-definitions] <- mapper_parsing_exception Failed to parse mapping [_doc]: No type specified for field [a] <- mapper_parsing_exception No type specified for field [a]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": {\"properties\": {\"a\": {}}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: No type specified for field [a] <- mapper_parsing_exception No type specified for field [a]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"mappings\": {\"properties\": {\"a\": {}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: No type specified for field [a] <- mapper_parsing_exception No type specified for field [a]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": {\"properties\": {\"a\": {\"type\": \"keyword\", \"zz\": 1}}}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception invalid composite mappings for [refused-definitions] <- mapper_parsing_exception Failed to parse mapping [_doc]: unknown parameter [zz] on mapper [a] of type [keyword] <- mapper_parsing_exception unknown parameter [zz] on mapper [a] of type [keyword]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": {\"properties\": {\"a\": {\"type\": \"keyword\", \"zz\": 1}}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: unknown parameter [zz] on mapper [a] of type [keyword] <- mapper_parsing_exception unknown parameter [zz] on mapper [a] of type [keyword]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"mappings\": {\"properties\": {\"a\": {\"type\": \"keyword\", \"zz\": 1}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: unknown parameter [zz] on mapper [a] of type [keyword] <- mapper_parsing_exception unknown parameter [zz] on mapper [a] of type [keyword]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": {\"dynamic\": \"zz\"}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception invalid composite mappings for [refused-definitions] <- mapper_parsing_exception Failed to parse mapping [_doc]: Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": {\"dynamic\": \"zz\"}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"mappings\": {\"dynamic\": \"zz\"}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": {\"dynamic_templates\": [{\"a\": {}}]}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception invalid composite mappings for [refused-definitions] <- mapper_parsing_exception Failed to parse mapping [_doc]: template must have match, path_match or match_mapping_type set {} <- mapper_parsing_exception template must have match, path_match or match_mapping_type set {}"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": {\"dynamic_templates\": [{\"a\": {}}]}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: template must have match, path_match or match_mapping_type set {} <- mapper_parsing_exception template must have match, path_match or match_mapping_type set {}"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"mappings\": {\"dynamic_templates\": [{\"a\": {}}]}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: template must have match, path_match or match_mapping_type set {} <- mapper_parsing_exception template must have match, path_match or match_mapping_type set {}"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": {\"_routing\": {\"required\": \"zz\"}}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception invalid composite mappings for [refused-definitions] <- mapper_parsing_exception Failed to parse mapping [_doc]: Failed to parse value [zz] as only [true] or [false] are allowed. <- illegal_argument_exception Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": {\"_routing\": {\"required\": \"zz\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Failed to parse value [zz] as only [true] or [false] are allowed. <- illegal_argument_exception Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"mappings\": {\"_routing\": {\"required\": \"zz\"}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Failed to parse value [zz] as only [true] or [false] are allowed. <- illegal_argument_exception Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": {\"properties\": {\"a\": {\"type\": \"alias\", \"path\": \"zz\"}}}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception invalid composite mappings for [refused-definitions] <- mapper_parsing_exception Invalid [path] value [zz] for field alias [a]: an alias must refer to an existing field in the mappings."
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": {\"properties\": {\"a\": {\"type\": \"alias\", \"path\": \"zz\"}}}}}",
+    "mapper_parsing_exception Invalid [path] value [zz] for field alias [a]: an alias must refer to an existing field in the mappings."
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"mappings\": {\"properties\": {\"a\": {\"type\": \"alias\", \"path\": \"zz\"}}}}",
+    "mapper_parsing_exception Invalid [path] value [zz] for field alias [a]: an alias must refer to an existing field in the mappings."
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": []}}",
+    "x_content_parse_exception [1:72] [index_template] failed to parse field [template] <- x_content_parse_exception [1:72] [template] mappings doesn't support values of type: START_ARRAY"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": []}}",
+    "x_content_parse_exception [1:27] [component_template] failed to parse field [template] <- x_content_parse_exception [1:27] [template] mappings doesn't support values of type: START_ARRAY"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": 3}}",
+    "x_content_parse_exception [1:72] [index_template] failed to parse field [template] <- x_content_parse_exception [1:72] [template] mappings doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": 3}}",
+    "x_content_parse_exception [1:27] [component_template] failed to parse field [template] <- x_content_parse_exception [1:27] [template] mappings doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": \"x\"}}",
+    "x_content_parse_exception [1:72] [index_template] failed to parse field [template] <- x_content_parse_exception [1:72] [template] mappings doesn't support values of type: VALUE_STRING"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": \"x\"}}",
+    "x_content_parse_exception [1:27] [component_template] failed to parse field [template] <- x_content_parse_exception [1:27] [template] mappings doesn't support values of type: VALUE_STRING"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": {\"_doc\": {\"properties\": {\"a\": {\"type\": \"zz\"}}}}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception invalid composite mappings for [refused-definitions] <- mapper_parsing_exception Failed to parse mapping [_doc]: Root mapping definition has unsupported parameters:  [_doc : {properties={a={type=zz}}}] <- mapper_parsing_exception Root mapping definition has unsupported parameters:  [_doc : {properties={a={type=zz}}}]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": {\"_doc\": {\"properties\": {\"a\": {\"type\": \"zz\"}}}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Root mapping definition has unsupported parameters:  [_doc : {properties={a={type=zz}}}] <- mapper_parsing_exception Root mapping definition has unsupported parameters:  [_doc : {properties={a={type=zz}}}]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"mappings\": {\"_doc\": {\"properties\": {\"a\": {\"type\": \"zz\"}}}}}",
+    "illegal_argument_exception The mapping definition cannot be nested under a type"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": {\"properties\": {\"\": {\"type\": \"text\"}}}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception invalid composite mappings for [refused-definitions] <- mapper_parsing_exception Failed to parse mapping [_doc]: name cannot be empty string <- illegal_argument_exception name cannot be empty string"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": {\"properties\": {\"\": {\"type\": \"text\"}}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: name cannot be empty string <- illegal_argument_exception name cannot be empty string"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"mappings\": {\"properties\": {\"\": {\"type\": \"text\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: name cannot be empty string <- illegal_argument_exception name cannot be empty string"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"mappings\": {\"properties\": {\"a..b\": {\"type\": \"text\"}}}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception invalid composite mappings for [refused-definitions] <- mapper_parsing_exception Failed to parse mapping [_doc]: name cannot be empty string <- illegal_argument_exception name cannot be empty string"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"mappings\": {\"properties\": {\"a..b\": {\"type\": \"text\"}}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: name cannot be empty string <- illegal_argument_exception name cannot be empty string"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"mappings\": {\"properties\": {\"a..b\": {\"type\": \"text\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: name cannot be empty string <- illegal_argument_exception name cannot be empty string"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"aliases\": {\"a\": {\"filter\": {\"zz\": {}}}}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception failed to parse filter for alias [a] <- parsing_exception@1:7 unknown query [zz] <- named_object_not_found_exception [1:7] unknown field [zz]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"aliases\": {\"a\": {\"filter\": {\"term\": {\"k\": []}}}}}}",
+    "illegal_argument_exception composable template [refused-definitions] template after composition is invalid <- illegal_argument_exception failed to parse filter for alias [a] <- parsing_exception@1:14 [term] query does not support array of values"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"aliases\": {\"\": {}}}}",
+    "illegal_argument_exception alias name is required"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"aliases\": {\"\": {}}}}",
+    "illegal_argument_exception alias name is required"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"aliases\": {\"\": {}}}",
+    "illegal_argument_exception alias name is required"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"aliases\": {\"A B\": {}}}}",
+    "invalid_alias_name_exception Invalid alias name [A B]: must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"aliases\": {\"A B\": {}}}}",
+    "invalid_alias_name_exception Invalid alias name [A B]: must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"aliases\": {\"A B\": {}}}",
+    "invalid_alias_name_exception Invalid alias name [A B]: must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"aliases\": {\"a\": 3}}",
+    "illegal_argument_exception No alias is specified"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"aliases\": 3}}",
+    "x_content_parse_exception [1:71] [index_template] failed to parse field [template] <- x_content_parse_exception [1:71] [template] aliases doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"aliases\": 3}}",
+    "x_content_parse_exception [1:26] [component_template] failed to parse field [template] <- x_content_parse_exception [1:26] [template] aliases doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"aliases\": {\"a,b\": {}}}}",
+    "invalid_alias_name_exception Invalid alias name [a,b]: must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"aliases\": {\"a,b\": {}}}}",
+    "invalid_alias_name_exception Invalid alias name [a,b]: must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"aliases\": {\"a,b\": {}}}",
+    "invalid_alias_name_exception Invalid alias name [a,b]: must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"aliases\": {\"x*\": {}}}}",
+    "invalid_alias_name_exception Invalid alias name [x*]: must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"aliases\": {\"x*\": {}}}}",
+    "invalid_alias_name_exception Invalid alias name [x*]: must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"aliases\": {\"x*\": {}}}",
+    "invalid_alias_name_exception Invalid alias name [x*]: must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{}",
+    "illegal_argument_exception Required [index_patterns]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": null}",
+    "x_content_parse_exception [1:20] [index_template] index_patterns doesn't support values of type: VALUE_NULL"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": 3}",
+    "x_content_parse_exception [1:20] [index_template] index_patterns doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"a b\"]}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: index_patterns [a b] must not contain a space;2: index_pattern [a b] must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?];]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"_a\"]}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: index_pattern [_a] must not start with '_';]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"a,b\"]}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: index_pattern [a,b] must not contain a ',';2: index_pattern [a,b] must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?];]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"a#\"]}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: index_pattern [a#] must not contain a '#';]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"zz\": 1}",
+    "x_content_parse_exception [1:47] [index_template] unknown field [zz]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"priority\": -1}",
+    "action_request_validation_exception Validation Failed: 1: index template priority must be >= 0;"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"priority\": \"x\"}",
+    "x_content_parse_exception [1:59] [index_template] failed to parse field [priority] <- illegal_argument_exception For input string: \"x\""
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"version\": \"x\"}",
+    "x_content_parse_exception [1:58] [index_template] failed to parse field [version] <- illegal_argument_exception For input string: \"x\""
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"_meta\": 3}",
+    "x_content_parse_exception [1:56] [index_template] _meta doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"composed_of\": 3}",
+    "x_content_parse_exception [1:62] [index_template] composed_of doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"data_stream\": 3}",
+    "x_content_parse_exception [1:62] [index_template] data_stream doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"data_stream\": {\"timestamp_field\": {}}}",
+    "x_content_parse_exception [1:83] [index_template] failed to parse field [data_stream] <- x_content_parse_exception [1:83] [data_stream_template] failed to parse field [timestamp_field] <- illegal_argument_exception Required [name]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": 3}",
+    "x_content_parse_exception [1:59] [index_template] template doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"zz\": 1}}",
+    "x_content_parse_exception [1:66] [index_template] failed to parse field [template] <- x_content_parse_exception [1:60] [template] unknown field [zz]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"a b\", \"A\"], \"priority\": -1}",
+    "action_request_validation_exception Validation Failed: 1: index template priority must be >= 0;"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"priority\": -1, \"template\": {\"settings\": {\"index.zz\": 1}}}",
+    "action_request_validation_exception Validation Failed: 1: index template priority must be >= 0;"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": 3}}",
+    "x_content_parse_exception [1:72] [index_template] failed to parse field [template] <- x_content_parse_exception [1:72] [template] settings doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index\": 3}}}",
+    "settings_exception unknown setting [index.index] did you mean any of [index.hidden, index.codec]?"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": null}",
+    "x_content_parse_exception [1:59] [index_template] template doesn't support values of type: VALUE_NULL"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{}",
+    "illegal_argument_exception Required [template]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": 3}",
+    "x_content_parse_exception [1:14] [component_template] template doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": null}",
+    "x_content_parse_exception [1:14] [component_template] template doesn't support values of type: VALUE_NULL"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"zz\": 1}",
+    "x_content_parse_exception [1:2] [component_template] unknown field [zz]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"zz\": 1}}",
+    "x_content_parse_exception [1:21] [component_template] failed to parse field [template] <- x_content_parse_exception [1:15] [template] unknown field [zz]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {}, \"version\": \"x\"}",
+    "x_content_parse_exception [1:29] [component_template] failed to parse field [version] <- illegal_argument_exception For input string: \"x\""
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {}, \"_meta\": 3}",
+    "x_content_parse_exception [1:27] [component_template] _meta doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{}",
+    "action_request_validation_exception Validation Failed: 1: index patterns are missing;"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": []}",
+    "action_request_validation_exception Validation Failed: 1: index patterns are missing;"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": null}",
+    "illegal_argument_exception Malformed [template] value, should be a string or a list of strings"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": 3}",
+    "illegal_argument_exception Malformed [template] value, should be a string or a list of strings"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"a b\"]}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: index_patterns [a b] must not contain a space;2: index_pattern [a b] must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?];]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"_a\"]}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: index_pattern [_a] must not start with '_';]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"a,b\"]}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: index_pattern [a,b] must not contain a ',';2: index_pattern [a,b] must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?];]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"a#\"]}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: index_pattern [a#] must not contain a '#';]"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"zz\": 1}",
+    "parse_exception unknown key [zz] in the template "
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"order\": \"x\"}",
+    "number_format_exception For input string: \"x\""
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"version\": \"x\"}",
+    "illegal_argument_exception Malformed [version] value, should be an integer"
+  ],
+  [
+    "legacy",
+    "refused-definitions",
+    "{\"index_patterns\": [\"a b\", \"A\"], \"order\": -1}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: index_patterns [a b] must not contain a space;2: index_pattern [a b] must not contain the following characters [ , \", *, \\, <, |, ,, >, /, ?];]"
+  ],
+  [
+    "index",
+    "A",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [A] invalid, cause [Validation Failed: 1: name must be lower cased;]"
+  ],
+  [
+    "component",
+    "A",
+    "{\"template\": {}}",
+    "invalid_index_template_exception index_template [A] invalid, cause [Validation Failed: 1: name must be lower cased;]"
+  ],
+  [
+    "legacy",
+    "A",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [A] invalid, cause [Validation Failed: 1: name must be lower cased;]"
+  ],
+  [
+    "index",
+    "_a",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [_a] invalid, cause [Validation Failed: 1: name must not start with '_';]"
+  ],
+  [
+    "component",
+    "_a",
+    "{\"template\": {}}",
+    "invalid_index_template_exception index_template [_a] invalid, cause [Validation Failed: 1: name must not start with '_';]"
+  ],
+  [
+    "legacy",
+    "_a",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [_a] invalid, cause [Validation Failed: 1: name must not start with '_';]"
+  ],
+  [
+    "index",
+    "a b",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [a b] invalid, cause [Validation Failed: 1: name must not contain a space;]"
+  ],
+  [
+    "component",
+    "a b",
+    "{\"template\": {}}",
+    "invalid_index_template_exception index_template [a b] invalid, cause [Validation Failed: 1: name must not contain a space;]"
+  ],
+  [
+    "legacy",
+    "a b",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [a b] invalid, cause [Validation Failed: 1: name must not contain a space;]"
+  ],
+  [
+    "index",
+    "a,b",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [a,b] invalid, cause [Validation Failed: 1: name must not contain a ',';]"
+  ],
+  [
+    "component",
+    "a,b",
+    "{\"template\": {}}",
+    "invalid_index_template_exception index_template [a,b] invalid, cause [Validation Failed: 1: name must not contain a ',';]"
+  ],
+  [
+    "legacy",
+    "a,b",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [a,b] invalid, cause [Validation Failed: 1: name must not contain a ',';]"
+  ],
+  [
+    "index",
+    "a#",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [a#] invalid, cause [Validation Failed: 1: name must not contain a '#';]"
+  ],
+  [
+    "component",
+    "a#",
+    "{\"template\": {}}",
+    "invalid_index_template_exception index_template [a#] invalid, cause [Validation Failed: 1: name must not contain a '#';]"
+  ],
+  [
+    "legacy",
+    "a#",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [a#] invalid, cause [Validation Failed: 1: name must not contain a '#';]"
+  ],
+  [
+    "index",
+    "a*",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [a*] invalid, cause [Validation Failed: 1: name must not contain a '*';]"
+  ],
+  [
+    "component",
+    "a*",
+    "{\"template\": {}}",
+    "invalid_index_template_exception index_template [a*] invalid, cause [Validation Failed: 1: name must not contain a '*';]"
+  ],
+  [
+    "legacy",
+    "a*",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [a*] invalid, cause [Validation Failed: 1: name must not contain a '*';]"
+  ],
+  [
+    "index",
+    ",",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [,] invalid, cause [Validation Failed: 1: name must not contain a ',';]"
+  ],
+  [
+    "component",
+    ",",
+    "{\"template\": {}}",
+    "invalid_index_template_exception index_template [,] invalid, cause [Validation Failed: 1: name must not contain a ',';]"
+  ],
+  [
+    "legacy",
+    ",",
+    "{\"index_patterns\": [\"refused-definitions-*\"]}",
+    "invalid_index_template_exception index_template [,] invalid, cause [Validation Failed: 1: name must not contain a ',';]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.refresh_interval\": \"1q\", \"index.zz\": 1}}",
+    "illegal_argument_exception failed to parse setting [index.refresh_interval] with value [1q] as a time value: unit is missing or unrecognized + settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.number_of_replicas\": \"x\", \"index.number_of_shards\": 0}}}",
+    "settings_exception Failed to parse int setting [index.number_of_replicas] with value [x] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.number_of_replicas\": \"x\", \"index.number_of_shards\": 0}}}",
+    "illegal_argument_exception Failed to parse value [x] for setting [index.number_of_replicas] + illegal_argument_exception Failed to parse value [0] for setting [index.number_of_shards] must be >= 1 <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.number_of_replicas\": \"x\", \"index.number_of_shards\": 0}}",
+    "illegal_argument_exception Failed to parse value [x] for setting [index.number_of_replicas] + illegal_argument_exception Failed to parse value [0] for setting [index.number_of_shards] must be >= 1 <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.number_of_shards\": \"x\", \"index.zz\": 1}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [x] for setting [index.number_of_shards];2: unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings;3: expected [index.zz] to be private but it was not;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.number_of_shards\": \"x\", \"index.zz\": 1}}}",
+    "illegal_argument_exception Failed to parse value [x] for setting [index.number_of_shards] + settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.number_of_shards\": \"x\", \"index.zz\": 1}}",
+    "illegal_argument_exception Failed to parse value [x] for setting [index.number_of_shards] + settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.aa\": 1, \"index.number_of_shards\": \"x\"}}}",
+    "settings_exception unknown setting [index.aa] please check that any required plugins are installed, or check the breaking changes documentation for removed settings + illegal_argument_exception Failed to parse value [x] for setting [index.number_of_shards] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.aa\": 1, \"index.number_of_shards\": \"x\"}}}",
+    "settings_exception unknown setting [index.aa] please check that any required plugins are installed, or check the breaking changes documentation for removed settings + illegal_argument_exception Failed to parse value [x] for setting [index.number_of_shards] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.aa\": 1, \"index.number_of_shards\": \"x\"}}",
+    "settings_exception unknown setting [index.aa] please check that any required plugins are installed, or check the breaking changes documentation for removed settings + illegal_argument_exception Failed to parse value [x] for setting [index.number_of_shards] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.number_of_replicas\": -1, \"index.refresh_interval\": \"1q\", \"index.number_of_shards\": \"y\", \"index.yy\": 1}}}",
+    "illegal_argument_exception failed to parse setting [index.refresh_interval] with value [1q] as a time value: unit is missing or unrecognized"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.number_of_replicas\": -1, \"index.refresh_interval\": \"1q\", \"index.number_of_shards\": \"y\", \"index.yy\": 1}}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.number_of_replicas] must be >= 0 + illegal_argument_exception Failed to parse value [y] for setting [index.number_of_shards] <- number_format_exception For input string: \"y\" + illegal_argument_exception failed to parse setting [index.refresh_interval] with value [1q] as a time value: unit is missing or unrecognized + settings_exception unknown setting [index.yy] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.number_of_replicas\": -1, \"index.refresh_interval\": \"1q\", \"index.number_of_shards\": \"y\", \"index.yy\": 1}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.number_of_replicas] must be >= 0 + illegal_argument_exception Failed to parse value [y] for setting [index.number_of_shards] <- number_format_exception For input string: \"y\" + illegal_argument_exception failed to parse setting [index.refresh_interval] with value [1q] as a time value: unit is missing or unrecognized + settings_exception unknown setting [index.yy] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.number_of_replicas\": \"x\"}}",
+    "illegal_argument_exception Failed to parse value [x] for setting [index.number_of_replicas] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.number_of_routing_shards\": 3, \"index.number_of_shards\": 2, \"index.max_result_window\": 0}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [0] for setting [index.max_result_window] must be >= 1;2: the number of source shards [2] must be a factor of [3];]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.number_of_routing_shards\": 3, \"index.number_of_shards\": 2, \"index.max_result_window\": 0}}}",
+    "illegal_argument_exception Failed to parse value [0] for setting [index.max_result_window] must be >= 1 + illegal_argument_exception the number of source shards [2] must be a factor of [3]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.number_of_routing_shards\": 3, \"index.number_of_shards\": 2, \"index.max_result_window\": 0}}",
+    "illegal_argument_exception Failed to parse value [0] for setting [index.max_result_window] must be >= 1 + illegal_argument_exception the number of source shards [2] must be a factor of [3]"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.uuid\": \"x\", \"index.number_of_shards\": 0}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [0] for setting [index.number_of_shards] must be >= 1;2: private index setting [index.uuid] can not be set explicitly;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.uuid\": \"x\", \"index.number_of_shards\": 0}}}",
+    "illegal_argument_exception Failed to parse value [0] for setting [index.number_of_shards] must be >= 1"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.uuid\": \"x\", \"index.number_of_shards\": 0}}",
+    "illegal_argument_exception Failed to parse value [0] for setting [index.number_of_shards] must be >= 1"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.blocks.read\": \"x\", \"index.blocks.write\": \"y\"}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [x] as only [true] or [false] are allowed.;2: Failed to parse value [y] as only [true] or [false] are allowed.;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.blocks.read\": \"x\", \"index.blocks.write\": \"y\"}}}",
+    "illegal_argument_exception Failed to parse value [x] as only [true] or [false] are allowed. + illegal_argument_exception Failed to parse value [y] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.blocks.read\": \"x\", \"index.blocks.write\": \"y\"}}",
+    "illegal_argument_exception Failed to parse value [x] as only [true] or [false] are allowed. + illegal_argument_exception Failed to parse value [y] as only [true] or [false] are allowed."
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.analysis.analyzer.a.type\": \"zz\", \"index.number_of_shards\": 0}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Failed to parse value [0] for setting [index.number_of_shards] must be >= 1;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.analysis.analyzer.a.type\": \"zz\", \"index.number_of_shards\": 0}}}",
+    "illegal_argument_exception Failed to parse value [0] for setting [index.number_of_shards] must be >= 1"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.analysis.analyzer.a.type\": \"zz\", \"index.number_of_shards\": 0}}",
+    "illegal_argument_exception Failed to parse value [0] for setting [index.number_of_shards] must be >= 1"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.sort.field\": [\"a\"], \"index.sort.order\": [\"x\"], \"index.codec\": \"q\"}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: unknown value for [index.codec] must be one of [default, lz4, best_compression, zlib] but was: q;2: Illegal sort order:x;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.sort.field\": [\"a\"], \"index.sort.order\": [\"x\"], \"index.codec\": \"q\"}}}",
+    "illegal_argument_exception unknown value for [index.codec] must be one of [default, lz4, best_compression, zlib] but was: q + illegal_argument_exception Illegal sort order:x"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.sort.field\": [\"a\"], \"index.sort.order\": [\"x\"], \"index.codec\": \"q\"}}",
+    "illegal_argument_exception unknown value for [index.codec] must be one of [default, lz4, best_compression, zlib] but was: q + illegal_argument_exception Illegal sort order:x"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.refresh_interval\": -5}}",
+    "illegal_argument_exception failed to parse setting [index.refresh_interval] with value [-5] as a time value: unit is missing or unrecognized"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.default_pipeline\": \"\", \"index.codec\": \"q\"}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: unknown value for [index.codec] must be one of [default, lz4, best_compression, zlib] but was: q;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.default_pipeline\": \"\", \"index.codec\": \"q\"}}}",
+    "illegal_argument_exception unknown value for [index.codec] must be one of [default, lz4, best_compression, zlib] but was: q"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.default_pipeline\": \"\", \"index.codec\": \"q\"}}",
+    "illegal_argument_exception unknown value for [index.codec] must be one of [default, lz4, best_compression, zlib] but was: q"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.auto_expand_replicas\": \"zz\"}}",
+    "illegal_argument_exception failed to parse [index.auto_expand_replicas] from value: [zz] at index -1"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.uuid\": \"x\"}}",
+    "validation_exception Validation Failed: 1: private index setting [index.uuid] can not be set explicitly;"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.provided_name\": \"q\", \"index.uuid\": \"y\"}}}",
+    "settings_exception unknown setting [index.provided_name] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.provided_name\": \"q\", \"index.uuid\": \"y\"}}}",
+    "settings_exception unknown setting [index.provided_name] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.provided_name\": \"q\", \"index.uuid\": \"y\"}}",
+    "settings_exception unknown setting [index.provided_name] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.history.uuid\": \"1\"}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: private index setting [index.history.uuid] can not be set explicitly;]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.history.uuid\": \"1\"}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: private index setting [index.history.uuid] can not be set explicitly;]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.history.uuid\": \"1\"}}",
+    "validation_exception Validation Failed: 1: private index setting [index.history.uuid] can not be set explicitly;"
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.number_of_search_replicas\": \"x\"}}}",
+    "settings_exception Failed to parse int setting [index.number_of_search_replicas] with value [x] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.number_of_search_replicas\": \"x\"}}}",
+    "illegal_argument_exception Failed to parse value [x] for setting [index.number_of_search_replicas] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.number_of_search_replicas\": \"x\"}}",
+    "illegal_argument_exception Failed to parse value [x] for setting [index.number_of_search_replicas] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "index",
+    "refused-definitions",
+    "{\"index_patterns\": [\"refused-definitions-*\"], \"template\": {\"settings\": {\"index.replication.type\": \"zz\"}}}",
+    "invalid_index_template_exception index_template [refused-definitions] invalid, cause [Validation Failed: 1: Could not parse ReplicationStrategy for [zz];]"
+  ],
+  [
+    "component",
+    "refused-definitions",
+    "{\"template\": {\"settings\": {\"index.replication.type\": \"zz\"}}}",
+    "illegal_argument_exception Could not parse ReplicationStrategy for [zz]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.replication.type\": \"zz\"}}",
+    "illegal_argument_exception Could not parse ReplicationStrategy for [zz]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.number_of_shards\": 0}}",
+    "illegal_argument_exception Failed to parse value [0] for setting [index.number_of_shards] must be >= 1"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.number_of_shards\": \"x\"}}",
+    "illegal_argument_exception Failed to parse value [x] for setting [index.number_of_shards] <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.number_of_replicas\": -1}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.number_of_replicas] must be >= 0"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.zz\": 1}}",
+    "settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"zz\": 1}}",
+    "settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.refresh_interval\": \"1q\"}}",
+    "illegal_argument_exception failed to parse setting [index.refresh_interval] with value [1q] as a time value: unit is missing or unrecognized"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.max_result_window\": 0}}",
+    "illegal_argument_exception Failed to parse value [0] for setting [index.max_result_window] must be >= 1"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.number_of_shards\": 2000}}",
+    "illegal_argument_exception Failed to parse value [2000] for setting [index.number_of_shards] must be <= 1024"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.number_of_shards\": 0, \"index.number_of_replicas\": -1}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.number_of_replicas] must be >= 0 + illegal_argument_exception Failed to parse value [0] for setting [index.number_of_shards] must be >= 1"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.zz\": 1, \"index.yy\": 2}}",
+    "settings_exception unknown setting [index.yy] please check that any required plugins are installed, or check the breaking changes documentation for removed settings + settings_exception unknown setting [index.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.codec\": \"zz\"}}",
+    "illegal_argument_exception unknown value for [index.codec] must be one of [default, lz4, best_compression, zlib] but was: zz"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.blocks.read\": \"maybe\"}}",
+    "illegal_argument_exception Failed to parse value [maybe] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.hidden\": \"x\"}}",
+    "illegal_argument_exception Failed to parse value [x] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.analysis.analyzer.a.type\": \"zz\"}}",
+    "illegal_argument_exception Unknown analyzer type [zz] for [a]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.analysis.analyzer.a.tokenizer\": \"zz\"}}",
+    "illegal_argument_exception Failed to build analyzers: [a] + illegal_argument_exception [a] Custom Analyzer [a] failed to find tokenizer under name [zz] <- illegal_argument_exception Custom Analyzer [a] failed to find tokenizer under name [zz]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.analysis.analyzer.a\": {\"type\": \"custom\"}}}",
+    "illegal_argument_exception Failed to build analyzers: [a] + illegal_argument_exception [a] Custom Analyzer [a] must be configured with a tokenizer <- illegal_argument_exception Custom Analyzer [a] must be configured with a tokenizer"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.analysis.filter.a\": {\"type\": \"zz\"}}}",
+    "illegal_argument_exception Unknown filter type [zz] for [a]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.number_of_routing_shards\": 3, \"index.number_of_shards\": 2}}",
+    "illegal_argument_exception the number of source shards [2] must be a factor of [3]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.sort.field\": [\"a\"], \"index.sort.order\": [\"x\"]}}",
+    "illegal_argument_exception Illegal sort order:x"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.max_ngram_diff\": -1}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.max_ngram_diff] must be >= 0"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.mapping.total_fields.limit\": -1}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.mapping.total_fields.limit] must be >= 0"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.translog.durability\": \"zz\"}}",
+    "illegal_argument_exception No enum constant org.opensearch.index.translog.Translog.Durability.ZZ"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.similarity.default.type\": \"zz\"}}",
+    "illegal_argument_exception Unknown Similarity type [zz] for [default]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.lifecycle.name\": \"x\"}}",
+    "settings_exception unknown setting [index.lifecycle.name] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.provided_name\": \"x\"}}",
+    "settings_exception unknown setting [index.provided_name] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": {\"index.priority\": -1}}",
+    "illegal_argument_exception Failed to parse value [-1] for setting [index.priority] must be >= 0"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": 3}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: properties must be a map type <- parse_exception properties must be a map type"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": null}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: properties must be a map type <- parse_exception properties must be a map type"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"dynamic\": \"zz\"}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"dynamic\": 3}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Failed to parse value [3] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"dynamic\": \"TRUE\"}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Failed to parse value [TRUE] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"_doc\": {\"properties\": {\"a\": {\"type\": \"zz\"}}}}}",
+    "illegal_argument_exception The mapping definition cannot be nested under a type"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"zz\": [1, \"x\", null, {\"a\": \"b\"}]}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Root mapping definition has unsupported parameters:  [zz : [1, x, null, {a=b}]] <- mapper_parsing_exception Root mapping definition has unsupported parameters:  [zz : [1, x, null, {a=b}]]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"\": {\"type\": \"text\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: name cannot be empty string <- illegal_argument_exception name cannot be empty string"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a..b\": {\"type\": \"text\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: name cannot be empty string <- illegal_argument_exception name cannot be empty string"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\".a\": {\"type\": \"text\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: name cannot be empty string <- illegal_argument_exception name cannot be empty string"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\".\": {\"type\": \"text\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Invalid field name . <- mapper_parsing_exception Invalid field name ."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": 3}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Expected map for property [fields] on field [a] but got a class java.lang.String <- mapper_parsing_exception Expected map for property [fields] on field [a] but got a class java.lang.String"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": null}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Expected map for property [fields] on field [a] but got a class java.lang.String <- mapper_parsing_exception Expected map for property [fields] on field [a] but got a class java.lang.String"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": 3}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: No handler for type [3] declared on field [a] <- mapper_parsing_exception No handler for type [3] declared on field [a]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"object\", \"dynamic\": \"zz\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Could not convert [dynamic.dynamic] to boolean <- illegal_argument_exception Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"properties\": 3}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: properties must be a map type <- parse_exception properties must be a map type"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"keyword\", \"fields\": 3}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: expected map for property [fields] on field [3] or [fields] but got a class java.lang.Integer <- mapper_parsing_exception expected map for property [fields] on field [3] or [fields] but got a class java.lang.Integer"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"keyword\", \"fields\": {\"b\": 3}}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: illegal field [b], only fields can be specified inside fields <- mapper_parsing_exception illegal field [b], only fields can be specified inside fields"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"keyword\", \"fields\": {\"b\": {}}}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: no type specified for property [b] <- mapper_parsing_exception no type specified for property [b]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"keyword\", \"fields\": {\"b\": {\"type\": \"zz\"}}}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: no handler for type [zz] declared on field [b] <- mapper_parsing_exception no handler for type [zz] declared on field [b]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"object\", \"zz\": 1}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Mapping definition for [a] has unsupported parameters:  [zz : 1] <- mapper_parsing_exception Mapping definition for [a] has unsupported parameters:  [zz : 1]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"_routing\": 3}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: [_parent] must be an object containing [type] <- illegal_argument_exception [_parent] must be an object containing [type]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"_routing\": {\"zz\": 1}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: unknown parameter [zz] on mapper [_routing] of type [null] <- mapper_parsing_exception unknown parameter [zz] on mapper [_routing] of type [null]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"dynamic_templates\": 3}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Dynamic template syntax error. An array of named objects is expected. <- mapper_parsing_exception Dynamic template syntax error. An array of named objects is expected."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"dynamic_templates\": [{\"a\": {\"match\": \"x\", \"zz\": 1}}]}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Illegal dynamic template parameter: [zz] <- illegal_argument_exception Illegal dynamic template parameter: [zz]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"date_detection\": \"x\"}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Could not convert [date_detection] to boolean <- illegal_argument_exception Could not convert [date_detection] to boolean <- illegal_argument_exception Failed to parse value [x] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"numeric_detection\": 3}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Could not convert [numeric_detection] to boolean <- illegal_argument_exception Could not convert [numeric_detection] to boolean <- illegal_argument_exception Failed to parse value [3] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"keyword\", \"index\": \"x\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed. <- illegal_argument_exception Failed to parse value [x] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"keyword\", \"ignore_above\": \"x\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: For input string: \"x\" <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"scaled_float\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Field [scaling_factor] is required <- illegal_argument_exception Field [scaling_factor] is required"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"scaled_float\", \"scaling_factor\": 0}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: [scaling_factor] must be a positive number, got [0.0] <- illegal_argument_exception [scaling_factor] must be a positive number, got [0.0]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"text\", \"analyzer\": \"zz\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: analyzer [zz] has not been configured in mappings <- illegal_argument_exception analyzer [zz] has not been configured in mappings"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"text\", \"index_options\": \"zz\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Unknown value [zz] for field [index_options] - accepted values are [positions, docs, freqs, offsets] <- mapper_parsing_exception Unknown value [zz] for field [index_options] - accepted values are [positions, docs, freqs, offsets]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"alias\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: The [path] property must be specified for field [a]. <- mapper_parsing_exception The [path] property must be specified for field [a]."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"alias\", \"path\": \"zz\"}}}}",
+    "mapper_parsing_exception Invalid [path] value [zz] for field alias [a]: an alias must refer to an existing field in the mappings."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"object\", \"enabled\": \"x\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Could not convert [enabled.enabled] to boolean <- illegal_argument_exception Could not convert [enabled.enabled] to boolean <- illegal_argument_exception Failed to parse value [x] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"nested\", \"include_in_parent\": \"x\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Could not convert [a.include_in_parent] to boolean <- illegal_argument_exception Could not convert [a.include_in_parent] to boolean <- illegal_argument_exception Failed to parse value [x] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"long\", \"coerce\": \"x\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed. <- illegal_argument_exception Failed to parse value [x] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"boolean\", \"null_value\": \"x\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed. <- illegal_argument_exception Failed to parse value [x] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"text\", \"boost\": \"x\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: For input string: \"x\" <- number_format_exception For input string: \"x\""
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"text\", \"meta\": 3}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: [meta] must be an object, got Integer[3] for field [a] <- mapper_parsing_exception [meta] must be an object, got Integer[3] for field [a]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"_id\": {\"type\": \"text\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Field [_id] is defined more than once <- mapper_parsing_exception Field [_id] is defined more than once"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"zz\"}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: No handler for type [zz] declared on field [a] <- mapper_parsing_exception No handler for type [zz] declared on field [a]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"zz\": 1}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Root mapping definition has unsupported parameters:  [zz : 1] <- mapper_parsing_exception Root mapping definition has unsupported parameters:  [zz : 1]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: No type specified for field [a] <- mapper_parsing_exception No type specified for field [a]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"properties\": {\"a\": {\"type\": \"keyword\", \"zz\": 1}}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: unknown parameter [zz] on mapper [a] of type [keyword] <- mapper_parsing_exception unknown parameter [zz] on mapper [a] of type [keyword]"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"dynamic_templates\": [{\"a\": {}}]}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: template must have match, path_match or match_mapping_type set {} <- mapper_parsing_exception template must have match, path_match or match_mapping_type set {}"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": {\"_routing\": {\"required\": \"zz\"}}}",
+    "mapper_parsing_exception Failed to parse mapping [_doc]: Failed to parse value [zz] as only [true] or [false] are allowed. <- illegal_argument_exception Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": null}",
+    "parse_exception key [settings] must be an object"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": []}",
+    "parse_exception key [settings] must be an object"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": 3}",
+    "parse_exception key [settings] must be an object"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"settings\": \"x\"}",
+    "parse_exception key [settings] must be an object"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": null}",
+    "parse_exception key [mappings] must be an object"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": []}",
+    "parse_exception key [mappings] must be an object"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": 3}",
+    "parse_exception key [mappings] must be an object"
+  ],
+  [
+    "create",
+    "refused-definitions",
+    "{\"mappings\": \"x\"}",
+    "parse_exception key [mappings] must be an object"
+  ]
+]

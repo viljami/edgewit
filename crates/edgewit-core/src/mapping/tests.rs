@@ -81,10 +81,6 @@ fn deep_dotted_name_expands_every_level() {
     "Root mapping definition has unsupported parameters:  [bogus : 1]"
 )]
 #[case::root_not_object(json!([]), "Root mapping definition must be an object")]
-#[case::dynamic_other(
-    json!({"dynamic": "maybe"}),
-    "Edgewit supports [dynamic] [strict], [false], [true], [strict_allow_templates] or [false_allow_templates], got [maybe]"
-)]
 #[case::unknown_parameter(
     json!({"properties": {"f": {"type": "keyword", "bogus": 1}}}),
     "unknown parameter [bogus] on mapper [f] of type [keyword]"
@@ -137,14 +133,6 @@ fn deep_dotted_name_expands_every_level() {
 #[case::dotted_leaf_type_conflict(
     json!({"properties": {"a.b": {"type": "keyword"}, "a": {"properties": {"b": {"type": "long"}}}}}),
     "mapper [b] cannot be changed from type [long] to [keyword]"
-)]
-#[case::empty_segment(
-    json!({"properties": {"a..b": {"type": "long"}}}),
-    "field name [a..b] cannot contain an empty segment"
-)]
-#[case::trailing_dot(
-    json!({"properties": {"a.": {"type": "long"}}}),
-    "field name [a.] cannot contain an empty segment"
 )]
 fn refused(#[case] value: Value, #[case] reason_prefix: &str) {
     let err = Mappings::parse(&value).expect_err("refused mappings");

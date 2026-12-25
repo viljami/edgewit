@@ -193,6 +193,7 @@ mod rank_eval;
 mod rank_features;
 mod refresh;
 mod refresh_interval;
+mod refused_definitions;
 mod refused_queries;
 mod refused_values;
 mod regexp;
