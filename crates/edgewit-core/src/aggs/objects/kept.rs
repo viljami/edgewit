@@ -264,11 +264,7 @@ fn can_read(aggs: &[Agg], plans: &[Plan], mappings: &Mappings, path: &str) -> bo
         is_own
             && match &agg.kind {
                 AggKind::Nested(_) | AggKind::ReverseNested(_) => true,
-                AggKind::Joined(_)
-                | AggKind::Sampler(_)
-                | AggKind::Significant(_)
-                | AggKind::TopHits(_)
-                | AggKind::Global => false,
+                AggKind::Joined(_) => false,
                 _ => can_read(&agg.subs, &plan.subs, mappings, path),
             }
     })

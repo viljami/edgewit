@@ -87,6 +87,15 @@ impl Mappings {
     pub fn hides_fields(&self) -> bool {
         matches!(&self.restricted, Some(restricted) if restricted.hides_fields)
     }
+
+    /// Whether the user of a search sees every field, and none of them masked.
+    #[must_use]
+    pub fn shows_all_values(&self) -> bool {
+        self.restricted.as_ref().is_none_or(|restricted| {
+            let is_masked = restricted.searched.is_some() || restricted.shown.is_some();
+            !restricted.hides_fields && !is_masked
+        })
+    }
 }
 
 /// OpenSearch's `dynamic_date_formats` when a mapping gives none.
