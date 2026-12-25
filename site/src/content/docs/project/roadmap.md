@@ -9,7 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **The last analysis parts.** Word lists from files, then `hyphenation_decompounder` and the filters for payloads.
+1. **The last analysis parts.** `hyphenation_decompounder`, then the filters for payloads.
 
 ## Smaller steps
 
