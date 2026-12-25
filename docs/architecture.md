@@ -152,6 +152,7 @@ words of a shard, `places` walks the places of a source in a document, and `quer
 rules into a `spans::part::Part`. `spans::found` says where such a part is in a document, for `bm25::spans`, which scores it, and for `highlight::spans`, which marks it.
 Phrases with synonyms of several words (`search::spans`) are parts too.
 
+`kept_order` gives each document of an index with `index.sort` a key, which `store` keeps in the column `_order` and tantivy sorts segments by (ADR 0273).
 `search::combined_fields` turns a query into a word for each clause (ADR 0248), and `bm25::combined` scores such a word in several fields as if they were one.
 
 `search::more_like_this` turns a query into the words that tell what it likes from other documents (ADR 0249): `items` counts the words of documents, and `choose` picks the best on each
