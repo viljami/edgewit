@@ -9,8 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Aggregations over `nested` objects, faster.** `terms` with an `avg` over the 1,000,899 objects of 200,000 documents takes
-   4.1 seconds, because the objects are read from `_source`. OpenSearch takes 64 ms.
+1. **The first `nested` query, faster.** The first query on a field of `nested` objects reads the `_source` of each document it
+   looks at, to learn which values belong to which object. The columns tell that since vNEXT.
 
 ## Later, if you need it
 
