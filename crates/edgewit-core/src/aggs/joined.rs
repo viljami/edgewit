@@ -245,7 +245,7 @@ fn lead(
         .iter_mut()
         .filter_map(|state| state.buckets_mut().next())
         .collect();
-    let mut ids = Ids::default();
+    let mut ids = Ids::of(shard.ctx.searcher, &way.ids, found.len())?;
     let links = links(found, way, &mut ids, shard)?;
     let inside = Aggregating::new(&agg.subs, &plan.subs, shard.charge)
         .numbered(shard.bases)
@@ -255,15 +255,11 @@ fn lead(
     related::each(shard.ctx, &others, false, &mut |segment, matches| {
         let reader = shard.ctx.searcher.segment_reader(segment);
         let docs = || matches.iter().map(|(doc, _)| *doc);
-        let numbers = ids.known(reader, &way.ids, docs())?;
+        let numbers = ids.known((segment, reader), &way.ids, docs())?;
         let mut led: Vec<(usize, DocId)> = Vec::new();
         for (doc, number) in docs().zip(numbers) {
             let Some(number) = number else { continue };
-            let first = links.partition_point(|(other, _)| *other < number);
-            let same = links[first..]
-                .iter()
-                .take_while(|(other, _)| *other == number);
-            led.extend(same.map(|(_, place)| (*place, doc)));
+            led.extend(links.of(number).iter().map(|place| (*place, doc)));
         }
         led.sort_unstable();
         let (_, inside) = match at.take() {
@@ -282,25 +278,52 @@ fn lead(
     })
 }
 
-/// The buckets that hold a document with each id, by the number the id gets in `ids`: in order, each once.
+/// The buckets that hold a document with each id, each once.
+struct Links {
+    /// Where the buckets of each id start, by its number, and where the last ones end.
+    starts: Vec<usize>,
+    places: Vec<usize>,
+}
+
+impl Links {
+    fn of(&self, number: usize) -> &[usize] {
+        match self.starts.get(number..number + 2) {
+            Some(&[start, end]) => &self.places[start..end],
+            _ => &[],
+        }
+    }
+}
+
+/// Which of the buckets have each id, by the number that it gets in `ids`.
 fn links(
     mut found: Vec<((SegmentOrdinal, DocId), usize)>,
     way: &Way,
     ids: &mut Ids,
     shard: &Shard<'_>,
-) -> Result<Vec<(usize, usize)>, IndexError> {
+) -> Result<Links, IndexError> {
     found.sort_unstable();
     let mut links = Vec::with_capacity(found.len());
     breaker::grew(found.len() * size_of::<(usize, usize)>());
     for run in found.chunk_by(|a, b| a.0.0 == b.0.0) {
-        let reader = shard.ctx.searcher.segment_reader(run[0].0.0);
+        let segment = run[0].0.0;
+        let reader = shard.ctx.searcher.segment_reader(segment);
         let docs = run.iter().map(|((_, doc), _)| *doc);
-        let numbers = ids.numbered(reader, &way.ids, docs)?;
+        let numbers = ids.numbered((segment, reader), &way.ids, docs)?;
         let placed = numbers.into_iter().zip(run);
         links.extend(placed.filter_map(|(number, (_, place))| Some((number?, *place))));
     }
+    breaker::grew(ids.len() * size_of::<usize>());
     shard.charge.check("aggregations")?;
     links.sort_unstable();
     links.dedup();
-    Ok(links)
+    let mut starts = Vec::with_capacity(ids.len() + 1);
+    for (at, (number, _)) in links.iter().enumerate() {
+        // Those without a bucket start where the next one does.
+        starts.resize(starts.len().max(number + 1), at);
+    }
+    starts.resize(ids.len() + 1, links.len());
+    Ok(Links {
+        starts,
+        places: links.into_iter().map(|(_, place)| place).collect(),
+    })
 }

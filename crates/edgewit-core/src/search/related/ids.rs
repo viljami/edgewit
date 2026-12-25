@@ -1,64 +1,108 @@
 //! The ids of parents, numbered over the segments of a shard: each segment has numbers of its own for its texts.
 
-use std::{collections::HashMap, io};
+use std::{collections::HashMap, io, sync::Arc};
 
-use tantivy::{DocId, SegmentReader};
+use tantivy::{DocId, Searcher, SegmentOrdinal, SegmentReader};
 
 use crate::{breaker, search::column::Columns};
+use ordinals::Ordinals;
+
+mod ordinals;
+
+/// From this many documents on, they may be worth the numbers of all ids.
+const MANY: usize = if cfg!(test) { 1 << 10 } else { 1 << 14 };
 
 /// Ids, each with its number.
-#[derive(Debug, Default)]
-pub struct Ids(HashMap<Box<str>, usize>);
+#[derive(Debug)]
+pub enum Ids {
+    /// Those met so far.
+    Met(HashMap<Box<str>, usize>),
+    /// All of the shard.
+    All(Arc<Ordinals>),
+}
 
 impl Ids {
+    /// How many documents of the segments of `searcher` it takes to be worth the numbers of all ids at `path`, as these are
+    /// read once for every id.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn worth_all(searcher: &Searcher, path: &str) -> io::Result<usize> {
+        let mut ids = 0;
+        for reader in searcher.segment_readers() {
+            let columns = Columns::open(reader, path).map_err(io::Error::other)?;
+            ids += columns.only_text().map_or(0, |column| column.num_terms());
+        }
+        Ok(MANY.max(ids / 4))
+    }
+
+    /// For `docs` documents with ids at `path`.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy or I/O failure.
+    pub fn of(searcher: &Searcher, path: &str, docs: usize) -> io::Result<Self> {
+        if docs < Self::worth_all(searcher, path)? {
+            return Ok(Self::Met(HashMap::new()));
+        }
+        Ordinals::of(searcher, path).map(Self::All)
+    }
+
     #[must_use]
     pub fn len(&self) -> usize {
-        self.0.len()
+        match self {
+            Self::Met(ids) => ids.len(),
+            Self::All(ordinals) => ordinals.len(),
+        }
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.len() == 0
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&str, usize)> {
-        self.0.iter().map(|(id, number)| (&**id, *number))
-    }
-
-    /// The numbers of the ids that `docs` have at `path`; a new id gets the next one.
+    /// The numbers of the ids that `docs` of a segment have at `path`; a new id gets the next one.
     ///
     /// # Errors
     ///
     /// Any tantivy or I/O failure.
     pub fn numbered(
         &mut self,
-        reader: &SegmentReader,
+        segment: (SegmentOrdinal, &SegmentReader),
         path: &str,
         docs: impl Iterator<Item = DocId>,
     ) -> io::Result<Vec<Option<usize>>> {
-        read(reader, path, docs, &mut |id| {
-            if let Some(number) = self.0.get(id) {
+        let ids = match self {
+            Self::Met(ids) => ids,
+            Self::All(ordinals) => return ordinals.numbers(segment, path, docs),
+        };
+        read(segment.1, path, docs, &mut |id| {
+            if let Some(number) = ids.get(id) {
                 return Some(*number);
             }
-            let number = self.0.len();
+            let number = ids.len();
             breaker::grew(id.len() + size_of::<(Box<str>, usize)>());
-            self.0.insert(id.into(), number);
+            ids.insert(id.into(), number);
             Some(number)
         })
     }
 
-    /// The numbers of the ids that `docs` have at `path` and that have one already.
+    /// The numbers of the ids that `docs` of a segment have at `path` and that have one already.
     ///
     /// # Errors
     ///
     /// Any tantivy or I/O failure.
     pub fn known(
         &self,
-        reader: &SegmentReader,
+        segment: (SegmentOrdinal, &SegmentReader),
         path: &str,
         docs: impl Iterator<Item = DocId>,
     ) -> io::Result<Vec<Option<usize>>> {
-        read(reader, path, docs, &mut |id| self.0.get(id).copied())
+        match self {
+            Self::Met(ids) => read(segment.1, path, docs, &mut |id| ids.get(id).copied()),
+            Self::All(ordinals) => ordinals.numbers(segment, path, docs),
+        }
     }
 }
 
