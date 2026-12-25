@@ -1,0 +1,41 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_query/functions.rs
+expression: answers
+---
+[
+  {
+    "cause": {
+      "reason": "Missing value for field [items.p]",
+      "type": "exception"
+    },
+    "function": {
+      "field_value_factor": {
+        "field": "items.p"
+      }
+    }
+  },
+  {
+    "cause": {
+      "reason": "field value function must not produce negative scores, but got: [-1.0] for field value: [1.0]",
+      "type": "illegal_argument_exception"
+    },
+    "function": {
+      "field_value_factor": {
+        "factor": -1,
+        "field": "items.p",
+        "missing": 1
+      }
+    }
+  },
+  {
+    "cause": {
+      "reason": "Unable to find a field mapper for field [items.none]. No 'missing' value defined.",
+      "type": "exception"
+    },
+    "function": {
+      "field_value_factor": {
+        "field": "items.none"
+      }
+    }
+  }
+]

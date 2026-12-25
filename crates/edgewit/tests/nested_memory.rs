@@ -65,8 +65,9 @@ async fn nested_searches_that_read_too_much_are_refused_and_the_node_goes_on() {
     let kept = used().await;
     assert!((500 * 4..10_000).contains(&kept), "{kept}");
 
-    // Scores of a function are worked out from the objects themselves.
-    let weighted = json!({"function_score": {"query": {"match_all": {}}, "weight": 2}});
+    // Which objects have a score is told by the objects themselves.
+    let weighted =
+        json!({"function_score": {"query": {"match_all": {}}, "weight": 2, "min_score": 1}});
     let refused = search(weighted).await;
     refused.assert_status(StatusCode::TOO_MANY_REQUESTS);
     let error = refused.json::<Value>();
