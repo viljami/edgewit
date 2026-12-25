@@ -68,7 +68,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_analyze?pretty' -H 'content-t
 | Char filters | `html_strip`, `mapping`, `pattern_replace` |
 | Tokenizers | `standard`, `whitespace`, `letter`, `lowercase`, `keyword`, `pattern`, `simple_pattern`, `simple_pattern_split`, `char_group`, `ngram`, `edge_ngram`, `path_hierarchy`, `thai` (9.0.0), [`uax_url_email` and `classic`](#addresses-in-one-piece) (12.2.0) |
 | Filters on letters | `lowercase` (also `greek`, `irish`, `turkish`), `uppercase`, `asciifolding`, `scandinavian_folding`, `decimal_digit`, `cjk_width`, `trim`, `truncate`, `reverse`, `pattern_replace`, `elision`, `apostrophe`, `classic`, and the `*_normalization` of 9 languages |
-| Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, [`min_hash`](../similar-documents/#near-copies) (19.7.0), `cjk_bigram` (`ignored_scripts` and `output_unigrams` in 10.0.0) |
+| Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, [`min_hash`](../similar-documents/#near-copies) (19.7.0), [`concatenate_graph`](#whole-names) (vNEXT), `cjk_bigram` (`ignored_scripts` and `output_unigrams` in 10.0.0) |
 | Filters that add tokens (7.10.0) | `synonym_graph`, `synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter_graph`, `word_delimiter`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, [`dictionary_decompounder`](#compound-words) (10.0.0), [`hyphenation_decompounder`](#compound-words) (19.9.0), with `flatten_graph` and `remove_duplicates` to tidy up after them |
 | Filters that weigh or mark tokens | [`delimited_term_freq`](#words-with-a-weight), `delimited_payload`, `type_as_payload` (vNEXT) |
 | Stemmers | `stemmer` with every language of OpenSearch (all since 10.0.0), `snowball`, `porter_stem`, `kstem` (10.0.0), `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, and `dutch_stem`, `french_stem`, `german_stem`, `russian_stem` (10.0.0), [`hunspell`](#dictionaries) (19.8.0), with `keyword_marker` and `stemmer_override` for the words they get wrong |
@@ -76,8 +76,8 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_analyze?pretty' -H 'content-t
 
 `stopwords` takes your own words, and lists by name such as `_finnish_`. A long list can be in [a file](#words-from-files).
 
-Not there yet: the filters under Analysis in [what is not supported](../../reference/compatibility/). Edgewit refuses each
-with a 400 when you create the index.
+Not there: `condition` and `predicate_token_filter`, which need scripts. Edgewit refuses both with a 400 when you create the
+index.
 
 ## Which stemmer
 
@@ -314,6 +314,42 @@ It finds document 1 only: `new york` must stand side by side. With `"auto_genera
 
 `ny, nyc, new york` makes the names equal. `hq => head office` replaces the left side. Rules in the settings change only
 while the index is closed.
+
+### Whole names
+
+Since vNEXT. A search for `mr bean` should put the film *Mr Bean* above a review that mentions him. A `keyword` field compares
+whole texts, but there `mr bean` and `Mister Bean` are two names. `concatenate_graph` joins the words of a text again after the
+other filters are done, once for each way to write it:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/films -H 'content-type: application/json' -d '{
+  "settings": {"analysis": {
+    "filter": {"titles": {"type": "synonym_graph", "synonyms": ["mr, mister", "wwii, world war two"]}},
+    "analyzer": {
+      "words": {"tokenizer": "standard", "filter": ["lowercase"]},
+      "whole": {"tokenizer": "standard", "filter": ["lowercase", "titles", "concatenate_graph"]}
+    }
+  }},
+  "mappings": {"properties": {"name": {
+    "type": "text", "analyzer": "words", "fields": {"whole": {"type": "text", "analyzer": "whole"}}
+  }}}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/films/_analyze -H 'content-type: application/json' \
+  -d '{"analyzer": "whole", "text": "Mr Churchill in WWII"}'
+```
+
+The answer has four tokens, from `mister churchill in world war two` to `mr churchill in wwii`. Search both fields, and
+the whole name counts more:
+
+```json
+{"query": {"multi_match": {"query": "mister bean", "type": "most_fields", "fields": ["name", "name.whole^5"]}}}
+```
+
+| Setting | Default | |
+|---|---|---|
+| `token_separator` | a space | One ASCII character, or an empty text for none |
+| `max_graph_expansions` | 100 | The most tokens for one text. A text that takes too much work to join is refused |
+| `preserve_position_increments` | `false` | `true` writes a separator for each word that a filter before took out |
 
 ### Change synonyms with a request
 

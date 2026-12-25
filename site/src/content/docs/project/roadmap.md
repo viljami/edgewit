@@ -9,7 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **The last analysis part.** The filter `concatenate_graph`, which puts the ways through a text on one line each.
+1. **Your own BM25.** `index.similarity`, which sets `k1` and `b`, or another formula, for the scores of a field.
 
 ## Smaller steps
 
