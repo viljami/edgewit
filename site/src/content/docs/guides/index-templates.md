@@ -68,3 +68,27 @@ The mappings are gone, because `logs` gives nothing now: it is only in `overlapp
 or moved to a component template.
 
 `POST /_index_template/_simulate/logs` answers for a stored template, and `POST /_index_template/_simulate` for the one in the body.
+
+## A template that is refused
+
+A template with a mistake is not stored, and the error lists everything that is wrong with its name, patterns and settings:
+
+```sh
+curl -X PUT localhost:9200/_index_template/logs -H 'Content-Type: application/json' -d '{
+  "index_patterns": ["logs-*", "_audit"],
+  "template": { "settings": { "number_of_shards": 0, "number_of_replicas": -1 } }
+}'
+```
+
+The `reason` of this 400, with a line for each fault:
+
+```text
+index_template [logs] invalid, cause [Validation Failed:
+1: index_pattern [_audit] must not start with '_';
+2: Failed to parse value [-1] for setting [index.number_of_replicas] must be >= 0;
+3: Failed to parse value [0] for setting [index.number_of_shards] must be >= 1;
+]
+```
+
+Mappings and the filters of aliases are checked with the component templates that go into them. The texts are those of
+OpenSearch 3.10.1 since vNEXT.

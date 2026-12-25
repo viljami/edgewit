@@ -9,10 +9,11 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Errors of invalid index templates, word for word.** A template with a wrong setting is refused with OpenSearch's status,
-   but not yet with its type and whole text. Queries have both since 19.19.0.
-2. **Queries that OpenSearch refuses, refused.** Edgewit still answers some, such as a `term` with a list or a
-   `geo_distance` of 0 metres. This is a major version, because a search that works today will fail.
+1. **The index settings that are still missing.** `index.gc_deletes`, `index.routing.allocation.enable`,
+   `index.shard.check_on_startup`, the slow log thresholds and a few more are refused as unknown. A definition copied from
+   OpenSearch should work as it is.
+2. **Large joins and `parent` aggregations.** A `has_child` that matches most of a million documents takes three times as
+   long as in OpenSearch, and so does a `parent` aggregation in 1,000 buckets.
 
 ## Later, if you need it
 
