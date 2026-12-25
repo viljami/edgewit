@@ -206,7 +206,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_prometheus", "metrics"] => cluster(&["cluster:monitor/prometheus/metrics"]),
         ["_cat", rest @ ..] => cat(rest),
         ["_template", ..] => templates(method, "template"),
-        ["_index_template", ..] => templates(method, "index_template"),
+        ["_index_template", rest @ ..] => index_templates(method, rest),
         ["_component_template", ..] => templates(method, "component_template"),
         ["_data_stream", rest @ ..] => data_streams(method, rest),
         ["_mapping"] => index("indices:admin/mappings/get", "*"),
@@ -235,14 +235,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
             cluster(&["indices:data/read/point_in_time/delete"])
         }
         ["_search", "point_in_time", ..] => cluster(&["indices:data/read/point_in_time/readall"]),
-        ["_ingest", "pipeline", .., "_simulate"] => {
-            cluster(&["cluster:admin/ingest/pipeline/simulate"])
-        }
-        ["_ingest", "pipeline", ..] if reading => cluster(&["cluster:admin/ingest/pipeline/get"]),
-        ["_ingest", "pipeline", ..] if method == "DELETE" => {
-            cluster(&["cluster:admin/ingest/pipeline/delete"])
-        }
-        ["_ingest", "pipeline", ..] => cluster(&["cluster:admin/ingest/pipeline/put"]),
+        ["_ingest", "pipeline", rest @ ..] => ingest_pipelines(method, rest),
         ["_synonyms", ..] => synonyms(method),
         ["_ingest", "processor", "grok"] => cluster(&["cluster:admin/ingest/processor/grok/get"]),
         ["_tasks"] => cluster(&["cluster:monitor/tasks/lists"]),
@@ -293,6 +286,27 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_edgewit", ..] => cluster(&["cluster:monitor/main"]),
         _ => cluster(&[UNCLASSIFIED]),
     }
+}
+
+fn index_templates(method: &str, rest: &[&str]) -> Access {
+    match rest {
+        ["_simulate_index", _] if method == "POST" => {
+            cluster(&["indices:admin/index_template/simulate_index"])
+        }
+        ["_simulate", ..] if method == "POST" => {
+            cluster(&["indices:admin/index_template/simulate"])
+        }
+        _ => templates(method, "index_template"),
+    }
+}
+
+fn ingest_pipelines(method: &str, rest: &[&str]) -> Access {
+    cluster(&[match (method, rest) {
+        (_, [.., "_simulate"]) => "cluster:admin/ingest/pipeline/simulate",
+        ("GET" | "HEAD", _) => "cluster:admin/ingest/pipeline/get",
+        ("DELETE", _) => "cluster:admin/ingest/pipeline/delete",
+        _ => "cluster:admin/ingest/pipeline/put",
+    }])
 }
 
 fn cat(rest: &[&str]) -> Access {

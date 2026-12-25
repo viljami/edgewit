@@ -1,10 +1,14 @@
 //! A shard's operation counters for `_stats` (T-154): indexing and search totals since the shard was opened, as
 //! OpenSearch counts them since its node started.
 
+pub mod groups;
+
 use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::Duration,
 };
+
+use groups::Groups;
 
 use super::{Outcome, Written};
 use crate::error::IndexError;
@@ -19,6 +23,7 @@ pub struct Counters {
     query_total: AtomicU64,
     query_time_ms: AtomicU64,
     refresh_total: AtomicU64,
+    pub groups: Groups,
 }
 
 /// A copy of the counters.
@@ -57,8 +62,9 @@ impl Counters {
             .fetch_add(millis(took), Ordering::Relaxed);
     }
 
-    /// Counts one search of the shard that took `took`.
-    pub fn query(&self, took: Duration) {
+    /// Counts one search of the shard that took `took`, in the `groups` that it names too.
+    pub fn query(&self, took: Duration, groups: &[String]) {
+        self.groups.count(groups, millis(took));
         self.query_total.fetch_add(1, Ordering::Relaxed);
         self.query_time_ms
             .fetch_add(millis(took), Ordering::Relaxed);

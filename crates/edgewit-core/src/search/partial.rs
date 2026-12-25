@@ -228,7 +228,7 @@ fn placed(
         };
         let started = std::time::Instant::now();
         let result = collect_target(meta, shard, request, engine_aggs.as_deref(), &plan);
-        shard.counters.query(started.elapsed());
+        shard.counters.query(started.elapsed(), &request.stats);
         let (collected, shard_aggs) = result.map_err(|err| err.on_shard(&meta.name))?;
         let mut hits = collected.hits;
         best(&fields, &mut hits, keep);

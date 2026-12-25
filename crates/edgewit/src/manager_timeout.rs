@@ -65,10 +65,13 @@ async fn take(mut request: Request, next: Next) -> Response {
 
 /// Whether the request reads the cluster state in OpenSearch, which asks the cluster manager for it.
 fn reads_state(method: &Method, path: &str) -> bool {
-    if !matches!(*method, Method::GET | Method::HEAD) {
-        return false;
-    }
     let segments: Vec<&str> = path.trim_matches('/').split('/').collect();
+    if !matches!(*method, Method::GET | Method::HEAD) {
+        return matches!(
+            segments.as_slice(),
+            ["_index_template", "_simulate" | "_simulate_index", ..]
+        );
+    }
     match segments.as_slice() {
         // Every node answers these from its own copy of the mappings.
         ["_mapping", "field", ..] => false,

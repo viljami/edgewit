@@ -13,7 +13,6 @@ pub(super) const PARAMS: &[&str] = &[
     "pre_filter_shard_size",
     "request_cache",
     "search_pipeline",
-    "stats",
     "typed_keys",
 ];
 

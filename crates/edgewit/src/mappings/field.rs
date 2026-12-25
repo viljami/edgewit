@@ -13,9 +13,7 @@ use edgewit_core::{catalog::Catalog, mapping::by_field};
 use serde_json::{Map, json};
 
 use crate::{
-    data_streams,
-    error::OpenSearchError,
-    index_options,
+    data_streams, index_options,
     indices::reject_path,
     params, render,
     security::{Caller, restrictions::Reader},
@@ -27,7 +25,7 @@ const DEFAULTS: &str = "include_defaults";
 ///
 /// # Errors
 ///
-/// A 400 for an unrecognized parameter, a value that is no boolean or `include_defaults=true`; a 404 when a concrete
+/// A 400 for an unrecognized parameter, or a value that is no boolean; a 404 when a concrete
 /// name does not exist, and an empty one when no index matches.
 #[utoipa::path(
     get,
@@ -83,12 +81,7 @@ async fn show(
 ) -> Result<Response, Response> {
     params::check(uri, query, &[index_options::PARAMS, &[DEFAULTS]].concat())?;
     let pretty = render::is_pretty(query)?;
-    if params::boolean(query, DEFAULTS)? == Some(true) {
-        return Err(OpenSearchError::illegal_argument(
-            "[include_defaults] is not supported by Edgewit; leave it out to get the parameters that were set",
-        )
-        .into());
-    }
+    let defaults = params::boolean(query, DEFAULTS)? == Some(true);
     let indices = index_options::metadata(catalog, Reader::new(caller), query, index).await?;
     let patterns: Vec<&str> = fields.split(',').collect();
     // OpenSearch asks a shard of each index, and a closed one has none to ask.
@@ -96,7 +89,11 @@ async fn show(
         .iter()
         .filter(|meta| !meta.closed)
         .map(|meta| {
-            let found = by_field::matching(&data_streams::mappings(meta), &patterns);
+            let found = by_field::matching(
+                &data_streams::mappings(meta),
+                &patterns,
+                defaults.then_some(meta.mappings.skips),
+            );
             (meta.name.clone(), json!({ "mappings": found }))
         })
         .collect();

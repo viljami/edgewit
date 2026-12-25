@@ -17,7 +17,7 @@ use crate::{
     rollups::answer,
 };
 
-/// The URL parameters `_stats` takes; they change nothing here.
+/// The URL parameters `_stats` takes; all but `groups` and those that choose indices change nothing here.
 const PARAMS: &[&str] = &[
     "level",
     "fields",
@@ -32,6 +32,11 @@ const PARAMS: &[&str] = &[
     "forbid_closed_indices",
 ];
 
+/// The groups of searches that `groups` names.
+pub(crate) fn groups(query: &[(String, String)]) -> String {
+    params::last(query, "groups").unwrap_or_default().to_owned()
+}
+
 async fn run(
     engine: Arc<Engine>,
     index: String,
@@ -43,8 +48,9 @@ async fn run(
         index_stats::metrics(uri.path(), metric.as_deref()).map_err(OpenSearchError::from)?;
     params::check(&uri, &query, PARAMS)?;
     let index = available_or_none(engine.catalog(), &query, &index, Closed::LeftOut)?;
+    let groups = groups(&query);
     answer(&uri, &query, PARAMS, move || {
-        index_stats::stats(&engine, &index, &metrics)
+        index_stats::stats(&engine, &index, &metrics, &groups)
     })
     .await
 }

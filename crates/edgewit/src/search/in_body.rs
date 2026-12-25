@@ -1,6 +1,6 @@
 //! URL parameters of `_search` that go into its body, where every node of a cluster reads them: `from`, `size`, `sort`, `version`,
-//! `seq_no_primary_term`, `track_scores`, `explain`, `include_named_queries_score`, `terminate_after`, `stored_fields` and
-//! `docvalue_fields`.
+//! `seq_no_primary_term`, `track_scores`, `explain`, `include_named_queries_score`, `terminate_after`, `stored_fields`,
+//! `docvalue_fields` and `stats`.
 
 use axum::body::Bytes;
 use serde_json::{Map, Value, json};
@@ -16,6 +16,7 @@ pub(super) const PARAMS: &[&str] = &[
     "terminate_after",
     "stored_fields",
     "docvalue_fields",
+    "stats",
     FLAGS[0],
     FLAGS[1],
     FLAGS[2],
@@ -63,6 +64,11 @@ pub(super) fn apply(query: &[(String, String)], body: Bytes) -> Result<Bytes, Op
     let stored: Vec<Value> = names("stored_fields").collect();
     if !stored.is_empty() {
         body = with(&body, "stored_fields", &Value::Array(stored)).into();
+    }
+    // These replace the body's.
+    let groups: Vec<Value> = names("stats").collect();
+    if !groups.is_empty() {
+        body = with(&body, "stats", &Value::Array(groups)).into();
     }
     let body = with_more(body, "docvalue_fields", names("docvalue_fields").collect());
     let sorts = sorts(params::last(query, "sort").unwrap_or_default());

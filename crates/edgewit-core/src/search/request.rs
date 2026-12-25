@@ -64,6 +64,8 @@ pub struct SearchRequest {
     pub suggest: Option<super::suggest::Suggest>,
     /// `profile`: say what each part of the search took.
     pub profile: Profile,
+    /// `stats`: the groups that `_stats` counts the search in.
+    pub stats: Arc<[String]>,
     /// `highlight`.
     pub highlight: Option<super::highlight::Highlight>,
     /// `slice`, for a scroll or point in time (ADR 0096).
@@ -124,6 +126,7 @@ impl Default for SearchRequest {
             rescore: Vec::new(),
             suggest: None,
             profile: Profile::No,
+            stats: Arc::default(),
             highlight: None,
             slice: None,
             timeout: None,
@@ -290,6 +293,7 @@ pub fn search(
             "seq_no_primary_term" => {
                 request.hit_meta.seq_no_primary_term = matches!(field.value.kind, Kind::Bool(true));
             }
+            "stats" => request.stats = stats(field)?,
             "timeout" => request.timeout = Some(timeout(field)?),
             "explain" => request.explain = Explain::parse(field)?,
             "include_named_queries_score" => request.named.scored = flag(field)?,
@@ -344,6 +348,22 @@ pub fn count(body: Option<&Node>) -> Result<Query, IndexError> {
         }
     }
     Ok(query)
+}
+
+/// The groups in `field`, a list of texts.
+fn stats(field: &Field) -> Result<Arc<[String]>, IndexError> {
+    let Kind::Array(items) = &field.value.kind else {
+        return Err(unknown_key(field));
+    };
+    let name = |item: &Node| {
+        if let Kind::String(name) = &item.kind {
+            return Ok(name.clone());
+        }
+        let found = item.token();
+        let reason = format!("Expected [VALUE_STRING] in [stats] but found [{found}]");
+        Err(IndexError::parsing(reason, item.pos))
+    };
+    items.iter().map(name).collect()
 }
 
 /// The names in `field`, one or a list.

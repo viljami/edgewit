@@ -26,6 +26,7 @@ mod documented;
 pub mod documents;
 pub mod encryption;
 pub mod error;
+pub mod error_trace;
 pub mod explain;
 pub mod field_caps;
 pub mod filter_path;
@@ -106,6 +107,7 @@ pub mod snapshot_create;
 pub mod snapshot_status;
 pub mod snapshot_takers;
 pub mod snapshots;
+pub mod source_param;
 pub mod spellings;
 pub mod sql;
 pub mod state;
@@ -185,7 +187,9 @@ pub fn app_in_cluster(
     // In a cluster, the coordinating node's public router does this ([`cluster::route::router`]).
     let router = if standalone {
         let router = guards::layer(router, guarded.0, guarded.1);
-        metrics::layer(filter_path::layer(manager_timeout::layer(router)))
+        metrics::layer(filter_path::layer(error_trace::layer(
+            manager_timeout::layer(router),
+        )))
     } else {
         pressure::primary_layer(router, pressure)
     };
@@ -432,6 +436,18 @@ fn alias_and_plugin_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<App
             ),
         ))
         .routes(documented(&[Method::GET], routes!(templates::get_all)))
+        .routes(documented(
+            &[Method::POST],
+            routes!(templates::simulate::index),
+        ))
+        .routes(documented(
+            &[Method::POST],
+            routes!(templates::simulate::stored),
+        ))
+        .routes(documented(
+            &[Method::POST],
+            routes!(templates::simulate::given),
+        ))
         .routes(documented(&[Method::GET], routes!(resolve::get)))
         .routes(documented(&[Method::POST], routes!(rollover::post)))
         .routes(documented(&[Method::POST], routes!(rollover::post_named)))

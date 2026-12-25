@@ -71,7 +71,7 @@ pub fn local(engine: &Engine, node: &Node) -> Result<Report, IndexError> {
         system: nodes_stats::system::release(),
         processors: std::thread::available_parallelism().map_or(1, |n| n.get() as u64),
         copies: copies.collect(),
-        stats: nodes_stats::stats(node, engine, &["os", "process", "fs"], &[])?,
+        stats: nodes_stats::stats(node, engine, &["os", "process", "fs"], (&[], ""))?,
     })
 }
 

@@ -60,6 +60,19 @@ fn is_error(value: &Value) -> bool {
 
 /// `response` with only what `paths` keeps, when it is JSON.
 pub(crate) async fn filtered(response: Response, paths: &str, pretty: bool) -> Response {
+    let failed = !response.status().is_success();
+    rewritten(response, pretty, |value| {
+        (!(failed && is_error(value))).then(|| apply(value, paths))
+    })
+    .await
+}
+
+/// `response` with what `change` makes of its body when that is JSON; `None` leaves it as it is.
+pub(crate) async fn rewritten(
+    response: Response,
+    pretty: bool,
+    change: impl FnOnce(&Value) -> Option<Value>,
+) -> Response {
     let json = response
         .headers()
         .get(header::CONTENT_TYPE)
@@ -75,14 +88,13 @@ pub(crate) async fn filtered(response: Response, paths: &str, pretty: bool) -> R
     let Ok(value) = serde_json::from_slice::<Value>(&bytes) else {
         return Response::from_parts(parts, Body::from(bytes));
     };
-    if !parts.status.is_success() && is_error(&value) {
+    let Some(changed) = change(&value) else {
         return Response::from_parts(parts, Body::from(bytes));
-    }
-    let filtered = apply(&value, paths);
+    };
     let text = if pretty {
-        format!("{filtered:#}\n")
+        format!("{changed:#}\n")
     } else {
-        filtered.to_string()
+        changed.to_string()
     };
     parts.headers.remove(header::CONTENT_LENGTH);
     if let Ok(length) = HeaderValue::from_str(&text.len().to_string()) {
