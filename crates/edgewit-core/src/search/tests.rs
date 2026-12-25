@@ -20,6 +20,7 @@ mod new_types;
 mod objects;
 mod pages;
 mod percolator;
+mod places;
 mod range_fields;
 pub mod recorded;
 mod refused;

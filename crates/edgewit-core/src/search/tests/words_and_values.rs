@@ -143,6 +143,30 @@ fn words_of_an_analyzer_on_values(items: &Items, #[case] query: Value, #[case] e
     assert_eq!(hits(items, &query), expected);
 }
 
+/// Each of these is read, and changes nothing here.
+#[rstest]
+#[case::fuzzy(json!({"fuzziness": 1, "fuzzy_max_expansions": 9, "fuzzy_prefix_length": 1, "fuzzy_transpositions": false}))]
+#[case::wildcards(json!({"analyze_wildcard": true, "enable_position_increments": true}))]
+#[case::states(json!({"max_determinized_states": 5}))]
+#[case::suffix(json!({"_name": "x", "quote_field_suffix": "y"}))]
+#[case::escape(json!({"escape": false}))]
+fn parameters_of_query_string(items: &Items, #[case] parameters: Value) {
+    let mut query = json!({"query": "fox", "fields": ["k"]});
+    let given = parameters.as_object().unwrap().clone();
+    query.as_object_mut().unwrap().extend(given);
+    assert_eq!(
+        hits(items, &json!({"query_string": query})),
+        hits(items, &json!({"term": {"k": "fox"}}))
+    );
+}
+
+#[test]
+fn a_regular_expression_may_have_no_states() {
+    let query = r#"{"regexp": {"k": {"value": "a", "max_determinized_states": 0, "_name": "x"}}}"#;
+    let node = crate::json_tree::parse(query).unwrap();
+    assert!(crate::search::query::parse(&node).is_ok());
+}
+
 /// As Java reads them.
 #[rstest]
 #[case::leading_zeros(json!({"term": {"l": "007"}}), "0:1.000")]

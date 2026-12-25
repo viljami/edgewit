@@ -34,6 +34,7 @@ fn told(error: &Value) -> String {
 #[tokio::test]
 async fn templates_settings_and_mappings() {
     let list: Vec<[String; 4]> = serde_json::from_str(LIST).unwrap();
+    let mut others = Vec::new();
     for [kind, name, body, expected] in &list {
         let name = name
             .replace(' ', "%20")
@@ -46,7 +47,10 @@ async fn templates_settings_and_mappings() {
             _ => "",
         };
         let (status, answer) = call("PUT", &format!("/{path}{name}"), Some(body)).await;
-        assert_eq!(told(&answer["error"]), *expected, "{kind} {body}");
-        assert_eq!(status, 400, "{kind} {body}");
+        let shown = told(&answer["error"]);
+        if status != 400 || shown != *expected {
+            others.push(format!("{kind} {body}\n  {expected}\n  {status} {shown}"));
+        }
     }
+    assert!(others.is_empty(), "{}", others.join("\n"));
 }
