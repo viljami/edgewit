@@ -90,7 +90,7 @@ With `error_trace=true` every error has a `stack_trace` (19.1.0). Where OpenSear
 
 ## Misspelled names
 
-A name that is wrong comes back with the names near it (vNEXT), as in OpenSearch. This holds for queries, aggregations
+A name that is wrong comes back with the names near it (19.5.0), as in OpenSearch. This holds for queries, aggregations
 and their parameters, for parameters in the URL and for the settings of an index.
 
 | Sent | Answer |
