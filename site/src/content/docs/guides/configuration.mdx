@@ -267,6 +267,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `action.auto_create_index` | `true` | Which missing indices a write may create: `true`, `false`, or patterns such as `+logs-*,-*` |
 | `indices.breaker.request.limit` | `60%` | The memory the running searches may keep together |
 | `indices.query.bool.max_clause_count` | `1024` | The most clauses in one query |
+| `search.allow_expensive_queries` | `true` | Whether [queries that read many words](#refuse-slow-queries) run (vNEXT) |
 | `search.max_buckets` | `65535` | The most buckets in one answer |
 | `search.default_search_timeout` | `-1` (none) | The `timeout` of searches that give none |
 | `thread_pool.search.queue_size` | `1000` | Searches that wait for their turn |
@@ -326,6 +327,31 @@ To stop one user from deleting indices at all, leave `indices:admin/delete` out 
 **The shard limit** counts primaries and replicas of open indices. One node takes 1000: 500 indices of one shard and one
 replica, or 1000 without replicas. Past it, a new index gets a 400 `validation_exception`. Delete or close old indices,
 set `number_of_replicas` to 0 on a single node, or raise the limit.
+
+### Refuse slow queries
+
+Since vNEXT, one setting refuses the queries that keep a small node busy:
+
+```sh
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
+  -d '{"persistent": {"search.allow_expensive_queries": false}}'
+
+curl 'localhost:9200/logs/_search' -H 'content-type: application/json' \
+  -d '{"query": {"wildcard": {"host.keyword": "web-*"}}}'
+# 400 query_shard_exception: failed to create query: [wildcard] queries cannot be executed
+#     when 'search.allow_expensive_queries' is set to false.
+```
+
+| Refused | Runs |
+|---|---|
+| `prefix`, `wildcard`, `regexp`, `fuzzy` and `range` on `text`, `keyword` and `flat_object`, also in `query_string` and `span_multi` | patterns on `wildcard` and `constant_keyword` fields, and a `range` of numbers, dates or addresses |
+| `match` with `fuzziness`, and `match_bool_prefix` | `match`, `match_phrase`, `match_phrase_prefix` and `intervals` |
+| a `prefix` on ordinary `text` | a `prefix` that `index_prefixes` or `search_as_you_type` keeps |
+| `nested`, `has_child`, `has_parent`, `parent_id`, `percolate`, `script_score` | aggregations, sorts and vector searches |
+
+- A query with `lenient: true` leaves the refused part out, and so does `query_string` without `fields`: `text:web*` then
+  finds nothing.
+- The setting also holds for the query of a role and the filter of an alias. Look through them before you turn it on.
 
 ## Limits that protect a node
 
