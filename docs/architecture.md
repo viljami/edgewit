@@ -139,7 +139,7 @@ again for the hits shown (ADR 0117). Where each object has one value of a field,
 instead, `aligned::proven` remembers where that is, and `aligned::worth` adds up the scores (ADR 0219). For text, `store::text::objects` keeps how many positions each object takes, and
 `bm25::by_object` scores each object by the words within them (ADR 0274), and `bm25::object_counts` counts the objects that have
 a word (ADR 0276). `aggs::nested` parses and checks the `nested` and `reverse_nested` aggregations, and
-`aggs::objects` runs them over the objects of each block of documents. `mapping::nesting` tells whether documents, or the objects of a field,
+`aggs::objects` runs them: `kept` over the columns of a segment's objects, which `store::objects` tells apart and `search::column::objects` opens (ADR 0277), and otherwise over the objects of each block of documents. `mapping::nesting` tells whether documents, or the objects of a field,
 have a field, and `search::outside` leaves out of a query what they do not have (ADR 0241).
 
 `mapping::join` reads a `join` field and names its hidden fields, and `document::joined` checks the relation of a document (ADR 0232).
