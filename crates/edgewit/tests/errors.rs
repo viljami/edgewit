@@ -60,6 +60,8 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::AggregationInitializationException
         | ErrorKind::ScriptException
         | ErrorKind::ArithmeticException
+        | ErrorKind::ArrayIndexOutOfBoundsException
+        | ErrorKind::SyntaxException
         | ErrorKind::ClassCastException
         | ErrorKind::NullPointerException
         | ErrorKind::QueryShardException

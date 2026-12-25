@@ -20,7 +20,10 @@ fn on_index(body: &Value) -> Result<Option<Query>, String> {
         }),
         ..IndexMeta::new("logs-1").unwrap()
     };
-    rewritten(Names::of(&meta), &parsed(body))
+    rewritten(Names::of(&meta), &parsed(body)).map_err(|error| match error.kind {
+        ErrorKind::QueryShardException => error.reason,
+        _ => format!("failed to create query: {}", error.reason),
+    })
 }
 
 #[rstest]

@@ -52,6 +52,10 @@ fn ids(answer: &Value) -> Vec<&str> {
 #[case::sides(json!({"geo_bounding_box": {"loc": {"top": 61, "left": 20, "bottom": 60, "right": 26}}}), &["hel", "tku"])]
 #[case::distance(json!({"geo_distance": {"distance": "200km", "loc": {"lat": 60.17, "lon": 24.94}}}), &["hel", "tku"])]
 #[case::distance_text_point(json!({"geo_distance": {"distance": "200km", "loc": "60.17,24.94"}}), &["hel", "tku"])]
+#[case::a_number_in_a_unit(json!({"geo_distance": {"distance": 200, "unit": "km", "loc": "60.17,24.94"}}), &["hel", "tku"])]
+#[case::a_text_in_a_unit(json!({"geo_distance": {"unit": "km", "distance": "200", "loc": "60.17,24.94"}}), &["hel", "tku"])]
+#[case::a_unit_given_last(json!({"geo_distance": {"loc": "60.17,24.94", "distance": 200, "unit": "km"}}), &["hel", "tku"])]
+#[case::its_own_unit(json!({"geo_distance": {"distance": "200000m", "unit": "km", "loc": "60.17,24.94"}}), &["hel", "tku"])]
 #[case::wide_filter(
     json!({"bool": {"filter": {"geo_distance": {"distance": "1000km", "loc": [24.94, 60.17]}}}}),
     &["gh", "hel", "osl", "sto", "tku"]

@@ -22,6 +22,7 @@ mod pages;
 mod percolator;
 mod range_fields;
 pub mod recorded;
+mod refused;
 mod shapes;
 mod sorting;
 mod stop_words;
