@@ -3,6 +3,7 @@
 use rstest::rstest;
 
 use super::{minimum_should_match, parse};
+use crate::error::ErrorKind;
 
 #[rstest]
 #[case::count("2", 3, 2)]
@@ -37,6 +38,9 @@ fn clauses_that_must_match(#[case] spec: &str, #[case] count: usize, #[case] lea
 #[case::a_condition_without_an_end("1<", "Index 1 out of bounds for length 1")]
 #[case::two_blanks_between_conditions("1<1  2<2", "For input string: \"\"")]
 fn what_cannot_be_read(#[case] spec: &str, #[case] why: &str) {
-    assert_eq!(parse(spec, 3), Err(why.to_owned()));
+    let refused = parse(spec, 3).unwrap_err();
+    assert_eq!(refused.reason, why);
+    let is_out_of_bounds = refused.kind == ErrorKind::ArrayIndexOutOfBoundsException;
+    assert_eq!(is_out_of_bounds, why.starts_with("Index"));
     assert_eq!(minimum_should_match(spec, 3), 0);
 }

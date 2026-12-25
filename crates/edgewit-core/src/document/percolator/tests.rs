@@ -47,6 +47,10 @@ fn unmapped(field: &str) -> String {
 #[case::in_the_lowered(json!({"boosting": {"positive": {"term": {"k": 1}}, "negative": {"term": {"x": 1}}, "negative_boost": 0.5}}), unmapped("x"))]
 #[case::in_an_object(json!({"nested": {"path": "o", "query": {"term": {"o.x": 1}}}}), unmapped("o.x"))]
 #[case::in_a_text(json!({"query_string": {"query": "k:a OR x:1"}}), unmapped("x"))]
+#[case::a_syntax(
+    json!({"query_string": {"query": "k:*a", "allow_leading_wildcard": false}}),
+    "Failed to parse query [k:*a]".to_owned(),
+)]
 #[case::scored(json!({"function_score": {"query": {"term": {"x": 1}}, "weight": 2}}), unmapped("x"))]
 #[case::a_factor(json!({"function_score": {"field_value_factor": {"field": "x"}}}), unmapped("x"))]
 fn a_query_that_does_not_run_is_the_root_cause(#[case] query: Value, #[case] reason: String) {
@@ -60,7 +64,7 @@ fn a_query_that_does_not_run_is_the_root_cause(#[case] query: Value, #[case] rea
 #[case::children(json!({"has_child": {"type": "c", "query": {"match_all": {}}}}), ErrorKind::IllegalArgumentException, "the [has_child] query is unsupported inside a percolator query")]
 #[case::parents(json!({"bool": {"should": [{"has_parent": {"parent_type": "p", "query": {"match_all": {}}}}]}}), ErrorKind::IllegalArgumentException, "the [has_parent] query is unsupported inside a percolator query")]
 #[case::no_number(json!({"term": {"n": "x"}}), ErrorKind::NumberFormatException, "For input string: \"x\"")]
-#[case::no_object(json!({"nested": {"path": "k", "query": {"match_all": {}}}}), ErrorKind::IllegalArgumentException, "[nested] failed to find nested object under path [k]")]
+#[case::no_object(json!({"nested": {"path": "k", "query": {"match_all": {}}}}), ErrorKind::IllegalStateException, "[nested] failed to find nested object under path [k]")]
 fn a_value_that_java_refuses_is_the_cause(
     #[case] query: Value,
     #[case] kind: ErrorKind,

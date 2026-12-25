@@ -84,12 +84,12 @@ fn boosts(#[case] value: Value, #[case] expected: Result<f32, &str>) {
 
 /// These three are read by a parser that names the field.
 #[rstest]
-#[case(r#"{"bool": {"boost": -1}}"#)]
-#[case(r#"{"ids": {"boost": -1}}"#)]
-#[case(r#"{"match_all": {"boost": -1}}"#)]
-fn a_boost_that_is_named(#[case] query: &str) {
+#[case::bool(r#"{"bool": {"boost": -1}}"#, ErrorKind::XContentParseException)]
+#[case::ids(r#"{"ids": {"boost": -1}}"#, ErrorKind::ParsingException)]
+#[case::match_all(r#"{"match_all": {"boost": -1}}"#, ErrorKind::ParsingException)]
+fn a_boost_that_is_named(#[case] query: &str, #[case] kind: ErrorKind) {
     let err = parsed(query).unwrap_err();
-    assert_eq!(err.kind, ErrorKind::XContentParseException);
+    assert_eq!(err.kind, kind);
     assert!(
         err.reason.ends_with("failed to parse field [boost]"),
         "{}",

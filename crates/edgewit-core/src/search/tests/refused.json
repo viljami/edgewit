@@ -1,0 +1,1545 @@
+{
+  "mappings": {"properties": {"n": {"type": "long"}, "i": {"type": "integer"}, "f": {"type": "float"}, "d": {"type": "date"}, "b": {"type": "boolean"}, "ip": {"type": "ip"}, "k": {"type": "keyword"}, "t": {"type": "text"}, "g": {"type": "geo_point"}, "s": {"type": "geo_shape"}, "r": {"type": "integer_range"}, "dr": {"type": "date_range"}, "ne": {"type": "nested", "properties": {"x": {"type": "long"}}}, "bin": {"type": "binary"}, "by": {"type": "byte"}, "sf": {"type": "scaled_float", "scaling_factor": 10}, "ul": {"type": "unsigned_long"}, "dn": {"type": "date_nanos"}, "rf": {"type": "rank_feature"}, "noidx": {"type": "text", "index": false}, "c": {"type": "completion"}, "nop": {"type": "text", "index_options": "docs"}, "j": {"type": "join", "relations": {"p": "c"}}}},
+  "refused": [
+    [
+      "{\"query\": {\"term\": {\"n\": \"abc\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"terms\": {\"n\": [\"abc\"]}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"match\": {\"n\": \"abc\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"range\": {\"n\": {\"gte\": \"abc\"}}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"abc\", \"fields\": [\"n\"]}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"term\": {\"i\": \"abc\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"terms\": {\"i\": [\"abc\"]}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"match\": {\"i\": \"abc\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"range\": {\"i\": {\"gte\": \"abc\"}}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"abc\", \"fields\": [\"i\"]}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"term\": {\"i\": 3000000000}}}",
+      "QueryShardException[failed to create query: Value [3000000000] is out of range for an integer]; nested: IllegalArgumentException[Value [3000000000] is out of range for an integer];; java.lang.IllegalArgumentException: Value [3000000000] is out of range for an integer"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"i\": [3000000000]}}}",
+      "QueryShardException[failed to create query: Value [3000000000] is out of range for an integer]; nested: IllegalArgumentException[Value [3000000000] is out of range for an integer];; java.lang.IllegalArgumentException: Value [3000000000] is out of range for an integer"
+    ],
+    [
+      "{\"query\": {\"match\": {\"i\": 3000000000}}}",
+      "QueryShardException[failed to create query: Value [[33 30 30 30 30 30 30 30 30 30]] is out of range for an integer]; nested: IllegalArgumentException[Value [[33 30 30 30 30 30 30 30 30 30]] is out of range for an integer];; java.lang.IllegalArgumentException: Value [[33 30 30 30 30 30 30 30 30 30]] is out of range for an integer"
+    ],
+    [
+      "{\"query\": {\"range\": {\"i\": {\"gte\": 3000000000}}}}",
+      "QueryShardException[failed to create query: Value [3000000000] is out of range for an integer]; nested: IllegalArgumentException[Value [3000000000] is out of range for an integer];; java.lang.IllegalArgumentException: Value [3000000000] is out of range for an integer"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": 3000000000, \"fields\": [\"i\"]}}}",
+      "QueryShardException[failed to create query: Value [[33 30 30 30 30 30 30 30 30 30]] is out of range for an integer]; nested: IllegalArgumentException[Value [[33 30 30 30 30 30 30 30 30 30]] is out of range for an integer];; java.lang.IllegalArgumentException: Value [[33 30 30 30 30 30 30 30 30 30]] is out of range for an integer"
+    ],
+    [
+      "{\"query\": {\"term\": {\"f\": \"abc\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"terms\": {\"f\": [\"abc\"]}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"match\": {\"f\": \"abc\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"range\": {\"f\": {\"gte\": \"abc\"}}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"abc\", \"fields\": [\"f\"]}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"term\": {\"d\": \"abc\"}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"d\": [\"abc\"]}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"match\": {\"d\": \"abc\"}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"abc\"}}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"abc\", \"fields\": [\"d\"]}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"term\": {\"b\": \"abc\"}}}",
+      "QueryShardException[failed to create query: Can't parse boolean value [abc], expected [true] or [false]]; nested: IllegalArgumentException[Can't parse boolean value [abc], expected [true] or [false]];; java.lang.IllegalArgumentException: Can't parse boolean value [abc], expected [true] or [false]"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"b\": [\"abc\"]}}}",
+      "QueryShardException[failed to create query: Can't parse boolean value [abc], expected [true] or [false]]; nested: IllegalArgumentException[Can't parse boolean value [abc], expected [true] or [false]];; java.lang.IllegalArgumentException: Can't parse boolean value [abc], expected [true] or [false]"
+    ],
+    [
+      "{\"query\": {\"match\": {\"b\": \"abc\"}}}",
+      "QueryShardException[failed to create query: Can't parse boolean value [abc], expected [true] or [false]]; nested: IllegalArgumentException[Can't parse boolean value [abc], expected [true] or [false]];; java.lang.IllegalArgumentException: Can't parse boolean value [abc], expected [true] or [false]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"b\": {\"gte\": \"abc\"}}}}",
+      "QueryShardException[failed to create query: Can't parse boolean value [abc], expected [true] or [false]]; nested: IllegalArgumentException[Can't parse boolean value [abc], expected [true] or [false]];; java.lang.IllegalArgumentException: Can't parse boolean value [abc], expected [true] or [false]"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"abc\", \"fields\": [\"b\"]}}}",
+      "QueryShardException[failed to create query: Can't parse boolean value [abc], expected [true] or [false]]; nested: IllegalArgumentException[Can't parse boolean value [abc], expected [true] or [false]];; java.lang.IllegalArgumentException: Can't parse boolean value [abc], expected [true] or [false]"
+    ],
+    [
+      "{\"query\": {\"term\": {\"ip\": \"abc\"}}}",
+      "QueryShardException[failed to create query: 'abc' is not an IP string literal.]; nested: IllegalArgumentException['abc' is not an IP string literal.];; java.lang.IllegalArgumentException: 'abc' is not an IP string literal."
+    ],
+    [
+      "{\"query\": {\"terms\": {\"ip\": [\"abc\"]}}}",
+      "QueryShardException[failed to create query: 'abc' is not an IP string literal.]; nested: IllegalArgumentException['abc' is not an IP string literal.];; java.lang.IllegalArgumentException: 'abc' is not an IP string literal."
+    ],
+    [
+      "{\"query\": {\"match\": {\"ip\": \"abc\"}}}",
+      "QueryShardException[failed to create query: 'abc' is not an IP string literal.]; nested: IllegalArgumentException['abc' is not an IP string literal.];; java.lang.IllegalArgumentException: 'abc' is not an IP string literal."
+    ],
+    [
+      "{\"query\": {\"range\": {\"ip\": {\"gte\": \"abc\"}}}}",
+      "QueryShardException[failed to create query: 'abc' is not an IP string literal.]; nested: IllegalArgumentException['abc' is not an IP string literal.];; java.lang.IllegalArgumentException: 'abc' is not an IP string literal."
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"abc\", \"fields\": [\"ip\"]}}}",
+      "QueryShardException[failed to create query: 'abc' is not an IP string literal.]; nested: IllegalArgumentException['abc' is not an IP string literal.];; java.lang.IllegalArgumentException: 'abc' is not an IP string literal."
+    ],
+    [
+      "{\"query\": {\"term\": {\"sf\": \"abc\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"terms\": {\"sf\": [\"abc\"]}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"match\": {\"sf\": \"abc\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"range\": {\"sf\": {\"gte\": \"abc\"}}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"abc\", \"fields\": [\"sf\"]}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"term\": {\"ul\": \"-1\"}}}",
+      "QueryShardException[failed to create query: Value [[2d 31]] is out of range for an unsigned long]; nested: IllegalArgumentException[Value [[2d 31]] is out of range for an unsigned long];; java.lang.IllegalArgumentException: Value [[2d 31]] is out of range for an unsigned long"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"ul\": [\"-1\"]}}}",
+      "QueryShardException[failed to create query: Value [[2d 31]] is out of range for an unsigned long]; nested: IllegalArgumentException[Value [[2d 31]] is out of range for an unsigned long];; java.lang.IllegalArgumentException: Value [[2d 31]] is out of range for an unsigned long"
+    ],
+    [
+      "{\"query\": {\"match\": {\"ul\": \"-1\"}}}",
+      "QueryShardException[failed to create query: Value [[2d 31]] is out of range for an unsigned long]; nested: IllegalArgumentException[Value [[2d 31]] is out of range for an unsigned long];; java.lang.IllegalArgumentException: Value [[2d 31]] is out of range for an unsigned long"
+    ],
+    [
+      "{\"query\": {\"range\": {\"ul\": {\"gte\": \"-1\"}}}}",
+      "QueryShardException[failed to create query: Value [[2d 31]] is out of range for an unsigned long]; nested: IllegalArgumentException[Value [[2d 31]] is out of range for an unsigned long];; java.lang.IllegalArgumentException: Value [[2d 31]] is out of range for an unsigned long"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"-1\", \"fields\": [\"ul\"]}}}",
+      "QueryShardException[failed to create query: Value [[2d 31]] is out of range for an unsigned long]; nested: IllegalArgumentException[Value [[2d 31]] is out of range for an unsigned long];; java.lang.IllegalArgumentException: Value [[2d 31]] is out of range for an unsigned long"
+    ],
+    [
+      "{\"query\": {\"term\": {\"ul\": \"abc\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"terms\": {\"ul\": [\"abc\"]}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"match\": {\"ul\": \"abc\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"range\": {\"ul\": {\"gte\": \"abc\"}}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"abc\", \"fields\": [\"ul\"]}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"term\": {\"dn\": \"abc\"}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"dn\": [\"abc\"]}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"match\": {\"dn\": \"abc\"}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"dn\": {\"gte\": \"abc\"}}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"abc\", \"fields\": [\"dn\"]}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"term\": {\"n\": \"\"}}}",
+      "QueryShardException[failed to create query: empty String]; nested: NumberFormatException[empty String];; java.lang.NumberFormatException: empty String"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"n\": [\"\"]}}}",
+      "QueryShardException[failed to create query: empty String]; nested: NumberFormatException[empty String];; java.lang.NumberFormatException: empty String"
+    ],
+    [
+      "{\"query\": {\"match\": {\"n\": \"\"}}}",
+      "QueryShardException[failed to create query: empty String]; nested: NumberFormatException[empty String];; java.lang.NumberFormatException: empty String"
+    ],
+    [
+      "{\"query\": {\"range\": {\"n\": {\"gte\": \"\"}}}}",
+      "QueryShardException[failed to create query: empty String]; nested: NumberFormatException[empty String];; java.lang.NumberFormatException: empty String"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"\", \"fields\": [\"n\"]}}}",
+      "QueryShardException[failed to create query: empty String]; nested: NumberFormatException[empty String];; java.lang.NumberFormatException: empty String"
+    ],
+    [
+      "{\"query\": {\"term\": {\"r\": \"abc\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"terms\": {\"r\": [\"abc\"]}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"match\": {\"r\": \"abc\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"range\": {\"r\": {\"gte\": \"abc\"}}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"abc\", \"fields\": [\"r\"]}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"term\": {\"dr\": \"abc\"}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"dr\": [\"abc\"]}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"match\": {\"dr\": \"abc\"}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"dr\": {\"gte\": \"abc\"}}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"abc\", \"fields\": [\"dr\"]}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"term\": {\"bin\": \"x\"}}}",
+      "QueryShardException[Binary fields do not support searching]"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"bin\": [\"x\"]}}}",
+      "QueryShardException[Binary fields do not support searching]"
+    ],
+    [
+      "{\"query\": {\"match\": {\"bin\": \"x\"}}}",
+      "QueryShardException[Binary fields do not support searching]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"bin\": {\"gte\": \"x\"}}}}",
+      "QueryShardException[failed to create query: Field [bin] of type [binary] does not support range queries]; nested: IllegalArgumentException[Field [bin] of type [binary] does not support range queries];; java.lang.IllegalArgumentException: Field [bin] of type [binary] does not support range queries"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"x\", \"fields\": [\"bin\"]}}}",
+      "QueryShardException[Binary fields do not support searching]"
+    ],
+    [
+      "{\"query\": {\"term\": {\"rf\": 1}}}",
+      "QueryShardException[failed to create query: Queries on [rank_feature] fields are not supported]; nested: IllegalArgumentException[Queries on [rank_feature] fields are not supported];; java.lang.IllegalArgumentException: Queries on [rank_feature] fields are not supported"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"rf\": [1]}}}",
+      "QueryShardException[failed to create query: Queries on [rank_feature] fields are not supported]; nested: IllegalArgumentException[Queries on [rank_feature] fields are not supported];; java.lang.IllegalArgumentException: Queries on [rank_feature] fields are not supported"
+    ],
+    [
+      "{\"query\": {\"match\": {\"rf\": 1}}}",
+      "QueryShardException[failed to create query: Queries on [rank_feature] fields are not supported]; nested: IllegalArgumentException[Queries on [rank_feature] fields are not supported];; java.lang.IllegalArgumentException: Queries on [rank_feature] fields are not supported"
+    ],
+    [
+      "{\"query\": {\"range\": {\"rf\": {\"gte\": 1}}}}",
+      "QueryShardException[failed to create query: Field [rf] of type [rank_feature] does not support range queries]; nested: IllegalArgumentException[Field [rf] of type [rank_feature] does not support range queries];; java.lang.IllegalArgumentException: Field [rf] of type [rank_feature] does not support range queries"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": 1, \"fields\": [\"rf\"]}}}",
+      "QueryShardException[failed to create query: Queries on [rank_feature] fields are not supported]; nested: IllegalArgumentException[Queries on [rank_feature] fields are not supported];; java.lang.IllegalArgumentException: Queries on [rank_feature] fields are not supported"
+    ],
+    [
+      "{\"query\": {\"term\": {\"g\": \"x\"}}}",
+      "QueryShardException[Geometry fields do not support exact searching, use dedicated geometry queries instead: [g]]"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"g\": [\"x\"]}}}",
+      "QueryShardException[Geometry fields do not support exact searching, use dedicated geometry queries instead: [g]]"
+    ],
+    [
+      "{\"query\": {\"match\": {\"g\": \"x\"}}}",
+      "QueryShardException[Geometry fields do not support exact searching, use dedicated geometry queries instead: [g]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"g\": {\"gte\": \"x\"}}}}",
+      "QueryShardException[failed to create query: Field [g] of type [geo_point] does not support range queries]; nested: IllegalArgumentException[Field [g] of type [geo_point] does not support range queries];; java.lang.IllegalArgumentException: Field [g] of type [geo_point] does not support range queries"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"x\", \"fields\": [\"g\"]}}}",
+      "QueryShardException[Geometry fields do not support exact searching, use dedicated geometry queries instead: [g]]"
+    ],
+    [
+      "{\"query\": {\"term\": {\"s\": \"x\"}}}",
+      "QueryShardException[Geometry fields do not support exact searching, use dedicated geometry queries instead: [s]]"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"s\": [\"x\"]}}}",
+      "QueryShardException[Geometry fields do not support exact searching, use dedicated geometry queries instead: [s]]"
+    ],
+    [
+      "{\"query\": {\"match\": {\"s\": \"x\"}}}",
+      "QueryShardException[Geometry fields do not support exact searching, use dedicated geometry queries instead: [s]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"s\": {\"gte\": \"x\"}}}}",
+      "QueryShardException[failed to create query: Field [s] of type [geo_shape] does not support range queries]; nested: IllegalArgumentException[Field [s] of type [geo_shape] does not support range queries];; java.lang.IllegalArgumentException: Field [s] of type [geo_shape] does not support range queries"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"x\", \"fields\": [\"s\"]}}}",
+      "QueryShardException[Geometry fields do not support exact searching, use dedicated geometry queries instead: [s]]"
+    ],
+    [
+      "{\"query\": {\"term\": {\"noidx\": \"x\"}}}",
+      "QueryShardException[failed to create query: Cannot search on field [noidx] since it is not indexed.]; nested: IllegalArgumentException[Cannot search on field [noidx] since it is not indexed.];; java.lang.IllegalArgumentException: Cannot search on field [noidx] since it is not indexed."
+    ],
+    [
+      "{\"query\": {\"terms\": {\"noidx\": [\"x\"]}}}",
+      "QueryShardException[failed to create query: Cannot search on field [noidx] since it is not indexed.]; nested: IllegalArgumentException[Cannot search on field [noidx] since it is not indexed.];; java.lang.IllegalArgumentException: Cannot search on field [noidx] since it is not indexed."
+    ],
+    [
+      "{\"query\": {\"match\": {\"noidx\": \"x\"}}}",
+      "QueryShardException[failed to create query: Cannot search on field [noidx] since it is not indexed.]; nested: IllegalArgumentException[Cannot search on field [noidx] since it is not indexed.];; java.lang.IllegalArgumentException: Cannot search on field [noidx] since it is not indexed."
+    ],
+    [
+      "{\"query\": {\"range\": {\"noidx\": {\"gte\": \"x\"}}}}",
+      "QueryShardException[failed to create query: Cannot search on field [noidx] since it is not indexed.]; nested: IllegalArgumentException[Cannot search on field [noidx] since it is not indexed.];; java.lang.IllegalArgumentException: Cannot search on field [noidx] since it is not indexed."
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"x\", \"fields\": [\"noidx\"]}}}",
+      "QueryShardException[failed to create query: Cannot search on field [noidx] since it is not indexed.]; nested: IllegalArgumentException[Cannot search on field [noidx] since it is not indexed.];; java.lang.IllegalArgumentException: Cannot search on field [noidx] since it is not indexed."
+    ],
+    [
+      "{\"query\": {\"range\": {\"c\": {\"gte\": \"x\"}}}}",
+      "QueryShardException[failed to create query: Field [c] of type [completion] does not support range queries]; nested: IllegalArgumentException[Field [c] of type [completion] does not support range queries];; java.lang.IllegalArgumentException: Field [c] of type [completion] does not support range queries"
+    ],
+    [
+      "{\"query\": {\"prefix\": {\"n\": \"a\"}}}",
+      "QueryShardException[Can only use prefix queries on keyword and text fields - not on [n] which is of type [long]]"
+    ],
+    [
+      "{\"query\": {\"wildcard\": {\"n\": \"a*\"}}}",
+      "QueryShardException[Can only use wildcard queries on keyword and text fields - not on [n] which is of type [long]]"
+    ],
+    [
+      "{\"query\": {\"regexp\": {\"n\": \"a\"}}}",
+      "QueryShardException[Can only use regexp queries on keyword and text fields - not on [n] which is of type [long]]"
+    ],
+    [
+      "{\"query\": {\"fuzzy\": {\"n\": \"a\"}}}",
+      "QueryShardException[failed to create query: Can only use fuzzy queries on keyword and text fields - not on [n] which is of type [long]]; nested: IllegalArgumentException[Can only use fuzzy queries on keyword and text fields - not on [n] which is of type [long]];; java.lang.IllegalArgumentException: Can only use fuzzy queries on keyword and text fields - not on [n] which is of type [long]"
+    ],
+    [
+      "{\"query\": {\"match_phrase_prefix\": {\"n\": \"a b\"}}}",
+      "QueryShardException[failed to create query: Can only use phrase prefix queries on text fields - not on [n] which is of type [long]]; nested: IllegalArgumentException[Can only use phrase prefix queries on text fields - not on [n] which is of type [long]];; java.lang.IllegalArgumentException: Can only use phrase prefix queries on text fields - not on [n] which is of type [long]"
+    ],
+    [
+      "{\"query\": {\"match_phrase\": {\"n\": \"a b\"}}}",
+      "QueryShardException[failed to create query: For input string: \"a b\"]; nested: NumberFormatException[For input string: \"a b\"];; java.lang.NumberFormatException: For input string: \"a b\""
+    ],
+    [
+      "{\"query\": {\"match_bool_prefix\": {\"n\": \"a b\"}}}",
+      "QueryShardException[failed to create query: For input string: \"a b\"]; nested: NumberFormatException[For input string: \"a b\"];; java.lang.NumberFormatException: For input string: \"a b\""
+    ],
+    [
+      "{\"query\": {\"prefix\": {\"d\": \"a\"}}}",
+      "QueryShardException[Can only use prefix queries on keyword and text fields - not on [d] which is of type [date]]"
+    ],
+    [
+      "{\"query\": {\"wildcard\": {\"d\": \"a*\"}}}",
+      "QueryShardException[Can only use wildcard queries on keyword and text fields - not on [d] which is of type [date]]"
+    ],
+    [
+      "{\"query\": {\"regexp\": {\"d\": \"a\"}}}",
+      "QueryShardException[Can only use regexp queries on keyword and text fields - not on [d] which is of type [date]]"
+    ],
+    [
+      "{\"query\": {\"fuzzy\": {\"d\": \"a\"}}}",
+      "QueryShardException[failed to create query: Can only use fuzzy queries on keyword and text fields - not on [d] which is of type [date]]; nested: IllegalArgumentException[Can only use fuzzy queries on keyword and text fields - not on [d] which is of type [date]];; java.lang.IllegalArgumentException: Can only use fuzzy queries on keyword and text fields - not on [d] which is of type [date]"
+    ],
+    [
+      "{\"query\": {\"match_phrase_prefix\": {\"d\": \"a b\"}}}",
+      "QueryShardException[failed to create query: Can only use phrase prefix queries on text fields - not on [d] which is of type [date]]; nested: IllegalArgumentException[Can only use phrase prefix queries on text fields - not on [d] which is of type [date]];; java.lang.IllegalArgumentException: Can only use phrase prefix queries on text fields - not on [d] which is of type [date]"
+    ],
+    [
+      "{\"query\": {\"match_phrase\": {\"d\": \"a b\"}}}",
+      "QueryShardException[failed to create query: failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"match_bool_prefix\": {\"d\": \"a b\"}}}",
+      "QueryShardException[failed to create query: failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [a b] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"prefix\": {\"g\": \"a\"}}}",
+      "QueryShardException[Can only use prefix queries on keyword and text fields - not on [g] which is of type [geo_point]]"
+    ],
+    [
+      "{\"query\": {\"wildcard\": {\"g\": \"a*\"}}}",
+      "QueryShardException[Can only use wildcard queries on keyword and text fields - not on [g] which is of type [geo_point]]"
+    ],
+    [
+      "{\"query\": {\"regexp\": {\"g\": \"a\"}}}",
+      "QueryShardException[Can only use regexp queries on keyword and text fields - not on [g] which is of type [geo_point]]"
+    ],
+    [
+      "{\"query\": {\"fuzzy\": {\"g\": \"a\"}}}",
+      "QueryShardException[failed to create query: Can only use fuzzy queries on keyword and text fields - not on [g] which is of type [geo_point]]; nested: IllegalArgumentException[Can only use fuzzy queries on keyword and text fields - not on [g] which is of type [geo_point]];; java.lang.IllegalArgumentException: Can only use fuzzy queries on keyword and text fields - not on [g] which is of type [geo_point]"
+    ],
+    [
+      "{\"query\": {\"match_phrase_prefix\": {\"g\": \"a b\"}}}",
+      "QueryShardException[failed to create query: Can only use phrase prefix queries on text fields - not on [g] which is of type [geo_point]]; nested: IllegalArgumentException[Can only use phrase prefix queries on text fields - not on [g] which is of type [geo_point]];; java.lang.IllegalArgumentException: Can only use phrase prefix queries on text fields - not on [g] which is of type [geo_point]"
+    ],
+    [
+      "{\"query\": {\"match_phrase\": {\"g\": \"a b\"}}}",
+      "QueryShardException[Geometry fields do not support exact searching, use dedicated geometry queries instead: [g]]"
+    ],
+    [
+      "{\"query\": {\"match_bool_prefix\": {\"g\": \"a b\"}}}",
+      "QueryShardException[Geometry fields do not support exact searching, use dedicated geometry queries instead: [g]]"
+    ],
+    [
+      "{\"query\": {\"prefix\": {\"ip\": \"a\"}}}",
+      "QueryShardException[Can only use prefix queries on keyword and text fields - not on [ip] which is of type [ip]]"
+    ],
+    [
+      "{\"query\": {\"wildcard\": {\"ip\": \"a*\"}}}",
+      "QueryShardException[Can only use wildcard queries on keyword and text fields - not on [ip] which is of type [ip]]"
+    ],
+    [
+      "{\"query\": {\"regexp\": {\"ip\": \"a\"}}}",
+      "QueryShardException[Can only use regexp queries on keyword and text fields - not on [ip] which is of type [ip]]"
+    ],
+    [
+      "{\"query\": {\"fuzzy\": {\"ip\": \"a\"}}}",
+      "QueryShardException[failed to create query: Can only use fuzzy queries on keyword and text fields - not on [ip] which is of type [ip]]; nested: IllegalArgumentException[Can only use fuzzy queries on keyword and text fields - not on [ip] which is of type [ip]];; java.lang.IllegalArgumentException: Can only use fuzzy queries on keyword and text fields - not on [ip] which is of type [ip]"
+    ],
+    [
+      "{\"query\": {\"match_phrase_prefix\": {\"ip\": \"a b\"}}}",
+      "QueryShardException[failed to create query: Can only use phrase prefix queries on text fields - not on [ip] which is of type [ip]]; nested: IllegalArgumentException[Can only use phrase prefix queries on text fields - not on [ip] which is of type [ip]];; java.lang.IllegalArgumentException: Can only use phrase prefix queries on text fields - not on [ip] which is of type [ip]"
+    ],
+    [
+      "{\"query\": {\"match_phrase\": {\"ip\": \"a b\"}}}",
+      "QueryShardException[failed to create query: 'a b' is not an IP string literal.]; nested: IllegalArgumentException['a b' is not an IP string literal.];; java.lang.IllegalArgumentException: 'a b' is not an IP string literal."
+    ],
+    [
+      "{\"query\": {\"match_bool_prefix\": {\"ip\": \"a b\"}}}",
+      "QueryShardException[failed to create query: 'a b' is not an IP string literal.]; nested: IllegalArgumentException['a b' is not an IP string literal.];; java.lang.IllegalArgumentException: 'a b' is not an IP string literal."
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"now/x\"}}}}",
+      "QueryShardException[failed to create query: unit [x] not supported for date math [/x]]; nested: OpenSearchParseException[unit [x] not supported for date math [/x]];; OpenSearchParseException[unit [x] not supported for date math [/x]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"now+1q\"}}}}",
+      "QueryShardException[failed to create query: unit [q] not supported for date math [+1q]]; nested: OpenSearchParseException[unit [q] not supported for date math [+1q]];; OpenSearchParseException[unit [q] not supported for date math [+1q]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"2020\", \"format\": \"bogus[\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Invalid format: [bogus[]: Unknown pattern letter: b]; nested: IllegalArgumentException[Unknown pattern letter: b];; java.lang.IllegalArgumentException: Invalid format: [bogus[]: Unknown pattern letter: b"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"2020\", \"time_zone\": \"Nowhere/X\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[java.time.zone.ZoneRulesException: Unknown time-zone ID: Nowhere/X]; nested: ZoneRulesException[Unknown time-zone ID: Nowhere/X];; java.lang.IllegalArgumentException: java.time.zone.ZoneRulesException: Unknown time-zone ID: Nowhere/X"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"2020\", \"time_zone\": \"+99:00\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[java.time.DateTimeException: Zone offset hours not in valid range: value 99 is not in the range -18 to 18]; nested: DateTimeException[Zone offset hours not in valid range: value 99 is not in the range -18 to 18];; java.lang.IllegalArgumentException: java.time.DateTimeException: Zone offset hours not in valid range: value 99 is not in the range -18 to 18"
+    ],
+    [
+      "{\"query\": {\"range\": {\"r\": {\"gte\": 1, \"relation\": \"zz\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[zz is not a valid relation];; java.lang.IllegalArgumentException: zz is not a valid relation"
+    ],
+    [
+      "{\"query\": {\"range\": {\"n\": {\"zz\": 1}}}}",
+      "ParsingException[[range] query does not support [zz]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"n\": 3}}}",
+      "ParsingException[[range] query does not support [n]]"
+    ],
+    [
+      "{\"query\": {\"regexp\": {\"k\": \"a(\"}}}",
+      "QueryShardException[failed to create query: unexpected end-of-string]; nested: IllegalArgumentException[unexpected end-of-string];; java.lang.IllegalArgumentException: unexpected end-of-string"
+    ],
+    [
+      "{\"query\": {\"regexp\": {\"k\": {\"value\": \"a\", \"flags\": \"ZZ\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Unknown regexp flag [ZZ]];; java.lang.IllegalArgumentException: Unknown regexp flag [ZZ]"
+    ],
+    [
+      "{\"query\": {\"fuzzy\": {\"k\": {\"value\": \"a\", \"fuzziness\": \"x\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Invalid fuzziness value: x];; java.lang.IllegalArgumentException: Invalid fuzziness value: x"
+    ],
+    [
+      "{\"query\": {\"match\": {\"t\": {\"query\": \"a\", \"fuzziness\": \"9x\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Invalid fuzziness value: 9x];; java.lang.IllegalArgumentException: Invalid fuzziness value: 9x"
+    ],
+    [
+      "{\"query\": {\"match\": {\"t\": {\"query\": \"a\", \"operator\": \"zz\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[No enum constant org.opensearch.index.query.Operator.ZZ];; java.lang.IllegalArgumentException: No enum constant org.opensearch.index.query.Operator.ZZ"
+    ],
+    [
+      "{\"query\": {\"match\": {\"t\": {\"query\": \"a b\", \"minimum_should_match\": \"1<x\"}}}}",
+      "QueryShardException[failed to create query: For input string: \"x\"]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"match\": {\"t\": {\"query\": \"a\", \"analyzer\": \"zz\"}}}}",
+      "QueryShardException[[match] analyzer [zz] not found]"
+    ],
+    [
+      "{\"query\": {\"match\": {\"t\": {\"query\": \"a\", \"zero_terms_query\": \"zz\"}}}}",
+      "ParsingException[Unsupported zero_terms_query value [zz]]"
+    ],
+    [
+      "{\"query\": {\"match\": {\"t\": {\"query\": \"a\", \"max_expansions\": \"x\"}}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"match\": {\"t\": {\"query\": \"a\", \"max_expansions\": 0}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[match] requires maxExpansions to be positive.];; java.lang.IllegalArgumentException: [match] requires maxExpansions to be positive."
+    ],
+    [
+      "{\"query\": {\"match\": {\"t\": {\"query\": \"a\", \"boost\": \"x\"}}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"match\": {\"t\": {\"query\": \"a\", \"prefix_length\": -1}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[match] requires prefix length to be non-negative.];; java.lang.IllegalArgumentException: [match] requires prefix length to be non-negative."
+    ],
+    [
+      "{\"query\": {\"match\": {\"t\": {}}}}",
+      "ParsingException[No text specified for text query]"
+    ],
+    [
+      "{\"query\": {\"match\": {}}}",
+      "ParsingException[No text specified for text query]"
+    ],
+    [
+      "{\"query\": {\"match\": \"x\"}}",
+      "ParsingException[[match] query malformed, no start_object after query name]"
+    ],
+    [
+      "{\"query\": {\"match_phrase\": {\"t\": {\"query\": \"a\", \"slop\": \"x\"}}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"match_phrase\": {\"t\": {\"query\": \"a\", \"slop\": -1}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[No negative slop allowed.];; java.lang.IllegalArgumentException: No negative slop allowed."
+    ],
+    [
+      "{\"query\": {\"match_phrase\": {\"nop\": \"a b\"}}}",
+      "QueryShardException[failed to create query: field:[nop] was indexed without position data; cannot run PhraseQuery]; nested: IllegalStateException[field:[nop] was indexed without position data; cannot run PhraseQuery];; java.lang.IllegalStateException: field:[nop] was indexed without position data; cannot run PhraseQuery"
+    ],
+    [
+      "{\"query\": {\"query_string\": {}}}",
+      "ParsingException[[query_string] must be provided with a [query]]"
+    ],
+    [
+      "{\"query\": {\"query_string\": {\"query\": \"a\", \"default_operator\": \"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[No enum constant org.opensearch.index.query.Operator.ZZ];; java.lang.IllegalArgumentException: No enum constant org.opensearch.index.query.Operator.ZZ"
+    ],
+    [
+      "{\"query\": {\"query_string\": {\"query\": \"*a\", \"allow_leading_wildcard\": false, \"default_field\": \"t\"}}}",
+      "QueryShardException[Failed to parse query [*a]]; nested: ParseException[Cannot parse '*a': '*' or '?' not allowed as first character in WildcardQuery]; nested: ParseException['*' or '?' not allowed as first character in WildcardQuery];; org.apache.lucene.queryparser.classic.ParseException: Cannot parse '*a': '*' or '?' not allowed as first character in WildcardQuery"
+    ],
+    [
+      "{\"query\": {\"query_string\": {\"query\": \"a\", \"type\": \"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: OpenSearchParseException[failed to parse [multi_match] query type [zz]. unknown type.];; OpenSearchParseException[failed to parse [multi_match] query type [zz]. unknown type.]"
+    ],
+    [
+      "{\"query\": {\"simple_query_string\": {\"query\": \"a\", \"flags\": \"ZZ\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Unknown simple_query_string flag [ZZ]];; java.lang.IllegalArgumentException: Unknown simple_query_string flag [ZZ]"
+    ],
+    [
+      "{\"query\": {\"simple_query_string\": {}}}",
+      "ParsingException[[simple_query_string] query text missing]"
+    ],
+    [
+      "{\"query\": {\"simple_query_string\": {\"query\": \"abc\", \"fields\": [\"n\"]}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"a\", \"type\": \"zz\", \"fields\": [\"t\"]}}}",
+      "ParsingException[Failed to parse]; nested: OpenSearchParseException[failed to parse [multi_match] query type [zz]. unknown type.];; OpenSearchParseException[failed to parse [multi_match] query type [zz]. unknown type.]"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"a\", \"fields\": [\"t^x\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"fields\": [\"t\"]}}}",
+      "ParsingException[No text specified for multi_match query]"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"a\", \"type\": \"cross_fields\", \"fuzziness\": 1, \"fields\": [\"t\"]}}}",
+      "ParsingException[Fuzziness not allowed for type [cross_fields]]"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"a\", \"tie_breaker\": \"x\", \"fields\": [\"t\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"bool\": {\"must\": 3}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:29] [bool] must doesn't support values of type: VALUE_NUMBER];; org.opensearch.core.xcontent.XContentParseException: [1:29] [bool] must doesn't support values of type: VALUE_NUMBER"
+    ],
+    [
+      "{\"query\": {\"bool\": {\"zz\": []}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:21] [bool] unknown field [zz]];; org.opensearch.core.xcontent.XContentParseException: [1:21] [bool] unknown field [zz]"
+    ],
+    [
+      "{\"query\": {\"bool\": {\"must\": [{\"nosuch\": {}}]}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:41] [bool] failed to parse field [must]]; nested: ParsingException[unknown query [nosuch]]; nested: NamedObjectNotFoundException[[1:41] unknown field [nosuch]];; org.opensearch.core.xcontent.XContentParseException: [1:41] [bool] failed to parse field [must]"
+    ],
+    [
+      "{\"query\": {\"bool\": {\"must\": [{\"term\": {\"n\": \"abc\"}}], \"minimum_should_match\": \"x\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"bool\": {\"should\": [{\"term\": {\"k\": \"a\"}}], \"minimum_should_match\": \"x\"}}}",
+      "QueryShardException[failed to create query: For input string: \"x\"]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"bool\": {\"boost\": \"x\"}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:30] [bool] failed to parse field [boost]]; nested: NumberFormatException[For input string: \"x\"];; org.opensearch.core.xcontent.XContentParseException: [1:30] [bool] failed to parse field [boost]"
+    ],
+    [
+      "{\"query\": {\"bool\": []}}",
+      "ParsingException[[bool] query malformed, no start_object after query name]"
+    ],
+    [
+      "{\"query\": {\"bool\": {\"must\": [{\"bool\": {\"filter\": [{\"match\": {\"n\": \"x\"}}]}}]}}}",
+      "QueryShardException[failed to create query: For input string: \"x\"]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"dis_max\": {\"queries\": []}}}",
+      "ParsingException[[_na] query malformed, must start with start_object]"
+    ],
+    [
+      "{\"query\": {\"dis_max\": {}}}",
+      "ParsingException[[dis_max] requires 'queries' field with at least one clause]"
+    ],
+    [
+      "{\"query\": {\"dis_max\": {\"queries\": [{\"nosuch\": {}}]}}}",
+      "ParsingException[unknown query [nosuch]]; nested: NamedObjectNotFoundException[[1:47] unknown field [nosuch]];; org.opensearch.core.xcontent.NamedObjectNotFoundException: [1:47] unknown field [nosuch]"
+    ],
+    [
+      "{\"query\": {\"constant_score\": {}}}",
+      "ParsingException[[constant_score] requires a 'filter' element]"
+    ],
+    [
+      "{\"query\": {\"constant_score\": {\"filter\": [{\"match_all\": {}}]}}}",
+      "ParsingException[unexpected token [START_ARRAY]]"
+    ],
+    [
+      "{\"query\": {\"constant_score\": {\"filter\": {\"nosuch\": {}}}}}",
+      "ParsingException[unknown query [nosuch]]; nested: NamedObjectNotFoundException[[1:52] unknown field [nosuch]];; org.opensearch.core.xcontent.NamedObjectNotFoundException: [1:52] unknown field [nosuch]"
+    ],
+    [
+      "{\"query\": {\"constant_score\": {\"filter\": {\"term\": {\"n\": \"x\"}}}}}",
+      "QueryShardException[failed to create query: For input string: \"x\"]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"boosting\": {}}}",
+      "ParsingException[[boosting] query requires 'positive' query to be set']"
+    ],
+    [
+      "{\"query\": {\"boosting\": {\"positive\": {\"match_all\": {}}, \"negative\": {\"match_all\": {}}}}}",
+      "ParsingException[[boosting] query requires 'negative_boost' to be set to be a positive value']"
+    ],
+    [
+      "{\"query\": {\"nested\": {\"path\": \"zz\", \"query\": {\"match_all\": {}}}}}",
+      "QueryShardException[failed to create query: [nested] failed to find nested object under path [zz]]; nested: IllegalStateException[[nested] failed to find nested object under path [zz]];; java.lang.IllegalStateException: [nested] failed to find nested object under path [zz]"
+    ],
+    [
+      "{\"query\": {\"nested\": {\"path\": \"n\", \"query\": {\"match_all\": {}}}}}",
+      "QueryShardException[failed to create query: [nested] failed to find nested object under path [n]]; nested: IllegalStateException[[nested] failed to find nested object under path [n]];; java.lang.IllegalStateException: [nested] failed to find nested object under path [n]"
+    ],
+    [
+      "{\"query\": {\"nested\": {\"path\": \"ne\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[nested] requires 'query' field];; java.lang.IllegalArgumentException: [nested] requires 'query' field"
+    ],
+    [
+      "{\"query\": {\"nested\": {\"query\": {\"match_all\": {}}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[nested] requires 'path' field];; java.lang.IllegalArgumentException: [nested] requires 'path' field"
+    ],
+    [
+      "{\"query\": {\"nested\": {\"path\": \"ne\", \"score_mode\": \"zz\", \"query\": {\"match_all\": {}}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[No score mode for child query [zz] found];; java.lang.IllegalArgumentException: No score mode for child query [zz] found"
+    ],
+    [
+      "{\"query\": {\"nested\": {\"path\": \"ne\", \"query\": {\"term\": {\"ne.x\": \"abc\"}}}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"nested\": {\"path\": \"ne\", \"query\": {\"nosuch\": {}}}}}",
+      "ParsingException[unknown query [nosuch]]; nested: NamedObjectNotFoundException[[1:57] unknown field [nosuch]];; org.opensearch.core.xcontent.NamedObjectNotFoundException: [1:57] unknown field [nosuch]"
+    ],
+    [
+      "{\"query\": {\"has_child\": {\"type\": \"zz\", \"query\": {\"match_all\": {}}}}}",
+      "QueryShardException[[has_child] join field [j] doesn't hold [zz] as a child]"
+    ],
+    [
+      "{\"query\": {\"has_parent\": {\"parent_type\": \"zz\", \"query\": {\"match_all\": {}}}}}",
+      "QueryShardException[[has_parent] join field [j] doesn't hold [zz] as a parent]"
+    ],
+    [
+      "{\"query\": {\"has_child\": {\"type\": \"c\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[has_child] requires 'query' field];; java.lang.IllegalArgumentException: [has_child] requires 'query' field"
+    ],
+    [
+      "{\"query\": {\"parent_id\": {\"type\": \"zz\", \"id\": \"1\"}}}",
+      "QueryShardException[[parent_id] no relation found for child [zz]]"
+    ],
+    [
+      "{\"query\": {\"has_child\": {\"type\": \"c\", \"min_children\": 5, \"max_children\": 2, \"query\": {\"match_all\": {}}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[has_child] 'max_children' is less than 'min_children'];; java.lang.IllegalArgumentException: [has_child] 'max_children' is less than 'min_children'"
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"x\", \"g\": [1, 2]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"g\": [1, 2]}}}",
+      "ParsingException[geo_distance requires 'distance' to be specified]"
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"1km\", \"g\": [1]}}}",
+      "ParsingException[Failed to parse]; nested: OpenSearchParseException[[geo_point] field type should have at least two dimensions];; OpenSearchParseException[[geo_point] field type should have at least two dimensions]"
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"1km\", \"g\": \"abc\"}}}",
+      "ParsingException[Failed to parse]; nested: OpenSearchParseException[unsupported symbol [a] in geohash [abc]]; nested: IllegalArgumentException[unsupported symbol [a] in geohash [abc]];; OpenSearchParseException[unsupported symbol [a] in geohash [abc]]; nested: IllegalArgumentException[unsupported symbol [a] in geohash [abc]];; java.lang.IllegalArgumentException: unsupported symbol [a] in geohash [abc]"
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"1zz\", \"g\": \"1,2\"}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"1zz\"];; java.lang.NumberFormatException: For input string: \"1zz\""
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"1km\", \"g\": \"1,2\", \"unit\": \"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[No distance unit match [zz]];; java.lang.IllegalArgumentException: No distance unit match [zz]"
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"1km\", \"g\": {\"lat\": \"x\", \"lon\": 1}}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"geo_bounding_box\": {\"g\": {\"zz\": [1, 2]}}}}",
+      "ParsingException[Failed to parse]; nested: OpenSearchParseException[failed to parse [geo_bounding_box] query. [failed to parse bounding box. unexpected field [zz]]];; OpenSearchParseException[failed to parse [geo_bounding_box] query. [failed to parse bounding box. unexpected field [zz]]]"
+    ],
+    [
+      "{\"query\": {\"geo_bounding_box\": {\"g\": {\"top_left\": [1, 2], \"bottom_right\": [3, 4]}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[top is below bottom corner: 2.0 vs. 4.0];; java.lang.IllegalArgumentException: top is below bottom corner: 2.0 vs. 4.0"
+    ],
+    [
+      "{\"query\": {\"geo_bounding_box\": {\"g\": {\"top_left\": \"x\", \"bottom_right\": \"y\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[top cannot be the same as bottom: 45.0 == 45.0];; java.lang.IllegalArgumentException: top cannot be the same as bottom: 45.0 == 45.0"
+    ],
+    [
+      "{\"query\": {\"geo_polygon\": {\"g\": {\"points\": [[1, 2]]}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[too few points defined for geo_polygon query];; java.lang.IllegalArgumentException: too few points defined for geo_polygon query"
+    ],
+    [
+      "{\"query\": {\"geo_polygon\": {\"g\": {\"points\": [\"x\"]}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[too few points defined for geo_polygon query];; java.lang.IllegalArgumentException: too few points defined for geo_polygon query"
+    ],
+    [
+      "{\"query\": {\"geo_shape\": {\"s\": {\"shape\": {\"type\": \"zz\"}}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[unknown geo_shape [zz]];; java.lang.IllegalArgumentException: unknown geo_shape [zz]"
+    ],
+    [
+      "{\"query\": {\"geo_shape\": {\"s\": {\"shape\": {\"type\": \"point\", \"coordinates\": [1]}}}}}",
+      "ParsingException[Failed to parse]; nested: OpenSearchParseException[geo coordinates must be numbers];; OpenSearchParseException[geo coordinates must be numbers]"
+    ],
+    [
+      "{\"query\": {\"geo_shape\": {\"s\": {\"shape\": {\"type\": \"point\", \"coordinates\": [1, 2]}, \"relation\": \"zz\"}}}}",
+      "ParsingException[Unknown shape operation [zz ]]"
+    ],
+    [
+      "{\"query\": {\"geo_shape\": {\"s\": {\"shape\": \"POINT (1\"}}}}",
+      "ParsingException[Failed to parse]; nested: OpenSearchParseException[expected number but found: END-OF-STREAM];; OpenSearchParseException[expected number but found: END-OF-STREAM]"
+    ],
+    [
+      "{\"query\": {\"geo_shape\": {\"s\": {}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[either shape or indexedShapeId is required];; java.lang.IllegalArgumentException: either shape or indexedShapeId is required"
+    ],
+    [
+      "{\"query\": {\"geo_shape\": {\"n\": {\"shape\": {\"type\": \"point\", \"coordinates\": [1, 2]}}}}}",
+      "QueryShardException[Field [n] is of unsupported type [long] for [geo_shape] query]"
+    ],
+    [
+      "{\"query\": {\"exists\": {}}}",
+      "ParsingException[[exists] must be provided with a [field]]"
+    ],
+    [
+      "{\"query\": {\"exists\": {\"field\": \"\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[field name is null or empty];; java.lang.IllegalArgumentException: field name is null or empty"
+    ],
+    [
+      "{\"query\": {\"exists\": {\"zz\": 1}}}",
+      "ParsingException[[exists] query does not support [zz]]"
+    ],
+    [
+      "{\"query\": {\"ids\": {\"values\": 3}}}",
+      "ParsingException[[1:30] [ids] values doesn't support values of type: VALUE_NUMBER]; nested: XContentParseException[[1:30] [ids] values doesn't support values of type: VALUE_NUMBER];; org.opensearch.core.xcontent.XContentParseException: [1:30] [ids] values doesn't support values of type: VALUE_NUMBER"
+    ],
+    [
+      "{\"query\": {\"ids\": {\"zz\": 1}}}",
+      "ParsingException[[1:20] [ids] unknown field [zz]]; nested: XContentParseException[[1:20] [ids] unknown field [zz]];; org.opensearch.core.xcontent.XContentParseException: [1:20] [ids] unknown field [zz]"
+    ],
+    [
+      "{\"query\": {\"type\": {\"value\": \"x\"}}}",
+      "ParsingException[unknown query [type]]; nested: NamedObjectNotFoundException[[1:20] unknown field [type]];; org.opensearch.core.xcontent.NamedObjectNotFoundException: [1:20] unknown field [type]"
+    ],
+    [
+      "{\"query\": {\"term\": {}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[field name is null or empty];; java.lang.IllegalArgumentException: field name is null or empty"
+    ],
+    [
+      "{\"query\": {\"term\": {\"k\": {}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[value cannot be null];; java.lang.IllegalArgumentException: value cannot be null"
+    ],
+    [
+      "{\"query\": {\"term\": {\"k\": \"a\", \"t\": \"b\"}}}",
+      "ParsingException[[term] query doesn't support multiple fields, found [k] and [t]]"
+    ],
+    [
+      "{\"query\": {\"term\": {\"k\": null}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[field name is null or empty];; java.lang.IllegalArgumentException: field name is null or empty"
+    ],
+    [
+      "{\"query\": {\"term\": {\"k\": {\"value\": null}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[value cannot be null];; java.lang.IllegalArgumentException: value cannot be null"
+    ],
+    [
+      "{\"query\": {\"term\": \"x\"}}",
+      "ParsingException[[term] query malformed, no start_object after query name]"
+    ],
+    [
+      "{\"query\": {\"term\": {\"k\": {\"value\": \"a\", \"zz\": 1}}}}",
+      "ParsingException[[term] query does not support [zz]]"
+    ],
+    [
+      "{\"query\": {\"term\": {\"k\": {\"value\": \"a\", \"boost\": \"x\"}}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"terms\": {}}}",
+      "ParsingException[[terms] query requires a field name, followed by array of terms or a document lookup specification]"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"k\": \"a\"}}}",
+      "ParsingException[[terms] query does not support [k]]"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"k\": [\"a\"], \"t\": [\"b\"]}}}",
+      "ParsingException[[terms] query does not support multiple fields]"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"k\": {\"index\": \"x\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Required [path]];; java.lang.IllegalArgumentException: Required [path]"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"k\": [\"a\"], \"boost\": \"x\"}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"terms_set\": {\"k\": {\"terms\": [\"a\"]}}}}",
+      "QueryShardException[failed to create query: No minimum should match has been specified]; nested: IllegalStateException[No minimum should match has been specified];; java.lang.IllegalStateException: No minimum should match has been specified"
+    ],
+    [
+      "{\"query\": {\"prefix\": {\"k\": {\"value\": \"a\", \"rewrite\": \"zz\"}}}}",
+      "QueryShardException[failed to create query: Failed to parse rewrite_method [zz]]; nested: IllegalArgumentException[Failed to parse rewrite_method [zz]];; java.lang.IllegalArgumentException: Failed to parse rewrite_method [zz]"
+    ],
+    [
+      "{\"query\": {\"prefix\": {\"k\": {}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[value cannot be null];; java.lang.IllegalArgumentException: value cannot be null"
+    ],
+    [
+      "{\"query\": {\"prefix\": {}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[field name is null or empty];; java.lang.IllegalArgumentException: field name is null or empty"
+    ],
+    [
+      "{\"query\": {\"wildcard\": {\"k\": {}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[value cannot be null];; java.lang.IllegalArgumentException: value cannot be null"
+    ],
+    [
+      "{\"query\": {\"wildcard\": {\"k\": {\"value\": \"a\", \"zz\": 1}}}}",
+      "ParsingException[[wildcard] query does not support [zz]]"
+    ],
+    [
+      "{\"query\": {\"fuzzy\": {\"k\": {}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[query value cannot be null];; java.lang.IllegalArgumentException: query value cannot be null"
+    ],
+    [
+      "{\"query\": {\"regexp\": {\"k\": {}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[value cannot be null];; java.lang.IllegalArgumentException: value cannot be null"
+    ],
+    [
+      "{\"query\": {\"match_all\": {\"zz\": 1}}}",
+      "ParsingException[[1:26] [match_all] unknown field [zz]]; nested: XContentParseException[[1:26] [match_all] unknown field [zz]];; org.opensearch.core.xcontent.XContentParseException: [1:26] [match_all] unknown field [zz]"
+    ],
+    [
+      "{\"query\": {\"match_all\": []}}",
+      "ParsingException[[match_all] query malformed, no start_object after query name]"
+    ],
+    [
+      "{\"query\": {\"match_all\": {\"boost\": \"x\"}}}",
+      "ParsingException[[1:35] [match_all] failed to parse field [boost]]; nested: XContentParseException[[1:35] [match_all] failed to parse field [boost]]; nested: NumberFormatException[For input string: \"x\"];; org.opensearch.core.xcontent.XContentParseException: [1:35] [match_all] failed to parse field [boost]"
+    ],
+    [
+      "{\"query\": {\"match_none\": {\"zz\": 1}}}",
+      "ParsingException[[match_none] query does not support [zz]]"
+    ],
+    [
+      "{\"query\": {\"more_like_this\": {}}}",
+      "ParsingException[more_like_this requires 'like' to be specified]"
+    ],
+    [
+      "{\"query\": {\"more_like_this\": {\"like\": []}}}",
+      "ParsingException[more_like_this requires 'like' to be specified]"
+    ],
+    [
+      "{\"query\": {\"more_like_this\": {\"like\": \"a\", \"fields\": []}}}",
+      "ParsingException[more_like_this requires 'fields' to be non-empty]"
+    ],
+    [
+      "{\"query\": {\"more_like_this\": {\"like\": \"a\", \"fields\": [\"n\"]}}}",
+      "QueryShardException[failed to create query: more_like_this only supports text/keyword fields: [n]]; nested: IllegalArgumentException[more_like_this only supports text/keyword fields: [n]];; java.lang.IllegalArgumentException: more_like_this only supports text/keyword fields: [n]"
+    ],
+    [
+      "{\"query\": {\"more_like_this\": {\"like\": \"a\", \"zz\": 1}}}",
+      "ParsingException[[mlt] query does not support [zz]]"
+    ],
+    [
+      "{\"query\": {\"function_score\": {\"zz\": 1}}}",
+      "ParsingException[failed to parse [function_score] query. field [zz] is not supported]"
+    ],
+    [
+      "{\"query\": {\"function_score\": {\"functions\": [{}]}}}",
+      "ParsingException[failed to parse [function_score] query. an entry in functions list is missing a function.]"
+    ],
+    [
+      "{\"query\": {\"function_score\": {\"functions\": [{\"weight\": \"x\"}]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"function_score\": {\"field_value_factor\": {\"field\": \"zz\"}}}}",
+      "QueryShardException[failed to create query: Unable to find a field mapper for field [zz]. No 'missing' value defined.]; nested: OpenSearchException[Unable to find a field mapper for field [zz]. No 'missing' value defined.];; OpenSearchException[Unable to find a field mapper for field [zz]. No 'missing' value defined.]"
+    ],
+    [
+      "{\"query\": {\"function_score\": {\"field_value_factor\": {\"field\": \"n\", \"modifier\": \"zz\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[No enum constant org.opensearch.common.lucene.search.function.FieldValueFactorFunction.Modifier.ZZ];; java.lang.IllegalArgumentException: No enum constant org.opensearch.common.lucene.search.function.FieldValueFactorFunction.Modifier.ZZ"
+    ],
+    [
+      "{\"query\": {\"function_score\": {\"gauss\": {\"d\": {\"origin\": \"abc\", \"scale\": \"1d\"}}}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"function_score\": {\"gauss\": {\"d\": {\"origin\": \"now\", \"scale\": \"x\"}}}}}",
+      "QueryShardException[failed to create query: failed to parse setting [DecayFunctionParser.scale] with value [x] as a time value: unit is missing or unrecognized]; nested: IllegalArgumentException[failed to parse setting [DecayFunctionParser.scale] with value [x] as a time value: unit is missing or unrecognized];; java.lang.IllegalArgumentException: failed to parse setting [DecayFunctionParser.scale] with value [x] as a time value: unit is missing or unrecognized"
+    ],
+    [
+      "{\"query\": {\"function_score\": {\"gauss\": {\"n\": {\"origin\": \"abc\", \"scale\": 1}}}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"function_score\": {\"score_mode\": \"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[No enum constant org.opensearch.common.lucene.search.function.FunctionScoreQuery.ScoreMode.ZZ];; java.lang.IllegalArgumentException: No enum constant org.opensearch.common.lucene.search.function.FunctionScoreQuery.ScoreMode.ZZ"
+    ],
+    [
+      "{\"query\": {\"function_score\": {\"boost_mode\": \"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[No enum constant org.opensearch.common.lucene.search.function.CombineFunction.ZZ];; java.lang.IllegalArgumentException: No enum constant org.opensearch.common.lucene.search.function.CombineFunction.ZZ"
+    ],
+    [
+      "{\"query\": {\"function_score\": {\"query\": {\"nosuch\": {}}}}}",
+      "ParsingException[unknown query [nosuch]]; nested: NamedObjectNotFoundException[[1:51] unknown field [nosuch]];; org.opensearch.core.xcontent.NamedObjectNotFoundException: [1:51] unknown field [nosuch]"
+    ],
+    [
+      "{\"query\": {\"rank_feature\": {\"field\": \"n\"}}}",
+      "QueryShardException[failed to create query: [rank_feature] query only works on [rank_feature] fields and features of [rank_features] fields, not [long]]; nested: IllegalArgumentException[[rank_feature] query only works on [rank_feature] fields and features of [rank_features] fields, not [long]];; java.lang.IllegalArgumentException: [rank_feature] query only works on [rank_feature] fields and features of [rank_features] fields, not [long]"
+    ],
+    [
+      "{\"query\": {\"rank_feature\": {}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Required [field]];; java.lang.IllegalArgumentException: Required [field]"
+    ],
+    [
+      "{\"query\": {\"rank_feature\": {\"field\": \"rf\", \"saturation\": {\"pivot\": -1}}}}",
+      "QueryShardException[failed to create query: pivot must be > 0, got: -1.0]; nested: IllegalArgumentException[pivot must be > 0, got: -1.0];; java.lang.IllegalArgumentException: pivot must be > 0, got: -1.0"
+    ],
+    [
+      "{\"query\": {\"rank_feature\": {\"field\": \"rf\", \"log\": {}}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:52] [feature] failed to parse field [log]]; nested: IllegalArgumentException[Required [scaling_factor]];; org.opensearch.core.xcontent.XContentParseException: [1:52] [feature] failed to parse field [log]"
+    ],
+    [
+      "{\"query\": {\"distance_feature\": {\"field\": \"d\", \"origin\": \"x\", \"pivot\": \"1d\"}}}",
+      "QueryShardException[failed to create query: failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"distance_feature\": {\"field\": \"d\", \"origin\": \"now\", \"pivot\": \"x\"}}}",
+      "QueryShardException[failed to create query: failed to parse setting [distance_feature.pivot] with value [x] as a time value: unit is missing or unrecognized]; nested: IllegalArgumentException[failed to parse setting [distance_feature.pivot] with value [x] as a time value: unit is missing or unrecognized];; java.lang.IllegalArgumentException: failed to parse setting [distance_feature.pivot] with value [x] as a time value: unit is missing or unrecognized"
+    ],
+    [
+      "{\"query\": {\"distance_feature\": {\"field\": \"n\", \"origin\": 1, \"pivot\": 1}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:69] [distance_feature] pivot doesn't support values of type: VALUE_NUMBER];; org.opensearch.core.xcontent.XContentParseException: [1:69] [distance_feature] pivot doesn't support values of type: VALUE_NUMBER"
+    ],
+    [
+      "{\"query\": {\"distance_feature\": {\"field\": \"d\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Required [origin, pivot]];; java.lang.IllegalArgumentException: Required [origin, pivot]"
+    ],
+    [
+      "{\"query\": {\"intervals\": {\"t\": {}}}}",
+      "ParsingException[Missing intervals from interval query definition]"
+    ],
+    [
+      "{\"query\": {\"intervals\": {\"t\": {\"match\": {}}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Required [query]];; java.lang.IllegalArgumentException: Required [query]"
+    ],
+    [
+      "{\"query\": {\"intervals\": {\"t\": {\"zz\": {}}}}}",
+      "ParsingException[Unknown interval type [zz], expecting one of [match, any_of, all_of, prefix, wildcard, regexp]]"
+    ],
+    [
+      "{\"query\": {\"intervals\": {\"n\": {\"match\": {\"query\": \"a\"}}}}}",
+      "QueryShardException[failed to create query: Can only use interval queries on text fields - not on [n] which is of type [long]]; nested: IllegalArgumentException[Can only use interval queries on text fields - not on [n] which is of type [long]];; java.lang.IllegalArgumentException: Can only use interval queries on text fields - not on [n] which is of type [long]"
+    ],
+    [
+      "{\"query\": {\"intervals\": {\"t\": {\"any_of\": {}}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Required [intervals]];; java.lang.IllegalArgumentException: Required [intervals]"
+    ],
+    [
+      "{\"query\": {\"span_term\": {}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[field name is null or empty];; java.lang.IllegalArgumentException: field name is null or empty"
+    ],
+    [
+      "{\"query\": {\"span_term\": {\"n\": \"abc\"}}}",
+      "QueryShardException[failed to create query: For input string: \"abc\"]; nested: NumberFormatException[For input string: \"abc\"];; java.lang.NumberFormatException: For input string: \"abc\""
+    ],
+    [
+      "{\"query\": {\"span_near\": {}}}",
+      "ParsingException[span_near must include [clauses]]"
+    ],
+    [
+      "{\"query\": {\"span_near\": {\"clauses\": []}}}",
+      "ParsingException[span_near must include [clauses]]"
+    ],
+    [
+      "{\"query\": {\"span_near\": {\"clauses\": [{\"match_all\": {}}]}}}",
+      "ParsingException[span_near [clauses] must be of type span query]"
+    ],
+    [
+      "{\"query\": {\"span_or\": {\"clauses\": []}}}",
+      "ParsingException[span_or must include [clauses]]"
+    ],
+    [
+      "{\"query\": {\"span_first\": {}}}",
+      "ParsingException[span_first must have [match] span query clause]"
+    ],
+    [
+      "{\"query\": {\"span_not\": {}}}",
+      "ParsingException[span_not must have [include] span query clause]"
+    ],
+    [
+      "{\"query\": {\"span_multi\": {\"match\": {\"term\": {\"k\": \"a\"}}}}}",
+      "ParsingException[[span_multi] [match] must be of type multi term query]"
+    ],
+    [
+      "{\"query\": {\"span_multi\": {}}}",
+      "ParsingException[[span_multi] must have [match] multi term query clause]"
+    ],
+    [
+      "{\"query\": {\"span_near\": {\"clauses\": [{\"span_term\": {\"t\": \"a\"}}, {\"span_term\": {\"k\": \"a\"}}]}}}",
+      "QueryShardException[failed to create query: Cannot add clause k:a to SpanNearQuery for field t]; nested: IllegalArgumentException[Cannot add clause k:a to SpanNearQuery for field t];; java.lang.IllegalArgumentException: Cannot add clause k:a to SpanNearQuery for field t"
+    ],
+    [
+      "{\"query\": {\"field_masking_span\": {}}}",
+      "ParsingException[span_field_masking must have [query] span query clause]"
+    ],
+    [
+      "{\"query\": {\"combined_fields\": {\"query\": \"a\", \"fields\": [\"n\"]}}}",
+      "QueryShardException[failed to create query: Field [n] of type [long] does not support [combined_fields] queries]; nested: IllegalArgumentException[Field [n] of type [long] does not support [combined_fields] queries];; java.lang.IllegalArgumentException: Field [n] of type [long] does not support [combined_fields] queries"
+    ],
+    [
+      "{\"query\": {\"combined_fields\": {\"fields\": [\"t\"]}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Required [query]];; java.lang.IllegalArgumentException: Required [query]"
+    ],
+    [
+      "{\"query\": {\"combined_fields\": {\"query\": \"a\", \"fields\": [\"t^0.5\"]}}}",
+      "QueryShardException[failed to create query: weight must be greater or equal to 1]; nested: IllegalArgumentException[weight must be greater or equal to 1];; java.lang.IllegalArgumentException: weight must be greater or equal to 1"
+    ],
+    [
+      "{\"query\": {\"wrapper\": {}}}",
+      "ParsingException[[wrapper] query malformed]"
+    ],
+    [
+      "{\"query\": {\"percolate\": {}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Required one of fields [document, documents, id], but none were specified. ];; java.lang.IllegalArgumentException: Required one of fields [document, documents, id], but none were specified. "
+    ],
+    [
+      "{\"query\": {\"percolate\": {\"field\": \"k\", \"document\": {}}}}",
+      "QueryShardException[expected field [k] to be of type [percolator], but is of type [keyword]]"
+    ],
+    [
+      "{\"query\": {}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[query malformed, empty clause found at [1:12]];; java.lang.IllegalArgumentException: query malformed, empty clause found at [1:12]"
+    ],
+    [
+      "{\"query\": {\"a\": 1}}",
+      "ParsingException[[a] query malformed, no start_object after query name]"
+    ],
+    [
+      "{\"query\": {\"term\": {\"k\": \"a\"}, \"match_all\": {}}}",
+      "ParsingException[[term] malformed query, expected [END_OBJECT] but found [FIELD_NAME]]"
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"12\", \"unit\": \"KM\", \"g\": \"1,2\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[No distance unit match [KM]];; java.lang.IllegalArgumentException: No distance unit match [KM]"
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"12\", \"unit\": 3, \"g\": \"1,2\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[No distance unit match [3]];; java.lang.IllegalArgumentException: No distance unit match [3]"
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"\", \"g\": \"1,2\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[distance must not be null or empty];; java.lang.IllegalArgumentException: distance must not be null or empty"
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"km\", \"g\": \"1,2\"}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[empty String];; java.lang.NumberFormatException: empty String"
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"1km\", \"g\": \"1,2\", \"h\": \"1,2\"}}}",
+      "ParsingException[failed to parse [geo_distance] query. unexpected field [h]]"
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"1km\", \"g\": \"1,2\", \"h\": 3}}}",
+      "ParsingException[failed to parse [geo_distance] query. unexpected field [h]]"
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"1km\", \"g\": \"1,x\"}}}",
+      "ParsingException[Failed to parse]; nested: OpenSearchParseException[longitude must be a number];; OpenSearchParseException[longitude must be a number]"
+    ],
+    [
+      "{\"query\": {\"geo_distance\": {\"distance\": \"1km\", \"g\": [\"a\", 2]}}}",
+      "ParsingException[Failed to parse]; nested: OpenSearchParseException[numeric value expected];; OpenSearchParseException[numeric value expected]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"now+\"}}}}",
+      "QueryShardException[failed to create query: truncated date math [+]]; nested: OpenSearchParseException[truncated date math [+]];; OpenSearchParseException[truncated date math [+]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"now+1\"}}}}",
+      "QueryShardException[failed to create query: truncated date math [+1]]; nested: OpenSearchParseException[truncated date math [+1]];; OpenSearchParseException[truncated date math [+1]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"now/\"}}}}",
+      "QueryShardException[failed to create query: truncated date math [/]]; nested: OpenSearchParseException[truncated date math [/]];; OpenSearchParseException[truncated date math [/]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"now/2d\"}}}}",
+      "QueryShardException[failed to create query: rounding `/` can only be used on single unit types [/2d]]; nested: OpenSearchParseException[rounding `/` can only be used on single unit types [/2d]];; OpenSearchParseException[rounding `/` can only be used on single unit types [/2d]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"now*1d\"}}}}",
+      "QueryShardException[failed to create query: operator not supported for date math [*1d]]; nested: OpenSearchParseException[operator not supported for date math [*1d]];; OpenSearchParseException[operator not supported for date math [*1d]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"now+99999999999d\"}}}}",
+      "QueryShardException[failed to create query: For input string: \"99999999999\"]; nested: NumberFormatException[For input string: \"99999999999\"];; java.lang.NumberFormatException: For input string: \"99999999999\""
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"2020-01-01||/x\"}}}}",
+      "QueryShardException[failed to create query: unit [x] not supported for date math [/x]]; nested: OpenSearchParseException[unit [x] not supported for date math [/x]];; OpenSearchParseException[unit [x] not supported for date math [/x]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"now 1\"}}}}",
+      "QueryShardException[failed to create query: operator not supported for date math [ 1]]; nested: OpenSearchParseException[operator not supported for date math [ 1]];; OpenSearchParseException[operator not supported for date math [ 1]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"now/dd\"}}}}",
+      "QueryShardException[failed to create query: operator not supported for date math [/dd]]; nested: OpenSearchParseException[operator not supported for date math [/dd]];; OpenSearchParseException[operator not supported for date math [/dd]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"now+5d/y+3x\"}}}}",
+      "QueryShardException[failed to create query: unit [x] not supported for date math [+5d/y+3x]]; nested: OpenSearchParseException[unit [x] not supported for date math [+5d/y+3x]];; OpenSearchParseException[unit [x] not supported for date math [+5d/y+3x]]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"abc||/d\"}}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [strict_date_optional_time||epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"\"}}}}",
+      "QueryShardException[failed to create query: cannot parse empty date]; nested: OpenSearchParseException[cannot parse empty date];; OpenSearchParseException[cannot parse empty date]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"\", \"format\": \"yyyy-MM-dd\"}}}}",
+      "QueryShardException[failed to create query: cannot parse empty date]; nested: OpenSearchParseException[cannot parse empty date];; OpenSearchParseException[cannot parse empty date]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"abc\", \"format\": \"yyyy||MM\"}}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [yyyy||MM]: [failed to parse date field [abc] with format [yyyy||MM]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [yyyy||MM]: [failed to parse date field [abc] with format [yyyy||MM]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [yyyy||MM]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [yyyy||MM]: [failed to parse date field [abc] with format [yyyy||MM]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [yyyy||MM]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [yyyy||MM]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"2020-13-01\", \"format\": \"yyyy||MM\"}}}}",
+      "QueryShardException[failed to create query: failed to parse date field [2020-13-01] with format [yyyy||MM]: [failed to parse date field [2020-13-01] with format [yyyy||MM]]]; nested: OpenSearchParseException[failed to parse date field [2020-13-01] with format [yyyy||MM]: [failed to parse date field [2020-13-01] with format [yyyy||MM]]]; nested: IllegalArgumentException[failed to parse date field [2020-13-01] with format [yyyy||MM]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [2020-13-01] with format [yyyy||MM]: [failed to parse date field [2020-13-01] with format [yyyy||MM]]]; nested: IllegalArgumentException[failed to parse date field [2020-13-01] with format [yyyy||MM]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [2020-13-01] with format [yyyy||MM]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"2020-01-01x\", \"format\": \"yyyy||MM\"}}}}",
+      "QueryShardException[failed to create query: failed to parse date field [2020-01-01x] with format [yyyy||MM]: [failed to parse date field [2020-01-01x] with format [yyyy||MM]]]; nested: OpenSearchParseException[failed to parse date field [2020-01-01x] with format [yyyy||MM]: [failed to parse date field [2020-01-01x] with format [yyyy||MM]]]; nested: IllegalArgumentException[failed to parse date field [2020-01-01x] with format [yyyy||MM]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [2020-01-01x] with format [yyyy||MM]: [failed to parse date field [2020-01-01x] with format [yyyy||MM]]]; nested: IllegalArgumentException[failed to parse date field [2020-01-01x] with format [yyyy||MM]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [2020-01-01x] with format [yyyy||MM]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"\", \"format\": \"yyyy||MM\"}}}}",
+      "QueryShardException[failed to create query: cannot parse empty date]; nested: OpenSearchParseException[cannot parse empty date];; OpenSearchParseException[cannot parse empty date]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"abc\", \"format\": \"epoch_millis\"}}}}",
+      "QueryShardException[failed to create query: failed to parse date field [abc] with format [epoch_millis]: [failed to parse date field [abc] with format [epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [abc] with format [epoch_millis]: [failed to parse date field [abc] with format [epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [abc] with format [epoch_millis]: [failed to parse date field [abc] with format [epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [abc] with format [epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [abc] with format [epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"2020-13-01\", \"format\": \"epoch_millis\"}}}}",
+      "QueryShardException[failed to create query: failed to parse date field [2020-13-01] with format [epoch_millis]: [failed to parse date field [2020-13-01] with format [epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [2020-13-01] with format [epoch_millis]: [failed to parse date field [2020-13-01] with format [epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [2020-13-01] with format [epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [2020-13-01] with format [epoch_millis]: [failed to parse date field [2020-13-01] with format [epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [2020-13-01] with format [epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [2020-13-01] with format [epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"2020-01-01x\", \"format\": \"epoch_millis\"}}}}",
+      "QueryShardException[failed to create query: failed to parse date field [2020-01-01x] with format [epoch_millis]: [failed to parse date field [2020-01-01x] with format [epoch_millis]]]; nested: OpenSearchParseException[failed to parse date field [2020-01-01x] with format [epoch_millis]: [failed to parse date field [2020-01-01x] with format [epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [2020-01-01x] with format [epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; OpenSearchParseException[failed to parse date field [2020-01-01x] with format [epoch_millis]: [failed to parse date field [2020-01-01x] with format [epoch_millis]]]; nested: IllegalArgumentException[failed to parse date field [2020-01-01x] with format [epoch_millis]]; nested: DateTimeParseException[Failed to parse with all enclosed parsers];; java.lang.IllegalArgumentException: failed to parse date field [2020-01-01x] with format [epoch_millis]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"\", \"format\": \"epoch_millis\"}}}}",
+      "QueryShardException[failed to create query: cannot parse empty date]; nested: OpenSearchParseException[cannot parse empty date];; OpenSearchParseException[cannot parse empty date]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"d\": {\"gte\": \"\", \"format\": \"strict_date\"}}}}",
+      "QueryShardException[failed to create query: cannot parse empty date]; nested: OpenSearchParseException[cannot parse empty date];; OpenSearchParseException[cannot parse empty date]"
+    ],
+    [
+      "{\"query\": {\"query_string\": {\"query\": \"b *a\", \"allow_leading_wildcard\": false, \"default_field\": \"t\"}}}",
+      "QueryShardException[Failed to parse query [b *a]]; nested: ParseException[Cannot parse 'b *a': '*' or '?' not allowed as first character in WildcardQuery]; nested: ParseException['*' or '?' not allowed as first character in WildcardQuery];; org.apache.lucene.queryparser.classic.ParseException: Cannot parse 'b *a': '*' or '?' not allowed as first character in WildcardQuery"
+    ],
+    [
+      "{\"query\": {\"query_string\": {\"query\": \"t:?a\", \"allow_leading_wildcard\": false, \"default_field\": \"t\"}}}",
+      "QueryShardException[Failed to parse query [t:?a]]; nested: ParseException[Cannot parse 't:?a': '*' or '?' not allowed as first character in WildcardQuery]; nested: ParseException['*' or '?' not allowed as first character in WildcardQuery];; org.apache.lucene.queryparser.classic.ParseException: Cannot parse 't:?a': '*' or '?' not allowed as first character in WildcardQuery"
+    ],
+    [
+      "{\"query\": {\"term\": {\"ul\": \"18446744073709551616\"}}}",
+      "QueryShardException[failed to create query: Value [18446744073709551616] is out of range for an unsigned long]; nested: IllegalArgumentException[Value [18446744073709551616] is out of range for an unsigned long];; java.lang.IllegalArgumentException: Value [18446744073709551616] is out of range for an unsigned long"
+    ],
+    [
+      "{\"query\": {\"term\": {\"ul\": \"-5e30\"}}}",
+      "QueryShardException[failed to create query: Value [[2d 35 65 33 30]] is out of range for an unsigned long]; nested: IllegalArgumentException[Value [[2d 35 65 33 30]] is out of range for an unsigned long];; java.lang.IllegalArgumentException: Value [[2d 35 65 33 30]] is out of range for an unsigned long"
+    ],
+    [
+      "{\"query\": {\"term\": {\"ul\": 1e+30}}}",
+      "QueryShardException[failed to create query: Value [1.0E30] is out of range for an unsigned long]; nested: IllegalArgumentException[Value [1.0E30] is out of range for an unsigned long];; java.lang.IllegalArgumentException: Value [1.0E30] is out of range for an unsigned long"
+    ],
+    [
+      "{\"query\": {\"term\": {\"n\": \"18446744073709551616\"}}}",
+      "QueryShardException[failed to create query: Value [[31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36]] is out of range for a long]; nested: IllegalArgumentException[Value [[31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36]] is out of range for a long];; java.lang.IllegalArgumentException: Value [[31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36]] is out of range for a long"
+    ],
+    [
+      "{\"query\": {\"term\": {\"n\": \"9223372036854775808.5\"}}}",
+      "QueryShardException[failed to create query: Value [9223372036854775808.5] is out of range for a long]; nested: IllegalArgumentException[Value [9223372036854775808.5] is out of range for a long];; java.lang.IllegalArgumentException: Value [9223372036854775808.5] is out of range for a long"
+    ],
+    [
+      "{\"query\": {\"term\": {\"n\": \"-5e30\"}}}",
+      "QueryShardException[failed to create query: Value [[2d 35 65 33 30]] is out of range for a long]; nested: IllegalArgumentException[Value [[2d 35 65 33 30]] is out of range for a long];; java.lang.IllegalArgumentException: Value [[2d 35 65 33 30]] is out of range for a long"
+    ],
+    [
+      "{\"query\": {\"term\": {\"n\": 1e+30}}}",
+      "QueryShardException[failed to create query: Value [1.0E30] is out of range for a long]; nested: IllegalArgumentException[Value [1.0E30] is out of range for a long];; java.lang.IllegalArgumentException: Value [1.0E30] is out of range for a long"
+    ],
+    [
+      "{\"query\": {\"term\": {\"n\": 9223372036854775808}}}",
+      "QueryShardException[failed to create query: Value [9223372036854775808] is out of range for a long]; nested: IllegalArgumentException[Value [9223372036854775808] is out of range for a long];; java.lang.IllegalArgumentException: Value [9223372036854775808] is out of range for a long"
+    ],
+    [
+      "{\"query\": {\"term\": {\"i\": \"18446744073709551616\"}}}",
+      "QueryShardException[failed to create query: Value [[31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36]] is out of range for an integer]; nested: IllegalArgumentException[Value [[31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36]] is out of range for an integer];; java.lang.IllegalArgumentException: Value [[31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36]] is out of range for an integer"
+    ],
+    [
+      "{\"query\": {\"term\": {\"i\": \"9223372036854775808.5\"}}}",
+      "QueryShardException[failed to create query: Value [[39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38 2e 35]] is out of range for an integer]; nested: IllegalArgumentException[Value [[39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38 2e 35]] is out of range for an integer];; java.lang.IllegalArgumentException: Value [[39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38 2e 35]] is out of range for an integer"
+    ],
+    [
+      "{\"query\": {\"term\": {\"i\": \"-5e30\"}}}",
+      "QueryShardException[failed to create query: Value [[2d 35 65 33 30]] is out of range for an integer]; nested: IllegalArgumentException[Value [[2d 35 65 33 30]] is out of range for an integer];; java.lang.IllegalArgumentException: Value [[2d 35 65 33 30]] is out of range for an integer"
+    ],
+    [
+      "{\"query\": {\"term\": {\"i\": 1e+30}}}",
+      "QueryShardException[failed to create query: Value [1.0E30] is out of range for an integer]; nested: IllegalArgumentException[Value [1.0E30] is out of range for an integer];; java.lang.IllegalArgumentException: Value [1.0E30] is out of range for an integer"
+    ],
+    [
+      "{\"query\": {\"term\": {\"i\": 9223372036854775808}}}",
+      "QueryShardException[failed to create query: Value [[39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38]] is out of range for an integer]; nested: IllegalArgumentException[Value [[39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38]] is out of range for an integer];; java.lang.IllegalArgumentException: Value [[39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38]] is out of range for an integer"
+    ],
+    [
+      "{\"query\": {\"range\": {\"n\": {\"lt\": \"9223372036854775808\"}}}}",
+      "QueryShardException[failed to create query: Value [9223372036854775808] is out of range for a long]; nested: IllegalArgumentException[Value [9223372036854775808] is out of range for a long];; java.lang.IllegalArgumentException: Value [9223372036854775808] is out of range for a long"
+    ],
+    [
+      "{\"query\": {\"range\": {\"n\": {\"lt\": \"1e30\"}}}}",
+      "QueryShardException[failed to create query: Value [[31 65 33 30]] is out of range for a long]; nested: IllegalArgumentException[Value [[31 65 33 30]] is out of range for a long];; java.lang.IllegalArgumentException: Value [[31 65 33 30]] is out of range for a long"
+    ],
+    [
+      "{\"query\": {\"prefix\": {\"_id\": \"1\"}}}",
+      "QueryShardException[Can only use prefix queries on keyword and text fields - not on [_id] which is of type [_id]]"
+    ],
+    [
+      "{\"query\": {\"regexp\": {\"_index\": \".*\"}}}",
+      "QueryShardException[Can only use regexp queries on keyword and text fields - not on [_index] which is of type [_index]]"
+    ],
+    [
+      "{\"query\": {\"term\": {\"_seq_no\": 1.5}}}",
+      "QueryShardException[failed to create query: Value [1.5] has a decimal part]; nested: IllegalArgumentException[Value [1.5] has a decimal part];; java.lang.IllegalArgumentException: Value [1.5] has a decimal part"
+    ],
+    [
+      "{\"query\": {\"term\": {\"b\": \"\"}}}",
+      "QueryShardException[failed to create query: Can't parse boolean value [], expected [true] or [false]]; nested: IllegalArgumentException[Can't parse boolean value [], expected [true] or [false]];; java.lang.IllegalArgumentException: Can't parse boolean value [], expected [true] or [false]"
+    ],
+    [
+      "{\"query\": {\"terms\": {\"b\": [\"\"]}}}",
+      "QueryShardException[failed to create query: Can't parse boolean value [], expected [true] or [false]]; nested: IllegalArgumentException[Can't parse boolean value [], expected [true] or [false]];; java.lang.IllegalArgumentException: Can't parse boolean value [], expected [true] or [false]"
+    ],
+    [
+      "{\"query\": {\"range\": {\"n\": null}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[field name is null or empty];; java.lang.IllegalArgumentException: field name is null or empty"
+    ],
+    [
+      "{\"query\": {\"range\": {}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[field name is null or empty];; java.lang.IllegalArgumentException: field name is null or empty"
+    ],
+    [
+      "{\"query\": {\"match_phrase\": {}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[match_phrase] requires fieldName];; java.lang.IllegalArgumentException: [match_phrase] requires fieldName"
+    ],
+    [
+      "{\"query\": {\"match_phrase_prefix\": {}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[match_phrase_prefix] requires fieldName];; java.lang.IllegalArgumentException: [match_phrase_prefix] requires fieldName"
+    ],
+    [
+      "{\"query\": {\"match_bool_prefix\": {}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[match_bool_prefix] requires fieldName];; java.lang.IllegalArgumentException: [match_bool_prefix] requires fieldName"
+    ],
+    [
+      "{\"query\": {\"fuzzy\": {}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[field name cannot be null or empty];; java.lang.IllegalArgumentException: field name cannot be null or empty"
+    ],
+    [
+      "{\"query\": {\"wildcard\": {}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[field name is null or empty];; java.lang.IllegalArgumentException: field name is null or empty"
+    ],
+    [
+      "{\"query\": {\"regexp\": {}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[field name is null or empty];; java.lang.IllegalArgumentException: field name is null or empty"
+    ],
+    [
+      "{\"query\": {\"match\": {\"t\": \"a\", \"k\": \"b\"}}}",
+      "ParsingException[[match] query doesn't support multiple fields, found [t] and [k]]"
+    ],
+    [
+      "{\"query\": {\"match_phrase\": {\"t\": \"a\", \"k\": \"b\"}}}",
+      "ParsingException[[match_phrase] query doesn't support multiple fields, found [t] and [k]]"
+    ],
+    [
+      "{\"query\": {\"match_phrase_prefix\": {\"t\": \"a\", \"k\": \"b\"}}}",
+      "ParsingException[[match_phrase_prefix] query doesn't support multiple fields, found [t] and [k]]"
+    ],
+    [
+      "{\"query\": {\"match_bool_prefix\": {\"t\": \"a\", \"k\": \"b\"}}}",
+      "ParsingException[[match_bool_prefix] query doesn't support multiple fields, found [t] and [k]]"
+    ],
+    [
+      "{\"query\": {\"bool\": {\"must\": [[\"a\"]]}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:30] [bool] failed to parse field [must]]; nested: IllegalStateException[expected value but got [START_ARRAY]];; org.opensearch.core.xcontent.XContentParseException: [1:30] [bool] failed to parse field [must]"
+    ],
+    [
+      "{\"query\": {\"bool\": {\"must\": [[]]}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:30] [bool] failed to parse field [must]]; nested: IllegalStateException[expected value but got [START_ARRAY]];; org.opensearch.core.xcontent.XContentParseException: [1:30] [bool] failed to parse field [must]"
+    ],
+    [
+      "{\"query\": {\"bool\": {\"must\": [[{\"match_all\": {}}]]}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:30] [bool] failed to parse field [must]]; nested: IllegalStateException[expected value but got [START_ARRAY]];; org.opensearch.core.xcontent.XContentParseException: [1:30] [bool] failed to parse field [must]"
+    ],
+    [
+      "{\"query\": {\"boosting\": {\"positive\": [\"a\"], \"negative\": {\"match_all\": {}}, \"negative_boost\": 1}}}",
+      "ParsingException[[boosting] query does not support [positive]]"
+    ],
+    [
+      "{\"query\": {\"constant_score\": {\"filter\": [\"a\"]}}}",
+      "ParsingException[unexpected token [START_ARRAY]]"
+    ],
+    [
+      "{\"query\": {\"query_string\": {\"query\": \"a\", \"fields\": [\"t^x\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"simple_query_string\": {\"query\": \"a\", \"fields\": [\"t^x\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"a\", \"fields\": [\"zz^x\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": 1, \"fields\": [\"t^y\", \"n\"], \"type\": \"phrase\"}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"y\"];; java.lang.NumberFormatException: For input string: \"y\""
+    ],
+    [
+      "{\"query\": {\"bool\": {\"must\": [\"a\", 1]}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:35] [bool] failed to parse field [must]]; nested: ParsingException[[_na] query malformed, must start with start_object];; org.opensearch.core.xcontent.XContentParseException: [1:35] [bool] failed to parse field [must]"
+    ],
+    [
+      "{\"query\": {\"bool\": {\"must\": [{\"match_all\": {}}, \"a\"]}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:52] [bool] failed to parse field [must]]; nested: ParsingException[[_na] query malformed, must start with start_object];; org.opensearch.core.xcontent.XContentParseException: [1:52] [bool] failed to parse field [must]"
+    ],
+    [
+      "{\"query\": {\"bool\": {\"must\": [null]}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:34] [bool] failed to parse field [must]]; nested: ParsingException[[_na] query malformed, must start with start_object];; org.opensearch.core.xcontent.XContentParseException: [1:34] [bool] failed to parse field [must]"
+    ],
+    [
+      "{\"query\": {\"bool\": {\"must\": [{}]}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:31] [bool] failed to parse field [must]]; nested: IllegalArgumentException[query malformed, empty clause found at [1:31]];; org.opensearch.core.xcontent.XContentParseException: [1:31] [bool] failed to parse field [must]"
+    ],
+    [
+      "{\"query\": {\"bool\": {\"must\": {}}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:30] [bool] failed to parse field [must]]; nested: IllegalArgumentException[query malformed, empty clause found at [1:30]];; org.opensearch.core.xcontent.XContentParseException: [1:30] [bool] failed to parse field [must]"
+    ],
+    [
+      "{\"query\": {\"bool\": {\"must\": [{\"match_all\": {}}, []]}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:49] [bool] failed to parse field [must]]; nested: IllegalStateException[expected value but got [START_ARRAY]];; org.opensearch.core.xcontent.XContentParseException: [1:49] [bool] failed to parse field [must]"
+    ],
+    [
+      "{\"query\": {\"nested\": {\"path\": \"ne\", \"query\": \"a\"}}}",
+      "ParsingException[[nested] query does not support [query]]"
+    ],
+    [
+      "{\"query\": {\"nested\": {\"path\": \"ne\", \"query\": 3}}}",
+      "ParsingException[[nested] query does not support [query]]"
+    ],
+    [
+      "{\"query\": {\"nested\": {\"path\": \"ne\", \"query\": null}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[nested] requires 'query' field];; java.lang.IllegalArgumentException: [nested] requires 'query' field"
+    ],
+    [
+      "{\"query\": {\"boosting\": {\"positive\": \"a\"}}}",
+      "ParsingException[[boosting] query does not support [positive]]"
+    ],
+    [
+      "{\"query\": {\"boosting\": {\"positive\": [\"a\"]}}}",
+      "ParsingException[[boosting] query does not support [positive]]"
+    ],
+    [
+      "{\"query\": {\"boosting\": {\"positive\": {\"match_all\": {}}, \"negative\": 3}}}",
+      "ParsingException[[boosting] query does not support [negative]]"
+    ],
+    [
+      "{\"query\": {\"boosting\": {\"positive\": [], \"negative\": {\"match_all\": {}}, \"negative_boost\": 1}}}",
+      "ParsingException[[boosting] query requires 'positive' query to be set']"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"a\", \"fields\": [\"t^\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[empty String];; java.lang.NumberFormatException: empty String"
+    ],
+    [
+      "{\"query\": {\"multi_match\": {\"query\": \"a\", \"fields\": [\"t^1.2.3\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[multiple points];; java.lang.NumberFormatException: multiple points"
+    ],
+    [
+      "[]",
+      "ParsingException[Expected [START_OBJECT] but found [START_ARRAY]]"
+    ],
+    [
+      "{\"query\":[]}",
+      "ParsingException[[_na] query malformed, must start with start_object]"
+    ],
+    [
+      "{\"query\":3}",
+      "ParsingException[[_na] query malformed, must start with start_object]"
+    ],
+    [
+      "{\"query\":null}",
+      "ParsingException[[_na] query malformed, must start with start_object]"
+    ],
+    [
+      "{\"zz\":1}",
+      "ParsingException[request does not support [zz]]"
+    ],
+    [
+      "{\"query\":{\"match_all\":{}},\"zz\":1}",
+      "ParsingException[request does not support [zz]]"
+    ],
+    [
+      "\"x\"",
+      "ParsingException[Expected [START_OBJECT] but found [VALUE_STRING]]"
+    ]
+  ]
+}
