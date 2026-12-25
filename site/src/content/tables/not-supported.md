@@ -17,7 +17,7 @@
 
 | Mapping parameters | a `fielddata_frequency_filter` that leaves words out; `index_options: freqs` on `keyword` |
 
-| Analysis | the filters `condition` and `predicate_token_filter`, which need scripts |
+| Analysis and scores | the filters `condition` and `predicate_token_filter`, and `similarity` of `type: scripted`, which need scripts; `index.sort.*` |
 
 | Index APIs | `_cat/pit_segments`; `slice` in `_search_shards` |
 

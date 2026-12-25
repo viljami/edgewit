@@ -9,7 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Your own BM25.** `index.similarity`, which sets `k1` and `b`, or another formula, for the scores of a field.
+1. **Sorted indices.** `index.sort.*`, which keeps the documents of an index in the order that most of its searches ask for,
+   so a search for the newest ones stops early.
 
 ## Smaller steps
 
