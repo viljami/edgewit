@@ -1,0 +1,24 @@
+---
+source: crates/edgewit-e2e/tests/compat/distance_feature.rs
+expression: compared(queries).await
+---
+{
+  "{field:,origin:2024-01-01,pivot:1d}": "",
+  "{field:_id,origin:2024-01-01,pivot:1d}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Illegal data type of [_id]![distance_feature] query can only be run on a date, date_nanos or geo_point field type!",
+  "{field:al,origin:2024-01-01,pivot:1d}": "0: 0.5, 1: 0.6666667, 2: 0.11111111, 4: 0.5, 6: 2.238639e-6",
+  "{field:d,origin:2024-01-01,pivot:1d}": "0: 0.5, 1: 0.6666667, 2: 0.11111111, 4: 0.5, 6: 2.238639e-6",
+  "{field:g,origin:10,10,pivot:10km}": "0: 1.0, 1: 0.1544333, 2: 0.06026223, 4: 0.47731394, 6: 0.0011228882",
+  "{field:n,origin:2024-01-01,pivot:1d}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Illegal data type of [long]![distance_feature] query can only be run on a date, date_nanos or geo_point field type!",
+  "{field:nanos,origin:2024-01-01,pivot:1d}": "0: 0.5, 1: 0.6666667, 2: 0.11111111, 4: 0.5",
+  "{field:no_places,origin:10,10,pivot:10km}": "500 Internal Server Error search_phase_execution_exception illegal_state_exception unexpected docvalues type NONE for field 'no_places' (expected one of [SORTED_NUMERIC, NUMERIC]). Re-index with correct docvalues type.",
+  "{field:no_values,origin:2024-01-01,pivot:1d}": "500 Internal Server Error search_phase_execution_exception illegal_state_exception unexpected docvalues type NONE for field 'no_values' (expected one of [SORTED_NUMERIC, NUMERIC]). Re-index with correct docvalues type.",
+  "{field:none,origin:10,10,pivot:10km}": "",
+  "{field:none,origin:2024-01-01,pivot:1d}": "",
+  "{field:o,origin:2024-01-01,pivot:1d}": "",
+  "{field:o.d,origin:2024-01-01,pivot:1d}": "0: 0.5, 1: 0.6666667, 2: 0.11111111, 4: 0.5, 6: 2.238639e-6",
+  "{field:place,origin:10,10,pivot:10km}": "0: 1.0, 1: 0.1544333, 2: 0.06026223, 4: 0.47731394, 6: 0.0011228882",
+  "{field:range,origin:2024-01-01,pivot:1d}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Illegal data type of [date_range]![distance_feature] query can only be run on a date, date_nanos or geo_point field type!",
+  "{field:slashes,origin:2024-01-01,pivot:1d}": "400 Bad Request search_phase_execution_exception parse_exception failed to parse date field [2024-01-01] with format [yyyy/MM/dd]: [failed to parse date field [2024-01-01] with format [yyyy/MM/dd]]",
+  "{field:slashes,origin:2024/01/02,pivot:1d}": "0: 0.33333334, 1: 0.5, 2: 1.0, 3: 0.5, 4: 0.33333334, 6: 0.2",
+  "{field:unindexed,origin:2024-01-01,pivot:1d}": ""
+}

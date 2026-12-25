@@ -1,0 +1,37 @@
+---
+source: crates/edgewit-e2e/tests/compat/distance_feature.rs
+expression: compared(queries).await
+---
+{
+  "{field:d,origin:2024-01-01,pivot: 1 d }": "0: 0.5, 1: 0.6666667, 2: 0.11111111, 4: 0.5, 6: 2.238639e-6",
+  "{field:d,origin:2024-01-01,pivot:-1d}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: pivotDistance must be > 0, got -86400000",
+  "{field:d,origin:2024-01-01,pivot:-1}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: pivotDistance must be > 0, got -1",
+  "{field:d,origin:2024-01-01,pivot:-2d}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: failed to parse setting [distance_feature.pivot] with value [-2d] as a time value: negative durations are not supported",
+  "{field:d,origin:2024-01-01,pivot:0d}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: pivotDistance must be > 0, got 0",
+  "{field:d,origin:2024-01-01,pivot:0}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: pivotDistance must be > 0, got 0",
+  "{field:d,origin:2024-01-01,pivot:1.5h}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: failed to parse [1.5h], fractional time values are not supported",
+  "{field:d,origin:2024-01-01,pivot:1000000d}": "0: 0.999999, 1: 0.9999995, 2: 0.999992, 4: 0.999999, 6: 0.6912288",
+  "{field:d,origin:2024-01-01,pivot:100micros}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: pivotDistance must be > 0, got 0",
+  "{field:d,origin:2024-01-01,pivot:12h}": "0: 0.33333334, 1: 0.5, 2: 0.05882353, 4: 0.33333334, 6: 1.1193207e-6",
+  "{field:d,origin:2024-01-01,pivot:1D}": "0: 0.5, 1: 0.6666667, 2: 0.11111111, 4: 0.5, 6: 2.238639e-6",
+  "{field:d,origin:2024-01-01,pivot:1M}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: failed to parse setting [distance_feature.pivot] with value [1M] as a time value: unit is missing or unrecognized",
+  "{field:d,origin:2024-01-01,pivot:1ms}": "0: 1.1574074e-8, 1: 2.3148147e-8, 2: 1.4467593e-9, 4: 1.1574074e-8, 6: 2.5910231e-14",
+  "{field:d,origin:2024-01-01,pivot:1w}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: failed to parse setting [distance_feature.pivot] with value [1w] as a time value: unit is missing or unrecognized",
+  "{field:d,origin:2024-01-01,pivot:1}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:89] [distance_feature] pivot doesn't support values of type: VALUE_NUMBER",
+  "{field:d,origin:2024-01-01,pivot:x}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: failed to parse setting [distance_feature.pivot] with value [x] as a time value: unit is missing or unrecognized",
+  "{field:g,origin:10,10,pivot:-1km}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: pivotDistance must be > 0, got -1000.0",
+  "{field:g,origin:10,10,pivot:0km}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: pivotDistance must be > 0, got 0.0",
+  "{field:g,origin:10,10,pivot:1 km}": "0: 1.0, 1: 0.017936293, 2: 0.006371804, 4: 0.083678, 6: 0.00011240241",
+  "{field:g,origin:10,10,pivot:1.5km}": "0: 1.0, 1: 0.026665302, 2: 0.009527353, 4: 0.12047639, 6: 0.00016859414",
+  "{field:g,origin:10,10,pivot:1d}": "0: 1.0, 1: 0.000018263547, 2: 6.4126234e-6, 4: 0.00009131109, 6: 1.1241503e-7",
+  "{field:g,origin:10,10,pivot:1e3m}": "0: 1.0, 1: 0.017936293, 2: 0.006371804, 4: 0.083678, 6: 0.00011240241",
+  "{field:g,origin:10,10,pivot:1mi}": "0: 1.0, 1: 0.028553594, 2: 0.010214765, 4: 0.12813334, 6: 0.00018088176",
+  "{field:g,origin:10,10,pivot:1m}": "0: 1.0, 1: 0.000018263547, 2: 6.4126234e-6, 4: 0.00009131109, 6: 1.1241503e-7",
+  "{field:g,origin:10,10,pivot:1}": "0: 1.0, 1: 0.000018263547, 2: 6.4126234e-6, 4: 0.00009131109, 6: 1.1241503e-7",
+  "{field:g,origin:10,10,pivot:5}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:84] [distance_feature] pivot doesn't support values of type: VALUE_NUMBER",
+  "{field:g,origin:10,10,pivot:x}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: For input string: \\x\\",
+  "{field:nanos,origin:2024-01-01,pivot:-1}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: pivotDistance must be > 0, got -1000000",
+  "{field:nanos,origin:2024-01-01,pivot:1nanos}": "0: 1.1574074e-14, 1: 2.3148148e-14, 2: 1.4467593e-15, 4: 1.1574074e-14",
+  "{field:nanos,origin:2024-01-01,pivot:500micros}": "0: 5.787037e-9, 1: 1.1574074e-8, 2: 7.2337963e-10, 4: 5.787037e-9",
+  "{field:nanos,origin:2024-01-01,pivot:90000d}": "0: 0.9999889, 1: 0.99999446, 2: 0.9999111, 4: 0.9999889"
+}

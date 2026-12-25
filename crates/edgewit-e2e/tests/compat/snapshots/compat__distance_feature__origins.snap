@@ -1,0 +1,32 @@
+---
+source: crates/edgewit-e2e/tests/compat/distance_feature.rs
+expression: compared(queries).await
+---
+{
+  "{field:d,origin:-1,pivot:1d}": "0: 0.000050699655, 1: 0.0000506958, 2: 0.000050676532, 4: 0.000050779465, 6: 2.342052e-6",
+  "{field:d,origin:1.5,pivot:1d}": "0: 0.000050699655, 1: 0.0000506958, 2: 0.000050676532, 4: 0.000050779465, 6: 2.342052e-6",
+  "{field:d,origin:1704067200000,pivot:1d}": "0: 1.0, 1: 0.4, 2: 0.1, 4: 0.33333334, 6: 2.238644e-6",
+  "{field:d,origin:2024,pivot:1d}": "0: 0.5, 1: 0.6666667, 2: 0.11111111, 4: 0.5, 6: 2.238639e-6",
+  "{field:d,origin:2024-01,pivot:1d}": "0: 0.5, 1: 0.6666667, 2: 0.11111111, 4: 0.5, 6: 2.238639e-6",
+  "{field:d,origin:2024-01-02||+1d,pivot:1d}": "0: 0.33333334, 1: 0.6666667, 2: 0.125, 4: 1.0, 6: 2.238634e-6",
+  "{field:d,origin:2024-01-02||/M,pivot:1d}": "0: 0.03125, 1: 0.032786883, 2: 0.04347826, 4: 0.033333335, 6: 2.2384886e-6",
+  "{field:d,origin:[1,2],pivot:1d}": "400 Bad Request search_phase_execution_exception parse_exception failed to parse date field [2.0, 1.0] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [2.0, 1.0] with format [strict_date_optional_time||epoch_millis]]",
+  "{field:d,origin:null,pivot:1d}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:68] [distance_feature] origin doesn't support values of type: VALUE_NULL",
+  "{field:d,origin:true,pivot:1d}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:68] [distance_feature] origin doesn't support values of type: VALUE_BOOLEAN",
+  "{field:d,origin:x,pivot:1d}": "400 Bad Request search_phase_execution_exception parse_exception failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [x] with format [strict_date_optional_time||epoch_millis]]",
+  "{field:d,origin:{lat:1,lon:2},pivot:1d}": "400 Bad Request search_phase_execution_exception parse_exception failed to parse date field [1.0, 2.0] with format [strict_date_optional_time||epoch_millis]: [failed to parse date field [1.0, 2.0] with format [strict_date_optional_time||epoch_millis]]",
+  "{field:g,origin:0,-180,pivot:10km}": "0: 0.00054181187, 1: 0.0005429736, 2: 0.000546428, 4: 0.00054204155, 6: 0.0009982474",
+  "{field:g,origin:0,180,pivot:10km}": "0: 0.00054181187, 1: 0.0005429736, 2: 0.000546428, 4: 0.00054204155, 6: 0.0009982474",
+  "{field:g,origin:10,190,pivot:10km}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: invalid longitude 190.0; must be between -180.0 and 180.0",
+  "{field:g,origin:5,pivot:10km}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: Illegal type [class java.lang.Long] for [origin]! Must be of type [geo_point] or [string] for geo_point fields!",
+  "{field:g,origin:90,0,pivot:10km}": "0: 0.0011228882, 1: 0.0011228882, 2: 0.0011370857, 4: 0.0011228882, 6: 1.0",
+  "{field:g,origin:90.1,10,pivot:10km}": "400 Bad Request search_phase_execution_exception query_shard_exception failed to create query: invalid latitude 90.1; must be between -90.0 and 90.0",
+  "{field:g,origin:POINT (10 10),pivot:10km}": "0: 1.0, 1: 0.1544333, 2: 0.06026223, 4: 0.47731394, 6: 0.0011228882",
+  "{field:g,origin:[10,10],pivot:10km}": "0: 1.0, 1: 0.1544333, 2: 0.06026223, 4: 0.47731394, 6: 0.0011228882",
+  "{field:g,origin:[a,1],pivot:10km}": "400 Bad Request x_content_parse_exception parse_exception numeric value expected",
+  "{field:g,origin:a,b,pivot:10km}": "400 Bad Request search_phase_execution_exception parse_exception latitude must be a number",
+  "{field:g,origin:s1z0gs3y0zh7,pivot:10km}": "0: 1.0, 1: 0.15443322, 2: 0.060262218, 4: 0.47731328, 6: 0.0011228882",
+  "{field:g,origin:true,pivot:10km}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:68] [distance_feature] origin doesn't support values of type: VALUE_BOOLEAN",
+  "{field:g,origin:{lat:10,lon:10},pivot:10km}": "0: 1.0, 1: 0.1544333, 2: 0.06026223, 4: 0.47731394, 6: 0.0011228882",
+  "{field:g,origin:{lat:1},pivot:10km}": "400 Bad Request x_content_parse_exception parse_exception field [lon] missing"
+}

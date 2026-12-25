@@ -1,0 +1,33 @@
+---
+source: crates/edgewit-e2e/tests/compat/terms_lookup.rs
+expression: answers
+---
+{
+  "{_name:x,k:{id:1,index:V,path:l}}": "0: 1.0, 2: 1.0",
+  "{boost:2,k:{id:1,index:V,path:l}}": "0: 2.0, 2: 2.0",
+  "{k:1}": "400 Bad Request parsing_exception parsing_exception [terms] query does not support [k]",
+  "{k:[a],value_type:default}": "0: 1.0",
+  "{k:[a],value_type:x}": "400 Bad Request illegal_argument_exception illegal_argument_exception x is not valid value_type",
+  "{k:[a],z:{id:1,index:V,path:l}}": "400 Bad Request parsing_exception parsing_exception [terms] query does not support more than one field. Already got: [k] but also found [z]",
+  "{k:a}": "400 Bad Request parsing_exception parsing_exception [terms] query does not support [k]",
+  "{k:null}": "400 Bad Request parsing_exception parsing_exception [terms] unknown token [VALUE_NULL] after [k]",
+  "{k:{foo:1,id:1,index:V,path:l}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:41] [terms_lookup] unknown field [foo]",
+  "{k:{id:1,index:V,path:l,query:{match_all:{}}}}": "400 Bad Request x_content_parse_exception x_content_parse_exception Failed to build [terms_lookup] after last required field arrived",
+  "{k:{id:1,index:V,path:l,routing:1}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:144] [terms_lookup] routing doesn't support values of type: VALUE_NUMBER",
+  "{k:{id:1,index:V,path:l},value_type:default}": "0: 1.0, 2: 1.0",
+  "{k:{id:1,index:V,path:l},z:[a]}": "400 Bad Request parsing_exception parsing_exception [terms] query does not support multiple fields",
+  "{k:{id:1,index:V,path:l},z:{id:1,index:V,path:l}}": "400 Bad Request parsing_exception parsing_exception [terms] query does not support more than one field. Already got: [k] but also found [z]",
+  "{k:{id:1,index:V,path:null}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:130] [terms_lookup] path doesn't support values of type: VALUE_NULL",
+  "{k:{id:1,index:V}}": "400 Bad Request illegal_argument_exception illegal_argument_exception Required [path]",
+  "{k:{id:1,index:[V],path:l}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:58] [terms_lookup] index doesn't support values of type: START_ARRAY",
+  "{k:{id:1,path:l}}": "400 Bad Request illegal_argument_exception illegal_argument_exception Required [index]",
+  "{k:{id:null,index:V,path:l}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:46] [terms_lookup] id doesn't support values of type: VALUE_NULL",
+  "{k:{index:V,path:l,query:[]}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:133] [terms_lookup] query doesn't support values of type: START_ARRAY",
+  "{k:{index:V,path:l,query:null}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:133] [terms_lookup] query doesn't support values of type: VALUE_NULL",
+  "{k:{index:V,path:l,query:{none:{}}}}": "400 Bad Request x_content_parse_exception parsing_exception unknown query [none]",
+  "{k:{index:V,path:l,query:{term:{l:{none:1,value:a}}}}}": "400 Bad Request x_content_parse_exception parsing_exception [term] query does not support [none]",
+  "{k:{index:V,path:l,query:{}}}": "400 Bad Request x_content_parse_exception x_content_parse_exception [1:134] [terms_lookup] failed to parse field [query]",
+  "{k:{index:V,path:l}}": "400 Bad Request x_content_parse_exception x_content_parse_exception Failed to build [terms_lookup] after last required field arrived",
+  "{k:{query:{match_all:{}}}}": "400 Bad Request illegal_argument_exception illegal_argument_exception Required [index, path]",
+  "{k:{}}": "400 Bad Request illegal_argument_exception illegal_argument_exception Required [index, path]"
+}
