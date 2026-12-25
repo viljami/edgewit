@@ -4,7 +4,7 @@
 //! cluster does (ADR 0133). `search.max_buckets`
 //! limits the buckets of a response, `indices.query.bool.max_clause_count` a `bool`'s clauses and
 //! `indices.breaker.request.limit` the memory of the running searches, `search.default_search_timeout` the time of a
-//! search without a `timeout`, `thread_pool.search.queue_size` the searches that wait, and `action.auto_create_index`
+//! search without a `timeout`, `search.allow_expensive_queries` which queries run, `thread_pool.search.queue_size` the searches that wait, and `action.auto_create_index`
 //! says which indices a write may create. The blocks and `action.destructive_requires_name` refuse requests
 //! ([`crate::guards`]), `cluster.max_shards_per_node` an index too many, and the `cluster.routing.*` settings say where
 //! a cluster puts its shards.
@@ -27,7 +27,7 @@ use edgewit_cluster::state::disk::{self, Thresholds};
 use edgewit_core::{
     aggs, breaker,
     error::{ErrorKind, IndexError},
-    search::limits,
+    search::{expensive, limits},
     template::body::nest,
 };
 use serde::{Deserialize, Serialize};
@@ -36,7 +36,9 @@ use serde_json::{Map, Value, json};
 pub use self::known::{
     ADAPTIVE, DEFAULT_WEIGHT, FAIL_OPEN, IGNORE_WEIGHTS, STRICT_SEARCH, STRICT_WEIGHTS,
 };
-use self::known::{KNOWN, Kind, MAX_CLAUSES, RECOVERY_RATE, REQUEST_LIMIT, check, default_of};
+use self::known::{
+    ALLOW_EXPENSIVE, KNOWN, Kind, MAX_CLAUSES, RECOVERY_RATE, REQUEST_LIMIT, check, default_of,
+};
 use crate::{
     error::OpenSearchError,
     memory,
@@ -103,12 +105,14 @@ impl Values {
     }
 
     /// Makes the settings that change what the node does take effect: `search.max_buckets`, the most buckets an
-    /// aggregation may return, [`MAX_CLAUSES`], [`REQUEST_LIMIT`], [`timeout::DEFAULT`] and
+    /// aggregation may return, [`MAX_CLAUSES`], [`ALLOW_EXPENSIVE`], [`REQUEST_LIMIT`], [`timeout::DEFAULT`] and
     /// [`pool::QUEUE_SIZE`]. The others are read where they apply.
     fn take_effect(&self) {
         let max_buckets = self.number("search.max_buckets");
         aggs::set_max_buckets(max_buckets.unwrap_or(aggs::render::fill::MAX_BUCKETS));
         limits::set_max_clauses(self.number(MAX_CLAUSES).unwrap_or(limits::MAX_CLAUSES));
+        let allowed = self.get(ALLOW_EXPENSIVE).map(lookup::text);
+        expensive::set_allowed(allowed.as_deref() != Some("false"));
         let text = self
             .get(REQUEST_LIMIT)
             .map_or_else(|| default_of(REQUEST_LIMIT).to_owned(), lookup::text);

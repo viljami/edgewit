@@ -7,7 +7,12 @@ use tantivy::{
     query::{EnableScoring, Query as _},
 };
 
-use super::{clauses, compile::Context, metadata::Names, nested::Nesting, now, query::Query};
+use super::{
+    clauses,
+    compile::{Context, Place},
+    now,
+    query::Query,
+};
 use crate::{catalog::IndexMeta, error::IndexError, store::SchemaFields};
 
 /// Those of `docs`, documents of `searcher` on shard `shard` of `meta`, that `query` matches.
@@ -21,20 +26,11 @@ pub fn among(
     (searcher, schema): (&Searcher, SchemaFields),
     docs: impl IntoIterator<Item = DocAddress>,
 ) -> Result<HashSet<DocAddress>, IndexError> {
+    let place = Place::of(meta).context(meta.mappings.searched(), (searcher, schema), now());
     let ctx = Context {
-        mappings: meta.mappings.searched(),
-        searcher,
-        schema,
-        now: now(),
-        index: &meta.name,
-        uuid: &meta.uuid,
-        names: Names::of(meta),
-        limits: &meta.settings.limits,
-        peers: crate::search::statistics::Peers::default(),
-        nesting: Nesting::default(),
         role: meta.role(),
         shard,
-        profile: None,
+        ..place
     };
     let compiled = clauses::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;
     let failed = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));

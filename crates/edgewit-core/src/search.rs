@@ -22,6 +22,7 @@ pub mod describe;
 pub mod dis_max;
 pub mod distance_feature;
 pub mod exists;
+pub mod expensive;
 pub mod explain;
 pub mod fetch_fields;
 mod finish;
