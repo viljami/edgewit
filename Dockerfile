@@ -29,7 +29,7 @@ RUN cargo build --release --locked -p edgewit && cp target/release/edgewit /edge
 
 # Debian 13 (trixie), the current stable release. Security fixes arrive as new digests of the pinned image, which
 # Dependabot proposes; an `apt-get upgrade` here would copy every upgraded package into a second layer.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 RUN groupadd -r edgewit && useradd -r -g edgewit -s /usr/sbin/nologin edgewit \
     && mkdir -p /data && chown edgewit:edgewit /data
 COPY --from=builder /edgewit /usr/local/bin/edgewit
