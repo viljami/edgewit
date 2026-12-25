@@ -157,6 +157,9 @@ Phrases with synonyms of several words (`search::spans`) are parts too.
 `search::more_like_this` turns a query into the words that tell what it likes from other documents (ADR 0249): `items` counts the words of documents, and `choose` picks the best on each
 shard. The server reads the documents before (`indexed_shapes::liked`).
 
+`search::terms_lookup` reads where the values of a `terms` are (ADR 0251), and `indexed_shapes::looked_up` finds them in the hits of a query. `search::distance_feature` scores by the distance
+from a date or a place.
+
 `search::percolate` runs saved queries on the documents of a request (ADR 0240): `check` refuses a query that would not run when it is
 saved, `words` says which words it needs, `documents` puts the documents into an index in memory (`store::memory`), `saved` reads
 the queries worth a try, and `shown` adds slots and highlights to the hits. `shape_query::indexed` finds the documents that a request
