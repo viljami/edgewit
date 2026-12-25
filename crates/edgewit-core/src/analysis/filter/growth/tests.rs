@@ -54,6 +54,7 @@ fn size(tokens: &[Token]) -> Size {
     json!({"type": "word_delimiter_graph", "catenate_all": true, "catenate_words": true, "preserve_original": true}),
     "a-b-c-1-2-d"
 )]
+#[case::min_hash(json!({"type": "min_hash", "hash_count": 3, "bucket_count": 2, "hash_set_size": 2}), "a b c d e f g h i j k l m n o p")]
 #[case::synonyms(json!({"type": "synonym", "synonyms": ["a => bcdef ghi, xyzxyzxyzxyz"]}), "a a a")]
 #[case::synonyms_as_a_graph(json!({"type": "synonym_graph", "synonyms": ["a => bcdef ghi, xyzxyzxyzxyz"]}), "a a a")]
 #[case::stems(json!({"type": "stemmer_override", "rules": ["a => abcdefgh"]}), "a a a")]

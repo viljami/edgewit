@@ -24,6 +24,7 @@ mod analysis_compounds;
 mod analysis_errors;
 mod analysis_filters;
 mod analysis_index;
+mod analysis_min_hash;
 mod analysis_scanners;
 mod analysis_search_only;
 mod analysis_stemmers;

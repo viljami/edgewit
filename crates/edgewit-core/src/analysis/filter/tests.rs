@@ -147,6 +147,7 @@ fn indic_vowel_signs_become_one(#[case] written: &str, #[case] joined: &str) {
     assert_eq!(after(filter, written), [(joined.to_owned(), 0)]);
 }
 
+mod min_hash;
 mod several;
 
 #[rstest]
