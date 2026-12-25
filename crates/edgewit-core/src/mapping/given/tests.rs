@@ -79,7 +79,7 @@ fn what_is_shown(#[case] field: Value, #[case] shown: Value) {
 #[case::match_only(json!({"type": "match_only_text", "index_options": "positions"}), "Unknown value [positions] for field [index_options] - accepted values are [docs]")]
 #[case::null_coerce(json!({"type": "long", "coerce": null}), "[coerce] on mapper [f] of type [long] must not have a [null] value")]
 #[case::null_skip_list(json!({"type": "long", "skip_list": null}), "[skip_list] on mapper [f] of type [long] must not have a [null] value")]
-#[case::scores(json!({"type": "text", "similarity": "nope"}), "Unknown Similarity type [nope] for field [f]")]
+#[case::scores(json!({"type": "text", "similarity": "classic"}), "The [classic] similarity may not be used anymore. Please use the [BM25] similarity or build a custom [scripted] similarity instead.")]
 #[case::options(json!({"type": "keyword", "index_options": "positions"}), "Unknown value [positions] for field [index_options] - accepted values are [docs, freqs]")]
 #[case::text_options(json!({"type": "text", "index_options": "x"}), "Unknown value [x] for field [index_options] - accepted values are [positions, docs, freqs, offsets]")]
 #[case::keyword_offsets(json!({"type": "keyword", "index_options": "offsets"}), "Unknown value [offsets] for field [index_options] - accepted values are [docs, freqs]")]

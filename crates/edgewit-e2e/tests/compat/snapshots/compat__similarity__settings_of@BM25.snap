@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/similarity.rs
+expression: seen
+---
+{
+  "{\"b\":-0.1}": "400 Bad Request illegal_argument_exception: illegal b value: -0.1, must be between 0 and 1",
+  "{\"b\":0,\"k1\":0}": "accepted",
+  "{\"b\":1.1}": "400 Bad Request illegal_argument_exception: illegal b value: 1.1, must be between 0 and 1",
+  "{\"discount_overlaps\":\"x\"}": "400 Bad Request illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "{\"k1\":\"1.5\"}": "accepted",
+  "{\"k1\":\"NaN\"}": "400 Bad Request illegal_argument_exception: illegal k1 value: NaN, must be a non-negative finite value",
+  "{\"k1\":\"x\"}": "400 Bad Request settings_exception: Failed to parse float setting [k1] with value [x] <- number_format_exception: For input string: \\x\\",
+  "{\"k1\":-1}": "400 Bad Request illegal_argument_exception: illegal k1 value: -1.0, must be a non-negative finite value",
+  "{\"k1\":1e+39}": "400 Bad Request illegal_argument_exception: illegal k1 value: Infinity, must be a non-negative finite value",
+  "{\"k1\":null}": "accepted",
+  "{\"kk\":2,\"z\":1}": "400 Bad Request illegal_argument_exception: Unknown settings for similarity of type [BM25]: [kk, z]",
+  "{}": "accepted"
+}

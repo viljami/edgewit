@@ -1,6 +1,7 @@
 use rstest::rstest;
 
 use super::*;
+use crate::similarity::{Similarities, Similarity};
 
 #[rstest]
 #[case::zero(0, 0)]
@@ -49,7 +50,7 @@ fn idf_is_lucenes() {
     assert_eq!(stats.avgdl().to_bits(), 4.0_f32.to_bits());
     let phrase = f64::from(stats.idf(1)) + f64::from(stats.idf(3));
     assert_eq!(
-        stats.phrase_idf(&[1, 3]).to_bits(),
+        stats.phrase_idf(&[Held::once(1), Held::once(3)]).to_bits(),
         f32_of(phrase).to_bits()
     );
     assert_eq!(stats.phrase_idf(&[]).to_bits(), 0.0_f32.to_bits());
@@ -57,7 +58,7 @@ fn idf_is_lucenes() {
 
 /// The cache for texts of `average` words.
 pub(super) fn norm_cache(average: u32) -> [f32; 256] {
-    weighed(average, Weighing::Full).norm_cache()
+    weighed(average, Weighing::default()).norm_cache()
 }
 
 fn weighed(average: u32, weighing: Weighing) -> Stats {
@@ -71,7 +72,7 @@ fn weighed(average: u32, weighing: Weighing) -> Stats {
 /// Without lengths every text weighs as one of a single word does.
 #[test]
 fn any_length_weighs_as_one_word() {
-    let cache = weighed(4, Weighing::AnyLength).norm_cache();
+    let cache = weighed(4, Similarity::default().weighing(false)).norm_cache();
     let one = norm_cache(4)[1].to_bits();
     assert!(cache.iter().all(|weight| weight.to_bits() == one));
 }
@@ -79,17 +80,21 @@ fn any_length_weighs_as_one_word() {
 /// Neither how often a word occurs, nor how rare it is, nor the length counts.
 #[test]
 fn the_boost_alone_weighs() {
-    let stats = weighed(4, Weighing::Boost);
+    let boolean = Similarities::default().get(Some("boolean")).unwrap();
+    let stats = weighed(4, boolean.weighing(true));
     assert!(stats.norm_cache().iter().all(|weight| weight.is_infinite()));
     assert_eq!(stats.idf(1).to_bits(), 1.0_f32.to_bits());
-    assert_eq!(stats.phrase_idf(&[1, 1]).to_bits(), 1.0_f32.to_bits());
+    assert_eq!(
+        stats.phrase_idf(&[Held::once(1); 2]).to_bits(),
+        1.0_f32.to_bits()
+    );
 }
 
 #[test]
 fn norm_cache_scales_by_length_over_average() {
     let cache = norm_cache(4);
     // A document of average length: 1 / k1.
-    assert!((cache[4] - 1.0 / K1).abs() < f32::EPSILON);
+    assert!((cache[4] - 1.0 / 1.2).abs() < f32::EPSILON);
     assert!(cache[2] > cache[4] && cache[4] > cache[8]);
 }
 

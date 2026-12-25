@@ -53,10 +53,10 @@ fn both_ways(keep: usize) -> (Hits, Hits, usize) {
             terms,
             boost: 1.0,
             idf: 2.0,
-            doc_freqs: Vec::new(),
+            held: Vec::new(),
             slop: 0,
         };
-        ClauseDocs::new(postings, clause, 2.0)
+        ClauseDocs::new(postings, clause, 2.0, None)
     };
     let cache = norm_cache(3);
     let mut scorer = TextScorer::new(vec![docs()], 1, None, &cache);

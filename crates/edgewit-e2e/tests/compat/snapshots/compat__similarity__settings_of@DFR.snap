@@ -1,0 +1,16 @@
+---
+source: crates/edgewit-e2e/tests/compat/similarity.rs
+expression: seen
+---
+{
+  "{\"after_effect\":\"b\",\"basic_model\":\"g\",\"normalization\":\"h1\",\"normalization.h1.c\":-1}": "400 Bad Request illegal_argument_exception: illegal c value: -1.0, must be a non-negative finite value",
+  "{\"after_effect\":\"b\",\"basic_model\":\"g\",\"normalization\":\"h2\",\"normalization.h1.c\":1}": "accepted",
+  "{\"after_effect\":\"b\",\"basic_model\":\"g\",\"normalization\":\"h4\"}": "400 Bad Request illegal_argument_exception: Unsupported Normalization [h4]",
+  "{\"after_effect\":\"b\",\"basic_model\":\"g\",\"normalization\":\"z\",\"normalization.z.z\":0.5}": "400 Bad Request illegal_argument_exception: illegal z value: 0.5, must be in the range (0 .. 0.5)",
+  "{\"after_effect\":\"b\",\"basic_model\":\"g\"}": "400 Bad Request illegal_argument_exception: Unsupported Normalization [null]",
+  "{\"after_effect\":\"no\",\"basic_model\":\"g\"}": "400 Bad Request illegal_argument_exception: After effect [no] isn't supported anymore, please use another effect.",
+  "{\"basic_model\":\"g\"}": "400 Bad Request illegal_argument_exception: Unsupported AfterEffect [null], expected one of [b, l]",
+  "{\"basic_model\":\"p\"}": "400 Bad Request illegal_argument_exception: Basic model [p] isn't supported anymore, please use another model.",
+  "{\"basic_model\":\"x\"}": "400 Bad Request illegal_argument_exception: Unsupported BasicModel [x], expected one of [ine, in, g, if]",
+  "{}": "400 Bad Request illegal_argument_exception: Unsupported BasicModel [null], expected one of [ine, in, g, if]"
+}

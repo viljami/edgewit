@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use tantivy::query::Explanation;
 
 use super::{executed, tree};
-use crate::search::tests::recorded::Texts;
+use crate::{search::tests::recorded::Texts, similarity::whole};
 
 #[test]
 fn a_tree_shows_counts_as_whole_numbers_and_every_details_list() {
@@ -11,14 +11,16 @@ fn a_tree_shows_counts_as_whole_numbers_and_every_details_list() {
         "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
         0.5,
     );
-    idf.add_const("n, number of documents containing term", 2.0);
-    idf.add_const("N, total number of documents with field", 3.0);
+    idf.add_detail(whole("n, number of documents containing term", 2));
+    idf.add_detail(whole("N, total number of documents with field", 3));
+    idf.add_const("boost", 2.0);
 
     assert_eq!(
         tree(&idf),
         json!({"value": 0.5, "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:", "details": [
             {"value": 2, "description": "n, number of documents containing term", "details": []},
             {"value": 3, "description": "N, total number of documents with field", "details": []},
+            {"value": 2.0, "description": "boost", "details": []},
         ]})
     );
 }

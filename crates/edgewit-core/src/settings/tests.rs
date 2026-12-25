@@ -205,6 +205,10 @@ fn update_bodies_opensearch_refuses(
 #[case(r#"{"number_of_shards":1}"#, "index.number_of_shards")]
 #[case(r#"{"timestamp_field":"ts"}"#, "index.timestamp_field")]
 #[case(r#"{"replication.type":"SEGMENT"}"#, "index.replication.type")]
+#[case(
+    r#"{"similarity.default.type":"boolean"}"#,
+    "index.similarity.default.type"
+)]
 fn update_refuses_settings_fixed_at_creation(#[case] body: &str, #[case] key: &str) {
     let err = updated(&IndexSettings::default(), body).unwrap_err();
     assert_eq!(err.kind, crate::error::ErrorKind::IllegalArgumentException);

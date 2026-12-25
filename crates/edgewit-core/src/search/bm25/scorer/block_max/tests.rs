@@ -52,11 +52,11 @@ fn clauses(reader: &SegmentReader, field: Field, count: usize) -> Vec<Bounded> {
                 terms: vec![(term, 0)],
                 boost: 1.0,
                 idf: weight,
-                doc_freqs: Vec::new(),
+                held: Vec::new(),
                 slop: 0,
             };
             Bounded {
-                docs: ClauseDocs::new(vec![Place::new([postings]).unwrap()], clause, weight),
+                docs: ClauseDocs::new(vec![Place::new([postings]).unwrap()], clause, weight, None),
                 blocks,
             }
         })
@@ -184,11 +184,11 @@ fn phrase(reader: &SegmentReader, field: Field) -> Bounded {
         terms,
         boost: 1.0,
         idf: 2.5,
-        doc_freqs: Vec::new(),
+        held: Vec::new(),
         slop: 0,
     };
     Bounded {
-        docs: ClauseDocs::new(postings, clause, 2.5),
+        docs: ClauseDocs::new(postings, clause, 2.5, None),
         blocks,
     }
 }

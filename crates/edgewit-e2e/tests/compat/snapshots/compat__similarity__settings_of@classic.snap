@@ -1,0 +1,7 @@
+---
+source: crates/edgewit-e2e/tests/compat/similarity.rs
+expression: seen
+---
+{
+  "{}": "400 Bad Request illegal_argument_exception: The [classic] similarity may not be used anymore. Please use the [BM25] similarity or build a custom [scripted] similarity instead."
+}

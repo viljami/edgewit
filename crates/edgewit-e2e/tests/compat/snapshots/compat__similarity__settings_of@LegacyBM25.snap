@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/similarity.rs
+expression: seen
+---
+{
+  "{\"b\":1,\"k1\":2}": "accepted",
+  "{\"b\":2}": "400 Bad Request illegal_argument_exception: illegal b value: 2.0, must be between 0 and 1",
+  "{\"x\":1}": "400 Bad Request illegal_argument_exception: Unknown settings for similarity of type [LegacyBM25]: [x]"
+}

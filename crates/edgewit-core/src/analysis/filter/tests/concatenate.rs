@@ -63,6 +63,23 @@ fn a_limit_of_texts(#[case] most: Value, #[case] expected: &str) {
     assert_eq!(answered(&filters, &json!("a b c")), expected);
 }
 
+/// What a missing word leaves on each way of several.
+#[rstest]
+#[case::kept(true, "a b c", "a  c 0-5 @0 | z c 0-5 @0")]
+#[case::not_kept(false, "a b c", "a c 0-5 @0 | z 0-5 @0")]
+#[case::kept_before_two(true, "a b c d", "a  c d 0-7 @0 | z c d 0-7 @0")]
+#[case::not_kept_before_two(false, "a b c d", "a c d 0-7 @0 | z d 0-7 @0")]
+#[case::kept_at_the_end(true, "q a b", "q a  0-5 @0 | q z  0-5 @0")]
+#[case::not_kept_at_the_end(false, "q a b", "q a 0-5 @0 | q z 0-5 @0")]
+fn stop_words_of_a_synonym(#[case] kept: bool, #[case] text: &str, #[case] expected: &str) {
+    let filters = json!([
+        {"type": "synonym_graph", "synonyms": ["a b, z"]},
+        {"type": "stop", "stopwords": ["b"]},
+        concatenate(&json!({"preserve_position_increments": kept})),
+    ]);
+    assert_eq!(answered(&filters, &json!(text)), expected);
+}
+
 /// Positions without a word have a separator of their own only when they are kept.
 #[rstest]
 #[case::kept(true, "s a s s b s", " a   b  0-11 @0")]

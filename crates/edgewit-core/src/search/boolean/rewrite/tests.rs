@@ -10,6 +10,7 @@ use super::{
     super::built,
     Clauses, Item, without_boosts,
 };
+use crate::similarity::Held;
 
 mod nested;
 
@@ -21,7 +22,7 @@ fn clause(word: &str, boost: f32) -> Clause {
         terms: vec![(Term::from_field_text(Field::from_field_id(0), word), 0)],
         boost,
         idf: 1.0,
-        doc_freqs: vec![1],
+        held: vec![Held::once(1)],
         slop: 0,
     }
 }
