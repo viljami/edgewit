@@ -808,6 +808,7 @@ On 200,000 orders of five items each, a query for red items under 20 finds 23,48
 - may have `prefix`, `wildcard`, `regexp` and `fuzzy` on `keyword` fields and on text (19.16.0);
 - may write these as `match`, `match_phrase`, `multi_match`, `query_string` or `simple_query_string` (19.16.0);
 - may change scores with `function_score` or `boosting` (19.16.0), but not with a `min_score`;
+- may ask for objects in the items with a `nested` query inside, for orders written since vNEXT;
 - meets orders of 64 items or fewer, written since 19.15.0.
 
 In older orders, each item must have exactly one value of the field, or all none, and the first query after a restart takes
@@ -837,9 +838,26 @@ GET /orders/_search
 Each color shows how many items have it, their average price, and in how many orders they are.
 
 On a million items of 200,000 orders, colors with an average price take 21 ms (19.15.0), where 19.13 took 4.1 seconds. That
-holds for orders written since 19.15.0; `POST /orders/_update_by_query` writes the older ones again. Three things inside
-`nested` still make Edgewit read the items from `_source`: a `filter` on text, a field outside of the items, and items
-in items.
+holds for orders written since 19.15.0; `POST /orders/_update_by_query` writes the older ones again. Two things inside
+`nested` still make Edgewit read the items from `_source`: a `filter` on text, and a field outside of the items.
+
+Items can have lists of their own. Map `items.parts` as `nested` too, and go from one to the other in a query or an
+aggregation:
+
+```json
+GET /orders/_search
+{ "query": { "nested": { "path": "items", "query": { "bool": { "must": [
+    { "term": { "items.color": "red" } },
+    { "nested": { "path": "items.parts", "query": { "term": { "items.parts.material": "oak" } } } } ] } } } },
+  "aggs": { "items": { "nested": { "path": "items" }, "aggs": {
+    "colors": { "terms": { "field": "items.color" }, "aggs": {
+      "parts": { "nested": { "path": "items.parts" }, "aggs": {
+        "weight": { "avg": { "field": "items.parts.weight" } } } } } } } } } }
+```
+
+This finds orders with a red item that has an oak part, and gives the average weight of the parts of each color. On 625,018
+parts in 249,924 items, such a query takes 13 to 67 ms and such an aggregation 20 to 40, where 19.15 took 0.4 to 6.5
+seconds (vNEXT). Orders written before that need `POST /orders/_update_by_query`.
 
 Objects that change on their own, such as the offers of a product, are better off as
 [documents with a parent](../parents-and-children/).
