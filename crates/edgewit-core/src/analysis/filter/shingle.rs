@@ -179,7 +179,6 @@ impl Shingles {
                 position: 0,
                 start: end,
                 end,
-                kind: "word",
                 ..Token::default()
             }));
         }
