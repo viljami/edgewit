@@ -9,7 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **The last analysis parts.** `hunspell`, `min_hash`, and filters with a condition.
+1. **The last analysis parts.** `hunspell`, and filters with a condition.
 
 ## Smaller steps
 
