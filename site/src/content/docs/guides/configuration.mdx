@@ -267,7 +267,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `action.auto_create_index` | `true` | Which missing indices a write may create: `true`, `false`, or patterns such as `+logs-*,-*` |
 | `indices.breaker.request.limit` | `60%` | The memory the running searches may keep together |
 | `indices.query.bool.max_clause_count` | `1024` | The most clauses in one query |
-| `search.allow_expensive_queries` | `true` | Whether [queries that read many words](#refuse-slow-queries) run (vNEXT) |
+| `search.allow_expensive_queries` | `true` | Whether [queries that read many words](#refuse-slow-queries) run (19.6.0) |
 | `search.max_buckets` | `65535` | The most buckets in one answer |
 | `search.default_search_timeout` | `-1` (none) | The `timeout` of searches that give none |
 | `thread_pool.search.queue_size` | `1000` | Searches that wait for their turn |
@@ -330,7 +330,7 @@ set `number_of_replicas` to 0 on a single node, or raise the limit.
 
 ### Refuse slow queries
 
-Since vNEXT, one setting refuses the queries that keep a small node busy:
+Since 19.6.0, one setting refuses the queries that keep a small node busy:
 
 ```sh
 curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
