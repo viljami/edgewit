@@ -1808,18 +1808,6 @@
   [
     "create",
     "refused-definitions",
-    "{\"mappings\": {\"properties\": {\"a\": 3}}}",
-    "mapper_parsing_exception Failed to parse mapping [_doc]: Expected map for property [fields] on field [a] but got a class java.lang.String <- mapper_parsing_exception Expected map for property [fields] on field [a] but got a class java.lang.String"
-  ],
-  [
-    "create",
-    "refused-definitions",
-    "{\"mappings\": {\"properties\": {\"a\": null}}}",
-    "mapper_parsing_exception Failed to parse mapping [_doc]: Expected map for property [fields] on field [a] but got a class java.lang.String <- mapper_parsing_exception Expected map for property [fields] on field [a] but got a class java.lang.String"
-  ],
-  [
-    "create",
-    "refused-definitions",
     "{\"mappings\": {\"properties\": {\"a\": {\"type\": 3}}}}",
     "mapper_parsing_exception Failed to parse mapping [_doc]: No handler for type [3] declared on field [a] <- mapper_parsing_exception No handler for type [3] declared on field [a]"
   ],

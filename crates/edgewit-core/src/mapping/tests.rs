@@ -144,6 +144,26 @@ fn refused(#[case] value: Value, #[case] reason_prefix: &str) {
     );
 }
 
+/// OpenSearch calls every value a string here. With its neural search plugin it has other words for it, so the compat
+/// tests leave it out.
+#[rstest]
+#[case::number(json!(3))]
+#[case::null(json!(null))]
+fn a_field_must_be_an_object(#[case] field: Value) {
+    let refused = Mappings::parse(&json!({"properties": {"a": field}})).unwrap_err();
+    let reason = "Expected map for property [fields] on field [a] but got a class java.lang.String";
+    assert_eq!(refused.reason, reason);
+}
+
+/// An empty PHP array becomes an empty list.
+#[test]
+fn properties_may_be_an_empty_list() {
+    let mappings = Mappings::parse(&json!({"properties": []})).unwrap();
+    assert!(mappings.properties.is_empty());
+    let refused = Mappings::parse(&json!({"properties": [1]})).unwrap_err();
+    assert_eq!(refused.reason, "properties must be a map type");
+}
+
 #[rstest]
 #[case::boolean(json!(false))]
 #[case::string(json!("false"))]
