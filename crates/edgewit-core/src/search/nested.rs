@@ -188,8 +188,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     for param in params {
         match param.name.as_str() {
             "path" => path = Some(text(&param.value)),
-            "query" if param.value.kind == Kind::Null => {}
-            "query" if param.value.kind == Kind::Array(Vec::new()) => {}
+            "query" if query::is_nothing(&param.value) => {}
             "query" => {
                 if let Kind::Array(_) = param.value.kind {
                     let pos = query::one_further(&param.value);

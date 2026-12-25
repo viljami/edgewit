@@ -37,17 +37,17 @@ pub fn parse(body: &Node) -> Result<Parsed, IndexError> {
                     Kind::String(_) | Kind::Number(_) | Kind::Bool(_) => {
                         return Err(unsupported(NAME, param));
                     }
-                    Kind::Array(items) if !items.is_empty() => items.as_slice(),
-                    // OpenSearch reads an empty list as a query, and refuses it.
+                    Kind::Array(items) => items.as_slice(),
                     _ => std::slice::from_ref(&param.value),
                 };
-                for item in items {
-                    queries.push(match &item.kind {
-                        Kind::Array(within) if !within.is_empty() => {
-                            return Err(query::malformed(item.pos));
-                        }
-                        _ => query::parse(item)?,
-                    });
+                if items.is_empty() {
+                    return Err(query::malformed(param.value.end));
+                }
+                for (at, item) in items.iter().enumerate() {
+                    if at == 0 && matches!(item.kind, Kind::Array(_)) {
+                        return Err(query::malformed(item.pos));
+                    }
+                    queries.push(query::parse(item)?);
                 }
             }
             "tie_breaker" => tie_breaker = float(NAME, param)?,

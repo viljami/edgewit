@@ -359,6 +359,14 @@ pub(super) fn malformed(pos: Pos) -> IndexError {
     IndexError::parsing("[_na] query malformed, must start with start_object", pos)
 }
 
+/// Whether OpenSearch finds nothing at `node`: it is `null` or an empty list.
+pub(super) fn is_nothing(node: &Node) -> bool {
+    match &node.kind {
+        Kind::Array(items) => items.is_empty(),
+        kind => *kind == Kind::Null,
+    }
+}
+
 /// Where OpenSearch stands after it has read one token of the value at `node`.
 pub(super) fn one_further(node: &Node) -> Pos {
     match &node.kind {
