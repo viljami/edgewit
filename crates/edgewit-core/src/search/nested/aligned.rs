@@ -18,13 +18,17 @@ use crate::{
     },
     stop::Pace,
 };
+use plain::plain;
 use proven::Proven;
 use texts::{Opened, Texts};
+use words::Words;
 use worth::{Reading, Worth};
 
 pub mod objects;
+pub mod plain;
 mod proven;
 mod texts;
+mod words;
 mod worth;
 
 /// What the inner query asks of an object.
@@ -32,6 +36,8 @@ enum Check {
     Every,
     /// One of the tests of a field.
     Value(usize, Vec<Test>),
+    /// One of the keywords of a field that a query looks for.
+    Words(usize, Words),
     /// Words of a text, by its place in [`Texts`].
     Text(usize),
     All(Vec<Self>),
@@ -92,7 +98,11 @@ pub fn plan(ctx: &Context<'_>, nested: &Nested, is_scored: bool) -> Option<Plan>
     if ctx.nesting.scope.is_some() || levels(ctx.mappings, "", &nested.path).len() != 1 {
         return None;
     }
-    let counts_objects = is_scored && weighed::tell_words(ctx, nested);
+    let nested = &Nested {
+        query: Box::new(plain(ctx, &nested.query)?),
+        ..nested.clone()
+    };
+    let counts_objects = is_scored && weighed::words(ctx, nested).1;
     let ctx = &Context {
         nesting: Nesting {
             counts_objects,
@@ -133,6 +143,17 @@ struct Known {
     texts: Texts,
 }
 
+impl Known {
+    /// The place of `field` among those read.
+    fn place(&mut self, field: &str) -> usize {
+        let place = self.fields.iter().position(|known| known == field);
+        place.unwrap_or_else(|| {
+            self.fields.push(field.to_owned());
+            self.fields.len() - 1
+        })
+    }
+}
+
 fn check(ctx: &Context<'_>, path: &str, query: &Query, known: &mut Known) -> Option<Check> {
     let mut all = |queries: &[Query]| -> Option<Vec<Check>> {
         let checks = queries.iter().map(|query| check(ctx, path, query, known));
@@ -140,6 +161,9 @@ fn check(ctx: &Context<'_>, path: &str, query: &Query, known: &mut Known) -> Opt
     };
     match query {
         Query::MatchAll { .. } => Some(Check::Every),
+        Query::MatchNone => Some(Check::Any(Vec::new())),
+        Query::Ids { values, .. } if values.is_empty() => Some(Check::Any(Vec::new())),
+        Query::DisMax { queries, .. } => all(queries).map(Check::Any),
         Query::ConstantScore { filter, .. } => check(ctx, path, filter, known),
         Query::Bool(bool) => {
             let mut every = all(&bool.must)?;
@@ -161,17 +185,11 @@ fn check(ctx: &Context<'_>, path: &str, query: &Query, known: &mut Known) -> Opt
             if let Some(field) = texts::field(ctx, query) {
                 return is_own(field).then(|| known.texts.place(ctx, query).map(Check::Text))?;
             }
-            let (field, tests) = tested::tests(ctx, query)?;
-            if !is_own(field) {
-                return None;
+            if let Some((field, words)) = words::of(ctx, query) {
+                return is_own(field).then(|| Check::Words(known.place(field), words));
             }
-            let fields = &mut known.fields;
-            let place = fields.iter().position(|known| known == field);
-            let place = place.unwrap_or_else(|| {
-                fields.push(field.to_owned());
-                fields.len() - 1
-            });
-            Some(Check::Value(place, tests))
+            let (field, tests) = tested::tests(ctx, query)?;
+            is_own(field).then(|| Check::Value(known.place(field), tests))
         }
     }
 }
@@ -311,7 +329,8 @@ impl Segment {
                 .checks
                 .iter()
                 .map(|check| resolved(check, &columns))
-                .collect(),
+                .collect::<tantivy::Result<_>>()
+                .map_err(std::io::Error::other)?,
             objects,
             columns,
             texts: plan.texts.open(reader).map_err(std::io::Error::other)?,
@@ -409,20 +428,24 @@ pub fn told_objects(
     Objects::of(reader, path)
 }
 
-fn resolved(check: &Check, columns: &[Columns]) -> Resolved {
+fn resolved(check: &Check, columns: &[Columns]) -> tantivy::Result<Resolved> {
     let all = |checks: &[Check]| {
         checks
             .iter()
             .map(|check| resolved(check, columns))
-            .collect()
+            .collect::<tantivy::Result<_>>()
     };
-    match check {
+    Ok(match check {
         Check::Every => Resolved::Every,
         Check::Value(field, tests) => Resolved::Value(*field, Tests::of(&columns[*field], tests)),
+        Check::Words(field, words) => {
+            let columns = &columns[*field];
+            Resolved::Value(*field, Tests::of(columns, &[words.in_segment(columns)?]))
+        }
         Check::Text(text) => Resolved::Text(*text),
-        Check::All(checks) => Resolved::All(all(checks)),
-        Check::Any(checks) => Resolved::Any(all(checks)),
-        Check::Least(least, checks) => Resolved::Least(*least, all(checks)),
-        Check::Not(check) => Resolved::Not(Box::new(resolved(check, columns))),
-    }
+        Check::All(checks) => Resolved::All(all(checks)?),
+        Check::Any(checks) => Resolved::Any(all(checks)?),
+        Check::Least(least, checks) => Resolved::Least(*least, all(checks)?),
+        Check::Not(check) => Resolved::Not(Box::new(resolved(check, columns)?)),
+    })
 }

@@ -1,6 +1,6 @@
 //! What the text of `nested` objects is scored with: how many objects have a word, or how many documents.
 
-use super::{Nested, candidates};
+use super::{Nested, aligned::plain::plain, candidates};
 use crate::{
     fields,
     mapping::{FieldType, Mappings},
@@ -17,10 +17,19 @@ pub fn counts_all(ctx: &Context<'_>) -> bool {
     few && ctx.peers.searchers.is_empty()
 }
 
-/// Whether the documents that text is scored with tell how many of their objects have each word that `nested` scores.
+/// Whether the scores of `nested` depend on how many objects have its words, and then whether the documents that text is
+/// scored with tell how many of their objects have each.
 #[must_use]
-pub fn tell_words(ctx: &Context<'_>, nested: &Nested) -> bool {
-    if ctx.nesting.scope.is_some() || !candidates::is_weighed(ctx.mappings, &nested.query) {
+pub fn words(ctx: &Context<'_>, nested: &Nested) -> (bool, bool) {
+    // A text it holds may stand for what scores the same for every object.
+    let query = plain(ctx, &nested.query);
+    let query = query.as_ref().unwrap_or(&nested.query);
+    let is_weighed = candidates::is_weighed(ctx.mappings, query);
+    (is_weighed, is_weighed && tell(ctx, query))
+}
+
+fn tell(ctx: &Context<'_>, query: &Query) -> bool {
+    if ctx.nesting.scope.is_some() {
         return false;
     }
     let own = std::slice::from_ref(ctx.searcher);
@@ -34,7 +43,7 @@ pub fn tell_words(ctx: &Context<'_>, nested: &Nested) -> bool {
             .iter()
             .all(|searcher| object_counts::with_text(searcher, field).is_some())
     };
-    counts_words_of(ctx.mappings, &nested.query, &tells)
+    counts_words_of(ctx.mappings, query, &tells)
 }
 
 /// Whether all that weighs in the scores of `query` are words of fields that `tells` is true of.

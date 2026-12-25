@@ -2,7 +2,7 @@
 
 use tantivy::DocId;
 
-use super::{Known, Resolved, check, resolved};
+use super::{Known, Resolved, check, plain::plain, resolved};
 use crate::search::{column::Columns, compile::Context, query::Query};
 
 /// The query on the objects of a segment.
@@ -25,7 +25,8 @@ impl Asked {
         open: impl Fn(&str) -> tantivy::Result<Option<Columns>>,
     ) -> tantivy::Result<Option<Self>> {
         let mut known = Known::default();
-        let Some(query) = check(ctx, path, query, &mut known) else {
+        let query = plain(ctx, query);
+        let Some(query) = query.and_then(|query| check(ctx, path, &query, &mut known)) else {
             return Ok(None);
         };
         if !known.texts.is_empty() {
@@ -33,8 +34,11 @@ impl Asked {
         }
         let columns = known.fields.iter().map(|field| open(field));
         let columns = columns.collect::<tantivy::Result<Option<Vec<Columns>>>>()?;
-        Ok(columns.map(|columns| Self {
-            check: resolved(&query, &columns),
+        let Some(columns) = columns else {
+            return Ok(None);
+        };
+        Ok(Some(Self {
+            check: resolved(&query, &columns)?,
             columns,
         }))
     }

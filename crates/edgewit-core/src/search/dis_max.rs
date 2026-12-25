@@ -198,21 +198,24 @@ impl DocSet for Best {
 impl Scorer for Best {
     /// The best score and the sum of the others, as Lucene's `DisjunctionMaxScorer`.
     fn score(&mut self) -> Score {
-        let (mut max, mut others) = (0.0, 0.0);
-        for clause in &mut self.clauses {
-            if clause.doc() != self.doc {
-                continue;
-            }
-            let score = clause.score();
-            if score >= max {
-                others += f64::from(max);
-                max = score;
-            } else {
-                others += f64::from(score);
-            }
-        }
-        combine(max, others, self.tie_breaker)
+        let doc = self.doc;
+        let met = self.clauses.iter_mut().filter(|clause| clause.doc() == doc);
+        best(met.map(Scorer::score), self.tie_breaker)
     }
+}
+
+/// The best of `scores`, and `tie_breaker` times each of the others.
+pub fn best(scores: impl Iterator<Item = Score>, tie_breaker: f64) -> Score {
+    let (mut max, mut others) = (0.0, 0.0);
+    for score in scores {
+        if score >= max {
+            others += f64::from(max);
+            max = score;
+        } else {
+            others += f64::from(score);
+        }
+    }
+    combine(max, others, tie_breaker)
 }
 
 /// `(float) (max + others * tieBreaker)`.

@@ -1,6 +1,9 @@
 //! Full-text queries for one shard (ADR 0011): query text analyzed with the field's search analyzer and scored with
 //! BM25 as OpenSearch scores it (`bm25`). On a field that is not `text`, `match` is a `term` query.
 
+use std::borrow::Cow;
+
+use serde_json::Value;
 use tantivy::{
     Term,
     query::{AllQuery, ConstScoreQuery, EmptyQuery},
@@ -60,7 +63,7 @@ enum Analyzed {
 struct Analysis<'q> {
     name: &'q str,
     field: &'q str,
-    query: &'q serde_json::Value,
+    query: &'q Value,
     analyzer: Option<&'q str>,
     boost: f32,
     zero_terms_all: bool,
@@ -90,13 +93,7 @@ fn analyze(ctx: &Context<'_>, query: &Analysis<'_>) -> Result<Analyzed, crate::e
             )));
         }
         Some(field) => {
-            // OpenSearch reads a number as a text here, which its errors show.
-            let read = match field {
-                FieldType::Integer | FieldType::Short | FieldType::Byte => {
-                    &compile::text(query.query).into()
-                }
-                _ => query.query,
-            };
+            let read = &read(field, query.query);
             return Ok(Analyzed::Done(
                 match compile::term(ctx, query.field, read, query.boost) {
                     Err(_) if query.lenient => Box::new(EmptyQuery),
@@ -131,6 +128,17 @@ fn analyze(ctx: &Context<'_>, query: &Analysis<'_>) -> Result<Analyzed, crate::e
     } else {
         Box::new(EmptyQuery)
     }))
+}
+
+/// `value` of a full-text query as a `term` query on `field` takes it: OpenSearch reads a number as a text here, which
+/// its errors show.
+pub(super) fn read<'v>(field: &FieldType, value: &'v Value) -> Cow<'v, Value> {
+    match field {
+        FieldType::Integer | FieldType::Short | FieldType::Byte => {
+            Cow::Owned(compile::text(value).into())
+        }
+        _ => Cow::Borrowed(value),
+    }
 }
 
 /// A `match_phrase` query: on `text`, its analyzed terms at their relative positions, within `slop` moves; one

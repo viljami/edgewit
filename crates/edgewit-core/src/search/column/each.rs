@@ -34,6 +34,7 @@ impl Tests {
         let texts = bits(ords, |ord| {
             any(&|test| match test {
                 Test::OrdsFrom(ords) => ords.contains(&ord),
+                Test::Ords(ords) => ords.contains(ord),
                 test => *test == Test::Exists,
             })
         });
