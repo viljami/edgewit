@@ -107,20 +107,23 @@ async fn put_mapping_rejects_unsupported_mapping() {
     let cases = [
         (
             json!({"dynamic": "runtime"}),
-            "Edgewit supports [dynamic] [strict], [false], [true], [strict_allow_templates] or [false_allow_templates], got [runtime]",
+            "illegal_argument_exception",
+            "Could not convert [dynamic.dynamic] to boolean",
         ),
         (
             json!({"properties": {"m": {"type": "semantic"}}}),
+            "mapper_parsing_exception",
             "type [semantic] on field [m] is not supported by Edgewit",
         ),
         (
             json!({"properties": {"q": {"type": "keyword", "analyzer": "z"}}}),
+            "mapper_parsing_exception",
             "unknown parameter [analyzer] on mapper [q] of type [keyword]",
         ),
     ];
 
     let mut answers = Vec::new();
-    for (update, _) in &cases {
+    for (update, ..) in &cases {
         let response = reqwest::Client::new()
             .put(&mapping_url)
             .json(update)
@@ -139,12 +142,9 @@ async fn put_mapping_rejects_unsupported_mapping() {
 
     delete_index_quietly(&name).await;
     assert_eq!(before[&name]["mappings"], json!({}), "{before}");
-    for ((status, body), (update, reason)) in answers.iter().zip(&cases) {
+    for ((status, body), (update, kind, reason)) in answers.iter().zip(&cases) {
         assert_eq!(*status, StatusCode::BAD_REQUEST, "{update}: {body}");
-        assert_eq!(
-            body["error"]["root_cause"][0]["type"],
-            "mapper_parsing_exception"
-        );
+        assert_eq!(body["error"]["root_cause"][0]["type"], *kind, "{update}");
         assert_eq!(
             body["error"]["root_cause"][0]["reason"], *reason,
             "{update}"
