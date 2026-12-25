@@ -100,7 +100,7 @@ or the OpenSearch Docker image's environment variables.
 
 Bucket: `terms`, `histogram`, `date_histogram` (with `fixed_interval`, `calendar_interval` or the older
 `interval`; both with `hard_bounds`, `order` and `offset`, and on fields of ranges, since 14.0.0), `range`, `date_range`, `filters`, `filter`, `global` and `missing` (7.13.0), `composite` (`terms`, `histogram` and
-`date_histogram` sources, paged with `after`; also under `filter` and `nested`, 7.13.0), `multi_terms` (at any level,
+`date_histogram` sources, paged with `after`, whose values are read and refused as in OpenSearch since vNEXT; also under `filter` and `nested`, 7.13.0), `multi_terms` (at any level,
 7.13.0), `nested` and `reverse_nested` (5.0.0; without `top_hits` inside), [`children` and `parent`](../../guides/parents-and-children/#count-over-both) (14.9.0), and since 13.0.0 `ip_range`, `geo_distance`,
 `geohash_grid`, `geotile_grid`, `rare_terms`, `adjacency_matrix`, `auto_date_histogram`, `variable_width_histogram`, `significant_terms`, `significant_text`,
 `sampler` and `diversified_sampler` (see [Aggregations](../../guides/aggregations/)). `terms` takes `include` and `exclude` as a
