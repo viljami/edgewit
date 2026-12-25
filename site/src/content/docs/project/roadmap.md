@@ -9,8 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Wide searches over parents and children, faster.** A `has_child` query takes 5 ms when 800 children match, and 207 ms
-   when all of them do, where OpenSearch takes 20: Edgewit looks up the parent of each child by its text.
+1. **OpenSearch's scores for text in `nested` objects on large shards.** Above 10,000 documents, such a score counts the
+   documents that have a word. OpenSearch counts the objects, so some hits come in another order.
 
 ## Later, if you need it
 
