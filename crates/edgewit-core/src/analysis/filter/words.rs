@@ -3,7 +3,10 @@
 use std::collections::HashSet;
 
 use super::letters::lowercase;
-use crate::analysis::{language::Language, params::Params, refusal::Refusal};
+use crate::{
+    analysis::{language::Language, params::Params},
+    error::IndexError,
+};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Words {
@@ -49,25 +52,34 @@ pub fn of_lines(lines: Vec<(usize, String)>) -> impl Iterator<Item = String> {
     lines.into_iter().map(|(_, word)| word)
 }
 
-/// `name`, which is `stopwords` or its like: a list whose members may be the names of lists, such as `_french_`, or `_none_`. `None` when it is not
-/// given.
+/// The list `name`, or else the words of the file that `{name}_path` names; `None` without either.
 ///
 /// # Errors
 ///
-/// Edgewit's `illegal_argument_exception` for a list in a file.
+/// Those of [`Params::lines`].
+pub fn listed(params: &Params, name: &str) -> Result<Option<Vec<String>>, IndexError> {
+    if params.string(name).is_some() {
+        return Ok(Some(params.list(name).unwrap_or_default()));
+    }
+    Ok(params.lines(name)?.map(|lines| of_lines(lines).collect()))
+}
+
+/// [`listed`], whose members may be the names of lists, such as `_french_`, or `_none_`.
+///
+/// # Errors
+///
+/// Those of [`listed`].
 pub fn stop_words(
     params: &Params,
     name: &str,
     ignore_case: bool,
-) -> Result<Option<Words>, Refusal> {
-    params.refuse(&[&format!("{name}_path")])?;
-    let Some(given) = params.lines(name) else {
-        return Ok(params.has(name).then(Words::default));
-    };
-    let given: Vec<String> = of_lines(given).collect();
-    if given == ["_none_"] {
+) -> Result<Option<Words>, IndexError> {
+    if params.string(name).as_deref() == Some("_none_") {
         return Ok(Some(Words::default()));
     }
+    let Some(given) = listed(params, name)? else {
+        return Ok(None);
+    };
     let mut words: Vec<String> = Vec::new();
     for word in given {
         match named(&word) {

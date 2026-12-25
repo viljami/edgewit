@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use edgewit_core::analysis::dictionaries;
+use edgewit_core::analysis::files;
 use serde::Deserialize;
 
 use super::Config;
@@ -12,7 +12,7 @@ impl Config {
     #[must_use]
     pub fn analysis_dir(&self) -> PathBuf {
         let given = self.path.analysis.clone();
-        given.unwrap_or_else(|| self.data_dir.join(dictionaries::DIR))
+        given.unwrap_or_else(|| self.data_dir.join(files::DIR))
     }
 }
 

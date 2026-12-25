@@ -80,6 +80,7 @@ impl Engine {
         if !held(self) {
             return Err(IndexError::shard_unavailable(&meta.name, number));
         }
+        meta.mappings.analyzers.check_files()?;
         let key = (meta.uuid.clone(), number);
         if let Some(shard) = self.read_shards().get(&key) {
             shard.use_mappings(&meta.mappings);
@@ -101,7 +102,6 @@ impl Engine {
             to,
             segments: meta.settings.segment_replication,
         });
-        meta.mappings.analyzers.check_files()?;
         let backup = self.backup(meta, number)?;
         if let Some(backup) = &backup {
             self.bring_back(backup, meta, number)?;

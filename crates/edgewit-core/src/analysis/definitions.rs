@@ -27,6 +27,9 @@ pub struct Definitions {
     /// The synonyms sets that the filters may name. Without them, a set has no rules yet.
     #[serde(skip)]
     sets: Option<Arc<Sets>>,
+    /// Whether files count as empty.
+    #[serde(skip)]
+    without_files: bool,
 }
 
 impl Definitions {
@@ -76,7 +79,7 @@ impl Definitions {
             };
             components
                 .entry(name)
-                .or_default()
+                .or_insert_with(|| Params::of_index(self.without_files))
                 .insert(setting, value.clone());
         }
         Ok(components)
@@ -94,6 +97,13 @@ impl Definitions {
             .collect()
     }
 
+    /// Whether a filter reads synonyms from a file.
+    #[must_use]
+    pub fn has_synonyms_file(&self) -> bool {
+        let mut keys = self.settings.keys();
+        keys.any(|key| key.starts_with("filter.") && key.ends_with(".synonyms_path"))
+    }
+
     /// Whether the filters read their rules from `sets`.
     #[must_use]
     pub fn reads(&self, sets: &Arc<Sets>) -> bool {
@@ -105,6 +115,14 @@ impl Definitions {
     /// Has the filters read their rules from `sets`.
     pub fn read_from(&mut self, sets: &Arc<Sets>) {
         self.sets = Some(Arc::clone(sets));
+    }
+
+    /// These with every file as if it were empty.
+    pub(super) fn without_files(&self) -> Self {
+        Self {
+            without_files: true,
+            ..self.clone()
+        }
     }
 
     /// The settings of a filter of the type `kind`, with the rules of the synonyms set that `params` name.

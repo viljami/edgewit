@@ -84,13 +84,33 @@ impl IndexMeta {
         if self.closed {
             self.mappings.bind(&self.settings.analyzers()?)
         } else {
-            self.rebuild_analyzers()
+            // As they are: their files are read again when the index is opened.
+            let differences = self.settings.limits.differences();
+            let analyzers = self.mappings.analyzers.with_differences(differences);
+            self.mappings.bind(&analyzers)
         }
+    }
+
+    /// Opens the index, if it is closed, whose analyzers read their files again.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Mappings::bind`].
+    pub fn open(&mut self) -> Result<(), IndexError> {
+        if std::mem::take(&mut self.closed) {
+            self.rebuild_analyzers()?;
+        }
+        Ok(())
     }
 
     /// Builds the analyzers from the settings again, whose limits may be lower now than when the analyzers were defined.
     pub(super) fn rebuild_analyzers(&mut self) -> Result<(), IndexError> {
-        self.rebuild(Differences::ANY)
+        // An index with rules in a file has never had more of them than a new one may have, and the file can change.
+        self.rebuild(if self.settings.analysis.has_synonyms_file() {
+            Differences::NEW_SYNONYMS
+        } else {
+            Differences::ANY
+        })
     }
 
     /// [`Self::rebuild_analyzers`], with the rules of synonyms sets that may be new.

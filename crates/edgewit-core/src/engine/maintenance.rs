@@ -59,9 +59,6 @@ impl Engine {
     /// Those of [`crate::catalog::Catalog::resolve`], or a catalog failure.
     pub fn open(&self, expr: &str) -> Result<(), IndexError> {
         let names = self.catalog.resolve_for(expr, Level::MetadataWrite)?;
-        self.catalog.update(&names, |meta| {
-            meta.closed = false;
-            Ok(())
-        })
+        self.catalog.update(&names, IndexMeta::open)
     }
 }

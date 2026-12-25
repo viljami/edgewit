@@ -301,7 +301,7 @@ fn runs(text: &str, keep: fn(char) -> bool, max: usize) -> Vec<Span> {
 }
 
 /// Java's `Character.isWhitespace`: no space that keeps words together, and the separators of ASCII.
-fn is_whitespace(c: char) -> bool {
+pub(super) fn is_whitespace(c: char) -> bool {
     match c {
         '\u{A0}' | '\u{2007}' | '\u{202F}' | '\u{85}' => false,
         '\u{1C}'..='\u{1F}' => true,

@@ -19,8 +19,8 @@ const MOST_STEMS: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hunspell {
-    /// Why it is missing, for the filter of an index that exists: no shard of it can be open then.
-    dictionary: Result<Arc<Dictionary>, IndexError>,
+    /// None when files count as empty.
+    dictionary: Option<Arc<Dictionary>>,
     /// `dedup`: each stem of a word once.
     once: bool,
     longest_only: bool,
@@ -28,32 +28,24 @@ pub struct Hunspell {
 }
 
 impl Hunspell {
-    /// The filter that `params` define. The dictionary of one that is `stored` may be missing.
+    /// The filter that `params` define.
     ///
     /// # Errors
     ///
     /// Those of [`Source::define`], [`Source::read`] and [`Params::flag`].
-    pub fn define(params: &Params, stored: bool) -> Result<Self, IndexError> {
+    pub fn define(params: &Params) -> Result<Self, IndexError> {
         let updateable = params.flag("updateable", false)?;
-        let dictionary = match Source::define(params)?.read() {
-            Err(error) if !stored => return Err(error),
-            dictionary => dictionary,
-        };
+        let source = Source::define(params)?;
         Ok(Self {
-            dictionary,
+            dictionary: if params.without_files {
+                None
+            } else {
+                Some(source.read()?)
+            },
             once: params.flag("dedup", true)?,
             longest_only: params.flag("longest_only", false)?,
             updateable,
         })
-    }
-
-    /// Makes sure that the dictionary is there.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Source::read`].
-    pub fn check_files(&self) -> Result<(), IndexError> {
-        self.dictionary.as_ref().map(|_| ()).map_err(Clone::clone)
     }
 
     #[must_use]
@@ -75,7 +67,7 @@ impl Hunspell {
     }
 
     pub fn apply(&self, tokens: &mut Tokens<'_>) {
-        let Ok(dictionary) = &self.dictionary else {
+        let Some(dictionary) = &self.dictionary else {
             return;
         };
         for token in std::mem::take(&mut tokens.list) {

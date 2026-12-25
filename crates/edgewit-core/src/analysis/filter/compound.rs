@@ -32,7 +32,7 @@ pub struct Compound {
 impl Compound {
     /// # Errors
     ///
-    /// OpenSearch's for a missing `word_list` or a size below 0, and Edgewit's for a list in a file.
+    /// OpenSearch's for a missing `word_list` or a size below 0, and those of [`Params::lines`].
     pub fn define(name: &str, params: &Params) -> Result<Self, Refusal> {
         let sizes = [
             ("min_word_size", 5, "minWordSize"),
@@ -44,8 +44,7 @@ impl Compound {
             given.push(params.int(setting)?.unwrap_or(default));
         }
         let longest = params.flag("only_longest_match", false)?;
-        params.refuse(&["word_list_path"])?;
-        let lines = params.lines("word_list").ok_or_else(|| {
+        let lines = params.lines("word_list")?.ok_or_else(|| {
             IndexError::illegal_argument(format!(
                 "word_list must be provided for [{name}], either as a path to a file, or directly"
             ))
