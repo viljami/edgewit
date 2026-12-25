@@ -17,6 +17,7 @@ use crate::{
     stop::Pace,
 };
 
+mod by_object;
 pub mod combined;
 mod explain;
 mod impacts;
@@ -27,6 +28,7 @@ mod scorer;
 pub mod spans;
 mod weigher;
 
+pub use by_object::ByObject;
 pub use norms::uncounted;
 pub use scored::Scored;
 
@@ -299,13 +301,23 @@ impl TextQuery {
         reader: &SegmentReader,
         boost: Score,
     ) -> tantivy::Result<Vec<ClauseDocs>> {
+        self.clause_docs_with(reader, boost, IndexRecordOption::WithFreqs)
+    }
+
+    /// The same, reading at least `least` of single terms.
+    fn clause_docs_with(
+        &self,
+        reader: &SegmentReader,
+        boost: Score,
+        least: IndexRecordOption,
+    ) -> tantivy::Result<Vec<ClauseDocs>> {
         let index = reader.inverted_index(self.field)?;
         let mut clauses = Vec::with_capacity(self.clauses.len());
         for clause in &self.clauses {
             let option = if clause.terms.len() > 1 {
                 IndexRecordOption::WithFreqsAndPositions
             } else {
-                IndexRecordOption::WithFreqs
+                least
             };
             let mut postings = Vec::with_capacity(clause.terms.len());
             for place in 0..clause.terms.len() {

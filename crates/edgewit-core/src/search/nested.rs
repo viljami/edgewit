@@ -31,6 +31,9 @@ pub mod inner_hits;
 mod joined;
 pub mod objects;
 
+/// The most objects of a document that columns tell apart: a query keeps a bit for each.
+pub const MOST_OBJECTS: usize = 64;
+
 /// A parsed `nested` query.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Nested {

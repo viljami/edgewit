@@ -44,6 +44,15 @@ pub enum Indexed {
     Range(String),
     /// A shape, cut into the pieces that a query looks at.
     Shape(Box<Indexable>),
+    /// Where an object of the `nested` field starts among the values, and where it ends.
+    Object(Side),
+}
+
+/// An end of an object.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Start,
+    End,
 }
 
 /// The metadata field that holds a document's custom routing (ADR 0097), in every index: a keyword without doc values.
@@ -284,7 +293,7 @@ fn is_ignored(mappings: &Mappings, path: &str, value: &Indexed) -> bool {
 /// longest to write. [`IGNORED`] comes last.
 #[must_use]
 pub fn indexed(mappings: &Mappings, id: &str, source: &str) -> Vec<(String, Indexed)> {
-    let mut found = Found::indexed(mappings, id, source);
+    let mut found = Found::with_objects(mappings, id, source);
     let skipped = found.skipped(mappings);
     let mut out = found.kept(mappings);
     out.retain(|(path, value)| is_indexed(mappings, path, value));

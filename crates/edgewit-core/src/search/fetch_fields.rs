@@ -354,7 +354,9 @@ fn key(value: &Indexed) -> (f64, String) {
         Indexed::Keyword(text) | Indexed::Column(text) | Indexed::Text(text, _) => {
             (0.0, text.clone())
         }
-        Indexed::Shape(_) | Indexed::Range(_) | Indexed::Vector { .. } => (0.0, String::new()),
+        Indexed::Shape(_) | Indexed::Range(_) | Indexed::Vector { .. } | Indexed::Object(_) => {
+            (0.0, String::new())
+        }
     }
 }
 
@@ -388,7 +390,7 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
             crate::ip::decode(text).map_or(Value::Null, Value::String)
         }
         // Shown as given, before this.
-        Indexed::Shape(_) | Indexed::Range(_) => Value::Null,
+        Indexed::Shape(_) | Indexed::Range(_) | Indexed::Object(_) => Value::Null,
         Indexed::Keyword(text) | Indexed::Column(text) | Indexed::Text(text, _) => {
             Value::String(text.clone())
         }

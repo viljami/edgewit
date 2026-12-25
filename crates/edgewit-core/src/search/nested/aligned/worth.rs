@@ -2,7 +2,7 @@
 
 use tantivy::Score;
 
-use super::{Check, check};
+use super::{Check, Known, check, texts};
 use crate::{
     mapping::Mappings,
     search::{
@@ -16,21 +16,31 @@ use crate::{
 /// The score of the objects that a query matches.
 pub enum Worth {
     Same(Score),
+    /// Of a text query, by its place in [`Texts`](super::texts::Texts).
+    Text(usize),
     /// A `bool`: the scores of its `must` clauses, and of the `should` clauses that match, each with the place of its
     /// check.
     Sum(Vec<Self>, Vec<(usize, Self)>),
 }
 
 impl Worth {
-    /// Of an object for which `is_met` tells whether it meets a check.
-    pub fn score(&self, is_met: &impl Fn(usize) -> bool) -> Score {
+    /// Of an object for which `is_met` tells whether it meets a check, and `of_text` what it scores for a text query.
+    pub fn score(
+        &self,
+        is_met: &impl Fn(usize) -> bool,
+        of_text: &impl Fn(usize) -> Score,
+    ) -> Score {
         match self {
             Self::Same(score) => *score,
+            Self::Text(text) => of_text(*text),
             Self::Sum(must, should) => {
                 let should = should.iter().filter(|(check, _)| is_met(*check));
-                let clauses = must.iter().chain(should.map(|(_, clause)| clause));
-                let scores = clauses.map(|clause| f64::from(clause.score(is_met)));
-                f32_of(scores.fold(0.0, |sum, score| sum + score))
+                let sum = |clauses: &mut dyn Iterator<Item = &Self>| {
+                    let scores = clauses.map(|clause| f64::from(clause.score(is_met, of_text)));
+                    f32_of(scores.fold(0.0, |sum, score| sum + score))
+                };
+                // Two sums, rounded each, as `boolean` adds them.
+                sum(&mut must.iter()) + sum(&mut should.map(|(_, clause)| clause))
             }
         }
     }
@@ -40,7 +50,7 @@ impl Worth {
 pub struct Reading<'a> {
     pub ctx: &'a Context<'a>,
     pub nested: &'a Nested,
-    pub fields: &'a mut Vec<String>,
+    pub known: &'a mut Known,
     /// The checks so far, to which those of `should` clauses come.
     pub checks: &'a mut Vec<Check>,
 }
@@ -51,6 +61,11 @@ impl Reading<'_> {
     pub fn worth(&mut self, query: &Query, boost: Score) -> Option<Worth> {
         if let Query::Bool(bool) = query {
             return self.sum(bool, boost * bool.boost);
+        }
+        if texts::field(self.ctx, query).is_some() {
+            let text = self.known.texts.place(self.ctx, query)?;
+            self.known.texts.boost(text, boost);
+            return Some(Worth::Text(text));
         }
         same(self.ctx.mappings, query).map(|own| Worth::Same(own * boost))
     }
@@ -63,19 +78,60 @@ impl Reading<'_> {
         {
             return Some(Worth::Same(boost));
         }
-        let must = bool
-            .must
-            .iter()
-            .map(|query| self.worth(query, boost))
-            .collect::<Option<_>>()?;
+        let mut must = Vec::new();
+        for query in &bool.must {
+            if texts::field(self.ctx, query).is_some()
+                && let Some(parts) = self.known.texts.all_parts(self.ctx, query)
+            {
+                must.extend(self.boosted(parts, boost).into_iter().map(Worth::Text));
+                continue;
+            }
+            match self.worth(query, boost)? {
+                Worth::Sum(inner, rest) if rest.is_empty() && is_plain(query) => must.extend(inner),
+                worth => must.push(worth),
+            }
+        }
         let mut should = Vec::new();
         for query in &bool.should {
-            let check = check(self.ctx, self.nested, query, self.fields)?;
+            if let Query::Match(words) = query
+                && texts::field(self.ctx, query).is_some()
+                && let Some(parts) = self.known.texts.parts(self.ctx, words, query)
+            {
+                for part in self.boosted(parts, boost) {
+                    self.checks.push(Check::Text(part));
+                    should.push((self.checks.len() - 1, Worth::Text(part)));
+                }
+                continue;
+            }
+            let check = check(self.ctx, self.nested, query, self.known)?;
             self.checks.push(check);
-            should.push((self.checks.len() - 1, self.worth(query, boost)?));
+            let at = self.checks.len() - 1;
+            match self.worth(query, boost)? {
+                Worth::Sum(all, inner) if all.is_empty() && is_any(query) => should.extend(inner),
+                worth => should.push((at, worth)),
+            }
         }
         Some(Worth::Sum(must, should))
     }
+
+    /// The text queries at `parts`, whose scores count `boost` times.
+    fn boosted(&mut self, parts: Vec<usize>, boost: Score) -> Vec<usize> {
+        for part in &parts {
+            self.known.texts.boost(*part, boost);
+        }
+        parts
+    }
+}
+
+/// Whether Lucene takes the clauses of `query`, a `bool` in `must`, into the one around it.
+fn is_plain(query: &Query) -> bool {
+    matches!(query, Query::Bool(bool) if bool.boost.to_bits() == 1.0_f32.to_bits() && !bool.must.is_empty())
+}
+
+/// Whether Lucene takes the clauses of `query`, a `bool` in `should`, into the one around it.
+fn is_any(query: &Query) -> bool {
+    matches!(query, Query::Bool(bool)
+        if bool.boost.to_bits() == 1.0_f32.to_bits() && bool.filter.is_empty() && bool.must_not.is_empty())
 }
 
 /// The boost of `query` when that is all it scores.

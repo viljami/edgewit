@@ -462,7 +462,8 @@ fn query_key(query: &Compiled) -> Option<Key> {
 /// The terms of a text query that matches only where all of its two or more terms do (`match` with `operator: and`,
 /// or a `minimum_should_match` of all of them), each as a query of its own. A boosted `match` is not one where it
 /// scores: Lucene wraps it in a `BoostQuery`, which it does not inline.
-fn conjunction_terms(query: &Compiled) -> Option<Vec<Compiled>> {
+#[must_use]
+pub fn conjunction_terms(query: &Compiled) -> Option<Vec<Compiled>> {
     let text = query.downcast_ref::<TextQuery>()?;
     if text.clauses.len() < 2
         || text.minimum != text.clauses.len()

@@ -44,7 +44,7 @@ pub const FIELDS: &str = "_fields";
 use files::Files;
 use queue::{Queue, Queued};
 pub use segments::CommitPoint;
-pub use text::{NORMS, SHARED, SIDES, TEXT};
+pub use text::{NORMS, OBJECTS, SHARED, SIDES, TEXT};
 pub use view::View;
 
 /// The schema's fields that searches read.

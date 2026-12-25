@@ -13,7 +13,7 @@ use tantivy::{
 
 use crate::{
     similarity::Length,
-    store::{NORMS, SHARED},
+    store::{NORMS, OBJECTS, SHARED},
 };
 
 /// The lengths of the texts of a field in a segment.
@@ -24,6 +24,11 @@ pub(super) struct Norms {
 }
 
 impl Norms {
+    /// Whether `doc` has a text.
+    pub(super) fn has(&self, doc: DocId) -> bool {
+        self.places.at(doc).is_some()
+    }
+
     /// The length of the text of `doc`; 0 without one.
     pub(super) fn first(&self, doc: DocId) -> i64 {
         let shared = self.shared.as_ref().map_or(0, |shared| shared.first(doc));
@@ -42,6 +47,28 @@ pub(super) fn norms(reader: &SegmentReader, path: &str, length: Length) -> Optio
     })
 }
 
+/// Where the texts of a field are that `nested` objects have, and how long they are (ADR 0274).
+pub(super) struct InObjects {
+    places: Numbers,
+    lengths: Numbers,
+}
+
+impl InObjects {
+    /// Those at `path`; `None` where no document of the segment tells.
+    pub(super) fn open(reader: &SegmentReader, path: &str) -> Option<Self> {
+        let [places, lengths] = OBJECTS.map(|name| numbers(reader, &format!("{path}{name}")));
+        Some(Self {
+            places: places?,
+            lengths: lengths?,
+        })
+    }
+
+    /// How many positions the texts of each object of `doc` take after those before, and their lengths.
+    pub(super) fn of(&self, doc: DocId) -> (Vec<u32>, Vec<u32>) {
+        (self.places.each(doc), self.lengths.each(doc))
+    }
+}
+
 /// A `_norms` column in a segment: tantivy keeps a JSON number as `i64` or `u64`.
 enum Numbers {
     I64(Column<i64>),
@@ -55,6 +82,20 @@ impl Numbers {
             Self::U64(column) => column
                 .first(doc)
                 .and_then(|length| i64::try_from(length).ok()),
+        }
+    }
+
+    /// All of `doc`, in order, that a `u32` holds.
+    fn each(&self, doc: DocId) -> Vec<u32> {
+        match self {
+            Self::I64(column) => column
+                .values_for_doc(doc)
+                .filter_map(|n| n.try_into().ok())
+                .collect(),
+            Self::U64(column) => column
+                .values_for_doc(doc)
+                .filter_map(|n| n.try_into().ok())
+                .collect(),
         }
     }
 

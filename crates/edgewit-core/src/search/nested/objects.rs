@@ -158,8 +158,7 @@ pub fn each(
             (!read.scored, kept),
         )
     };
-    let few = ctx.nesting.scope.is_some() || ctx.searcher.num_docs() <= WEIGHED_DOCS;
-    if weighed && few && ctx.peers.searchers.is_empty() {
+    if weighed && counts_all(ctx) {
         let mut batch = batch(ctx)?;
         if batch.fill(&everything(ctx)?, WEIGHED_OBJECTS)?.is_empty() {
             return batch.visit(Peers::default(), visit);
@@ -196,6 +195,13 @@ pub fn each(
             return Ok(());
         }
     }
+}
+
+/// Whether text scores with the statistics of every object, when there are not too many.
+#[must_use]
+pub fn counts_all(ctx: &Context<'_>) -> bool {
+    let few = ctx.nesting.scope.is_some() || ctx.searcher.num_docs() <= WEIGHED_DOCS;
+    few && ctx.peers.searchers.is_empty()
 }
 
 /// The documents that may match `nested`, in order.

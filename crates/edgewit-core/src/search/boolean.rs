@@ -21,6 +21,7 @@ use super::{
 use crate::error::IndexError;
 use crate::stop::Pace;
 use inline::{lone_clause, pure_disjunction};
+pub use rewrite::conjunction_terms;
 
 /// Compiles a `bool` query.
 ///

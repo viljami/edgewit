@@ -5,7 +5,7 @@
 
 use tantivy::{DocAddress, DocId, Score, SegmentReader};
 
-use super::{Nested, ScoreMode, levels};
+use super::{Nested, ScoreMode, levels, objects};
 use crate::{
     error::IndexError,
     search::{
@@ -17,9 +17,11 @@ use crate::{
     stop::Pace,
 };
 use proven::Proven;
+use texts::{Opened, Texts};
 use worth::{Reading, Worth};
 
 mod proven;
+mod texts;
 mod worth;
 
 /// What the inner query asks of an object.
@@ -27,6 +29,8 @@ enum Check {
     Every,
     /// One of the tests of a field.
     Value(usize, Vec<Test>),
+    /// Words of a text, by its place in [`Texts`].
+    Text(usize),
     All(Vec<Self>),
     Any(Vec<Self>),
     Not(Box<Self>),
@@ -36,6 +40,7 @@ enum Check {
 pub struct Plan {
     /// The fields it reads.
     pub fields: Vec<String>,
+    texts: Texts,
     /// What a matching object meets, and then each `should` clause that counts for its score.
     checks: Vec<Check>,
     worth: Worth,
@@ -45,6 +50,7 @@ pub struct Plan {
 struct Segment {
     proven: Vec<Proven>,
     columns: Vec<Columns>,
+    texts: Vec<Opened>,
     /// The checks, with their tests as this segment has them.
     checks: Vec<Resolved>,
 }
@@ -53,6 +59,7 @@ struct Segment {
 enum Resolved {
     Every,
     Value(usize, Tests),
+    Text(usize),
     All(Vec<Self>),
     Any(Vec<Self>),
     Not(Box<Self>),
@@ -75,13 +82,17 @@ pub fn plan(ctx: &Context<'_>, nested: &Nested, is_scored: bool) -> Option<Plan>
     if ctx.nesting.scope.is_some() || levels(ctx.mappings, "", &nested.path).len() != 1 {
         return None;
     }
-    let mut fields = Vec::new();
-    let mut checks = vec![check(ctx, nested, &nested.query, &mut fields)?];
+    let mut known = Known::default();
+    let mut checks = vec![check(ctx, nested, &nested.query, &mut known)?];
+    if is_scored && !known.texts.is_empty() && objects::counts_all(ctx) {
+        // The words of every object count for the scores.
+        return None;
+    }
     let worth = if is_scored {
         let mut reading = Reading {
             ctx,
             nested,
-            fields: &mut fields,
+            known: &mut known,
             checks: &mut checks,
         };
         reading.worth(&nested.query, 1.0)?
@@ -89,28 +100,31 @@ pub fn plan(ctx: &Context<'_>, nested: &Nested, is_scored: bool) -> Option<Plan>
         Worth::Same(0.0)
     };
     // Without a value, nothing tells how many objects there are.
-    (!fields.is_empty()).then_some(Plan {
+    let Known { fields, texts } = known;
+    let has_values = !fields.is_empty() || !texts.is_empty();
+    has_values.then_some(Plan {
         fields,
+        texts,
         checks,
         worth,
     })
 }
 
-fn check(
-    ctx: &Context<'_>,
-    nested: &Nested,
-    query: &Query,
-    fields: &mut Vec<String>,
-) -> Option<Check> {
+/// What the checks of a plan read.
+#[derive(Default)]
+struct Known {
+    fields: Vec<String>,
+    texts: Texts,
+}
+
+fn check(ctx: &Context<'_>, nested: &Nested, query: &Query, known: &mut Known) -> Option<Check> {
     let mut all = |queries: &[Query]| -> Option<Vec<Check>> {
-        let checks = queries
-            .iter()
-            .map(|query| check(ctx, nested, query, fields));
+        let checks = queries.iter().map(|query| check(ctx, nested, query, known));
         checks.collect()
     };
     match query {
         Query::MatchAll { .. } => Some(Check::Every),
-        Query::ConstantScore { filter, .. } => check(ctx, nested, filter, fields),
+        Query::ConstantScore { filter, .. } => check(ctx, nested, filter, known),
         Query::Bool(bool) => {
             let mut every = all(&bool.must)?;
             every.extend(all(&bool.filter)?);
@@ -126,10 +140,15 @@ fn check(
             Some(Check::All(every))
         }
         _ => {
+            let is_own = |field| levels(ctx.mappings, "", field).last() == Some(&&*nested.path);
+            if let Some(field) = texts::field(ctx, query) {
+                return is_own(field).then(|| known.texts.place(ctx, query).map(Check::Text))?;
+            }
             let (field, tests) = tested::tests(ctx, query)?;
-            if levels(ctx.mappings, "", field).last() != Some(&&*nested.path) {
+            if !is_own(field) {
                 return None;
             }
+            let fields = &mut known.fields;
             let place = fields.iter().position(|known| known == field);
             let place = place.unwrap_or_else(|| {
                 fields.push(field.to_owned());
@@ -219,11 +238,11 @@ impl Plan {
                 {
                     proven::learn(ctx, nested, self, &segment.proven, &segment.columns, at)?;
                 }
-                if !segment
+                let is_known = segment
                     .proven
                     .iter()
-                    .all(|proven| proven.known(doc) == Some(true))
-                {
+                    .all(|proven| proven.known(doc) == Some(true));
+                if !is_known || segment.texts.iter().any(|text| text.go(doc).is_none()) {
                     unread.push(at);
                     continue;
                 }
@@ -246,7 +265,11 @@ impl Plan {
         let matching = met.next().filter(|matching| *matching != 0)?;
         let met: Vec<u64> = std::iter::once(matching).chain(met).collect();
         let objects = (0..count).filter(|object| matching >> object & 1 == 1);
-        let scores = objects.map(|object| self.worth.score(&|check| met[check] >> object & 1 == 1));
+        let scores = objects.map(|object| {
+            let is_met = |check: usize| met[check] >> object & 1 == 1;
+            let of_text = |text: usize| segment.texts[text].score(object);
+            self.worth.score(&is_met, &of_text)
+        });
         let scores: Vec<Score> = scores.collect();
         Some(mode.join(scores.into_iter()))
     }
@@ -270,12 +293,14 @@ impl Segment {
                 .map(|check| resolved(check, &columns))
                 .collect(),
             columns,
+            texts: plan.texts.open(reader).map_err(std::io::Error::other)?,
         })
     }
 
-    /// How many objects `doc` has, or `None` when it has no value in any of the columns.
+    /// How many objects `doc` has, or `None` when none has a value that the query reads.
     fn objects(&self, doc: DocId) -> Option<usize> {
         let counts = self.columns.iter().map(|columns| columns.count(doc));
+        let counts = counts.chain(self.texts.iter().filter_map(|text| text.go(doc)));
         counts.max().filter(|count| *count > 0)
     }
 
@@ -284,6 +309,7 @@ impl Segment {
         match check {
             Resolved::Every => every,
             Resolved::Value(field, tests) => tests.met(&self.columns[*field], doc),
+            Resolved::Text(text) => self.texts[*text].met(),
             Resolved::All(checks) => checks.iter().fold(every, |met, check| {
                 if met == 0 {
                     0
@@ -310,6 +336,7 @@ fn resolved(check: &Check, columns: &[Columns]) -> Resolved {
     match check {
         Check::Every => Resolved::Every,
         Check::Value(field, tests) => Resolved::Value(*field, Tests::of(&columns[*field], tests)),
+        Check::Text(text) => Resolved::Text(*text),
         Check::All(checks) => Resolved::All(all(checks)),
         Check::Any(checks) => Resolved::Any(all(checks)),
         Check::Not(check) => Resolved::Not(Box::new(resolved(check, columns))),

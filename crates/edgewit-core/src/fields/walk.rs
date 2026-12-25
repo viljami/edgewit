@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use serde_json::{Map, Value};
 
 use super::{
-    Conflicts, Indexed, coerce, is_coordinates, is_ignored, is_number, multi::seen, normalize,
+    Conflicts, Indexed, Side, coerce, is_coordinates, is_ignored, is_number, multi::seen, normalize,
 };
 use crate::{
     completion::contexts::Contexts,
@@ -37,6 +37,8 @@ pub(super) struct Found<'a> {
     pub(super) waiting: Vec<(String, Value)>,
     /// The fields that conflict with the mapping.
     conflicts: Conflicts,
+    /// Whether the values tell where each `nested` object starts and ends.
+    objects: bool,
     /// The id of the document, which the hidden fields of a `join` field have.
     id: &'a str,
 }
@@ -51,6 +53,7 @@ impl<'a> Found<'a> {
             blank: Vec::new(),
             waiting: Vec::new(),
             conflicts: Conflicts::default(),
+            objects: false,
             id: "",
         }
     }
@@ -63,6 +66,14 @@ impl<'a> Found<'a> {
     pub(super) fn indexed(mappings: &'a Mappings, id: &'a str, source: &str) -> Self {
         let mut found = Self::nothing(mappings, Reads::Index);
         found.id = id;
+        found.reading(source)
+    }
+
+    /// The same, with the ends of `nested` objects.
+    pub(super) fn with_objects(mappings: &'a Mappings, id: &'a str, source: &str) -> Self {
+        let mut found = Self::nothing(mappings, Reads::Index);
+        found.id = id;
+        found.objects = mappings.has_nested();
         found.reading(source)
     }
 
@@ -164,7 +175,13 @@ fn field(properties: &Properties, path: &str, key: &str, value: &Value, out: &mu
 
 pub(super) fn objects(properties: &Properties, path: &str, value: &Value, out: &mut Found<'_>) {
     match value {
-        Value::Object(inner) => object(properties, path, inner, out),
+        Value::Object(inner) => {
+            let is_marked = out.objects && out.mappings.is_nested(path);
+            let mark = |side| is_marked.then(|| (path.to_owned(), Indexed::Object(side)));
+            out.values.extend(mark(Side::Start));
+            object(properties, path, inner, out);
+            out.values.extend(mark(Side::End));
+        }
         Value::Array(items) => items
             .iter()
             .for_each(|item| objects(properties, path, item, out)),

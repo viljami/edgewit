@@ -2,6 +2,8 @@
 //! nothing is gathered or sorted up front, a collector that stops early stops reading, and when every clause must
 //! match, the clauses leapfrog to each other's documents instead of reading every posting of each.
 
+use std::ops::Range;
+
 use tantivy::{DocId, DocSet, Score, TERMINATED, postings::Postings, query::Scorer};
 
 mod block_max;
@@ -13,7 +15,7 @@ pub use phrase::run as phrase;
 
 use super::{
     Clause, Norms, f32_of, int_to_byte4,
-    places::{Place, phrase_freq, shared, sloppy_freq},
+    places::{Place, phrase_freq, read_positions, shared, sloppy_freq},
     u32_f32,
 };
 use crate::{similarity::Terms, stop::Pace};
@@ -111,11 +113,56 @@ impl ClauseDocs {
         match self.postings.as_mut_slice() {
             [] => 0.0,
             [one] => u32_f32(one.term_freq()),
-            places if self.clause.slop > 0 => {
-                sloppy_freq(places, &self.clause, &self.shared, &mut self.positions)
+            places => {
+                read_positions(places, &mut self.positions);
+                self.freq_of(&self.positions)
             }
-            places => phrase_freq(places, &self.clause.terms, &mut self.positions),
         }
+    }
+
+    /// How often the terms are in their places, each at the positions `found`.
+    fn freq_of<T: AsRef<[u32]>>(&self, found: &[T]) -> f32 {
+        if self.clause.slop > 0 {
+            sloppy_freq(found, &self.clause, &self.shared)
+        } else {
+            phrase_freq(found, &self.clause.terms)
+        }
+    }
+
+    /// Whether the clause matches `doc`, whose positions [`Self::score_within`] then reads. Its postings must have them.
+    pub fn places_at(&mut self, doc: DocId) -> bool {
+        if self.seek(doc) != doc {
+            return false;
+        }
+        if let [_] = self.postings.as_slice() {
+            read_positions(&mut self.postings, &mut self.positions);
+        }
+        true
+    }
+
+    /// The clause's score for its words at the positions `within`, a text whose length is `length`; `None` without a match.
+    pub fn score_within(
+        &mut self,
+        within: Range<u32>,
+        length: u32,
+        cache: &[f32; 256],
+    ) -> Option<f32> {
+        let found: Vec<&[u32]> = self
+            .positions
+            .iter()
+            .map(|all| {
+                let from = all.partition_point(|&position| position < within.start);
+                let to = all.partition_point(|&position| position < within.end);
+                &all[from..to]
+            })
+            .collect();
+        let freq = match found.as_slice() {
+            [one] => u32_f32(u32::try_from(one.len()).unwrap_or(u32::MAX)),
+            _ if found.iter().any(|positions| positions.is_empty()) => 0.0,
+            _ => self.freq_of(&found),
+        };
+        self.freq = freq;
+        (freq > 0.0).then(|| self.score_at(int_to_byte4(length.into()), cache))
     }
 
     /// How often the clause occurs in `doc`, or `None` where it does not match (`_explain`, ADR 0045).
