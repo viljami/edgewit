@@ -88,7 +88,9 @@
 
 | Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits, settings and errors (3.47.0), counted over the whole query (3.54.0); clauses that OpenSearch drops because of a shard's values count, and the last word of a `match_phrase_prefix` counts as one instead of as the terms it expands to |
 
-| `fuzziness` | each word finds the terms near it, scored with the largest document frequency among them | the same terms and scores (3.55.0); a term that two words of one query find at different distances scores with each word's own frequency, where OpenSearch's choice changes when it restarts; `fuzzy_rewrite` has no `scoring_boolean`, `top_terms_N` or `top_terms_boost_N` |
+| `fuzziness` | each word finds the terms near it, scored with the largest document frequency among them | the same terms and scores (3.55.0); a term that two words of one query find at different distances scores with each word's own frequency, where OpenSearch's choice changes when it restarts |
+
+| [`rewrite`](../../guides/ranking-by-parts-of-words/) | `top_terms_0` fails with a 500 when a word matches | finds nothing (vNEXT) |
 
 | `intervals` | a `match` whose text has no words fails the shard inside `all_of`; an alias finds nothing; filters may be a `script` | such a `match` finds nothing; an alias finds what its field finds; a `script` is a 400 (15.4.0) |
 
