@@ -1,0 +1,46 @@
+---
+title: 'The beach counts nine times'
+description: 'Words with a weight, and whole names with their synonyms. With these, Edgewit has 65 of the 67 token filters that come with OpenSearch.'
+date: 2026-12-25T22:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A classifier is 90% sure of the beach and 20% sure of the dog. A tag cannot say that. Now it can.'
+---
+
+A photo shows a beach, and something far away that may be a dog. The program that tags it says `beach`, 90%, and `dog`, 20%.
+The index gets both words. Search for `dog`, and the photo stands next to a portrait of a dachshund.
+
+## Say it nine times
+
+A search engine already knows that a text with `beach` in it nine times is more about beaches than one with it once. So the
+trick is old: write `beach beach beach`, and so on. It works, and it is as ugly as it looks.
+
+The token filter `delimited_term_freq` reads the number instead:
+
+```json
+{"tags": "beach|9 dog|2"}
+```
+
+The index then has `beach` nine times, and the dachshund comes first. Nothing else changes: the same `match` query, the same
+score, the same `_explain`.
+
+## Say it whole
+
+The second one is about names. *Mr Bean* is a film. `mr bean` is also two words in a review of another film. To put the film
+first, compare the whole name; but then *Mister Bean* is a different one.
+
+`concatenate_graph` runs last, after the synonyms, and joins the words of a text again: `mr bean` and `mister bean`, each
+as one token. Whoever types either of them finds the film, and the review comes after.
+
+A name with ten synonyms in it can be written in 1,024 ways. The filter stops at 100, and refuses a text that would take too
+much work to join. OpenSearch says how much, in the error: "Determinizing automaton with 28 states and 29 transitions would
+require more than 1 effort." Edgewit counts the same states. We sent both servers 1,500 texts with random filters before this
+one, and the answers were equal, errors included.
+
+## Two are left
+
+`condition` and `predicate_token_filter` run a script for each token. Edgewit has no Painless, so it refuses them when you
+create the index, by name. An analyzer without a script moves over from OpenSearch as it is.
+
+- [Words with a weight](../../guides/custom-analyzers/#words-with-a-weight)
+- [Whole names](../../guides/custom-analyzers/#whole-names)
