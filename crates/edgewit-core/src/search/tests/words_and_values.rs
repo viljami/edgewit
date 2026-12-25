@@ -166,7 +166,6 @@ fn texts_of_numbers(items: &Items, #[case] query: Value, #[case] expected: &str)
 #[case::wild_field(json!({"query_string": {"query": "e*:fox", "fields": ["e"]}}), "Failed to parse query [e*:fox]")]
 #[case::any_letter_field(json!({"query_string": {"query": "?:fox", "fields": ["e"]}}), "Failed to parse query [?:fox]")]
 #[case::word_of_several(json!({"match": {"n": {"query": "fox 1", "analyzer": "standard"}}}), "failed to create query: For input string: \"fox\"")]
-#[case::a_second_boost(json!({"multi_match": {"query": "fox", "fields": ["e^1^2"]}}), "failed to create query: For input string: \"1\"")]
 #[case::two_points(json!({"term": {"n": "1.2.3"}}), "failed to create query: multiple points")]
 #[case::empty(json!({"term": {"n": ""}}), "failed to create query: empty String")]
 #[case::nan(json!({"term": {"x": "NaN"}}), "failed to create query: [double] supports only finite values, but got [NaN]")]

@@ -41,9 +41,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         }
         ErrorKind::DocumentMissingException => IndexError::document_missing("1", "logs", "uuid"),
         ErrorKind::RoutingMissingException => IndexError::routing_missing("logs", "1"),
-        ErrorKind::ActionRequestValidationException => {
-            IndexError::validation("script or doc is missing")
-        }
+        ErrorKind::ActionRequestValidationException => IndexError::validation("no script"),
         ErrorKind::ValidationException => IndexError::of(kind, "Validation Failed: 1: x;"),
         ErrorKind::XContentParseException | ErrorKind::JsonParseException => {
             IndexError::of(kind, "[1:2] [UpdateRequest] unknown field [x]")
@@ -79,6 +77,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::ResourceNotFoundException
         | ErrorKind::IndexTemplateMissingException
         | ErrorKind::InvalidIndexTemplateException
+        | ErrorKind::QueryValidationException
         | ErrorKind::IndexManagementException => IndexError::of(kind, "a problem with [t]"),
         ErrorKind::SearchPhaseExecutionException => {
             IndexError::parsing("unknown query [nope]", AT).on_shard("logs")
@@ -160,6 +159,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::missing_rollup(ErrorKind::StatusException, StatusCode::NOT_FOUND)]
 #[case::refused_status(ErrorKind::RefusedStatusException, StatusCode::BAD_REQUEST)]
 #[case::validation(ErrorKind::ActionRequestValidationException, StatusCode::BAD_REQUEST)]
+#[case::query_validation(ErrorKind::QueryValidationException, StatusCode::BAD_REQUEST)]
 #[case::shard_limit(ErrorKind::ValidationException, StatusCode::BAD_REQUEST)]
 #[case::x_content(ErrorKind::XContentParseException, StatusCode::BAD_REQUEST)]
 #[case::json(ErrorKind::JsonParseException, StatusCode::BAD_REQUEST)]
@@ -265,6 +265,7 @@ async fn t086_ac2_error_type() {
         ErrorKind::VersionConflictEngineException,
         ErrorKind::DocumentMissingException,
         ErrorKind::ActionRequestValidationException,
+        ErrorKind::QueryValidationException,
         ErrorKind::ValidationException,
         ErrorKind::XContentParseException,
         ErrorKind::JsonParseException,
@@ -299,6 +300,7 @@ async fn t086_ac2_error_type() {
         "version_conflict_engine_exception",
         "document_missing_exception",
         "action_request_validation_exception",
+        "query_validation_exception",
         "validation_exception",
         "x_content_parse_exception",
         "json_parse_exception",

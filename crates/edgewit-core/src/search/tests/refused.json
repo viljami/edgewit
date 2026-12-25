@@ -1540,6 +1540,742 @@
     [
       "\"x\"",
       "ParsingException[Expected [START_OBJECT] but found [VALUE_STRING]]"
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":{\"query\":\"a\",\"lenient\":\"zz\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [zz] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [zz] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":{\"query\":\"a\",\"lenient\":null}}}}",
+      "ParsingException[[match] unknown token [VALUE_NULL] after [lenient]]"
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":{\"query\":\"a\",\"lenient\":\"TRUE\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [TRUE] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [TRUE] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":[\"a\"]}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:24];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:24"
+    ],
+    [
+      "{\"query\":{\"match_phrase\":{\"t\":[\"a\"]}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:31];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:31"
+    ],
+    [
+      "{\"query\":{\"match_phrase_prefix\":{\"t\":[\"a\"]}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:38];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:38"
+    ],
+    [
+      "{\"query\":{\"match_bool_prefix\":{\"t\":[\"a\"]}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:36];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:36"
+    ],
+    [
+      "{\"query\":{\"prefix\":{\"t\":[\"a\"]}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:25];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:25"
+    ],
+    [
+      "{\"query\":{\"wildcard\":{\"t\":[\"a\"]}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:27];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:27"
+    ],
+    [
+      "{\"query\":{\"regexp\":{\"t\":[\"a\"]}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:25];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:25"
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"t\":[\"a\"]}}}",
+      "ParsingException[[fuzzy] query doesn't support multiple fields, found [t] and [null]]"
+    ],
+    [
+      "{\"query\":{\"span_term\":{\"t\":[\"a\"]}}}",
+      "ParsingException[[span_term] query doesn't support multiple fields, found [t] and [null]]"
+    ],
+    [
+      "{\"query\":{\"range\":{\"t\":[\"a\"]}}}",
+      "ParsingException[[range] query does not support [t]]"
+    ],
+    [
+      "{\"query\":{\"terms_set\":{\"t\":[\"a\"]}}}",
+      "ParsingException[[terms_set] unknown token [START_ARRAY]]"
+    ],
+    [
+      "{\"query\":{\"intervals\":{\"t\":[\"a\"]}}}",
+      "ParsingException[Expected [START_OBJECT] but got [START_ARRAY]]"
+    ],
+    [
+      "{\"query\":{\"rank_feature\":{\"t\":[\"a\"]}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:27] [feature] unknown field [t]];; org.opensearch.core.xcontent.XContentParseException: [1:27] [feature] unknown field [t]"
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":[\"a\"],\"k\":1}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:24];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:24"
+    ],
+    [
+      "{\"query\":{\"term\":{\"t\":[\"a\"],\"k\":1}}}",
+      "ParsingException[[term] query does not support array of values]"
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"t\":[\"a\"],\"k\":1}}}",
+      "ParsingException[[fuzzy] query doesn't support multiple fields, found [t] and [null]]"
+    ],
+    [
+      "{\"query\":{\"prefix\":{\"t\":[\"a\"],\"k\":1}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:25];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:25"
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":null}}}",
+      "ParsingException[No text specified for text query]"
+    ],
+    [
+      "{\"query\":{\"match_phrase\":{\"t\":null}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[match_phrase] requires query value];; java.lang.IllegalArgumentException: [match_phrase] requires query value"
+    ],
+    [
+      "{\"query\":{\"match_phrase_prefix\":{\"t\":null}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[match_phrase_prefix] requires query value];; java.lang.IllegalArgumentException: [match_phrase_prefix] requires query value"
+    ],
+    [
+      "{\"query\":{\"match_bool_prefix\":{\"t\":null}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[match_bool_prefix] requires query value];; java.lang.IllegalArgumentException: [match_bool_prefix] requires query value"
+    ],
+    [
+      "{\"query\":{\"prefix\":{\"t\":null}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[value cannot be null];; java.lang.IllegalArgumentException: value cannot be null"
+    ],
+    [
+      "{\"query\":{\"wildcard\":{\"t\":null}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a VALUE_NULL at 1:27];; java.lang.IllegalStateException: Can't get text on a VALUE_NULL at 1:27"
+    ],
+    [
+      "{\"query\":{\"regexp\":{\"t\":null}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[value cannot be null];; java.lang.IllegalArgumentException: value cannot be null"
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"t\":null}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[query value cannot be null];; java.lang.IllegalArgumentException: query value cannot be null"
+    ],
+    [
+      "{\"query\":{\"span_term\":{\"t\":null}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[value cannot be null];; java.lang.IllegalArgumentException: value cannot be null"
+    ],
+    [
+      "{\"query\":{\"term\":{\"t\":null}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[field name is null or empty];; java.lang.IllegalArgumentException: field name is null or empty"
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":{\"query\":[\"a\"]}}}}",
+      "ParsingException[[match] unknown token [START_ARRAY] after [query]]"
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":{\"query\":{}}}}}",
+      "ParsingException[[match] unknown token [START_OBJECT] after [query]]"
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":{\"query\":{\"a\":1}}}}}",
+      "ParsingException[[match] unknown token [START_OBJECT] after [query]]"
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":{\"query\":null}}}}",
+      "ParsingException[[match] unknown token [VALUE_NULL] after [query]]"
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":{\"query\":[]}}}}",
+      "ParsingException[[match] unknown token [START_ARRAY] after [query]]"
+    ],
+    [
+      "{\"query\":{\"match_phrase\":{\"t\":{\"query\":[\"a\"]}}}}",
+      "ParsingException[[match_phrase] unknown token [START_ARRAY] after [query]]"
+    ],
+    [
+      "{\"query\":{\"match_phrase\":{\"t\":{\"query\":{}}}}}",
+      "ParsingException[[match_phrase] unknown token [START_OBJECT] after [query]]"
+    ],
+    [
+      "{\"query\":{\"match_phrase\":{\"t\":{\"query\":{\"a\":1}}}}}",
+      "ParsingException[[match_phrase] unknown token [START_OBJECT] after [query]]"
+    ],
+    [
+      "{\"query\":{\"match_phrase\":{\"t\":{\"query\":null}}}}",
+      "ParsingException[[match_phrase] unknown token [VALUE_NULL] after [query]]"
+    ],
+    [
+      "{\"query\":{\"match_phrase\":{\"t\":{\"query\":[]}}}}",
+      "ParsingException[[match_phrase] unknown token [START_ARRAY] after [query]]"
+    ],
+    [
+      "{\"query\":{\"prefix\":{\"t\":{\"value\":[\"a\"]}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:34];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:34"
+    ],
+    [
+      "{\"query\":{\"prefix\":{\"t\":{\"value\":{}}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_OBJECT at 1:34];; java.lang.IllegalStateException: Can't get text on a START_OBJECT at 1:34"
+    ],
+    [
+      "{\"query\":{\"prefix\":{\"t\":{\"value\":{\"a\":1}}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_OBJECT at 1:34];; java.lang.IllegalStateException: Can't get text on a START_OBJECT at 1:34"
+    ],
+    [
+      "{\"query\":{\"prefix\":{\"t\":{\"value\":null}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[value cannot be null];; java.lang.IllegalArgumentException: value cannot be null"
+    ],
+    [
+      "{\"query\":{\"prefix\":{\"t\":{\"value\":[]}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:34];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:34"
+    ],
+    [
+      "{\"query\":{\"wildcard\":{\"t\":{\"value\":[\"a\"]}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:36];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:36"
+    ],
+    [
+      "{\"query\":{\"wildcard\":{\"t\":{\"value\":{}}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_OBJECT at 1:36];; java.lang.IllegalStateException: Can't get text on a START_OBJECT at 1:36"
+    ],
+    [
+      "{\"query\":{\"wildcard\":{\"t\":{\"value\":{\"a\":1}}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_OBJECT at 1:36];; java.lang.IllegalStateException: Can't get text on a START_OBJECT at 1:36"
+    ],
+    [
+      "{\"query\":{\"wildcard\":{\"t\":{\"value\":null}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a VALUE_NULL at 1:36];; java.lang.IllegalStateException: Can't get text on a VALUE_NULL at 1:36"
+    ],
+    [
+      "{\"query\":{\"wildcard\":{\"t\":{\"value\":[]}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:36];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:36"
+    ],
+    [
+      "{\"query\":{\"regexp\":{\"t\":{\"value\":[\"a\"]}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:34];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:34"
+    ],
+    [
+      "{\"query\":{\"regexp\":{\"t\":{\"value\":{}}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_OBJECT at 1:34];; java.lang.IllegalStateException: Can't get text on a START_OBJECT at 1:34"
+    ],
+    [
+      "{\"query\":{\"regexp\":{\"t\":{\"value\":{\"a\":1}}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_OBJECT at 1:34];; java.lang.IllegalStateException: Can't get text on a START_OBJECT at 1:34"
+    ],
+    [
+      "{\"query\":{\"regexp\":{\"t\":{\"value\":null}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[value cannot be null];; java.lang.IllegalArgumentException: value cannot be null"
+    ],
+    [
+      "{\"query\":{\"regexp\":{\"t\":{\"value\":[]}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalStateException[Can't get text on a START_ARRAY at 1:34];; java.lang.IllegalStateException: Can't get text on a START_ARRAY at 1:34"
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"t\":{\"value\":[\"a\"]}}}}",
+      "ParsingException[[fuzzy] unexpected token [START_ARRAY] after [value]]"
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"t\":{\"value\":{}}}}}",
+      "ParsingException[[fuzzy] unexpected token [START_OBJECT] after [value]]"
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"t\":{\"value\":{\"a\":1}}}}}",
+      "ParsingException[[fuzzy] unexpected token [START_OBJECT] after [value]]"
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"t\":{\"value\":null}}}}",
+      "ParsingException[[fuzzy] unexpected token [VALUE_NULL] after [value]]"
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"t\":{\"value\":[]}}}}",
+      "ParsingException[[fuzzy] unexpected token [START_ARRAY] after [value]]"
+    ],
+    [
+      "{\"query\":{\"term\":{\"t\":{\"value\":null}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[value cannot be null];; java.lang.IllegalArgumentException: value cannot be null"
+    ],
+    [
+      "{\"query\":{\"span_term\":{\"t\":{\"value\":null}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[value cannot be null];; java.lang.IllegalArgumentException: value cannot be null"
+    ],
+    [
+      "{\"query\":{\"term\":{\"k\":[\"a\"]}}}",
+      "ParsingException[[term] query does not support array of values]"
+    ],
+    [
+      "{\"query\":{\"term\":{\"k\":[]}}}",
+      "ParsingException[[term] query does not support array of values]"
+    ],
+    [
+      "{\"query\":{\"term\":{\"k\":[\"a\",\"b\"]}}}",
+      "ParsingException[[term] query does not support array of values]"
+    ],
+    [
+      "{\"query\":{\"term\":{\"k\":[[\"a\"]]}}}",
+      "ParsingException[[term] query does not support array of values]"
+    ],
+    [
+      "{\"query\":{\"term\":{\"k\":[{\"a\":1}]}}}",
+      "ParsingException[[term] query does not support array of values]"
+    ],
+    [
+      "{\"query\":{\"term\":{\"k\":[1]}}}",
+      "ParsingException[[term] query does not support array of values]"
+    ],
+    [
+      "{\"query\":{\"terms\":{\"k\":[[\"a\"]]}}}",
+      "ParsingException[[terms] unknown token [END_ARRAY] after [k]]"
+    ],
+    [
+      "{\"query\":{\"terms\":{\"k\":[\"b\",[\"a\"]]}}}",
+      "ParsingException[[terms] unknown token [END_ARRAY] after [k]]"
+    ],
+    [
+      "{\"query\":{\"terms\":{\"k\":[[]]}}}",
+      "ParsingException[[terms] unknown token [END_ARRAY] after [k]]"
+    ],
+    [
+      "{\"query\":{\"terms\":{\"k\":[null]}}}",
+      "ParsingException[No value specified for terms query]"
+    ],
+    [
+      "{\"query\":{\"terms\":{\"k\":[\"a\",null]}}}",
+      "ParsingException[No value specified for terms query]"
+    ],
+    [
+      "{\"query\":{\"terms\":{\"k\":[[\"a\",\"b\"]]}}}",
+      "ParsingException[[terms] unknown token [END_ARRAY] after [k]]"
+    ],
+    [
+      "{\"query\":{\"terms\":{\"k\":[[\"a\"],\"b\"]}}}",
+      "ParsingException[[terms] query does not support [k]]"
+    ],
+    [
+      "{\"query\":{\"terms\":{\"k\":[[\"a\",\"b\"],\"c\"]}}}",
+      "ParsingException[[terms] query does not support [k]]"
+    ],
+    [
+      "{\"query\":{\"terms\":{\"k\":[[[\"a\"]]]}}}",
+      "ParsingException[[terms] unknown token [END_ARRAY] after [k]]"
+    ],
+    [
+      "{\"query\":{\"ids\":{\"values\":[{}]}}}",
+      "ParsingException[[1:28] [ids] failed to parse field [values]]; nested: XContentParseException[[1:28] [ids] failed to parse field [values]]; nested: IllegalStateException[Can't get text on a START_OBJECT at 1:28];; org.opensearch.core.xcontent.XContentParseException: [1:28] [ids] failed to parse field [values]"
+    ],
+    [
+      "{\"query\":{\"ids\":{\"values\":[\"a\",{}]}}}",
+      "ParsingException[[1:32] [ids] failed to parse field [values]]; nested: XContentParseException[[1:32] [ids] failed to parse field [values]]; nested: IllegalStateException[Can't get text on a START_OBJECT at 1:32];; org.opensearch.core.xcontent.XContentParseException: [1:32] [ids] failed to parse field [values]"
+    ],
+    [
+      "{\"query\":{\"ids\":{\"values\":[[\"a\"]]}}}",
+      "ParsingException[[1:28] [ids] failed to parse field [values]]; nested: XContentParseException[[1:28] [ids] failed to parse field [values]]; nested: IllegalStateException[expected value but got [START_ARRAY]];; org.opensearch.core.xcontent.XContentParseException: [1:28] [ids] failed to parse field [values]"
+    ],
+    [
+      "{\"query\":{\"ids\":{\"values\":[null]}}}",
+      "ParsingException[[1:28] [ids] failed to parse field [values]]; nested: XContentParseException[[1:28] [ids] failed to parse field [values]]; nested: IllegalStateException[Can't get text on a VALUE_NULL at 1:28];; org.opensearch.core.xcontent.XContentParseException: [1:28] [ids] failed to parse field [values]"
+    ],
+    [
+      "{\"query\":{\"ids\":{\"values\":[\"a\",[]]}}}",
+      "ParsingException[[1:32] [ids] failed to parse field [values]]; nested: XContentParseException[[1:32] [ids] failed to parse field [values]]; nested: IllegalStateException[expected value but got [START_ARRAY]];; org.opensearch.core.xcontent.XContentParseException: [1:32] [ids] failed to parse field [values]"
+    ],
+    [
+      "{\"query\":{\"ids\":{\"values\":[{\"a\":1}]}}}",
+      "ParsingException[[1:28] [ids] failed to parse field [values]]; nested: XContentParseException[[1:28] [ids] failed to parse field [values]]; nested: IllegalStateException[Can't get text on a START_OBJECT at 1:28];; org.opensearch.core.xcontent.XContentParseException: [1:28] [ids] failed to parse field [values]"
+    ],
+    [
+      "{\"query\":{\"query_string\":{\"query\":\"a\",\"default_field\":\"t\",\"fields\":[\"t\"]}}}",
+      "QueryShardException[failed to create query: Validation Failed: 1: [query_string] cannot use [fields] parameter in conjunction with [default_field];]; nested: QueryValidationException[Validation Failed: 1: [query_string] cannot use [fields] parameter in conjunction with [default_field];];; org.opensearch.index.query.QueryValidationException: Validation Failed: 1: [query_string] cannot use [fields] parameter in conjunction with [default_field];"
+    ],
+    [
+      "{\"query\":{\"query_string\":{\"query\":\"a\",\"fields\":[\"zz\"],\"default_field\":\"*\"}}}",
+      "QueryShardException[failed to create query: Validation Failed: 1: [query_string] cannot use [fields] parameter in conjunction with [default_field];]; nested: QueryValidationException[Validation Failed: 1: [query_string] cannot use [fields] parameter in conjunction with [default_field];];; org.opensearch.index.query.QueryValidationException: Validation Failed: 1: [query_string] cannot use [fields] parameter in conjunction with [default_field];"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"g\":\"1,2\",\"validation_method\":\"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not [zz]];; java.lang.IllegalArgumentException: operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not [zz]"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"g\":\"1,2\",\"validation_method\":3}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not [3]];; java.lang.IllegalArgumentException: operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not [3]"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"g\":\"1,2\",\"validation_method\":\"\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not []];; java.lang.IllegalArgumentException: operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not []"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"g\":\"1,2\",\"distance_type\":\"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[No geo distance for [zz]];; java.lang.IllegalArgumentException: No geo distance for [zz]"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"g\":\"1,2\",\"distance_type\":3}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[No geo distance for [3]];; java.lang.IllegalArgumentException: No geo distance for [3]"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"g\":\"1,2\",\"ignore_unmapped\":\"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [zz] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [zz] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"g\":\"1,2\",\"zz\":3}}}",
+      "ParsingException[failed to parse [geo_distance] query. unexpected field [zz]]"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":0,\"g\":\"1,2\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[distance must be greater than zero];; java.lang.IllegalArgumentException: distance must be greater than zero"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":-1,\"g\":\"1,2\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[distance must be greater than zero];; java.lang.IllegalArgumentException: distance must be greater than zero"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"0km\",\"g\":\"1,2\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[distance must be greater than zero];; java.lang.IllegalArgumentException: distance must be greater than zero"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"-5km\",\"g\":\"1,2\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[distance must be greater than zero];; java.lang.IllegalArgumentException: distance must be greater than zero"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"0\",\"g\":\"1,2\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[distance must be greater than zero];; java.lang.IllegalArgumentException: distance must be greater than zero"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":0.0,\"g\":\"1,2\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[distance must be greater than zero];; java.lang.IllegalArgumentException: distance must be greater than zero"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"NaN\",\"g\":\"1,2\"}}}",
+      "QueryShardException[failed to create query: radiusMeters: 'NaN' is invalid]; nested: IllegalArgumentException[radiusMeters: 'NaN' is invalid];; java.lang.IllegalArgumentException: radiusMeters: 'NaN' is invalid"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"3,1\",\"bottom_right\":\"1,3\"},\"validation_method\":\"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not [zz]];; java.lang.IllegalArgumentException: operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not [zz]"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"3,1\",\"bottom_right\":\"1,3\"},\"type\":\"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[no type can be parsed from ordinal zz];; java.lang.IllegalArgumentException: no type can be parsed from ordinal zz"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"3,1\",\"bottom_right\":\"1,3\"},\"ignore_unmapped\":\"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [zz] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [zz] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"geo_polygon\":{\"g\":{\"points\":[\"1,1\",\"2,2\",\"3,1\"]},\"validation_method\":\"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not [zz]];; java.lang.IllegalArgumentException: operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not [zz]"
+    ],
+    [
+      "{\"query\":{\"geo_polygon\":{\"g\":{\"points\":[\"1,1\",\"2,2\",\"3,1\"]},\"ignore_unmapped\":\"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [zz] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [zz] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"geo_shape\":{\"s\":{\"shape\":{\"type\":\"point\",\"coordinates\":[1,2]}},\"ignore_unmapped\":\"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [zz] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [zz] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"nested\":{\"path\":\"ne\",\"query\":{\"match_all\":{}},\"ignore_unmapped\":\"zz\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [zz] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [zz] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"exists\":{\"field\":[\"k\"]}}}",
+      "ParsingException[[exists] unknown token [START_ARRAY] after [field]]"
+    ],
+    [
+      "{\"query\":{\"exists\":{\"field\":{\"a\":1}}}}",
+      "ParsingException[[exists] unknown token [START_OBJECT] after [field]]"
+    ],
+    [
+      "{\"query\":{\"regexp\":{\"k\":{\"value\":\"a\",\"max_determinized_states\":\"x\"}}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\":{\"regexp\":{\"k\":{\"value\":\"a\",\"max_determinized_states\":-1}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[regexp] max_determinized_states cannot be negative but was [-1]];; java.lang.IllegalArgumentException: [regexp] max_determinized_states cannot be negative but was [-1]"
+    ],
+    [
+      "{\"query\":{\"regexp\":{\"k\":{\"value\":\"a\",\"flags\":3}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Unknown regexp flag [3]];; java.lang.IllegalArgumentException: Unknown regexp flag [3]"
+    ],
+    [
+      "{\"query\":{\"regexp\":{\"k\":{\"value\":\"a\",\"flags_value\":\"x\"}}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\":{\"regexp\":{\"k\":{\"value\":\"a\",\"case_insensitive\":\"zz\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [zz] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [zz] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"prefix\":{\"k\":{\"value\":\"a\",\"case_insensitive\":\"zz\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [zz] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [zz] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"wildcard\":{\"k\":{\"value\":\"a\",\"case_insensitive\":\"zz\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [zz] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [zz] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"term\":{\"k\":{\"value\":\"a\",\"case_insensitive\":\"zz\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [zz] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [zz] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"k\":{\"value\":\"a\",\"prefix_length\":\"x\"}}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"k\":{\"value\":\"a\",\"prefix_length\":-1}}}}",
+      "QueryShardException[failed to create query: prefixLength cannot be negative.]; nested: IllegalArgumentException[prefixLength cannot be negative.];; java.lang.IllegalArgumentException: prefixLength cannot be negative."
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"k\":{\"value\":\"a\",\"max_expansions\":\"x\"}}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"k\":{\"value\":\"a\",\"max_expansions\":-1}}}}",
+      "QueryShardException[failed to create query: maxExpansions must be positive.]; nested: IllegalArgumentException[maxExpansions must be positive.];; java.lang.IllegalArgumentException: maxExpansions must be positive."
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"k\":{\"value\":\"a\",\"transpositions\":\"zz\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [zz] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [zz] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"k\":{\"value\":\"a\",\"fuzziness\":-1}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Invalid fuzziness value: -1];; java.lang.IllegalArgumentException: Invalid fuzziness value: -1"
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"k\":{\"value\":\"a\",\"fuzziness\":\"AUTO:x\"}}}}",
+      "ParsingException[Failed to parse]; nested: OpenSearchParseException[failed to find low and high distance values];; OpenSearchParseException[failed to find low and high distance values]"
+    ],
+    [
+      "{\"query\":{\"fuzzy\":{\"k\":{\"value\":\"a\",\"fuzziness\":\"AUTO:5,2\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[fuzziness wrongly configured, must be: lowDistance > 0, highDistance > 0 and lowDistance <= highDistance ];; java.lang.IllegalArgumentException: fuzziness wrongly configured, must be: lowDistance > 0, highDistance > 0 and lowDistance <= highDistance "
+    ],
+    [
+      "{\"query\":{\"simple_query_string\":{\"query\":\"a\",\"fields\":[\"t^1^2\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"1^2\"];; java.lang.NumberFormatException: For input string: \"1^2\""
+    ],
+    [
+      "{\"query\":{\"simple_query_string\":{\"query\":\"a\",\"fields\":[\"t^x\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\":{\"simple_query_string\":{\"query\":\"a\",\"fields\":[\"t^\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[empty String];; java.lang.NumberFormatException: empty String"
+    ],
+    [
+      "{\"query\":{\"query_string\":{\"query\":\"a\",\"fields\":[\"t^1^2\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"1^2\"];; java.lang.NumberFormatException: For input string: \"1^2\""
+    ],
+    [
+      "{\"query\":{\"query_string\":{\"query\":\"a\",\"fields\":[\"t^x\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\":{\"query_string\":{\"query\":\"a\",\"fields\":[\"t^\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[empty String];; java.lang.NumberFormatException: empty String"
+    ],
+    [
+      "{\"query\":{\"multi_match\":{\"query\":\"a\",\"fields\":[\"t^1^2\"]}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"1^2\"];; java.lang.NumberFormatException: For input string: \"1^2\""
+    ],
+    [
+      "{\"query\":{\"multi_match\":{\"query\":[\"a\"],\"fields\":[\"t\"]}}}",
+      "ParsingException[[multi_match] unknown token [START_ARRAY] after [query]]"
+    ],
+    [
+      "{\"query\":{\"multi_match\":{\"query\":{},\"fields\":[\"t\"]}}}",
+      "ParsingException[[multi_match] unknown token [START_OBJECT] after [query]]"
+    ],
+    [
+      "{\"query\":{\"query_string\":{\"query\":[\"a\"]}}}",
+      "ParsingException[[query_string] query does not support [query]]"
+    ],
+    [
+      "{\"query\":{\"simple_query_string\":{\"query\":[\"a\"]}}}",
+      "ParsingException[[simple_query_string] query does not support [query]]"
+    ],
+    [
+      "{\"query\":{\"query_string\":{\"query\":null}}}",
+      "ParsingException[[query_string] unknown token [VALUE_NULL] after [query]]"
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":{\"query\":\"a\",\"fuzzy_transpositions\":\"zz\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [zz] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [zz] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":{\"query\":\"a\",\"auto_generate_synonyms_phrase_query\":\"zz\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[Failed to parse value [zz] as only [true] or [false] are allowed.];; java.lang.IllegalArgumentException: Failed to parse value [zz] as only [true] or [false] are allowed."
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":{\"query\":\"a\",\"prefix_length\":\"x\"}}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":{\"query\":\"a\",\"operator\":3}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[No enum constant org.opensearch.index.query.Operator.3];; java.lang.IllegalArgumentException: No enum constant org.opensearch.index.query.Operator.3"
+    ],
+    [
+      "{\"query\":{\"match\":{\"t\":{\"query\":\"a\",\"cutoff_frequency\":\"x\"}}}}",
+      "ParsingException[Failed to parse]; nested: NumberFormatException[For input string: \"x\"];; java.lang.NumberFormatException: For input string: \"x\""
+    ],
+    [
+      "{\"query\":{\"dis_max\":{\"queries\":[[\"a\"]]}}}",
+      "ParsingException[[_na] query malformed, must start with start_object]"
+    ],
+    [
+      "{\"query\":{\"dis_max\":{\"queries\":3}}}",
+      "ParsingException[[dis_max] query does not support [queries]]"
+    ],
+    [
+      "{\"query\":{\"dis_max\":{\"queries\":[\"a\"]}}}",
+      "ParsingException[[_na] query malformed, must start with start_object]"
+    ],
+    [
+      "{\"query\":{\"dis_max\":{\"queries\":[null]}}}",
+      "ParsingException[[_na] query malformed, must start with start_object]"
+    ],
+    [
+      "{\"query\":{\"nested\":{\"path\":\"ne\",\"query\":[\"a\"]}}}",
+      "ParsingException[[nested] query does not support [query]]"
+    ],
+    [
+      "{\"query\":{\"nested\":{\"path\":\"ne\",\"query\":[]}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[[nested] requires 'query' field];; java.lang.IllegalArgumentException: [nested] requires 'query' field"
+    ],
+    [
+      "{\"query\":{\"boosting\":{\"positive\":[\"a\"],\"negative\":{\"match_all\":{}},\"negative_boost\":1}}}",
+      "ParsingException[[boosting] query does not support [positive]]"
+    ],
+    [
+      "{\"query\":{\"constant_score\":{\"filter\":[\"a\"]}}}",
+      "ParsingException[unexpected token [START_ARRAY]]"
+    ],
+    [
+      "{\"query\":{\"constant_score\":{\"filter\":\"a\"}}}",
+      "ParsingException[[constant_score] query does not support [filter]]"
+    ],
+    [
+      "{\"query\":{\"has_child\":{\"type\":\"c\",\"query\":[\"a\"]}}}",
+      "ParsingException[[has_child] query does not support [query]]"
+    ],
+    [
+      "{\"query\":{\"has_child\":{\"type\":\"c\",\"query\":\"a\"}}}",
+      "ParsingException[[has_child] query does not support [query]]"
+    ],
+    [
+      "{\"query\":{\"has_parent\":{\"parent_type\":\"p\",\"query\":[\"a\"]}}}",
+      "ParsingException[[has_parent] query does not support [query]]"
+    ],
+    [
+      "{\"query\":{\"script_score\":{\"query\":[\"a\"],\"script\":{\"source\":\"1\"}}}}",
+      "ParsingException[Failed to parse]; nested: XContentParseException[[1:35] [script_score] query doesn't support values of type: START_ARRAY];; org.opensearch.core.xcontent.XContentParseException: [1:35] [script_score] query doesn't support values of type: START_ARRAY"
+    ],
+    [
+      "{\"query\":{\"function_score\":{\"query\":[\"a\"]}}}",
+      "ParsingException[failed to parse [function_score] query. array [query] is not supported]"
+    ],
+    [
+      "{\"query\":{\"function_score\":{\"functions\":3}}}",
+      "ParsingException[failed to parse [function_score] query. field [functions] is not supported]"
+    ],
+    [
+      "{\"query\":{\"function_score\":{\"functions\":[3]}}}",
+      "ParsingException[failed to parse [START_OBJECT]. malformed query, expected a [VALUE_NUMBER] while parsing functions but got a [function_score] instead]"
+    ],
+    [
+      "{\"query\":{\"function_score\":{\"functions\":[\"a\"]}}}",
+      "ParsingException[failed to parse [START_OBJECT]. malformed query, expected a [VALUE_STRING] while parsing functions but got a [function_score] instead]"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"zz\":\"1,2\"}}}",
+      "QueryShardException[failed to find geo field [zz]]"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"zz\":\"1,2\",\"validation_method\":\"coerce\"}}}",
+      "QueryShardException[failed to find geo field [zz]]"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"zz\":\"1,2\",\"validation_method\":\"IGNORE_MALFORMED\"}}}",
+      "QueryShardException[failed to find geo field [zz]]"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"zz\":{\"top_left\":\"3,1\",\"bottom_right\":\"1,3\"}}}}",
+      "QueryShardException[failed to find geo field [zz]]"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"zz\":{\"top_left\":\"3,1\",\"bottom_right\":\"1,3\"},\"validation_method\":\"coerce\"}}}",
+      "QueryShardException[failed to find geo field [zz]]"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"zz\":{\"top_left\":\"3,1\",\"bottom_right\":\"1,3\"},\"validation_method\":\"IGNORE_MALFORMED\"}}}",
+      "QueryShardException[failed to find geo field [zz]]"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"g\":\"100,2\"}}}",
+      "QueryShardException[couldn't validate latitude/ longitude values]; nested: QueryValidationException[Validation Failed: 1: [geo_distance] center point latitude is invalid: 100.0;];; org.opensearch.index.query.QueryValidationException: Validation Failed: 1: [geo_distance] center point latitude is invalid: 100.0;"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"g\":\"100,2\",\"ignore_unmapped\":true}}}",
+      "QueryShardException[couldn't validate latitude/ longitude values]; nested: QueryValidationException[Validation Failed: 1: [geo_distance] center point latitude is invalid: 100.0;];; org.opensearch.index.query.QueryValidationException: Validation Failed: 1: [geo_distance] center point latitude is invalid: 100.0;"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"g\":\"100,2\",\"validation_method\":\"IGNORE_MALFORMED\"}}}",
+      "QueryShardException[failed to create query: invalid latitude 100.0; must be between -90.0 and 90.0]; nested: IllegalArgumentException[invalid latitude 100.0; must be between -90.0 and 90.0];; java.lang.IllegalArgumentException: invalid latitude 100.0; must be between -90.0 and 90.0"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"g\":[190,2]}}}",
+      "QueryShardException[couldn't validate latitude/ longitude values]; nested: QueryValidationException[Validation Failed: 1: [geo_distance] center point longitude is invalid: 190.0;];; org.opensearch.index.query.QueryValidationException: Validation Failed: 1: [geo_distance] center point longitude is invalid: 190.0;"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"g\":[190,2],\"ignore_unmapped\":true}}}",
+      "QueryShardException[couldn't validate latitude/ longitude values]; nested: QueryValidationException[Validation Failed: 1: [geo_distance] center point longitude is invalid: 190.0;];; org.opensearch.index.query.QueryValidationException: Validation Failed: 1: [geo_distance] center point longitude is invalid: 190.0;"
+    ],
+    [
+      "{\"query\":{\"geo_distance\":{\"distance\":\"1km\",\"g\":[190,2],\"validation_method\":\"IGNORE_MALFORMED\"}}}",
+      "QueryShardException[failed to create query: invalid longitude 190.0; must be between -180.0 and 180.0]; nested: IllegalArgumentException[invalid longitude 190.0; must be between -180.0 and 180.0];; java.lang.IllegalArgumentException: invalid longitude 190.0; must be between -180.0 and 180.0"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"3,1\",\"bottom_right\":\"1,190\"}}}}",
+      "QueryShardException[couldn't validate latitude/ longitude values]; nested: QueryValidationException[Validation Failed: 1: [geo_bounding_box] right longitude is invalid: 190.0;];; org.opensearch.index.query.QueryValidationException: Validation Failed: 1: [geo_bounding_box] right longitude is invalid: 190.0;"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"3,1\",\"bottom_right\":\"1,190\"},\"ignore_unmapped\":true}}}",
+      "QueryShardException[couldn't validate latitude/ longitude values]; nested: QueryValidationException[Validation Failed: 1: [geo_bounding_box] right longitude is invalid: 190.0;];; org.opensearch.index.query.QueryValidationException: Validation Failed: 1: [geo_bounding_box] right longitude is invalid: 190.0;"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"3,1\",\"bottom_right\":\"1,190\"},\"validation_method\":\"IGNORE_MALFORMED\"}}}",
+      "QueryShardException[failed to create query: invalid longitude 190.0; must be between -180.0 and 180.0]; nested: IllegalArgumentException[invalid longitude 190.0; must be between -180.0 and 180.0];; java.lang.IllegalArgumentException: invalid longitude 190.0; must be between -180.0 and 180.0"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"95,1\",\"bottom_right\":\"1,3\"}}}}",
+      "QueryShardException[couldn't validate latitude/ longitude values]; nested: QueryValidationException[Validation Failed: 1: [geo_bounding_box] top latitude is invalid: 95.0;];; org.opensearch.index.query.QueryValidationException: Validation Failed: 1: [geo_bounding_box] top latitude is invalid: 95.0;"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"95,1\",\"bottom_right\":\"1,3\"},\"ignore_unmapped\":true}}}",
+      "QueryShardException[couldn't validate latitude/ longitude values]; nested: QueryValidationException[Validation Failed: 1: [geo_bounding_box] top latitude is invalid: 95.0;];; org.opensearch.index.query.QueryValidationException: Validation Failed: 1: [geo_bounding_box] top latitude is invalid: 95.0;"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"95,1\",\"bottom_right\":\"1,3\"},\"validation_method\":\"IGNORE_MALFORMED\"}}}",
+      "QueryShardException[failed to create query: invalid latitude 95.0; must be between -90.0 and 90.0]; nested: IllegalArgumentException[invalid latitude 95.0; must be between -90.0 and 90.0];; java.lang.IllegalArgumentException: invalid latitude 95.0; must be between -90.0 and 90.0"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"1,1\",\"bottom_right\":\"3,3\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[top is below bottom corner: 1.0 vs. 3.0];; java.lang.IllegalArgumentException: top is below bottom corner: 1.0 vs. 3.0"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"1,1\",\"bottom_right\":\"3,3\"},\"ignore_unmapped\":true}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[top is below bottom corner: 1.0 vs. 3.0];; java.lang.IllegalArgumentException: top is below bottom corner: 1.0 vs. 3.0"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"1,1\",\"bottom_right\":\"3,3\"},\"validation_method\":\"coerce\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[top is below bottom corner: 1.0 vs. 3.0];; java.lang.IllegalArgumentException: top is below bottom corner: 1.0 vs. 3.0"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"1,1\",\"bottom_right\":\"3,3\"},\"validation_method\":\"IGNORE_MALFORMED\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[top is below bottom corner: 1.0 vs. 3.0];; java.lang.IllegalArgumentException: top is below bottom corner: 1.0 vs. 3.0"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"1,1\",\"bottom_right\":\"1,1\"}}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[top cannot be the same as bottom: 1.0 == 1.0];; java.lang.IllegalArgumentException: top cannot be the same as bottom: 1.0 == 1.0"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"1,1\",\"bottom_right\":\"1,1\"},\"ignore_unmapped\":true}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[top cannot be the same as bottom: 1.0 == 1.0];; java.lang.IllegalArgumentException: top cannot be the same as bottom: 1.0 == 1.0"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"1,1\",\"bottom_right\":\"1,1\"},\"validation_method\":\"coerce\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[top cannot be the same as bottom: 1.0 == 1.0];; java.lang.IllegalArgumentException: top cannot be the same as bottom: 1.0 == 1.0"
+    ],
+    [
+      "{\"query\":{\"geo_bounding_box\":{\"g\":{\"top_left\":\"1,1\",\"bottom_right\":\"1,1\"},\"validation_method\":\"IGNORE_MALFORMED\"}}}",
+      "ParsingException[Failed to parse]; nested: IllegalArgumentException[top cannot be the same as bottom: 1.0 == 1.0];; java.lang.IllegalArgumentException: top cannot be the same as bottom: 1.0 == 1.0"
     ]
   ]
 }

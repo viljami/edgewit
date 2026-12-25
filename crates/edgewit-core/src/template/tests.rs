@@ -4,6 +4,8 @@ use serde_json::{Value, json};
 use super::{Templates, merge, parse};
 use crate::error::ErrorKind;
 
+mod refused;
+
 fn template(body: &Value) -> super::IndexTemplate {
     parse("t", body.to_string().as_bytes()).unwrap()
 }
@@ -76,13 +78,13 @@ fn the_create_body_wins_over_the_template() {
 }
 
 #[test]
-fn a_template_must_be_a_create_body_edgewit_accepts() {
+fn a_template_has_the_settings_of_an_index() {
     let err = parse(
         "t",
         br#"{"index_patterns":["x-*"],"template":{"settings":{"number_of_shards":1025}}}"#,
     )
     .unwrap_err();
-    assert_eq!(err.kind, ErrorKind::IllegalArgumentException);
+    assert_eq!(err.kind, ErrorKind::InvalidIndexTemplateException);
 }
 
 #[test]
@@ -110,6 +112,6 @@ fn dynamic_templates_are_merged_by_name() {
 #[case::similarity(json!({"similarity.s.type": "x"}), "Unknown Similarity type [x] for [s]")]
 fn settings_that_no_index_can_have(#[case] settings: Value, #[case] reason: &str) {
     let template = template(&json!({"index_patterns": ["a"], "template": {"settings": settings}}));
-    let error = super::body::check_analyzers(&template).unwrap_err();
+    let error = super::body::check_settings(&template).unwrap_err();
     assert_eq!(error.reason, reason);
 }
