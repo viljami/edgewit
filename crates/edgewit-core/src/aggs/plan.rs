@@ -172,7 +172,17 @@ fn resolve_in(aggs: &[Agg], mappings: &Mappings, scope: &str) -> Result<Vec<Plan
         }
         plan(agg, mappings, scope)
     });
-    resolved.collect()
+    let plans: Vec<Plan> = resolved.collect::<Result<_, _>>()?;
+    for agg in aggs {
+        if let AggKind::Composite(composite) = &agg.kind {
+            let chain = super::composite::chain_of(&agg.name);
+            let place = aggs.iter().position(|agg| agg.name == chain);
+            if let Some(plan) = place.and_then(|place| plans.get(place)) {
+                super::composite::page::check_after(composite, plan)?;
+            }
+        }
+    }
+    Ok(plans)
 }
 
 /// The name of the type of `field` at `path` in errors.

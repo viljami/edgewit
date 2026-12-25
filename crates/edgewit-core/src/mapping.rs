@@ -17,6 +17,7 @@ pub use completion::{CompletionField, ContextField, ContextKind};
 pub(crate) use constant::misfit;
 pub use feature::is_feature;
 use field::parse_field;
+pub(crate) use given::java_class;
 pub use join::Join;
 pub use knn::{KnnField, SearchedBy, has_direction, has_length};
 pub use malformed::Skips;

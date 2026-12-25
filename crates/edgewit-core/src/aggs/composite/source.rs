@@ -105,18 +105,25 @@ impl SourceSpec {
     ///
     /// # Errors
     ///
-    /// OpenSearch's `illegal_argument_exception` for no value, and for a `null` without `missing_bucket`.
+    /// OpenSearch's `illegal_argument_exception` for no value, for a `null` without `missing_bucket`, and for a list or an object.
     pub fn check_after(&self, value: Option<&Value>) -> Result<(), IndexError> {
         let name = &self.name;
         match value {
             None => Err(IndexError::illegal_argument(format!(
                 "Missing value for [after.{name}]"
             ))),
-            Some(Value::Null) if self.missing.is_none() => Err(IndexError::illegal_argument(
-                format!("Invalid value for [after.{name}], expected comparable, got [null]"),
-            )),
+            Some(Value::Null) if self.missing.is_none() => Err(self.incomparable("null")),
+            Some(Value::Array(_)) => Err(self.incomparable("ArrayList")),
+            Some(Value::Object(_)) => Err(self.incomparable("HashMap")),
             Some(_) => Ok(()),
         }
+    }
+
+    fn incomparable(&self, class: &str) -> IndexError {
+        let name = &self.name;
+        IndexError::illegal_argument(format!(
+            "Invalid value for [after.{name}], expected comparable, got [{class}]"
+        ))
     }
 }
 

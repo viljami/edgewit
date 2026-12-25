@@ -264,7 +264,7 @@ fn given(value: &Value, kind: SortKind) -> Result<Key, IndexError> {
 /// # Errors
 ///
 /// OpenSearch's for any other value, of the kind `no_number` for one that is no number.
-pub(super) fn unsigned_key(value: &Value, no_number: ErrorKind) -> Result<u64, IndexError> {
+pub(crate) fn unsigned_key(value: &Value, no_number: ErrorKind) -> Result<u64, IndexError> {
     let text = java_text(value);
     match unsigned::read(&text) {
         Ok(read) if read.fraction => Err(IndexError::illegal_argument(format!(
@@ -282,7 +282,7 @@ pub(super) fn unsigned_key(value: &Value, no_number: ErrorKind) -> Result<u64, I
 }
 
 /// A string as it is, and a number or boolean as Java writes it.
-pub(super) fn java_text(value: &Value) -> String {
+pub(crate) fn java_text(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
         Value::Number(number) if number.is_f64() => java_double(double(number)),
