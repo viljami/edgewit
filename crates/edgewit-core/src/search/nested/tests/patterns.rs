@@ -68,7 +68,7 @@ fn random() -> Index {
 #[case::phrase_of_a_text(json!({"match_phrase_prefix": {"c.x": "r"}}))]
 #[case::near_a_word_leniently(json!({"match": {"c.x": {"query": "red", "fuzziness": 1, "lenient": true}}}))]
 #[case::nearest_words(json!({"fuzzy": {"c.x": {"value": "red", "boost": 2}}}))]
-#[case::nearest_words_alike(json!({"fuzzy": {"c.x": {"value": "red", "rewrite": "constant_score"}}}))]
+#[case::nearest_words_alike(json!({"fuzzy": {"c.x": {"value": "red", "rewrite": "constant_score", "boost": 2}}}))]
 #[case::near_a_word(json!({"constant_score": {"filter": {"fuzzy": {"c.x": "rod"}}}}))]
 #[case::phrase_with_a_boost(json!({"match_phrase": {"c.k": {"query": "oak", "boost": 2}}}))]
 #[case::phrase_of_no_number(json!({"multi_match": {"query": "red", "type": "phrase", "fields": ["c.p"], "lenient": true}}))]
@@ -112,6 +112,7 @@ fn no_source_is_read(#[case] query: Value, #[case] expected: (usize, usize)) {
 /// What columns do not tell is read.
 #[rstest]
 #[case::no_number(json!({"match": {"c.p": "red"}}))]
+#[case::start_of_a_number(json!({"prefix": {"c.p": "1"}}))]
 #[case::ids(json!({"ids": {"values": ["1"]}}))]
 #[case::the_first_words(json!({"prefix": {"c.k": {"value": "r", "rewrite": "top_terms_1"}}}))]
 #[case::no_analyzer(json!({"multi_match": {"query": "red", "fields": ["c.k"], "analyzer": "none"}}))]

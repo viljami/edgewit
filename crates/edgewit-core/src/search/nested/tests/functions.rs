@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::{
     Index,
-    by_object::{Dice, scores_from_columns},
+    by_object::{Dice, scores_from_columns, told},
     columns::some,
     index,
     patterns::same,
@@ -99,4 +99,51 @@ fn others_are_read(random: Index, #[case] functions: Value) {
         scores_from_columns(&random, &json!({"function_score": functions})),
         None
     );
+}
+
+/// The filter of a function says which objects it is for, and an average goes by the weights.
+#[rstest]
+#[case::filter(json!({"functions": [{"filter": {"term": {"c.k": "red"}}, "weight": 4}]}), [4.0, 1.0, 4.0])]
+#[case::average(json!({"functions": [
+    {"filter": {"term": {"c.k": "red"}}, "weight": 4},
+    {"field_value_factor": {"field": "c.p"}, "weight": 2},
+], "score_mode": "avg"}), [1.0, 3.0, 1.5])]
+#[case::sum(json!({"functions": [
+    {"filter": {"term": {"c.k": "red"}}, "weight": 4},
+    {"filter": {"match_all": {}}, "field_value_factor": {"field": "c.p"}},
+], "score_mode": "sum"}), [5.0, 3.0, 6.5])]
+fn functions_have_filters_and_weights(#[case] functions: Value, #[case] expected: [f64; 3]) {
+    let index = index(&[
+        json!({"c": [{"k": "red", "p": 1}]}),
+        json!({"c": [{"k": "oak", "p": 3}]}),
+        json!({"c": [{"k": "red", "p": 2}, {"k": "red", "p": 3}]}),
+    ]);
+    let query = json!({"nested": {"path": "c", "query": {"function_score": functions}}});
+    let body = json!({"query": query, "sort": ["_doc"], "track_scores": true});
+    let hits = index.search(&body, Restriction::default()).hits;
+    let scores: Vec<Option<f64>> = hits.iter().map(|hit| hit["_score"].as_f64()).collect();
+    assert_eq!(scores, expected.map(Some));
+}
+
+/// What scores without a function too.
+#[rstest]
+#[case::near_a_word(json!({"fuzzy": {"c.x": "red"}}), true)]
+#[case::near_a_word_alike(json!({"fuzzy": {"c.x": {"value": "red", "rewrite": "constant_score"}}}), true)]
+#[case::start_of_a_word(json!({"prefix": {"c.x": "r"}}), true)]
+#[case::start_of_a_last_word(json!({"match_phrase_prefix": {"c.x": "r"}}), true)]
+#[case::near_a_keyword(json!({"fuzzy": {"c.k": "red"}}), false)]
+fn columns_score(random: Index, #[case] query: Value, #[case] expected: bool) {
+    let query = json!({"bool": {"must": [query, {"range": {"c.p": {"gte": 2}}}]}});
+    assert_eq!(scores_from_columns(&random, &query).is_some(), expected);
+}
+
+/// A pattern stands for 1,024 words at most.
+#[rstest]
+#[case::as_many(1024, Some((1, 0)))]
+#[case::too_many(1025, None)]
+fn patterns_find_so_many_words(#[case] count: usize, #[case] expected: Option<(usize, usize)>) {
+    let words: Vec<String> = (0..count).map(|n| format!("w{n}")).collect();
+    let index = index(&[json!({"c": [{"x": words.join(" ")}]})]);
+    let query = json!({"bool": {"filter": [{"prefix": {"c.x": "w"}}]}});
+    assert_eq!(told(&index, &query), expected);
 }

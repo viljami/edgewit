@@ -2,6 +2,7 @@
 
 use std::{
     fs,
+    io::Write as _,
     path::{Path, PathBuf},
     sync::{Arc, LazyLock},
 };
@@ -25,13 +26,17 @@ fn dictionary(name: &str) -> PathBuf {
     let folder = FOLDER.path().join(name);
     fs::create_dir_all(&folder).unwrap();
     let affixes = "SFX S Y 1\nSFX S 0 s .\nSFX E Y 1\nSFX E 0 es .\n";
-    fs::write(folder.join("a.aff"), affixes).unwrap();
-    fs::write(
-        folder.join("a.dic"),
-        "3\ndog/S\naxe/S\nax/E\nmice st:mouse\n",
-    )
-    .unwrap();
+    write_whole(&folder.join("a.aff"), affixes);
+    let words = "3\ndog/S\naxe/S\nax/E\nmice st:mouse\n";
+    write_whole(&folder.join("a.dic"), words);
     folder
+}
+
+/// Writes the file at `path` so that a test beside this one, which reads the same file, never finds a part of it.
+fn write_whole(path: &Path, text: &str) {
+    let mut file = tempfile::NamedTempFile::new_in(FOLDER.path()).unwrap();
+    file.write_all(text.as_bytes()).unwrap();
+    file.persist(path).unwrap();
 }
 
 fn open(data: &Path) -> TestServer {
