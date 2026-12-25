@@ -24,33 +24,32 @@ pub(super) fn is_known(key: &str) -> bool {
     [ENABLED, SEGMENTS, TRANSLOG].contains(&key)
 }
 
-/// Refuses `key` with `value` in a create body whose `replication.type` is `SEGMENT` when `segments`.
+/// Whether a create body with these `settings` may not set `key` to `value`, a private setting. A `null` asks for the
+/// default.
 ///
 /// # Errors
 ///
-/// Always, with OpenSearch's error, but for a `null`, which asks for the default.
-pub(super) fn refuse_at_creation(
+/// OpenSearch's error for what does not go with the other settings.
+pub(super) fn check_at_creation(
     key: &str,
     value: Option<&str>,
-    segments: bool,
-) -> Result<(), IndexError> {
+    settings: &IndexSettings,
+) -> Result<bool, IndexError> {
+    if !is_known(key) {
+        return Ok(true);
+    }
     let Some(value) = value else {
-        return Ok(());
+        return Ok(false);
     };
     if key != ENABLED {
         return Err(IndexError::illegal_argument(format!(
             "Settings {key} can only be set/enabled when {ENABLED} is set to true"
         )));
     }
-    if boolean(value)? && !segments {
+    if boolean(value)? && !settings.segment_replication {
         return Err(needs_segments());
     }
-    Err(IndexError::of(
-        ErrorKind::ValidationException,
-        format!(
-            "Validation Failed: 1: private index setting [{ENABLED}] can not be set explicitly;"
-        ),
-    ))
+    Ok(true)
 }
 
 /// Refuses `key` in a `PUT /{index}/_settings`.

@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{malformed, options::Options};
+use super::{given, malformed, options::Options};
 use crate::{analysis::params, error::IndexError, geo::shape::Reading};
 
 pub(super) const SHAPE: &str = "geo_shape";
@@ -111,9 +111,7 @@ impl ShapeField {
 }
 
 pub(super) fn flag(name: &str, param: &str, value: &Value) -> Result<bool, IndexError> {
-    params::text(value).parse().map_err(|_| {
-        IndexError::illegal_argument(format!("Could not convert [{name}.{param}] to boolean"))
-    })
+    given::named_flag(&format!("{name}.{param}"), value)
 }
 
 fn orientation(value: &Value) -> Result<bool, IndexError> {

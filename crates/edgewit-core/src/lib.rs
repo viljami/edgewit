@@ -47,6 +47,7 @@ pub mod moment;
 mod murmur;
 pub mod mustache;
 pub mod name;
+mod object_shape;
 pub mod ppl;
 pub mod progress;
 pub mod ranges;

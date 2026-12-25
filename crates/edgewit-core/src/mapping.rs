@@ -10,6 +10,7 @@ use crate::{
     analysis::{params, registry::Analyzers},
     decimal::Factor,
     error::IndexError,
+    java_hash,
     kept_order::Order,
     similarity::Similarities,
 };
@@ -142,7 +143,7 @@ impl MappingUpdate {
                 "_meta" if value.is_object() => update.meta = Some(value.clone()),
                 "_routing" => update.routing_required = Some(routing::parse(value)?),
                 key if update.detection.set(key, value)? => {}
-                _ => unsupported.push(format!("{key} : {value}")),
+                _ => unsupported.push(format!("{key} : {}", java_hash::shown(value))),
             }
         }
         if !unsupported.is_empty() {
@@ -273,20 +274,20 @@ fn parse_properties(
     prefix: &str,
     options: &mut Options,
 ) -> Result<Properties, IndexError> {
-    let fields = value.as_object().ok_or_else(|| {
-        IndexError::mapper_parsing(format!(
-            "Expected map for property [properties] but got [{value}]"
-        ))
-    })?;
+    let fields = match value {
+        Value::Object(fields) => fields,
+        // As in OpenSearch, which reads what an empty PHP array becomes.
+        Value::Array(items) if items.is_empty() => return Ok(Properties::new()),
+        _ => return Err(IndexError::parse("properties must be a map type")),
+    };
     let mut properties = Properties::new();
     for (name, field) in fields {
+        if field.as_array().is_some_and(Vec::is_empty) {
+            continue;
+        }
+        let name = field_name(name)?;
         let mut path = name.rsplit('.');
         let leaf = path.next().unwrap_or_default();
-        if leaf.is_empty() || name.starts_with('.') || name.contains("..") {
-            return Err(IndexError::mapper_parsing(format!(
-                "field name [{name}] cannot contain an empty segment"
-            )));
-        }
         let mut field = parse_field(leaf, &format!("{prefix}{name}"), field, options)?;
         let mut field_name = leaf;
         for parent in path {
@@ -296,6 +297,20 @@ fn parse_properties(
         insert_field(&mut properties, field_name, field)?;
     }
     Ok(properties)
+}
+
+/// The name of a field without the dots at its end, which OpenSearch does not see.
+fn field_name(name: &str) -> Result<&str, IndexError> {
+    let seen = name.trim_end_matches('.');
+    if seen.is_empty() && !name.is_empty() {
+        return Err(IndexError::mapper_parsing(format!(
+            "Invalid field name {name}"
+        )));
+    }
+    if seen.split('.').any(str::is_empty) {
+        return Err(IndexError::illegal_argument("name cannot be empty string"));
+    }
+    Ok(seen)
 }
 
 /// Adds `field` under `name`, merging two objects field by field. A field defined twice with different types is

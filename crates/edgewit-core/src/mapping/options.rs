@@ -8,7 +8,11 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-use super::{Dynamic, Mappings, nesting, parse_dynamic};
+use super::{
+    Dynamic, Mappings,
+    given::{self, named_flag},
+    nesting, parse_dynamic,
+};
 use crate::{
     date_format::{self, FormatError},
     document::preview,
@@ -27,7 +31,7 @@ pub(super) fn object_param(
 ) -> Result<bool, IndexError> {
     let stored = match param {
         "dynamic" => Value::from(parse_dynamic(value)?.as_str()),
-        "enabled" => Value::Bool(boolean(path, param, value)?),
+        "enabled" => Value::Bool(named_flag("enabled.enabled", value)?),
         nesting::IN_PARENT | nesting::IN_ROOT => {
             return nesting::include(options, path, param, value);
         }
@@ -91,17 +95,15 @@ pub(super) fn leaf_param(
     value: &Value,
 ) -> Result<bool, IndexError> {
     let stored = match param {
-        "index" | "doc_values" | "store" => Value::Bool(boolean(path, param, value)?),
+        "index" | "doc_values" | "store" => Value::Bool(given::flag(value)?),
         "ignore_above" => {
-            let limit = value
-                .as_u64()
-                .or_else(|| value.as_str().and_then(|text| text.parse().ok()))
-                .ok_or_else(|| {
-                    IndexError::mapper_parsing(format!(
-                        "Failed to parse mapping: [ignore_above] on field [{path}] must be a non-negative integer, \
-                         got [{value}]"
-                    ))
-                })?;
+            let text = preview(value);
+            let limit: i32 = text.parse().map_err(|_| IndexError::number_format(&text))?;
+            let limit = u32::try_from(limit).map_err(|_| {
+                IndexError::illegal_argument(format!(
+                    "[ignore_above] must be positive, got [{limit}]"
+                ))
+            })?;
             Value::from(limit)
         }
         _ => return Ok(false),
@@ -118,19 +120,6 @@ pub(super) fn unknown(param: &str, name: &str, kind: &str) -> IndexError {
     IndexError::mapper_parsing(format!(
         "unknown parameter [{param}] on mapper [{name}] of type [{kind}]"
     ))
-}
-
-/// A boolean parameter, as OpenSearch reads one: `true`, `false`, or those as strings.
-fn boolean(path: &str, param: &str, value: &Value) -> Result<bool, IndexError> {
-    match value {
-        Value::Bool(flag) => Ok(*flag),
-        Value::String(text) if text == "true" => Ok(true),
-        Value::String(text) if text == "false" => Ok(false),
-        _ => Err(IndexError::mapper_parsing(format!(
-            "Failed to parse mapping: Failed to parse value [{value}] as only [true] or [false] are allowed for \
-             [{param}] on field [{path}]"
-        ))),
-    }
 }
 
 impl Mappings {

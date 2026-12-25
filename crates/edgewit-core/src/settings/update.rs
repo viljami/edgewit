@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::{
     IndexSettings, PARTITION_SIZE, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis, flat,
-    lenient, sorted, without_effect,
+    joined, lenient, sorted, without_effect,
 };
 use crate::{analysis::definitions, error::IndexError, mapping::Mappings, similarity};
 
@@ -111,8 +111,8 @@ impl IndexSettings {
             let reason = format!("final {name} setting [{key}], not updateable");
             return Err(IndexError::settings(reason));
         }
-        for (key, value) in &update.settings {
-            self.set(key, value.as_deref())?;
+        if let Some(refused) = joined(self.set_all(&update.settings)) {
+            return Err(refused);
         }
         for (key, value) in &update.analysis {
             self.analysis.set(key, value);

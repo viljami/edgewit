@@ -4,7 +4,6 @@
 use std::{fmt::Display, str::FromStr, sync::Arc, time::Duration};
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::{
     analysis::{
@@ -17,7 +16,7 @@ use crate::{
     similarity::{self, Similarities},
     suggest,
 };
-use given::{analysis, flat};
+use given::{analysis, flat, joined};
 use time::{positive_time, refresh_interval, time_value};
 
 const SHARDS: &str = "index.number_of_shards";
@@ -226,35 +225,6 @@ impl IndexSettings {
             .unwrap_or(DEFAULT_DELAYED_TIMEOUT)
     }
 
-    /// Parses the create body's `settings` value, in plain, nested or `index.`-prefixed form. `null` is the default.
-    ///
-    /// # Errors
-    ///
-    /// OpenSearch's 400 for what it refuses (`settings_exception`, `illegal_argument_exception`), and
-    /// `illegal_argument_exception` for what spec §4 refuses beyond OpenSearch.
-    pub fn parse(value: &Value) -> Result<Self, IndexError> {
-        let mut settings = Self::default();
-        let (snapshot, given): (Vec<_>, Vec<_>) = flat(value)
-            .into_iter()
-            .partition(|(key, value)| searchable::is_known(key, value.as_deref()));
-        settings.searchable = searchable::parse(&snapshot)?;
-        let (private, own): (Vec<_>, Vec<_>) = given
-            .into_iter()
-            .partition(|(key, _)| remote_store::is_known(key));
-        for (key, value) in own {
-            settings.set(&key, value.as_deref())?;
-        }
-        for (key, value) in private {
-            remote_store::refuse_at_creation(&key, value.as_deref(), settings.segment_replication)?;
-        }
-        for (key, value) in analysis(value) {
-            settings.analysis.set(&key, &value);
-        }
-        settings.routing_shards = without_effect::routing_shards(&settings)?;
-        settings.expand_replicas();
-        Ok(settings)
-    }
-
     /// The analyzers an index with these settings has.
     ///
     /// # Errors
@@ -461,11 +431,13 @@ pub mod blocks;
 pub mod default_fields;
 pub mod defaults;
 mod follower;
-mod given;
+pub(crate) mod given;
 mod knn;
 mod lenient;
 mod limits;
 pub mod placement;
+pub(crate) mod private;
+mod read;
 pub mod remote_store;
 mod replicas;
 pub mod search;

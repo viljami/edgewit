@@ -1,10 +1,10 @@
 //! The templates of `_rank_eval`, each a script in mustache.
 
-use super::build::{Read, Shape, at};
 use crate::{
     error::IndexError,
     json_tree::{Field, Kind, Node},
     mustache::Template,
+    object_shape::{Read, Shape, at},
     scripts::{MUSTACHE, Scripts},
     search_template::Script,
 };

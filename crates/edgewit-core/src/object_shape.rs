@@ -1,6 +1,8 @@
 //! Objects read as OpenSearch's `ConstructingObjectParser` reads them: an object is built once all its parts are there, and
 //! an error says where the parser stood.
 
+use serde_json::Value;
+
 use crate::{
     error::IndexError,
     json_tree::{Field, Kind, Node, Pos},
@@ -98,8 +100,38 @@ impl Shape {
         params::whole(self.name, field).map_err(|error| at(field.value.pos, error))
     }
 
+    /// A whole number of 64 bits.
+    pub fn long(&self, field: &Field) -> Read<i64> {
+        let (Kind::Number(_) | Kind::String(_)) = &field.value.kind else {
+            return Err(self.refused(field));
+        };
+        params::number(&field.value).map_err(|why| {
+            let why = IndexError::illegal_argument(why.reason);
+            self.failed(field, at(field.value.pos, why))
+        })
+    }
+
     pub fn flag(&self, field: &Field) -> Read<bool> {
         params::flag(self.name, field).map_err(|error| at(field.value.pos, error))
+    }
+
+    /// The texts of a list, or the one that stands in its place.
+    pub fn texts(&self, field: &Field) -> Read<Vec<String>> {
+        match &field.value.kind {
+            Kind::Array(nodes) => nodes
+                .iter()
+                .map(|node| params::text(node).map_err(|why| self.failed(field, at(node.pos, why))))
+                .collect(),
+            _ => Ok(vec![self.text(field)?]),
+        }
+    }
+
+    /// The value of `field`, an object.
+    pub fn object(&self, field: &Field) -> Read<Value> {
+        match &field.value.kind {
+            Kind::Object(_) => Ok(field.value.to_value()),
+            _ => Err(self.refused(field)),
+        }
     }
 
     /// The objects of a list, or the one that stands in its place.

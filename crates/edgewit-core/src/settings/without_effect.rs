@@ -18,7 +18,7 @@ const DURABILITY: &str = "index.translog.durability";
 const SYNC_INTERVAL: &str = "index.translog.sync_interval";
 const MIN_SYNC_INTERVAL: Duration = Duration::from_millis(100);
 /// Kept here to be shown as given; [`IndexSettings::placement`] says what it does.
-const ROUTING_SHARDS: &str = "index.number_of_routing_shards";
+pub(super) const ROUTING_SHARDS: &str = "index.number_of_routing_shards";
 /// The order indices recover in.
 const PRIORITY: &str = "index.priority";
 /// Only `false`, the default: `true` refuses updates and deletes in OpenSearch.

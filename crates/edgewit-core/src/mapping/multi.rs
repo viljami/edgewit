@@ -5,8 +5,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{FieldType, Options, Properties, parse_field, typing::Typed};
-use crate::{analysis::params, document::preview, error::IndexError};
+use super::{FieldType, Options, Properties, given::java_class, parse_field, typing::Typed};
+use crate::{analysis::params, error::IndexError, java_hash};
 
 pub(super) const PARAM: &str = "fields";
 
@@ -78,19 +78,21 @@ pub(super) fn parse(
         Value::Object(fields) => fields,
         Value::Array(items) if items.is_empty() => return Ok(Properties::new()),
         _ => {
-            let kind = if value.is_array() {
-                "util.ArrayList"
-            } else {
-                "lang.String"
-            };
             return Err(IndexError::mapper_parsing(format!(
-                "expected map for property [fields] on field [{}] or [fields] but got a class java.{kind}",
-                preview(value)
+                "expected map for property [fields] on field [{}] or [fields] but got a class java.{}.{}",
+                java_hash::shown(value),
+                if value.is_array() { "util" } else { "lang" },
+                java_class(value)
             )));
         }
     };
     let mut properties = Properties::new();
     for (name, definition) in fields {
+        if !definition.is_object() {
+            return Err(IndexError::mapper_parsing(format!(
+                "illegal field [{name}], only fields can be specified inside fields"
+            )));
+        }
         let Some(kind) = definition.get("type") else {
             return Err(IndexError::mapper_parsing(format!(
                 "no type specified for property [{name}]"
@@ -103,7 +105,11 @@ pub(super) fn parse(
                 "Type [{kind}] cannot be used in multi field"
             )));
         }
-        let field = parse_field(name, &format!("{path}.{name}"), definition, options)?;
+        let field = parse_field(name, &format!("{path}.{name}"), definition, options);
+        let field = field.map_err(|error| match error.reason.strip_prefix("No handler") {
+            Some(rest) => IndexError::mapper_parsing(format!("no handler{rest}")),
+            None => error,
+        })?;
         properties.insert(name.clone(), field);
     }
     Ok(properties)

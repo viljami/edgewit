@@ -5,12 +5,8 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{IndexTemplate, Templates, body};
-use crate::{
-    error::{ErrorKind, IndexError},
-    json_tree::{self, Field},
-    suggest,
-};
+use super::{IndexTemplate, Templates, body, checks, read};
+use crate::error::IndexError;
 
 /// Parses a component template body for template `name`.
 ///
@@ -19,51 +15,11 @@ use crate::{
 /// `invalid_index_template_exception` for a name with capitals, `x_content_parse_exception` for an unknown key,
 /// `illegal_argument_exception` without `template`, and the create body's errors.
 pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
-    let text = String::from_utf8_lossy(body);
-    let node = json_tree::parse(&text).map_err(|err| {
-        IndexError::of(
-            ErrorKind::JsonParseException,
-            format!("failed to parse the request body: {err}"),
-        )
-    })?;
-    if name.to_lowercase() != name {
-        return Err(IndexError::of(
-            ErrorKind::InvalidIndexTemplateException,
-            format!(
-                "index_template [{name}] invalid, cause [Validation Failed: 1: name must be lower cased;]"
-            ),
-        ));
-    }
-    let mut template = IndexTemplate::default();
-    let mut has_template = false;
-    for field in node.fields().unwrap_or_default() {
-        match field.name.as_str() {
-            "template" => {
-                body::set_template(&mut template, &field.value)?;
-                has_template = true;
-            }
-            "version" => {
-                template.version = Some(
-                    field
-                        .value
-                        .to_value()
-                        .as_u64()
-                        .ok_or_else(|| unknown(field))?,
-                );
-            }
-            "_meta" => template.meta = Some(field.value.to_value()),
-            _ => return Err(unknown(field)),
-        }
-    }
-    if !has_template {
-        return Err(IndexError::illegal_argument("Required [template]"));
-    }
-    body::check_mappings(&template)?;
+    let mut template = read::component_template(body)?;
+    body::check_values(&template)?;
+    checks::check(name, &mut template)?;
+    body::check_parts(&template)?;
     Ok(template)
-}
-
-fn unknown(field: &Field) -> IndexError {
-    suggest::unknown_field("component_template", field)
 }
 
 /// A component template as `GET /_component_template` shows it: `template` always, then `version` and `_meta`.
@@ -129,8 +85,9 @@ impl Templates {
             invalid.clone().rooted_in(invalid).with_caused_by(cause)
         };
         let composed = self.compose(template.clone())?;
-        body::check_analyzers(&composed).map_err(invalid)?;
-        body::check_mappings(&composed).map_err(|error| {
+        body::check_settings(&composed).map_err(invalid)?;
+        body::check_filters(&composed).map_err(invalid)?;
+        body::mappings(&composed).map(drop).map_err(|error| {
             invalid(
                 IndexError::illegal_argument(format!("invalid composite mappings for [{name}]"))
                     .with_caused_by(error),

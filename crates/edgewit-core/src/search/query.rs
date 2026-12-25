@@ -7,7 +7,7 @@ use serde_json::Value;
 use crate::{
     aggs::render::java_double,
     error::{ErrorKind, IndexError},
-    json_tree::{Field, Kind, Node},
+    json_tree::{Field, Kind, Node, Pos},
     suggest,
 };
 
@@ -68,6 +68,8 @@ pub enum Query {
     Geo {
         field: String,
         shape: crate::geo::Shape,
+        /// An index without the field has no matches; it refuses the query otherwise.
+        ignore_unmapped: bool,
         boost: f32,
     },
     /// `geo_shape` and `geo_polygon`.
@@ -129,14 +131,7 @@ pub struct Bool {
 pub fn parse(node: &Node) -> Result<Query, IndexError> {
     let Some(fields) = node.fields() else {
         // OpenSearch looks one token further.
-        let pos = match &node.kind {
-            Kind::Array(items) => items.first().map_or(node.end, |item| item.pos),
-            _ => node.pos,
-        };
-        return Err(IndexError::parsing(
-            "[_na] query malformed, must start with start_object",
-            pos,
-        ));
+        return Err(malformed(one_further(node)));
     };
     let Some(first) = fields.first() else {
         return Err(IndexError::illegal_argument(format!(
@@ -251,10 +246,13 @@ fn wrapped(cause: IndexError, node: &Node) -> IndexError {
 }
 
 pub(super) fn unsupported(query: &str, field: &Field) -> IndexError {
-    IndexError::parsing(
-        format!("[{query}] query does not support [{}]", field.name),
-        field.value.pos,
-    )
+    unsupported_at(query, field, field.value.pos)
+}
+
+/// [`unsupported`] where OpenSearch has read on to `pos`.
+pub(super) fn unsupported_at(query: &str, field: &Field, pos: Pos) -> IndexError {
+    let why = format!("[{query}] query does not support [{}]", field.name);
+    IndexError::parsing(why, pos)
 }
 
 /// A `boost`: a number, or a string holding one.
@@ -356,7 +354,44 @@ pub(super) fn single_field<'a>(query: &str, body: &'a Node) -> Result<&'a Field,
     Ok(field)
 }
 
+/// OpenSearch's error for something at `pos` that is no query.
+pub(super) fn malformed(pos: Pos) -> IndexError {
+    IndexError::parsing("[_na] query malformed, must start with start_object", pos)
+}
+
+/// Where OpenSearch stands after it has read one token of the value at `node`.
+pub(super) fn one_further(node: &Node) -> Pos {
+    match &node.kind {
+        Kind::Array(items) => items.first().map_or(node.end, |item| item.pos),
+        _ => node.pos,
+    }
+}
+
+/// Refuses a list in place of the value of the first field, for which OpenSearch then looks for another field.
+///
+/// # Errors
+///
+/// OpenSearch's `parsing_exception`.
+pub(super) fn no_list(query: &str, body: &Node) -> Result<(), IndexError> {
+    match body.fields().and_then(<[Field]>::first) {
+        Some(field) if matches!(field.value.kind, Kind::Array(_)) => {
+            let name = &field.name;
+            let why = format!(
+                "[{query}] query doesn't support multiple fields, found [{name}] and [null]"
+            );
+            Err(IndexError::parsing(why, one_further(&field.value)))
+        }
+        _ => Ok(()),
+    }
+}
+
 fn term(body: &Node) -> Result<Query, IndexError> {
+    if let Some(Field { value, .. }) = body.fields().and_then(<[Field]>::first)
+        && let Kind::Array(_) = value.kind
+    {
+        let why = "[term] query does not support array of values";
+        return Err(IndexError::parsing(why, value.pos));
+    }
     let field = single_field("term", body)?;
     let (mut boost_value, mut case_insensitive) = (1.0, false);
     let value = match field.value.fields() {
@@ -400,6 +435,15 @@ fn term(body: &Node) -> Result<Query, IndexError> {
     })
 }
 
+/// One of the `values` of `ids`.
+fn id(item: &Node) -> Result<String, IndexError> {
+    if let Kind::Array(_) = item.kind {
+        let why = format!("expected value but got [{}]", item.token());
+        return Err(IndexError::of(ErrorKind::IllegalStateException, why));
+    }
+    super::params::text(item)
+}
+
 fn ids(body: &Node) -> Result<Query, IndexError> {
     let mut boost_value = 1.0;
     let mut values = Vec::new();
@@ -408,11 +452,16 @@ fn ids(body: &Node) -> Result<Query, IndexError> {
             ("values", Kind::Array(items)) => {
                 values = items
                     .iter()
-                    .map(|item| match item.to_value() {
-                        Value::String(text) => text,
-                        other => other.to_string(),
+                    .map(|item| {
+                        id(item).map_err(|why| {
+                            let what = "failed to parse field [values]";
+                            wrapped(
+                                IndexError::x_content(item.pos, "ids", what, Some(why)),
+                                item,
+                            )
+                        })
                     })
-                    .collect();
+                    .collect::<Result<_, _>>()?;
             }
             ("boost", _) => boost_value = boost("ids", &param.value)?,
             ("_name", _) => {}

@@ -3,17 +3,15 @@
 //! `multi_match` for terms and phrases, `wildcard` for patterns, `range`, `exists` and `bool`.
 //! <https://docs.opensearch.org/3.10/query-dsl/full-text/query-string/>
 
-use serde_json::Value;
-
 use super::{
     aliased,
     compile::{Context, compile, shard_error},
-    full_text::{LongSynonyms, no_null, text},
+    full_text::{LongSynonyms, flag, no_null, text},
     fuzzy, limits,
     multi_match::{self, Type},
-    outside,
+    outside, params,
     query::{Query, boost, object, unsupported},
-    refused::Refused,
+    refused::{Refused, Why},
     rewrite::Method,
     simple_query_string::{flags::Flags, syntax as simple},
     uncreated,
@@ -21,7 +19,7 @@ use super::{
 use crate::{
     aggs::zone::Zone,
     error::{ErrorKind, IndexError},
-    json_tree::Node as JsonNode,
+    json_tree::{Field, Kind, Node as JsonNode},
     mapping::Mappings,
 };
 
@@ -120,12 +118,12 @@ impl QueryString {
 pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
     let mut parsed = QueryString::from_url("", None, Operator::Or);
     let (mut query, mut is_escaped) = (None, false);
-    let (mut rewrite, mut fuzzy_rewrite) = (None, None);
+    let (mut rewrite, mut fuzzy_rewrite, mut default_field) = (None, None, None);
     for param in object("query_string", body)? {
         let value = no_null("query_string", param)?;
         match param.name.as_str() {
-            "query" => query = Some(text(value)),
-            "default_field" => parsed.fields = vec![(text(value), 1.0)],
+            "query" => query = Some(only_text("query_string", param)?),
+            "default_field" => default_field = Some(text(value)),
             "fields" => {
                 parsed.fields = multi_match::field_list("query_string", value)?;
                 parsed.listed = true;
@@ -133,9 +131,9 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             "default_operator" => parsed.default_operator = operator(&text(value))?,
             "analyzer" => parsed.analyzer = Some(text(value)),
             "quote_analyzer" => parsed.quote_analyzer = Some(text(value)),
-            "lenient" => parsed.lenient = Some(value.to_value() == Value::Bool(true)),
+            "lenient" => parsed.lenient = Some(flag(value)?),
             "allow_leading_wildcard" => {
-                parsed.allow_leading_wildcard = value.to_value() != Value::Bool(false);
+                parsed.allow_leading_wildcard = flag(value)?;
             }
             "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),
             "type" => parsed.kind = multi_match::kind(value)?,
@@ -152,14 +150,12 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
                 let name = param.name.trim_start_matches("fuzzy_");
                 parsed.fuzzy.set("query_string", name, value)?;
             }
-            "_name"
-            | "analyze_wildcard"
-            | "enable_position_increments"
-            | "max_determinized_states"
-            | "quote_field_suffix" => {}
+            "analyze_wildcard" | "enable_position_increments" => drop(flag(value)?),
+            "max_determinized_states" => drop(params::number::<i32>(value)?),
+            "_name" | "quote_field_suffix" => {}
             "rewrite" => rewrite = Some(Method::parse(&text(value))),
             "fuzzy_rewrite" => fuzzy_rewrite = Some(Method::parse(&text(value))),
-            "escape" => is_escaped = value.to_value() == Value::Bool(true),
+            "escape" => is_escaped = flag(value)?,
             "time_zone" => parsed.zone = Some(Zone::of_query(&text(value))?),
             _ => return Err(unsupported("query_string", param)),
         }
@@ -170,6 +166,12 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             body.end,
         ));
     };
+    if let Some(field) = default_field {
+        if !parsed.fields.is_empty() {
+            return Ok(Refused::because(Why::Fields));
+        }
+        parsed.fields = vec![(field, 1.0)];
+    }
     parsed.query = if is_escaped { escaped(&query) } else { query };
     match (fuzzy_rewrite.transpose(), rewrite.transpose()) {
         (Ok(fuzzy), Ok(rewrite)) => {
@@ -179,6 +181,14 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
         (Err(reason), _) | (_, Err(reason)) => return Ok(Refused::query(None, reason)),
     }
     Ok(Query::QueryString(parsed))
+}
+
+/// The text to search for, no list and no object.
+pub(super) fn only_text(query: &str, param: &Field) -> Result<String, IndexError> {
+    if let Kind::Array(_) | Kind::Object(_) = param.value.kind {
+        return Err(unsupported(query, param));
+    }
+    Ok(text(&param.value))
 }
 
 /// `text` without the syntax in it, as Lucene's `QueryParserBase.escape` writes it.

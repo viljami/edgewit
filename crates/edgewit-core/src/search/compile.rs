@@ -98,13 +98,18 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::Geo {
             field,
             shape,
+            ignore_unmapped,
             boost,
         } => match fields::lookup(ctx.mappings, field) {
             Some(FieldType::GeoPoint) => column(field, Test::Geo(shape.clone()), *boost),
             Some(FieldType::GeoShape(_)) => {
                 constant(super::shape_query::meeting(field, shape), *boost)
             }
-            None => Box::new(EmptyQuery),
+            None if *ignore_unmapped => Box::new(EmptyQuery),
+            None => {
+                let why = format!("failed to find geo field [{field}]");
+                return Err(shard_error(ctx, why));
+            }
             Some(other) => {
                 return Err(shard_error(
                     ctx,

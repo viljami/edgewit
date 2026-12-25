@@ -98,6 +98,7 @@ const fn package(kind: ErrorKind) -> Option<&'static str> {
         ErrorKind::NamedObjectNotFoundException | ErrorKind::XContentParseException => {
             "org.opensearch.core.xcontent."
         }
+        ErrorKind::QueryValidationException => "org.opensearch.index.query.",
         ErrorKind::InvalidShapeException => "org.locationtech.spatial4j.exception.",
         ErrorKind::TooManyClauses | ErrorKind::TooManyNestedClauses => {
             "org.apache.lucene.search.IndexSearcher$"

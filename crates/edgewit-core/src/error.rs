@@ -235,13 +235,9 @@ impl IndexError {
     /// [`IndexError::validation`] with every failure found, numbered from 1.
     #[must_use]
     pub fn validations(failures: &[String]) -> Self {
-        let numbered = failures
-            .iter()
-            .zip(1..)
-            .map(|(failure, n)| format!("{n}: {failure};"));
         Self::of_kind(
             ErrorKind::ActionRequestValidationException,
-            format!("Validation Failed: {}", numbered.collect::<String>()),
+            numbered(failures),
         )
     }
 
@@ -367,7 +363,9 @@ impl IndexError {
     /// This error, which stands for `errors`: OpenSearch shows them as `suppressed`.
     #[must_use]
     pub fn suppressing(mut self, errors: Vec<Self>) -> Self {
-        self.detail.get_or_insert_with(Box::default).suppressed = errors;
+        if !errors.is_empty() {
+            self.detail.get_or_insert_with(Box::default).suppressed = errors;
+        }
         self
     }
 
@@ -464,6 +462,14 @@ impl From<std::io::Error> for IndexError {
         carried::unpack(&err)
             .unwrap_or_else(|| Self::of_kind(ErrorKind::IoException, err.to_string()))
     }
+}
+
+/// Every failure of a validation, numbered from 1: `Validation Failed: 1: <failure>;2: <failure>;`.
+#[must_use]
+pub fn numbered(failures: &[String]) -> String {
+    let each = failures.iter().zip(1..);
+    let listed: Vec<String> = each.map(|(why, n)| format!("{n}: {why};")).collect();
+    format!("Validation Failed: {}", listed.concat())
 }
 
 mod carried;

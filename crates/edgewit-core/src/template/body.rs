@@ -1,155 +1,83 @@
-//! The `PUT /_index_template/{name}` body, and merging a template into a create body (T-149).
+//! What a template says, checked as the body of a new index, and merged into one (T-149).
 
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-use super::{IndexTemplate, data_stream, hidden};
+use super::IndexTemplate;
 use crate::{
     alias,
     analysis::{definitions, params},
-    create_body::CreateBody,
-    error::{ErrorKind, IndexError},
-    json_tree::{self, Field, Kind, Node},
-    suggest,
+    create_body::{self, CreateBody},
+    error::IndexError,
+    mapping::Mappings,
+    settings::{IndexSettings, given::joined},
 };
 
-/// Parses a template body for template `name`, and checks that its `template` is a create body Edgewit accepts.
+/// Refuses a template with settings that cannot be read.
 ///
 /// # Errors
 ///
-/// `invalid_index_template_exception` for a bad name or pattern, `illegal_argument_exception`
-/// without `index_patterns`, `x_content_parse_exception` for an unknown key, `action_request_validation_exception`
-/// for a negative priority, and the create body's errors.
-pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
-    let text = String::from_utf8_lossy(body);
-    let node = json_tree::parse(&text).map_err(|err| {
-        IndexError::of(
-            ErrorKind::JsonParseException,
-            format!("failed to parse the request body: {err}"),
-        )
-    })?;
-    let invalid = |cause: String| {
-        IndexError::of(
-            ErrorKind::InvalidIndexTemplateException,
-            format!("index_template [{name}] invalid, cause [{cause}]"),
-        )
-    };
-    if name.to_lowercase() != name {
-        return Err(invalid(
-            "Validation Failed: 1: name must be lower cased;".into(),
-        ));
-    }
-    let mut template = IndexTemplate::default();
-    for field in node.fields().unwrap_or_default() {
-        let value = field.value.to_value();
-        match field.name.as_str() {
-            "index_patterns" => {
-                template.index_patterns = match value {
-                    Value::String(one) => vec![one],
-                    Value::Array(many) => many
-                        .into_iter()
-                        .filter_map(|item| item.as_str().map(str::to_owned))
-                        .collect(),
-                    _ => return Err(unknown(field)),
-                };
-            }
-            "template" => set_template(&mut template, &field.value)?,
-            "composed_of" => {
-                template.composed_of = value
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|item| item.as_str().map(str::to_owned))
-                    .collect();
-            }
-            "priority" => {
-                let priority = value.as_i64().ok_or_else(|| unknown(field))?;
-                template.priority =
-                    Some(u64::try_from(priority).map_err(|_| {
-                        IndexError::validation("index template priority must be >= 0")
-                    })?);
-            }
-            "version" => template.version = Some(value.as_u64().ok_or_else(|| unknown(field))?),
-            "_meta" => template.meta = Some(value),
-            "data_stream" => template.data_stream = Some(data_stream::parse(&field.value)?),
-            _ => return Err(unknown(field)),
-        }
-    }
-    if template.index_patterns.is_empty() {
-        return Err(IndexError::illegal_argument("Required [index_patterns]"));
-    }
-    for pattern in &template.index_patterns {
-        if pattern.starts_with('_') {
-            return Err(invalid(format!(
-                "Validation Failed: 1: index_pattern [{pattern}] must not start with '_';"
-            )));
-        }
-    }
-    if template.is_global() && template.hides() {
-        return Err(IndexError::validation(hidden::GLOBAL));
-    }
-    Ok(template)
+/// The first setting's own, with the others as `suppressed`.
+pub(super) fn check_values(template: &IndexTemplate) -> Result<(), IndexError> {
+    let settings = template.settings.clone().unwrap_or_default();
+    let read = IndexSettings::read(&Value::Object(settings.into_iter().collect()))?;
+    joined(read.wrong).map_or(Ok(()), Err)
 }
 
-fn unknown(field: &Field) -> IndexError {
-    suggest::unknown_field("index_template", field)
-}
-
-/// Reads `template`'s settings, mappings and aliases, and checks them as a create body; [`check_mappings`] and
-/// [`check_analyzers`] check the rest once the template is complete.
-pub(super) fn set_template(template: &mut IndexTemplate, node: &Node) -> Result<(), IndexError> {
-    let Kind::Object(fields) = &node.kind else {
-        return Err(IndexError::parse("[template] must be an object"));
-    };
-    for field in fields {
-        let value = field.value.to_value();
-        match field.name.as_str() {
-            "settings" => template.settings = Some(flatten(&value)),
-            "mappings" => template.mappings = Some(value),
-            "aliases" => {
-                let aliases = alias::parse_map(&value)?.into_iter();
-                let shown = aliases.map(|(name, alias)| (name, alias.render()));
-                template.aliases = Some(shown.collect());
-            }
-            _ => {
-                return Err(suggest::unknown_field("template", field));
-            }
-        }
-    }
-    CreateBody::read_parts(&own_body(template))?;
-    Ok(())
-}
-
-/// Refuses a composed template whose mappings are larger than its settings allow a new index's to be, or name an analyzer
-/// that it does not define.
+/// Refuses a template with settings, analyzers or mappings that no index can have.
 ///
 /// # Errors
 ///
-/// Those of [`CreateBody::parse`].
-pub(super) fn check_mappings(composed: &IndexTemplate) -> Result<(), IndexError> {
-    CreateBody::parse(&own_body(composed)).map(|_| ())
+/// Those of [`check_settings`] and [`CreateBody::parse`].
+pub(super) fn check_parts(template: &IndexTemplate) -> Result<(), IndexError> {
+    check_settings(template)?;
+    mappings(template).map(drop)
+}
+
+/// Refuses a composed template whose settings cannot be read or define analyzers that cannot be built.
+///
+/// # Errors
+///
+/// Those of [`IndexSettings`].
+pub(super) fn check_settings(composed: &IndexTemplate) -> Result<(), IndexError> {
+    let Some(settings) = composed.settings.clone() else {
+        return Ok(());
+    };
+    let settings = IndexSettings::parse(&Value::Object(settings.into_iter().collect()))?;
+    settings.analyzers()?;
+    settings.order()?;
+    settings.similarities().map(drop)
+}
+
+/// Refuses a composed template with an alias whose filter is not a query.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception`, caused by the query's own.
+pub(super) fn check_filters(composed: &IndexTemplate) -> Result<(), IndexError> {
+    let aliases = composed.aliases.iter().flatten();
+    aliases
+        .filter_map(|(name, alias)| Some((name, alias.get("filter")?)))
+        .try_for_each(|(name, filter)| alias::check_filter(name, filter).map(drop))
 }
 
 /// The mappings of an index that the composed template makes, as `GET /{index}` shows them.
 ///
 /// # Errors
 ///
-/// Those of [`CreateBody::parse`].
+/// Those of [`CreateBody::parse`]: also for mappings that are larger than the settings allow, or name an analyzer that
+/// they do not define.
 pub(super) fn mappings(composed: &IndexTemplate) -> Result<Value, IndexError> {
-    Ok(CreateBody::parse(&own_body(composed))?.mappings.render())
-}
-
-/// Refuses a composed template whose settings define analyzers that cannot be built.
-///
-/// # Errors
-///
-/// Those of [`IndexSettings::analyzers`](crate::settings::IndexSettings::analyzers).
-pub(super) fn check_analyzers(composed: &IndexTemplate) -> Result<(), IndexError> {
-    let body = CreateBody::read_parts(&own_body(composed))?;
-    body.settings.analyzers()?;
-    body.settings.order()?;
-    body.settings.similarities().map(drop)
+    if let Some(mappings) = &composed.mappings {
+        // A create body has its own error for `_doc`.
+        Mappings::parse(mappings).map_err(|error| error.wrapped(create_body::MAPPING))?;
+    }
+    let own = IndexTemplate {
+        aliases: None,
+        ..composed.clone()
+    };
+    Ok(CreateBody::parse(&own_body(&own))?.mappings.render())
 }
 
 /// The create body that `template` alone makes.

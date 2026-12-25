@@ -7,13 +7,18 @@ use std::cmp::Ordering;
 
 use serde_json::Value;
 
-use super::query::{Query, boost, object};
+use super::{
+    full_text::{flag, text},
+    query::{Query, boost, object},
+    refused::{Refused, Why},
+    shape_query::Validation,
+};
 use crate::{
     aggs::render::java_double,
     error::IndexError,
     geo::{
         self, Point, Shape,
-        bounds::{CORNERS, Sides},
+        bounds::{Bounds, CORNERS, Sides},
         cell::Grid,
         distance::Distance,
     },
@@ -21,7 +26,127 @@ use crate::{
 };
 
 /// The parameters both queries take besides the field.
-const COMMON: &[&str] = &["boost", "_name", "validation_method", "ignore_unmapped"];
+#[derive(Default)]
+struct Common {
+    boost: Option<f32>,
+    validation: Validation,
+    ignore_unmapped: bool,
+}
+
+impl Common {
+    /// Reads `param` of `query`; `false` for one that it does not know.
+    fn read(&mut self, query: &str, param: &Field) -> Result<bool, IndexError> {
+        match param.name.as_str() {
+            "boost" => self.boost = Some(boost(query, &param.value)?),
+            "validation_method" => self.validation = validated(&param.value)?,
+            "ignore_unmapped" => self.ignore_unmapped = flag(&param.value)?,
+            "_name" => {}
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    /// The query on `field` for `shape`, which has its corners or its centre at `degrees`.
+    fn query(self, name: &str, field: &Field, shape: Shape, degrees: &[Degree]) -> Query {
+        let mut outside = degrees.iter().filter(|degree| !degree.is_on_map());
+        let field = field.name.clone();
+        let Some(first) = outside
+            .clone()
+            .min_by_key(|degree| degree.name != "latitude")
+        else {
+            return Query::Geo {
+                field,
+                shape,
+                ignore_unmapped: self.ignore_unmapped,
+                boost: self.boost.unwrap_or(1.0),
+            };
+        };
+        let why = if self.validation == Validation::IgnoreMalformed {
+            Why::Argument(first.refusal())
+        } else {
+            let faults = outside.by_ref().map(|degree| {
+                let Degree {
+                    of,
+                    name: axis,
+                    value,
+                } = degree;
+                format!("[{name}] {of} {axis} is invalid: {}", java_double(*value))
+            });
+            Why::Places(faults.collect())
+        };
+        Query::Refused(Refused {
+            field: Some(field),
+            why,
+        })
+    }
+}
+
+/// A latitude or a longitude in a query.
+struct Degree {
+    /// What of the shape it is.
+    of: &'static str,
+    name: &'static str,
+    value: f64,
+}
+
+impl Degree {
+    const fn latitude(of: &'static str, value: f64) -> Self {
+        let name = "latitude";
+        Self { of, name, value }
+    }
+
+    const fn longitude(of: &'static str, value: f64) -> Self {
+        let name = "longitude";
+        Self { of, name, value }
+    }
+
+    fn most(&self) -> f64 {
+        if self.name == "latitude" { 90.0 } else { 180.0 }
+    }
+
+    fn is_on_map(&self) -> bool {
+        self.value.abs() <= self.most()
+    }
+
+    /// What OpenSearch says of it when it goes to the shape unchecked.
+    fn refusal(&self) -> String {
+        let (name, most) = (self.name, java_double(self.most()));
+        let value = java_double(self.value);
+        format!("invalid {name} {value}; must be between -{most} and {most}")
+    }
+}
+
+/// How to take places that are out of range.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` for a name that is none.
+pub(super) fn validated(value: &Node) -> Result<Validation, IndexError> {
+    let given = text(value);
+    match given.to_uppercase().as_str() {
+        "STRICT" => Ok(Validation::Strict),
+        "IGNORE_MALFORMED" => Ok(Validation::IgnoreMalformed),
+        "COERCE" => Ok(Validation::Coerce),
+        _ => Err(IndexError::illegal_argument(format!(
+            "operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not [{given}]"
+        ))),
+    }
+}
+
+/// `bounds` with its corners brought into range, as `coerce` asks. A box as wide as the world stays so.
+fn coerced(bounds: &Bounds) -> Bounds {
+    let width = bounds.right - bounds.left;
+    let is_whole = width > 0.0 && width.rem_euclid(360.0) == 0.0;
+    let corner = |lat, lon| Point { lat, lon }.wrapped();
+    let top = corner(bounds.top, bounds.left);
+    let bottom = corner(bounds.bottom, bounds.right);
+    Bounds {
+        top: top.lat,
+        left: if is_whole { -180.0 } else { top.lon },
+        bottom: bottom.lat,
+        right: if is_whole { 180.0 } else { bottom.lon },
+    }
+}
 
 /// Parses `geo_bounding_box`: corners as `top_left` and `bottom_right` (or `top_right` and `bottom_left`), or as
 /// `top`, `left`, `bottom` and `right`.
@@ -31,12 +156,11 @@ const COMMON: &[&str] = &["boost", "_name", "validation_method", "ignore_unmappe
 /// OpenSearch's `parsing_exception` for a missing field, an unknown parameter or a bad corner.
 pub fn bounding_box(body: &Node) -> Result<Query, IndexError> {
     const NAME: &str = "geo_bounding_box";
-    let (mut field, mut weight) = (None, 1.0);
+    let (mut field, mut common) = (None, Common::default());
     for param in object(NAME, body)? {
         match param.name.as_str() {
-            "boost" => weight = boost(NAME, &param.value)?,
-            "type" => {}
-            name if COMMON.contains(&name) => {}
+            "type" => executed(&param.value)?,
+            _ if common.read(NAME, param)? => {}
             _ if field.is_none() => field = Some(param),
             _ => return Err(unexpected(NAME, param)),
         }
@@ -71,11 +195,27 @@ pub fn bounding_box(body: &Node) -> Result<Query, IndexError> {
     if let Some(reason) = empty_box(bounds.top, bounds.left, bounds.bottom, bounds.right) {
         return Err(IndexError::illegal_argument(reason));
     }
-    Ok(Query::Geo {
-        field: field.name.clone(),
-        shape: Shape::Box(bounds),
-        boost: weight,
-    })
+    let bounds = match common.validation {
+        Validation::Coerce => coerced(&bounds),
+        _ => bounds,
+    };
+    let degrees = [
+        Degree::latitude("top", bounds.top),
+        Degree::longitude("left", bounds.left),
+        Degree::latitude("bottom", bounds.bottom),
+        Degree::longitude("right", bounds.right),
+    ];
+    Ok(common.query(NAME, field, Shape::Box(bounds), &degrees))
+}
+
+/// Checks the `type` of a box, how it is to be run, which changes nothing.
+fn executed(value: &Node) -> Result<(), IndexError> {
+    let given = text(value);
+    if ["memory", "indexed"].contains(&given.as_str()) {
+        return Ok(());
+    }
+    let why = format!("no type can be parsed from ordinal {given}");
+    Err(IndexError::illegal_argument(why))
 }
 
 /// Why the box has no inside, in OpenSearch's words.
@@ -105,10 +245,10 @@ fn empty_box(top: f64, left: f64, bottom: f64, right: f64) -> Option<String> {
 /// OpenSearch's `parsing_exception` for a missing field or distance, an unknown parameter or a bad point.
 pub fn distance(body: &Node) -> Result<Query, IndexError> {
     const NAME: &str = "geo_distance";
-    let (mut field, mut weight, mut metres, mut unit) = (None, 1.0, None, 1.0);
+    let (mut field, mut common) = (None, Common::default());
+    let (mut metres, mut unit) = (None, 1.0);
     for param in object(NAME, body)? {
         match param.name.as_str() {
-            "boost" => weight = boost(NAME, &param.value)?,
             "distance" => {
                 let text = match &param.value.kind {
                     Kind::String(text) => text.clone(),
@@ -127,8 +267,8 @@ pub fn distance(body: &Node) -> Result<Query, IndexError> {
                     IndexError::illegal_argument(format!("No distance unit match [{name}]"))
                 })?;
             }
-            "distance_type" => {}
-            name if COMMON.contains(&name) => {}
+            "distance_type" => measured(&param.value)?,
+            _ if common.read(NAME, param)? => {}
             _ if field.is_none() => field = Some(param),
             _ => return Err(unexpected(NAME, param)),
         }
@@ -143,14 +283,36 @@ pub fn distance(body: &Node) -> Result<Query, IndexError> {
         IndexError::parsing("geo_distance requires 'distance' to be specified", body.end)
     })?;
     let metres = geo::distance::metres_in(&metres, unit)?;
-    Ok(Query::Geo {
-        field: field.name.clone(),
-        shape: Shape::Circle {
-            centre: centre(field)?,
-            metres,
-        },
-        boost: weight,
-    })
+    if metres <= 0.0 {
+        let why = "distance must be greater than zero";
+        return Err(IndexError::illegal_argument(why));
+    }
+    if metres.is_nan() {
+        return Ok(Query::Refused(Refused {
+            field: Some(field.name.clone()),
+            why: Why::Argument("radiusMeters: 'NaN' is invalid".to_owned()),
+        }));
+    }
+    let centre = match common.validation {
+        Validation::Coerce => centre(field)?.wrapped(),
+        _ => centre(field)?,
+    };
+    let degrees = [
+        Degree::latitude("center point", centre.lat),
+        Degree::longitude("center point", centre.lon),
+    ];
+    let circle = Shape::Circle { centre, metres };
+    Ok(common.query(NAME, field, circle, &degrees))
+}
+
+/// Checks the `distance_type` of a circle, which changes nothing: Lucene measures along an arc.
+fn measured(value: &Node) -> Result<(), IndexError> {
+    let given = text(value).to_lowercase();
+    if ["plane", "arc"].contains(&given.as_str()) {
+        return Ok(());
+    }
+    let why = format!("No geo distance for [{given}]");
+    Err(IndexError::illegal_argument(why))
 }
 
 /// Parses `_geo_bucket`, a query of Edgewit's own: the documents in one bucket of a `geo_distance`, `geohash_grid` or
@@ -168,6 +330,7 @@ pub fn bucket(body: &Node) -> Result<Query, IndexError> {
     Ok(Query::Geo {
         field: field.to_owned(),
         shape,
+        ignore_unmapped: true,
         boost: 1.0,
     })
 }
@@ -221,20 +384,16 @@ fn centre(field: &Field) -> Result<Point, IndexError> {
     {
         return Err(IndexError::number_format(text));
     }
-    geo::parse(&value, &field.name).map_err(|refusal| match refusal {
+    geo::parse_any(&value).map_err(|refusal| match refusal {
         geo::Refusal::Malformed(why) if why.starts_with("unsupported symbol") => {
             IndexError::parse(why.clone()).with_caused_by(IndexError::illegal_argument(why))
         }
-        geo::Refusal::Malformed(why) => IndexError::parse(why),
-        geo::Refusal::OutOfRange(why) => IndexError::parsing(
-            format!("failed to parse [geo_distance] query. {why}"),
-            field.value.pos,
-        ),
+        geo::Refusal::Malformed(why) | geo::Refusal::OutOfRange(why) => IndexError::parse(why),
     })
 }
 
 fn point(query: &str, field: &Field) -> Result<Point, IndexError> {
-    geo::parse(&field.value.to_value(), &field.name).map_err(|refusal| {
+    geo::parse_any(&field.value.to_value()).map_err(|refusal| {
         let cause = match refusal {
             geo::Refusal::Malformed(cause) | geo::Refusal::OutOfRange(cause) => cause,
         };

@@ -44,6 +44,7 @@ pub fn terms(body: &Node) -> Result<Query, IndexError> {
                         field.value.pos,
                     ));
                 }
+                listed(&field.name, &field.value, items)?;
                 let values = items.iter().map(Node::to_value).collect();
                 found = Some((field.name.clone(), Some(values)));
             }
@@ -72,6 +73,35 @@ pub fn terms(body: &Node) -> Result<Query, IndexError> {
         values,
         boost: weight,
     }))
+}
+
+/// Refuses `items`, the terms of `field` in `list`, when one is a `null` or a list. OpenSearch takes the end of a list among
+/// them for the end of them all, and refuses what comes after it.
+fn listed(field: &str, list: &Node, items: &[Node]) -> Result<(), IndexError> {
+    for (item, at) in items.iter().zip(1..) {
+        match &item.kind {
+            Kind::Null => {
+                let why = "No value specified for terms query";
+                return Err(IndexError::parsing(why, item.pos));
+            }
+            Kind::Array(inner) => {
+                listed(field, item, inner)?;
+                let (next, pos) = items.get(at).map_or(("END_ARRAY", list.closes()), |next| {
+                    (next.token(), next.pos)
+                });
+                let why = match next {
+                    "END_ARRAY" | "VALUE_NULL" => {
+                        format!("[terms] unknown token [{next}] after [{field}]")
+                    }
+                    "START_ARRAY" => "[terms] query does not support multiple fields".to_owned(),
+                    _ => format!("[terms] query does not support [{field}]"),
+                };
+                return Err(IndexError::parsing(why, pos));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// Refuses a `value_type` but `default`.

@@ -18,6 +18,8 @@ pub enum ErrorKind {
     /// A write or read of an index whose `_routing` is required, without a `routing` (400, ADR 0097).
     RoutingMissingException,
     ActionRequestValidationException,
+    /// Parts of a query that do not go together, or places that are not on the map (ADR 0284).
+    QueryValidationException,
     /// Edgewit's or OpenSearch's own check of a change, such as the shard limit (ADR 0133).
     ValidationException,
     XContentParseException,
@@ -188,6 +190,7 @@ impl ErrorKind {
             Self::DocumentMissingException => "document_missing_exception",
             Self::RoutingMissingException => "routing_missing_exception",
             Self::ActionRequestValidationException => "action_request_validation_exception",
+            Self::QueryValidationException => "query_validation_exception",
             Self::ValidationException => "validation_exception",
             Self::XContentParseException => "x_content_parse_exception",
             Self::NamedObjectNotFoundException => "named_object_not_found_exception",

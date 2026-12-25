@@ -10,7 +10,7 @@ use tantivy::{DocAddress, DocId, DocSet, Score, Searcher, TERMINATED, query::Ena
 use super::{
     boolean::scores,
     compile::{Compiled, Context},
-    full_text::text,
+    full_text::{flag, text},
     knn::Near,
     named,
     query::{self, Query, boost, unsupported},
@@ -189,14 +189,19 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         match param.name.as_str() {
             "path" => path = Some(text(&param.value)),
             "query" if param.value.kind == Kind::Null => {}
+            "query" if param.value.kind == Kind::Array(Vec::new()) => {}
             "query" => {
+                if let Kind::Array(_) = param.value.kind {
+                    let pos = query::one_further(&param.value);
+                    return Err(query::unsupported_at("nested", param, pos));
+                }
                 let (query, found) = named::collecting(|| query::inner("nested", param));
                 inner = Some(query?);
                 named = found;
             }
             "boost" => weight = boost("nested", &param.value)?,
             "score_mode" => score_mode = ScoreMode::parse(&text(&param.value))?,
-            "ignore_unmapped" => ignore_unmapped = text(&param.value) == "true",
+            "ignore_unmapped" => ignore_unmapped = flag(&param.value)?,
             "inner_hits" => inner_hits = Some(Box::new(inner_hits::parse(&param.value)?)),
             "_name" => {}
             _ => return Err(unsupported("nested", param)),

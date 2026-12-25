@@ -127,12 +127,12 @@ impl Alias {
         Value::Object(out)
     }
 
-    /// The filter as a query.
+    /// The filter as a query. One that an earlier version took and this one refuses matches nothing: the alias must not
+    /// show the documents that it was to leave out.
     #[must_use]
     pub fn query(&self) -> Option<Query> {
-        self.filter
-            .as_ref()
-            .and_then(|filter| parse_query(filter).ok())
+        let filter = self.filter.as_ref()?;
+        Some(parse_query(filter).unwrap_or(Query::MatchNone))
     }
 }
 
@@ -181,9 +181,10 @@ pub fn validate_name(name: &str) -> Result<(), IndexError> {
 }
 
 /// Checks that `filter` is a query Edgewit parses.
-fn check_filter(name: &str, filter: &Value) -> Result<Value, IndexError> {
-    parse_query(filter).map_err(|_| {
+pub(crate) fn check_filter(name: &str, filter: &Value) -> Result<Value, IndexError> {
+    parse_query(filter).map_err(|why| {
         IndexError::illegal_argument(format!("failed to parse filter for alias [{name}]"))
+            .with_caused_by(why)
     })?;
     Ok(filter.clone())
 }

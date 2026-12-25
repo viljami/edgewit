@@ -4,10 +4,12 @@
 //! <https://docs.opensearch.org/3.10/im-plugin/index-templates/>
 
 pub mod body;
+mod checks;
 pub mod component;
 mod data_stream;
 pub mod hidden;
 pub mod legacy;
+mod read;
 pub mod simulate;
 pub(crate) mod store;
 
@@ -19,7 +21,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-pub use self::body::{merge, parse};
+pub use self::body::merge;
 use self::store::Store;
 use crate::{
     catalog::glob_matches,
@@ -54,6 +56,22 @@ pub struct IndexTemplate {
     /// The timestamp field of the data streams this template makes (ADR 0130); `None` makes indices.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data_stream: Option<String>,
+}
+
+/// Parses a template body for template `name`. Whether an index can be made from it says [`Templates::check_composed`].
+///
+/// # Errors
+///
+/// `x_content_parse_exception` for an unknown key or a value of the wrong kind, `illegal_argument_exception` without
+/// `index_patterns`, `action_request_validation_exception` for a negative priority or a template that hides every index,
+/// and `invalid_index_template_exception` for a bad name, pattern or setting.
+pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
+    let mut template = read::index_template(body)?;
+    if template.is_global() && template.hides() {
+        return Err(IndexError::validation(hidden::GLOBAL));
+    }
+    checks::check(name, &mut template)?;
+    Ok(template)
 }
 
 impl IndexTemplate {

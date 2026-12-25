@@ -3,13 +3,11 @@
 //! `query_string` has too, and runs as those do.
 //! <https://docs.opensearch.org/3.10/query-dsl/full-text/simple-query-string/>
 
-use serde_json::Value;
-
 use super::{
-    full_text::{long_synonyms, no_null, text},
+    full_text::{flag, long_synonyms, no_null, text},
     multi_match,
     query::{Query, boost, object},
-    query_string::{QueryString, operator},
+    query_string::{QueryString, only_text, operator},
 };
 use crate::{error::IndexError, json_tree::Node};
 
@@ -29,11 +27,11 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     for param in object("simple_query_string", body)? {
         let value = no_null("simple_query_string", param)?;
         match param.name.as_str() {
-            "query" => query = Some(text(value)),
+            "query" => query = Some(only_text("simple_query_string", param)?),
             "fields" => parsed.fields = multi_match::field_list("simple_query_string", value)?,
             "default_operator" => parsed.default_operator = operator(&text(value))?,
             "analyzer" => parsed.analyzer = Some(text(value)),
-            "lenient" => parsed.lenient = Some(value.to_value() == Value::Bool(true)),
+            "lenient" => parsed.lenient = Some(flag(value)?),
             "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),
             "boost" => parsed.boost = boost("simple_query_string", value)?,
             "flags" => flags = Flags::parse(value)?,
@@ -42,7 +40,8 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
                 parsed.fuzzy.set("simple_query_string", name, value)?;
             }
             "auto_generate_synonyms_phrase_query" => parsed.long_synonyms = long_synonyms(value)?,
-            "_name" | "analyze_wildcard" | "quote_field_suffix" => {}
+            "analyze_wildcard" => drop(flag(value)?),
+            "_name" | "quote_field_suffix" => {}
             name => {
                 return Err(IndexError::parsing(
                     format!("[simple_query_string] unsupported field [{name}]"),

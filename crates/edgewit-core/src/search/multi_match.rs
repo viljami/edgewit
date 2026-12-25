@@ -10,8 +10,8 @@ use super::{
     cross_fields,
     dis_max::DisMax,
     full_text::{
-        LongSynonyms, Match, MatchPhrase, Operator, long_synonyms, no_null, operator, slop, text,
-        zero_terms,
+        LongSynonyms, Match, MatchPhrase, Operator, flag, long_synonyms, no_null, operator, scalar,
+        slop, text, zero_terms,
     },
     fuzzy,
     phrase_prefix::{MAX_EXPANSIONS, PhrasePrefix},
@@ -126,7 +126,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     for param in object("multi_match", body)? {
         let value = no_null("multi_match", param)?;
         match param.name.as_str() {
-            "query" => parsed.query = value.to_value(),
+            "query" => parsed.query = scalar("multi_match", param)?.to_value(),
             "fields" => parsed.fields = field_list("multi_match", value)?,
             "type" => parsed.kind = kind(value)?,
             "tie_breaker" => parsed.tie_breaker = Some(number(value)?),
@@ -140,9 +140,12 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
                 }
             }
             "zero_terms_query" => parsed.zero_terms_all = zero_terms(value)?,
-            "lenient" => parsed.lenient = Some(value.to_value() == Value::Bool(true)),
+            "lenient" => parsed.lenient = Some(flag(value)?),
             "boost" => parsed.boost = boost("multi_match", value)?,
-            "cutoff_frequency" => unfit = Some("cutoff_frequency"),
+            "cutoff_frequency" => {
+                number(value)?;
+                unfit = Some("cutoff_frequency");
+            }
             "auto_generate_synonyms_phrase_query" => parsed.long_synonyms = long_synonyms(value)?,
             "_name" => {}
             _ if fuzzy.set("multi_match", param)? => {}
@@ -200,7 +203,7 @@ pub(super) fn weighted(query: &str, names: Vec<String>) -> Result<Vec<(String, f
     let mut fields: Vec<(String, f32)> = Vec::new();
     for name in names {
         let before = |name: &str| fields.iter().position(|(other, _)| other == name);
-        let (name, at, weight) = if let Some((name, weight)) = name.rsplit_once('^') {
+        let (name, at, weight) = if let Some((name, weight)) = name.split_once('^') {
             let weight = weight.parse().map_err(|_| java_number::refusal(weight))?;
             (name.to_owned(), before(name), not_negative(query, weight)?)
         } else {
