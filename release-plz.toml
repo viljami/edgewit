@@ -54,6 +54,7 @@ changelog_include = [
   "edgewit-cluster",
   "edgewit-core",
   "edgewit-crypto",
+  "edgewit-hunspell",
   "edgewit-metrics",
   "edgewit-notifications",
   "edgewit-objectstore",
@@ -87,6 +88,10 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-crypto"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-hunspell"
 version_group = "edgewit"
 
 [[package]]
@@ -129,10 +134,5 @@ git_only = false
 
 [[package]]
 name = "edgewit-testkit-ports"
-release = false
-git_only = false
-
-[[package]]
-name = "edgewit-hunspell"
 release = false
 git_only = false
