@@ -63,6 +63,10 @@ impl<'de> Deserialize<'de> for IndexMeta {
         let mut meta = Self::deserialize(deserializer)?;
         meta.mappings.skips = meta.settings.lenient.skips();
         meta.mappings.knn = meta.settings.knn();
+        let similarities = meta.settings.similarities().map_err(|error| {
+            de::Error::custom(format!("index [{}]: {}", meta.name, error.reason))
+        })?;
+        meta.mappings.similarities = similarities;
         meta.rebuild_analyzers().map_err(|error| {
             de::Error::custom(format!("index [{}]: {}", meta.name, error.reason))
         })?;
@@ -81,6 +85,7 @@ impl IndexMeta {
             .update(update, &self.name, &self.uuid, &self.mappings, self.closed)?;
         self.mappings.skips = self.settings.lenient.skips();
         self.mappings.knn = self.settings.knn();
+        self.mappings.similarities = self.settings.similarities()?;
         if self.closed {
             self.mappings.bind(&self.settings.analyzers()?)
         } else {

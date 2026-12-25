@@ -53,6 +53,7 @@ impl Mappings {
         bind_properties(&mut self.properties, analyzers, self.knn)?;
         contexts::check(self)?;
         self.check_counters(&self.options)?;
+        self.check_similarities(&self.options)?;
         self.check_normalizers(&self.options)
     }
 }

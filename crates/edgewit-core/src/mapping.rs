@@ -10,6 +10,7 @@ use crate::{
     analysis::{params, registry::Analyzers},
     decimal::Factor,
     error::IndexError,
+    similarity::Similarities,
 };
 
 pub use access::Unindexed;
@@ -68,6 +69,9 @@ pub struct Mappings {
     /// The analyzers of the index, which its settings define.
     #[serde(skip, default = "Analyzers::builtin")]
     pub analyzers: Arc<Analyzers>,
+    /// The similarities of the index, which its settings define.
+    #[serde(skip)]
+    pub similarities: Arc<Similarities>,
     /// What the index leaves out of a document instead of refusing it, which its settings keep.
     #[serde(skip)]
     pub skips: Skips,
@@ -232,12 +236,7 @@ impl Mappings {
             options: update.options,
             detection: update.detection,
             routing_required: update.routing_required.unwrap_or(false),
-            follows_options: true,
-            unindexed: Unindexed::default(),
-            analyzers: Analyzers::builtin(),
-            skips: Skips::default(),
-            knn: SearchedBy::default(),
-            restricted: None,
+            ..Self::default()
         })
     }
 

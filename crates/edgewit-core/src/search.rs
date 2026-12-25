@@ -345,4 +345,4 @@ fn sort_specs(first: &str, request: &SearchRequest) -> Result<Vec<SortSpec>, Ind
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

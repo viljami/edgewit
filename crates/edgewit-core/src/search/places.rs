@@ -14,13 +14,14 @@ use super::{
     },
     pairs,
     spans::{self, Part},
-    text::{doc_freq, stats_of, text_term},
+    text::{held_by, stats_of, text_term},
 };
 use crate::{
     analysis::kept::LONGEST,
     error::IndexError,
     fields,
     mapping::{FieldType, Mappings, typing::Typed, words::STARTS},
+    similarity::Held,
     stop::Pace,
 };
 
@@ -87,6 +88,7 @@ pub fn compile(ctx: &Context<'_>, query: &Places) -> Result<Compiled, IndexError
 /// and else they are synonyms.
 fn found(ctx: &Context<'_>, path: &str, places: &[Place], query: &Places, apart: bool) -> Compiled {
     let stats = stats_of(ctx, path);
+    let held = |term: &Term| held_by(ctx, stats.weighing, term);
     let clause = |places: &[Place]| -> Clause {
         let mut found = Clause {
             boost: query.boost,
@@ -110,12 +112,8 @@ fn found(ctx: &Context<'_>, path: &str, places: &[Place], query: &Places, apart:
                     words: vec![word.clone()],
                     position: 0,
                 }]);
-                one.doc_freqs = one
-                    .terms
-                    .iter()
-                    .map(|(term, _)| doc_freq(ctx, term))
-                    .collect();
-                one.idf = stats.phrase_idf(&one.doc_freqs);
+                one.held = one.terms.iter().map(|(term, _)| held(term)).collect();
+                one.idf = stats.phrase_idf(&one.held);
                 one
             });
             words.collect()
@@ -126,24 +124,27 @@ fn found(ctx: &Context<'_>, path: &str, places: &[Place], query: &Places, apart:
             words.sort_unstable();
             let mut one = clause(&[Place { words, position: 0 }]);
             let words = place.words.iter();
-            let most = words
-                .map(|word| doc_freq(ctx, &text_term(ctx, path, word)))
-                .max()
-                .unwrap_or(0);
-            one.doc_freqs = vec![most];
-            one.idf = stats.idf(most);
+            let together = words.fold(Held::default(), |sum, word| {
+                let one = held(&text_term(ctx, path, word));
+                Held {
+                    documents: sum.documents.max(one.documents),
+                    occurrences: sum.occurrences + one.occurrences,
+                }
+            });
+            one.held = vec![together];
+            one.idf = stats.idf(together.documents);
             vec![one]
         }
         places => {
             let mut phrase = clause(places);
             let words = places.iter().flat_map(|place| &place.words);
-            phrase.doc_freqs = words
-                .map(|word| doc_freq(ctx, &text_term(ctx, path, word)))
+            phrase.held = words
+                .map(|word| held(&text_term(ctx, path, word)))
                 .collect();
             if !phrase.others.is_empty() {
-                phrase.doc_freqs.retain(|doc_freq| *doc_freq > 0);
+                phrase.held.retain(|term| term.documents > 0);
             }
-            phrase.idf = stats.phrase_idf(&phrase.doc_freqs);
+            phrase.idf = stats.phrase_idf(&phrase.held);
             vec![phrase]
         }
     };

@@ -186,3 +186,6 @@ fn with_separators(ways: &Automaton, separator: Option<u8>) -> Automaton {
     }
     result
 }
+
+#[cfg(test)]
+mod tests;

@@ -16,7 +16,7 @@ use super::{
     places::{Place, phrase_freq, shared, sloppy_freq},
     u32_f32,
 };
-use crate::stop::Pace;
+use crate::{similarity::Terms, stop::Pace};
 
 /// One clause's documents: a term's, or those where a phrase's terms all occur (in order, within the slop).
 pub struct ClauseDocs {
@@ -27,6 +27,8 @@ pub struct ClauseDocs {
     shared: Vec<usize>,
     /// Lucene's `BM25Scorer.weight`: the boosts, then the idf, in `f32`.
     weight: f32,
+    /// What scores the clause instead of its weight, with a formula other than BM25.
+    terms: Option<Terms>,
     doc: DocId,
     freq: f32,
     /// Each term's positions in the document being checked, kept to reuse their memory.
@@ -35,12 +37,13 @@ pub struct ClauseDocs {
 
 impl ClauseDocs {
     /// Positioned on the first match; with no postings (a term missing from the segment) the clause matches nothing.
-    pub fn new(postings: Vec<Place>, clause: Clause, weight: f32) -> Self {
+    pub fn new(postings: Vec<Place>, clause: Clause, weight: f32, terms: Option<Terms>) -> Self {
         let mut docs = Self {
             postings,
             shared: shared(&clause),
             clause,
             weight,
+            terms,
             doc: 0,
             freq: 0.0,
             positions: Vec::new(),
@@ -150,7 +153,15 @@ impl ClauseDocs {
             .unwrap_or(0)
     }
 
-    /// The clause's score at its current document, whose length decodes through `norm_inverse`.
+    /// The clause's score at its current document, whose length is kept as `length`.
+    pub fn score_at(&self, length: u8, cache: &[f32; 256]) -> f32 {
+        match &self.terms {
+            Some(terms) => terms.score(self.freq, length),
+            None => self.score(cache[usize::from(length)]),
+        }
+    }
+
+    /// The clause's score by BM25 at its current document, whose length decodes through `norm_inverse`.
     pub fn score(&self, norm_inverse: f32) -> f32 {
         self.weight - self.weight / (1.0 + self.freq * norm_inverse)
     }
@@ -197,8 +208,7 @@ impl TextScorer {
             let doc = clause.seek(target);
             if doc != TERMINATED {
                 let length = self.norms.as_ref().map_or(0, |norms| norms.first(doc));
-                let norm_inverse = self.cache[usize::from(int_to_byte4(length))];
-                self.score = f32_of(f64::from(clause.score(norm_inverse)));
+                self.score = clause.score_at(int_to_byte4(length), &self.cache);
             }
             self.doc = doc;
             return doc;
@@ -232,12 +242,12 @@ impl TextScorer {
                 continue;
             }
             let length = self.norms.as_ref().map_or(0, |norms| norms.first(doc));
-            let norm_inverse = self.cache[usize::from(int_to_byte4(length))];
+            let length = int_to_byte4(length);
             let sum: f64 = self
                 .clauses
                 .iter()
                 .filter(|clause| clause.doc == doc)
-                .map(|clause| f64::from(clause.score(norm_inverse)))
+                .map(|clause| f64::from(clause.score_at(length, &self.cache)))
                 .sum();
             self.doc = doc;
             self.score = f32_of(sum);

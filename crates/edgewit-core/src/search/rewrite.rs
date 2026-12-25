@@ -11,9 +11,13 @@ use super::{
     fuzzy::keyword::{self, KeywordTerms},
     limits,
     statistics::Key,
-    text::{doc_freq, stats_of},
+    text::{doc_freq, held_by, stats_of},
 };
-use crate::{error::IndexError, fields, mapping::words::Weighing};
+use crate::{
+    error::IndexError,
+    fields,
+    similarity::{Formula, Held},
+};
 
 /// A `rewrite` method.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,29 +136,39 @@ pub fn scored(
         once_stats(ctx, field, path).map_err(|error| shard_error(ctx, error.to_string()))?
     };
     if let Method::TopBoost(_) = method {
-        stats.weighing = Weighing::Boost;
+        stats.weighing.formula = Formula::Boost;
     }
-    let mut doc_freqs: Vec<u64> = terms.iter().map(|(term, _)| doc_freq(ctx, term)).collect();
+    let held = |term: &Term| {
+        if is_text {
+            held_by(ctx, stats.weighing, term)
+        } else {
+            Held::once(doc_freq(ctx, term))
+        }
+    };
+    let mut held: Vec<Held> = terms.iter().map(|(term, _)| held(term)).collect();
     if let Method::TopBlended(_) = method {
         // Lucene's `BlendedTermQuery`.
-        let largest = doc_freqs.iter().copied().max().unwrap_or(0);
-        doc_freqs.fill(largest);
+        let documents = held.iter().map(|term| term.documents).max().unwrap_or(0);
+        let occurrences = held.iter().map(|term| term.occurrences).sum();
+        held.fill(Held {
+            documents,
+            occurrences,
+        });
     }
-    let terms = terms.into_iter().zip(doc_freqs);
+    let terms = terms.into_iter().zip(held);
     if !is_text {
-        let terms = terms.map(|((term, boost), doc_freq)| (term, boost * stats.idf(doc_freq)));
+        let terms = terms.map(|((term, boost), held)| (term, stats.once(held, boost)));
         return Ok(Box::new(KeywordTerms {
             field,
             terms: terms.collect(),
-            norm_inverse: KeywordTerms::norm_inverse(stats),
         }));
     }
-    let clauses = terms.map(|((term, boost), doc_freq)| Clause {
+    let clauses = terms.map(|((term, boost), held)| Clause {
         others: Vec::new(),
         terms: vec![(term, 0)],
         boost,
-        idf: stats.idf(doc_freq),
-        doc_freqs: vec![doc_freq],
+        idf: stats.idf(held.documents),
+        held: vec![held],
         slop: 0,
     });
     Ok(Box::new(TextQuery {

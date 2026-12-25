@@ -5,12 +5,12 @@ use tantivy::query::EmptyQuery;
 use super::shown_word;
 use crate::{
     error::IndexError,
-    mapping::words::Weighing,
     search::{
         bm25::{Stats, combined},
         compile::{Compiled, Context},
-        text::{doc_freq, stats_of, text_term},
+        text::{held_by, stats_of, text_term},
     },
+    similarity::{Held, Weighing},
 };
 
 /// A word in several `text` fields that count as one: Lucene's `CombinedFieldQuery`.
@@ -32,28 +32,32 @@ pub fn compile(ctx: &Context<'_>, word: &Word) -> Result<Compiled, IndexError> {
         weighing: weighing(ctx, word)?,
         ..Stats::default()
     };
-    let mut most = 0;
+    let mut held = Held::default();
     let mut fields = Vec::with_capacity(word.fields.len());
     for (path, weight) in &word.fields {
         let own = stats_of(ctx, path);
         let term = text_term(ctx, path, &word.word);
-        most = doc_freq(ctx, &term).max(most);
+        let of_field = held_by(ctx, stats.weighing, &term);
+        held.documents = held.documents.max(of_field.documents);
+        held.occurrences = combined::added(held.occurrences, of_field.occurrences, *weight);
         stats.doc_count = stats.doc_count.max(own.doc_count);
         stats.add_words(own.sum_total_term_freq, *weight);
         fields.push(combined::Field {
             path: path.clone(),
             weight: *weight,
             term,
+            length: own.weighing.length,
         });
     }
-    if most == 0 {
+    if held.documents == 0 {
         return Ok(Box::new(EmptyQuery));
     }
+    held.occurrences = held.occurrences.max(1);
     Ok(Box::new(combined::CombinedQuery {
         field: ctx.schema.text,
         fields,
-        idf: stats.idf(most),
-        doc_freq: most,
+        idf: stats.idf(held.documents),
+        held,
         stats,
         shown: shown_word(word),
     }))
@@ -72,9 +76,7 @@ fn weighing(ctx: &Context<'_>, word: &Word) -> Result<Weighing, IndexError> {
              have norms enabled, while others have norms disabled",
         ));
     }
-    Ok(if first {
-        Weighing::Full
-    } else {
-        Weighing::AnyLength
-    })
+    // Lucene asks for the similarity of a field that no index has.
+    let similarity = ctx.mappings.similarities.get(None).unwrap_or_default();
+    Ok(similarity.weighing(first))
 }

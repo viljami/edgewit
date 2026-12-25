@@ -17,13 +17,14 @@ use super::{
     query::{Bool, Query},
     stacked::{self, Clauses, Leaves, Stacked},
     statistics::Key,
-    text::{stats_of, term_among, term_doc_freq},
+    text::{held_by, stats_of, term_among, text_term},
 };
 use crate::{
     analysis::Analyzer,
     error::IndexError,
     fields,
     mapping::{FieldType, Mappings},
+    similarity::Held,
 };
 
 /// One word, or any of its synonyms, in several `text` fields, weighed as if they were one: Lucene's
@@ -294,7 +295,7 @@ struct Found<'q> {
     field: &'q str,
     word: &'q str,
     boost: f32,
-    doc_freq: u64,
+    held: Held,
     stats: Stats,
 }
 
@@ -314,13 +315,13 @@ pub fn compile(ctx: &Context<'_>, query: &Blended) -> Result<Compiled, IndexErro
         }
         // Looked up for a word this shard lacks too: other nodes add these counts to theirs.
         let stats = stats_of(ctx, field);
-        let doc_freq = term_doc_freq(ctx, field, word);
-        if doc_freq > 0 {
+        let held = held_by(ctx, stats.weighing, &text_term(ctx, field, word));
+        if held.documents > 0 {
             found.push(Found {
                 field,
                 word,
                 boost,
-                doc_freq,
+                held,
                 stats,
             });
         }
@@ -333,18 +334,22 @@ pub fn compile(ctx: &Context<'_>, query: &Blended) -> Result<Compiled, IndexErro
     let Ok([documents, ..]) = ctx.counted(|| Key::Documents, read);
     if found.len() > 1 {
         let words = found.iter().map(|found| found.stats.sum_total_term_freq);
-        let most = words.chain([documents]).min().unwrap_or(0);
-        let own: Vec<u64> = found.iter().map(|found| found.doc_freq).collect();
-        for (found, doc_freq) in found.iter_mut().zip(blend(&own, most)) {
-            found.doc_freq = doc_freq;
+        let least = words.min().unwrap_or(0);
+        let own: Vec<u64> = found.iter().map(|found| found.held.documents).collect();
+        let mut occurrences = 0;
+        for (found, blended) in found.iter_mut().zip(blend(&own, least.min(documents))) {
+            found.held.documents = blended.min(found.stats.doc_count);
+            occurrences += found.held.occurrences.max(found.held.documents);
+        }
+        for found in &mut found {
+            found.held.occurrences = occurrences.min(least);
         }
     }
     let mut queries: Vec<Compiled> = found
         .iter()
         .map(|found| {
-            let stats = found.stats;
-            let doc_freq = found.doc_freq.min(stats.doc_count);
-            term_among(ctx, found.field, found.word, (doc_freq, stats), found.boost)
+            let weighed = (found.held, found.stats);
+            term_among(ctx, found.field, found.word, weighed, found.boost)
         })
         .collect();
     if queries.len() <= 1 {

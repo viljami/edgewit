@@ -10,9 +10,11 @@ use super::{
     Norms, Stats,
     explain::{PER_FIELD, Scored, shown_part},
     f32_of, int_to_byte4, norms,
+    weigher::Weigher,
 };
 use crate::{
     search::spans::{found::Found, part::Part},
+    similarity::Held,
     stop::Pace,
 };
 
@@ -30,8 +32,8 @@ pub struct SpansQuery {
     pub part: Part<Placed>,
     pub boost: f32,
     pub idf: f32,
-    /// How many documents hold each word.
-    pub doc_freqs: Vec<u64>,
+    /// How often the field has each word.
+    pub held: Vec<Held>,
     pub stats: Stats,
 }
 
@@ -45,9 +47,8 @@ impl Weight for SpansQuery {
     fn scorer(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Box<dyn Scorer>> {
         let mut scorer = SpansScorer {
             part: self.places(reader, &self.part)?,
-            norms: norms(reader, &self.path),
-            cache: self.stats.norm_cache(),
-            weight: boost * self.boost * self.idf,
+            norms: self.norms(reader),
+            weigher: Weigher::of(self.stats, &self.held, (boost * self.boost, self.idf)),
             doc: 0,
             freq: 0.0,
         };
@@ -65,7 +66,7 @@ impl Weight for SpansQuery {
         let score = scorer.score();
         let mut places = self.places(reader, &self.part)?;
         places.seek(doc);
-        let length = norms(reader, &self.path).map_or(0, |norms| norms.first(doc));
+        let length = self.norms(reader).map_or(0, |norms| norms.first(doc));
         Ok(self.stats.explain(&Scored {
             shown: &shown_part(&self.part),
             similarity: PER_FIELD,
@@ -73,8 +74,8 @@ impl Weight for SpansQuery {
             score,
             boost: self.boost,
             idf: self.idf,
-            doc_freqs: &self.doc_freqs,
-            is_sum: self.doc_freqs.len() > 1,
+            held: &self.held,
+            is_sum: self.held.len() > 1,
             freq: frequency(&places.found(doc)),
             freq_name: "phraseFreq",
             length: int_to_byte4(length),
@@ -83,6 +84,10 @@ impl Weight for SpansQuery {
 }
 
 impl SpansQuery {
+    fn norms(&self, reader: &SegmentReader) -> Option<Norms> {
+        norms(reader, &self.path, self.stats.weighing.length)
+    }
+
     fn places(&self, reader: &SegmentReader, part: &Part<Placed>) -> tantivy::Result<Places> {
         Places::open(reader, self.field, part)
     }
@@ -98,8 +103,7 @@ fn frequency(found: &[Found<()>]) -> f32 {
 struct SpansScorer {
     part: Places,
     norms: Option<Norms>,
-    cache: [f32; 256],
-    weight: f32,
+    weigher: Weigher,
     doc: DocId,
     freq: f32,
 }
@@ -153,8 +157,7 @@ impl DocSet for SpansScorer {
 impl Scorer for SpansScorer {
     fn score(&mut self) -> Score {
         let length = self.norms.as_ref().map_or(0, |norms| norms.first(self.doc));
-        let inverse = self.cache[usize::from(int_to_byte4(length))];
-        self.weight - self.weight / (1.0 + self.freq * inverse)
+        self.weigher.score(self.freq, int_to_byte4(length))
     }
 }
 

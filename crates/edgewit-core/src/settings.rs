@@ -13,8 +13,10 @@ use crate::{
     },
     error::IndexError,
     mapping::{FieldType, Mappings},
+    similarity::{self, Similarities},
     suggest,
 };
+use given::{analysis, flat};
 use time::{positive_time, refresh_interval, time_value};
 
 const SHARDS: &str = "index.number_of_shards";
@@ -131,6 +133,9 @@ pub struct IndexSettings {
     /// The analyzers the index defines, and what they are built from (ADR 0140).
     #[serde(default, skip_serializing_if = "Definitions::is_empty")]
     pub analysis: Definitions,
+    /// How the index weighs words (ADR 0272).
+    #[serde(default, skip_serializing_if = "similarity::Definitions::is_empty")]
+    pub similarity: similarity::Definitions,
 }
 
 impl Default for IndexSettings {
@@ -162,6 +167,7 @@ impl Default for IndexSettings {
             limits: Limits::default(),
             without_effect: std::collections::BTreeMap::new(),
             analysis: Definitions::default(),
+            similarity: similarity::Definitions::default(),
         }
     }
 }
@@ -253,6 +259,15 @@ impl IndexSettings {
         Analyzers::build(&self.analysis, self.limits.differences())
     }
 
+    /// The similarities that an index with these settings has.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`similarity::Definitions::similarities`].
+    pub fn similarities(&self) -> Result<Arc<Similarities>, IndexError> {
+        self.similarity.similarities().map(Arc::new)
+    }
+
     /// Sets the `index.`-prefixed `key` to `value`, or back to its default for `None`.
     fn set(&mut self, key: &str, value: Option<&str>) -> Result<(), IndexError> {
         let default = Self::default();
@@ -333,7 +348,10 @@ impl IndexSettings {
                     || self.lenient.set(key, value)? => {}
             // [`analysis`] has these as they were given.
             (key, _) if key.starts_with(definitions::PREFIX) => {}
-            _ => return Err(suggest::unknown_setting(key)),
+            (key, value) => match key.strip_prefix(similarity::PREFIX) {
+                Some(setting) => self.similarity.set(setting, value),
+                None => return Err(suggest::unknown_setting(key)),
+            },
         }
         Ok(())
     }
@@ -355,53 +373,6 @@ fn allocation_filter(key: &str) -> Option<&str> {
     let rest = key.strip_prefix(ROUTING_ALLOCATION)?;
     let (group, attribute) = rest.split_once('.')?;
     (["require", "include", "exclude"].contains(&group) && !attribute.is_empty()).then_some(rest)
-}
-
-/// `value`'s settings with `index.`-prefixed keys; `None` for a JSON `null`.
-fn flat(value: &Value) -> Vec<(String, Option<String>)> {
-    let mut out = Vec::new();
-    flatten("", value, &mut out);
-    out.into_iter()
-        .map(|(key, value)| {
-            let key = if key.starts_with("index.") {
-                key
-            } else {
-                format!("index.{key}")
-            };
-            (key, value)
-        })
-        .collect()
-}
-
-/// The settings of `value` under `index.analysis.`, by the rest of their keys.
-fn analysis(value: &Value) -> Vec<(String, Value)> {
-    crate::template::body::flatten(value)
-        .into_iter()
-        .filter_map(|(key, value)| {
-            let key = key.strip_prefix(definitions::PREFIX)?;
-            Some((key.to_owned(), value))
-        })
-        .collect()
-}
-
-/// Settings as OpenSearch reads them: nested objects join their keys with `.`, and every value is a string (a JSON
-/// number `1` and `"1"` are the same setting).
-fn flatten(prefix: &str, value: &Value, out: &mut Vec<(String, Option<String>)>) {
-    match value {
-        Value::Object(map) => {
-            for (key, value) in map {
-                let key = if prefix.is_empty() {
-                    key.clone()
-                } else {
-                    format!("{prefix}.{key}")
-                };
-                flatten(&key, value, out);
-            }
-        }
-        Value::String(text) => out.push((prefix.to_owned(), Some(text.clone()))),
-        Value::Null => out.push((prefix.to_owned(), None)),
-        other => out.push((prefix.to_owned(), Some(other.to_string()))),
-    }
 }
 
 fn one() -> u32 {
@@ -470,6 +441,7 @@ pub mod blocks;
 pub mod default_fields;
 pub mod defaults;
 mod follower;
+mod given;
 mod knn;
 mod lenient;
 mod limits;

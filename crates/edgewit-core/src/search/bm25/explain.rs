@@ -4,17 +4,14 @@
 use tantivy::{DocId, SegmentReader, query::Explanation};
 
 use crate::{
-    mapping::words::Weighing,
     search::{
         describe::{java_float, places as describe},
         spans::part::Part,
     },
+    similarity::{Formula, Held, Length, Terms, whole},
 };
 
-use super::{
-    B, Clause, K1, Stats, TextQuery, byte4_to_int, f32_of, int_to_byte4, norms, spans::Placed,
-    u32_f32, u64_f64,
-};
+use super::{Clause, Stats, TextQuery, byte4_to_int, int_to_byte4, spans::Placed, u32_f32};
 
 /// What Lucene calls the way that one field is scored.
 pub(super) const PER_FIELD: &str = " [PerFieldSimilarity]";
@@ -29,7 +26,7 @@ pub(super) struct Scored<'a> {
     pub score: f32,
     pub boost: f32,
     pub idf: f32,
-    pub doc_freqs: &'a [u64],
+    pub held: &'a [Held],
     /// Whether the idf is the sum of those of several terms.
     pub is_sum: bool,
     pub freq: f32,
@@ -37,6 +34,17 @@ pub(super) struct Scored<'a> {
     pub freq_name: &'a str,
     /// The document's length as the index has it.
     pub length: u8,
+}
+
+impl Scored<'_> {
+    fn explain_freq(&self) -> Explanation {
+        let freq = self.freq;
+        if self.freq_name.is_empty() {
+            return Explanation::new("freq, occurrences of term within document", freq);
+        }
+        let shown = format!("{}={}", self.freq_name, java_float(freq));
+        Explanation::new_with_string(shown, freq)
+    }
 }
 
 impl Stats {
@@ -49,7 +57,11 @@ impl Stats {
             ),
             clause.score,
         );
-        if self.weighing == Weighing::Boost {
+        if let Some(terms) = Terms::of(self, clause.held, clause.boost) {
+            weight.add_detail(terms.explain(&clause.explain_freq(), clause.length));
+            return weight;
+        }
+        if self.weighing.formula == Formula::Boost {
             let mut score = Explanation::new("score(BooleanWeight), computed from:", clause.score);
             score.add_const("boost, query boost", clause.boost);
             weight.add_detail(score);
@@ -62,8 +74,9 @@ impl Stats {
             ),
             clause.score,
         );
-        if clause.boost.to_bits() != 1.0_f32.to_bits() {
-            score.add_const("boost", clause.boost);
+        let boost = self.boost(clause.boost);
+        if boost.to_bits() != 1.0_f32.to_bits() {
+            score.add_const("boost", boost);
         }
         score.add_detail(self.explain_idf(clause));
         score.add_detail(self.explain_tf(clause));
@@ -72,16 +85,19 @@ impl Stats {
     }
 
     fn explain_idf(self, clause: &Scored<'_>) -> Explanation {
-        let mut terms = clause.doc_freqs.iter().map(|&doc_freq| {
+        let mut terms = clause.held.iter().map(|term| {
             let mut idf = Explanation::new(
                 "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
-                self.idf(doc_freq),
+                self.idf(term.documents),
             );
-            idf.add_const("n, number of documents containing term", count(doc_freq));
-            idf.add_const(
+            idf.add_detail(whole(
+                "n, number of documents containing term",
+                term.documents,
+            ));
+            idf.add_detail(whole(
                 "N, total number of documents with field",
-                count(self.doc_count),
-            );
+                self.doc_count,
+            ));
             idf
         });
         if !clause.is_sum
@@ -97,29 +113,23 @@ impl Stats {
     }
 
     fn explain_tf(self, clause: &Scored<'_>) -> Explanation {
-        let length = match self.weighing {
-            Weighing::Full => byte4_to_int(clause.length),
-            Weighing::AnyLength | Weighing::Boost => 1,
+        let length = match self.weighing.length {
+            Length::Places | Length::Words => byte4_to_int(clause.length),
+            Length::One => 1,
         };
+        let (k1, b) = self.weighing.formula.bm25().unwrap_or_default();
         let (freq, dl) = (clause.freq, u32_f32(length));
         let avgdl = self.avgdl();
-        let inverse = 1.0 / (K1 * ((1.0 - B) + B * dl / avgdl));
+        let inverse = self.norm_inverse(length);
         let mut tf = Explanation::new(
             "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
             1.0 - 1.0 / (1.0 + freq * inverse),
         );
-        if clause.freq_name.is_empty() {
-            tf.add_const("freq, occurrences of term within document", freq);
-        } else {
-            tf.add_detail(Explanation::new_with_string(
-                format!("{}={}", clause.freq_name, java_float(freq)),
-                freq,
-            ));
-        }
-        tf.add_const("k1, term saturation parameter", K1);
-        tf.add_const("b, length normalization parameter", B);
+        tf.add_detail(clause.explain_freq());
+        tf.add_const("k1, term saturation parameter", k1);
+        tf.add_const("b, length normalization parameter", b);
         // Longer ones are kept with 4 significant bits.
-        let is_exact = length <= 40;
+        let is_exact = length < 40;
         tf.add_const(
             if is_exact {
                 "dl, length of field"
@@ -185,18 +195,18 @@ impl TextQuery {
             return Ok(None);
         }
         let score = tantivy::query::Scorer::score(&mut scorer);
-        let norms = norms(reader, &self.path);
+        let norms = self.norms(reader);
         let length = norms.as_ref().map_or(0, |norms| norms.first(doc));
         let encoded = int_to_byte4(length);
-        let inverse = self.stats.norm_cache()[usize::from(encoded)];
+        let cache = self.stats.norm_cache();
         let mut matching = Vec::new();
         for (clause, mut docs) in self.clauses.iter().zip(self.clause_docs(reader, 1.0)?) {
             if let Some(freq) = docs.freq_at(doc) {
-                let value = docs.score(inverse);
+                let value = docs.score_at(encoded, &cache);
                 matching.push(self.weight(clause, doc, freq, value, encoded));
             }
         }
-        if matching.len() == 1 {
+        if self.clauses.len() == 1 {
             return Ok(matching.pop());
         }
         let mut sum = Explanation::new("sum of:", score);
@@ -223,7 +233,7 @@ impl TextQuery {
             score: value,
             boost: self.boost * clause.boost,
             idf: clause.idf,
-            doc_freqs: &clause.doc_freqs,
+            held: &clause.held,
             is_sum: phrase,
             freq,
             freq_name: match clause.term() {
@@ -244,11 +254,6 @@ fn word(term: &tantivy::Term) -> &str {
         .and_then(|end| bytes.get(end + 2..))
         .and_then(|word| std::str::from_utf8(word).ok())
         .unwrap_or_default()
-}
-
-/// A document count as the explanation's `f32`, which `_explain` shows as a whole number.
-fn count(value: u64) -> f32 {
-    f32_of(u64_f64(value))
 }
 
 #[cfg(test)]

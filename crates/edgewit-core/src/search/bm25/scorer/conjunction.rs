@@ -7,7 +7,7 @@
 
 use tantivy::{DocId, SegmentReader, TERMINATED, schema::IndexRecordOption};
 
-use super::super::{Norms, TextQuery, f32_of, int_to_byte4, norms};
+use super::super::{Norms, TextQuery, f32_of, int_to_byte4};
 use super::ClauseDocs;
 use crate::stop::Pace;
 
@@ -140,7 +140,7 @@ pub fn prune(
     if common.iter().all(Option::is_none) {
         return Ok(false);
     }
-    let norms = norms(reader, &query.path);
+    let norms = query.norms(reader);
     let cache = query.stats.norm_cache();
     run(
         query.clause_docs(reader, 1.0)?,

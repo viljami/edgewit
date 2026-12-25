@@ -7,7 +7,10 @@ use serde_json::{Map, Value, json};
 use super::{
     FieldType, Mappings, Options, TextField, given::flag, match_only, options, typing, wildcard,
 };
-use crate::{analysis::params, document::preview, error::IndexError, fields, java_number};
+use crate::{
+    analysis::params, document::preview, error::IndexError, fields, java_number,
+    similarity::Weighing,
+};
 
 const BOOST: &str = "boost";
 const FIELDDATA: &str = "fielddata";
@@ -27,18 +30,6 @@ pub(super) const UPDATED: [&str; 3] = [BOOST, FIELDDATA, NORMS];
 pub const PAIRS: &str = "._index_phrase";
 /// Ends the path of the starts of the words of a field with `index_prefixes`.
 pub const STARTS: &str = "._index_prefix";
-
-/// What the score of a word depends on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Weighing {
-    /// How often it occurs, how rare it is, and how long the text is.
-    #[default]
-    Full,
-    /// As [`Self::Full`], with every text as long as one word: `norms: false`.
-    AnyLength,
-    /// The boost alone: `similarity: boolean`.
-    Boost,
-}
 
 /// The lengths of the starts that `index_prefixes` keeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,7 +70,7 @@ pub(super) fn read(
         )));
     }
     Ok(Some(match param {
-        SIMILARITY if is_text || is_keyword => similarity(name, value)?,
+        SIMILARITY if is_text || is_keyword => similarity(value)?,
         INDEX_OPTIONS if !match_only && (is_text || is_keyword) => {
             index_options(name, is_text, value)?
         }
@@ -148,18 +139,16 @@ fn unsupported(param: &str, given: &str, name: &str) -> IndexError {
     ))
 }
 
-fn similarity(name: &str, value: &Value) -> Result<Value, IndexError> {
+fn similarity(value: &Value) -> Result<Value, IndexError> {
     let given = params::text(value);
     match given.as_str() {
         _ if value.is_null() => Ok(Value::Null),
-        "BM25" | "boolean" => Ok(given.into()),
         "classic" => Err(IndexError::illegal_argument(
             "The [classic] similarity may not be used anymore. Please use the [BM25] similarity or build a custom \
              [scripted] similarity instead.",
         )),
-        _ => Err(IndexError::mapper_parsing(format!(
-            "Unknown Similarity type [{given}] for field [{name}]"
-        ))),
+        // The index has it if its settings define it: see `check_similarities`.
+        _ => Ok(given.into()),
     }
 }
 
@@ -464,13 +453,24 @@ impl Mappings {
     pub fn weighing(&self, path: &str) -> Weighing {
         let starts = path.strip_suffix(STARTS);
         let field = starts.or_else(|| path.strip_suffix(PAIRS)).unwrap_or(path);
-        if self.param(field, SIMILARITY).and_then(Value::as_str) == Some("boolean") {
-            Weighing::Boost
-        } else if starts.is_some() || self.param(field, NORMS) == Some(&Value::Bool(false)) {
-            Weighing::AnyLength
-        } else {
-            Weighing::Full
-        }
+        let named = self.param(field, SIMILARITY).and_then(Value::as_str);
+        let similarity = self.similarities.get(named).unwrap_or_default();
+        similarity.weighing(starts.is_none() && self.has_norms(field))
+    }
+
+    /// Checks that the index has the similarities that `options` name.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `mapper_parsing_exception` for one that it has not.
+    pub(super) fn check_similarities(&self, options: &Options) -> Result<(), IndexError> {
+        options.iter().try_for_each(|(path, given)| {
+            let Some(named) = given.get(SIMILARITY).and_then(Value::as_str) else {
+                return Ok(());
+            };
+            let field = path.rsplit('.').next().unwrap_or(path);
+            self.similarities.check(field, named)
+        })
     }
 }
 

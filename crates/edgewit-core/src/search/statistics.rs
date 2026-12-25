@@ -25,6 +25,8 @@ pub enum Key {
     Flag(String, bool),
     /// The documents.
     Documents,
+    /// How often the documents hold a term. Last, because nodes send each other keys by their place here.
+    Occurrences(Term),
 }
 
 /// What a [`Key`] counts, in the order it names them; 0 for the rest.

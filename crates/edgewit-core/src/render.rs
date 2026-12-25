@@ -69,6 +69,9 @@ pub fn index(meta: &IndexMeta) -> Value {
     if !meta.settings.analysis.is_empty() {
         settings["analysis"] = meta.settings.analysis.render();
     }
+    if !meta.settings.similarity.is_empty() {
+        settings["similarity"] = meta.settings.similarity.render();
+    }
     meta.settings.limits.render(&mut settings);
     meta.settings.lenient.render(&mut settings);
     if let Some(interval) = &meta.settings.refresh_interval {
