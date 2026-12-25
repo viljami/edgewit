@@ -68,9 +68,9 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_analyze?pretty' -H 'content-t
 | Char filters | `html_strip`, `mapping`, `pattern_replace` |
 | Tokenizers | `standard`, `whitespace`, `letter`, `lowercase`, `keyword`, `pattern`, `simple_pattern`, `simple_pattern_split`, `char_group`, `ngram`, `edge_ngram`, `path_hierarchy`, `thai` (9.0.0), [`uax_url_email` and `classic`](#addresses-in-one-piece) (12.2.0) |
 | Filters on letters | `lowercase` (also `greek`, `irish`, `turkish`), `uppercase`, `asciifolding`, `scandinavian_folding`, `decimal_digit`, `cjk_width`, `trim`, `truncate`, `reverse`, `pattern_replace`, `elision`, `apostrophe`, `classic`, and the `*_normalization` of 9 languages |
-| Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, [`min_hash`](../similar-documents/#near-copies) (19.7.0), [`concatenate_graph`](#whole-names) (vNEXT), `cjk_bigram` (`ignored_scripts` and `output_unigrams` in 10.0.0) |
+| Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, [`min_hash`](../similar-documents/#near-copies) (19.7.0), [`concatenate_graph`](#whole-names) (19.10.0), `cjk_bigram` (`ignored_scripts` and `output_unigrams` in 10.0.0) |
 | Filters that add tokens (7.10.0) | `synonym_graph`, `synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter_graph`, `word_delimiter`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, [`dictionary_decompounder`](#compound-words) (10.0.0), [`hyphenation_decompounder`](#compound-words) (19.9.0), with `flatten_graph` and `remove_duplicates` to tidy up after them |
-| Filters that weigh or mark tokens | [`delimited_term_freq`](#words-with-a-weight), `delimited_payload`, `type_as_payload` (vNEXT) |
+| Filters that weigh or mark tokens | [`delimited_term_freq`](#words-with-a-weight), `delimited_payload`, `type_as_payload` (19.10.0) |
 | Stemmers | `stemmer` with every language of OpenSearch (all since 10.0.0), `snowball`, `porter_stem`, `kstem` (10.0.0), `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, and `dutch_stem`, `french_stem`, `german_stem`, `russian_stem` (10.0.0), [`hunspell`](#dictionaries) (19.8.0), with `keyword_marker` and `stemmer_override` for the words they get wrong |
 | Built-in analyzers with settings | `standard`, `stop`, `pattern`, `fingerprint`, the 35 languages with `stopwords` and `stem_exclusion`, and `snowball` with `language` and `stopwords` (12.2.0) |
 
@@ -248,7 +248,7 @@ overlap.
 
 ## Words with a weight
 
-Since vNEXT. A tag can say more than whether it applies: a classifier that is 90% sure of `beach` and 20% sure of `dog` should
+Since 19.10.0. A tag can say more than whether it applies: a classifier that is 90% sure of `beach` and 20% sure of `dog` should
 put the photo high for the first and low for the second. Write the weight behind the word, and `delimited_term_freq` counts it
 that often:
 
@@ -317,7 +317,7 @@ while the index is closed.
 
 ### Whole names
 
-Since vNEXT. A search for `mr bean` should put the film *Mr Bean* above a review that mentions him. A `keyword` field compares
+Since 19.10.0. A search for `mr bean` should put the film *Mr Bean* above a review that mentions him. A `keyword` field compares
 whole texts, but there `mr bean` and `Mister Bean` are two names. `concatenate_graph` joins the words of a text again after the
 other filters are done, once for each way to write it:
 

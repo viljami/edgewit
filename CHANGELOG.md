@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.10.0](https://github.com/viljami/edgewit/compare/v19.9.0...v19.10.0) - 2026-12-25
+
+### Added
+
+- each way through a text as one token
+- words that count more than once, and payloads
+
+### Changed
+
+- a filler of shingles is a word like others
+
 ## [19.9.0](https://github.com/viljami/edgewit/compare/v19.8.0...v19.9.0) - 2026-12-25
 
 ### Added
