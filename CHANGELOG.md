@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.0.0](https://github.com/viljami/edgewit/compare/v18.0.0...v19.0.0) - 2026-12-25
+
+### Added
+
+- [**breaking**] numbers in a format in docvalue_fields, and no date format with a mistake
+
 ## [18.0.0](https://github.com/viljami/edgewit/compare/v17.1.0...v18.0.0) - 2026-12-25
 
 ### Added
