@@ -44,10 +44,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::ActionRequestValidationException => {
             IndexError::validation("script or doc is missing")
         }
-        ErrorKind::ValidationException => IndexError::of(
-            kind,
-            "Validation Failed: 1: this action would add [2] shards;",
-        ),
+        ErrorKind::ValidationException => IndexError::of(kind, "Validation Failed: 1: x;"),
         ErrorKind::XContentParseException | ErrorKind::JsonParseException => {
             IndexError::of(kind, "[1:2] [UpdateRequest] unknown field [x]")
         }
@@ -101,6 +98,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::FailProcessorException
         | ErrorKind::Exception
         | ErrorKind::RefusedException
+        | ErrorKind::TooComplexToDeterminizeException
         | ErrorKind::PatternParse
         | ErrorKind::KeyParse
         | ErrorKind::InvalidShapeException
@@ -198,6 +196,10 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::search(ErrorKind::SearchException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::closed(ErrorKind::IndexClosedException, StatusCode::BAD_REQUEST)]
 #[case::fail_processor(ErrorKind::FailProcessorException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::too_complex(
+    ErrorKind::TooComplexToDeterminizeException,
+    StatusCode::INTERNAL_SERVER_ERROR
+)]
 #[case::refused_exception(ErrorKind::RefusedException, StatusCode::BAD_REQUEST)]
 #[case::exception(ErrorKind::Exception, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::pattern_parse(ErrorKind::PatternParse, StatusCode::INTERNAL_SERVER_ERROR)]

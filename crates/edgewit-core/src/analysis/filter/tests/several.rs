@@ -27,7 +27,7 @@ fn compounds_and_bigrams_are_as_in_opensearch() {
 }
 
 /// `ny 3-5 @1 x2` for a token from offset 3 to 5 at position 1 that spans two positions, or `! ` and an error's reason.
-fn answered(filters: &Value, text: &Value) -> String {
+pub(super) fn answered(filters: &Value, text: &Value) -> String {
     let body = json!({"tokenizer": "whitespace", "filter": filters, "text": text});
     let answer =
         parse(body.to_string().as_bytes(), false).and_then(|parsed| analyze(&parsed, None));
