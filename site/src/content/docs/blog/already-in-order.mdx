@@ -33,8 +33,8 @@ orders lie. It takes ten and stops.
 | 200,000 orders, first 10 | time |
 |---|---|
 | Edgewit 19.11, as they came | 1,144 ms |
-| Edgewit vNEXT, as they came | 5.4 ms |
-| Edgewit vNEXT, in order | 1.3 ms |
+| Edgewit 19.12.0, as they came | 5.4 ms |
+| Edgewit 19.12.0, in order | 1.3 ms |
 
 The first row is why we measure. Edgewit read the name of the customer from every order to compare it with the ten it had. But a
 segment keeps its names in order, each with a number, and numbers are enough to see that `customer-003998` will not make the page. So the
