@@ -19,4 +19,5 @@ hint there.
 
 - **Parameters in the URL** are suggested from those that the route takes. OpenSearch takes the ones that it has read before it fails: `?timeot=1s` on `_search` gets no hint there, and `?formt=x` gets `format` on every route.
 - Settings that are equally near come in the order of the alphabet, in OpenSearch in the order of a hash table.
+- The names are those of OpenSearch without plugins, and `knn`. With all its plugins OpenSearch also suggests theirs: `[terms_st] did you mean any of [terms_set, term_stat, terms]?`.
 - A setting that OpenSearch knows and Edgewit does not gets no hint, for it is spelled right.
