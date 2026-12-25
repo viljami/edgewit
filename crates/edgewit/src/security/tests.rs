@@ -456,6 +456,7 @@ mod lockout;
 mod masked;
 mod metrics;
 mod pipelines;
+mod rank_eval;
 mod remote_reindex;
 mod restricted;
 mod restricted_requests;
