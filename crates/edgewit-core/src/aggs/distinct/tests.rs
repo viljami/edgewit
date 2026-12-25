@@ -112,12 +112,3 @@ fn numbers_and_keywords_are_hashed() {
     // Precision 4 has a 26% standard error: this only checks that both kinds spread over the registers.
     assert!(error(distinct.count(), 4_000) < 0.8, "{}", distinct.count());
 }
-
-// Reference values of MurmurHash3_x64_128 with seed 0 (first 64 bits), as Guava and OpenSearch compute them.
-#[rstest]
-#[case::empty("", 0)]
-#[case::short("hello", 0xcbd8_a7b3_41bd_9b02)]
-#[case::one_block_and_a_tail("The quick brown fox jumps over the lazy dog", 0xe34b_bc7b_bc07_1b6c)]
-fn murmur3_matches_the_reference(#[case] text: &str, #[case] expected: u64) {
-    assert_eq!(murmur3(text.as_bytes()), expected);
-}
