@@ -103,7 +103,7 @@ impl Reading<'_> {
                 }
                 continue;
             }
-            let check = check(self.ctx, self.nested, query, self.known)?;
+            let check = check(self.ctx, &self.nested.path, query, self.known)?;
             self.checks.push(check);
             let at = self.checks.len() - 1;
             match self.worth(query, boost)? {

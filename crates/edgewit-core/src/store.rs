@@ -478,6 +478,7 @@ mod lookup;
 mod lost;
 pub mod memory;
 mod merge;
+pub mod objects;
 mod order;
 mod queue;
 pub(crate) mod schema;

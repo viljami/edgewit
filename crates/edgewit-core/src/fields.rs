@@ -53,6 +53,8 @@ pub enum Indexed {
 pub enum Side {
     Start,
     End,
+    /// The field has no object at all.
+    Neither,
 }
 
 /// The metadata field that holds a document's custom routing (ADR 0097), in every index: a keyword without doc values.

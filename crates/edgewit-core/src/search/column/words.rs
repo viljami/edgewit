@@ -2,55 +2,17 @@
 //! that `fielddata: true` allows:
 //! OpenSearch's fielddata, built from the postings the first time a segment is asked for it, and kept while it is used.
 
-use std::{
-    collections::BTreeMap,
-    sync::{LazyLock, Mutex, PoisonError},
-};
-
 use tantivy::{
     DocId, DocSet, SegmentReader, TERMINATED, Term,
     columnar::{ColumnarReader, ColumnarWriter, DynamicColumn, StrColumn},
-    index::SegmentId,
     schema::IndexRecordOption,
 };
 
-use crate::{
-    breaker::{self, Held},
-    fields::ID,
-    stop::Pace,
-    store::TEXT,
-};
+use super::kept::Kept;
+use crate::{breaker, fields::ID, stop::Pace, store::TEXT};
 
-/// The part of the memory for searches (`indices.breaker.request.limit`) that kept columns may take: one in so many.
-const PART: u64 = 4;
 /// What a word of a document takes while a column is built: its place here, and in the writer of the column.
 const PLACE: usize = 2 * size_of::<(DocId, usize)>();
-
-/// The columns that are kept, and the bytes they take.
-#[derive(Default)]
-struct Cache {
-    columns: BTreeMap<(SegmentId, String), (StrColumn, Held)>,
-    bytes: u64,
-}
-
-impl Cache {
-    /// Keeps `column`, which takes `bytes`, unless that is over `limit`. When there is no place left for it, all others
-    /// go: they may be of segments that were merged away.
-    fn keep(&mut self, key: (SegmentId, String), column: StrColumn, bytes: usize, limit: u64) {
-        let size = u64::try_from(bytes).unwrap_or(u64::MAX);
-        if size > limit {
-            return;
-        }
-        if self.bytes.saturating_add(size) > limit {
-            *self = Self::default();
-        }
-        if let Ok(held) = breaker::hold(bytes, "fielddata")
-            && self.columns.insert(key, (column, held)).is_none()
-        {
-            self.bytes += size;
-        }
-    }
-}
 
 /// The words of each document at `path`, or its id at `_id`, in the segment `reader`, or `None` when it has none there. The memory counts
 /// towards that of the search, and that of a column that is kept towards that of the node.
@@ -59,11 +21,9 @@ impl Cache {
 ///
 /// When the segment's postings cannot be read.
 pub fn column(reader: &SegmentReader, path: &str) -> tantivy::Result<Option<StrColumn>> {
-    static CACHE: LazyLock<Mutex<Cache>> = LazyLock::new(Mutex::default);
-    let key = (reader.segment_id(), path.to_owned());
-    let cached = || CACHE.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some((found, _)) = cached().columns.get(&key) {
-        return Ok(Some(found.clone()));
+    static KEPT: Kept<StrColumn> = Kept::new(4);
+    if let Some(found) = KEPT.get(reader, path) {
+        return Ok(Some(found));
     }
     let Read { words, held, whole } = read(reader, path)?;
     if held.is_empty() {
@@ -74,7 +34,7 @@ pub fn column(reader: &SegmentReader, path: &str) -> tantivy::Result<Option<StrC
     breaker::grew(size);
     let column = open(bytes)?;
     if whole && let Some(column) = &column {
-        cached().keep(key, column.clone(), size, breaker::stats().0 / PART);
+        KEPT.keep(reader, path, column.clone(), size);
     }
     Ok(column)
 }

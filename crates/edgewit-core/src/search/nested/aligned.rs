@@ -20,6 +20,7 @@ use proven::Proven;
 use texts::{Opened, Texts};
 use worth::{Reading, Worth};
 
+pub mod objects;
 mod proven;
 mod texts;
 mod worth;
@@ -91,7 +92,7 @@ pub fn plan(ctx: &Context<'_>, nested: &Nested, is_scored: bool) -> Option<Plan>
         ..*ctx
     };
     let mut known = Known::default();
-    let mut checks = vec![check(ctx, nested, &nested.query, &mut known)?];
+    let mut checks = vec![check(ctx, &nested.path, &nested.query, &mut known)?];
     if is_scored && !known.texts.is_empty() && !counts_objects && weighed::counts_all(ctx) {
         // The words of every object count for the scores.
         return None;
@@ -125,14 +126,14 @@ struct Known {
     texts: Texts,
 }
 
-fn check(ctx: &Context<'_>, nested: &Nested, query: &Query, known: &mut Known) -> Option<Check> {
+fn check(ctx: &Context<'_>, path: &str, query: &Query, known: &mut Known) -> Option<Check> {
     let mut all = |queries: &[Query]| -> Option<Vec<Check>> {
-        let checks = queries.iter().map(|query| check(ctx, nested, query, known));
+        let checks = queries.iter().map(|query| check(ctx, path, query, known));
         checks.collect()
     };
     match query {
         Query::MatchAll { .. } => Some(Check::Every),
-        Query::ConstantScore { filter, .. } => check(ctx, nested, filter, known),
+        Query::ConstantScore { filter, .. } => check(ctx, path, filter, known),
         Query::Bool(bool) => {
             let mut every = all(&bool.must)?;
             every.extend(all(&bool.filter)?);
@@ -148,7 +149,7 @@ fn check(ctx: &Context<'_>, nested: &Nested, query: &Query, known: &mut Known) -
             Some(Check::All(every))
         }
         _ => {
-            let is_own = |field| levels(ctx.mappings, "", field).last() == Some(&&*nested.path);
+            let is_own = |field| levels(ctx.mappings, "", field).last() == Some(&path);
             if let Some(field) = texts::field(ctx, query) {
                 return is_own(field).then(|| known.texts.place(ctx, query).map(Check::Text))?;
             }

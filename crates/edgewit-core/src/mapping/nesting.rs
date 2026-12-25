@@ -74,7 +74,13 @@ impl Mappings {
     /// Whether any object is `nested`.
     #[must_use]
     pub fn has_nested(&self) -> bool {
-        self.options.keys().any(|path| self.is_nested(path))
+        self.nested().next().is_some()
+    }
+
+    /// The paths of the `nested` objects.
+    pub fn nested(&self) -> impl Iterator<Item = &str> {
+        let paths = self.options.keys().map(String::as_str);
+        paths.filter(|path| self.is_nested(path))
     }
 
     /// The innermost `nested` object that the field at `path` is in.

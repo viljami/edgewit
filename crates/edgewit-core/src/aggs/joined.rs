@@ -5,7 +5,7 @@
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/children/>
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/parent/>
 
-use tantivy::{DocId, SegmentOrdinal, SegmentReader, columnar::StrColumn};
+use tantivy::{DocId, SegmentOrdinal, SegmentReader};
 
 use super::{
     Agg, Aggregating,
@@ -22,7 +22,7 @@ use crate::{
     json_tree::Node,
     mapping::Mappings,
     search::{
-        column::Columns,
+        column::{Columns, Keywords},
         nested::ScoreMode,
         query::Query,
         related::{self, Related, Side, ids::Ids},
@@ -126,7 +126,7 @@ pub fn parse(kind: &str, name: &str, node: &Node) -> Result<Option<AggKind>, Ind
 /// The relations of a segment's documents.
 #[derive(Debug)]
 pub struct Relations {
-    column: StrColumn,
+    column: Keywords,
     /// The number of the relation that the aggregation starts from.
     from: u64,
 }
